@@ -90,7 +90,11 @@ from unittest import skipUnless
 
 @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks")
 class FinancialConcurrencyTests(TransactionTestCase):
-    setUp = FinancialAutomationTests.setUp
+    def setUp(self):
+        from apps.billing.models import Plan
+        # TransactionTestCase flushes migration-seeded plans between tests.
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        FinancialAutomationTests.setUp(self)
 
     def race(self, operation, requests):
         barrier = Barrier(len(requests))
