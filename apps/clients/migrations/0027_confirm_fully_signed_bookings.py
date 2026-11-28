@@ -18,6 +18,10 @@ def confirm_existing(apps, schema_editor):
         digest = hashlib.sha256(contract.rendered_content.encode("utf-8")).hexdigest()
         if not (contract.rendered_content and client.consent_accepted and photographer.consent_accepted
                 and client.content_hash == photographer.content_hash == digest
+                and client.contract_version == photographer.contract_version == contract.version
+                and client.signed_at and photographer.signed_at
+                and client.signer_name.strip() and photographer.signer_name.strip()
+                and client.signature_value.strip() and photographer.signature_value.strip()
                 and client.client_id == contract.client_id
                 and client.photographer_id == photographer.photographer_id == contract.photographer_id):
             continue
@@ -37,4 +41,4 @@ def confirm_existing(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [("clients", "0026_booking_payment_terms")]
-    operations = [migrations.RunPython(confirm_existing, migrations.RunPython.noop)]
+    operations = [migrations.RunPython(confirm_existing)]
