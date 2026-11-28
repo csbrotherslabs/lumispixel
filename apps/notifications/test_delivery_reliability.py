@@ -80,3 +80,34 @@ class DeliveryReliabilityTests(TestCase):
         future.save(update_fields=("status", "next_attempt_at"))
         reconcile_pending_transactional_emails()
         delay.assert_called_once_with(due.pk)
+
+
+    @patch("apps.notifications.tasks.deliver_transactional_email.delay")
+    @patch("apps.notifications.email_delivery.EmailMultiAlternatives.send")
+    def test_interrupted_claim_is_quarantined_not_resent(self, send, delay):
+        from django.conf import settings
+        from .models import EmailAttempt
+        from .tasks import reconcile_pending_transactional_emails
+        stale = self.make_delivery("p4:interrupted")
+        fresh = self.make_delivery("p4:active")
+        now = timezone.now()
+        for row, started in ((stale, now - timedelta(seconds=max(3600, settings.CELERY_TASK_TIME_LIMIT + 300) + 60)), (fresh, now)):
+            row.status = EmailDelivery.Status.SENDING
+            row.attempt_count = 1
+            row.last_attempt_at = started
+            row.save(update_fields=["status", "attempt_count", "last_attempt_at"])
+            EmailAttempt.objects.create(delivery=row, number=1, started_at=started, transport="smtp")
+        reconcile_pending_transactional_emails()
+        reconcile_pending_transactional_emails()
+        stale.refresh_from_db()
+        fresh.refresh_from_db()
+        self.assertEqual(stale.status, EmailDelivery.Status.UNCERTAIN)
+        self.assertEqual(stale.last_error, "WorkerOutcomeUnknown")
+        self.assertIsNone(stale.next_attempt_at)
+        self.assertEqual(fresh.status, EmailDelivery.Status.SENDING)
+        attempt = EmailAttempt.objects.get(delivery=stale, number=1)
+        self.assertEqual(attempt.outcome, "uncertain")
+        self.assertIsNotNone(attempt.finished_at)
+        self.assertFalse(deliver_email(stale.pk))
+        delay.assert_not_called()
+        send.assert_not_called()
