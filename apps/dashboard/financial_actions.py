@@ -118,6 +118,10 @@ def add_credit(profile, data):
     type(profile).objects.select_for_update().get(pk=profile.pk)
     duplicate = _duplicate(InvoiceCredit, profile, key)
     if duplicate:
+        if (str(duplicate.invoice_id) != str(data.get("invoice"))
+                or str(duplicate.invoice.client_id) != str(data.get("client"))
+                or duplicate.original_amount != money(data.get("amount"))):
+            raise ValidationError("Submission key already belongs to a different credit.")
         return duplicate, True
     client = Client.objects.for_photographer(profile).filter(pk=data.get("client")).first()
     if not client:
