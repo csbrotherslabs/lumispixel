@@ -30,3 +30,17 @@ EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
 INTEGRATION_DATA_ROOT = Path.home() / "LumisPixelTestData" / "integration"
 MEDIA_ROOT = INTEGRATION_DATA_ROOT / "media"
 EMAIL_FILE_PATH = INTEGRATION_DATA_ROOT / "email"
+
+
+# Browser-based synthetic journeys must use local links and local media.
+PUBLIC_BASE_URL = "http://127.0.0.1:8000"
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+PRIVATE_MEDIA_ROOT = INTEGRATION_DATA_ROOT / "private_media"
+MEDIA_DELIVERY_BASE_URL = ""
+SITE_MEDIA_DELIVERY_BASE_URL = ""
+EMAIL_HOST = EMAIL_HOST_USER = EMAIL_HOST_PASSWORD = ""
+VISUAL_SEARCH_SEMANTIC_ENABLED = False
+VISUAL_SEARCH_FACE_INDEXING_ENABLED = False
+VISUAL_SEARCH_SELFIE_API_ENABLED = False
