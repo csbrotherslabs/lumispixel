@@ -52,3 +52,94 @@ class FinancialAutomationTests(TestCase):
         self.booking.status = "cancelled"
         self.booking.save()
         self.assertFalse(eligible(delivery))
+
+
+    def test_receipt_queue_exception_rolls_back_payment(self):
+        from unittest.mock import patch
+        from apps.clients.models import InvoicePayment, InvoiceActivity
+        with patch("apps.dashboard.financial_automation.queue_transactional_email", side_effect=RuntimeError("queue unavailable")):
+            with self.assertRaises(RuntimeError):
+                record_payment(self.profile, {"client": self.customer.pk, "invoice": self.invoice.pk,
+                    "amount": "50", "method": "cash", "submission_key": "rollback"})
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal("0"))
+        self.assertEqual(self.invoice.status, "sent")
+        self.assertFalse(InvoicePayment.objects.filter(invoice=self.invoice).exists())
+        self.assertFalse(InvoiceActivity.objects.filter(invoice=self.invoice, action="payment_received").exists())
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())
+
+    def test_credit_conflicting_replay_rejected(self):
+        from django.core.exceptions import ValidationError
+        from apps.dashboard.financial_actions import add_credit
+        data = {"client": self.customer.pk, "invoice": self.invoice.pk, "amount": "20",
+                "reason": "Test credit", "submission_key": "credit-replay"}
+        credit, replay = add_credit(self.profile, data)
+        self.assertFalse(replay)
+        self.assertEqual(add_credit(self.profile, data), (credit, True))
+        with self.assertRaises(ValidationError):
+            add_credit(self.profile, {**data, "amount": "30"})
+
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from django.db import connection, close_old_connections, connections
+from django.test import TransactionTestCase
+from django.core.exceptions import ValidationError
+from unittest import skipUnless
+
+
+@skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks")
+class FinancialConcurrencyTests(TransactionTestCase):
+    setUp = FinancialAutomationTests.setUp
+
+    def race(self, operation, requests):
+        barrier = Barrier(len(requests))
+        profile_id = self.profile.pk
+        def execute(data):
+            close_old_connections()
+            try:
+                profile = PhotographerProfile.objects.get(pk=profile_id)
+                barrier.wait(timeout=15)
+                try:
+                    result, replay = operation(profile, data)
+                    return ("replay" if replay else "created", result.pk)
+                except ValidationError:
+                    return ("rejected", None)
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=len(requests)) as pool:
+            return list(pool.map(execute, requests))
+
+    def test_concurrent_payments_cannot_overpay(self):
+        from apps.clients.models import InvoicePayment
+        data = {"client": self.customer.pk, "invoice": self.invoice.pk,
+                "amount": "75", "method": "cash"}
+        results = self.race(record_payment, [{**data, "submission_key": key} for key in ("p1", "p2")])
+        self.assertCountEqual([r[0] for r in results], ["created", "rejected"])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal("75"))
+        self.assertEqual(InvoicePayment.objects.filter(invoice=self.invoice).count(), 1)
+        self.assertEqual(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").count(), 1)
+
+    def test_concurrent_same_key_creates_one_payment(self):
+        data = {"client": self.customer.pk, "invoice": self.invoice.pk,
+                "amount": "50", "method": "cash", "submission_key": "same-key"}
+        results = self.race(record_payment, [data, data])
+        self.assertCountEqual([r[0] for r in results], ["created", "replay"])
+        self.assertEqual(results[0][1], results[1][1])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal("50"))
+        self.assertEqual(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").count(), 1)
+
+    def test_concurrent_refunds_cannot_exceed_payment(self):
+        from apps.dashboard.financial_actions import issue_refund
+        from apps.clients.models import PaymentRefund
+        payment, _ = record_payment(self.profile, {"client": self.customer.pk, "invoice": self.invoice.pk,
+            "amount": "100", "method": "cash", "submission_key": "refund-payment"})
+        data = {"payment": payment.pk, "amount": "75", "reason": "Test refund"}
+        results = self.race(issue_refund, [{**data, "submission_key": key} for key in ("r1", "r2")])
+        self.assertCountEqual([r[0] for r in results], ["created", "rejected"])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal("25"))
+        self.assertEqual(self.invoice.status, "partially_paid")
+        self.assertEqual(PaymentRefund.objects.filter(payment=payment).count(), 1)
