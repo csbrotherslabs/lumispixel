@@ -4807,6 +4807,8 @@ def invoice_view(request, pk):
     from uuid import uuid4
     context = _invoice_context(request, invoice)
     context["payment_submission_key"] = uuid4().hex
+    context["receipt_payments"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.COMPLETED)
+    context["payment_methods"] = InvoicePayment.Method.choices
     return render(request, "photographer_workspace/invoices/detail.html", context)
 
 
@@ -4849,17 +4851,58 @@ def invoice_action(request, pk, action):
                 invoice.status = ClientInvoice.Status.VOID; invoice.save(update_fields=["status"])
                 InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="voided", description="Invoice voided.")
                 messages.success(request, "Invoice voided.")
-        elif action == "payment":
+        elif action == "payment_review":
+            from .financial_actions import money
+            from uuid import uuid4
             try:
-                payment, duplicate = record_payment(profile, {
-                    "client": invoice.client_id, "invoice": invoice.pk,
-                    "amount": request.POST.get("amount"), "method": InvoicePayment.Method.OTHER,
-                    "submission_key": request.POST.get("submission_key", ""),
-                })
+                amount = money(request.POST.get("amount"))
+                method = request.POST.get("method", InvoicePayment.Method.OTHER)
+                if invoice.status not in {ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID} or amount > invoice.balance:
+                    raise ValidationError("Payment exceeds the available invoice balance.")
+                if method not in dict(InvoicePayment.Method.choices):
+                    raise ValidationError("Select a supported payment method.")
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+            else:
+                from django.core import signing
+                data = {"client": invoice.client_id, "invoice": invoice.pk,
+                        "amount": str(amount), "method": method,
+                        "external_reference": request.POST.get("external_reference", "")[:255],
+                        "submission_key": request.POST.get("submission_key") or uuid4().hex,
+                        "paid_at": timezone.now().isoformat()}
+                context = _invoice_context(request, invoice)
+                context.update(payment=data, remaining=invoice.balance-amount,
+                               method_label=dict(InvoicePayment.Method.choices)[method],
+                               review_token=signing.dumps(data, salt="invoice-payment-review"))
+                return render(request, "photographer_workspace/invoices/payment_review.html", context)
+        elif action == "payment":
+            from django.core import signing
+            from django.utils.dateparse import parse_datetime
+            try:
+                data = signing.loads(request.POST.get("review_token", ""), salt="invoice-payment-review", max_age=1800)
+                if str(data["invoice"]) != str(invoice.pk) or str(data["client"]) != str(invoice.client_id):
+                    raise ValidationError("Payment review does not belong to this invoice.")
+                data["paid_at"] = parse_datetime(data["paid_at"])
+                intent = request.POST.get("intent")
+                if intent not in {"send", "save"}:
+                    raise ValidationError("Choose how to confirm the payment.")
+                payment, duplicate = record_payment(profile, data, send_receipt=intent == "send")
+            except signing.BadSignature:
+                messages.error(request, "Payment review expired or invalid. Review the payment again.")
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
             else:
                 messages.success(request, "Payment already recorded." if duplicate else "Payment recorded.")
+        elif action == "receipt":
+            from .financial_automation import queue_receipt
+            payment = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
+                                        pk=request.POST.get("payment_id"), invoice=invoice,
+                                        status=InvoicePayment.Status.COMPLETED)
+            delivery = queue_receipt(payment)
+            if delivery:
+                messages.success(request, f"Receipt email status: {delivery.get_status_display()}.")
+            else:
+                messages.error(request, "Receipt could not be queued. Check the client email.")
     return redirect("photographer_workspace:invoice_view", pk=pk)
 
 
