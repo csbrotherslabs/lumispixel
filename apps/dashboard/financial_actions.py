@@ -33,7 +33,7 @@ def _duplicate(model, profile, key):
 
 
 @transaction.atomic
-def record_payment(profile, data):
+def record_payment(profile, data, *, send_receipt=True):
     """Record a complete payment and update its invoice under row locks."""
     key = str(data.get("submission_key", "")).strip()
     # Serialize submission identities across all invoices in this studio.
@@ -69,7 +69,8 @@ def record_payment(profile, data):
     InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment_received",
                                    description=f"Payment PAY-{payment.pk:06d} of {amount} recorded.")
     from .financial_automation import queue_receipt
-    queue_receipt(payment)
+    if send_receipt:
+        queue_receipt(payment)
     return payment, False
 
 
