@@ -188,10 +188,8 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertEqual(invoice.status, ClientInvoice.Status.SENT)
         self.assertEqual(InvoiceActivity.objects.get().action, "email_queued")
 
-        self.client.post(
-            reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]),
-            {"amount": invoice.total},
-        )
+        review = self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_review"]), {"amount": invoice.total})
+        self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]), {"review_token": review.context["review_token"], "intent": "send"})
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, ClientInvoice.Status.PAID)
 
@@ -292,7 +290,8 @@ class InvoiceWorkspaceTests(TestCase):
         self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
         invoice = ClientInvoice.objects.get()
         url = reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"])
-        payload = {"amount": "50.00", "submission_key": "invoice-payment-replay"}
+        review = self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_review"]), {"amount": "50.00", "submission_key": "invoice-payment-replay"})
+        payload = {"review_token": review.context["review_token"], "intent": "send"}
         self.client.post(url, payload)
         self.client.post(url, payload)
         invoice.refresh_from_db()
@@ -306,7 +305,7 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertFalse(ClientInvoice.objects.exists())
         self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
         invoice = ClientInvoice.objects.get()
-        self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]),
+        self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_review"]),
                          {"amount": "NaN"})
         invoice.refresh_from_db()
         self.assertEqual(invoice.amount_paid, Decimal("0.00"))
