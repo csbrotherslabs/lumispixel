@@ -4872,6 +4872,7 @@ def invoice_action(request, pk, action):
                         "paid_at": timezone.now().isoformat()}
                 context = _invoice_context(request, invoice)
                 context.update(payment=data, remaining=invoice.balance-amount,
+                               payment_methods=InvoicePayment.Method.choices,
                                method_label=dict(InvoicePayment.Method.choices)[method],
                                review_token=signing.dumps(data, salt="invoice-payment-review"))
                 return render(request, "photographer_workspace/invoices/payment_review.html", context)
