@@ -1,0 +1,27 @@
+{% extends "photographer_workspace/base.html" %}
+{% block workspace_content %}
+<div class="lp-workspace-page lpw-financial-page">
+<header class="lp-workspace-hero"><h1>Review payment</h1><p>{{ invoice.invoice_number }} · {{ invoice.client }}</p></header>
+<section class="lpw-invoice-document">
+<h2>Receipt preview</h2>
+<p>To: {{ invoice.client.email }}</p>
+<dl><div><dt>Payment amount</dt><dd>{{ invoice.currency }} {{ payment.amount }}</dd></div>
+<div><dt>Method</dt><dd>{{ method_label }}</dd></div>
+<div><dt>Reference</dt><dd>{{ payment.external_reference }}</dd></div>
+<div><dt>Remaining balance after confirmation</dt><dd>{{ invoice.currency }} {{ remaining }}</dd></div></dl>
+<p>No payment has been recorded yet.</p>
+<form method="post" action="{% url 'photographer_workspace:invoice_action' invoice.pk 'payment' %}">
+{% csrf_token %}<input type="hidden" name="review_token" value="{{ review_token }}">
+<button class="lpw-btn lpw-btn-primary" name="intent" value="send">Confirm payment &amp; send receipt</button>
+<button class="lpw-btn" name="intent" value="save">Confirm without sending receipt</button>
+</form>
+<details><summary>Edit payment</summary>
+<form method="post" action="{% url 'photographer_workspace:invoice_action' invoice.pk 'payment_review' %}">
+{% csrf_token %}<input type="hidden" name="submission_key" value="{{ payment.submission_key }}">
+<label>Amount <input name="amount" type="number" min=".01" step=".01" value="{{ payment.amount }}" required></label>
+<label>Method <select name="method">{% for value,label in payment_methods %}<option value="{{ value }}" {% if value == payment.method %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Reference <input name="external_reference" maxlength="255" value="{{ payment.external_reference }}"></label>
+<button class="lpw-btn">Review changes</button></form></details>
+<a class="lpw-btn" href="{% url 'photographer_workspace:invoice_view' invoice.pk %}">Discard payment</a>
+</section></div>
+{% endblock %}
