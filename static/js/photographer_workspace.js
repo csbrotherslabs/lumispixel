@@ -1025,6 +1025,22 @@
   form.addEventListener('input', updatePaymentSummary);
   form.addEventListener('change', updatePaymentSummary);
   function currentType() { return form.elements.event_type.value; }
+  function syncSessionType() {
+    const custom = form.elements.custom_session_type;
+    const visible = currentType() === 'booking' && form.elements.session_type.value === '__custom__';
+    custom.closest('[data-custom-session]').hidden = !visible;
+    custom.disabled = !visible;
+    custom.required = visible;
+  }
+  form.elements.session_type.addEventListener('change', syncSessionType);
+  function loadSessionType(value) {
+    const select = form.elements.session_type;
+    const existing = Array.from(select.options).find(option => option.value === value && option.value !== '__custom__');
+    select.value = existing ? existing.value : value ? '__custom__' : '';
+    form.elements.custom_session_type.value = existing ? '' : (value || '');
+    syncSessionType();
+  }
+
   function syncType() {
     const type = currentType();
     layer.querySelectorAll('[data-type-fields]').forEach(function (section) {
@@ -1034,6 +1050,7 @@
         field.required = visible && field.dataset.requiredFor.split(' ').includes(type);
       });
     });
+    syncSessionType();
     const selectedType = form.querySelector('input[name="event_type"]:checked');
     renderEditContract();
 
@@ -1088,7 +1105,7 @@
       setValue('title', event.event_title || event.name);
       setValue('location', event.location === 'Away' ? '' : event.location);
       setValue('notes', event.notes);
-      setValue('session_type', event.session_type);
+      loadSessionType(event.session_type);
       setValue('client', event.client_id);
       setValue('booking_status', event.status_key);
       setValue('price', event.booking_value);
