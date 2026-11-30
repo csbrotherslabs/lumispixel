@@ -131,9 +131,14 @@ def save_invoice(profile, post, invoice=None, send=False):
         client = Client.objects.create(photographer=profile, first_name=first_name, email=email) if first_name and email else None
     if not client:
         raise ValidationError({"client": "Select a client or provide a new client's name and email."})
+    previous_booking_id = invoice.booking_id if invoice else None
     booking = None
+    if previous_booking_id and not post.get("booking") and post.get("standalone_confirm") != "on":
+        raise ValidationError({"booking": "Confirm standalone billing before removing the booking."})
+    if not post.get("booking") and ClientSession.objects.for_photographer(profile).filter(client=client, pricing_confirmed=True).exclude(status=ClientSession.Status.CANCELLED).exists() and post.get("standalone_confirm") != "on":
+        raise ValidationError({"booking": "Select a booking or explicitly confirm standalone billing."})
     if post.get("booking"):
-        booking = ClientSession.objects.select_for_update().for_photographer(profile).filter(pk=post["booking"], client=client).first()
+        booking = ClientSession.objects.select_for_update().for_photographer(profile).filter(pk=post["booking"], client=client).exclude(status=ClientSession.Status.CANCELLED).first()
         if not booking:
             raise ValidationError({"booking": "Select a booking belonging to this client."})
     items = calculate_items(post)
@@ -195,4 +200,7 @@ def save_invoice(profile, post, invoice=None, send=False):
         invoice.save(update_fields=["status", "sent_at"])
     InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="email_queued" if send else "saved",
                                    description="Invoice issued; email queued for delivery." if send else "Invoice saved as draft.")
+    if previous_booking_id != invoice.booking_id:
+        InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="booking_link_changed",
+            description=f"Booking relationship: {previous_booking_id or 'none'} → {invoice.booking_id or 'none'}.")
     return invoice
