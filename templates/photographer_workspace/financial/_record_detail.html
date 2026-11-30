@@ -1,3 +1,10 @@
+{% if not record_page %}
+<header class="lpw-preview-hero">
+  <div class="lpw-preview-top"><span class="lpw-preview-icon"><i class="bi {% if record.kind == 'invoice' %}bi-receipt{% elif record.kind == 'payment' %}bi-credit-card{% elif record.kind == 'refund' %}bi-arrow-counterclockwise{% else %}bi-wallet2{% endif %}" aria-hidden="true"></i></span><div class="lpw-preview-title"><small>{{ record.type_label }} overview</small><h2 id="financial-record-title">{{ record.reference }}</h2></div><button type="button" class="lpw-preview-close" data-record-close aria-label="Close record details"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+  <div class="lpw-preview-total"><div><small>Total {{ record.type_label|lower }} amount</small><strong>{{ record.amount }}</strong></div><span class="lpw-financial-badge lpw-financial-badge--{{ record.status }}">{{ record.status_label }}</span></div>
+  <a class="lpw-preview-full" href="{{ record.detail_url }}">View full {{ record.type_label|lower }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+</header>
+{% else %}
 <header class="lpw-record-drawer__header">
   <div class="lpw-record-identity">{% if not record_page %}<small class="lpw-preview-eyebrow">Quick preview</small>{% endif %}<span class="lpw-transaction-type lpw-transaction-type--{{ record.kind }}">{{ record.type_label }}</span><h2 id="financial-record-title">{{ record.reference }}</h2><span class="lpw-financial-badge lpw-financial-badge--{{ record.status }}">{{ record.status_label }}</span></div>
   <strong class="lpw-record-drawer__amount" aria-label="Transaction amount {{ record.amount }}">{{ record.amount }}</strong>
@@ -5,6 +12,7 @@
     {% if not record_page %}<a class="lp-button lp-button--secondary" href="{{ record.detail_url }}">View full details <i class="bi bi-arrow-up-right"></i></a><button class="lpw-record-drawer__close" type="button" data-record-close aria-label="Close record details"><i class="bi bi-x-lg"></i></button>{% else %}<a class="lp-button lp-button--secondary" href="{% url 'photographer_workspace:transactions' %}">Back to transactions</a>{% endif %}
   </div>
 </header>
+{% endif %}
 <div class="lpw-record-drawer__body">
   <section class="lpw-preview-summary"><h3><i class="bi bi-wallet2" aria-hidden="true"></i> Financial summary</h3><dl>{% for label, value in record.summary %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></section>
   <section><h3><i class="bi bi-person" aria-hidden="true"></i> Client and booking</h3><dl><div><dt>Client</dt><dd><a href="{{ record.client_url }}">{{ record.client }}</a></dd></div><div><dt>Related booking</dt><dd>{% if record.booking %}<a href="{{ record.booking_url }}">{{ record.booking.session_type }}</a>{% else %}No booking linked{% endif %}</dd></div></dl></section>
