@@ -4753,6 +4753,12 @@ def financial_record_detail_view(request, record_type, pk):
                                      getattr(request.studio, "default_currency", "USD"))
     if detail is None:
         return JsonResponse({"error": "This financial record was not found."}, status=404)
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        if record_type == "invoice":
+            return redirect(detail["invoice_url"])
+        context = _dashboard_context(request, "financial", detail["reference"])
+        context.update({"record": detail, "record_page": True})
+        return render(request, "photographer_workspace/financial/record_page.html", context)
     html = render_to_string("photographer_workspace/financial/_record_detail.html", {"record": detail}, request=request)
     return JsonResponse({"html": html, "reference": detail["reference"]})
 
