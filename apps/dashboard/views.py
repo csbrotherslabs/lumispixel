@@ -4829,6 +4829,13 @@ def invoice_view(request, pk):
     context["receipt_payments"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.COMPLETED)
     context["payment_methods"] = InvoicePayment.Method.choices
     context["payment_drafts"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.PENDING)
+    from apps.notifications.models import EmailDelivery
+    payments = list(InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice).order_by("-created_at"))
+    deliveries = {d.event_key: d for d in EmailDelivery.objects.filter(event_key__in=[f"payment.receipt:{p.pk}" for p in payments])}
+    for payment in payments:
+        payment.receipt_delivery = deliveries.get(f"payment.receipt:{payment.pk}")
+    context["payment_history"] = payments
+    context["payment_progress"] = min(100, int(invoice.amount_paid / invoice.total * 100)) if invoice.total else 0
     return render(request, "photographer_workspace/invoices/detail.html", context)
 
 
@@ -4914,6 +4921,16 @@ def invoice_action(request, pk, action):
                 messages.error(request, "; ".join(exc.messages))
             else:
                 messages.success(request, "Payment already recorded." if duplicate else "Payment recorded.")
+        elif action == "payment_reverse":
+            from .financial_actions import reverse_payment
+            try:
+                if request.POST.get("confirmed") != "yes":
+                    raise ValidationError("Confirm the reversal before continuing.")
+                reverse_payment(profile, invoice.pk, request.POST.get("payment_id"), request.POST.get("reason"), request.user)
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+            else:
+                messages.success(request, "Payment reversed. No funds were transferred. Review any previously sent receipt.")
         elif action == "receipt":
             from .financial_automation import queue_receipt
             payment = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
