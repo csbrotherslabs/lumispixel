@@ -3043,6 +3043,11 @@ def bookings_dashboard(request):
                 errors["client"] = "Select a client from this workspace."
             session_type = (request.POST.get("meeting_type", "").strip() if is_consultation
                             else request.POST.get("session_type", "").strip())
+            event_title = request.POST.get("title")
+            if event_title is not None:
+                event_title = event_title.strip()
+                if not event_title or len(event_title) > 255:
+                    errors["title"] = "Enter an event title of 1–255 characters."
             if not session_type:
                 errors["session_type"] = "Enter a session type."
             try:
@@ -3093,6 +3098,8 @@ def bookings_dashboard(request):
                              if is_consultation else request.POST.get("location", "").strip()), "status": status,
                 "booking_value": booking_value, "notes": request.POST.get("notes", "").strip(),
             }
+            if event_title is not None:
+                values["event_title"] = event_title
             values.pop("booking_value", None)
             values.update(terms)
             with transaction.atomic():
@@ -3122,7 +3129,7 @@ def bookings_dashboard(request):
                     if session.contracts.filter(status__in=[Contract.Status.READY, Contract.Status.SENT, Contract.Status.VIEWED, Contract.Status.SIGNED]).exists() and any(getattr(session, field) != values[field] for field in ("client", "session_type", "starts_at", "duration_minutes", "location", "event_kind", *terms.keys())):
                         return JsonResponse({"ok": False, "error": "This booking has a signed or issued agreement. Material changes require a replacement agreement or amendment."}, status=409)
                     before = {
-                        "client_id": session.client_id, "session_type": session.session_type,
+                        "client_id": session.client_id, "session_type": session.session_type, "event_title": session.event_title,
                         "starts_at": session.starts_at.isoformat(), "duration_minutes": session.duration_minutes,
                         "location": session.location, "status": session.status,
                         "booking_value": str(session.booking_value.quantize(Decimal("0.01"))), "notes": session.notes,
@@ -3133,7 +3140,7 @@ def bookings_dashboard(request):
                     session.save()
                     session.assigned_members.set(member_ids)
                     after = before | {
-                        "client_id": session.client_id, "session_type": session.session_type,
+                        "client_id": session.client_id, "session_type": session.session_type, "event_title": session.event_title,
                         "starts_at": session.starts_at.isoformat(), "duration_minutes": session.duration_minutes,
                         "location": session.location, "status": session.status,
                         "booking_value": str(session.booking_value.quantize(Decimal("0.01"))), "notes": session.notes,
@@ -3318,7 +3325,7 @@ def booking_detail(request, pk):
         **_booking_contract_summary(booking),
         "starts_at": local_start,
         "ends_at": local_end,
-        "name": str(booking.client),
+        "name": str(booking.client), "event_title": booking.event_title or str(booking.client),
         "session_type": booking.session_type,
         "location": booking.location or "",
         "notes": booking.notes,
@@ -3845,7 +3852,7 @@ def schedule(request):
         "id": session.pk,
         "starts_at": timezone.localtime(session.starts_at),
         "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
-        "name": str(session.client), "session_type": session.session_type,
+        "name": str(session.client), "event_title": session.event_title or str(session.client), "session_type": session.session_type,
         "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
         "photographer": ", ".join(
             membership.user.full_name or membership.user.email
