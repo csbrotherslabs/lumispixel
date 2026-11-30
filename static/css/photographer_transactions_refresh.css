@@ -527,3 +527,18 @@
 [data-record-panel] .lpw-record-related{margin:0;padding:0;list-style:none}
 [data-record-panel] .lpw-record-related a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;font-size:13px}
 @media(max-width:420px){[data-record-panel] .lpw-record-drawer__header{padding:18px;grid-template-columns:1fr}[data-record-panel] .lpw-record-drawer__amount{margin:0;font-size:26px}[data-record-panel] .lpw-record-drawer__body{padding:12px}}
+
+[data-record-panel] .lpw-preview-hero{display:grid;gap:16px;padding:22px;background:linear-gradient(135deg,#f1e5e0,#faf7f4);color:#302522;border-bottom:1px solid #e8ded8}
+[data-record-panel] .lpw-preview-top{display:flex;align-items:center;gap:12px;min-width:0}
+[data-record-panel] .lpw-preview-icon{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border:1px solid #e8ded8;border-radius:12px;background:#fff;color:#a52630;font-size:21px}
+[data-record-panel] .lpw-preview-title{flex:1;min-width:0}
+[data-record-panel] .lpw-preview-title small{display:block;color:#78645e;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em}
+[data-record-panel] .lpw-preview-title h2{font-size:21px;font-weight:650;line-height:1.25;margin:4px 0 0;overflow-wrap:anywhere;color:#302522}
+[data-record-panel] .lpw-preview-close{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid #ded2cc;border-radius:9px;background:#fff;color:#51443e;cursor:pointer}
+[data-record-panel] .lpw-preview-total{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ded3cd;padding-top:15px;flex-wrap:wrap}
+[data-record-panel] .lpw-preview-total small{display:block;font-size:12px;color:#78645e;margin-bottom:5px}
+[data-record-panel] .lpw-preview-total strong{display:block;font-size:clamp(25px,5vw,32px);font-weight:650;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+[data-record-panel] .lpw-preview-full{display:flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:10px 14px;border-radius:9px;background:#a52630;color:#fff;font-size:13px;font-weight:600;text-decoration:none}
+[data-record-panel] .lpw-preview-full:hover{background:#89202a;color:#fff}
+[data-record-panel] :is(.lpw-preview-full,.lpw-preview-close):focus-visible{outline:2px solid #a52630;outline-offset:3px}
+@media(max-width:420px){[data-record-panel] .lpw-preview-hero{padding:16px;gap:12px}}
