@@ -457,3 +457,32 @@
     transition:none;
   }
 }
+
+/* Transaction workspace and shared record presentation. */
+.lpw-transactions-page .lpw-transactions-table tbody tr{cursor:default}
+.lpw-transactions-page .lpw-transactions-table td{padding:12px 10px;vertical-align:middle;font-size:12px}
+.lpw-transactions-page .lpw-transaction-reference a{color:#b42318;text-decoration:none}
+.lpw-transactions-page .lpw-transaction-reference a:hover{text-decoration:underline}
+.lpw-transactions-page .lpw-transactions-workspace__header{padding:16px 20px;gap:12px}
+.lpw-transactions-page .lpw-transactions-workspace__header h2{font-size:16px;font-weight:600}
+.lpw-transactions-page .lpw-transactions-workspace__header label{display:flex;align-items:center;gap:8px;font-size:12px}
+.lpw-transactions-page :is([data-record-select],[data-select-all]){appearance:auto;width:16px;height:16px;min-height:0;min-width:0;margin:0;accent-color:#b42318;cursor:pointer}
+.lpw-transactions-page .lpw-row-menu>summary{cursor:pointer;min-width:32px;min-height:32px}
+.lpw-transactions-page .lpw-row-menu:not([open])>div{display:none}
+.lpw-record-drawer{width:min(620px,100vw)}
+.lpw-record-drawer__header,.lpw-financial-record-page .lpw-record-drawer__header{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:24px;background:linear-gradient(120deg,#f0e9e3,#faf7f4);color:#25211f;border:1px solid #e8e1dc}
+.lpw-record-drawer__header h2{font-size:22px;margin:8px 0}
+.lpw-record-drawer__amount{font-size:clamp(24px,3vw,32px);font-variant-numeric:tabular-nums;margin-left:auto}
+.lpw-record-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lpw-record-header-actions .lpw-record-drawer__close{position:static}
+.lpw-record-drawer__body,.lpw-financial-record-page .lpw-record-drawer__body{display:grid;gap:14px;padding:18px}
+.lpw-record-drawer__body>section{min-width:0;border:1px solid var(--lp-color-border,#e8e1dc);border-radius:12px;padding:18px;background:var(--lp-color-surface,#fff)}
+.lpw-record-drawer__body h3{font-size:15px;font-weight:600;margin:0 0 14px}
+.lpw-record-drawer__body dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
+.lpw-record-drawer__body dt{font-size:11px;color:var(--lp-text-muted,#716963);margin-bottom:5px}
+.lpw-record-drawer__body dd{font-size:13px;margin:0;overflow-wrap:anywhere}
+.lpw-financial-record-page .lpw-record-drawer__header{border-radius:18px}
+.lpw-financial-record-page .lpw-record-drawer__body{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin-top:18px;overflow:visible}
+.lpw-financial-record-page .lpw-record-drawer__body>section:first-child{grid-column:1/-1}
+@media(max-width:700px){.lpw-financial-record-page .lpw-record-drawer__body{grid-template-columns:minmax(0,1fr)}.lpw-record-drawer__header{padding:18px}.lpw-record-drawer__body{padding:12px}}
+@media(max-width:420px){.lpw-record-drawer__body dl{grid-template-columns:minmax(0,1fr)}}
