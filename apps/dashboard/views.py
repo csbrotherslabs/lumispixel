@@ -4638,6 +4638,8 @@ def financial_transactions(request):
         "transaction_records": records,
         "sort_links": sort_links,
         "page_query": page_query.urlencode(),
+        "transaction_filter_clients": Client.objects.for_photographer(profile).order_by("first_name", "last_name"),
+        "transaction_filter_bookings": ClientSession.objects.for_photographer(profile).exclude(session_type="").order_by("session_type").values_list("session_type", flat=True).distinct(),
         "financial_clients": Client.objects.for_photographer(profile).filter(status=Client.Status.ACTIVE),
         "financial_invoices": ClientInvoice.objects.for_photographer(profile).select_related("client").exclude(status__in=[ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID, ClientInvoice.Status.PAID]),
         "refundable_payments": [
