@@ -12,15 +12,24 @@ from apps.notifications.email_delivery import queue_transactional_email
 from apps.notifications.models import EmailDelivery
 
 
+def receipt_content(payment):
+    invoice = payment.invoice
+    date = timezone.localtime(payment.paid_at).date().isoformat()
+    reference = f"PAY-{payment.pk:06d}"
+    return {
+        "subject": f"Payment receipt for {invoice.invoice_number}",
+        "plain_body": f"Payment received: {invoice.currency} {payment.amount:.2f}. Invoice: {invoice.invoice_number}. Receipt reference: {reference}. Date: {date}. Method: {payment.get_method_display()}.",
+        "html_body": str(format_html("<h1>Payment received</h1><p>Invoice: {}</p><p>Amount: {} {}</p><p>Receipt: {}</p><p>Date: {}</p><p>Method: {}</p><p>Thank you for your payment.</p>", invoice.invoice_number, invoice.currency, format(payment.amount, ".2f"), reference, date, payment.get_method_display())),
+    }
+
+
 def queue_receipt(payment):
     invoice = payment.invoice
-    if not invoice.client.email:
+    if payment.status != InvoicePayment.Status.COMPLETED or not invoice.client.email:
         return None
     return queue_transactional_email(
         event_key=f"payment.receipt:{payment.pk}",
-        subject=f"Payment receipt for {invoice.invoice_number}",
-        plain_body=f"Payment received: {invoice.currency} {payment.amount:.2f}. Invoice: {invoice.invoice_number}. Receipt reference: PAY-{payment.pk:06d}.",
-        html_body=str(format_html("<h1>Payment received</h1><p>Invoice: {}</p><p>Amount: {} {}</p><p>Receipt: PAY-{}</p><p>Thank you for your payment.</p>", invoice.invoice_number, invoice.currency, format(payment.amount, ".2f"), str(payment.pk).zfill(6))),
+        **receipt_content(payment),
         recipients=[invoice.client.email],
         lifecycle_kind="payment.receipt",
         lifecycle_context={"payment_id": payment.pk, "studio_id": payment.photographer_id},
