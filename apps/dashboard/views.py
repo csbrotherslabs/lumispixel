@@ -4779,6 +4779,9 @@ def invoices_workspace(request):
         "overdue": invoices.filter(overdue_query).count(),
         "paid": invoices.filter(status=ClientInvoice.Status.PAID).count(),
     }
+    financial_totals = list(invoices.exclude(status__in=[ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID]).order_by().values("currency").annotate(invoiced=Sum("total"), paid=Sum("amount_paid")))
+    for totals in financial_totals:
+        totals["balance"] = totals["invoiced"] - totals["paid"]
     selected = {key: request.GET.get(key, "").strip() for key in ("q", "status", "client", "due_from", "due_to")}
     if selected["q"]:
         invoices = invoices.filter(
@@ -4786,7 +4789,9 @@ def invoices_workspace(request):
             Q(client__last_name__icontains=selected["q"]) | Q(client__company__icontains=selected["q"]) |
             Q(booking__session_type__icontains=selected["q"])
         )
-    if selected["status"] == "overdue":
+    if selected["status"] == "outstanding":
+        invoices = invoices.filter(status__in=[ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID])
+    elif selected["status"] == "overdue":
         invoices = invoices.filter(overdue_query)
     elif selected["status"] in ClientInvoice.Status.values:
         invoices = invoices.filter(status=selected["status"])
@@ -4804,7 +4809,7 @@ def invoices_workspace(request):
         invoice.is_overdue = invoice.due_date and invoice.due_date < today and invoice.status in {
             ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID}
     context = _dashboard_context(request, "invoices", "Invoices")
-    context.update({"invoices": page, "invoice_total_count": total_count, "invoice_summary": summary,
+    context.update({"invoices": page, "invoice_total_count": total_count, "invoice_summary": summary, "invoice_financial_totals": financial_totals,
                     "invoice_filters": selected, "invoice_filters_active": active_filters,
                     "invoice_filters_query": urlencode({key: value for key, value in selected.items() if value}),
                     "invoice_clients": Client.objects.for_photographer(profile).filter(invoices__isnull=False).distinct().order_by("first_name", "last_name")})
