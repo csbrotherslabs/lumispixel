@@ -1,8 +1,8 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/booking_management_hub.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/booking_management_hub.css' %}"><link rel="stylesheet" href="{% static 'css/booking_command_center.css' %}">{% endblock %}
 {% block workspace_content %}
-<div class="lp-workspace-page lp-booking-detail">
+<div class="lp-workspace-page lp-booking-detail{% if booking_tab == 'overview' %} booking-command{% endif %}">
   <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:bookings' %}">Bookings</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Booking #LP-{{ booking.pk|stringformat:'04d' }}</strong></nav>
   <header class="lp-workspace-hero lp-page-header lp-booking-detail-header">
     <div class="lp-page-heading">
@@ -18,6 +18,7 @@
     </div>
   </header>
 
+  {% if booking_tab == "overview" %}{% include "photographer_workspace/bookings/components/command_center.html" %}{% else %}
   <nav class="lpw-detail-tabs lp-hub-tabs" aria-label="Booking workspace">{% for key,label in booking_tabs %}<a href="?tab={{ key }}" {% if booking_tab == key %}class="is-active" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
   <div class="lp-content-sidebar lp-booking-detail-layout">
     <main class="lp-booking-detail-main">
@@ -71,6 +72,7 @@
       {% endif %}
     </aside>
   </div>
+  {% endif %}
 </div>
 {% include "photographer_workspace/bookings/components/event_form_drawer.html" %}
 {{ booking_schedule_events|json_script:"schedule-event-data" }}
