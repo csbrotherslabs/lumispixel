@@ -3366,6 +3366,17 @@ def booking_detail(request, pk):
     activity = [{"label": event.get_event_type_display(), "description": event.description, "date": event.occurred_at} for event in booking.activities.all()[:50]]
     activity += [{"label": event.get_event_type_display(), "description": event.contract.title, "date": event.occurred_at} for event in ContractEvent.objects.filter(contract__in=contracts).select_related("contract")[:50]]
     activity.sort(key=lambda event: event["date"], reverse=True)
+    booking_currency = booking.payment_currency or profile.default_currency
+    booking_totals = currency_totals.get(booking_currency, [Decimal("0")] * 3)
+    session_days = (local_start.date() - timezone.localtime(timezone.now(), studio_timezone(profile)).date()).days
+    lifecycle = [
+        {"label": "Booking confirmed", "done": booking.status in ("confirmed", "completed"), "icon": "bi-calendar-check"},
+        {"label": "Contract signed", "done": bool(current_contract and current_contract.status == Contract.Status.SIGNED), "icon": "bi-file-earmark-check"},
+    ]
+    if can_view_financials:
+        lifecycle.append({"label": "Invoice issued", "done": bool(currency_totals), "icon": "bi-receipt"})
+    lifecycle.append({"label": "Session completed", "done": booking.status == "completed", "icon": "bi-camera"})
+    lifecycle.append({"label": "Client galleries", "done": False, "icon": "bi-images"})
     context = _dashboard_context(request, "bookings", f"Booking LP-{booking.pk:04d}")
     context.update({
         "booking": booking,
@@ -3374,7 +3385,13 @@ def booking_detail(request, pk):
             f"{booking.duration_minutes // 60} hour{'s' if booking.duration_minutes // 60 != 1 else ''}"
             + (f" {booking.duration_minutes % 60} minutes" if booking.duration_minutes % 60 else "")
         ) if booking.duration_minutes >= 60 else f"{booking.duration_minutes} minutes",
-        "booking_value_display": format_currency(booking.booking_value, profile.default_currency),
+        "booking_value_display": format_currency(booking.booking_value, booking_currency),
+        "command_invoiced": format_currency(booking_totals[0], booking_currency),
+        "command_paid": format_currency(booking_totals[1], booking_currency),
+        "command_balance": format_currency(booking_totals[2], booking_currency),
+        "command_other_currencies": any(currency != booking_currency for currency in currency_totals),
+        "command_session_days": session_days, "command_start": local_start, "command_end": local_end,
+        "command_lifecycle": lifecycle,
         "booking_event_id": booking_event_id,
         "booking_schedule_events": [booking_schedule_event],
         "booking_clients": scope_assigned(Client.objects.all(), request.studio_access).order_by("first_name", "last_name"),
