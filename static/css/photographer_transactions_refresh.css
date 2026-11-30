@@ -500,3 +500,7 @@
 #main-content.lpw-transactions-page .lpw-row-menu>div>:is(a,button):is(:hover,:focus-visible){background:#fff2f2;color:#b42318}
 #main-content.lpw-transactions-page .lpw-transaction-filter-form input[list]{appearance:auto;padding-right:12px}
 @media(max-width:520px){#main-content.lpw-transactions-page .lpw-transactions-workspace__header{flex-wrap:wrap}}
+
+#main-content.lpw-transactions-page .lpw-transactions-workspace__header h2{font-size:18px;font-weight:600;line-height:1.35}
+#main-content.lpw-transactions-page .lpw-transactions-table thead th,#main-content.lpw-transactions-page .lpw-transactions-table thead th a{font-size:12px;line-height:1.4}
+#main-content .lpw-transaction-controls select[name="client"],#main-content .lpw-transaction-controls select[name="booking"]{width:100%;min-width:0;appearance:auto;}
