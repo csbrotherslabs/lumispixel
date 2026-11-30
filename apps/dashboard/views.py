@@ -4809,6 +4809,7 @@ def invoice_view(request, pk):
     context["payment_submission_key"] = uuid4().hex
     context["receipt_payments"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.COMPLETED)
     context["payment_methods"] = InvoicePayment.Method.choices
+    context["payment_drafts"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.PENDING)
     return render(request, "photographer_workspace/invoices/detail.html", context)
 
 
@@ -4851,43 +4852,41 @@ def invoice_action(request, pk, action):
                 invoice.status = ClientInvoice.Status.VOID; invoice.save(update_fields=["status"])
                 InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="voided", description="Invoice voided.")
                 messages.success(request, "Invoice voided.")
-        elif action == "payment_review":
-            from .financial_actions import money
-            from uuid import uuid4
+        elif action in {"payment_review", "payment_resume"}:
+            from .financial_actions import save_payment_draft, payment_draft_snapshot
+            from .financial_automation import receipt_content
+            from django.core import signing
             try:
-                amount = money(request.POST.get("amount"))
-                method = request.POST.get("method", InvoicePayment.Method.OTHER)
-                if invoice.status not in {ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID} or amount > invoice.balance:
-                    raise ValidationError("Payment exceeds the available invoice balance.")
-                if method not in dict(InvoicePayment.Method.choices):
-                    raise ValidationError("Select a supported payment method.")
+                if action == "payment_resume":
+                    draft = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
+                        invoice=invoice, pk=request.POST.get("payment_id"), status=InvoicePayment.Status.PENDING)
+                else:
+                    draft = save_payment_draft(profile, invoice.pk, request.POST)
+                draft.refresh_from_db()
+                context = _invoice_context(request, invoice)
+                context.update(payment=draft, remaining=invoice.balance-draft.amount,
+                    payment_methods=InvoicePayment.Method.choices,
+                    payment_date=timezone.localtime(draft.paid_at).date().isoformat(),
+                    receipt=receipt_content(draft),
+                    review_token=signing.dumps(payment_draft_snapshot(draft), salt="invoice-payment-review"))
+                return render(request, "photographer_workspace/invoices/payment_review.html", context)
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
-            else:
-                from django.core import signing
-                data = {"client": invoice.client_id, "invoice": invoice.pk,
-                        "amount": str(amount), "method": method,
-                        "external_reference": request.POST.get("external_reference", "")[:255],
-                        "submission_key": request.POST.get("submission_key") or uuid4().hex,
-                        "paid_at": timezone.now().isoformat()}
-                context = _invoice_context(request, invoice)
-                context.update(payment=data, remaining=invoice.balance-amount,
-                               payment_methods=InvoicePayment.Method.choices,
-                               method_label=dict(InvoicePayment.Method.choices)[method],
-                               review_token=signing.dumps(data, salt="invoice-payment-review"))
-                return render(request, "photographer_workspace/invoices/payment_review.html", context)
+        elif action == "payment_discard":
+            draft = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
+                invoice=invoice, pk=request.POST.get("payment_id"), status=InvoicePayment.Status.PENDING)
+            draft.status = InvoicePayment.Status.CANCELED
+            draft.save(update_fields=["status"])
+            messages.success(request, "Payment draft discarded.")
         elif action == "payment":
             from django.core import signing
-            from django.utils.dateparse import parse_datetime
+            from .financial_actions import confirm_payment_draft
             try:
                 data = signing.loads(request.POST.get("review_token", ""), salt="invoice-payment-review", max_age=1800)
-                if str(data["invoice"]) != str(invoice.pk) or str(data["client"]) != str(invoice.client_id):
-                    raise ValidationError("Payment review does not belong to this invoice.")
-                data["paid_at"] = parse_datetime(data["paid_at"])
                 intent = request.POST.get("intent")
                 if intent not in {"send", "save"}:
                     raise ValidationError("Choose how to confirm the payment.")
-                payment, duplicate = record_payment(profile, data, send_receipt=intent == "send")
+                payment, duplicate = confirm_payment_draft(profile, invoice.pk, data["id"], data, send_receipt=intent == "send")
             except signing.BadSignature:
                 messages.error(request, "Payment review expired or invalid. Review the payment again.")
             except ValidationError as exc:
