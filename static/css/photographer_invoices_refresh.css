@@ -421,3 +421,19 @@
 .lpw-invoices-page .lpw-invoice-cards{display:none}
 @media(max-width:900px){.lpw-invoices-page .lp-header-actions{flex:initial;width:100%}.lpw-invoices-page .lpw-invoice-table-wrap{display:none}.lpw-invoices-page .lpw-invoice-cards{display:grid;gap:12px;padding:16px}.lpw-invoice-cards article{border:1px solid #e5e5ea;border-radius:12px;padding:16px}.lpw-invoice-cards article header,.lpw-invoice-cards article footer{display:flex;justify-content:space-between;align-items:center;gap:10px}.lpw-invoice-cards dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lpw-invoice-cards dt{font-size:12px;color:#626978}.lpw-invoice-cards dd{margin:4px 0;font-weight:600}}
 @media(max-width:620px){.lpw-invoices-page .lpw-invoice-summary-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.invoice-money-strip{grid-template-columns:1fr}}
+
+/* Compact horizontal KPI cards, matching invoice detail workspace. */
+.lpw-invoices-page .lpw-invoices-content{gap:16px}
+.lpw-invoices-page .lpw-invoice-summary-strip,.lpw-invoices-page .invoice-money-strip{gap:12px;margin:0}
+.lpw-invoices-page .lpw-invoice-summary-strip article,.lpw-invoices-page .invoice-money-strip article{border-radius:12px;box-shadow:0 2px 8px #17203306;min-height:0}
+.lpw-invoices-page .invoice-quick-filter,.lpw-invoices-page .invoice-money-card{display:flex;align-items:center;gap:12px;padding:16px;min-width:0}
+.lpw-invoices-page .invoice-quick-filter>i,.lpw-invoices-page .invoice-money-card>i{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:10px;font-size:21px}
+.lpw-invoices-page .invoice-kpi-copy{display:grid;gap:4px;min-width:0}
+.lpw-invoices-page .invoice-kpi-copy>span{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#626978}
+.lpw-invoices-page .invoice-kpi-copy>strong{font-size:clamp(19px,1.7vw,25px);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.lpw-invoices-page .invoice-kpi-copy>small{font-size:11px;line-height:1.3}
+.lpw-invoices-page .invoice-money-card>i{background:#f8e8ec;color:#a51e38}
+.lpw-invoices-page .invoice-money-card:nth-child(2)>i{background:#e4f5eb;color:#16794c}
+.lpw-invoices-page .invoice-money-card:nth-child(3)>i{background:#fff2df;color:#a05c14}
+.lpw-invoices-page .invoice-quick-filter:focus-visible{outline:2px solid #a51e38;outline-offset:-3px}
+@media(max-width:650px){.lpw-invoices-page .invoice-quick-filter,.lpw-invoices-page .invoice-money-card{padding:12px;gap:8px}.lpw-invoices-page .invoice-quick-filter>i,.lpw-invoices-page .invoice-money-card>i{width:34px;height:34px;font-size:17px}.lpw-invoices-page .invoice-kpi-copy>strong{font-size:19px}}
