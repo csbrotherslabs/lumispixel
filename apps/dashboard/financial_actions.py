@@ -237,3 +237,35 @@ def payment_draft_snapshot(draft):
     return {"id": draft.pk, "amount": str(draft.amount), "method": draft.method,
             "external_reference": draft.external_reference, "paid_at": draft.paid_at.isoformat(),
             "processor_fee": str(draft.processor_fee), "internal_note": draft.internal_note}
+
+
+@transaction.atomic
+def reverse_payment(profile, invoice_id, payment_id, reason, actor):
+    """Correct a mistaken manual ledger entry; never move external funds."""
+    reason = str(reason or "").strip()
+    if not reason or len(reason) > 140:
+        raise ValidationError("Enter a reversal reason of 1–140 characters.")
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
+    payment = InvoicePayment.objects.select_for_update().for_photographer(profile).filter(pk=payment_id, invoice=invoice).first()
+    if not invoice or not payment or payment.status != InvoicePayment.Status.COMPLETED:
+        raise ValidationError("Select a completed payment on this invoice.")
+    if payment.refunds.exists():
+        raise ValidationError("Payments with refund records require ledger reconciliation.")
+    if payment.method not in {InvoicePayment.Method.CASH, InvoicePayment.Method.CHECK, InvoicePayment.Method.BANK_TRANSFER, InvoicePayment.Method.OTHER}:
+        raise ValidationError("Externally processed payments require reconciliation before reversal.")
+    if invoice.amount_paid < payment.amount or invoice.status == ClientInvoice.Status.VOID:
+        raise ValidationError("Reconcile the invoice ledger before reversal.")
+    from apps.notifications.models import EmailDelivery
+    deliveries = EmailDelivery.objects.select_for_update().filter(event_key=f"payment.receipt:{payment.pk}")
+    if deliveries.filter(status__in=["sending", "uncertain"]).exists():
+        raise ValidationError("Receipt delivery is in progress or uncertain. Reconcile it before reversing.")
+    deliveries.filter(status__in=["pending", "retry"]).update(status="cancelled", next_attempt_at=None)
+    payment.status = InvoicePayment.Status.CANCELED
+    payment.save(update_fields=["status"])
+    invoice.amount_paid -= payment.amount
+    invoice.status = _invoice_status(invoice)
+    invoice.save(update_fields=["amount_paid", "status"])
+    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment_reversed",
+        description=f"PAY-{payment.pk:06d} reversed by user {actor.pk}: {reason}"[:255])
+    return payment
