@@ -4834,6 +4834,8 @@ def invoice_view(request, pk):
     deliveries = {d.event_key: d for d in EmailDelivery.objects.filter(event_key__in=[f"payment.receipt:{p.pk}" for p in payments])}
     for payment in payments:
         payment.receipt_delivery = deliveries.get(f"payment.receipt:{payment.pk}")
+    tab = request.GET.get("tab", "invoice")
+    context["tab"] = tab if tab in {"invoice", "payments", "receipts", "documents", "notes"} else "invoice"
     context["payment_history"] = payments
     context["payment_progress"] = min(100, int(invoice.amount_paid / invoice.total * 100)) if invoice.total else 0
     return render(request, "photographer_workspace/invoices/detail.html", context)
