@@ -1,0 +1,9 @@
+{% extends "photographer_workspace/base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/photographer_transactions_refresh.css' %}">{% endblock %}
+{% block workspace_content %}
+<div class="lp-workspace-page lpw-financial-record-page" id="main-content">
+<nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:financial_overview' %}">Financial</a> / <a href="{% url 'photographer_workspace:transactions' %}">Transactions</a> / <strong>{{ record.reference }}</strong></nav>
+{% include "photographer_workspace/financial/_record_detail.html" %}
+</div>
+{% endblock %}
