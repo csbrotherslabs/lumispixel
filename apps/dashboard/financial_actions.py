@@ -42,6 +42,8 @@ def record_payment(profile, data, *, send_receipt=True):
     if duplicate:
         if str(duplicate.invoice_id) != str(data.get("invoice")) or duplicate.amount != money(data.get("amount")):
             raise ValidationError("Submission key already belongs to a different transaction.")
+        if duplicate.status != InvoicePayment.Status.COMPLETED:
+            raise ValidationError("Confirm this payment through its review page.")
         return duplicate, True
     client = Client.objects.for_photographer(profile).filter(pk=data.get("client")).first()
     if not client:
@@ -155,3 +157,73 @@ def use_credit(profile, credit_id, amount):
     credit.status = InvoiceCredit.Status.APPLIED if credit.remaining_amount == ZERO else InvoiceCredit.Status.DRAFT
     credit.save(update_fields=["remaining_amount", "status"])
     return credit
+
+
+@transaction.atomic
+def save_payment_draft(profile, invoice_id, data):
+    from uuid import uuid4
+    from django.utils.dateparse import parse_date
+    from datetime import datetime, time
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
+    amount = money(data.get("amount"))
+    if not invoice or invoice.status not in ("sent", "partially_paid") or amount > invoice.balance:
+        raise ValidationError("Payment exceeds the available invoice balance.")
+    method = data.get("method", InvoicePayment.Method.OTHER)
+    if method not in dict(InvoicePayment.Method.choices):
+        raise ValidationError("Select a supported payment method.")
+    try:
+        day = parse_date(data.get("payment_date") or timezone.localdate().isoformat())
+        if not day or day > timezone.localdate():
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise ValidationError("Enter a valid payment date no later than today.")
+    reference = str(data.get("external_reference", "")).strip()
+    if len(reference) > 120:
+        raise ValidationError("Payment reference must be at most 120 characters.")
+    key = str(data.get("submission_key") or uuid4().hex)
+    if len(key) > 64:
+        raise ValidationError("Invalid submission key.")
+    draft = _duplicate(InvoicePayment, profile, key)
+    if draft and (draft.invoice_id != invoice.pk or draft.status != InvoicePayment.Status.PENDING):
+        raise ValidationError("This payment is no longer editable.")
+    values = dict(amount=amount, method=method, external_reference=reference,
+                  paid_at=timezone.make_aware(datetime.combine(day, time.min)))
+    if draft:
+        for field, value in values.items():
+            setattr(draft, field, value)
+        draft.save(update_fields=list(values))
+    else:
+        draft = InvoicePayment.objects.create(photographer=profile, invoice=invoice,
+            submission_key=key, status=InvoicePayment.Status.PENDING, **values)
+    return draft
+
+
+@transaction.atomic
+def confirm_payment_draft(profile, invoice_id, draft_id, snapshot, *, send_receipt):
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).get(pk=invoice_id)
+    draft = InvoicePayment.objects.select_for_update().for_photographer(profile).filter(pk=draft_id, invoice=invoice).first()
+    if not draft or payment_draft_snapshot(draft) != snapshot:
+        raise ValidationError("Payment changed. Review it again.")
+    if draft.status == InvoicePayment.Status.COMPLETED:
+        return draft, True
+    if draft.status != InvoicePayment.Status.PENDING or invoice.status not in ("sent", "partially_paid") or draft.amount > invoice.balance:
+        raise ValidationError("Payment is no longer eligible for confirmation.")
+    draft.status = InvoicePayment.Status.COMPLETED
+    draft.save(update_fields=["status"])
+    invoice.amount_paid += draft.amount
+    invoice.status = _invoice_status(invoice)
+    invoice.save(update_fields=["amount_paid", "status"])
+    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment_received",
+        description=f"Payment PAY-{draft.pk:06d} of {draft.amount} recorded.")
+    if send_receipt:
+        from .financial_automation import queue_receipt
+        if not queue_receipt(draft):
+            raise ValidationError("Receipt could not be queued. Confirm without sending or check the client email.")
+    return draft, False
+
+
+def payment_draft_snapshot(draft):
+    return {"id": draft.pk, "amount": str(draft.amount), "method": draft.method,
+            "external_reference": draft.external_reference, "paid_at": draft.paid_at.isoformat()}
