@@ -21,7 +21,7 @@
 <label>Amount <input name="amount" type="number" min=".01" step=".01" value="{{ payment.amount|stringformat:'s' }}" required></label>
 <label>Method <select name="method">{% for value,label in payment_methods %}<option value="{{ value }}" {% if value == payment.method %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>Payment date <input type="date" name="payment_date" value="{{ payment_date }}" max="{{ today|date:'Y-m-d' }}" required></label><label>Reference <input name="external_reference" maxlength="120" value="{{ payment.external_reference }}"></label>
-<button class="lpw-btn">Review changes</button></form></details>
+<label>Processor fee <input name="processor_fee" type="number" min="0" step=".01" value="{{ payment.processor_fee|stringformat:'s' }}"></label><label>Internal note <textarea name="internal_note">{{ payment.internal_note }}</textarea></label><button class="lpw-btn">Review changes</button></form></details>
 <form method="post" action="{% url 'photographer_workspace:invoice_action' invoice.pk 'payment_discard' %}">{% csrf_token %}<input type="hidden" name="payment_id" value="{{ payment.pk }}"><button class="lpw-btn">Discard payment</button></form><a class="lpw-btn" href="{% url 'photographer_workspace:invoice_view' invoice.pk %}">Save draft and return</a>
 </section></div>
 {% endblock %}
