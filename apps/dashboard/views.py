@@ -4819,19 +4819,37 @@ def invoices_workspace(request):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def invoice_create(request):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
+    booking_id = request.GET.get("booking")
+    source_booking = None
+    if booking_id:
+        if not booking_id.isdigit():
+            return HttpResponse(status=400)
+        source_booking = get_object_or_404(ClientSession.objects.for_photographer(request.studio).exclude(status=ClientSession.Status.CANCELLED), pk=booking_id)
     if request.method == "POST":
         try:
+            if source_booking and (str(request.POST.get("booking")) != str(source_booking.pk) or str(request.POST.get("client")) != str(source_booking.client_id)):
+                raise ValidationError({"booking": "This invoice must remain linked to its originating booking."})
             invoice = save_invoice(request.studio, request.POST, send=request.POST.get("intent") == "send")
             messages.success(request, f"{invoice.invoice_number} was {'issued and email queued' if invoice.status == ClientInvoice.Status.SENT else 'saved as a draft'}.")
             return redirect("photographer_workspace:invoice_view", pk=invoice.pk)
         except ValidationError as exc:
             return render(request, "photographer_workspace/invoices/form.html", _invoice_context(request, errors=exc.message_dict if hasattr(exc, "message_dict") else {"__all__": exc.messages}), status=400)
-    return render(request, "photographer_workspace/invoices/form.html", _invoice_context(request))
+    context = _invoice_context(request)
+    if source_booking:
+        billed = ClientInvoice.objects.for_photographer(request.studio).filter(booking=source_booking).exclude(status=ClientInvoice.Status.VOID).aggregate(value=Sum("total"))["value"] or Decimal("0")
+        context.update({"source_booking": source_booking, "initial_client_id": source_booking.client_id,
+            "initial_booking_id": source_booking.pk, "initial_currency": source_booking.payment_currency,
+            "initial_line": {"description": source_booking.event_title or source_booking.session_type, "item_type": "session", "quantity": "1.00", "unit_price": max(Decimal("0"), source_booking.booking_value - billed)}})
+    return render(request, "photographer_workspace/invoices/form.html", context)
 
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def invoice_edit(request, pk):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).prefetch_related("line_items", "payment_schedule"), pk=pk)
     if invoice.status != ClientInvoice.Status.DRAFT:
         messages.error(request, "Only draft invoices can be edited.")
