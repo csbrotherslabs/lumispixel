@@ -104,7 +104,7 @@ def scoped_financial_records(profile, start, end, today=None):
     payments = _dated(InvoicePayment.objects.for_photographer(profile).filter(status=InvoicePayment.Status.COMPLETED), "paid_at", start, end)
     payment_total = payments.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
     # amount_paid is retained as a legacy cash record only when no first-class payment exists.
-    legacy_cash = period_invoices.filter(amount_paid__gt=ZERO, payments__isnull=True).aggregate(
+    legacy_cash = period_invoices.filter(amount_paid__gt=ZERO).exclude(payments__status=InvoicePayment.Status.COMPLETED).aggregate(
         value=Coalesce(Sum("amount_paid"), Value(ZERO), output_field=MONEY_FIELD)
     )["value"]
     refunds = _dated(PaymentRefund.objects.for_photographer(profile).filter(status=PaymentRefund.Status.COMPLETED), "refunded_at", start, end)
