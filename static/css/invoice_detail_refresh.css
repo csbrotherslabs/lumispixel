@@ -1,0 +1,27 @@
+
+.invoice-refresh .invoice-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}
+.invoice-kpis article{background:var(--lp-surface,#fff);border:1px solid #e3e3e7;border-radius:14px;padding:20px;display:grid;gap:8px}
+.invoice-kpis small{font-size:12px;color:#666}
+.invoice-kpis strong{font-size:clamp(16px,1.5vw,23px);font-weight:700}
+.invoice-kpis article:nth-child(3){border-left:4px solid #a51e38}
+.invoice-refresh .lpw-invoice-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);gap:18px;align-items:start}
+.invoice-main{min-width:0;display:grid;gap:18px}
+.invoice-refresh .lpw-invoice-document{min-height:0;padding:24px}
+.invoice-refresh h2{font-size:16px;font-weight:650;margin:0 0 18px}
+.invoice-refresh .lpw-invoice-document table{font-size:13px}
+.invoice-refresh .lpw-invoice-document th,.invoice-refresh .lpw-invoice-document td{padding:14px 10px}
+.invoice-refresh .lpw-invoice-document dl{font-size:13px}
+.invoice-refresh .invoice-balance{background:#f9edf0;color:#851b32;padding:12px;border-radius:8px;font-weight:700}
+.invoice-table-scroll{overflow-x:auto}
+.invoice-history table{width:100%;border-collapse:collapse;font-size:12px}
+.invoice-history th,.invoice-history td{text-align:left;padding:12px 8px;border-bottom:1px solid #e6e6ea;vertical-align:top}
+.invoice-history th{background:#f6f5f6;font-weight:650}
+.invoice-history details[open]{min-width:180px}
+.invoice-history form,.invoice-refresh aside form{display:grid;gap:8px;margin:12px 0}
+.invoice-refresh label{display:grid;gap:5px;font-size:12px}
+.invoice-refresh input:not([type=checkbox]),.invoice-refresh select,.invoice-refresh textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d7d7dc;border-radius:7px;background:#fff;color:#222}
+.invoice-progress{display:grid;gap:6px;margin-bottom:14px}
+.invoice-progress progress{width:100%;height:10px;accent-color:#a51e38}
+.invoice-refresh aside{display:grid;gap:16px}
+@media(max-width:1000px){.invoice-refresh .lpw-invoice-detail-grid{grid-template-columns:1fr}.invoice-refresh .invoice-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.invoice-kpis article{padding:12px}.invoice-refresh .lpw-invoice-document{padding:14px}.invoice-refresh .lpw-invoice-document table{display:block;overflow-x:auto}}
