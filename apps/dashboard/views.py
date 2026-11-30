@@ -3048,8 +3048,12 @@ def bookings_dashboard(request):
                 event_title = event_title.strip()
                 if not event_title or len(event_title) > 255:
                     errors["title"] = "Enter an event title of 1–255 characters."
-            if not session_type:
-                errors["session_type"] = "Enter a session type."
+            if not is_consultation and session_type == "__custom__":
+                session_type = request.POST.get("custom_session_type", "").strip()
+                if not session_type or len(session_type) > 120 or session_type == "__custom__":
+                    errors["custom_session_type"] = "Enter a custom session type of 1–120 characters."
+            elif not session_type or len(session_type) > 120:
+                errors["session_type"] = "Enter a session type of 1–120 characters."
             try:
                 starts_at = parse_local_datetime(profile, request.POST.get("start_date", ""), request.POST.get("start_time", ""))
                 ends_at = parse_local_datetime(profile, request.POST.get("end_date", ""), request.POST.get("end_time", ""))
