@@ -132,6 +132,8 @@ def save_invoice(profile, post, invoice=None, send=False):
     if not client:
         raise ValidationError({"client": "Select a client or provide a new client's name and email."})
     previous_booking_id = invoice.booking_id if invoice else None
+    if post.get("booking") and post.get("standalone_confirm") == "on":
+        raise ValidationError({"booking": "An invoice cannot be both standalone and linked to a booking."})
     booking = None
     if previous_booking_id and not post.get("booking") and post.get("standalone_confirm") != "on":
         raise ValidationError({"booking": "Confirm standalone billing before removing the booking."})
