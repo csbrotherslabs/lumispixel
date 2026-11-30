@@ -1085,7 +1085,7 @@
       setValue('constraint_id', event.constraint_id);
       setValue('mini_id', event.mini_id);
       title.textContent = 'Edit ' + (type === 'mini' ? 'Mini Session' : type.charAt(0).toUpperCase() + type.slice(1));
-      setValue('title', event.name);
+      setValue('title', event.event_title || event.name);
       setValue('location', event.location === 'Away' ? '' : event.location);
       setValue('notes', event.notes);
       setValue('session_type', event.session_type);
