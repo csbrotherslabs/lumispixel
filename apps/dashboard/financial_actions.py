@@ -173,7 +173,7 @@ def save_payment_draft(profile, invoice_id, data):
     if method not in dict(InvoicePayment.Method.choices):
         raise ValidationError("Select a supported payment method.")
     try:
-        day = parse_date(data.get("payment_date") or timezone.localdate().isoformat())
+        day = parse_date(data.get("payment_date") or data.get("paid_at") or timezone.localdate().isoformat())
         if not day or day > timezone.localdate():
             raise ValueError()
     except (ValueError, TypeError):
@@ -187,7 +187,14 @@ def save_payment_draft(profile, invoice_id, data):
     draft = _duplicate(InvoicePayment, profile, key)
     if draft and (draft.invoice_id != invoice.pk or draft.status != InvoicePayment.Status.PENDING):
         raise ValidationError("This payment is no longer editable.")
+    try:
+        fee = Decimal(str(data.get("processor_fee") or "0")).quantize(CENT)
+        if not fee.is_finite() or fee < ZERO or fee > amount:
+            raise ValueError()
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValidationError("Enter a valid nonnegative processor fee no greater than the payment.")
     values = dict(amount=amount, method=method, external_reference=reference,
+                  processor_fee=fee, internal_note=str(data.get("internal_note", "")),
                   paid_at=timezone.make_aware(datetime.combine(day, time.min)))
     if draft:
         for field, value in values.items():
@@ -202,7 +209,9 @@ def save_payment_draft(profile, invoice_id, data):
 @transaction.atomic
 def confirm_payment_draft(profile, invoice_id, draft_id, snapshot, *, send_receipt):
     type(profile).objects.select_for_update().get(pk=profile.pk)
-    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).get(pk=invoice_id)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
+    if not invoice:
+        raise ValidationError("Invoice not found in this workspace.")
     draft = InvoicePayment.objects.select_for_update().for_photographer(profile).filter(pk=draft_id, invoice=invoice).first()
     if not draft or payment_draft_snapshot(draft) != snapshot:
         raise ValidationError("Payment changed. Review it again.")
@@ -226,4 +235,5 @@ def confirm_payment_draft(profile, invoice_id, draft_id, snapshot, *, send_recei
 
 def payment_draft_snapshot(draft):
     return {"id": draft.pk, "amount": str(draft.amount), "method": draft.method,
-            "external_reference": draft.external_reference, "paid_at": draft.paid_at.isoformat()}
+            "external_reference": draft.external_reference, "paid_at": draft.paid_at.isoformat(),
+            "processor_fee": str(draft.processor_fee), "internal_note": draft.internal_note}
