@@ -4689,6 +4689,11 @@ def financial_action(request, action):
     if request.POST.get("confirmed") != "yes":
         return JsonResponse({"errors": {"confirmation": "Confirm this financial action before continuing."}}, status=400)
     try:
+        if action == "payment":
+            from .financial_actions import save_payment_draft
+            invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio), pk=request.POST.get("invoice"), client_id=request.POST.get("client"))
+            draft = save_payment_draft(request.studio, invoice.pk, request.POST)
+            return JsonResponse({"ok": True, "duplicate": False, "record_type": "InvoicePayment", "record_id": draft.pk, "invoice_id": invoice.pk, "detail_url": reverse("photographer_workspace:invoice_view", args=[invoice.pk]), "message": "Payment draft saved. Open the invoice to review and confirm."})
         record, duplicate = handlers[action](request.studio, request.POST)
     except ValidationError as exc:
         return JsonResponse({"errors": _action_errors(exc)}, status=400)
