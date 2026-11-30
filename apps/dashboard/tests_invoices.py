@@ -351,3 +351,29 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertEqual(draft.status, "canceled")
         self.assertEqual(invoice.amount_paid, Decimal("0"))
         self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())
+
+
+    def test_other_workspace_cannot_confirm_or_discard_payment(self):
+        self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
+        invoice = ClientInvoice.objects.get()
+        url = lambda action: reverse("photographer_workspace:invoice_action", args=[invoice.pk, action])
+        review = self.client.post(url("payment_review"), {"amount": "50"})
+        draft = InvoicePayment.objects.get()
+        other = User.objects.create_user(email="other-invoice@example.com", password="test",
+            email_verified=True, account_status=User.AccountStatus.ACTIVE,
+            primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        PhotographerProfile.objects.create(user=other, slug="other-invoice-studio", onboarding_completed=True)
+        self.client.force_login(other)
+        for action, payload in (
+            ("payment", {"review_token": review.context["review_token"], "intent": "send"}),
+            ("payment_discard", {"payment_id": draft.pk}),
+            ("payment_resume", {"payment_id": draft.pk}),
+            ("receipt", {"payment_id": draft.pk}),
+        ):
+            response = self.client.post(url(action), payload)
+            self.assertIn(response.status_code, (403, 404))
+        draft.refresh_from_db()
+        invoice.refresh_from_db()
+        self.assertEqual(draft.status, "pending")
+        self.assertEqual(invoice.amount_paid, Decimal("0"))
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())
