@@ -429,6 +429,7 @@ class ClientSession(PhotographerOwnedModel):
 
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="sessions")
     event_kind = models.CharField(max_length=16, choices=EventKind.choices, default=EventKind.BOOKING)
+    event_title = models.CharField(max_length=255, blank=True, default="")
     session_type = models.CharField(max_length=120)
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveIntegerField(default=120)
