@@ -834,3 +834,19 @@
     grid-template-columns:1fr;
   }
 }
+
+/* Operational directory table replaces member cards. */
+.lpm-page .lpm-directory-table{overflow-x:auto;margin-top:16px;border:1px solid #e8e1dc;border-radius:12px}
+.lpm-page .lpm-directory-table table{width:100%;min-width:780px;border-collapse:separate;border-spacing:0;text-align:left;font-size:13px}
+.lpm-page .lpm-directory-table th{background:#f8f7f5;color:#675f5a;font-size:11px;font-weight:600;white-space:nowrap}
+.lpm-page .lpm-directory-table :is(th,td){padding:14px 12px;border-bottom:1px solid #eee8e4;vertical-align:middle}
+.lpm-page .lpm-directory-table tbody tr:last-child td{border-bottom:0}
+.lpm-page .lpm-directory-table tbody tr:hover{background:#fcfaf9}
+.lpm-page .lpm-directory-person{display:flex;align-items:center;gap:10px;min-width:160px}
+.lpm-page .lpm-directory-person .lpm-avatar{flex-shrink:0}
+.lpm-page .lpm-directory-person small{display:block;color:#756963;font-size:11px;margin-top:4px}
+.lpm-page .lpm-directory-muted{color:#756963;font-size:12px}
+.lpm-page .lpm-directory-table .status{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 9px;background:#f1efed;color:#625a55;font-size:11px;white-space:nowrap}
+.lpm-page .lpm-directory-table .status-active{background:#e8f5ed;color:#166534}
+.lpm-page .lpm-directory-table .status-invited{background:#fff4d9;color:#805500}
+.lpm-page .lpm-directory-table .status i{width:6px;height:6px;border-radius:50%;background:currentColor}
