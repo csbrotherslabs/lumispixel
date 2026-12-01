@@ -6,7 +6,7 @@
   <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:bookings' %}">Bookings</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Booking #LP-{{ booking.pk|stringformat:'04d' }}</strong></nav>
   <header class="lp-workspace-hero lp-page-header lp-booking-detail-header">
     <div class="lp-page-heading">
-      <div class="lp-booking-title-row"><h1 class="lp-page-title" id="workspace-page-title">{{ booking.event_title|default:booking.client }}</h1>{% include "photographer_workspace/components/badge.html" with label=booking.get_status_display variant=booking_status_variant dot=True %}</div>
+      <div class="lp-booking-title-row"><h1 class="lp-page-title" id="workspace-page-title">{{ booking.display_title }}</h1>{% include "photographer_workspace/components/badge.html" with label=booking.get_status_display variant=booking_status_variant dot=True %}</div>
       <p class="lp-page-description">{{ booking.session_type|default:"Photography session" }} · {{ booking.client }} · {{ booking.get_event_kind_display }} · {{ command_start|date:"M j, Y · g:i A" }} · LP-{{ booking.pk|stringformat:'04d' }}</p>
       {% if booking.platform_booking and booking.status == "tentative" %}{% if not booking.platform_booking.acknowledged_at %}<p class="lp-hub-awaiting"><i class="bi bi-clock"></i> Awaiting client acknowledgment</p>{% endif %}{% endif %}
     </div>
