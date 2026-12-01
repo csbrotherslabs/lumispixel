@@ -470,6 +470,14 @@ class ClientSession(PhotographerOwnedModel):
         if self.client_id and self.photographer_id != self.client.photographer_id:
             raise ValidationError({"client": "The client must belong to this photographer."})
 
+    @property
+    def display_title(self):
+        if self.event_title.strip():
+            return self.event_title.strip()
+        if self.session_type.strip():
+            return f"{self.client} — {self.session_type.strip()}"
+        return "Untitled booking"
+
     def __str__(self):
         return f"{self.client} — {self.session_type}"
 
