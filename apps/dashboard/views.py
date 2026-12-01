@@ -3329,7 +3329,7 @@ def booking_detail(request, pk):
         **_booking_contract_summary(booking),
         "starts_at": local_start,
         "ends_at": local_end,
-        "name": str(booking.client), "event_title": booking.event_title or str(booking.client),
+        "name": str(booking.client), "event_title": booking.event_title, "display_title": booking.display_title,
         "session_type": booking.session_type,
         "location": booking.location or "",
         "notes": booking.notes,
@@ -3814,7 +3814,7 @@ def schedule(request):
         term = filter_values["q"]
         booking_number = term.upper().removeprefix("LP-").removeprefix("#")
         query = (Q(client__first_name__icontains=term) | Q(client__last_name__icontains=term) |
-                 Q(session_type__icontains=term) | Q(location__icontains=term))
+                 Q(event_title__icontains=term) | Q(session_type__icontains=term) | Q(location__icontains=term))
         if booking_number.isdigit():
             query |= Q(pk=int(booking_number))
         sessions_queryset = sessions_queryset.filter(query)
@@ -3856,7 +3856,7 @@ def schedule(request):
         "id": session.pk,
         "starts_at": timezone.localtime(session.starts_at),
         "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
-        "name": str(session.client), "event_title": session.event_title or str(session.client), "session_type": session.session_type,
+        "name": str(session.client), "event_title": session.event_title, "display_title": session.display_title, "session_type": session.session_type,
         "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
         "photographer": ", ".join(
             membership.user.full_name or membership.user.email
