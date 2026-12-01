@@ -834,7 +834,7 @@
   function openDrawer(event, button) {
     opener = button;
     layer.querySelector('[data-event-kind]').textContent = event.kind === 'booking' ? 'Booking' : event.kind === 'mini' ? 'Mini session' : event.kind;
-    layer.querySelector('[data-event-title]').textContent = event.name;
+    layer.querySelector('[data-event-title]').textContent = event.display_title || event.name;
     const startsAt = new Date(event.starts_at);
     const endsAt = event.ends_at ? new Date(event.ends_at) : null;
     const statusNode = layer.querySelector('[data-event-status]');
@@ -1102,7 +1102,7 @@
       setValue('constraint_id', event.constraint_id);
       setValue('mini_id', event.mini_id);
       title.textContent = 'Edit ' + (type === 'mini' ? 'Mini Session' : type.charAt(0).toUpperCase() + type.slice(1));
-      setValue('title', event.event_title || event.name);
+      setValue('title', event.event_title || event.display_title || event.name);
       setValue('location', event.location === 'Away' ? '' : event.location);
       setValue('notes', event.notes);
       loadSessionType(event.session_type);
