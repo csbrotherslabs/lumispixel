@@ -37,7 +37,7 @@ def _base_row(kind, item, invoice, occurred_at, amount, currency, booking):
         "id": f"{kind}-{item.pk}", "type": kind, "type_label": kind.title(), "icon": icons[kind],
         "reference": f"{references[kind]}-{item.pk:06d}", "client": str(client),
         "client_url": reverse("photographer_workspace:client_detail", args=[client.pk]),
-        "booking": booking.session_type if booking else "", "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
+        "booking": booking.display_title if booking else "", "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
         "description": description, "date": occurred_at, "sort_amount": amount,
         "preview_url": f"{reverse('photographer_workspace:transactions')}?{kind}={item.pk}",
         "record_url": reverse("photographer_workspace:invoice_view", args=[item.pk]) if kind == "invoice" else reverse("photographer_workspace:financial_record_detail", args=[kind, item.pk]),
