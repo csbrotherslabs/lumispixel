@@ -42,3 +42,8 @@
 .booking-command .bc-table td,.booking-command .bc-table th{font-size:13px}
 .booking-command .bc-gallery strong{overflow-wrap:anywhere}
 @media(max-width:650px){.booking-command .lp-booking-detail-header>.lp-header-actions{align-self:stretch;margin-left:0}.booking-command .bc-signatures{grid-template-columns:1fr}.booking-command .bc-tabs{gap:16px}}
+
+/* Completed lifecycle milestones use semantic success colors. */
+.booking-command .bc-lifecycle li.bc-done .bc-step-icon{background:#16803d;border-color:#16803d;color:#fff}
+.booking-command .bc-lifecycle li.bc-done:after{background:#16803d}
+.booking-command .bc-lifecycle li.bc-done small{color:#166534}
