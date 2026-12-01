@@ -821,7 +821,7 @@
   }
   function readiness(label, value, icon) {
     const normalized = String(value || '').toLowerCase();
-    const tone = normalized === 'paid' || normalized === 'signed' || normalized === 'complete' ? 'success' : normalized === 'not tracked' || normalized === 'not invoiced' ? 'neutral' : 'warning';
+    const tone = normalized === 'paid' || normalized === 'signed' || normalized === 'complete' || normalized === 'confirmed' ? 'success' : normalized === 'not tracked' || normalized === 'not invoiced' ? 'neutral' : 'warning';
     const stateIcon = tone === 'success' ? 'bi-check-circle-fill' : tone === 'warning' ? 'bi-exclamation-circle-fill' : 'bi-dash-circle';
     return '<div class="lpw-readiness-row"><dt><i class="bi ' + icon + '" aria-hidden="true"></i>' + escapeHtml(label) + '</dt><dd class="lpw-readiness-badge is-' + tone + '"><i class="bi ' + stateIcon + '" aria-hidden="true"></i>' + escapeHtml(value) + '</dd></div>';
   }
@@ -846,15 +846,18 @@
     summaryLocation.querySelector('span').textContent = event.location || '';
     const bookingOnly = event.kind === 'booking';
     const clientEvent = bookingOnly || event.kind === 'consultation' || event.kind === 'mini';
+    drawer.classList.toggle('is-booking-preview', bookingOnly);
+    layer.querySelector('[data-preview-reference]').textContent = event.booking_number || '';
+    layer.querySelector('[data-preview-month]').textContent = startsAt.toLocaleDateString([], {month:'short'});
+    layer.querySelector('[data-preview-day]').textContent = startsAt.getDate();
+    layer.querySelector('[data-preview-weekday]').textContent = startsAt.toLocaleDateString([], {weekday:'short'});
+    layer.querySelector('[data-preview-session]').textContent = event.session_type || '';
+    if (bookingOnly && event.duration) layer.querySelector('[data-event-summary]').textContent += ' · ' + event.duration;
+    const initials = String(event.name || '').trim().split(/\s+/).slice(0,2).map(part => part.charAt(0).toUpperCase()).join('');
     const details = bookingOnly ? [
-      section('Session', 'bi-calendar-event', [
-        detail('Date', startsAt.toLocaleDateString([], {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})),
-        detail('Start time', startsAt.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})), endsAt ? detail('End time', endsAt.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})) : '', detail('Duration', event.duration),
-        detail('Session type', event.session_type), detail('Package', event.package), detail('Location', event.location)
-      ]),
-      section('Client', 'bi-person', [detail('Client name', event.name), detail('Email', event.contact_email), detail('Phone', event.contact_phone)]),
-      section('Booking', 'bi-briefcase', [detail('Booking number', event.booking_number), detail('Assigned photographer', event.photographer), detail('Status', event.status)]),
-      section('Readiness', 'bi-clipboard-check', [readiness('Contract', event.contract_status, 'bi-file-earmark-text'), readiness('Payment', event.payment_status, 'bi-credit-card'), readiness('Questionnaire', event.questionnaire_status, 'bi-ui-checks-grid')], 'lpw-event-readiness')
+      section('Booking readiness', 'bi-clipboard-check', [readiness('Booking', event.status, 'bi-calendar-check'), readiness('Contract', event.contract_status, 'bi-file-earmark-text'), readiness('Payment', event.payment_status, 'bi-credit-card'), readiness('Location', event.location === 'Location not set' || !event.location ? 'Not set' : 'Complete', 'bi-geo-alt')], 'lpw-event-readiness'),
+      '<section class="lpw-event-detail-section lpw-preview-client"><h3><i class="bi bi-person" aria-hidden="true"></i>Client</h3><div class="lpw-preview-client-row"><span class="lpw-preview-avatar">' + escapeHtml(initials) + '</span><div><strong>' + escapeHtml(event.name || 'Client') + '</strong><small>Photography client</small></div>' + (event.contact_email ? '<a aria-label="Email client" href="mailto:' + escapeHtml(encodeURIComponent(event.contact_email)) + '"><i class="bi bi-envelope"></i></a>' : '') + (event.contact_phone ? '<a aria-label="Call client" href="tel:' + escapeHtml(String(event.contact_phone).replace(/[^+0-9]/g,'')) + '"><i class="bi bi-telephone"></i></a>' : '') + '</div></section>',
+      section('Session information', 'bi-camera', [detail('Session type', event.session_type), detail('Package', event.package), detail('Assigned photographer', event.photographer)])
     ].join('') : section('Event details', 'bi-calendar-event', [
       clientEvent ? detail('Client / event', event.name) : '', clientEvent ? detail('Contact', event.contact) : '',
       detail('Event type', event.session_type), detail('Date and time', startsAt.toLocaleString([], {dateStyle: 'long', timeStyle: event.all_day ? undefined : 'short'})),
@@ -866,8 +869,8 @@
     warnings.innerHTML = (event.warnings || []).length ? (event.warnings || []).map(function (warning) { return '<p><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' + escapeHtml(warning) + '</span></p>'; }).join('') : (bookingOnly ? '<p class="is-ready"><i class="bi bi-check-circle" aria-hidden="true"></i><span>No active scheduling alerts</span></p>' : '');
     warnings.hidden = !bookingOnly && (!event.warnings || !event.warnings.length);
     const notesWrap = layer.querySelector('[data-event-notes-wrap]');
-    notesWrap.hidden = !event.notes || event.kind === 'vacation';
-    layer.querySelector('[data-event-notes]').textContent = event.notes || '';
+    notesWrap.hidden = bookingOnly || !event.notes || event.kind === 'vacation';
+    layer.querySelector('[data-event-notes]').textContent = bookingOnly ? '' : (event.notes || '');
     function actionMarkup(action, menuItem) {
       const icon = action.icon ? '<i class="bi ' + escapeHtml(action.icon) + '" aria-hidden="true"></i>' : '';
       const variant = action.priority === 'primary' ? 'primary' : action.priority === 'destructive' ? 'destructive' : 'outline';
