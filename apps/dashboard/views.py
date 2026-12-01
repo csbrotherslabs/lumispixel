@@ -1247,6 +1247,12 @@ def create_gallery(request):
     valid_designs = {choice.value for choice in Gallery.DesignTemplate}
     if request.method == "GET" and requested_design in valid_designs:
         initial["design_template"] = requested_design
+    if request.method == "GET" and request.GET.get("booking"):
+        booking_id = request.GET["booking"]
+        if not booking_id.isascii() or not booking_id.isdecimal() or len(booking_id) > 18:
+            raise Http404("Booking not found")
+        booking = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).filter(event_kind=ClientSession.EventKind.BOOKING), pk=booking_id)
+        initial.update({"booking": booking.pk, "client": booking.client_id, "event_date": timezone.localtime(booking.starts_at).date()})
     form = GalleryForm(request.POST or None, request.FILES or None, photographer=profile, initial=initial)
     form.fields["description"].widget.attrs["rows"] = 3
     form.fields["cover_image"].widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
@@ -3745,6 +3751,41 @@ def contract_template_action(request, pk):
     return redirect("photographer_workspace:contract_templates")
 
 
+
+def _schedule_booking_events(sessions, owner):
+    return [{
+        "id": session.pk,
+        "starts_at": timezone.localtime(session.starts_at),
+        "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
+        "name": str(session.client), "event_title": session.event_title, "display_title": session.display_title, "session_type": session.session_type,
+        "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
+        "photographer": ", ".join(
+            membership.user.full_name or membership.user.email
+            for membership in session.assigned_members.all()
+        ) or owner, "status": session.get_status_display(), "status_key": session.status,
+        "kind": session.event_kind,
+        "icon": "bi-chat-square-text" if session.event_kind == ClientSession.EventKind.CONSULTATION else "bi-camera",
+        "warning": session.status == ClientSession.Status.TENTATIVE,
+        "persisted": True, "move_url": reverse("photographer_workspace:reschedule_session", args=[session.pk]),
+        "all_day": False, "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
+        "contact": " · ".join(value for value in (session.client.email, session.client.phone) if value) or "No contact information",
+        "contact_email": session.client.email, "contact_phone": session.client.phone,
+        "package": "Not assigned", **_booking_contract_summary(session),
+        "payment_status": (
+            "Not invoiced" if not session.invoices.all()
+            else "Paid" if all(invoice.status in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all())
+            else "Payment due"
+        ), "questionnaire_status": "Not tracked",
+        "notes": session.notes,
+        "client_id": session.client_id, "booking_value": str(session.booking_value), "pricing_confirmed": session.pricing_confirmed, "payment_currency": session.payment_currency or session.photographer.default_currency, "marketplace_booking": hasattr(session, "platform_booking"), "deposit_amount": str(session.deposit_amount), "deposit_due_date": session.deposit_due_date.isoformat() if session.deposit_due_date else "", "balance_due_date": session.balance_due_date.isoformat() if session.balance_due_date else "",
+        "member_ids": [membership.pk for membership in session.assigned_members.all()],
+        "warnings": (
+            (["Session is tentative"] if session.status == ClientSession.Status.TENTATIVE else [])
+            + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
+        ),
+    } for session in sessions]
+
+
 @photographer_workspace_required
 @require_GET
 def schedule(request):
@@ -3852,37 +3893,7 @@ def schedule(request):
     sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
     owner = request.user.full_name or "Studio photographer"
 
-    events = [{
-        "id": session.pk,
-        "starts_at": timezone.localtime(session.starts_at),
-        "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
-        "name": str(session.client), "event_title": session.event_title, "display_title": session.display_title, "session_type": session.session_type,
-        "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
-        "photographer": ", ".join(
-            membership.user.full_name or membership.user.email
-            for membership in session.assigned_members.all()
-        ) or owner, "status": session.get_status_display(), "status_key": session.status,
-        "kind": session.event_kind,
-        "icon": "bi-chat-square-text" if session.event_kind == ClientSession.EventKind.CONSULTATION else "bi-camera",
-        "warning": session.status == ClientSession.Status.TENTATIVE,
-        "persisted": True, "move_url": reverse("photographer_workspace:reschedule_session", args=[session.pk]),
-        "all_day": False, "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
-        "contact": " · ".join(value for value in (session.client.email, session.client.phone) if value) or "No contact information",
-        "contact_email": session.client.email, "contact_phone": session.client.phone,
-        "package": "Not assigned", **_booking_contract_summary(session),
-        "payment_status": (
-            "Not invoiced" if not session.invoices.all()
-            else "Paid" if all(invoice.status in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all())
-            else "Payment due"
-        ), "questionnaire_status": "Not tracked",
-        "notes": session.notes,
-        "client_id": session.client_id, "booking_value": str(session.booking_value), "pricing_confirmed": session.pricing_confirmed, "payment_currency": session.payment_currency or session.photographer.default_currency, "marketplace_booking": hasattr(session, "platform_booking"), "deposit_amount": str(session.deposit_amount), "deposit_due_date": session.deposit_due_date.isoformat() if session.deposit_due_date else "", "balance_due_date": session.balance_due_date.isoformat() if session.balance_due_date else "",
-        "member_ids": [membership.pk for membership in session.assigned_members.all()],
-        "warnings": (
-            (["Session is tentative"] if session.status == ClientSession.Status.TENTATIVE else [])
-            + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
-        ),
-    } for session in sessions]
+    events = _schedule_booking_events(sessions, owner)
 
     if not filter_values["event_type"] or filter_values["event_type"] == "mini":
         minis = MiniSession.objects.for_photographer(profile).filter(
@@ -5602,8 +5613,23 @@ def team_overview(request):
         {"label": "Unassigned shoots", "value": str(len(day_sessions)), "definition": "Non-cancelled shoots without member-assignment records.", "status": "Needs review" if day_sessions else "Clear", "tone": "warning" if day_sessions else "success", "icon": "bi-exclamation-diamond", "available": True},
     ]
 
+    preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name)
+    for event in preview_events:
+        event["drawer_id"] = f"team-booking-{event['id']}"
+        event["duration"] = str(round((event["ends_at"] - event["starts_at"]).total_seconds() / 60)) + " min"
+        event["actions"] = [
+            {"label": "Open Full Booking", "type": "link", "url": event["url"], "priority": "primary", "icon": "bi-arrow-right"},
+            *([{"label": "Edit Booking", "type": "edit", "priority": "secondary", "icon": "bi-pencil"}] if not event["marketplace_booking"] and event["status_key"] != ClientSession.Status.CANCELLED else []),
+        ]
+
     context = _dashboard_context(request, "team_overview", "Team Overview")
     context.update({
+        "schedule_events": preview_events,
+        "event_form_types": [("booking", "Booking", "bi-camera")],
+        "booking_clients": scope_assigned(Client.objects.all(), request.studio_access).order_by("first_name", "last_name"),
+        "schedule_members": StudioMembership.objects.filter(studio=profile, status=StudioMembership.Status.ACTIVE).select_related("user"),
+        "studio_timezone": str(studio_timezone(profile)),
+        "booking_status_options": ClientSession.Status.choices,
         "selected_date": selected_date,
         "is_today": selected_date == timezone.localdate(),
         "selected_location": selected_location,
