@@ -34,7 +34,7 @@
             <label class="lpw-check is-wide"><input type="checkbox" name="all_day"><span><b>All-day event</b><small>Hide event times and reserve the full day.</small></span></label>
             <label><span>Time zone</span><input value="{{ studio_timezone|default:'UTC' }}" readonly aria-describedby="booking-timezone-help"><small id="booking-timezone-help">Configured in your studio profile.</small></label>
             <label><span>Location</span><input name="location" placeholder="Studio, venue, or address"></label>
-            <label class="is-wide"><span>Photographer</span><select name="team" multiple>{% for member in schedule_members %}<option value="{{ member.pk }}">{{ member.user.full_name|default:member.email }} — {{ member.get_role_display }}</option>{% endfor %}</select><small>Leave empty for the studio owner, or select the assigned photographer(s). Hold Ctrl or ⌘ to select more than one.</small><small class="lpw-field-error"></small></label>
+            <label class="is-wide"><span>Photographer</span>{% if schedule_members %}<select name="team" multiple>{% for member in schedule_members %}<option value="{{ member.pk }}">{{ member.user.full_name|default:member.email }} — {{ member.get_role_display }}</option>{% endfor %}</select><small>Leave empty for the studio owner, or select the assigned photographer(s). Hold Ctrl or ⌘ to select more than one.</small>{% else %}<input type="text" value="{{ request.user.full_name|default:request.user.email }}" readonly aria-label="Assigned photographer"><select name="team" multiple hidden aria-hidden="true" tabindex="-1" style="display:none"></select><small>Automatically assigned to you.</small>{% endif %}<small class="lpw-field-error"></small></label>
           </div>
         </section>
 
