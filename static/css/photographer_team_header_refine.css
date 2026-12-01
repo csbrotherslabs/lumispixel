@@ -334,3 +334,9 @@
 .lpt-page .lpt-shoot-table td:has(.lpt-shoot-actions[open]){position:relative;z-index:120}
 .lpt-page .lpt-shoot-actions[open] .lpt-more-actions__menu{z-index:121;background:#fff}
 @media(max-width:700px){.lpt-page .lpt-header-actions{align-items:flex-start}.lpt-page .lpt-direct-actions{justify-content:flex-start}}
+
+.lpt-page .lpt-direct-actions form{display:flex;flex:0 0 auto;width:auto;min-width:max-content;align-items:center}
+.lpt-page .lpt-direct-actions .lpt-team-refresh{width:auto;min-width:max-content;white-space:nowrap;flex-shrink:0;box-sizing:border-box}
+.lpt-page .lpt-direct-actions :is(a,button){height:40px;box-sizing:border-box;white-space:nowrap}
+.lpt-page .lpt-shoot-actions .lpt-more-actions__menu button{width:100%;box-sizing:border-box;font:inherit;font-size:12px}
+.lpt-page .lpt-shoot-actions .lpt-more-actions__menu :is(a,button) i{display:grid;place-items:center;flex:0 0 25px;background:#faeeee;border-radius:6px}
