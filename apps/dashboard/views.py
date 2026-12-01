@@ -5522,13 +5522,15 @@ def team_overview(request):
             issues.append("Overlaps another booking")
         if missing_location:
             issues.append("Location missing")
-        issues.append("Photographer not assigned")
+        assigned_names = [member.user.full_name or member.user.email for member in session.assigned_members.all() if member.user_id]
+        if not assigned_names:
+            assigned_names = [request.user.full_name or profile.display_name or request.user.email]
         return {
             "session": session,
             "ends_at": ends_at,
             "status": status,
             "tone": tone,
-            "assigned_names": [],
+            "assigned_names": assigned_names,
             "issue": " · ".join(issues),
             "needs_attention": conflict or missing_location or not session.status == ClientSession.Status.COMPLETED,
             "readiness": "Needs attention" if conflict or missing_location else "Assignment needed",
