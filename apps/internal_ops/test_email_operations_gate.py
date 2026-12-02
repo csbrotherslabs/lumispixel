@@ -11,7 +11,7 @@ from apps.internal_ops.models import InternalAuditEvent
 class EmailOperationsGateTests(TestCase):
     def setUp(self):
         User = get_user_model()
-        self.admin = User.objects.create_user(email="ops-admin@example.com", password="test-password",
+        self.admin = User.objects.create_superuser(email="ops-admin@example.com", password="test-password",
             is_superuser=True, is_staff=True, account_status=User.AccountStatus.ACTIVE, email_verified=True)
         self.customer = User.objects.create_user(email="ops-customer@example.com", password="test-password",
             account_status=User.AccountStatus.ACTIVE, email_verified=True)
