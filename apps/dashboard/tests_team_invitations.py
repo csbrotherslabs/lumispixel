@@ -109,7 +109,8 @@ class TeamInvitationTests(TestCase):
         self.assertEqual(member_user.email, "member@example.com")
         self.assertTrue(member_user.check_password("original-password"))
         self.assertTrue(member_user.email_verified)
-        self.assertEqual(member_user.full_name, "Avery Stone")
+        # Studio metadata updates must not modify the global account identity.
+        self.assertEqual(member_user.full_name, "Before Name")
         self.assertEqual(membership.additional_locations, ["North", "South"])
         self.assertEqual(membership.working_days, ["mon", "fri"])
         self.assertTrue(StudioMembershipEvent.objects.filter(membership=membership, actor=self.owner).exists())
