@@ -43,6 +43,11 @@ def reconcile_pending_transactional_emails(limit=100):
             row.save(update_fields=["status", "last_error", "next_attempt_at"])
             EmailAttempt.objects.filter(delivery=row, number=row.attempt_count, finished_at__isnull=True).update(
                 finished_at=now, outcome="uncertain", error_code="WorkerOutcomeUnknown")
+    from .provider_reconciliation import reconcile_provider_events
+    try:
+        reconcile_provider_events(limit=limit)
+    except Exception:
+        logger.exception("Provider evidence reconciliation failed")
     from .lifecycle import purge_sensitive_payloads
     EmailDelivery.objects.filter(status__in=[EmailDelivery.Status.PENDING, EmailDelivery.Status.RETRY], expires_at__lte=now).update(status=EmailDelivery.Status.EXPIRED, last_error="ExpiredBeforeDispatch", next_attempt_at=None)
     purge_sensitive_payloads()
