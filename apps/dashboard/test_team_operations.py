@@ -27,3 +27,16 @@ class TeamOperationsTests(SimpleTestCase):
         member = SimpleNamespace(working_days=["wed"], working_hours_start=self.start.time(),
             working_hours_end=self.end.time(), time_zone="UTC")
         self.assertEqual(working_windows(member, None, (self.start, self.end)), [(self.start, self.end)])
+
+    def test_directory_capacity_preserves_zero_and_unknown(self):
+        from apps.dashboard.team_operations import directory_row_metrics
+        base = {"status": "Unavailable", "utilization": None, "available_hours": 0}
+        self.assertEqual(directory_row_metrics(base)["capacity_label"], "No working capacity")
+        self.assertEqual(directory_row_metrics(dict(base, available_hours=None))["capacity_label"], "Not configured")
+        self.assertEqual(directory_row_metrics(dict(base, utilization=0))["capacity_label"], "0%")
+
+    def test_inactive_directory_resource_has_no_assignment(self):
+        from apps.dashboard.team_operations import directory_row_metrics
+        row = directory_row_metrics(None)
+        self.assertIsNone(row["assignment_id"])
+        self.assertEqual(row["capacity_label"], "Not applicable")
