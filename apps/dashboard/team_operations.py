@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from apps.dashboard.models import ScheduleConstraint, StudioMembership
 from apps.dashboard.scheduling import studio_timezone
-from apps.clients.models import ClientSession
+from apps.clients.models import ClientSession, MiniSession
 
 
 def resources(event):
@@ -70,7 +70,10 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
     sessions = [s for s in sessions if interval(s)[1] > bounds[0]]
     constraints = list(ScheduleConstraint.objects.filter(studio=studio, blocks_booking=True,
         starts_at__lt=horizon_end, ends_at__gt=day_start).prefetch_related("assigned_members"))
-    owner_ids = {m.pk for m in members if m.user_id == owner.pk}
+    minis = [m for m in MiniSession.objects.for_photographer(studio).exclude(
+        status=MiniSession.Status.CANCELLED).filter(starts_at__lt=horizon_end).prefetch_related("assigned_members")
+        if interval(m)[1] > bounds[0]]
+    owner_ids = set(StudioMembership.objects.filter(studio=studio, user=owner).values_list("pk", flat=True))
     def canonical(event):
         ids = resources(event)
         return (ids - owner_ids) | ({None} if ids & owner_ids else set())
@@ -85,11 +88,18 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
                 conflicts.update((s.pk, other.pk))
         if any((c.entire_team or assigned[s.pk] & ids) and intersects(interval(s), (c.starts_at, c.ends_at)) for c, ids in blocks):
             conflicts.add(s.pk)
+    mini_resources = {m.pk: canonical(m) for m in minis}
+    for s in sessions:
+        if s.status != ClientSession.Status.COMPLETED and any(
+            assigned[s.pk] & mini_resources[m.pk] and intersects(interval(s), interval(m)) for m in minis
+        ):
+            conflicts.add(s.pk)
     rows = []
     for key, member in [(None, None)] + [(pk, m) for pk, m in active.items() if m.user_id != owner.pk]:
         keys = {key} if key is not None else {None} | {pk for pk, m in active.items() if m.user_id == owner.pk}
         events = [s for s in sessions if assigned[s.pk] & keys and intersects(interval(s), bounds)]
-        intervals = [interval(s) for s in events]
+        mini_events = [m for m in minis if mini_resources[m.pk] & keys and intersects(interval(m), bounds)]
+        intervals = [interval(s) for s in events] + [interval(m) for m in mini_events]
         scheduled = sum((min(b, bounds[1])-max(a, bounds[0])).total_seconds()/60 for a,b in intervals)
         configured = next((m for m in active.values() if m.user_id == owner.pk), None) if key is None else member
         windows = working_windows(configured, studio, bounds)
@@ -100,7 +110,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         used = None if windows is None else sum(minutes_union(intervals + blocked, w)-minutes_union(blocked,w) for w in windows)
         remaining = None if available is None else max(0, available - (used or 0))
         conflict_count = sum(s.pk in conflicts for s in events)
-        busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals))
+        busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals)) or any(interval(m)[0] <= now < interval(m)[1] for m in mini_events)
         ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
         upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)
         current = next((s for s in upcoming if interval(s)[0] <= now < interval(s)[1]), None)
@@ -110,7 +120,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
             role=member.get_role_display() if member else "Owner", assignment=next_booking.display_title if next_booking else "No upcoming booking",
             assignment_id=next_booking.pk if next_booking else None, assignment_current=bool(current),
             assignment_at=next_booking.starts_at if next_booking else None,
-            assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events),
+            assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events) + len(mini_events),
             scheduled_hours=round(scheduled/60,2), available_hours=None if available is None else round(available/60,2),
             utilization=round(100*scheduled/available) if available else None, overlaps=conflict_count,
             status="Conflict" if conflict_count else "On assignment" if busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
