@@ -28,14 +28,14 @@
         </div>
       </section>
     {% endfor %}
-    <section class="lpw-nav-group lpw-nav-group--standalone{% if automation_active %} is-active{% endif %}" data-nav-group>
+    {% if studio_nav_owner %}<section class="lpw-nav-group lpw-nav-group--standalone{% if automation_active %} is-active{% endif %}" data-nav-group>
       <div class="lpw-nav-group__items">
         <a href="{% url 'photographer_workspace:workflows' %}" class="{% if automation_active %}is-active{% endif %}" {% if automation_active %}aria-current="page"{% endif %} data-tooltip="Automation">
           <i class="bi bi-lightning-charge" aria-hidden="true"></i>
           <span>Automation</span>
         </a>
       </div>
-    </section>
+    </section>{% endif %}
   </nav>
   <footer class="lp-workspace-sidebar-footer"><span>Photographer Workspace</span><strong>{{ identity.name }}</strong><a href="{% url 'core:index' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to LumisPixel</a></footer>
 </aside>
