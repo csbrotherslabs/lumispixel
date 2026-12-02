@@ -5177,6 +5177,7 @@ def team_members(request):
         "is_owner": True,
         "can_manage": True,
     }
+    owner["effective_permissions"] = sorted(ROLE_PERMISSIONS[StudioMembership.Role.OWNER]) if owner_user.can_login else []
     owner.update(directory_row_metrics(metrics.get(None) if owner_user.can_login else None))
     owner_matches = (
         (not query or query.casefold() in f"{name} {owner_user.email}".casefold())
@@ -5223,6 +5224,7 @@ def team_members(request):
             "status_code": membership.status,
             "specialties": [item.name for item in membership.specialties.all()],
             **directory_row_metrics(metrics.get(membership.pk)),
+            "effective_permissions": sorted(ROLE_PERMISSIONS[membership.role]) if membership.status == StudioMembership.Status.ACTIVE and member_user and member_user.can_login else [],
             "working_hours": f"{membership.working_hours_start:%H:%M}–{membership.working_hours_end:%H:%M}" if membership.working_hours_start and membership.working_hours_end else "",
             "time_zone": membership.time_zone,
             "last_active": member_user.last_login if member_user else None,
@@ -5312,7 +5314,7 @@ def team_member_detail(request, pk):
                 "deactivate": StudioMembership.Status.INACTIVE,
                 "suspend": StudioMembership.Status.SUSPENDED,
             }[action]
-            if membership.role == StudioMembership.Role.OWNER and target_status != StudioMembership.Status.ACTIVE:
+            if (membership.role == StudioMembership.Role.OWNER or membership.user_id == profile.user_id) and target_status != StudioMembership.Status.ACTIVE:
                 errors["owner"] = "Owner access can only be changed through an ownership transfer."
             if not errors:
                 membership.status = target_status
@@ -5353,9 +5355,9 @@ def team_member_detail(request, pk):
             if role not in StudioMembership.Role.values: errors["role"] = "Choose a valid role."
             if membership.user_id == request.user.id and role != membership.role:
                 errors["role"] = "You cannot change your own role."
-            if membership.role == StudioMembership.Role.OWNER and role != membership.role:
+            if (membership.role == StudioMembership.Role.OWNER or membership.user_id == profile.user_id) and role != membership.role:
                 errors["role"] = "Transfer ownership before changing the Owner role."
-            if role == StudioMembership.Role.OWNER and not actor_access.allows("assign_owner"):
+            if role == StudioMembership.Role.OWNER and membership.user_id != profile.user_id:
                 errors["role"] = "Only an Owner can assign Owner access."
             if role != membership.role and request.POST.get("confirm") != "yes":
                 errors["confirm"] = "Confirm this sensitive role change to continue."
@@ -5412,7 +5414,7 @@ def team_member_detail(request, pk):
         ).exclude(status=ClientSession.Status.CANCELLED).select_related("client").order_by("starts_at")[:6]
     )
     from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
-    operational = directory_row_metrics(directory_metrics(profile, timezone.now()).get(membership.pk))
+    operational = directory_row_metrics(directory_metrics(profile, timezone.now()).get(None if membership.user_id == profile.user_id else membership.pk))
     constraints = ScheduleConstraint.objects.filter(studio=profile, ends_at__gt=timezone.now()).filter(
         Q(entire_team=True) | Q(assigned_members=membership)).distinct().order_by("starts_at")[:10]
     assignment_choices = ClientSession.objects.for_photographer(profile).filter(
