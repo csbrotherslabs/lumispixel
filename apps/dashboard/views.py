@@ -5223,6 +5223,8 @@ def team_members(request):
             "status_code": membership.status,
             "specialties": [item.name for item in membership.specialties.all()],
             **directory_row_metrics(metrics.get(membership.pk)),
+            "working_hours": f"{membership.working_hours_start:%H:%M}–{membership.working_hours_end:%H:%M}" if membership.working_hours_start and membership.working_hours_end else "",
+            "time_zone": membership.time_zone,
             "last_active": member_user.last_login if member_user else None,
             "is_owner": False, "can_manage": True,
         })
