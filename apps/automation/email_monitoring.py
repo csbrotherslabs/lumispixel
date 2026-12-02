@@ -11,7 +11,7 @@ from apps.notifications.models import BrevoEmailEvent, EmailDelivery
 
 PERIODS = (1, 7, 30, 90)
 FAILURE_EVENTS = ("hard_bounce", "blocked", "invalid_email", "error")
-FILTERS = ("all", "accepted", "delivered", "deferred", "provider_failure", "complaint", "pending", "sending", "retry", "uncertain", "dead", "cancelled", "expired")
+FILTERS = ("all", "accepted", "delivered", "partial_delivery", "deferred", "provider_failure", "complaint", "pending", "sending", "retry", "uncertain", "dead", "cancelled", "expired")
 
 
 def delivery_rows(days, now=None):
@@ -39,6 +39,7 @@ def filtered_rows(rows, status):
     predicates = {
         "accepted": Q(status="sent"),
         "delivered": Q(has_delivery=True),
+        "partial_delivery": Q(delivered_count__gt=0, has_delivery=False),
         "deferred": Q(has_deferred=True),
         "provider_failure": Q(has_failure=True),
         "complaint": Q(has_complaint=True),
