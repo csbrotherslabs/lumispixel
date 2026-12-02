@@ -5148,7 +5148,8 @@ def team_members(request):
     if availability not in {"", *(choice[0] for choice in StudioMembership.Availability.choices)}: availability = ""
     if sort not in {"name", "role", "status", "location", "recent"}: sort = "name"
 
-    name = request.user.full_name or profile.display_name or request.user.email
+    owner_user = profile.user
+    name = owner_user.full_name or profile.display_name or owner_user.email
     location = ", ".join(part for part in (profile.city, profile.state, profile.country) if part)
     # Keep directory locations concise while retaining the persisted value for filtering and tooltips.
     us_states = {"Kansas": "KS", "Oregon": "OR"}
@@ -5156,24 +5157,24 @@ def team_members(request):
     compact_location = ", ".join(part for part in (profile.city, compact_state) if part) or "Not configured"
     owner = {
         "name": name,
-        "email": request.user.email,
+        "email": owner_user.email,
         "initials": "".join(part[0] for part in name.split()[:2]).upper() or "LP",
         "role": "Owner",
         "permission_summary": ACCESS_SUMMARIES[StudioMembership.Role.OWNER],
-        "status": "Active" if request.user.can_login else "Inactive",
+        "status": "Active" if owner_user.can_login else "Inactive",
         "location": compact_location,
         "full_location": location or "Not configured",
         "availability": "Not configured",
         "availability_code": "not_configured",
-        "status_code": "active" if request.user.can_login else "inactive",
+        "status_code": "active" if owner_user.can_login else "inactive",
         "specialties": list(profile.specialties.values_list("name", flat=True)),
         "assignment": "No assignment recorded",
-        "last_active": request.user.last_login,
+        "last_active": owner_user.last_login,
         "is_owner": True,
         "can_manage": True,
     }
     owner_matches = (
-        (not query or query.casefold() in f"{name} {request.user.email}".casefold())
+        (not query or query.casefold() in f"{name} {owner_user.email}".casefold())
         and (not role or role == "owner")
         and (not status or status == owner["status"].casefold())
         and (not location_filter or location_filter == (location or "Not configured"))
@@ -5261,11 +5262,11 @@ def team_members(request):
         "pending_invitations": pending_invitations,
         "summary": {
             "total": StudioMembership.objects.filter(studio=profile).exclude(status="invited").count() + 1,
-            "active": StudioMembership.objects.filter(studio=profile, status="active").count() + (1 if request.user.can_login else 0),
+            "active": StudioMembership.objects.filter(studio=profile, status="active").count() + (1 if owner_user.can_login else 0),
             "managers": StudioMembership.objects.filter(studio=profile, role="studio_manager").count(),
             "photographers": StudioMembership.objects.filter(studio=profile, role="photographer").count(),
             "pending": StudioMembership.objects.filter(studio=profile, status="invited").count(),
-            "inactive": StudioMembership.objects.filter(studio=profile, status__in=("inactive", "access_suspended")).count() + (0 if request.user.can_login else 1),
+            "inactive": StudioMembership.objects.filter(studio=profile, status__in=("inactive", "access_suspended")).count() + (0 if owner_user.can_login else 1),
         },
     })
     return render(request, "photographer_workspace/team/members.html", context)
@@ -5506,112 +5507,57 @@ def team_overview(request):
     locations, day_sessions, upcoming, day_start, day_end = studio_sessions(profile, selected_date, selected_location)
     upcoming_end = day_end + timedelta(days=14)
 
-    # ClientSession is the booking/schedule source of truth. Team-member assignment
-    # records do not exist yet, so this overview deliberately reports that gap and
-    # links back to the established booking workflow rather than inventing one.
+    from apps.dashboard.team_operations import snapshot
     now = timezone.now()
-
-    def overlaps(candidate, collection):
-        return any(sessions_overlap(candidate, other) for other in collection)
-
-    def assignment_row(session, collection, upcoming_row=False):
-        ends_at = session.starts_at + timedelta(minutes=session.duration_minutes)
-        conflict = overlaps(session, collection)
-        missing_location = not bool(session.location.strip())
-        if session.status == ClientSession.Status.COMPLETED:
-            status, tone = "Completed", "success"
-        elif conflict:
-            status, tone = "Conflict", "danger"
-        elif not upcoming_row and session.starts_at <= now < ends_at:
-            status, tone = "In progress", "info"
-        elif not upcoming_row and now >= ends_at:
-            status, tone = "Delayed", "danger"
-        else:
-            status, tone = "Unassigned", "warning"
-        issues = []
-        if conflict:
-            issues.append("Overlaps another booking")
-        if missing_location:
-            issues.append("Location missing")
-        assigned_names = [member.user.full_name or member.user.email for member in session.assigned_members.all() if member.user_id]
-        if not assigned_names:
-            assigned_names = [request.user.full_name or profile.display_name or request.user.email]
-        return {
-            "session": session,
-            "ends_at": ends_at,
-            "status": status,
-            "tone": tone,
-            "assigned_names": assigned_names,
-            "issue": " · ".join(issues),
-            "needs_attention": conflict or missing_location or not session.status == ClientSession.Status.COMPLETED,
-            "readiness": "Needs attention" if conflict or missing_location else "Assignment needed",
-        }
-
-    today_assignments = [assignment_row(session, day_sessions) for session in day_sessions]
-    upcoming_assignments = [assignment_row(session, upcoming, True) for session in upcoming]
-    upcoming_assignments.sort(key=lambda row: (not row["needs_attention"], row["session"].starts_at))
-    upcoming_assignments = upcoming_assignments[:5]
-
-    # Membership, assignment, availability, leave, and role-change audit records
-    # do not exist yet. Keep the activity timeline empty rather than repurposing
-    # CRM or gallery events as team activity.
-    activity = []
-    owner_name = request.user.full_name or profile.display_name or request.user.email
+    metrics = snapshot(profile, day_start, day_end, upcoming_end, now)
+    owner_name = metrics["names"][None]
     initials = "".join(part[0] for part in owner_name.split()[:2]).upper() or "LP"
-    confirmed = sum(session.status == ClientSession.Status.CONFIRMED for session in day_sessions)
     owner_location = ", ".join(part for part in (profile.city, profile.state, profile.country) if part) or "Location not configured"
-    member_matches = (
-        (not search_term or search_term.casefold() in owner_name.casefold())
-        and (not selected_role or selected_role == "owner")
-        and (not selected_location or selected_location == owner_location)
-        and (not selected_availability or selected_availability == "not_configured")
-    )
-    workload_rows = [{
-        "name": owner_name,
-        "initials": initials,
-        "role": "Owner",
-        "assigned_shoots": None,
-        "scheduled_hours": None,
-        "available_hours": None,
-        "utilization": None,
-        "overlaps": None,
-        "status": "Insufficient data",
-        "tone": "neutral",
-    }]
+    workload_rows = metrics["rows"]
+    confirmed = sum(session.status == ClientSession.Status.CONFIRMED for session in day_sessions)
+    member_matches = True
 
+    def assignment_row(session):
+        ids = metrics["assigned"].get(session.pk, {None})
+        names = [metrics["names"][pk] for pk in ids if pk in metrics["names"]]
+        conflict = session.pk in metrics["conflicts"]
+        missing = not names
+        attention = session.status != ClientSession.Status.COMPLETED and (conflict or missing or not session.location.strip())
+        return {"session": session, "assigned_names": names, "needs_attention": attention,
+                "status": "Conflict" if conflict else "Unassigned" if missing else session.get_status_display(),
+                "tone": "danger" if conflict else "warning" if missing else "success"}
+
+    today_assignments = [assignment_row(s) for s in day_sessions]
+    upcoming_assignments = [assignment_row(s) for s in upcoming]
+    upcoming_assignments.sort(key=lambda row: (not row["needs_attention"], row["session"].starts_at))
     alerts = []
     for row in today_assignments + upcoming_assignments:
+        if not row["needs_attention"]:
+            continue
         session = row["session"]
-        timing = timezone.localtime(session.starts_at)
-        if row["status"] == "Conflict":
-            alerts.append({
-                "severity": "Critical", "tone": "critical", "icon": "bi-calendar2-x",
-                "title": "Scheduling conflict",
-                "explanation": "This booking overlaps another shoot. No member assignment exists to resolve coverage.",
-                "affected": f"{session.session_type} · {session.client}", "timing": timing,
-                "action": "Review booking", "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
-            })
-        if session.status != ClientSession.Status.COMPLETED:
-            alerts.append({
-                "severity": "Attention", "tone": "attention", "icon": "bi-person-exclamation",
-                "title": "Unassigned upcoming shoot" if session.starts_at >= day_end else "Unassigned shoot",
-                "explanation": "No photographer assignment is recorded for this booking.",
-                "affected": f"{session.session_type} · {session.client}", "timing": timing,
-                "action": "View booking", "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
-            })
-    alerts.append({
-        "severity": "Information", "tone": "information", "icon": "bi-info-circle",
-        "title": "Availability not configured",
-        "explanation": "Working hours and time off are not configured, so capacity and leave conflicts cannot be calculated.",
-        "affected": owner_name, "timing_label": "Selected day",
-        "action": "View members", "url": reverse("photographer_workspace:team_members"),
-    })
+        alerts.append({"severity": "Attention", "tone": "attention", "icon": "bi-calendar2-x",
+            "title": row["status"] if row["status"] in ("Conflict", "Unassigned") else "Location missing",
+            "explanation": "Review assignment, scheduling conflicts or missing location.",
+            "affected": session.display_title, "action": "Review booking",
+            "url": reverse("photographer_workspace:booking_detail", args=[session.pk])})
+    for row in workload_rows:
+        if row["available_hours"] is None:
+            alerts.append({"severity": "Information", "tone": "information", "icon": "bi-info-circle",
+                "title": "Availability not configured", "explanation": "Configure working hours to calculate capacity.",
+                "affected": row["name"], "action": "View members",
+                "url": reverse("photographer_workspace:team_members")})
+    activity = [{"title": event.action.replace("_", " ").title(),
+                 "description": event.membership.email, "at": event.occurred_at, "icon": "bi-person-gear"}
+                for event in StudioMembershipEvent.objects.filter(membership__studio=profile)
+                .select_related("membership__user").order_by("-occurred_at")[:10]]
+    unassigned = sum(not row["assigned_names"] and row["session"].status != ClientSession.Status.COMPLETED for row in today_assignments)
     kpis = [
-        {"label": "Active Team Members", "value": "1", "definition": "Active people with access to this studio workspace.", "status": "Current", "tone": "success", "icon": "bi-people", "available": True},
-        {"label": "Available Today", "value": "—", "definition": "Members inside configured working hours with remaining capacity.", "status": "Not configured", "tone": "neutral", "icon": "bi-person-check", "available": False},
-        {"label": "On Assignment", "value": "—", "definition": "Members linked to an active shoot on the selected date.", "status": "Data unavailable", "tone": "neutral", "icon": "bi-camera", "available": False},
-        {"label": "Unassigned shoots", "value": str(len(day_sessions)), "definition": "Non-cancelled shoots without member-assignment records.", "status": "Needs review" if day_sessions else "Clear", "tone": "warning" if day_sessions else "success", "icon": "bi-exclamation-diamond", "available": True},
+        {"label": "Active Team Members", "value": metrics["active_count"], "status": "Current", "icon": "bi-people"},
+        {"label": "Available Today", "value": sum(row["ready"] for row in workload_rows), "status": "Configured capacity only", "icon": "bi-person-check"},
+        {"label": "On Assignment", "value": sum(row["busy"] for row in workload_rows), "status": "In progress", "icon": "bi-camera"},
+        {"label": "Unassigned shoots", "value": unassigned, "status": "Needs review" if unassigned else "Clear", "icon": "bi-exclamation-diamond"},
     ]
+    upcoming_assignments = upcoming_assignments[:5]
 
     preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name)
     for event in preview_events:
@@ -5656,7 +5602,7 @@ def team_overview(request):
         "capacity_percent": None,
         "total_hours": None,
         "last_updated": timezone.now(),
-        "is_solo": True,
+        "is_solo": metrics["active_count"] <= 1,
         "is_multi_location": len(locations) > 1,
     })
     return render(request, "photographer_workspace/team/overview.html", context)
