@@ -159,16 +159,27 @@ def _reverse_module(module):
     return reverse(f"photographer_workspace:{module['url_name']}")
 
 
-def _workspace_nav(active_key):
+NAV_PERMISSIONS = {"crm": "clients", "leads": "clients", "clients": "clients",
+    "bookings": "bookings", "calendar": "schedule", "galleries": "galleries",
+    "all_galleries": "galleries", "financial_overview": "financials", "transactions": "financials",
+    "growth": "growth", "analytics": "analytics", "team_overview": "team",
+    "team_members": "manage_members", "team_performance": "team", "settings": "settings"}
+
+
+def _workspace_nav(active_key, access=None):
     active_key = NAV_ACTIVE_ALIASES.get(active_key, active_key)
     groups = []
     for index, group in enumerate(NAVIGATION):
         items = []
         for key, title, icon in group["items"]:
+            if access and key in NAV_PERMISSIONS and not access.allows(NAV_PERMISSIONS[key]):
+                continue
             module = MODULE_BY_KEY[key]
             items.append({"key": key, "title": title, "icon": icon, "url": _reverse_module(module), "active": key == active_key})
-        if group["title"] == "Galleries" and getattr(settings, "VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED", False):
+        if group["title"] == "Galleries" and (access is None or access.membership is None) and getattr(settings, "VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED", False):
             items.append({"key": "private_gallery_requests", "title": "Access requests", "icon": "bi-person-check", "url": reverse("photographer_workspace:private_gallery_requests"), "active": active_key == "private_gallery_requests"})
+        if not items:
+            continue
         groups.append({"title": group["title"], "icon": group["icon"], "id": f"nav-group-{index}", "items": items, "expanded": not group["title"] or any(item["active"] for item in items), "active": any(item["active"] for item in items)})
     return groups
 
@@ -207,7 +218,9 @@ def photographer_workspace_required(view_func):
                       "settings", "revenue", "payments"}
         team_pages = {"team_overview", "team_members", "team_member_detail", "invite_member",
                       "invitation_action", "team_performance", "team_performance_member"}
-        if name in owner_only and not request.studio_access.allows("financials" if name not in {"growth"} else "growth"):
+        if name in owner_only and not request.studio_access.allows({"growth": "growth", "settings": "settings", "billing": "billing"}.get(name, "financials")):
+            raise PermissionDenied
+        if name in NAV_PERMISSIONS and not request.studio_access.allows(NAV_PERMISSIONS[name]):
             raise PermissionDenied
         if name in team_pages and not request.studio_access.allows("team"):
             raise PermissionDenied
@@ -287,7 +300,7 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
     modules = [m | {"url": _reverse_module(m)} for m in WORKSPACE_MODULES if m["key"] != "dashboard"]
     context = {
-        "active_key": active_key, "page_title": title, "workspace_nav": _workspace_nav(active_key),
+        "active_key": active_key, "page_title": title, "workspace_nav": _workspace_nav(active_key, request.studio_access),
         "photographer_profile": profile, "identity": _identity(profile, request.user), "greeting": greeting,
         "welcome_name": request.user.first_name or (request.user.full_name.split()[0] if request.user.full_name else "Photographer"),
         "summary_cards": _dashboard_summary(profile),
