@@ -89,11 +89,18 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         if any((c.entire_team or assigned[s.pk] & ids) and intersects(interval(s), (c.starts_at, c.ends_at)) for c, ids in blocks):
             conflicts.add(s.pk)
     mini_resources = {m.pk: canonical(m) for m in minis}
-    for s in sessions:
-        if s.status != ClientSession.Status.COMPLETED and any(
-            assigned[s.pk] & mini_resources[m.pk] and intersects(interval(s), interval(m)) for m in minis
-        ):
-            conflicts.add(s.pk)
+    mini_conflicts = set()
+    for i, mini in enumerate(minis):
+        ids = mini_resources[mini.pk]
+        for other in minis[i+1:]:
+            if ids & mini_resources[other.pk] and intersects(interval(mini), interval(other)):
+                mini_conflicts.update((mini.pk, other.pk))
+        for session in sessions:
+            if session.status != ClientSession.Status.COMPLETED and ids & assigned[session.pk] and intersects(interval(mini), interval(session)):
+                conflicts.add(session.pk)
+                mini_conflicts.add(mini.pk)
+        if any((c.entire_team or ids & resources_) and intersects(interval(mini), (c.starts_at, c.ends_at)) for c, resources_ in blocks):
+            mini_conflicts.add(mini.pk)
     rows = []
     for key, member in [(None, None)] + [(pk, m) for pk, m in active.items() if m.user_id != owner.pk]:
         keys = {key} if key is not None else {None} | {pk for pk, m in active.items() if m.user_id == owner.pk}
@@ -109,7 +116,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
             available = 0
         used = None if windows is None else sum(minutes_union(intervals + blocked, w)-minutes_union(blocked,w) for w in windows)
         remaining = None if available is None else max(0, available - (used or 0))
-        conflict_count = sum(s.pk in conflicts for s in events)
+        conflict_count = sum(s.pk in conflicts for s in events) + sum(m.pk in mini_conflicts for m in mini_events)
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals)) or any(interval(m)[0] <= now < interval(m)[1] for m in mini_events)
         ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
         upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)
@@ -125,7 +132,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
             utilization=round(100*scheduled/available) if available else None, overlaps=conflict_count,
             status="Conflict" if conflict_count else "On assignment" if busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
             tone="danger" if conflict_count else "success" if ready else "neutral", ready=ready, busy=busy))
-    return dict(rows=rows, names=names, assigned=assigned, conflicts=conflicts,
+    return dict(rows=rows, names=names, assigned=assigned, conflicts=conflicts, mini_conflicts=mini_conflicts,
                 active_count=int(owner.can_login)+sum(m.user_id != owner.pk for m in active.values()))
 
 
