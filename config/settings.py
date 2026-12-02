@@ -179,6 +179,7 @@ SESSION_COOKIE_AGE = int(os.getenv("DJANGO_SESSION_COOKIE_AGE", str(14 * 24 * 60
 SESSION_SAVE_EVERY_REQUEST = False
 LOGOUT_REDIRECT_URL = "core:index"
 
+TRANSACTIONAL_EMAIL_TRANSPORT = os.getenv("TRANSACTIONAL_EMAIL_TRANSPORT", "smtp").strip().lower()
 BREVO_WEBHOOK_TOKEN = os.getenv("BREVO_WEBHOOK_TOKEN", "")
 EMAIL_BACKEND = os.getenv("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = os.getenv("DJANGO_EMAIL_HOST", "email-smtp.us-east-1.amazonaws.com")
@@ -198,8 +199,9 @@ if not DEBUG:
     if not PUBLIC_BASE_URL.startswith("https://"): raise RuntimeError("DJANGO_PUBLIC_BASE_URL must use HTTPS in production.")
     if not DATABASE_URL or not DATABASE_URL.lower().startswith(("postgresql://", "postgres://")): raise RuntimeError("Production DATABASE_URL must use PostgreSQL.")
     if not B2_ENDPOINT_URL.startswith("https://"): raise RuntimeError("Production B2_ENDPOINT_URL must use HTTPS.")
-    if not EMAIL_HOST or not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD: raise RuntimeError("Production SMTP host and credentials are required.")
-    if EMAIL_USE_TLS == EMAIL_USE_SSL: raise RuntimeError("Production email must enable exactly one of TLS or SSL.")
+    if TRANSACTIONAL_EMAIL_TRANSPORT == "smtp" or EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
+        if not EMAIL_HOST or not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD: raise RuntimeError("Production SMTP host and credentials are required.")
+        if EMAIL_USE_TLS == EMAIL_USE_SSL: raise RuntimeError("Production email must enable exactly one of TLS or SSL.")
 
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
@@ -287,7 +289,6 @@ EMAIL_RECONCILIATION_START = os.getenv("EMAIL_RECONCILIATION_START", "")
 # Opt-in after legal/operational retention approval; zero disables general payload purge.
 EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS = int(os.getenv("EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS", "0"))
 
-TRANSACTIONAL_EMAIL_TRANSPORT = os.getenv("TRANSACTIONAL_EMAIL_TRANSPORT", "smtp").strip().lower()
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 EMAIL_DEV_LIVE_ENABLED = env_bool("EMAIL_DEV_LIVE_ENABLED", False)
 EMAIL_DEV_RECIPIENT_ALLOWLIST = tuple(v.strip().casefold() for v in os.getenv("EMAIL_DEV_RECIPIENT_ALLOWLIST", "").split(",") if v.strip())
