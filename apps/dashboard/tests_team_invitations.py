@@ -179,3 +179,29 @@ class TeamInvitationTests(TestCase):
         invitation.refresh_from_db()
         self.assertEqual(invitation.status, StudioMembership.Status.INVITED)
         self.assertIsNone(invitation.user_id)
+
+
+    def test_owner_setup_is_explicit_and_idempotent(self):
+        url = reverse("photographer_workspace:team_owner_detail")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertFalse(StudioMembership.objects.filter(studio=self.studio, user=self.owner).exists())
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {"action": "initialize"}).status_code, 302)
+        member = StudioMembership.objects.get(studio=self.studio, user=self.owner)
+        self.assertEqual(member.role, StudioMembership.Role.OWNER)
+        self.assertEqual(member.status, StudioMembership.Status.ACTIVE)
+
+    def test_manager_cannot_initialize_or_modify_owner(self):
+        owner_member = StudioMembership.objects.create(studio=self.studio, user=self.owner,
+            role=StudioMembership.Role.OWNER, status=StudioMembership.Status.ACTIVE)
+        manager = User.objects.create_user(email="manager-security@example.com", password="password123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        StudioMembership.objects.create(studio=self.studio, user=manager,
+            role=StudioMembership.Role.MANAGER, status=StudioMembership.Status.ACTIVE)
+        self.client.force_login(manager)
+        self.assertEqual(self.client.post(reverse("photographer_workspace:team_owner_detail"),
+            {"action": "initialize"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("photographer_workspace:team_member_detail", args=[owner_member.pk]),
+            {"action": "suspend", "confirm": "yes"}).status_code, 403)
+        owner_member.refresh_from_db()
+        self.assertEqual(owner_member.status, StudioMembership.Status.ACTIVE)
