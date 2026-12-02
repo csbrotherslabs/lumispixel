@@ -93,6 +93,7 @@ def email_operations(request):
         status = "all"
     now = timezone.now()
     metrics, events, event_types, backlog = email_snapshot(days, now)
+    from apps.automation.email_health import reconciliation_health
     rows = filtered_rows(delivery_rows(days, now), status).order_by("-created_at", "-pk")
     query = request.GET.get("q", "").strip()[:80]
     if query:
@@ -112,7 +113,7 @@ def email_operations(request):
         "business_missing": business_snapshot(),
         "employee": request.employee_profile, "is_internal_superuser": True,
         "days": days, "periods": PERIODS, "selected_status": status, "filters": FILTERS,
-        "query": query, "daily": daily,
+        "query": query, "daily": daily, "reconciliation_health": reconciliation_health(backlog, now),
         "metrics": metrics, "events": events, "event_types": event_types, "backlog": backlog,
         "deliveries": Paginator(rows.prefetch_related("attempt_history"), 50).get_page(request.GET.get("page")),
         "recent_events": BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now).order_by("-received_at", "-pk")[:25],
