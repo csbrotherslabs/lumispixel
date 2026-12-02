@@ -3761,7 +3761,7 @@ def _schedule_booking_events(sessions, owner):
         "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
         "photographer": ", ".join(
             membership.user.full_name or membership.user.email
-            for membership in session.assigned_members.all()
+            for membership in session.assigned_members.all() if membership.user_id
         ) or owner, "status": session.get_status_display(), "status_key": session.status,
         "kind": session.event_kind,
         "icon": "bi-chat-square-text" if session.event_kind == ClientSession.EventKind.CONSULTATION else "bi-camera",
@@ -5177,6 +5177,8 @@ def team_members(request):
         "is_owner": True,
         "can_manage": True,
     }
+    owner["working_hours"] = f"{owner_membership.working_hours_start:%H:%M}–{owner_membership.working_hours_end:%H:%M}" if owner_membership and owner_membership.working_hours_start and owner_membership.working_hours_end else ""
+    owner["time_zone"] = owner_membership.time_zone if owner_membership else ""
     owner["effective_permissions"] = sorted(ROLE_PERMISSIONS[StudioMembership.Role.OWNER]) if owner_user.can_login else []
     owner.update(directory_row_metrics(metrics.get(None) if owner_user.can_login else None))
     owner_matches = (
@@ -5282,6 +5284,28 @@ def team_members(request):
 
 
 @photographer_workspace_required
+@require_http_methods(["GET", "POST"])
+def team_owner_detail(request):
+    profile = authorized_studio(request.user)
+    access_for(request.user, studio=profile, require="manage_members")
+    if request.user.pk != profile.user_id:
+        raise PermissionDenied
+    if request.method == "POST":
+        with transaction.atomic():
+            PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+            member, _ = StudioMembership.objects.get_or_create(studio=profile, user=profile.user,
+                defaults={"role": StudioMembership.Role.OWNER, "status": StudioMembership.Status.ACTIVE})
+        return team_member_detail(request, member.pk)
+    member = StudioMembership.objects.filter(studio=profile, user=profile.user).first()
+    if member:
+        return redirect("photographer_workspace:team_member_detail", pk=member.pk)
+    return render(request, "photographer_workspace/team/owner_setup.html",
+        _dashboard_context(request, "team_members", "Owner Profile") | {"owner_user": profile.user})
+
+
+@photographer_workspace_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
 def team_member_detail(request, pk):
     """Show and update studio-owned member metadata without touching account credentials."""
     profile = authorized_studio(request.user)
@@ -5292,6 +5316,10 @@ def team_member_detail(request, pk):
     )
     errors = {}
     if request.method == "POST":
+        PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+        membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
+        if membership.user_id == profile.user_id and request.user.pk != profile.user_id:
+            raise PermissionDenied
         action = request.POST.get("action", "save")
         before = {
             "role": membership.role, "status": membership.status,
@@ -5349,7 +5377,7 @@ def team_member_detail(request, pk):
                     if not errors:
                         messages.success(request, "Booking assignment saved.")
                         return redirect("photographer_workspace:team_member_detail", pk=pk)
-        else:
+        elif action == "save":
             role = request.POST.get("role", "")
             availability = request.POST.get("availability", "")
             if role not in StudioMembership.Role.values: errors["role"] = "Choose a valid role."
@@ -5389,6 +5417,8 @@ def team_member_detail(request, pk):
                 membership.save()
                 membership.specialties.set(profile.specialties.model.objects.filter(pk__in=request.POST.getlist("specialties")))
 
+        else:
+            return HttpResponseBadRequest("Unsupported member action.")
         if not errors:
             after = {**before, "role": membership.role, "status": membership.status,
                      "primary_location": membership.primary_location, "additional_locations": membership.additional_locations,
@@ -5408,15 +5438,17 @@ def team_member_detail(request, pk):
         ("Financial", "financials"), ("Growth", "growth"), ("Analytics", "analytics"),
         ("Team", "team"), ("Settings", "settings"),
     ]
+    from apps.dashboard.scheduling import resource_query
+    resource = resource_query([membership.pk], profile)
     upcoming_assignments = list(
         ClientSession.objects.for_photographer(profile).filter(
-            assigned_members=membership, starts_at__gte=timezone.now(),
+            resource, starts_at__gte=timezone.now(),
         ).exclude(status=ClientSession.Status.CANCELLED).select_related("client").order_by("starts_at")[:6]
     )
     from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
     operational = directory_row_metrics(directory_metrics(profile, timezone.now()).get(None if membership.user_id == profile.user_id else membership.pk))
     constraints = ScheduleConstraint.objects.filter(studio=profile, ends_at__gt=timezone.now()).filter(
-        Q(entire_team=True) | Q(assigned_members=membership)).distinct().order_by("starts_at")[:10]
+        Q(entire_team=True) | resource).distinct().order_by("starts_at")[:10]
     assignment_choices = ClientSession.objects.for_photographer(profile).filter(
         event_kind=ClientSession.EventKind.BOOKING, starts_at__gte=timezone.now(),
         status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED]
