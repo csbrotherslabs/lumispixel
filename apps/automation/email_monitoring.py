@@ -1,25 +1,38 @@
 """Read-only operational metrics; outbox records and provider events are distinct units."""
 from datetime import timedelta
 
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, Subquery, IntegerField, Value, Case, When, F, BooleanField
 from django.utils import timezone
+from django.db.models.functions import Coalesce
+from django.db.models import Func
+from apps.notifications.models import EmailAttempt
 
 from apps.notifications.models import BrevoEmailEvent, EmailDelivery
 
 PERIODS = (1, 7, 30, 90)
-FAILURE_EVENTS = ("hard_bounce", "soft_bounce", "blocked", "invalid_email", "error")
+FAILURE_EVENTS = ("hard_bounce", "blocked", "invalid_email", "error")
 FILTERS = ("all", "accepted", "delivered", "deferred", "provider_failure", "complaint", "pending", "sending", "retry", "uncertain", "dead", "cancelled", "expired")
 
 
 def delivery_rows(days, now=None):
     now = now or timezone.now()
-    events = BrevoEmailEvent.objects.filter(delivery_id=OuterRef("pk"))
-    return EmailDelivery.objects.filter(created_at__gte=now-timedelta(days=days), created_at__lte=now).annotate(
-        has_delivery=Exists(events.filter(event="delivered")),
-        has_deferred=Exists(events.filter(event="deferred")),
+    # Only evidence belonging to the current Brevo attempt is eligible.
+    attempt = EmailAttempt.objects.filter(delivery_id=OuterRef("pk"),
+        number=OuterRef("attempt_count"), transport="brevo").exclude(provider_message_id="")
+    rows = EmailDelivery.objects.filter(created_at__gte=now-timedelta(days=days),
+        created_at__lte=now).annotate(current_message_id=Subquery(attempt.values("provider_message_id")[:1]))
+    events = BrevoEmailEvent.objects.filter(delivery_id=OuterRef("pk"),
+        provider_message_id=OuterRef("current_message_id"))
+    delivered = events.filter(event="delivered").order_by().values("delivery_id").annotate(
+        n=Count("recipient_hash", distinct=True)).values("n")
+    return rows.annotate(
+        recipient_count=Func("recipients", function="jsonb_array_length", output_field=IntegerField()),
+        delivered_count=Coalesce(Subquery(delivered, output_field=IntegerField()), Value(0)),
+        has_deferred=Exists(events.filter(event__in=("deferred", "soft_bounce"))),
         has_failure=Exists(events.filter(event__in=FAILURE_EVENTS)),
         has_complaint=Exists(events.filter(event="spam")),
-    )
+    ).annotate(has_delivery=Case(When(recipient_count__gt=0, delivered_count=F("recipient_count"), then=Value(True)), default=Value(False), output_field=BooleanField()))
+
 
 
 def filtered_rows(rows, status):
@@ -56,7 +69,9 @@ def email_snapshot(days, now=None):
         uncertain=Count("pk", filter=Q(status="uncertain")),
         dead=Count("pk", filter=Q(status__in=["dead", "failed"])),
     )
-    counts["delivery_evidence_rate"] = round(100*counts["delivered"]/counts["total"], 1) if counts["total"] else None
+    counts["brevo_accepted"] = rows.filter(status="sent", current_message_id__isnull=False).count()
+    counts["partial_delivery"] = rows.filter(delivered_count__gt=0, has_delivery=False).count()
+    counts["delivery_evidence_rate"] = round(100*rows.filter(status="sent", has_delivery=True).count()/counts["brevo_accepted"], 1) if counts["brevo_accepted"] else None
     events = BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now)
     event_counts = events.aggregate(total=Count("pk"), unmatched=Count("pk", filter=Q(delivery__isnull=True)))
     event_types = list(events.order_by("event").values("event").annotate(total=Count("pk")))
