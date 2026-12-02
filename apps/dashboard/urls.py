@@ -132,6 +132,7 @@ urlpatterns = [
     path("ai-assistant/", views.module_placeholder, {"module_key": "ai_assistant"}, name="ai_assistant"),
     path("team/", views.team_placeholder, {"page_key": "team_overview"}, name="team_overview"),
     path("team/members/", views.team_placeholder, {"page_key": "team_members"}, name="team_members"),
+    path("team/members/owner/", views.team_owner_detail, name="team_owner_detail"),
     path("team/members/invite/", views.invite_member, name="invite_member"),
     path("team/members/<int:pk>/", views.team_member_detail, name="team_member_detail"),
     path("team/invitations/<int:pk>/<str:action>/", views.invitation_action, name="invitation_action"),
