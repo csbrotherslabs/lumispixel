@@ -289,3 +289,7 @@ EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS = int(os.getenv("EMAIL_TERMINAL_PAYLOAD_RE
 
 TRANSACTIONAL_EMAIL_TRANSPORT = os.getenv("TRANSACTIONAL_EMAIL_TRANSPORT", "smtp").strip().lower()
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
+EMAIL_DEV_LIVE_ENABLED = env_bool("EMAIL_DEV_LIVE_ENABLED", False)
+EMAIL_DEV_RECIPIENT_ALLOWLIST = tuple(v.strip().casefold() for v in os.getenv("EMAIL_DEV_RECIPIENT_ALLOWLIST", "").split(",") if v.strip())
+# Explicit production opt-in is required for unrestricted Brevo delivery.
+EMAIL_BREVO_PRODUCTION_ENABLED = env_bool("EMAIL_BREVO_PRODUCTION_ENABLED", False)
