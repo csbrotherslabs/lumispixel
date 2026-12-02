@@ -1,0 +1,83 @@
+from uuid import uuid4
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
+from apps.dashboard.access import access_for
+from apps.dashboard.models import StudioRole, StudioRolePermission, StudioRoleEvent, StudioMembership, StudioMembershipEvent
+from apps.dashboard.permission_catalog import MODULES, PROTECTED, SCOPES
+from apps.dashboard.role_services import ensure_default_roles
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def roles(request):
+    from apps.dashboard.views import _dashboard_context
+    access = access_for(request.user)
+    if access.membership is not None:
+        raise PermissionDenied
+    studio = access.studio
+    type(studio).objects.select_for_update().get(pk=studio.pk)
+    request.studio, request.studio_access = studio, access
+    ensure_default_roles(request.user, studio)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "assign":
+            member = get_object_or_404(StudioMembership.objects.select_for_update(), studio=studio, pk=request.POST.get("member_id"))
+            role = get_object_or_404(StudioRole, studio=studio, pk=request.POST.get("role_id"), archived=False, protected=False)
+            if member.user_id == studio.user_id or member.role == "owner":
+                raise PermissionDenied
+            before = member.access_role_id
+            member.access_role = role
+            member.save(update_fields=["access_role", "updated_at"])
+            StudioMembershipEvent.objects.create(membership=member, actor=request.user, action="assign_role", changes={"from": before, "to": role.pk})
+        else:
+            role = None
+            if action in {"edit", "duplicate", "archive"}:
+                role = get_object_or_404(StudioRole.objects.select_for_update(), studio=studio, pk=request.POST.get("role_id"), archived=False)
+                if role.protected or role.code == "owner":
+                    raise PermissionDenied
+            if action == "archive":
+                if role.memberships.exists():
+                    messages.error(request, "Reassign all members before archiving this role.")
+                    return redirect("photographer_workspace:team_roles")
+                role.archived = True
+                role.save(update_fields=["archived"])
+                changes = {"archived": True}
+            elif action in {"create", "edit", "duplicate"}:
+                name = request.POST.get("name", "").strip()[:120]
+                if not name:
+                    messages.error(request, "Enter a role name.")
+                    return redirect("photographer_workspace:team_roles")
+                before = dict(role.grants.values_list("permission", "scope")) if role else {}
+                if action == "duplicate":
+                    grants = before.copy()
+                else:
+                    grants = {p: request.POST.get("grant_" + p, "none") for p in MODULES - PROTECTED}
+                    if any(s not in SCOPES for s in grants.values()):
+                        raise PermissionDenied
+                    grants = {p: s for p, s in grants.items() if s != "none"}
+                if action != "edit":
+                    role = StudioRole.objects.create(studio=studio, code="custom-" + uuid4().hex, name=name)
+                else:
+                    role.name = name
+                    role.save(update_fields=["name"])
+                role.grants.all().delete()
+                StudioRolePermission.objects.bulk_create([StudioRolePermission(role=role, permission=p, scope=s) for p,s in grants.items() if p in MODULES - PROTECTED and s in SCOPES])
+                changes = {"before": before, "after": grants, "name": name}
+            else:
+                raise PermissionDenied
+            StudioRoleEvent.objects.create(role=role, actor=request.user, action=action, changes=changes)
+        messages.success(request, "Role configuration saved.")
+        return redirect("photographer_workspace:team_roles")
+    roles = list(StudioRole.objects.filter(studio=studio, archived=False).prefetch_related("grants").order_by("name"))
+    selected = next((r for r in roles if str(r.pk) == request.GET.get("role")), None)
+    grants = dict(selected.grants.values_list("permission", "scope")) if selected else {}
+    return render(request, "photographer_workspace/team/roles.html", _dashboard_context(request, "team_members", "Roles & Permissions") | {
+        "roles": roles, "selected_role": selected, "permission_rows": [(p, grants.get(p, "none")) for p in sorted(MODULES - PROTECTED)],
+        "scopes": SCOPES, "assignable_roles": [r for r in roles if not r.protected and r.code != "owner"],
+        "members": StudioMembership.objects.filter(studio=studio).exclude(role="owner").exclude(user_id=studio.user_id).select_related("access_role", "user"),
+    })
