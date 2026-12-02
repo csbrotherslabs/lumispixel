@@ -94,6 +94,16 @@ def email_operations(request):
     now = timezone.now()
     metrics, events, event_types, backlog = email_snapshot(days, now)
     rows = filtered_rows(delivery_rows(days, now), status).order_by("-created_at", "-pk")
+    query = request.GET.get("q", "").strip()[:80]
+    if query:
+        rows = rows.filter(pk=int(query)) if query.isascii() and query.isdecimal() and len(query) <= 18 else rows.none()
+    from django.db.models import Count, Q
+    from django.db.models.functions import TruncDate
+    daily = list(delivery_rows(days, now).annotate(day=TruncDate("created_at")).values("day").annotate(total=Count("pk"), delivered=Count("pk", filter=Q(has_delivery=True))).order_by("day"))
+    peak = max((item["total"] for item in daily), default=1)
+    for item in daily:
+        item["total_pct"] = round(100 * item["total"] / peak)
+        item["delivered_pct"] = round(100 * item["delivered"] / peak)
     from apps.notifications.business_reconciliation import snapshot as business_snapshot
     from apps.notifications.intents import missing_intents
     return render(request, "internal_ops/automation/email_operations.html", {
@@ -102,6 +112,7 @@ def email_operations(request):
         "business_missing": business_snapshot(),
         "employee": request.employee_profile, "is_internal_superuser": True,
         "days": days, "periods": PERIODS, "selected_status": status, "filters": FILTERS,
+        "query": query, "daily": daily,
         "metrics": metrics, "events": events, "event_types": event_types, "backlog": backlog,
         "deliveries": Paginator(rows.prefetch_related("attempt_history"), 50).get_page(request.GET.get("page")),
         "recent_events": BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now).order_by("-received_at", "-pk")[:25],
