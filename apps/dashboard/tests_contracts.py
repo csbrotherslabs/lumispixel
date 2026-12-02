@@ -113,7 +113,9 @@ class ContractWorkflowTests(TestCase):
             'class="lp-button lp-button--secondary lp-contract-back-action"',
         )
         self.assertContains(booking_page, "Portrait standard")
-        self.assertContains(booking_page, "Manage templates")
+        create_page = self.client.get(create_url)
+        self.assertContains(create_page, "Manage Templates")
+        self.assertContains(create_page, reverse("photographer_workspace:contract_templates"))
         self.assertContains(booking_page, reverse("photographer_workspace:contract_detail", args=[contract.pk]))
 
     def test_create_page_shows_persisted_booking_context_and_selectable_templates(self):
