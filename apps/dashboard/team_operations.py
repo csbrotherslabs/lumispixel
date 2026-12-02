@@ -70,8 +70,12 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
     sessions = [s for s in sessions if interval(s)[1] > bounds[0]]
     constraints = list(ScheduleConstraint.objects.filter(studio=studio, blocks_booking=True,
         starts_at__lt=horizon_end, ends_at__gt=day_start).prefetch_related("assigned_members"))
-    assigned = {s.pk: resources(s) for s in sessions}
-    blocks = [(c, resources(c)) for c in constraints]
+    owner_ids = {m.pk for m in members if m.user_id == owner.pk}
+    def canonical(event):
+        ids = resources(event)
+        return (ids - owner_ids) | ({None} if ids & owner_ids else set())
+    assigned = {s.pk: canonical(s) for s in sessions}
+    blocks = [(c, canonical(c)) for c in constraints]
     conflicts = set()
     for i, s in enumerate(sessions):
         if s.status == ClientSession.Status.COMPLETED:
@@ -87,7 +91,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         events = [s for s in sessions if assigned[s.pk] & keys and intersects(interval(s), bounds)]
         intervals = [interval(s) for s in events]
         scheduled = sum((min(b, bounds[1])-max(a, bounds[0])).total_seconds()/60 for a,b in intervals)
-        configured = member or next((m for m in active.values() if m.user_id == owner.pk), None) if key is None else member
+        configured = next((m for m in active.values() if m.user_id == owner.pk), None) if key is None else member
         windows = working_windows(configured, studio, bounds)
         blocked = [(c.starts_at, c.ends_at) for c, ids in blocks if c.entire_team or keys & ids]
         available = None if windows is None else sum((b-a).total_seconds()/60 - minutes_union(blocked,(a,b)) for a,b in windows)
@@ -97,7 +101,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         remaining = None if available is None else max(0, available - (used or 0))
         conflict_count = sum(s.pk in conflicts for s in events)
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals))
-        ready = bool(remaining and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
+        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
         name = names[key]
         rows.append(dict(id=key, name=name, initials="".join(p[0] for p in name.split()[:2]).upper(),
             role=member.get_role_display() if member else "Owner", assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events),
