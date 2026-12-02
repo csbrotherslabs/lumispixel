@@ -45,7 +45,7 @@ class StudioAccess:
     @cached_property
     def grants(self):
         if self.membership is None:
-            return {p: "all" for p in PERMISSIONS}
+            return {p: "all" for p in ROLE_PERMISSIONS[StudioMembership.Role.OWNER]}
         member = self.membership
         if member.status != StudioMembership.Status.ACTIVE or member.studio_id != self.studio.pk or member.role == StudioMembership.Role.OWNER:
             return {}
@@ -60,7 +60,8 @@ class StudioAccess:
         legacy = ROLE_PERMISSIONS.get(self.role, ())
         return {p: scope for p, scope in role.grants.values_list("permission", "scope")
                 if p in PERMISSIONS and p not in PROTECTED and p in legacy
-                and scope in SCOPES and scope != "none"}
+                and scope in SCOPES and scope != "none"
+                and (scope == ("assigned" if self.role == StudioMembership.Role.PHOTOGRAPHER else "all"))}
 
     def scope(self, permission):
         return self.grants.get(permission, "none")
