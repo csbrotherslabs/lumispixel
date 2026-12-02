@@ -24,6 +24,13 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
+def recipients_allowed(recipients):
+    if not settings.DEBUG and getattr(settings, "EMAIL_BREVO_PRODUCTION_ENABLED", False):
+        return bool(recipients)
+    allowed = set(getattr(settings, "EMAIL_DEV_RECIPIENT_ALLOWLIST", ()))
+    return bool(getattr(settings, "EMAIL_DEV_LIVE_ENABLED", False) and recipients and all(r.strip().casefold() in allowed for r in recipients))
+
+
 def submit(*, subject, plain_body, html_body, recipients, correlation):
     key = settings.BREVO_API_KEY
     name, address = parseaddr(settings.DEFAULT_FROM_EMAIL)
@@ -31,7 +38,7 @@ def submit(*, subject, plain_body, html_body, recipients, correlation):
         validate_email(address)
     except Exception:
         raise ProviderConfigurationError() from None
-    if not key or not recipients:
+    if not key or not recipients or not recipients_allowed(recipients):
         raise ProviderConfigurationError()
     payload = {"sender": {"email": address}, "to": [{"email": r} for r in recipients],
         "subject": subject, "headers": {"X-Mailin-custom": correlation},
@@ -40,7 +47,7 @@ def submit(*, subject, plain_body, html_body, recipients, correlation):
         payload["sender"]["name"] = name
     if html_body:
         payload["htmlContent"] = html_body
-    else:
+    if plain_body or not html_body:
         payload["textContent"] = plain_body
     request = Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(payload).encode(),
         headers={"api-key": key, "Content-Type": "application/json", "Accept": "application/json"}, method="POST")
