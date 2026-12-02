@@ -5148,7 +5148,11 @@ def team_members(request):
     if availability not in {"", *(choice[0] for choice in StudioMembership.Availability.choices)}: availability = ""
     if sort not in {"name", "role", "status", "location", "recent"}: sort = "name"
 
+    from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
+    metrics = directory_metrics(profile, timezone.now())
     owner_user = profile.user
+    owner_membership = StudioMembership.objects.filter(studio=profile, user=owner_user).first()
+    owner_availability = owner_membership.availability if owner_membership else StudioMembership.Availability.UNKNOWN
     name = owner_user.full_name or profile.display_name or owner_user.email
     location = ", ".join(part for part in (profile.city, profile.state, profile.country) if part)
     # Keep directory locations concise while retaining the persisted value for filtering and tooltips.
@@ -5164,8 +5168,8 @@ def team_members(request):
         "status": "Active" if owner_user.can_login else "Inactive",
         "location": compact_location,
         "full_location": location or "Not configured",
-        "availability": "Not configured",
-        "availability_code": "not_configured",
+        "availability": owner_membership.get_availability_display() if owner_membership else "Not configured",
+        "availability_code": owner_availability,
         "status_code": "active" if owner_user.can_login else "inactive",
         "specialties": list(profile.specialties.values_list("name", flat=True)),
         "assignment": "No assignment recorded",
@@ -5173,17 +5177,18 @@ def team_members(request):
         "is_owner": True,
         "can_manage": True,
     }
+    owner.update(directory_row_metrics(metrics.get(None) if owner_user.can_login else None))
     owner_matches = (
         (not query or query.casefold() in f"{name} {owner_user.email}".casefold())
         and (not role or role == "owner")
         and (not status or status == owner["status"].casefold())
         and (not location_filter or location_filter == (location or "Not configured"))
-        and (not availability or availability == "not_configured")
+        and (not availability or availability == owner_availability)
         and (not specialty or specialty in {str(pk) for pk in profile.specialties.values_list("pk", flat=True)})
     )
     memberships = StudioMembership.objects.filter(studio=profile).exclude(
         status=StudioMembership.Status.INVITED
-    ).select_related("user").prefetch_related("specialties")
+    ).exclude(user=owner_user).select_related("user").prefetch_related("specialties")
     if query:
         memberships = memberships.filter(Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query) |
                                          Q(user__email__icontains=query) | Q(invitation_email__icontains=query))
@@ -5217,7 +5222,7 @@ def team_members(request):
             "availability_code": membership.availability,
             "status_code": membership.status,
             "specialties": [item.name for item in membership.specialties.all()],
-            "assignment": membership.current_assignment or "No assignment recorded",
+            **directory_row_metrics(metrics.get(membership.pk)),
             "last_active": member_user.last_login if member_user else None,
             "is_owner": False, "can_manage": True,
         })
@@ -5256,17 +5261,17 @@ def team_members(request):
         "specialty_choices": profile.specialties.model.objects.all().order_by("name"),
         "active_filters": active_filters, "page_obj": page_obj,
         "pagination_query": base_params.urlencode(), "total_members": paginator.count + (1 if owner_matches else 0),
-        "is_solo": not StudioMembership.objects.filter(studio=profile).exists(), "can_invite": True,
+        "is_solo": not StudioMembership.objects.filter(studio=profile).exclude(user=owner_user).exists(), "can_invite": True,
         "invitation_form": InvitationForm(studio=profile),
         "role_summaries": ROLE_SUMMARIES,
         "pending_invitations": pending_invitations,
         "summary": {
-            "total": StudioMembership.objects.filter(studio=profile).exclude(status="invited").count() + 1,
-            "active": StudioMembership.objects.filter(studio=profile, status="active").count() + (1 if owner_user.can_login else 0),
+            "total": StudioMembership.objects.filter(studio=profile).exclude(user=owner_user).count() + 1,
+            "active": sum(row["id"] is not None for row in metrics.values()) + int(owner_user.can_login),
             "managers": StudioMembership.objects.filter(studio=profile, role="studio_manager").count(),
             "photographers": StudioMembership.objects.filter(studio=profile, role="photographer").count(),
             "pending": StudioMembership.objects.filter(studio=profile, status="invited").count(),
-            "inactive": StudioMembership.objects.filter(studio=profile, status__in=("inactive", "access_suspended")).count() + (0 if owner_user.can_login else 1),
+            "inactive": StudioMembership.objects.filter(studio=profile, status__in=("inactive", "access_suspended")).exclude(user=owner_user).count() + (0 if owner_user.can_login else 1),
         },
     })
     return render(request, "photographer_workspace/team/members.html", context)
