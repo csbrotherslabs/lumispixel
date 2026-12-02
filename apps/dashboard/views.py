@@ -5227,7 +5227,7 @@ def team_members(request):
             "id": membership.pk,
             "name": member_name, "email": membership.email,
             "initials": "".join(part[0] for part in member_name.split()[:2]).upper() or "LP",
-            "role": membership.get_role_display(), "status": membership.get_status_display(),
+            "role": membership.access_role.name if membership.access_role_id else membership.get_role_display(), "status": membership.get_status_display(),
             "permission_summary": ACCESS_SUMMARIES[membership.role],
             "location": (membership.primary_location or "Not configured").replace(", Kansas, United States", ", KS").replace(", Oregon, United States", ", OR"),
             "full_location": membership.primary_location or "Not configured",
@@ -5397,6 +5397,22 @@ def team_member_detail(request, pk):
                     if not errors:
                         messages.success(request, "Booking assignment saved.")
                         return redirect("photographer_workspace:team_member_detail", pk=pk)
+        elif action == "assign_role":
+            from .models import StudioRole
+            if actor_access.membership is not None or membership.user_id == profile.user_id or membership.role == StudioMembership.Role.OWNER:
+                raise PermissionDenied
+            if request.POST.get("confirm") != "yes":
+                errors["confirm"] = "Confirm the role change."
+            else:
+                selected = get_object_or_404(StudioRole, studio=profile, pk=request.POST.get("access_role"), archived=False, protected=False)
+                if selected.code == "owner":
+                    raise PermissionDenied
+                previous = membership.access_role_id
+                membership.access_role = selected
+                membership.save(update_fields=["access_role", "updated_at"])
+                StudioMembershipEvent.objects.create(membership=membership, actor=request.user, action="assign_role", changes={"from": previous, "to": selected.pk})
+                messages.success(request, "Member role updated.")
+                return redirect(reverse("photographer_workspace:team_member_detail", args=[pk]) + "#access")
         elif action == "save":
             role = request.POST.get("role", "")
             availability = request.POST.get("availability", "")
@@ -5456,7 +5472,15 @@ def team_member_detail(request, pk):
             messages.success(request, "Member profile updated.")
             return redirect("photographer_workspace:team_member_detail", pk=membership.pk)
     user = membership.user
-    permissions = ROLE_PERMISSIONS[membership.role] if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else frozenset()
+    from .access import StudioAccess
+    from .models import StudioRole
+    from .role_services import ensure_default_roles
+    protected_owner = membership.user_id == profile.user_id or membership.role == StudioMembership.Role.OWNER
+    permissions = StudioAccess(profile, membership.role, None if membership.user_id == profile.user_id else membership).grants if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else {}
+    if actor_access.membership is None:
+        ensure_default_roles(request.user, profile)
+    role_choices = StudioRole.objects.filter(studio=profile, archived=False, protected=False).exclude(code="owner").order_by("name")
+    selected_role_id = membership.access_role_id or role_choices.filter(code=membership.role).values_list("pk", flat=True).first()
     permission_groups = [
         ("Clients", "clients"), ("Bookings", "bookings"), ("Galleries", "galleries"),
         ("Financial", "financials"), ("Growth", "growth"), ("Analytics", "analytics"),
@@ -5483,7 +5507,9 @@ def team_member_detail(request, pk):
                     "operational": operational, "constraints": constraints, "assignment_choices": assignment_choices,
                     "can_assign": membership.status == StudioMembership.Status.ACTIVE and bool(user and user.can_login),
                     "permission_groups": [(label, key in permissions) for label, key in permission_groups],
-                    "is_protected_owner": membership.role == StudioMembership.Role.OWNER,
+                    "is_protected_owner": protected_owner,
+                    "studio_role_choices": role_choices, "selected_role_id": selected_role_id,
+                    "can_change_role": actor_access.membership is None and not protected_owner,
                     "upcoming_assignments": upcoming_assignments,
                     "future_assignment_count": membership.assigned_bookings.filter(photographer=profile, starts_at__gte=timezone.now()).exclude(status__in=[ClientSession.Status.CANCELLED, ClientSession.Status.COMPLETED]).count(),
                     "specialty_choices": profile.specialties.model.objects.all().order_by("name"),
