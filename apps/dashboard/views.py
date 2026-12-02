@@ -5315,6 +5315,36 @@ def team_member_detail(request, pk):
             if not errors:
                 membership.status = target_status
                 membership.save(update_fields=["status", "updated_at"])
+        elif action == "assign_booking":
+            with transaction.atomic():
+                PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+                membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
+                booking = get_object_or_404(ClientSession.objects.for_photographer(profile).select_for_update(),
+                    pk=request.POST.get("booking_id"), event_kind=ClientSession.EventKind.BOOKING,
+                    status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED])
+                if membership.status != StudioMembership.Status.ACTIVE or not membership.user or not membership.user.can_login:
+                    errors["assignment"] = "Only active members can be assigned."
+                elif booking.starts_at < timezone.now() or hasattr(booking, "platform_booking"):
+                    errors["assignment"] = "Select a future non-marketplace booking."
+                else:
+                    old_ids = set(booking.assigned_members.values_list("pk", flat=True))
+                    new_ids = old_ids | {membership.pk}
+                    if new_ids != old_ids:
+                        result = availability_for(studio=profile, starts_at=booking.starts_at,
+                            duration_minutes=booking.duration_minutes, member_ids=new_ids, exclude_pk=booking.pk, lock=True)
+                        if not result["available"]:
+                            errors["assignment"] = "The selected team has a scheduling conflict or is unavailable."
+                        else:
+                            booking.assigned_members.add(membership)
+                            ClientActivity.objects.create(photographer=profile, actor=request.user,
+                                client=booking.client, booking=booking, event_type=ClientActivity.EventType.BOOKING_UPDATED,
+                                description="Team assignment updated.",
+                                metadata={"changes": {"member_ids": {"before": sorted(old_ids), "after": sorted(new_ids)}}})
+                            StudioMembershipEvent.objects.create(membership=membership, actor=request.user,
+                                action="assign_booking", changes={"booking_id": booking.pk})
+                    if not errors:
+                        messages.success(request, "Booking assignment saved.")
+                        return redirect("photographer_workspace:team_member_detail", pk=pk)
         else:
             role = request.POST.get("role", "")
             availability = request.POST.get("availability", "")
@@ -5330,7 +5360,19 @@ def team_member_detail(request, pk):
             if availability not in StudioMembership.Availability.values: errors["availability"] = "Choose a valid availability."
             start, end = request.POST.get("working_hours_start", ""), request.POST.get("working_hours_end", "")
             if bool(start) != bool(end): errors["working_hours"] = "Enter both a start and end time."
-            if start and end and start >= end: errors["working_hours"] = "End time must be later than start time."
+            from datetime import time as clock_time
+            from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+            try:
+                if start and end and clock_time.fromisoformat(start) >= clock_time.fromisoformat(end):
+                    errors["working_hours"] = "End time must be later than start time."
+            except ValueError:
+                errors["working_hours"] = "Enter valid working hours."
+            zone = request.POST.get("time_zone", "").strip()
+            if zone:
+                try:
+                    ZoneInfo(zone)
+                except (ValueError, ZoneInfoNotFoundError):
+                    errors["time_zone"] = "Enter a valid IANA time zone, such as America/Chicago."
             days = [day for day in request.POST.getlist("working_days") if day in {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}]
             if not errors:
                 membership.role, membership.availability = role, availability
@@ -5342,10 +5384,7 @@ def team_member_detail(request, pk):
                 membership.time_zone = request.POST.get("time_zone", "").strip()[:64]
                 membership.save()
                 membership.specialties.set(profile.specialties.model.objects.filter(pk__in=request.POST.getlist("specialties")))
-                if membership.user:
-                    membership.user.first_name = request.POST.get("first_name", "").strip()[:150]
-                    membership.user.last_name = request.POST.get("last_name", "").strip()[:150]
-                    membership.user.save(update_fields=["first_name", "last_name", "updated_at"])
+
         if not errors:
             after = {**before, "role": membership.role, "status": membership.status,
                      "primary_location": membership.primary_location, "additional_locations": membership.additional_locations,
@@ -5359,7 +5398,7 @@ def team_member_detail(request, pk):
             messages.success(request, "Member profile updated.")
             return redirect("photographer_workspace:team_member_detail", pk=membership.pk)
     user = membership.user
-    permissions = ROLE_PERMISSIONS[membership.role]
+    permissions = ROLE_PERMISSIONS[membership.role] if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else frozenset()
     permission_groups = [
         ("Clients", "clients"), ("Bookings", "bookings"), ("Galleries", "galleries"),
         ("Financial", "financials"), ("Growth", "growth"), ("Analytics", "analytics"),
@@ -5370,13 +5409,23 @@ def team_member_detail(request, pk):
             assigned_members=membership, starts_at__gte=timezone.now(),
         ).exclude(status=ClientSession.Status.CANCELLED).select_related("client").order_by("starts_at")[:6]
     )
+    from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
+    operational = directory_row_metrics(directory_metrics(profile, timezone.now()).get(membership.pk))
+    constraints = ScheduleConstraint.objects.filter(studio=profile, ends_at__gt=timezone.now()).filter(
+        Q(entire_team=True) | Q(assigned_members=membership)).distinct().order_by("starts_at")[:10]
+    assignment_choices = ClientSession.objects.for_photographer(profile).filter(
+        event_kind=ClientSession.EventKind.BOOKING, starts_at__gte=timezone.now(),
+        status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED]
+    ).exclude(assigned_members=membership).select_related("client").order_by("starts_at")[:100]
     context = _dashboard_context(request, "team_members", "Member Profile")
     context.update({"membership": membership, "member_user": user, "errors": errors,
                     "permission_summary": ACCESS_SUMMARIES[membership.role],
+                    "operational": operational, "constraints": constraints, "assignment_choices": assignment_choices,
+                    "can_assign": membership.status == StudioMembership.Status.ACTIVE and bool(user and user.can_login),
                     "permission_groups": [(label, key in permissions) for label, key in permission_groups],
                     "is_protected_owner": membership.role == StudioMembership.Role.OWNER,
                     "upcoming_assignments": upcoming_assignments,
-                    "future_assignment_count": membership.assigned_bookings.filter(starts_at__gte=timezone.now()).count(),
+                    "future_assignment_count": membership.assigned_bookings.filter(photographer=profile, starts_at__gte=timezone.now()).exclude(status__in=[ClientSession.Status.CANCELLED, ClientSession.Status.COMPLETED]).count(),
                     "specialty_choices": profile.specialties.model.objects.all().order_by("name"),
                     "selected_specialties": set(membership.specialties.values_list("pk", flat=True)),
                     "day_choices": [("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"),
