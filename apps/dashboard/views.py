@@ -5422,6 +5422,10 @@ def team_member_detail(request, pk):
                     errors["time_zone"] = "Enter a valid IANA time zone, such as America/Chicago."
             days = [day for day in request.POST.getlist("working_days") if day in {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}]
             if not errors:
+                if role != membership.role:
+                    if actor_access.membership is not None:
+                        raise PermissionDenied
+                    membership.access_role = None
                 membership.role, membership.availability = role, availability
                 membership.primary_location = request.POST.get("primary_location", "").strip()[:150]
                 membership.additional_locations = [v.strip()[:150] for v in request.POST.get("additional_locations", "").split(",") if v.strip()]
@@ -5489,6 +5493,13 @@ def team_member_detail(request, pk):
 @require_POST
 def invite_member(request):
     profile = authorized_studio(request.user)
+    actor_access = access_for(request.user, studio=profile, require="manage_members")
+    from .models import StudioRole
+    selected_role = None
+    if request.POST.get("access_role"):
+        if actor_access.membership is not None:
+            raise PermissionDenied
+        selected_role = get_object_or_404(StudioRole, studio=profile, pk=request.POST["access_role"], archived=False, protected=False)
     form = InvitationForm(request.POST, studio=profile)
     if not form.is_valid():
         # Do not disclose accounts outside this studio; errors only concern studio membership records.
@@ -5504,8 +5515,10 @@ def invite_member(request):
             invitation_phone=form.cleaned_data["phone"].strip(),
             invitation_message=form.cleaned_data["message"].strip(),
             primary_location=form.cleaned_data["primary_location"].strip(),
-            role=form.cleaned_data["role"], invited_by=request.user,
+            role=form.cleaned_data["role"], access_role=selected_role, invited_by=request.user,
         )
+        if selected_role:
+            StudioMembershipEvent.objects.create(membership=membership, actor=request.user, action="invite_role", changes={"role_id": selected_role.pk})
         specialty_names = [value.strip() for value in form.cleaned_data["specialties"].split(",") if value.strip()]
         if specialty_names:
             membership.specialties.set(profile.specialties.model.objects.filter(name__in=specialty_names))
@@ -5588,6 +5601,8 @@ def invitation_accept(request, token):
                 duplicate = StudioMembership.objects.filter(studio=current.studio, user=request.user).exclude(pk=current.pk).exists()
                 if duplicate:
                     return render(request, "photographer_workspace/team/invitation_invalid.html", status=409)
+                if current.access_role_id and (current.access_role.archived or current.access_role.protected or current.access_role.studio_id != current.studio_id):
+                    return render(request, "photographer_workspace/team/invitation_invalid.html", status=410)
                 current.user = request.user
                 current.status = StudioMembership.Status.ACTIVE
                 current.save(update_fields=["user", "status", "invitation_token_digest", "previous_invitation_digest", "previous_invitation_expires_at", "updated_at"])
