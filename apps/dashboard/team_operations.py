@@ -102,12 +102,39 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         conflict_count = sum(s.pk in conflicts for s in events)
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals))
         ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
+        upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)
+        current = next((s for s in upcoming if interval(s)[0] <= now < interval(s)[1]), None)
+        next_booking = current or (upcoming[0] if upcoming else None)
         name = names[key]
         rows.append(dict(id=key, name=name, initials="".join(p[0] for p in name.split()[:2]).upper(),
-            role=member.get_role_display() if member else "Owner", assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events),
+            role=member.get_role_display() if member else "Owner", assignment=next_booking.display_title if next_booking else "No upcoming booking",
+            assignment_id=next_booking.pk if next_booking else None, assignment_current=bool(current),
+            assignment_at=next_booking.starts_at if next_booking else None,
+            assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events),
             scheduled_hours=round(scheduled/60,2), available_hours=None if available is None else round(available/60,2),
             utilization=round(100*scheduled/available) if available else None, overlaps=conflict_count,
             status="Conflict" if conflict_count else "On assignment" if busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
             tone="danger" if conflict_count else "success" if ready else "neutral", ready=ready, busy=busy))
     return dict(rows=rows, names=names, assigned=assigned, conflicts=conflicts,
                 active_count=int(owner.can_login)+sum(m.user_id != owner.pk for m in active.values()))
+
+
+def directory_metrics(studio, now):
+    """Use the same studio-local daily capacity as the overview."""
+    zone = studio_timezone(studio)
+    day = now.astimezone(zone).date()
+    start = datetime.combine(day, datetime.min.time(), zone)
+    end = datetime.combine(day + timedelta(days=1), datetime.min.time(), zone)
+    data = snapshot(studio, start, end, end + timedelta(days=14), now)
+    return {row["id"]: row for row in data["rows"]}
+
+
+def directory_row_metrics(row):
+    """Do not imply capacity or assignments for inactive/unavailable resources."""
+    if row is None:
+        return {"assignment": "Not applicable", "capacity_label": "Not applicable",
+                "operational_status": "Not active", "assignment_id": None}
+    return {**row, "capacity_label": (
+        f'{row["utilization"]}%' if row["utilization"] is not None else
+        "No working capacity" if row["available_hours"] == 0 else "Not configured"),
+        "operational_status": row["status"]}
