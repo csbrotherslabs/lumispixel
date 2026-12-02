@@ -46,6 +46,8 @@ def reconcile_pending_transactional_emails(limit=100):
     from .provider_reconciliation import reconcile_provider_events
     try:
         reconcile_provider_events(limit=limit)
+        from .provider_lookup import poll_provider
+        poll_provider()
     except Exception:
         logger.exception("Provider evidence reconciliation failed")
     from .lifecycle import purge_sensitive_payloads
