@@ -29,6 +29,9 @@ def deliver_transactional_email(self, delivery_id):
 @shared_task
 def reconcile_pending_transactional_emails(limit=100):
     now = timezone.now()
+    from django.core.cache import cache
+    cache.set('email:reconcile:last_started', now.isoformat(), timeout=86400)
+    healthy = True
     from django.conf import settings
     stale_before = now - timedelta(seconds=max(3600, settings.CELERY_TASK_TIME_LIMIT + 300))
     from django.db import transaction
@@ -49,6 +52,7 @@ def reconcile_pending_transactional_emails(limit=100):
         from .provider_lookup import poll_provider
         poll_provider()
     except Exception:
+        healthy = False
         logger.exception("Provider evidence reconciliation failed")
     from .lifecycle import purge_sensitive_payloads
     EmailDelivery.objects.filter(status__in=[EmailDelivery.Status.PENDING, EmailDelivery.Status.RETRY], expires_at__lte=now).update(status=EmailDelivery.Status.EXPIRED, last_error="ExpiredBeforeDispatch", next_attempt_at=None)
@@ -65,7 +69,10 @@ def reconcile_pending_transactional_emails(limit=100):
         try:
             deliver_transactional_email.delay(delivery_id)
         except Exception:
+            healthy = False
             logger.exception("Could not enqueue recoverable transactional email %s", delivery_id)
+    cache.set('email:reconcile:last_finished', timezone.now().isoformat(), timeout=86400)
+    cache.set('email:reconcile:last_result', 'completed' if healthy else 'degraded', timeout=86400)
     return len(set(ids))
 
 
