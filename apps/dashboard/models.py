@@ -1,8 +1,45 @@
 """Growth records that complement, rather than duplicate, CRM and booking data."""
 from django.db import models
+from django.core.exceptions import ValidationError
+from apps.dashboard.permission_catalog import PERMISSIONS, PROTECTED, SCOPES
 from django.utils import timezone
 
 from apps.clients.models import PhotographerOwnedModel
+
+
+class StudioRole(models.Model):
+    studio = models.ForeignKey("accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="access_roles")
+    code = models.SlugField(max_length=80)
+    name = models.CharField(max_length=120)
+    protected = models.BooleanField(default=False)
+    archived = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["studio", "code"], name="unique_studio_access_role")]
+
+
+class StudioRolePermission(models.Model):
+    role = models.ForeignKey(StudioRole, on_delete=models.CASCADE, related_name="grants")
+    permission = models.CharField(max_length=80, choices=[(p, p) for p in sorted(PERMISSIONS)])
+    scope = models.CharField(max_length=12, choices=[(s, s) for s in SCOPES], default="none")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["role", "permission"], name="unique_studio_role_grant")]
+
+    def clean(self):
+        if self.permission not in PERMISSIONS or self.scope not in SCOPES:
+            raise ValidationError("Invalid permission or scope.")
+        if self.permission in PROTECTED and self.scope != "none" and self.role.code != "owner":
+            raise ValidationError("Owner permissions cannot be delegated.")
+
+
+class StudioRoleEvent(models.Model):
+    role = models.ForeignKey(StudioRole, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True)
+    action = models.CharField(max_length=40)
+    changes = models.JSONField(default=dict, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
 
 
 class StudioMembership(models.Model):
@@ -43,6 +80,7 @@ class StudioMembership(models.Model):
                                    related_name="studio_invitations_sent")
     invitation_sent_at = models.DateTimeField(null=True, blank=True)
     role = models.CharField(max_length=24, choices=Role.choices, default=Role.PHOTOGRAPHER)
+    access_role = models.ForeignKey(StudioRole, on_delete=models.PROTECT, null=True, blank=True, related_name="memberships")
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.INVITED)
     primary_location = models.CharField(max_length=150, blank=True)
     additional_locations = models.JSONField(default=list, blank=True)
@@ -70,6 +108,12 @@ class StudioMembership(models.Model):
                                     condition=models.Q(status="invited"),
                                     name="unique_pending_studio_invitation_email"),
         ]
+
+    def clean(self):
+        if self.access_role_id and self.access_role.studio_id != self.studio_id:
+            raise ValidationError({"access_role": "Role must belong to the same studio."})
+        if self.access_role_id and self.access_role.code == "owner" and self.user_id != self.studio.user_id:
+            raise ValidationError({"access_role": "Owner role is reserved for the studio owner."})
 
     @property
     def email(self):
