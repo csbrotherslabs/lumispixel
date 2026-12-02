@@ -4,6 +4,8 @@ UI visibility is deliberately not part of this module: callers must authorize a
 request and scope every queryset on the server.
 """
 from dataclasses import dataclass
+from functools import cached_property
+from apps.dashboard.permission_catalog import PERMISSIONS, PROTECTED, SCOPES
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
@@ -40,8 +42,31 @@ class StudioAccess:
     role: str
     membership: StudioMembership | None = None
 
+    @cached_property
+    def grants(self):
+        if self.membership is None:
+            return {p: "all" for p in PERMISSIONS}
+        member = self.membership
+        if member.status != StudioMembership.Status.ACTIVE or member.studio_id != self.studio.pk or member.role == StudioMembership.Role.OWNER:
+            return {}
+        if not member.access_role_id:
+            return {p: "assigned" if self.role == StudioMembership.Role.PHOTOGRAPHER else "all"
+                    for p in ROLE_PERMISSIONS.get(self.role, ()) if p not in PROTECTED}
+        role = member.access_role
+        if role.studio_id != self.studio.pk or role.archived or role.code == "owner":
+            return {}
+        # During the compatibility rollout, grants can restrict but never expand
+        # legacy access. Full custom-role activation follows endpoint auditing.
+        legacy = ROLE_PERMISSIONS.get(self.role, ())
+        return {p: scope for p, scope in role.grants.values_list("permission", "scope")
+                if p in PERMISSIONS and p not in PROTECTED and p in legacy
+                and scope in SCOPES and scope != "none"}
+
+    def scope(self, permission):
+        return self.grants.get(permission, "none")
+
     def allows(self, permission):
-        return permission in ROLE_PERMISSIONS[self.role]
+        return self.scope(permission) != "none"
 
 
 def access_for(user, *, studio=None, require=None):
@@ -52,7 +77,7 @@ def access_for(user, *, studio=None, require=None):
     if owned is not None and (studio is None or studio.pk == owned.pk):
         access = StudioAccess(owned, StudioMembership.Role.OWNER)
     else:
-        memberships = StudioMembership.objects.select_related("studio").filter(
+        memberships = StudioMembership.objects.select_related("studio", "access_role").filter(
             user=user, status=StudioMembership.Status.ACTIVE
         )
         if studio is not None:
@@ -61,6 +86,8 @@ def access_for(user, *, studio=None, require=None):
         if membership is None:
             raise PermissionDenied
         access = StudioAccess(membership.studio, membership.role, membership)
+        if membership.role == StudioMembership.Role.OWNER or (membership.access_role_id and (membership.access_role.studio_id != membership.studio_id or membership.access_role.archived or membership.access_role.code == "owner")):
+            raise PermissionDenied
     if require and not access.allows(require):
         raise PermissionDenied
     return access
