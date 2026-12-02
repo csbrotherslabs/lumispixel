@@ -40,6 +40,9 @@
             <a class="{% if request.resolver_match.url_name == 'storage_operations' %}is-active{% endif %}" href="{% url 'internal_ops:storage_operations' %}" title="Storage"><i class="bi bi-hdd-stack"></i><span>Storage</span></a>
             <a class="{% if request.resolver_match.url_name == 'billing_operations' %}is-active{% endif %}" href="{% url 'internal_ops:billing_operations' %}" title="Billing & Usage"><i class="bi bi-credit-card"></i><span>Billing & Usage</span></a>
             <a href="#" title="Reports"><i class="bi bi-graph-up-arrow"></i><span>Reports</span><em>Soon</em></a>
+            {% if request.user.is_superuser and request.user.is_active %}
+            <a class="{% if request.resolver_match.url_name == 'automation_center' or request.resolver_match.url_name == 'email_operations' or request.resolver_match.url_name == 'email_exceptions' %}is-active{% endif %}" href="{% url 'internal_ops:automation_center' %}" title="Automation Center"><i class="bi bi-gear-wide-connected"></i><span>Automation Center</span></a>
+            {% endif %}
             <span class="li-nav__section">Governance</span>
             <a class="{% if request.resolver_match.url_name == 'approvals' or request.resolver_match.url_name == 'approval_create' or request.resolver_match.url_name == 'approval_detail' or request.resolver_match.url_name == 'approved_operation' %}is-active{% endif %}" href="{% url 'internal_ops:approvals' %}" title="Approvals"><i class="bi bi-check2-square"></i><span>Approvals</span></a>
             <a class="{% if request.resolver_match.url_name == 'audit' or request.resolver_match.url_name == 'audit_detail' or request.resolver_match.url_name == 'audit_export' %}is-active{% endif %}" href="{% url 'internal_ops:audit' %}" title="Audit"><i class="bi bi-shield-check"></i><span>Audit</span></a>
