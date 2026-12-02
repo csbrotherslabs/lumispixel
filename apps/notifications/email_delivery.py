@@ -199,6 +199,12 @@ def deliver_email(delivery_id):
             delivery.next_attempt_at = timezone.now() + timedelta(minutes=15)
             delivery.save(update_fields=["status", "last_error", "next_attempt_at"])
             return False
+        if transport == "brevo" and not brevo_transport.recipients_allowed(delivery.recipients):
+            delivery.status = EmailDelivery.Status.RETRY
+            delivery.last_error = "DevRecipientPolicyBlocked"
+            delivery.next_attempt_at = timezone.now() + timedelta(minutes=15)
+            delivery.save(update_fields=["status", "last_error", "next_attempt_at"])
+            return False
         delivery.status = EmailDelivery.Status.SENDING
         delivery.attempt_count += 1
         delivery.last_attempt_at = timezone.now()
