@@ -76,8 +76,27 @@ def roles(request):
     roles = list(StudioRole.objects.filter(studio=studio, archived=False).prefetch_related("grants").order_by("name"))
     selected = next((r for r in roles if str(r.pk) == request.GET.get("role")), None)
     grants = dict(selected.grants.values_list("permission", "scope")) if selected else {}
+    group_specs = (
+        ("Client & studio operations", "bi-briefcase", (("clients", "Clients"), ("bookings", "Bookings"), ("schedule", "Schedule"), ("assignments", "Assignments"))),
+        ("Photography & delivery", "bi-camera", (("galleries", "Galleries"), ("ai", "Intelligent tools"), ("delivery", "Delivery"))),
+        ("Finance & business", "bi-bar-chart", (("financials", "Financials"), ("billing", "Billing"), ("analytics", "Analytics"), ("growth", "Growth"))),
+        ("Team & administration", "bi-people", (("team", "Team"), ("manage_members", "Manage members"), ("personal_performance", "Personal performance"), ("settings", "Settings"))),
+    )
+    editable = MODULES - PROTECTED
+    permission_groups = [
+        {"name": title, "icon": icon, "rows": [
+            (key, label, grants.get(key, "none")) for key, label in items if key in editable
+        ]} for title, icon, items in group_specs
+    ]
+    covered = {key for group in permission_groups for key, _, _ in group["rows"]}
+    if editable - covered:
+        permission_groups.append({"name": "Other permissions", "icon": "bi-shield-lock", "rows": [
+            (key, key.replace("_", " ").capitalize(), grants.get(key, "none")) for key in sorted(editable - covered)
+        ]})
     return render(request, "photographer_workspace/team/roles.html", _dashboard_context(request, "team_members", "Roles & Permissions") | {
         "roles": roles, "selected_role": selected, "permission_rows": [(p, grants.get(p, "none")) for p in sorted(MODULES - PROTECTED)],
+        "permission_groups": permission_groups, "permission_total": len(editable),
+        "permission_enabled": sum(grants.get(key, "none") != "none" for key in editable),
         "scopes": SCOPES, "assignable_roles": [r for r in roles if not r.protected and r.code != "owner"],
         "members": StudioMembership.objects.filter(studio=studio).exclude(role="owner").exclude(user_id=studio.user_id).select_related("access_role", "user"),
     })
