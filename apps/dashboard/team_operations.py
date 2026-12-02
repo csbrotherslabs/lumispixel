@@ -1,0 +1,109 @@
+"""Read-only operational metrics using the canonical scheduling resources."""
+from datetime import datetime, timedelta, timezone as utc
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from apps.dashboard.models import ScheduleConstraint, StudioMembership
+from apps.dashboard.scheduling import studio_timezone
+from apps.clients.models import ClientSession
+
+
+def resources(event):
+    # Preserve the existing scheduler convention: empty assignment means owner.
+    return {m.pk for m in event.assigned_members.all()} or {None}
+
+
+def interval(session):
+    start = session.starts_at.astimezone(utc.utc)
+    return start, start + timedelta(minutes=session.duration_minutes)
+
+
+def intersects(a, b):
+    return a[0] < b[1] and b[0] < a[1]
+
+
+def minutes_union(intervals, bounds):
+    clipped = sorted((max(a, bounds[0]), min(b, bounds[1])) for a, b in intervals
+                     if intersects((a, b), bounds))
+    total = 0
+    end = bounds[0]
+    for a, b in clipped:
+        total += max(0, (b - max(a, end)).total_seconds() / 60)
+        end = max(end, b)
+    return total
+
+
+def working_windows(member, studio, bounds):
+    if not member or not member.working_days or not member.working_hours_start or not member.working_hours_end:
+        return None
+    if member.working_hours_start >= member.working_hours_end:
+        return None
+    try:
+        zone = ZoneInfo(member.time_zone) if member.time_zone else studio_timezone(studio)
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
+    day = bounds[0].astimezone(zone).date()
+    last = bounds[1].astimezone(zone).date()
+    windows = []
+    while day <= last:
+        if ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[day.weekday()] in member.working_days:
+            a = datetime.combine(day, member.working_hours_start, zone).astimezone(utc.utc)
+            b = datetime.combine(day, member.working_hours_end, zone).astimezone(utc.utc)
+            a, b = max(a, bounds[0]), min(b, bounds[1])
+            if a < b:
+                windows.append((a, b))
+        day += timedelta(days=1)
+    return windows
+
+
+def snapshot(studio, day_start, day_end, horizon_end, now):
+    bounds = (day_start.astimezone(utc.utc), day_end.astimezone(utc.utc))
+    members = list(StudioMembership.objects.filter(studio=studio, status=StudioMembership.Status.ACTIVE,
+                        user__isnull=False).select_related("user"))
+    owner = studio.user
+    owner_name = owner.full_name or studio.display_name or owner.email
+    active = {m.pk: m for m in members if m.user.can_login}
+    names = {pk: m.user.full_name or m.user.email for pk, m in active.items()}
+    names[None] = owner_name
+    sessions = list(ClientSession.objects.for_photographer(studio).exclude(
+        status=ClientSession.Status.CANCELLED).filter(starts_at__lt=horizon_end)
+        .select_related("client").prefetch_related("assigned_members__user"))
+    sessions = [s for s in sessions if interval(s)[1] > bounds[0]]
+    constraints = list(ScheduleConstraint.objects.filter(studio=studio, blocks_booking=True,
+        starts_at__lt=horizon_end, ends_at__gt=day_start).prefetch_related("assigned_members"))
+    assigned = {s.pk: resources(s) for s in sessions}
+    blocks = [(c, resources(c)) for c in constraints]
+    conflicts = set()
+    for i, s in enumerate(sessions):
+        if s.status == ClientSession.Status.COMPLETED:
+            continue
+        for other in sessions[i+1:]:
+            if other.status != ClientSession.Status.COMPLETED and assigned[s.pk] & assigned[other.pk] and intersects(interval(s), interval(other)):
+                conflicts.update((s.pk, other.pk))
+        if any((c.entire_team or assigned[s.pk] & ids) and intersects(interval(s), (c.starts_at, c.ends_at)) for c, ids in blocks):
+            conflicts.add(s.pk)
+    rows = []
+    for key, member in [(None, None)] + [(pk, m) for pk, m in active.items() if m.user_id != owner.pk]:
+        keys = {key} if key is not None else {None} | {pk for pk, m in active.items() if m.user_id == owner.pk}
+        events = [s for s in sessions if assigned[s.pk] & keys and intersects(interval(s), bounds)]
+        intervals = [interval(s) for s in events]
+        scheduled = sum((min(b, bounds[1])-max(a, bounds[0])).total_seconds()/60 for a,b in intervals)
+        configured = member or next((m for m in active.values() if m.user_id == owner.pk), None) if key is None else member
+        windows = working_windows(configured, studio, bounds)
+        blocked = [(c.starts_at, c.ends_at) for c, ids in blocks if c.entire_team or keys & ids]
+        available = None if windows is None else sum((b-a).total_seconds()/60 - minutes_union(blocked,(a,b)) for a,b in windows)
+        if configured and configured.availability == StudioMembership.Availability.AWAY:
+            available = 0
+        used = None if windows is None else sum(minutes_union(intervals + blocked, w)-minutes_union(blocked,w) for w in windows)
+        remaining = None if available is None else max(0, available - (used or 0))
+        conflict_count = sum(s.pk in conflicts for s in events)
+        busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals))
+        ready = bool(remaining and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
+        name = names[key]
+        rows.append(dict(id=key, name=name, initials="".join(p[0] for p in name.split()[:2]).upper(),
+            role=member.get_role_display() if member else "Owner", assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events),
+            scheduled_hours=round(scheduled/60,2), available_hours=None if available is None else round(available/60,2),
+            utilization=round(100*scheduled/available) if available else None, overlaps=conflict_count,
+            status="Conflict" if conflict_count else "On assignment" if busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
+            tone="danger" if conflict_count else "success" if ready else "neutral", ready=ready, busy=busy))
+    return dict(rows=rows, names=names, assigned=assigned, conflicts=conflicts,
+                active_count=int(owner.can_login)+sum(m.user_id != owner.pk for m in active.values()))
