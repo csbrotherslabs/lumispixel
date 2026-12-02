@@ -134,3 +134,53 @@ def email_intent_cancel(request, intent_id):
     else:
         messages.success(request, "Intent cancelled with audit reason. No email sent.")
     return redirect("internal_ops:email_operations")
+
+
+@internal_employee_required
+@require_GET
+def email_delivery_detail(request, delivery_id):
+    if not request.user.is_superuser or not request.user.is_active:
+        raise PermissionDenied
+    from apps.notifications.models import EmailDelivery
+    from apps.notifications.provider_lookup import recipient_outcomes
+    from apps.notifications.brevo_webhook import digest
+    delivery = get_object_or_404(EmailDelivery, pk=delivery_id)
+    attempts = list(delivery.attempt_history.order_by("-number"))
+    current = next((a for a in attempts if a.number == delivery.attempt_count), None)
+    outcomes = recipient_outcomes(current) if current and current.transport == "brevo" else {}
+    recipients = [{"number": i, "outcome": outcomes.get(digest(address.strip().casefold()), "unknown")}
+                  for i, address in enumerate(delivery.recipients, 1)]
+    return render(request, "internal_ops/automation/email_delivery_detail.html", {
+        "employee": request.employee_profile, "is_internal_superuser": True,
+        "delivery": delivery, "attempts": attempts, "current": current, "recipients": recipients,
+    })
+
+
+@internal_employee_required
+@require_POST
+def email_reconcile_provider(request, delivery_id):
+    if not request.user.is_superuser or not request.user.is_active:
+        raise PermissionDenied
+    from django.core.cache import cache
+    from apps.notifications.models import EmailDelivery
+    from apps.notifications.provider_lookup import fetch_evidence
+    from apps.internal_ops.models import InternalAuditEvent
+    delivery = get_object_or_404(EmailDelivery, pk=delivery_id)
+    attempt = delivery.attempt_history.filter(number=delivery.attempt_count, transport="brevo").first()
+    if not attempt or delivery.status not in ("sent", "uncertain"):
+        messages.error(request, "No eligible current Brevo attempt.")
+    elif not cache.add(f"email:manual-reconcile:{delivery.pk}", 1, timeout=60):
+        messages.warning(request, "Please wait one minute before checking again.")
+    else:
+        InternalAuditEvent.objects.create(actor=getattr(request.user, "employee_profile", None),
+            category=InternalAuditEvent.Category.SYSTEM, action="automation.email.provider_lookup",
+            target_type="email_delivery", target_id=str(delivery.pk),
+            summary="Operator requested provider evidence lookup", reason="Manual reconciliation",
+            metadata={"user_id": str(request.user.pk), "attempt": attempt.number})
+        try:
+            count = fetch_evidence(attempt)
+        except Exception:
+            messages.error(request, "Provider lookup failed. No email was submitted.")
+        else:
+            messages.success(request, f"Matched {count} provider events. No email was submitted.")
+    return redirect("internal_ops:email_delivery_detail", delivery_id=delivery.pk)
