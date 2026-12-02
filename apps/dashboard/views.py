@@ -5291,11 +5291,13 @@ def team_owner_detail(request):
     if request.user.pk != profile.user_id:
         raise PermissionDenied
     if request.method == "POST":
+        if request.POST.get("action") != "initialize":
+            return HttpResponseBadRequest("Unsupported owner action.")
         with transaction.atomic():
             PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
             member, _ = StudioMembership.objects.get_or_create(studio=profile, user=profile.user,
                 defaults={"role": StudioMembership.Role.OWNER, "status": StudioMembership.Status.ACTIVE})
-        return team_member_detail(request, member.pk)
+        return redirect(reverse("photographer_workspace:team_member_detail", args=[member.pk]) + "#availability")
     member = StudioMembership.objects.filter(studio=profile, user=profile.user).first()
     if member:
         return redirect("photographer_workspace:team_member_detail", pk=member.pk)
