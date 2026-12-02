@@ -18,3 +18,11 @@
 .lpr-panel h2{font-size:17px;font-weight:650;letter-spacing:-.015em;line-height:1.35}
 .lpr-panel header p{font-size:13px;line-height:1.45;margin-top:4px}
 @media(max-width:700px){.lpr-hero{padding:16px}.lpr-stats>div{padding:14px 16px}.lpr-panel>header{padding:14px 16px}}
+
+/* Shared Team hero and aligned member assignment controls. */
+.lpr.lpt-page .lpt-direct-actions .lpr-create-role{background:var(--lp-color-brand,#b90e22);border-color:var(--lp-color-brand,#b90e22);color:#fff}
+.lpr .lpr-member>label{margin:0;min-width:0;gap:6px;align-self:end}
+.lpr .lpr-member>label>span{line-height:16px}
+.lpr .lpr-member>label>select,.lpr .lpr-member>button.lpr-btn{box-sizing:border-box;height:42px;min-height:42px;max-height:42px;margin:0;line-height:20px}
+.lpr .lpr-member>button.lpr-btn{align-self:end;padding:0 14px}
+@media(max-width:700px){.lpr .lpr-member>button.lpr-btn{justify-self:start}}
