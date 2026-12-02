@@ -5259,6 +5259,11 @@ def team_members(request):
             params = base_params.copy(); params.pop(key, None)
             active_filters.append({"label": label, "url": f"?{params.urlencode()}" if params else request.path})
     context = _dashboard_context(request, "team_members", "Team Members")
+    from .role_services import ensure_default_roles
+    if request.studio_access.membership is None:
+        context["studio_role_choices"] = [r for r in ensure_default_roles(request.user, profile).values() if not r.protected and not r.archived]
+        from .models import StudioRole
+        context["studio_role_choices"] = StudioRole.objects.filter(studio=profile, archived=False, protected=False).exclude(code="owner").order_by("name")
     pending_invitations = StudioMembership.objects.filter(
         studio=profile, status=StudioMembership.Status.INVITED
     ).select_related("invited_by").order_by("-invitation_sent_at")
@@ -5500,6 +5505,8 @@ def invite_member(request):
         if actor_access.membership is not None:
             raise PermissionDenied
         selected_role = get_object_or_404(StudioRole, studio=profile, pk=request.POST["access_role"], archived=False, protected=False)
+        if selected_role.code == "owner":
+            raise PermissionDenied
     form = InvitationForm(request.POST, studio=profile)
     if not form.is_valid():
         # Do not disclose accounts outside this studio; errors only concern studio membership records.
