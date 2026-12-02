@@ -17,10 +17,14 @@ def studio_timezone(studio):
         return timezone.get_default_timezone()
 
 
-def resource_query(member_ids):
+def resource_query(member_ids, studio=None):
     """Bookings with no assignment use the owner resource; members are independent."""
     member_ids = set(member_ids)
-    return Q(assigned_members__in=member_ids) if member_ids else Q(assigned_members__isnull=True)
+    owner_ids = set(StudioMembership.objects.filter(studio=studio, user_id=studio.user_id).values_list("pk", flat=True)) if studio else set()
+    query = Q(assigned_members__in=member_ids)
+    if not member_ids or member_ids & owner_ids:
+        query |= Q(assigned_members__isnull=True) | Q(assigned_members__in=owner_ids)
+    return query
 
 
 def _distinct_pks(queryset):
@@ -39,7 +43,7 @@ def conflicting_sessions(*, studio, starts_at, duration_minutes, member_ids=(), 
     ends_at = starts_at + timedelta(minutes=duration_minutes)
     queryset = ClientSession.objects.for_photographer(studio).exclude(
         status=ClientSession.Status.CANCELLED
-    ).filter(resource_query(member_ids), starts_at__lt=ends_at)
+    ).filter(resource_query(member_ids, studio), starts_at__lt=ends_at)
     if exclude_pk:
         queryset = queryset.exclude(pk=exclude_pk)
     if lock:
@@ -54,10 +58,7 @@ def conflicting_constraints(*, studio, starts_at, duration_minutes, member_ids=(
     ends_at = starts_at + timedelta(minutes=duration_minutes)
     member_ids = set(member_ids)
     resource = Q(entire_team=True)
-    if member_ids:
-        resource |= Q(assigned_members__in=member_ids)
-    else:
-        resource |= Q(entire_team=False, assigned_members__isnull=True)
+    resource |= resource_query(member_ids, studio)
     queryset = ScheduleConstraint.objects.filter(
         studio=studio, blocks_booking=True, starts_at__lt=ends_at, ends_at__gt=starts_at,
     ).filter(resource)
@@ -72,22 +73,15 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
     member_ids = set(member_ids)
     members = list(StudioMembership.objects.filter(
         studio=studio, pk__in=member_ids, status=StudioMembership.Status.ACTIVE
-    ))
-    if len(members) != len(member_ids):
+    ).select_related("user"))
+    if len(members) != len(member_ids) or any(not m.user or not m.user.can_login for m in members):
         return {"available": False, "working_hours_ok": False, "conflicts": [], "constraint_conflicts": [],
                 "error": "Select active photographers from this workspace."}
 
-    zone = studio_timezone(studio)
-    local_start = starts_at.astimezone(zone)
-    local_end = (starts_at + timedelta(minutes=duration_minutes)).astimezone(zone)
-    working_hours_ok = True
-    for member in members:
-        if member.working_days and local_start.strftime("%a") not in member.working_days:
-            working_hours_ok = False
-        if member.working_hours_start and local_start.time() < member.working_hours_start:
-            working_hours_ok = False
-        if member.working_hours_end and local_end.time() > member.working_hours_end:
-            working_hours_ok = False
+    if not member_ids:
+        members = list(StudioMembership.objects.filter(studio=studio, user_id=studio.user_id,
+            status=StudioMembership.Status.ACTIVE))
+    working_hours_ok = all(member_working_hours_ok(member, studio, starts_at, duration_minutes) for member in members)
     conflicts = conflicting_sessions(
         studio=studio, starts_at=starts_at, duration_minutes=duration_minutes,
         member_ids=member_ids, exclude_pk=exclude_pk, lock=lock,
@@ -98,10 +92,7 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
     ))
     ends_at = starts_at + timedelta(minutes=duration_minutes)
     minis = MiniSession.objects.for_photographer(studio).exclude(status=MiniSession.Status.CANCELLED)
-    if member_ids:
-        minis = minis.filter(assigned_members__in=member_ids)
-    else:
-        minis = minis.filter(assigned_members__isnull=True)
+    minis = minis.filter(resource_query(member_ids, studio))
     if exclude_mini_pk:
         minis = minis.exclude(pk=exclude_mini_pk)
     minis = minis.filter(starts_at__lt=ends_at)
@@ -113,6 +104,28 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
     return {"available": working_hours_ok and not conflicts and not constraints and not mini_conflicts,
             "working_hours_ok": working_hours_ok, "conflicts": conflicts,
             "constraint_conflicts": constraints, "mini_conflicts": mini_conflicts}
+
+
+def member_working_hours_ok(member, studio, starts_at, duration_minutes):
+    if member.availability == StudioMembership.Availability.AWAY:
+        return False
+    try:
+        zone = ZoneInfo(member.time_zone) if member.time_zone else studio_timezone(studio)
+    except (ValueError, ZoneInfoNotFoundError):
+        return False
+    from datetime import timezone as utc
+    start = starts_at.astimezone(zone)
+    end = (starts_at.astimezone(utc.utc) + timedelta(minutes=duration_minutes)).astimezone(zone)
+    if member.working_days and start.strftime("%a").lower() not in {d.lower() for d in member.working_days}:
+        return False
+    if member.working_hours_start or member.working_hours_end:
+        if start.date() != end.date():
+            return False
+        if member.working_hours_start and start.time() < member.working_hours_start:
+            return False
+        if member.working_hours_end and end.time() > member.working_hours_end:
+            return False
+    return True
 
 
 def parse_local_datetime(studio, date_value, time_value):
