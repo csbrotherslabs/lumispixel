@@ -42,3 +42,30 @@ The test module overrides the default database, disables inherited Brevo API
 credentials and uses Django's in-memory email backend. Existing CI loopback
 PostgreSQL and explicit SQLite mode remain supported. Other external services
 still require isolation before running broader integration tests.
+
+
+## A8 release gate (PR 1175)
+
+A7 regression: 199 tests passed in 247.552 seconds, as reported by the local
+operator. A8 is pending. Use PostgreSQL (email monitoring uses JSONB).
+Do not run migration commands against the ordinary development or production
+database; use a disposable local database for migration rehearsal.
+
+1. Run architecture checks and Django system/migration consistency checks.
+2. Run the focused email operations integration suite.
+3. Run the full domain regression suite with config.settings_test.
+4. Verify the dashboard, recipient detail, filters, access restrictions and
+   reconciliation heartbeat in the local browser with isolated worker/cache.
+5. Review deployment configuration and rehearse migrations on disposable
+   sanitized staging data before production approval.
+
+Previously verified live: Brevo acceptance, password recovery and token reuse
+rejection, authenticated sent/delivered callbacks, known-message-ID lookup.
+Operator deferred missing-message-ID live lookup and automated polling live
+tests; polling remains opt-in. These are not verified. No production deployment
+or merge authorized.
+
+Record actual outputs and commit; do not mark the gate passed solely because
+tests have been added. Dashboard alerts are local UI alerts, not outbound
+notifications. Shared cache is required for cross-process heartbeat and
+reconciliation throttling.
