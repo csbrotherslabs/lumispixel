@@ -1,5 +1,6 @@
 from email.utils import parseaddr
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.utils.dateparse import parse_datetime
@@ -26,6 +27,13 @@ class Command(BaseCommand):
         except Exception:
             sender_valid = False
         check("Sender syntax", sender_valid)
+        from apps.notifications.email_delivery import public_url
+        try:
+            public_url()
+            origin_valid = True
+        except (ValueError, TypeError, ImproperlyConfigured):
+            origin_valid = False
+        check("Public URL", origin_valid)
         try:
             keyring()
             keys_valid = True
