@@ -5,7 +5,9 @@ from .models import EmailDelivery, EmailAttempt
 from .email_delivery import deliver_email, record_failure, retry_delay
 from .brevo_transport import ProviderUncertain
 
-@override_settings(TRANSACTIONAL_EMAIL_TRANSPORT="brevo", BREVO_API_KEY="mock-only")
+@override_settings(TRANSACTIONAL_EMAIL_TRANSPORT="brevo", BREVO_API_KEY="mock-only",
+    EMAIL_DEV_LIVE_ENABLED=True, EMAIL_DEV_RECIPIENT_ALLOWLIST=("client@example.com",),
+    EMAIL_BREVO_PRODUCTION_ENABLED=False)
 class TransportValidationTests(TestCase):
     def row(self):
         return EmailDelivery.objects.create(idempotency_key="b"*64, event_key="validation:1",
@@ -41,3 +43,15 @@ class TransportValidationTests(TestCase):
 
     def test_retry_delay_bounded(self):
         self.assertEqual(retry_delay(100000), 3600)
+
+    @override_settings(EMAIL_DEV_RECIPIENT_ALLOWLIST=("other@example.com",))
+    @patch("apps.notifications.brevo_transport.submit")
+    def test_unapproved_recipient_blocked_before_claim(self, submit):
+        row = self.row()
+        self.assertFalse(deliver_email(row.pk))
+        row.refresh_from_db()
+        self.assertEqual(row.status, EmailDelivery.Status.RETRY)
+        self.assertEqual(row.last_error, "DevRecipientPolicyBlocked")
+        self.assertEqual(row.attempt_count, 0)
+        self.assertFalse(EmailAttempt.objects.filter(delivery=row).exists())
+        submit.assert_not_called()
