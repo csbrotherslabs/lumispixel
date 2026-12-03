@@ -3876,26 +3876,34 @@ def schedule(request):
         sessions_queryset = sessions_queryset.filter(session_type=filter_values["session_type"])
     if filter_values["location"]:
         sessions_queryset = sessions_queryset.filter(location=filter_values["location"])
+    from apps.dashboard.scheduling import resource_query
+    resource_filters = []
+    invalid_resource = False
+    personal_resource = resource_query(
+        [request.studio_access.membership.pk] if request.studio_access.membership else [], profile
+    )
     if filter_values["scope"] == "me":
-        # Owners do not have a StudioMembership row, so their personal schedule
-        # is represented by the bookings with no explicit team assignment.
-        if request.studio_access.membership:
-            sessions_queryset = sessions_queryset.filter(assigned_members=request.studio_access.membership)
-        else:
-            sessions_queryset = sessions_queryset.filter(assigned_members__isnull=True)
+        resource_filters.append(personal_resource)
     elif filter_values["scope"] not in ("", "studio"):
-        sessions_queryset = sessions_queryset.none()
-    if filter_values["member"].isdigit():
-        member_id = int(filter_values["member"])
-        if StudioMembership.objects.filter(
-                studio=profile, status=StudioMembership.Status.ACTIVE, pk=member_id).exists():
-            sessions_queryset = sessions_queryset.filter(assigned_members__pk=member_id)
+        invalid_resource = True
+    member_filter = filter_values["member"]
+    if member_filter == "me":
+        resource_filters.append(personal_resource)
+    elif member_filter:
+        if member_filter.isascii() and member_filter.isdigit() and len(member_filter) <= 18 and StudioMembership.objects.filter(
+            studio=profile, status=StudioMembership.Status.ACTIVE, pk=int(member_filter)
+        ).exists():
+            resource_filters.append(resource_query([int(member_filter)], profile))
         else:
-            sessions_queryset = sessions_queryset.none()
-    elif filter_values["member"] == "me" and request.studio_access.membership:
-        sessions_queryset = sessions_queryset.filter(assigned_members=request.studio_access.membership)
-    elif filter_values["member"]:
-        sessions_queryset = sessions_queryset.none()
+            invalid_resource = True
+    def filter_resources(queryset, constraints=False):
+        if invalid_resource:
+            return queryset.none()
+        for resource in resource_filters:
+            queryset = queryset.filter(resource | Q(entire_team=True) if constraints else resource)
+        return queryset.distinct()
+
+    sessions_queryset = filter_resources(sessions_queryset)
     if filter_values["event_type"] in ClientSession.EventKind.values:
         sessions_queryset = sessions_queryset.filter(event_kind=filter_values["event_type"])
     elif filter_values["event_type"]:
@@ -3904,7 +3912,7 @@ def schedule(request):
     session_types = list(all_profile_sessions.exclude(session_type="").values_list("session_type", flat=True).distinct().order_by("session_type"))
     locations = list(all_profile_sessions.exclude(location="").values_list("location", flat=True).distinct().order_by("location"))
     sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
-    owner = request.user.full_name or "Studio photographer"
+    owner = profile.user.full_name or "Studio photographer"
 
     events = _schedule_booking_events(sessions, owner)
 
@@ -3916,7 +3924,25 @@ def schedule(request):
             minis = minis.filter(assigned_members=request.studio_access.membership)
         if not filter_values["show_cancelled"]:
             minis = minis.exclude(status=MiniSession.Status.CANCELLED)
-        for mini in minis.prefetch_related("assigned_members__user", "slots__bookings"):
+        minis = filter_resources(minis)
+        if filter_values["status"]:
+            minis = minis.filter(status=filter_values["status"])
+        if not filter_values["show_completed"] and filter_values["status"] != "completed":
+            minis = minis.exclude(status="completed")
+        if filter_values["status"] == "cancelled":
+            # Explicit status takes precedence over inclusion toggles.
+            minis = filter_resources(MiniSession.objects.for_photographer(profile).filter(
+                starts_at__date__gte=range_start, starts_at__date__lt=range_end, status="cancelled"))
+            if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+                minis = minis.filter(assigned_members=request.studio_access.membership)
+        if filter_values["q"]:
+            term = filter_values["q"]
+            minis = minis.filter(Q(name__icontains=term) | Q(service__icontains=term) | Q(location__icontains=term))
+        if filter_values["session_type"]:
+            minis = minis.filter(service=filter_values["session_type"])
+        if filter_values["location"]:
+            minis = minis.filter(location=filter_values["location"])
+        for mini in minis.distinct().prefetch_related("assigned_members__user", "slots__bookings"):
             members = list(mini.assigned_members.all())
             events.append({
                 "id": f"mini-{mini.pk}", "mini_id": mini.pk,
@@ -3924,7 +3950,7 @@ def schedule(request):
                 "ends_at": timezone.localtime(mini.starts_at, studio_timezone(profile)) + timedelta(minutes=mini.duration_minutes),
                 "name": mini.name, "session_type": mini.service or "Mini session",
                 "booking_number": "", "location": mini.location,
-                "photographer": ", ".join(member.user.full_name or member.user.email for member in members) or owner,
+                "photographer": ", ".join((member.user.full_name or member.user.email) if member.user else member.email for member in members) or owner,
                 "status": mini.get_status_display(), "status_key": mini.status, "kind": "mini", "icon": "bi-people",
                 "warning": False, "persisted": True, "move_url": "", "all_day": False, "url": "",
                 "contact": f"{mini.slots.count()} slots · capacity {mini.capacity_per_slot} each",
@@ -3949,6 +3975,13 @@ def schedule(request):
         constraints_queryset = constraints_queryset.none()
     elif filter_values["event_type"]:
         constraints_queryset = constraints_queryset.filter(kind=filter_values["event_type"])
+    constraints_queryset = filter_resources(constraints_queryset, constraints=True)
+    if filter_values["status"] or filter_values["session_type"]:
+        constraints_queryset = constraints_queryset.none()
+    if filter_values["q"]:
+        constraints_queryset = constraints_queryset.filter(title__icontains=filter_values["q"])
+    if filter_values["location"]:
+        constraints_queryset = constraints_queryset.filter(kind="vacation") if filter_values["location"] == "Away" else constraints_queryset.none()
     constraint_icons = {"blocked": "bi-slash-circle", "editing": "bi-magic", "vacation": "bi-sun"}
     for constraint in constraints_queryset:
         local_start = timezone.localtime(constraint.starts_at, studio_timezone(profile))
@@ -3960,7 +3993,7 @@ def schedule(request):
             "name": constraint.title, "session_type": constraint.get_kind_display(),
             "booking_number": "", "location": "Away" if constraint.kind == "vacation" else "",
             "photographer": "Entire team" if constraint.entire_team else ", ".join(
-                member.user.full_name or member.email for member in members
+                (member.user.full_name or member.email) if member.user else member.email for member in members
             ) or owner,
             "status": "Blocks bookings" if constraint.blocks_booking else "Informational",
             "status_key": "blocking" if constraint.blocks_booking else "informational",
