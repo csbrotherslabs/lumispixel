@@ -341,7 +341,7 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
         context["modules"] = [
             module for module in modules
             if (permission := route_permission(module["url_name"]))
-            and (permission == "workspace" or access.allows(permission))
+            and (permission == "workspace" or access.allows_view(permission))
         ]
 
     return context
@@ -364,7 +364,7 @@ def photographer_dashboard(request):
             "today": timezone.localdate(),
             "attention_items": [], "kpis": [], "schedule_items": [],
             "gallery_queue": [], "activity_items": [], "performance_chart": [],
-            "can_view_financials": request.studio_access.allows("financials"),
+            "can_view_financials": request.studio_access.allows_view("financials"),
             "storage_bytes": 0, "insight": None, "has_business_data": False,
         })
     context["quick_actions"] = [
@@ -373,7 +373,7 @@ def photographer_dashboard(request):
         {"label": "Add Client", "icon": "bi-person-plus", "url": reverse("photographer_workspace:add_client")},
         {"label": "Create Booking", "icon": "bi-calendar-plus", "url": reverse("photographer_workspace:bookings")},
         *([{"label": "Send Invoice", "icon": "bi-send", "url": reverse("photographer_workspace:invoice_create")}]
-          if request.studio_access.allows("financials") else []),
+          if request.studio_access.allows_view("financials") else []),
         {"label": "Block Time", "icon": "bi-calendar-x", "url": reverse("photographer_workspace:schedule")},
     ]
     from apps.dashboard.route_permissions import route_permission
@@ -766,7 +766,7 @@ def clients_workspace(request):
     upcoming = scope_assigned(ClientSession.objects.all(), request.studio_access).filter(
         client=OuterRef("pk"), starts_at__gte=now,
     ).exclude(status=ClientSession.Status.CANCELLED).order_by("starts_at")
-    can_view_financials = request.studio_access.allows("financials")
+    can_view_financials = request.studio_access.allows_view("financials")
     invoices = ClientInvoice.objects.filter(
         photographer=profile, client=OuterRef("pk"),
     ) if can_view_financials else ClientInvoice.objects.none()
@@ -2586,7 +2586,7 @@ def client_detail(request, pk):
     galleries = scope_assigned(Gallery.objects.all(), request.studio_access).filter(
         client=client, deleted_at__isnull=True
     )
-    can_view_financials = request.studio_access.allows("financials")
+    can_view_financials = request.studio_access.allows_view("financials")
     invoices = ClientInvoice.objects.for_photographer(profile).filter(client=client) if can_view_financials else ClientInvoice.objects.none()
     open_invoices = invoices.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID])
     outstanding = sum((invoice.balance for invoice in open_invoices), Decimal("0.00"))
@@ -2888,7 +2888,7 @@ def bookings_dashboard(request):
     profile = request.studio
     if request.method == "POST":
         if request.POST.get("action") == "edit_booking" and request.POST.get("pricing_only") == "1":
-            if not request.studio_access.allows("schedule") or not request.studio_access.allows("financials"):
+            if not request.studio_access.allows("schedule") or not request.studio_access.allows_view("financials"):
                 raise PermissionDenied
             try:
                 terms = parse_payment_terms(request.POST, profile.default_currency)
@@ -3071,7 +3071,7 @@ def bookings_dashboard(request):
             financial_fields = {"price", "payment_currency", "complimentary", "deposit_required",
                                 "deposit_input", "deposit_type", "deposit_due_date", "balance_due_date"}
             if not is_consultation and financial_fields.intersection(request.POST):
-                if not request.studio_access.allows("financials"):
+                if not request.studio_access.allows_view("financials"):
                     raise PermissionDenied
                 try:
                     terms = parse_payment_terms(request.POST, profile.default_currency)
@@ -3355,7 +3355,7 @@ def booking_detail(request, pk):
         return HttpResponseBadRequest("Unsupported booking action.")
 
     tab = request.GET.get("tab", "overview")
-    can_view_financials = request.studio_access.allows("financials")
+    can_view_financials = request.studio_access.allows_view("financials")
     booking_tabs = [("overview", "Overview"), ("contract", "Contracts")]
     if can_view_financials:
         booking_tabs.append(("payments", "Payments"))
@@ -4792,7 +4792,7 @@ def _action_errors(exc):
 @photographer_workspace_required
 @require_POST
 def financial_action(request, action):
-    if not request.studio_access.allows("financials"):
+    if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     """Run a confirmed financial mutation and return refresh targets to the client."""
     handlers = {"payment": record_payment, "refund": issue_refund, "credit": add_credit}
@@ -4911,7 +4911,7 @@ def invoices_workspace(request):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def invoice_create(request):
-    if not request.studio_access.allows("financials"):
+    if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     booking_id = request.GET.get("booking")
     source_booking = None
@@ -4940,7 +4940,7 @@ def invoice_create(request):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def invoice_edit(request, pk):
-    if not request.studio_access.allows("financials"):
+    if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).prefetch_related("line_items", "payment_schedule"), pk=pk)
     if invoice.status != ClientInvoice.Status.DRAFT:
@@ -4959,7 +4959,7 @@ def invoice_edit(request, pk):
 @photographer_workspace_required
 @require_GET
 def invoice_view(request, pk):
-    if not request.studio_access.allows("financials"):
+    if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).select_related("client", "booking").prefetch_related("line_items", "payment_schedule", "activity"), pk=pk)
     from uuid import uuid4
@@ -4983,7 +4983,7 @@ def invoice_view(request, pk):
 @photographer_workspace_required
 @require_POST
 def invoice_action(request, pk, action):
-    if not request.studio_access.allows("financials"):
+    if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     profile = request.studio
     with transaction.atomic():
@@ -5127,7 +5127,7 @@ def team_placeholder(request, page_key):
 
 
 def team_performance(request):
-    can_view_financials = request.studio_access.allows("financials")
+    can_view_financials = request.studio_access.allows_view("financials")
     report = team_performance_report(authorized_studio(request.user), request.GET,
                                      can_view_financials=can_view_financials)
     preserved = request.GET.copy()
@@ -5160,7 +5160,7 @@ def team_performance_member(request, pk):
     """Read-only performance drill-down; source tools remain the place for edits."""
     studio = authorized_studio(request.user)
     membership = get_object_or_404(StudioMembership.objects.select_related("user"), studio=studio, pk=pk)
-    can_view_financials = request.studio_access.allows("financials")
+    can_view_financials = request.studio_access.allows_view("financials")
     report = team_performance_report(studio, {**request.GET.dict(), "member": str(pk), "status": membership.status},
                                      can_view_financials=can_view_financials)
     start, end = report["start"], report["end"]
@@ -5249,7 +5249,7 @@ def team_members(request):
     }
     owner["working_hours"] = f"{owner_membership.working_hours_start:%H:%M}–{owner_membership.working_hours_end:%H:%M}" if owner_membership and owner_membership.working_hours_start and owner_membership.working_hours_end else ""
     owner["time_zone"] = owner_membership.time_zone if owner_membership else ""
-    owner["effective_permissions"] = sorted(ROLE_PERMISSIONS[StudioMembership.Role.OWNER]) if owner_user.can_login else []
+    owner["effective_permissions"] = StudioAccess(profile, StudioMembership.Role.OWNER).effective_permissions if owner_user.can_login else []
     owner.update(directory_row_metrics(metrics.get(None) if owner_user.can_login else None))
     owner_matches = (
         (not query or query.casefold() in f"{name} {owner_user.email}".casefold())
@@ -5296,7 +5296,7 @@ def team_members(request):
             "status_code": membership.status,
             "specialties": [item.name for item in membership.specialties.all()],
             **directory_row_metrics(metrics.get(membership.pk)),
-            "effective_permissions": sorted(StudioAccess(profile, membership.role, membership).grants) if membership.status == StudioMembership.Status.ACTIVE and member_user and member_user.can_login else [],
+            "effective_permissions": StudioAccess(profile, membership.role, membership).effective_permissions if membership.status == StudioMembership.Status.ACTIVE and member_user and member_user.can_login else [],
             "working_hours": f"{membership.working_hours_start:%H:%M}–{membership.working_hours_end:%H:%M}" if membership.working_hours_start and membership.working_hours_end else "",
             "time_zone": membership.time_zone,
             "last_active": member_user.last_login if member_user else None,
