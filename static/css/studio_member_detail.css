@@ -149,3 +149,30 @@
 .lpm-manage-page .lpm-unavailable{margin-top:14px}
 @media(max-width:1050px){.lpm-manage-page .lpm-manage-grid,.lpm-manage-page .lpm-manage-actions{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.lpm-manage-page .lpm-manage-grid>.lpm-profile-section,.lpm-manage-page .lpm-manage-actions>.lpm-profile-section{padding:16px}.lpm-manage-page .lpm-savebar{flex-wrap:wrap}.lpm-manage-page .lpm-savebar>span{flex-basis:100%}}
+
+/* Approved management refinement; scoped away from read-only profiles. */
+.lpm-profile-page.lpm-manage-page :is(.lpm-manage-grid,.lpm-manage-actions){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:20px}
+.lpm-profile-page.lpm-manage-page :is(.lpm-manage-grid,.lpm-manage-actions)>.lpm-profile-section{padding:24px;border-radius:12px}
+.lpm-manage-page .lpm-profile-section header .lpm-manage-heading{display:flex;flex-direction:row;align-items:center;gap:12px}
+.lpm-manage-heading>i{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:9px;background:#f1f4f7;color:#475467;font-size:21px}
+.lpm-manage-page .lpm-manage-heading h2{font-size:19px;line-height:1.4;margin:0}
+.lpm-manage-page .lpm-manage-heading p{font-size:13px;color:#667085;margin:4px 0 0}
+.lpm-profile-page.lpm-manage-page .lpm-field-grid{gap:18px 14px}
+.lpm-profile-page.lpm-manage-page .lpm-field-grid>label{font-size:13px;letter-spacing:0}
+.lpm-profile-page.lpm-manage-page .lpm-field-grid :is(input:not([type=checkbox]),select){box-sizing:border-box;height:44px;min-height:44px;font-size:14px;background:#fff;border:1px solid #d0d5dd;border-radius:8px;padding:0 12px}
+.lpm-profile-page.lpm-manage-page .lpm-check-grid label{position:relative;display:inline-flex;justify-content:center;align-items:center;min-height:34px;padding:7px 12px;font-size:12px;letter-spacing:0;text-transform:none;border-radius:7px}
+.lpm-manage-page .lpm-check-grid label input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.lpm-manage-page .lpm-check-grid label:focus-within{outline:2px solid #b90e22;outline-offset:2px}
+.lpm-manage-page .lpm-check-grid label:has(input:checked){background:#fff1f2;border-color:#b91c32;color:#a8172a}
+.lpm-manage-page .lpm-manage-specialties label:has(input:checked) span::before{content:"✓ ";font-weight:700}
+.lpm-profile-page.lpm-manage-page .lpm-manage-days .lpm-check-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.lpm-profile-page.lpm-manage-page .lpm-manage-days .lpm-check-grid label{padding:8px 2px;min-height:40px}
+.lpm-manage-page .lpm-field-help{font-size:12px;color:#667085;margin:0 0 10px}
+.lpm-manage-page .lpm-manage-subheading{grid-column:1/-1;font-size:14px;font-weight:600;border-top:1px solid #e7ebef;padding-top:14px;margin:0}
+.lpm-profile-page.lpm-manage-page .lpm-savebar{display:flex;justify-content:flex-end;align-items:center;gap:10px;background:transparent;border:0;padding:0;margin:18px 0 24px;box-shadow:none}
+.lpm-manage-page .lpm-savebar :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px}
+.lpm-manage-page .lpm-savebar a{border:1px solid #d0d5dd;background:white;color:#344054;text-decoration:none}
+.lpm-manage-page .lpm-assignment-form button{justify-self:end;align-self:flex-end}
+.lpm-profile-page.lpm-manage-page .lpm-danger-zone{justify-content:flex-end;border-top:1px solid #e7ebef;padding-top:14px}
+@media(max-width:1050px){.lpm-profile-page.lpm-manage-page :is(.lpm-manage-grid,.lpm-manage-actions){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lpm-profile-page.lpm-manage-page :is(.lpm-manage-grid,.lpm-manage-actions)>.lpm-profile-section{padding:16px}.lpm-profile-page.lpm-manage-page .lpm-manage-days .lpm-check-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
