@@ -214,7 +214,9 @@ def photographer_workspace_required(view_func):
         from apps.dashboard.route_permissions import route_permission
         access = request.studio_access
         permission = route_permission(name)
-        if access.membership is not None and (permission is None or not access.allows(permission)):
+        if access.membership is not None and (permission is None or (permission != "workspace" and not access.allows(permission))):
+            raise PermissionDenied
+        if access.membership is not None and permission == "manage_members" and not access.allows("team"):
             raise PermissionDenied
         return view_func(request, *args, **kwargs)
     return wrapped
