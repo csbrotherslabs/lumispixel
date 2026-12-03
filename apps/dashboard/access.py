@@ -87,6 +87,15 @@ class StudioAccess:
             return True
         return self.allows(permission)
 
+    @cached_property
+    def effective_permissions(self):
+        """Include inherited actions, but never advertise explicitly denied ones."""
+        return sorted(set(self.grants) | {p for p in ACTIONS if self.allows_action(p)})
+
+    def allows_view(self, module):
+        permission = f"{module}.view"
+        return self.allows(module) and (permission not in ACTIONS or self.allows_action(permission))
+
     def scope(self, permission):
         return self.grants.get(permission, "none")
 
@@ -128,7 +137,7 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
     """
     queryset = queryset.filter(photographer=access.studio)
     module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(queryset.model._meta.model_name)
-    if module and not access.allows(module):
+    if module and not access.allows_view(module):
         return queryset.none()
     if access.role == StudioMembership.Role.PHOTOGRAPHER:
         if access.membership is None:
