@@ -368,22 +368,16 @@ def photographer_dashboard(request):
             "storage_bytes": 0, "insight": None, "has_business_data": False,
         })
     context["quick_actions"] = [
-        {"label": "Upload Photos", "icon": "bi-cloud-arrow-up", "url": reverse("photographer_workspace:galleries"), "emphasis": True},
-        {"label": "Create Gallery", "icon": "bi-images", "url": reverse("photographer_workspace:create_gallery"), "emphasis": True},
-        {"label": "Add Client", "icon": "bi-person-plus", "url": reverse("photographer_workspace:add_client")},
-        {"label": "Create Booking", "icon": "bi-calendar-plus", "url": reverse("photographer_workspace:bookings")},
-        *([{"label": "Send Invoice", "icon": "bi-send", "url": reverse("photographer_workspace:invoice_create")}]
+        {"permission": "galleries.update", "label": "Upload Photos", "icon": "bi-cloud-arrow-up", "url": reverse("photographer_workspace:galleries"), "emphasis": True},
+        {"permission": "galleries.create", "label": "Create Gallery", "icon": "bi-images", "url": reverse("photographer_workspace:create_gallery"), "emphasis": True},
+        {"permission": "clients.create", "label": "Add Client", "icon": "bi-person-plus", "url": reverse("photographer_workspace:add_client")},
+        {"permission": "bookings.create", "label": "Create Booking", "icon": "bi-calendar-plus", "url": reverse("photographer_workspace:bookings")},
+        *([{"permission": "financials.create", "label": "Send Invoice", "icon": "bi-send", "url": reverse("photographer_workspace:invoice_create")}]
           if request.studio_access.allows_view("financials") else []),
-        {"label": "Block Time", "icon": "bi-calendar-x", "url": reverse("photographer_workspace:schedule")},
+        {"permission": "schedule.create", "label": "Block Time", "icon": "bi-calendar-x", "url": reverse("photographer_workspace:schedule")},
     ]
-    from apps.dashboard.route_permissions import route_permission
-    from django.urls import resolve
-    quick_permissions = {"Upload Photos": "galleries.update", "Create Gallery": "galleries.create",
-                         "Add Client": "clients.create", "Create Booking": "bookings.create",
-                         "Send Invoice": "financials.create", "Block Time": "schedule.create"}
     context["quick_actions"] = [item for item in context["quick_actions"]
-        if request.studio_access.allows(route_permission(resolve(item["url"]).url_name) or "business_data")
-        and request.studio_access.allows_action(quick_permissions[item["label"]])]
+        if item.get("permission") and request.studio_access.allows_action(item["permission"])]
     return render(request, "photographer_workspace/dashboard.html", context)
 
 
@@ -4808,10 +4802,15 @@ def financial_transaction_export(request):
 def financial_transaction_bulk(request):
     """Validate the complete selection before performing a bulk mutation or download."""
     values, action = request.POST.getlist("records"), request.POST.get("action", "")
+    from .route_permissions import require_dispatch_action
+    access = request.studio_access
+    mapping = {"capabilities": "view", "download": "view", "export": "view", "note": "update", "remind": "update", "mark_sent": "update", "void": "update"}
+    if access.membership is not None:
+        require_dispatch_action(access, "financials", action, mapping)
     try:
         rows = selected_objects(request.studio, values)
         if action == "capabilities":
-            return JsonResponse({"actions": available_actions(rows)})
+            return JsonResponse({"actions": [item for item in available_actions(rows) if access.allows_action("financials." + mapping[item])]})
         if action == "download":
             payload = invoice_zip(request.studio, values, lambda invoice:
                 render_to_string("photographer_workspace/invoices/print.html", {"invoice": invoice}))
@@ -5029,7 +5028,7 @@ def invoice_view(request, pk):
 def invoice_action(request, pk, action):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
-        require_dispatch_action(request.studio_access, "financials", action, {"duplicate":"create","send":"update","resend":"update","void":"update","payment_review":"view","payment_resume":"update","payment_discard":"delete","payment":"create","payment_reverse":"update","receipt":"view"})
+        require_dispatch_action(request.studio_access, "financials", action, {"duplicate":"create","send":"update","resend":"update","void":"update","payment_review":"create","payment_resume":"update","payment_discard":"delete","payment":"create","payment_reverse":"update","receipt":"view"})
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     profile = request.studio
@@ -5077,6 +5076,8 @@ def invoice_action(request, pk, action):
                     draft = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
                         invoice=invoice, pk=request.POST.get("payment_id"), status=InvoicePayment.Status.PENDING)
                 else:
+                    if request.studio_access.membership is not None and not request.studio_access.allows_action("financials.update"):
+                        raise PermissionDenied
                     draft = save_payment_draft(profile, invoice.pk, request.POST)
                 draft.refresh_from_db()
                 context = _invoice_context(request, invoice)
@@ -5474,10 +5475,12 @@ def team_member_detail(request, pk, manage=False):
                 membership.status = target_status
                 membership.save(update_fields=["status", "updated_at"])
         elif action == "assign_booking":
+            if not actor_access.allows_action("bookings.update") or not actor_access.allows_view("bookings"):
+                raise PermissionDenied
             with transaction.atomic():
                 PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
                 membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
-                booking = get_object_or_404(ClientSession.objects.for_photographer(profile).select_for_update(),
+                booking = get_object_or_404(scope_assigned(ClientSession.objects.all(), actor_access).select_for_update(),
                     pk=request.POST.get("booking_id"), event_kind=ClientSession.EventKind.BOOKING,
                     status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED])
                 if membership.status != StudioMembership.Status.ACTIVE or not membership.user or not membership.user.can_login:
@@ -5570,7 +5573,7 @@ def team_member_detail(request, pk, manage=False):
     from .models import StudioRole
     from .role_services import ensure_default_roles
     protected_owner = membership.user_id == profile.user_id or membership.role == StudioMembership.Role.OWNER
-    permissions = StudioAccess(profile, membership.role, None if membership.user_id == profile.user_id else membership).grants if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else {}
+    permissions = StudioAccess(profile, membership.role, None if membership.user_id == profile.user_id else membership).effective_permissions if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else {}
     if manage and actor_access.membership is None:
         ensure_default_roles(request.user, profile)
     role_choices = StudioRole.objects.filter(studio=profile, archived=False, protected=False).exclude(code="owner").order_by("name")
@@ -5583,7 +5586,7 @@ def team_member_detail(request, pk, manage=False):
     from apps.dashboard.scheduling import resource_query
     resource = resource_query([membership.pk], profile)
     upcoming_assignments = list(
-        ClientSession.objects.for_photographer(profile).filter(
+        scope_assigned(ClientSession.objects.all(), actor_access).filter(
             resource, starts_at__gte=timezone.now(),
         ).exclude(status=ClientSession.Status.CANCELLED).select_related("client").order_by("starts_at")[:6]
     )
@@ -5591,21 +5594,27 @@ def team_member_detail(request, pk, manage=False):
     operational = directory_row_metrics(directory_metrics(profile, timezone.now()).get(None if membership.user_id == profile.user_id else membership.pk))
     constraints = ScheduleConstraint.objects.filter(studio=profile, ends_at__gt=timezone.now()).filter(
         Q(entire_team=True) | resource).distinct().order_by("starts_at")[:10]
-    assignment_choices = ClientSession.objects.for_photographer(profile).filter(
+    assignment_choices = scope_assigned(ClientSession.objects.all(), actor_access).filter(
         event_kind=ClientSession.EventKind.BOOKING, starts_at__gte=timezone.now(),
         status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED]
     ).exclude(assigned_members=membership).select_related("client").order_by("starts_at")[:100]
+    if not actor_access.allows_view("bookings"):
+        operational = {}
+    if not actor_access.allows_view("schedule"):
+        constraints = []
+    if not actor_access.allows_action("bookings.update"):
+        assignment_choices = assignment_choices.none()
     context = _dashboard_context(request, "team_members", "Member Profile")
     context.update({"membership": membership, "member_user": user, "errors": errors, "manage_member": manage,
                     "permission_summary": ACCESS_SUMMARIES[membership.role],
                     "operational": operational, "constraints": constraints, "assignment_choices": assignment_choices,
-                    "can_assign": membership.status == StudioMembership.Status.ACTIVE and bool(user and user.can_login),
+                    "can_assign": actor_access.allows_view("bookings") and actor_access.allows_action("bookings.update") and membership.status == StudioMembership.Status.ACTIVE and bool(user and user.can_login),
                     "permission_groups": [(label, key in permissions) for label, key in permission_groups],
                     "is_protected_owner": protected_owner,
                     "studio_role_choices": role_choices, "selected_role_id": selected_role_id,
                     "can_change_role": actor_access.membership is None and not protected_owner,
                     "upcoming_assignments": upcoming_assignments,
-                    "future_assignment_count": membership.assigned_bookings.filter(photographer=profile, starts_at__gte=timezone.now()).exclude(status__in=[ClientSession.Status.CANCELLED, ClientSession.Status.COMPLETED]).count(),
+                    "future_assignment_count": scope_assigned(membership.assigned_bookings.all(), actor_access).filter(starts_at__gte=timezone.now()).exclude(status__in=[ClientSession.Status.CANCELLED, ClientSession.Status.COMPLETED]).count(),
                     "specialty_choices": profile.specialties.model.objects.all().order_by("name"),
                     "selected_specialties": set(membership.specialties.values_list("pk", flat=True)),
                     "day_choices": [("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"),
