@@ -5162,6 +5162,7 @@ def team_members(request):
     if sort not in {"name", "role", "status", "location", "recent"}: sort = "name"
 
     from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
+    from apps.dashboard.access import StudioAccess
     metrics = directory_metrics(profile, timezone.now())
     owner_user = profile.user
     owner_membership = StudioMembership.objects.filter(studio=profile, user=owner_user).first()
