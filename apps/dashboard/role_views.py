@@ -68,6 +68,9 @@ def roles(request):
                             grants[p] = scope
                         elif p in before:
                             grants[p] = before[p]
+                if action != "duplicate" and any(scope == "own" for scope in grants.values()):
+                    messages.error(request, "Own-record access is not supported in this release. Choose None, Assigned or All.")
+                    return redirect("photographer_workspace:team_roles")
                 if action != "edit":
                     role = StudioRole.objects.create(studio=studio, code="custom-" + uuid4().hex, name=name)
                 else:
@@ -105,6 +108,6 @@ def roles(request):
         "roles": roles, "selected_role": selected, "permission_rows": [(p, grants.get(p, "none")) for p in sorted(editable)],
         "permission_groups": permission_groups, "permission_total": len(editable),
         "permission_enabled": sum(grants.get(key, "none") != "none" for key in editable),
-        "scopes": SCOPES, "assignable_roles": [r for r in roles if not r.protected and r.code != "owner"],
+        "scopes": tuple(scope for scope in SCOPES if scope != "own"), "assignable_roles": [r for r in roles if not r.protected and r.code != "owner"],
         "members": StudioMembership.objects.filter(studio=studio).exclude(role="owner").exclude(user_id=studio.user_id).select_related("access_role", "user"),
     })
