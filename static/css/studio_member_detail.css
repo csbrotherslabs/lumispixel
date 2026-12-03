@@ -60,3 +60,20 @@
 .lpm-profile-page .lpm-assignment-form p{font-size:12px;color:#667085;margin:0}
 .lpm-profile-page .lpm-savebar{box-shadow:0 -3px 12px #10182808}
 @media(max-width:600px){.lpm-profile-page .lpm-profile-tabs a{padding:12px 10px}.lpm-profile-page .lpm-kpi-heading i{width:26px;height:26px;flex-basis:26px;font-size:14px}}
+
+/* Approved avatar-free hero and top-right metric icons. */
+.lpm-profile-page .lpm-member-hero{position:relative;gap:14px;margin-bottom:20px}
+.lpm-profile-page .lpm-member-identity{align-items:center;gap:20px}
+.lpm-profile-page .lpm-member-identity>div{padding-right:190px}
+.lpm-profile-page .lpm-member-hero .lpm-directory-back{position:absolute;right:30px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:0 16px;border:1px solid #ffffff45;border-radius:8px;background:#ffffff12;color:#fff;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap;box-sizing:border-box}
+.lpm-profile-page .lpm-directory-back:hover{background:#ffffff24}
+.lpm-profile-page .lpm-directory-back i{font-size:17px}
+.lpm-profile-page .lpm-operational-summary>div{position:relative;min-width:0;align-content:start;gap:8px;padding:18px 20px}
+.lpm-profile-page .lpm-kpi-heading{min-height:44px;align-items:flex-start;padding-right:54px}
+.lpm-profile-page .lpm-kpi-heading small{font-weight:550;line-height:1.5}
+.lpm-profile-page .lpm-kpi-heading i{position:absolute;right:18px;top:16px;width:44px;height:44px;border-radius:9px;font-size:23px;background:#edf1f8;color:#465d83}
+.lpm-profile-page .lpm-operational-summary>div:nth-child(2) .lpm-kpi-heading i{background:#edf4f8;color:#3c657c}
+.lpm-profile-page .lpm-operational-summary>div:nth-child(3) .lpm-kpi-heading i{background:#f1eef7;color:#706087}
+.lpm-profile-page .lpm-operational-summary>div:nth-child(4) .lpm-kpi-heading i{background:#f8f0e7;color:#967044}
+.lpm-profile-page .lpm-kpi-description{font-size:12px;color:#667085;line-height:1.4}
+@media(max-width:600px){.lpm-profile-page .lpm-member-identity>div{padding-right:0;flex-basis:100%}.lpm-profile-page .lpm-member-hero .lpm-directory-back{position:static;transform:none}.lpm-profile-page .lpm-operational-summary>div{padding:14px}.lpm-profile-page .lpm-kpi-heading{padding-right:36px;min-height:36px}.lpm-profile-page .lpm-kpi-heading i{width:32px;height:32px;right:12px;top:12px;font-size:18px}}
