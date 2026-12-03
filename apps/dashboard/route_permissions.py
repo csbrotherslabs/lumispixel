@@ -18,3 +18,28 @@ ROUTES = {name: permission for permission, names in GROUPS.items() for name in n
 
 def route_permission(name):
     return ROUTES.get(name)
+
+
+# Mixed-action handlers are deliberately conservative until their individual
+# dispatch branches have been audited. Never infer a grant from POST alone.
+CREATE_ROUTES = frozenset("create_gallery create_album add_lead add_client create_task add_client_note add_client_task create_lead_follow_up add_lead_note gallery_photo_comment_create gallery_multipart_initiate store_product_add contract_create invoice_create".split())
+DELETE_ROUTES = frozenset("contract_discard archive_lead".split())
+UPDATE_ROUTES = frozenset("edit_client edit_lead edit_gallery edit_album store_product_edit reschedule_session complete_task update_lead_status mark_lead_booked mark_lead_lost contract_send signed_contract_pdf_retry invoice_edit gallery_multipart_resume gallery_multipart_sign_part gallery_multipart_complete gallery_multipart_abort gallery_thumbnail_refresh ai_job_action".split())
+READ_POST_ROUTES = frozenset("gallery_photo_bulk_download".split())
+
+def route_actions(name, method):
+    from .permission_catalog import ACTIONS
+    module = route_permission(name)
+    if f"{module}.view" not in ACTIONS:
+        return ()
+    if name in CREATE_ROUTES:
+        actions = ("create",)
+    elif name in DELETE_ROUTES:
+        actions = ("delete",)
+    elif name in UPDATE_ROUTES:
+        actions = ("update",)
+    elif method in ("GET", "HEAD", "OPTIONS") or name in READ_POST_ROUTES:
+        actions = ("view",)
+    else:
+        actions = ("create", "update", "delete")
+    return tuple(f"{module}.{action}" for action in actions)
