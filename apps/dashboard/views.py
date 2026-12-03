@@ -5327,7 +5327,7 @@ def team_owner_detail(request):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
-def team_member_detail(request, pk):
+def team_member_detail(request, pk, manage=False):
     """Show and update studio-owned member metadata without touching account credentials."""
     profile = authorized_studio(request.user)
     actor_access = access_for(request.user, studio=profile, require="manage_members")
@@ -5336,6 +5336,8 @@ def team_member_detail(request, pk):
         pk=pk, studio=profile,
     )
     errors = {}
+    if request.method == "POST" and not manage:
+        return HttpResponse(status=405)
     if request.method == "POST":
         PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
         membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
@@ -5397,25 +5399,13 @@ def team_member_detail(request, pk):
                                 action="assign_booking", changes={"booking_id": booking.pk})
                     if not errors:
                         messages.success(request, "Booking assignment saved.")
-                        return redirect("photographer_workspace:team_member_detail", pk=pk)
+                        return redirect("photographer_workspace:team_members")
         elif action == "assign_role":
-            from .models import StudioRole
-            if actor_access.membership is not None or membership.user_id == profile.user_id or membership.role == StudioMembership.Role.OWNER:
-                raise PermissionDenied
-            if request.POST.get("confirm") != "yes":
-                errors["confirm"] = "Confirm the role change."
-            else:
-                selected = get_object_or_404(StudioRole, studio=profile, pk=request.POST.get("access_role"), archived=False, protected=False)
-                if selected.code == "owner":
-                    raise PermissionDenied
-                previous = membership.access_role_id
-                membership.access_role = selected
-                membership.save(update_fields=["access_role", "updated_at"])
-                StudioMembershipEvent.objects.create(membership=membership, actor=request.user, action="assign_role", changes={"from": previous, "to": selected.pk})
-                messages.success(request, "Member role updated.")
-                return redirect(reverse("photographer_workspace:team_member_detail", args=[pk]) + "#access")
+            return HttpResponseBadRequest("Manage roles in Roles & Permissions.")
         elif action == "save":
-            role = request.POST.get("role", "")
+            role = membership.role
+            if request.POST.get("role", role) != role:
+                return HttpResponseBadRequest("Manage roles in Roles & Permissions.")
             availability = request.POST.get("availability", "")
             if role not in StudioMembership.Role.values: errors["role"] = "Choose a valid role."
             if membership.user_id == request.user.id and role != membership.role:
@@ -5471,14 +5461,14 @@ def team_member_detail(request, pk):
             changes = {key: {"from": before.get(key), "to": value} for key, value in after.items() if before.get(key) != value}
             StudioMembershipEvent.objects.create(membership=membership, actor=request.user, action=action, changes=changes)
             messages.success(request, "Member profile updated.")
-            return redirect("photographer_workspace:team_member_detail", pk=membership.pk)
+            return redirect("photographer_workspace:team_members")
     user = membership.user
     from .access import StudioAccess
     from .models import StudioRole
     from .role_services import ensure_default_roles
     protected_owner = membership.user_id == profile.user_id or membership.role == StudioMembership.Role.OWNER
     permissions = StudioAccess(profile, membership.role, None if membership.user_id == profile.user_id else membership).grants if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else {}
-    if actor_access.membership is None:
+    if manage and actor_access.membership is None:
         ensure_default_roles(request.user, profile)
     role_choices = StudioRole.objects.filter(studio=profile, archived=False, protected=False).exclude(code="owner").order_by("name")
     selected_role_id = membership.access_role_id or role_choices.filter(code=membership.role).values_list("pk", flat=True).first()
@@ -5503,7 +5493,7 @@ def team_member_detail(request, pk):
         status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED]
     ).exclude(assigned_members=membership).select_related("client").order_by("starts_at")[:100]
     context = _dashboard_context(request, "team_members", "Member Profile")
-    context.update({"membership": membership, "member_user": user, "errors": errors,
+    context.update({"membership": membership, "member_user": user, "errors": errors, "manage_member": manage,
                     "permission_summary": ACCESS_SUMMARIES[membership.role],
                     "operational": operational, "constraints": constraints, "assignment_choices": assignment_choices,
                     "can_assign": membership.status == StudioMembership.Status.ACTIVE and bool(user and user.can_login),
@@ -5518,7 +5508,7 @@ def team_member_detail(request, pk):
                     "day_choices": [("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"),
                                     ("fri", "Friday"), ("sat", "Saturday"), ("sun", "Sunday")],
                     "schedule_url": reverse("photographer_workspace:schedule") + f"?member={membership.pk}"})
-    return render(request, "photographer_workspace/team/member_detail.html", context)
+    return render(request, "photographer_workspace/team/member_manage.html" if manage else "photographer_workspace/team/member_detail.html", context)
 
 
 @photographer_workspace_required
