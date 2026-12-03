@@ -576,3 +576,24 @@ body:has(.lpw-schedule-page) .lpw-topbar{
 .is-booking-preview .lpw-event-overflow>div :is(a,button){display:flex;align-items:center;gap:8px;width:100%;font-size:12px;border:0;border-radius:7px;padding:9px;background:transparent;text-align:left}
 .is-booking-preview .lpw-event-overflow>div :is(a,button):hover{background:#fff2f2;color:#a52630}
 @media(max-width:420px){.lpw-event-drawer.is-booking-preview>header{padding:18px}.is-booking-preview .lpw-event-drawer-body{padding:12px}}
+
+/* Booking list header and empty state */
+.lpw-schedule-page .lpw-booking-list>.lpw-list-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 24px;border-bottom:1px solid #e5e7eb}
+.lpw-schedule-page .lpw-list-heading h2{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;line-height:1.35;margin:6px 0}
+.lpw-schedule-page .lpw-list-heading p{font-size:12px;line-height:1.5;color:#667085;margin:0}
+.lpw-schedule-page .lpw-list-heading .lpw-list-count{display:inline-flex;align-items:center;justify-content:center;min-width:25px;padding:3px 8px;border-radius:6px;background:#f2f4f7;color:#475467;font-size:12px;font-weight:600}
+.lpw-schedule-page .lpw-booking-list-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lpw-schedule-page .lpw-booking-list-actions .lpw-booking-sort{margin:0;padding:0}
+.lpw-schedule-page .lpw-booking-list-actions :is(select,button){box-sizing:border-box;height:40px;min-height:40px;margin:0;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#344054;font-size:12px;font-weight:550;padding:0 12px}
+.lpw-schedule-page .lpw-booking-list-actions select{appearance:auto;min-width:150px}
+.lpw-schedule-page .lpw-booking-list .lpw-booking-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:260px;padding:32px 20px;text-align:center;background:#fff}
+.lpw-schedule-page .lpw-booking-empty .lpw-empty-symbol{display:grid;place-items:center;width:58px;height:58px;border:1px solid #eadde0;border-radius:14px;background:#fbf2f3;color:#a52630}
+.lpw-schedule-page .lpw-booking-empty .lpw-empty-symbol i{font-size:27px;color:inherit;margin:0}
+.lpw-schedule-page .lpw-booking-empty h2{font-size:19px;font-weight:650;line-height:1.4;margin:0;color:#202939}
+.lpw-schedule-page .lpw-booking-empty p{max-width:400px;font-size:13px;line-height:1.65;margin:0;color:#667085}
+.lpw-schedule-page .lpw-booking-empty .lpw-empty-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.lpw-schedule-page .lpw-empty-actions .lp-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:42px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none}
+.lpw-schedule-page .lpw-empty-actions .lp-button--outline{background:#fff;border:1px solid #d0d5dd;color:#344054}
+.lpw-schedule-page .lpw-empty-actions .lp-button--primary{background:#b90e22;border:1px solid #b90e22;color:#fff}
+.lpw-schedule-page .lpw-empty-actions .lp-button i{font-size:14px;color:inherit;margin:0}
+@media(max-width:600px){.lpw-schedule-page .lpw-booking-list>.lpw-list-heading{align-items:flex-start;flex-direction:column;padding:16px}.lpw-schedule-page .lpw-booking-empty{min-height:240px;padding:24px 14px}}
