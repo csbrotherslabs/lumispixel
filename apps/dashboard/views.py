@@ -1031,6 +1031,8 @@ def ai_processing_center(request):
         gallery_ids = request.POST.getlist("gallery_ids")
         task_types = request.POST.getlist("task_types")
         selected_galleries = galleries.filter(pk__in=gallery_ids)
+        if selected_galleries.count() != len(set(gallery_ids)):
+            raise PermissionDenied
         valid_tasks = [task for task in task_types if task in AIJob.TaskType.values]
         created = 0
         with transaction.atomic():
@@ -1354,6 +1356,8 @@ def gallery_actions(request):
     profile = request.studio
     ids = request.POST.getlist("gallery_ids")
     records = _accessible_galleries(request).filter(pk__in=ids)
+    if ids and records.count() != len(set(ids)):
+        raise PermissionDenied
     action = request.POST.get("action")
     from .route_permissions import require_dispatch_action
     if request.studio_access.membership is not None and action in {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"}:
@@ -2241,7 +2245,9 @@ def album_action(request, pk):
 def album_photo_action(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
     photo_ids = request.POST.getlist("photo_ids")
-    photos = GalleryPhoto.objects.filter(gallery=album.gallery, pk__in=photo_ids)
+    photos = _accessible_photos(request).filter(gallery=album.gallery, pk__in=photo_ids)
+    if photos.count() != len(set(photo_ids)):
+        raise PermissionDenied
     action = request.POST.get("action")
     from .route_permissions import require_dispatch_action
     if request.studio_access.membership is not None and action in {"remove":"update","cover":"update","move":"update"}:
@@ -2456,6 +2462,8 @@ def gallery_photo_bulk_download(request, pk):
     gallery = get_object_or_404(_accessible_galleries(request), pk=pk)
     photo_ids = request.POST.getlist("photo_ids")
     photos = _accessible_photos(request).filter(gallery=gallery, pk__in=photo_ids)
+    if photos.count() != len(set(photo_ids)):
+        raise PermissionDenied
     if not photos.exists():
         return HttpResponseBadRequest("Select one or more photos.")
     archive = io.BytesIO()
