@@ -80,7 +80,7 @@ from apps.dashboard.storage_summary import build_storage_summary
 from apps.dashboard.crm_overview import build_crm_overview
 from apps.dashboard.models import (GrowthCampaign, ReferralLink, ReviewRequest, StudioInvitationEvent,
                                    ScheduleConstraint, StudioMembership, StudioMembershipEvent)
-from apps.dashboard.access import ROLE_PERMISSIONS, ROLE_SUMMARIES as ACCESS_SUMMARIES, access_for, scope_assigned
+from apps.dashboard.access import StudioAccess, ROLE_PERMISSIONS, ROLE_SUMMARIES as ACCESS_SUMMARIES, access_for, scope_assigned
 from apps.dashboard.team_invitations import (INVITATION_RESEND_COOLDOWN, InvitationForm,
                                              ROLE_SUMMARIES, find_valid_invitation,
                                              issue_token, record, send_invitation)
@@ -188,8 +188,6 @@ def _photographer_workspace_response(request):
     user = request.user
     if not user.is_authenticated:
         return redirect(f"{reverse('accounts:login')}?next={request.path}")
-    if user.is_staff and not user.is_photographer:
-        return None
     try:
         access = access_for(user)
     except PermissionDenied:
@@ -213,16 +211,10 @@ def photographer_workspace_required(view_func):
         if response:
             return response
         name = request.resolver_match.url_name if request.resolver_match else ""
-        owner_only = {"billing", "financial_overview", "transactions", "invoices", "invoice_create",
-                      "invoice_view", "invoice_edit", "invoice_download", "invoice_action", "growth",
-                      "settings", "revenue", "payments"}
-        team_pages = {"team_overview", "team_members", "team_member_detail", "invite_member",
-                      "invitation_action", "team_performance", "team_performance_member"}
-        if name in owner_only and not request.studio_access.allows({"growth": "growth", "settings": "settings", "billing": "billing"}.get(name, "financials")):
-            raise PermissionDenied
-        if name in NAV_PERMISSIONS and not request.studio_access.allows(NAV_PERMISSIONS[name]):
-            raise PermissionDenied
-        if name in team_pages and not request.studio_access.allows("team"):
+        from apps.dashboard.route_permissions import route_permission
+        access = request.studio_access
+        permission = route_permission(name)
+        if access.membership is not None and (permission is None or not access.allows(permission)):
             raise PermissionDenied
         return view_func(request, *args, **kwargs)
     return wrapped
@@ -361,6 +353,9 @@ def photographer_dashboard(request):
           if request.studio_access.allows("financials") else []),
         {"label": "Block Time", "icon": "bi-calendar-x", "url": reverse("photographer_workspace:schedule")},
     ]
+    from apps.dashboard.route_permissions import route_permission
+    from django.urls import resolve
+    context["quick_actions"] = [item for item in context["quick_actions"] if request.studio_access.allows(route_permission(resolve(item["url"]).url_name) or "business_data")]
     return render(request, "photographer_workspace/dashboard.html", context)
 
 
