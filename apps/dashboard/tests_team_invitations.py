@@ -95,22 +95,25 @@ class TeamInvitationTests(TestCase):
         response = self.client.get(url)
         self.assertContains(response, "Role &amp; Access")
         self.assertContains(response, "Not configured")
-        response = self.client.post(url, {
+        manage_url = reverse("photographer_workspace:team_member_manage", args=[membership.pk])
+        response = self.client.post(manage_url, {
             "action": "save", "first_name": "Avery", "last_name": "Stone",
-            "email": "hijack@example.com", "role": StudioMembership.Role.MANAGER,
+            "email": "hijack@example.com", "role": StudioMembership.Role.PHOTOGRAPHER,
+            "password": "hijacked-password", "email_verified": "false",
             "availability": StudioMembership.Availability.AVAILABLE,
             "primary_location": "Downtown", "additional_locations": "North, South",
             "internal_title": "Lead", "internal_notes": "Trusted", "working_days": ["mon", "fri"],
             "working_hours_start": "09:00", "working_hours_end": "17:00", "time_zone": "America/New_York",
             "confirm": "yes",
         })
-        self.assertRedirects(response, url)
+        self.assertRedirects(response, reverse("photographer_workspace:team_members"))
         membership.refresh_from_db(); member_user.refresh_from_db()
         self.assertEqual(member_user.email, "member@example.com")
         self.assertTrue(member_user.check_password("original-password"))
         self.assertTrue(member_user.email_verified)
         # Studio metadata updates must not modify the global account identity.
         self.assertEqual(member_user.full_name, "Before Name")
+        self.assertEqual(membership.role, StudioMembership.Role.PHOTOGRAPHER)
         self.assertEqual(membership.additional_locations, ["North", "South"])
         self.assertEqual(membership.working_days, ["mon", "fri"])
         self.assertTrue(StudioMembershipEvent.objects.filter(membership=membership, actor=self.owner).exists())
@@ -122,12 +125,18 @@ class TeamInvitationTests(TestCase):
         other_studio = PhotographerProfile.objects.create(user=other_owner, onboarding_completed=True)
         private = StudioMembership.objects.create(studio=other_studio, invitation_email="invite@example.com")
         self.assertEqual(self.client.get(reverse("photographer_workspace:team_member_detail", args=[private.pk])).status_code, 404)
-        member = StudioMembership.objects.create(studio=self.studio, invitation_email="member@example.com")
-        url = reverse("photographer_workspace:team_member_detail", args=[member.pk])
+        private_manage = reverse("photographer_workspace:team_member_manage", args=[private.pk])
+        self.assertEqual(self.client.get(private_manage).status_code, 404)
+        self.assertEqual(self.client.post(private_manage, {"action": "save"}).status_code, 404)
+        member = StudioMembership.objects.create(studio=self.studio, invitation_email="member@example.com", role=StudioMembership.Role.PHOTOGRAPHER)
+        url = reverse("photographer_workspace:team_member_manage", args=[member.pk])
         response = self.client.post(url, {"action": "save", "role": "photographer", "availability": "available",
                                           "working_hours_start": "17:00", "working_hours_end": "09:00"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "End time must be later than start time.")
+        member.refresh_from_db()
+        self.assertIsNone(member.working_hours_start)
+        self.assertIsNone(member.working_hours_end)
 
     def test_accept_requires_matching_authenticated_email_and_token_is_single_use(self):
         self.client.post(self.invite_url, self.payload)
@@ -201,7 +210,27 @@ class TeamInvitationTests(TestCase):
         self.client.force_login(manager)
         self.assertEqual(self.client.post(reverse("photographer_workspace:team_owner_detail"),
             {"action": "initialize"}).status_code, 403)
-        self.assertEqual(self.client.post(reverse("photographer_workspace:team_member_detail", args=[owner_member.pk]),
+        self.assertEqual(self.client.post(reverse("photographer_workspace:team_member_manage", args=[owner_member.pk]),
             {"action": "suspend", "confirm": "yes"}).status_code, 403)
         owner_member.refresh_from_db()
         self.assertEqual(owner_member.status, StudioMembership.Status.ACTIVE)
+
+    def test_member_detail_rejects_mutations(self):
+        member = StudioMembership.objects.create(studio=self.studio, invitation_email="readonly@example.com",
+            role=StudioMembership.Role.PHOTOGRAPHER, primary_location="Original")
+        url = reverse("photographer_workspace:team_member_detail", args=[member.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, {"action": "save", "primary_location": "Changed"}).status_code, 405)
+        member.refresh_from_db()
+        self.assertEqual(member.primary_location, "Original")
+
+    def test_member_management_rejects_role_changes(self):
+        member = StudioMembership.objects.create(studio=self.studio, invitation_email="role@example.com",
+            role=StudioMembership.Role.PHOTOGRAPHER)
+        url = reverse("photographer_workspace:team_member_manage", args=[member.pk])
+        for payload in ({"action": "save", "role": StudioMembership.Role.MANAGER, "availability": "available"},
+                        {"action": "assign_role", "role": StudioMembership.Role.MANAGER}):
+            self.assertEqual(self.client.post(url, payload).status_code, 400)
+            member.refresh_from_db()
+            self.assertEqual(member.role, StudioMembership.Role.PHOTOGRAPHER)
+            self.assertIsNone(member.access_role_id)
