@@ -83,3 +83,5 @@
 .lpm-profile-page #access .lpm-role-controls>label>select,.lpm-profile-page #access .lpm-role-controls>button.lp-button{box-sizing:border-box;height:42px!important;min-height:42px!important;max-height:42px;margin:0!important;line-height:20px}
 .lpm-profile-page #access .lpm-role-controls>button.lp-button{display:inline-flex;align-items:center;justify-content:center;align-self:end;transform:none;padding:0 15px}
 .lpm-profile-page .lpm-profile-tabs{margin-top:12px;margin-bottom:16px}
+
+.lpm-readonly-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}.lpm-readonly-grid>div{padding:14px 0;border-bottom:1px solid #edf0f3}.lpm-readonly-grid dt{font-size:12px;color:#667085;margin-bottom:6px}.lpm-readonly-grid dd{margin:0;font-size:14px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}@media(max-width:600px){.lpm-readonly-grid{grid-template-columns:1fr}}
