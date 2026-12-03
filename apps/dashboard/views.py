@@ -1352,6 +1352,9 @@ def gallery_actions(request):
     ids = request.POST.getlist("gallery_ids")
     records = _accessible_galleries(request).filter(pk__in=ids)
     action = request.POST.get("action")
+    from .route_permissions import require_dispatch_action
+    if request.studio_access.membership is not None and action in {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"})
     if not ids:
         messages.error(request, "Select at least one gallery.")
     elif action == "delete":
@@ -2206,6 +2209,9 @@ def album_workspace(request, pk):
 def album_action(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
     action = request.POST.get("action")
+    from .route_permissions import require_dispatch_action
+    if request.studio_access.membership is not None and action in {"delete":"delete","duplicate":"create"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","duplicate":"create"})
     if action == "delete":
         gallery_pk = album.gallery_id
         album.delete()
@@ -2231,6 +2237,9 @@ def album_photo_action(request, pk):
     photo_ids = request.POST.getlist("photo_ids")
     photos = GalleryPhoto.objects.filter(gallery=album.gallery, pk__in=photo_ids)
     action = request.POST.get("action")
+    from .route_permissions import require_dispatch_action
+    if request.studio_access.membership is not None and action in {"remove":"update","cover":"update","move":"update"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"remove":"update","cover":"update","move":"update"})
     if action == "remove":
         album.album_photos.filter(photo__in=photos).delete()
     elif action == "cover" and photos.count() == 1:
@@ -2384,6 +2393,9 @@ def gallery_photo_bulk_action(request, pk):
         return JsonResponse({"error": "One or more selected photos are unavailable."}, status=400)
 
     action = payload.get("action")
+    from .route_permissions import require_dispatch_action
+    if request.studio_access.membership is not None and action in {"delete":"delete","visibility":"update","move":"update"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","visibility":"update","move":"update"})
     if action == "delete":
         total_size = sum(photo.file_size for photo in photos)
         deleted_ids = [photo.pk for photo in photos]
@@ -2461,6 +2473,9 @@ def gallery_photo_bulk_download(request, pk):
 def gallery_photo_action(request, pk):
     photo = get_object_or_404(_accessible_photos(request).select_related("gallery"), pk=pk)
     action = request.POST.get("action")
+    from .route_permissions import require_dispatch_action
+    if request.studio_access.membership is not None and action in {"delete":"delete","cover":"update","remove":"update","retry":"update"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","cover":"update","remove":"update","retry":"update"})
     if action == "delete":
         deletion_items = [{
             "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
@@ -4284,6 +4299,9 @@ def booking_action(request, pk):
     """Apply the state transitions supported by the schedule inspector."""
     session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access), pk=pk)
     action = request.POST.get("action")
+    from .route_permissions import require_dispatch_action
+    if request.studio_access.membership is not None and action in {"confirm":"update","mark_complete":"update","cancel":"update"}:
+        require_dispatch_action(request.studio_access, "schedule", action, {"confirm":"update","mark_complete":"update","cancel":"update"})
     if action == "confirm" and hasattr(session, "platform_booking"):
         from apps.marketplace.booking_approval import confirm_booking
         from django.core.exceptions import ValidationError
