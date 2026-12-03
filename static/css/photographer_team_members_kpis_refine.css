@@ -125,3 +125,44 @@
 .lpm-page .lpm-header .lpm-hero-actions .lpm-roles-action:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.5)}
 .lpm-page .lpm-header .lpm-hero-actions .lpm-roles-action i{font-size:15px}
 @media(max-width:900px){.lpm-page .lpm-header .lpm-hero-actions{margin-inline-start:0;justify-content:flex-start;max-width:100%}}
+
+/* Member overview drawer: independent scroll body and persistent actions. */
+.lpm-directory-preview.lpm-member-overview{width:min(520px,100vw);padding:0;background:#f7f8fa;color:#202936;overflow:hidden;font-size:13px}
+.lpm-member-overview[open]{display:flex;flex-direction:column}
+.lpm-member-overview .lpm-preview-header{flex:none;align-items:center;padding:20px 24px;background:#fff;border-bottom:1px solid #e3e7ed}
+.lpm-preview-header small{font-size:10px;font-weight:650;letter-spacing:.08em;color:#667085}
+.lpm-preview-header h2{font-size:20px;font-weight:650;letter-spacing:-.025em;margin:5px 0 0}
+.lpm-preview-header form,.lpm-preview-footer form{margin:0}
+.lpm-preview-header button{display:grid;place-items:center;width:36px;height:36px;cursor:pointer;color:#475467}
+.lpm-preview-body{flex:1;min-height:0;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.lpm-preview-profile,.lpm-preview-section{background:#fff;border:1px solid #e1e5eb;border-radius:10px;padding:16px}
+.lpm-preview-profile{display:flex;align-items:center;gap:14px}
+.lpm-preview-profile .lpm-avatar{display:grid;place-items:center;width:52px;height:52px;flex:0 0 52px;border-radius:50%;background:#202936;color:#fff;font-size:17px;font-weight:650}
+.lpm-preview-profile h3{font-size:19px;font-weight:650;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
+.lpm-preview-profile p{margin:4px 0 8px;color:#667085}
+.lpm-preview-profile .status{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 8px;border-radius:5px;background:#f2f4f7;color:#475467}
+.lpm-preview-profile .status-active{background:#eaf5ee;color:#17653f}
+.lpm-preview-profile .status i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.lpm-preview-section h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650;margin:0 0 13px}
+.lpm-preview-section h3 i{color:#667085;font-size:16px}
+.lpm-preview-section p{margin:0 0 10px;color:#667085;line-height:1.5;font-size:12px}
+.lpm-preview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lpm-preview-metrics>div,.lpm-preview-assignment{display:grid;gap:5px;background:#f8fafb;border:1px solid #edf0f3;border-radius:7px;padding:12px}
+.lpm-preview-metrics small,.lpm-preview-assignment small{color:#667085;font-size:11px}
+.lpm-preview-metrics strong{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.lpm-preview-metrics span{font-size:11px;color:#667085}
+.lpm-preview-assignment{margin-top:10px}
+.lpm-preview-assignment a{color:#a20d20;font-weight:600}
+.lpm-preview-assignment strong{font-weight:550}
+.lpm-member-overview .lpm-preview-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:0}
+.lpm-member-overview .lpm-preview-details dt{margin:0;color:#667085;font-size:11px}
+.lpm-member-overview .lpm-preview-details dd{margin:4px 0 0;font-size:13px;overflow-wrap:anywhere}
+.lpm-preview-count{margin-left:auto;color:#667085;font-size:12px;font-weight:500}
+.lpm-preview-grants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.lpm-preview-grants span{display:flex;align-items:center;gap:6px;padding:7px 9px;background:#f5f7f9;border-radius:5px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.lpm-preview-grants i{color:#26734c;flex-shrink:0}
+.lpm-preview-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 24px;background:#fff;border-top:1px solid #e1e5eb}
+.lpm-preview-footer .lp-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;font-size:12px;font-weight:650;border-radius:7px;text-decoration:none}
+.lpm-preview-footer .lp-button--secondary{background:#fff;border:1px solid #d6dae0;color:#344054}
+.lpm-preview-footer .lp-button--primary{background:#b90e22;border:1px solid #b90e22;color:#fff}
+@media(max-width:480px){.lpm-member-overview .lpm-preview-header,.lpm-preview-body,.lpm-preview-footer{padding:14px 16px}.lpm-preview-profile,.lpm-preview-section{padding:13px}}
