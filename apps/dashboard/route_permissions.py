@@ -49,7 +49,9 @@ def route_actions(name, method):
 
 # These handlers dispatch on a validated action within the view.
 DISPATCH_ROUTES = frozenset({"gallery_actions", "gallery_photo_action",
-    "gallery_photo_bulk_action", "album_action", "album_photo_action", "booking_action"})
+    "gallery_photo_bulk_action", "album_action", "album_photo_action", "booking_action",
+    "invoice_action", "financial_action", "gallery_archive_actions", "store_product_action",
+    "gallery_photo_comment_action", "mini_session_action", "constraint_action"})
 
 def require_dispatch_action(access, module, action, mapping):
     from django.core.exceptions import PermissionDenied
