@@ -77,3 +77,9 @@
 .lpm-profile-page .lpm-operational-summary>div:nth-child(4) .lpm-kpi-heading i{background:#f8f0e7;color:#967044}
 .lpm-profile-page .lpm-kpi-description{font-size:12px;color:#667085;line-height:1.4}
 @media(max-width:600px){.lpm-profile-page .lpm-member-identity>div{padding-right:0;flex-basis:100%}.lpm-profile-page .lpm-member-hero .lpm-directory-back{position:static;transform:none}.lpm-profile-page .lpm-operational-summary>div{padding:14px}.lpm-profile-page .lpm-kpi-heading{padding-right:36px;min-height:36px}.lpm-profile-page .lpm-kpi-heading i{width:32px;height:32px;right:12px;top:12px;font-size:18px}}
+
+/* Equal-height role controls, independent of inherited label/button spacing. */
+.lpm-profile-page #access .lpm-role-controls>label{margin:0;padding:0;align-self:end}
+.lpm-profile-page #access .lpm-role-controls>label>select,.lpm-profile-page #access .lpm-role-controls>button.lp-button{box-sizing:border-box;height:42px!important;min-height:42px!important;max-height:42px;margin:0!important;line-height:20px}
+.lpm-profile-page #access .lpm-role-controls>button.lp-button{display:inline-flex;align-items:center;justify-content:center;align-self:end;transform:none;padding:0 15px}
+.lpm-profile-page .lpm-profile-tabs{margin-top:12px;margin-bottom:16px}
