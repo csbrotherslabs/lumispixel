@@ -1183,6 +1183,9 @@ def gallery_archive(request):
 @photographer_workspace_required
 @require_POST
 def gallery_archive_actions(request):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {"save_policy":"update","download":"view","archive":"update","restore":"update","retention":"update","permanent_delete":"delete"})
     profile = request.studio
     ids = request.POST.getlist("gallery_ids")
     records = _accessible_galleries(request).filter(pk__in=ids, deleted_at__isnull=True)
@@ -2136,6 +2139,9 @@ def store_product_form(request, gallery_pk, pk=None):
 @photographer_workspace_required
 @require_POST
 def store_product_action(request, pk):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {"delete":"delete","toggle":"update","duplicate":"create"})
     product = get_object_or_404(StoreProduct.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)), pk=pk)
     action = request.POST.get("action")
     if action == "delete": product.delete(); messages.success(request, "Product deleted.")
@@ -2303,6 +2309,9 @@ def gallery_photo_comment_create(request, pk):
 @photographer_workspace_required
 @require_POST
 def gallery_photo_comment_action(request, pk, comment_pk):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {"reply":"create","delete":"delete","like":"update","dislike":"update"})
     photo = get_object_or_404(_accessible_photos(request).select_related("gallery"), pk=pk)
     with transaction.atomic():
         # Serialize toggles for this comment; one reaction per user is also enforced in the database.
@@ -4364,6 +4373,9 @@ def mini_slot_book(request, pk):
 @photographer_workspace_required
 @require_POST
 def mini_session_action(request, pk):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "schedule", request.POST.get("action"), {"cancel":"update"})
     minis = MiniSession.objects.for_photographer(request.studio)
     if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
         minis = minis.filter(assigned_members=request.studio_access.membership)
@@ -4387,6 +4399,9 @@ def mini_session_action(request, pk):
 @photographer_workspace_required
 @require_POST
 def constraint_action(request, pk):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "schedule", request.POST.get("action"), {"delete":"delete"})
     """Delete a studio-scoped schedule constraint with role/resource enforcement."""
     if not request.studio_access.allows("schedule"):
         raise PermissionDenied
@@ -4810,6 +4825,9 @@ def _action_errors(exc):
 @photographer_workspace_required
 @require_POST
 def financial_action(request, action):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create"})
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     """Run a confirmed financial mutation and return refresh targets to the client."""
@@ -5001,6 +5019,9 @@ def invoice_view(request, pk):
 @photographer_workspace_required
 @require_POST
 def invoice_action(request, pk, action):
+    if request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "financials", action, {"duplicate":"create","send":"update","resend":"update","void":"update","payment_review":"view","payment_resume":"update","payment_discard":"delete","payment":"create","payment_reverse":"update","receipt":"view"})
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     profile = request.studio
