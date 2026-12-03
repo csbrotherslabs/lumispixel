@@ -5664,7 +5664,7 @@ def team_overview(request):
     from apps.dashboard.team_operations import snapshot
     now = timezone.now()
     metrics = snapshot(profile, day_start, day_end, upcoming_end, now)
-    owner_name = metrics["names"][None]
+    owner_name = profile.user.full_name or profile.display_name or profile.user.email
     initials = "".join(part[0] for part in owner_name.split()[:2]).upper() or "LP"
     owner_location = ", ".join(part for part in (profile.city, profile.state, profile.country) if part) or "Location not configured"
     workload_rows = metrics["rows"]
@@ -5675,14 +5675,14 @@ def team_overview(request):
         ids = metrics["assigned"].get(session.pk, {None})
         names = [metrics["names"][pk] for pk in ids if pk in metrics["names"]]
         conflict = session.pk in metrics["conflicts"]
-        missing = not names
+        missing = not ids or any(pk not in metrics["names"] for pk in ids)
         attention = session.status != ClientSession.Status.COMPLETED and (conflict or missing or not session.location.strip())
-        return {"session": session, "assigned_names": names, "needs_attention": attention,
+        return {"session": session, "assigned_names": names, "missing_assignment": missing, "needs_attention": attention,
                 "status": "Conflict" if conflict else "Unassigned" if missing else session.get_status_display(),
                 "tone": "danger" if conflict else "warning" if missing else "success"}
 
     today_assignments = [assignment_row(s) for s in day_sessions]
-    upcoming_assignments = [assignment_row(s) for s in upcoming]
+    upcoming_assignments = [assignment_row(s) for s in upcoming if s.status != ClientSession.Status.COMPLETED and s.event_kind == ClientSession.EventKind.BOOKING]
     upcoming_assignments.sort(key=lambda row: (not row["needs_attention"], row["session"].starts_at))
     alerts = []
     for row in today_assignments + upcoming_assignments:
@@ -5704,7 +5704,7 @@ def team_overview(request):
                  "description": event.membership.email, "at": event.occurred_at, "icon": "bi-person-gear"}
                 for event in StudioMembershipEvent.objects.filter(membership__studio=profile)
                 .select_related("membership__user").order_by("-occurred_at")[:10]]
-    unassigned = sum(not row["assigned_names"] and row["session"].status != ClientSession.Status.COMPLETED for row in today_assignments)
+    unassigned = sum(row["missing_assignment"] and row["session"].status != ClientSession.Status.COMPLETED and row["session"].event_kind == ClientSession.EventKind.BOOKING for row in today_assignments)
     kpis = [
         {"label": "Active Team Members", "value": metrics["active_count"], "status": "Current", "icon": "bi-people"},
         {"label": "Available Today", "value": sum(row["ready"] for row in workload_rows), "status": "Configured capacity only", "icon": "bi-person-check"},
