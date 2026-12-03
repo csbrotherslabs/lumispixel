@@ -38,8 +38,24 @@ def route_actions(name, method):
         actions = ("delete",)
     elif name in UPDATE_ROUTES:
         actions = ("update",)
+    elif name in DISPATCH_ROUTES:
+        actions = ("view",)
     elif method in ("GET", "HEAD", "OPTIONS") or name in READ_POST_ROUTES:
         actions = ("view",)
     else:
         actions = ("create", "update", "delete")
     return tuple(f"{module}.{action}" for action in actions)
+
+
+# These handlers dispatch on a validated action within the view.
+DISPATCH_ROUTES = frozenset({"gallery_actions", "gallery_photo_action",
+    "gallery_photo_bulk_action", "album_action", "album_photo_action", "booking_action"})
+
+def require_dispatch_action(access, module, action, mapping):
+    from django.core.exceptions import PermissionDenied
+    required = mapping.get(action)
+    if required is None:
+        # Unknown operations must never reach a mutation branch.
+        raise PermissionDenied
+    if not access.allows_action(f"{module}.{required}"):
+        raise PermissionDenied
