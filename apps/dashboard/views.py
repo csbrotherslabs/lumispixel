@@ -174,6 +174,11 @@ def _workspace_nav(active_key, access=None):
         for key, title, icon in group["items"]:
             if access and key in NAV_PERMISSIONS and not access.allows(NAV_PERMISSIONS[key]):
                 continue
+            if access and key in NAV_PERMISSIONS:
+                permission = NAV_PERMISSIONS[key] + ".view"
+                from .permission_catalog import ACTIONS
+                if permission in ACTIONS and not access.allows_action(permission):
+                    continue
             module = MODULE_BY_KEY[key]
             items.append({"key": key, "title": title, "icon": icon, "url": _reverse_module(module), "active": key == active_key})
         if group["title"] == "Galleries" and (access is None or access.membership is None) and getattr(settings, "VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED", False):
@@ -211,12 +216,14 @@ def photographer_workspace_required(view_func):
         if response:
             return response
         name = request.resolver_match.url_name if request.resolver_match else ""
-        from apps.dashboard.route_permissions import route_permission
+        from apps.dashboard.route_permissions import route_permission, route_actions
         access = request.studio_access
         permission = route_permission(name)
         if access.membership is not None and (permission is None or (permission != "workspace" and not access.allows(permission))):
             raise PermissionDenied
         if access.membership is not None and permission == "manage_members" and not access.allows("team"):
+            raise PermissionDenied
+        if access.membership is not None and not all(access.allows_action(action) for action in route_actions(name, request.method)):
             raise PermissionDenied
         return view_func(request, *args, **kwargs)
     return wrapped
@@ -371,7 +378,12 @@ def photographer_dashboard(request):
     ]
     from apps.dashboard.route_permissions import route_permission
     from django.urls import resolve
-    context["quick_actions"] = [item for item in context["quick_actions"] if request.studio_access.allows(route_permission(resolve(item["url"]).url_name) or "business_data")]
+    quick_permissions = {"Upload Photos": "galleries.update", "Create Gallery": "galleries.create",
+                         "Add Client": "clients.create", "Create Booking": "bookings.create",
+                         "Send Invoice": "financials.create", "Block Time": "schedule.create"}
+    context["quick_actions"] = [item for item in context["quick_actions"]
+        if request.studio_access.allows(route_permission(resolve(item["url"]).url_name) or "business_data")
+        and request.studio_access.allows_action(quick_permissions[item["label"]])]
     return render(request, "photographer_workspace/dashboard.html", context)
 
 
