@@ -285,7 +285,8 @@ def _dashboard_tools():
 
 def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     profile = request.studio
-    contract_booking = ClientSession.objects.filter(photographer=profile).order_by("-starts_at").first()
+    access = request.studio_access
+    contract_booking = scope_assigned(ClientSession.objects.all(), access).order_by("-starts_at").first()
     contract_workspace_url = (
         f'{reverse("photographer_workspace:booking_detail", args=[contract_booking.pk])}?tab=contract#contract'
         if contract_booking else reverse("photographer_workspace:bookings")
@@ -323,6 +324,19 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
             {"label": "Connect payments", "done": False, "url": reverse("photographer_workspace:billing")},
         ],
     }
+    if access.membership is not None:
+        # These legacy cards aggregate studio-wide data, not member-scoped
+        # records. Do not expose them through shared page contexts.
+        for key in ("summary_cards", "business_snapshot", "overview_cards",
+                    "tool_groups", "getting_started", "quick_actions"):
+            context[key] = []
+        from .route_permissions import route_permission
+        context["modules"] = [
+            module for module in modules
+            if (permission := route_permission(module["url_name"]))
+            and (permission == "workspace" or access.allows(permission))
+        ]
+
     return context
 
 
