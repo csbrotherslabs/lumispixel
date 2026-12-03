@@ -5,7 +5,7 @@ request and scope every queryset on the server.
 """
 from dataclasses import dataclass
 from functools import cached_property
-from apps.dashboard.permission_catalog import PERMISSIONS, PROTECTED, SCOPES
+from apps.dashboard.permission_catalog import ACTIONS, PERMISSIONS, PROTECTED, SCOPES
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
@@ -45,7 +45,7 @@ class StudioAccess:
     @cached_property
     def grants(self):
         if self.membership is None:
-            return {p: "all" for p in ROLE_PERMISSIONS[StudioMembership.Role.OWNER]}
+            return {p: "all" for p in PERMISSIONS}
         member = self.membership
         if member.status != StudioMembership.Status.ACTIVE or member.studio_id != self.studio.pk or member.role == StudioMembership.Role.OWNER:
             return {}
@@ -58,10 +58,34 @@ class StudioAccess:
         # During the compatibility rollout, grants can restrict but never expand
         # legacy access. Full custom-role activation follows endpoint auditing.
         legacy = ROLE_PERMISSIONS.get(self.role, ())
-        return {p: scope for p, scope in role.grants.values_list("permission", "scope")
-                if p in PERMISSIONS and p not in PROTECTED and p in legacy
-                and scope in SCOPES and scope != "none"
-                and (scope == ("assigned" if self.role == StudioMembership.Role.PHOTOGRAPHER else "all"))}
+        expected = "assigned" if self.role == StudioMembership.Role.PHOTOGRAPHER else "all"
+        configured = dict(role.grants.values_list("permission", "scope"))
+        grants = {p: scope for p, scope in configured.items()
+                  if p in legacy and p not in PROTECTED and scope == expected}
+        for permission in ACTIONS:
+            module = permission.split(".", 1)[0]
+            if module in grants and configured.get(permission) == expected:
+                grants[permission] = expected
+        return grants
+
+    @cached_property
+    def configured_action_modules(self):
+        if self.membership is None or not self.membership.access_role_id:
+            return frozenset()
+        return frozenset(p.split(".", 1)[0] for p in
+                         self.membership.access_role.grants.values_list("permission", flat=True)
+                         if p in ACTIONS)
+
+    def allows_action(self, permission):
+        module = permission.split(".", 1)[0]
+        if not self.allows(module):
+            return False
+        if self.membership is None:
+            return self.allows(permission)
+        if module not in self.configured_action_modules:
+            # Existing module-only roles retain their current behavior.
+            return True
+        return self.allows(permission)
 
     def scope(self, permission):
         return self.grants.get(permission, "none")
