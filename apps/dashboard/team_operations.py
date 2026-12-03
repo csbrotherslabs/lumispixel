@@ -151,7 +151,7 @@ def directory_row_metrics(row):
     if row is None:
         return {"assignment": "Not applicable", "capacity_label": "Not applicable",
                 "operational_status": "Not active", "assignment_id": None}
-    return {**row, "capacity_label": (
+    return {**{key: row[key] for key in ("assignment", "assignment_id", "assignment_current", "assignment_at", "available_hours", "scheduled_hours", "utilization", "assigned_shoots", "overlaps") if key in row}, "capacity_label": (
         f'{row["utilization"]}%' if row["utilization"] is not None else
         "No working capacity" if row["available_hours"] == 0 else "Not configured"),
         "operational_status": row["status"]}
