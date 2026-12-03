@@ -85,3 +85,39 @@
 .lpm-profile-page .lpm-profile-tabs{margin-top:12px;margin-bottom:16px}
 
 .lpm-readonly-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}.lpm-readonly-grid>div{padding:14px 0;border-bottom:1px solid #edf0f3}.lpm-readonly-grid dt{font-size:12px;color:#667085;margin-bottom:6px}.lpm-readonly-grid dd{margin:0;font-size:14px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}@media(max-width:600px){.lpm-readonly-grid{grid-template-columns:1fr}}
+
+/* Read-only member profile: compact enterprise information layout. */
+.lpm-readonly-profile .lpm-profile-section{padding:24px; margin-top:0; border:1px solid #e0e4e8;border-radius:12px;background:#fff}
+.lpm-readonly-profile .lpm-profile-section[hidden]{display:none!important}
+.lpm-readonly-profile .lpm-profile-tabs{margin:0 0 18px;gap:6px;padding:6px;overflow-x:auto}
+.lpm-readonly-profile .lpm-profile-tabs a{white-space:nowrap;border-radius:6px;padding:12px 16px;border-bottom:0}
+.lpm-readonly-profile .lpm-profile-tabs a[aria-current]{background:#fceff0;color:#a8172a;box-shadow:inset 0 -2px #b91c32}
+.lpm-readonly-profile .lpm-profile-section header{padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #e9edf1}
+.lpm-readonly-profile .lpm-profile-section header .lpm-read-heading{display:flex;flex-direction:row;align-items:center;gap:12px}
+.lpm-readonly-profile .lpm-read-heading>i{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;background:#f1f4f7;border-radius:9px;color:#475569;font-size:20px}
+.lpm-readonly-profile .lpm-profile-section h2{font-size:17px;line-height:1.4;margin:0;font-weight:650}
+.lpm-readonly-profile .lpm-read-heading p{font-size:12px;color:#667085;margin:3px 0 0}
+.lpm-readonly-profile .lpm-readonly-grid{gap:0 24px;background:#f8fafb;border:1px solid #e7ebef;border-radius:9px;padding:4px 18px}
+.lpm-readonly-profile .lpm-readonly-grid>div{min-width:0;padding:15px 0;border-bottom:1px solid #e5e9ee}
+.lpm-readonly-profile .lpm-readonly-grid>div:nth-last-child(-n+2){border-bottom:0}
+.lpm-readonly-profile .lpm-readonly-grid dt{font-size:12px;font-weight:500;color:#667085;margin-bottom:7px}
+.lpm-readonly-profile .lpm-readonly-grid dd{font-size:14px;font-weight:550;color:#202939;line-height:1.5}
+.lpm-readonly-profile .lpm-subheading{font-size:15px;font-weight:650;margin:24px 0 12px;padding:0;border:0}
+.lpm-readonly-profile .lpm-subheading i{margin-right:6px;color:#667085}
+.lpm-readonly-profile .lpm-permission-grid{gap:8px 12px}
+.lpm-readonly-profile .lpm-permission-grid>div{padding:13px 14px;border-radius:7px}
+.lpm-readonly-profile .lpm-permission-grid dd{padding:4px 9px;border-radius:5px;font-size:12px;background:#f2f4f7}
+.lpm-readonly-profile .lpm-permission-grid dd.is-allowed{background:#eaf5ee;color:#17653f}
+.lpm-readonly-profile .lpm-role-help{margin:16px 0 0;padding:12px 14px;background:#f5f7fa;border-radius:7px;font-size:12px;color:#475467}
+.lpm-readonly-profile .lpm-week-display{display:flex;flex-wrap:wrap;gap:6px}
+.lpm-readonly-profile .lpm-week-display span{display:grid;place-items:center;min-width:36px;padding:7px 5px;border:1px solid #e0e4e8;border-radius:6px;color:#667085;background:#fff;font-size:12px}
+.lpm-readonly-profile .lpm-week-display .is-working{background:#eaf5ee;color:#17653f;border-color:#c9e5d3}
+.lpm-readonly-profile #exceptions{margin-top:16px}
+.lpm-readonly-profile .lpm-read-empty{display:flex;align-items:center;gap:14px;padding:20px;background:#f8fafb;border:1px solid #e7ebef;border-radius:8px}
+.lpm-readonly-profile .lpm-read-empty>i{font-size:24px;color:#64748b}
+.lpm-readonly-profile .lpm-read-empty strong{font-size:14px;color:#344054}
+.lpm-readonly-profile .lpm-read-empty p{font-size:12px;color:#667085;margin:4px 0 0}
+.lpm-readonly-profile .lpm-activity-entry{margin-left:8px;border-left:2px solid #e0e5eb;padding:12px 18px 18px 22px}
+.lpm-readonly-profile .lpm-activity-entry strong{display:block;font-size:14px;margin-bottom:5px}
+.lpm-readonly-profile .lpm-activity-entry small{display:block;font-size:12px;color:#667085}
+@media(max-width:600px){.lpm-readonly-profile .lpm-profile-section{padding:16px}.lpm-readonly-profile .lpm-readonly-grid{grid-template-columns:1fr;padding:4px 12px}.lpm-readonly-profile .lpm-readonly-grid>div:nth-last-child(2){border-bottom:1px solid #e5e9ee}.lpm-readonly-profile .lpm-profile-tabs a{padding:10px 12px}}
