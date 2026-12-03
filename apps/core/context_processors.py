@@ -102,9 +102,11 @@ def studio_navigation(request):
     from django.core.exceptions import PermissionDenied
     from apps.dashboard.access import access_for
     try:
-        access = access_for(request.user)
+        if not hasattr(request, "user"):
+            return {"studio_nav_access": False}
+        access = getattr(request, "studio_access", None) or access_for(request.user)
     except PermissionDenied:
         return {"studio_nav_access": False}
     return {"studio_nav_access": True, "studio_nav_settings": access.allows("settings"),
             "studio_nav_billing": access.allows("billing"), "studio_nav_owner": access.membership is None,
-            "studio_nav_role": access.membership.get_role_display() if access.membership else "Owner"}
+            "studio_nav_role": (access.membership.access_role.name if access.membership.access_role_id else access.membership.get_role_display()) if access.membership else "Owner"}
