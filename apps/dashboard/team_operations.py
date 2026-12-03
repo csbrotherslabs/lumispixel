@@ -58,12 +58,13 @@ def working_windows(member, studio, bounds):
 def snapshot(studio, day_start, day_end, horizon_end, now):
     bounds = (day_start.astimezone(utc.utc), day_end.astimezone(utc.utc))
     members = list(StudioMembership.objects.filter(studio=studio, status=StudioMembership.Status.ACTIVE,
-                        user__isnull=False).select_related("user"))
+                        user__isnull=False).select_related("user", "access_role"))
     owner = studio.user
     owner_name = owner.full_name or studio.display_name or owner.email
     active = {m.pk: m for m in members if m.user.can_login}
     names = {pk: m.user.full_name or m.user.email for pk, m in active.items()}
-    names[None] = owner_name
+    if owner.can_login:
+        names[None] = owner_name
     sessions = list(ClientSession.objects.for_photographer(studio).exclude(
         status=ClientSession.Status.CANCELLED).filter(starts_at__lt=horizon_end)
         .select_related("client").prefetch_related("assigned_members__user"))
@@ -118,13 +119,13 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         remaining = None if available is None else max(0, available - (used or 0))
         conflict_count = sum(s.pk in conflicts for s in events) + sum(m.pk in mini_conflicts for m in mini_events)
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals)) or any(interval(m)[0] <= now < interval(m)[1] for m in mini_events)
-        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
+        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability == StudioMembership.Availability.AVAILABLE and not busy and not conflict_count)
         upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)
         current = next((s for s in upcoming if interval(s)[0] <= now < interval(s)[1]), None)
         next_booking = current or (upcoming[0] if upcoming else None)
-        name = names[key]
+        name = owner_name if key is None else names[key]
         rows.append(dict(id=key, name=name, initials="".join(p[0] for p in name.split()[:2]).upper(),
-            role=member.get_role_display() if member else "Owner", assignment=next_booking.display_title if next_booking else "No upcoming booking",
+            role=(member.access_role.name if member.access_role_id else member.get_role_display()) if member else "Owner", assignment=next_booking.display_title if next_booking else "No upcoming booking",
             assignment_id=next_booking.pk if next_booking else None, assignment_current=bool(current),
             assignment_at=next_booking.starts_at if next_booking else None,
             assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events) + len(mini_events),
