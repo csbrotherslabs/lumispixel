@@ -5204,7 +5204,7 @@ def team_members(request):
     )
     memberships = StudioMembership.objects.filter(studio=profile).exclude(
         status=StudioMembership.Status.INVITED
-    ).exclude(user=owner_user).select_related("user").prefetch_related("specialties")
+    ).exclude(user=owner_user).select_related("user", "access_role").prefetch_related("specialties")
     if query:
         memberships = memberships.filter(Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query) |
                                          Q(user__email__icontains=query) | Q(invitation_email__icontains=query))
@@ -5228,7 +5228,7 @@ def team_members(request):
             "name": member_name, "email": membership.email,
             "initials": "".join(part[0] for part in member_name.split()[:2]).upper() or "LP",
             "role": membership.access_role.name if membership.access_role_id else membership.get_role_display(), "status": membership.get_status_display(),
-            "permission_summary": ACCESS_SUMMARIES[membership.role],
+            "permission_summary": "Current effective access" if membership.access_role_id else ACCESS_SUMMARIES[membership.role],
             "location": (membership.primary_location or "Not configured").replace(", Kansas, United States", ", KS").replace(", Oregon, United States", ", OR"),
             "full_location": membership.primary_location or "Not configured",
             "availability": {
@@ -5239,7 +5239,7 @@ def team_members(request):
             "status_code": membership.status,
             "specialties": [item.name for item in membership.specialties.all()],
             **directory_row_metrics(metrics.get(membership.pk)),
-            "effective_permissions": sorted(ROLE_PERMISSIONS[membership.role]) if membership.status == StudioMembership.Status.ACTIVE and member_user and member_user.can_login else [],
+            "effective_permissions": sorted(StudioAccess(profile, membership.role, membership).grants) if membership.status == StudioMembership.Status.ACTIVE and member_user and member_user.can_login else [],
             "working_hours": f"{membership.working_hours_start:%H:%M}–{membership.working_hours_end:%H:%M}" if membership.working_hours_start and membership.working_hours_end else "",
             "time_zone": membership.time_zone,
             "last_active": member_user.last_login if member_user else None,
