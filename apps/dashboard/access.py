@@ -103,6 +103,9 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
     DISTINCT query even though SQLite accepts it.
     """
     queryset = queryset.filter(photographer=access.studio)
+    module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(queryset.model._meta.model_name)
+    if module and not access.allows(module):
+        return queryset.none()
     if access.role == StudioMembership.Role.PHOTOGRAPHER:
         if access.membership is None:
             raise PermissionDenied
