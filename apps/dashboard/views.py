@@ -5541,6 +5541,9 @@ def team_member_detail(request, pk, manage=False):
                     "day_choices": [("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"),
                                     ("fri", "Friday"), ("sat", "Saturday"), ("sun", "Sunday")],
                     "schedule_url": reverse("photographer_workspace:schedule") + f"?member={membership.pk}"})
+    if manage:
+        from zoneinfo import available_timezones
+        context["member_time_zones"] = sorted(available_timezones())
     return render(request, "photographer_workspace/team/member_manage.html" if manage else "photographer_workspace/team/member_detail.html", context)
 
 
