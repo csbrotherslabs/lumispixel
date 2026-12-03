@@ -137,6 +137,7 @@ urlpatterns = [
     path("team/members/owner/", views.team_owner_detail, name="team_owner_detail"),
     path("team/members/invite/", views.invite_member, name="invite_member"),
     path("team/members/<int:pk>/", views.team_member_detail, name="team_member_detail"),
+    path("team/members/<int:pk>/manage/", views.team_member_detail, {"manage": True}, name="team_member_manage"),
     path("team/invitations/<int:pk>/<str:action>/", views.invitation_action, name="invitation_action"),
     path("team/invitations/accept/<str:token>/", views.invitation_accept, name="invitation_accept"),
     path("team/performance/", views.team_placeholder, {"page_key": "team_performance"}, name="team_performance"),
