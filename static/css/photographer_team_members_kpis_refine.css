@@ -117,3 +117,11 @@
     padding:18px;
   }
 }
+
+/* Keep both team management actions together at the right of the hero. */
+.lpm-page .lpm-header .lpm-hero-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;flex:0 0 auto;margin-inline-start:auto;min-width:0}
+.lpm-page .lpm-header .lpm-hero-actions .lp-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:42px;min-height:42px;width:auto;white-space:nowrap;margin:0;padding:0 15px;font-size:12px;font-weight:650;border-radius:8px}
+.lpm-page .lpm-header .lpm-hero-actions .lpm-roles-action{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.28);color:#fff;text-decoration:none}
+.lpm-page .lpm-header .lpm-hero-actions .lpm-roles-action:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.5)}
+.lpm-page .lpm-header .lpm-hero-actions .lpm-roles-action i{font-size:15px}
+@media(max-width:900px){.lpm-page .lpm-header .lpm-hero-actions{margin-inline-start:0;justify-content:flex-start;max-width:100%}}
