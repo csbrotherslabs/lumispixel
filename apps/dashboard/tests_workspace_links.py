@@ -136,7 +136,7 @@ class ScopedWorkspaceRouteTests(TestCase):
         csrf_client.force_login(self.owner)
         self.assertEqual(csrf_client.post(form_url, {}).status_code, 403)
 
-    def test_explicit_nondefault_membership_remains_gated_until_m5(self):
+    def test_explicit_nondefault_membership_and_revocation(self):
         other = User.objects.create_user(
             email="second-scoped@example.com", password="password123",
             primary_role=User.PrimaryRole.PHOTOGRAPHER, onboarding_completed=True,
@@ -145,10 +145,76 @@ class ScopedWorkspaceRouteTests(TestCase):
         studio = PhotographerProfile.objects.create(
             user=other, display_name="Second Studio", onboarding_completed=True,
         )
-        StudioMembership.objects.create(
+        membership = StudioMembership.objects.create(
             studio=studio, user=self.owner, invitation_email=self.owner.email,
             role=StudioMembership.Role.PHOTOGRAPHER,
             status=StudioMembership.Status.ACTIVE,
         )
-        self.assertEqual(self.client.get(studio_url(studio, "photographer_workspace:dashboard")).status_code, 403)
-        self.assertEqual(self.client.get(studio_url(self.studio, "photographer_workspace:dashboard")).status_code, 200)
+        other_url = studio_url(studio, "photographer_workspace:dashboard")
+        own_url = studio_url(self.studio, "photographer_workspace:dashboard")
+        response = self.client.get(other_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, studio_url(studio, "photographer_workspace:bookings"))
+        self.assertEqual(self.client.get(own_url).status_code, 200)
+        self.assertEqual(self.client.get(other_url).status_code, 200)
+        membership.status = StudioMembership.Status.SUSPENDED
+        membership.save(update_fields=["status"])
+        self.assertEqual(self.client.get(other_url).status_code, 403)
+        self.assertEqual(self.client.post(studio_url(studio, "photographer_workspace:add_client"), {}).status_code, 403)
+        self.assertEqual(self.client.get(own_url).status_code, 200)
+        self.assertEqual(self.client.post(legacy_reverse("photographer_workspace:add_client"), {}).status_code, 409)
+
+
+    def test_external_owner_api_has_explicit_studio_scope(self):
+        from apps.galleries.models import Gallery
+        gallery = Gallery.objects.create(photographer=self.studio, name="Owned gallery", slug="owned-gallery")
+        url = studio_url(self.studio, "visual_search:ai-discovery-settings", args=[gallery.pk])
+        self.assertIn("/external/api/visual-search/", url)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("semantic_enabled", response.json())
+
+    def test_member_cannot_invoke_owner_api_in_another_studio(self):
+        from apps.galleries.models import Gallery
+        other = User.objects.create_user(email="api-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE)
+        studio = PhotographerProfile.objects.create(user=other, onboarding_completed=True)
+        member = StudioMembership.objects.create(studio=studio, user=self.owner, role=StudioMembership.Role.PHOTOGRAPHER, status=StudioMembership.Status.ACTIVE)
+        gallery = Gallery.objects.create(photographer=studio, name="Other gallery", slug="other-gallery")
+        gallery.assigned_members.add(member)
+        url = studio_url(studio, "visual_search:ai-discovery-settings", args=[gallery.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {"semantic_enabled": True}, content_type="application/json").status_code, 403)
+        self.assertEqual(self.client.get(studio_url(self.studio, "visual_search:ai-discovery-settings", args=[gallery.pk])).status_code, 404)
+
+    def test_two_studios_keep_records_and_legacy_writes_separate(self):
+        from apps.clients.models import Client
+        from apps.galleries.models import Gallery
+        other = User.objects.create_user(email="record-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE)
+        studio = PhotographerProfile.objects.create(user=other, onboarding_completed=True)
+        membership = StudioMembership.objects.create(studio=studio, user=self.owner, role=StudioMembership.Role.PHOTOGRAPHER, status=StudioMembership.Status.ACTIVE)
+        own = Client.objects.create(photographer=self.studio, first_name="Own Client", email="own-record@example.com")
+        assigned = Client.objects.create(photographer=studio, first_name="Assigned Client", email="assigned-record@example.com")
+        private = Client.objects.create(photographer=studio, first_name="Private Client", email="private-record@example.com")
+        assigned.assigned_members.add(membership)
+        for selected, allowed, denied in [(self.studio, own, assigned), (studio, assigned, own), (studio, assigned, private)]:
+            response = self.client.get(studio_url(selected, "photographer_workspace:client_detail", args=[allowed.pk]))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.get(studio_url(selected, "photographer_workspace:client_detail", args=[denied.pk])).status_code, 404)
+        first = Gallery.objects.create(photographer=self.studio, name="Own", slug="own-gallery")
+        second = Gallery.objects.create(photographer=studio, name="Assigned", slug="assigned-gallery")
+        second.assigned_members.add(membership)
+        url = studio_url(studio, "photographer_workspace:gallery_actions")
+        self.assertEqual(self.client.post(url, {"gallery_ids": [first.pk, second.pk], "action": "delete"}).status_code, 403)
+        self.assertTrue(Gallery.objects.filter(pk=first.pk).exists())
+        self.assertTrue(Gallery.objects.filter(pk=second.pk).exists())
+        legacy = legacy_reverse("photographer_workspace:gallery_actions")
+        self.assertEqual(self.client.post(legacy, {"gallery_ids": [first.pk], "action": "delete"}).status_code, 409)
+        self.assertTrue(Gallery.objects.filter(pk=first.pk).exists())
+        self.assertRedirects(self.client.get(legacy_reverse("photographer_workspace:dashboard")),
+                             studio_url(self.studio, "photographer_workspace:dashboard"), fetch_redirect_response=False)
+
+    def test_external_dispatch_never_reaches_public_or_client_routes(self):
+        root = studio_url(self.studio, "photographer_workspace:dashboard")
+        self.assertEqual(self.client.get(root + "external/api/locations/regions/").status_code, 404)
+        self.assertEqual(self.client.get(root + "external/api/visual-search/selfie/privacy/").status_code, 404)
