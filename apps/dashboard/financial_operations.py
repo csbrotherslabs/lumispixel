@@ -1,6 +1,6 @@
 """Display-ready records for the Financial Overview operational panels."""
 from django.db.models import DecimalField, ExpressionWrapper, F
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import ClientInvoice, ClientSession

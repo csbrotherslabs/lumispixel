@@ -1,6 +1,6 @@
 """Read-only, studio-scoped data assembly for the CRM command center."""
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import Client, ClientActivity, ClientSession, ClientTask, Lead

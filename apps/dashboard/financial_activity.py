@@ -1,7 +1,7 @@
 """Owner-scoped, display-ready activity for the financial overview."""
 from django.core.paginator import Paginator
 from django.db.models import Exists, OuterRef, Prefetch
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 
 from apps.clients.models import ClientInvoice, ClientSession, InvoiceCredit, InvoicePayment, PaymentRefund
 from apps.dashboard.financial import date_window, format_currency

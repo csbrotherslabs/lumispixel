@@ -1,6 +1,6 @@
 """Plan-aware dashboard storage summary; uses upload accounting."""
 from django.db.models import Sum
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 
 from apps.billing.services import PlanConfigurationError, ensure_subscription, get_allowance
 from apps.galleries.models import Gallery
