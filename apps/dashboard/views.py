@@ -224,15 +224,8 @@ def photographer_workspace_required(view_func):
         if response:
             return response
         name = request.resolver_match.url_name if request.resolver_match else ""
-        from apps.dashboard.route_permissions import route_permission, route_actions
-        access = request.studio_access
-        permission = route_permission(name)
-        if access.membership is not None and (permission is None or (permission != "workspace" and not access.allows(permission))):
-            raise PermissionDenied
-        if access.membership is not None and permission == "manage_members" and not access.allows("team"):
-            raise PermissionDenied
-        if access.membership is not None and not all(access.allows_action(action) for action in route_actions(name, request.method)):
-            raise PermissionDenied
+        from apps.dashboard.route_permissions import require_route
+        require_route(request.studio_access, name, request.method)
         return view_func(request, *args, **kwargs)
     return wrapped
 
@@ -2969,6 +2962,18 @@ def bookings_dashboard(request):
     """Render the tenant-scoped booking operations overview."""
     profile = request.studio
     if request.method == "POST":
+        access = request.studio_access
+        if access.membership is not None:
+            action = request.POST.get("action", "")
+            allowed_actions = {"create_booking": "create", "edit_booking": "update",
+                "create_consultation": "create", "edit_consultation": "update",
+                "create_mini": "create", "edit_mini": "update",
+                "create_constraint": "create", "edit_constraint": "update"}
+            required = allowed_actions.get(action)
+            if not required or not access.allows_action("schedule." + required):
+                raise PermissionDenied
+            if action in {"create_booking", "edit_booking", "create_consultation", "edit_consultation"} and not access.allows_action("bookings." + required):
+                raise PermissionDenied
         if request.POST.get("action") == "edit_booking" and request.POST.get("pricing_only") == "1":
             if not request.studio_access.allows("schedule") or not request.studio_access.allows_view("financials"):
                 raise PermissionDenied
@@ -3455,7 +3460,10 @@ def booking_detail(request, pk):
 
     tab = request.GET.get("tab", "overview")
     can_view_financials = request.studio_access.allows_view("financials")
-    booking_tabs = [("overview", "Overview"), ("contract", "Contracts")]
+    can_view_contracts = request.studio_access.membership is None
+    booking_tabs = [("overview", "Overview")]
+    if can_view_contracts:
+        booking_tabs.append(("contract", "Contracts"))
     if can_view_financials:
         booking_tabs.append(("payments", "Payments"))
     booking_tabs.extend([("galleries", "Galleries"), ("questionnaires", "Questionnaires"), ("tasks", "Tasks & Notes"), ("activity", "Activity")])
@@ -3482,11 +3490,13 @@ def booking_detail(request, pk):
     }
     if not can_view_financials:
         _redact_event_financials(booking_schedule_event)
+    if not can_view_contracts:
+        _redact_event_contracts(booking_schedule_event)
     contracts = list(
         booking.contracts.select_related(
             "template", "created_by", "photographer_signature",
-        ).all()
-    )
+        ).filter(photographer=profile, client_id=booking.client_id)
+    ) if can_view_contracts else []
     contract_status_variants = {
         Contract.Status.DRAFT: "neutral",
         Contract.Status.READY: "info",
@@ -3539,7 +3549,7 @@ def booking_detail(request, pk):
             f"{booking.duration_minutes // 60} hour{'s' if booking.duration_minutes // 60 != 1 else ''}"
             + (f" {booking.duration_minutes % 60} minutes" if booking.duration_minutes % 60 else "")
         ) if booking.duration_minutes >= 60 else f"{booking.duration_minutes} minutes",
-        "booking_value_display": format_currency(booking.booking_value, booking_currency),
+        "booking_value_display": format_currency(booking.booking_value, booking_currency) if can_view_financials else "",
         "command_invoiced": format_currency(booking_totals[0], booking_currency),
         "command_paid": format_currency(booking_totals[1], booking_currency),
         "command_balance": format_currency(booking_totals[2], booking_currency),
@@ -3584,7 +3594,8 @@ def booking_detail(request, pk):
         "signed_contract_count": sum(
             contract.status == Contract.Status.SIGNED for contract in contracts
         ),
-        "contract_create_url": reverse("photographer_workspace:contract_create", args=[booking.pk]),
+        "contract_create_url": reverse("photographer_workspace:contract_create", args=[booking.pk]) if can_view_contracts else "",
+        "can_view_contracts": can_view_contracts,
         "can_manage_contract_templates": request.studio_access.allows("settings"),
         "contract_templates_url": reverse("photographer_workspace:contract_templates"),
     })
@@ -3889,6 +3900,15 @@ def contract_template_action(request, pk):
 
 
 
+def _redact_event_contracts(event):
+    for key in tuple(event):
+        if key.startswith("contract_"):
+            event[key] = "Restricted" if key == "contract_status" else ""
+    event["photographer_signed"] = False
+    event["client_signed"] = False
+    return event
+
+
 def _redact_event_financials(event):
     for key in ("booking_value", "payment_currency", "deposit_amount", "deposit_due_date", "balance_due_date"):
         event[key] = ""
@@ -3930,7 +3950,7 @@ def _schedule_booking_events(sessions, owner, *, can_view_financials=True):
             + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
         ),
     } for session in sessions]
-    return events if can_view_financials else [_redact_event_financials(event) for event in events]
+    return events if can_view_financials else [_redact_event_contracts(_redact_event_financials(event)) for event in events]
 
 
 @photographer_workspace_required

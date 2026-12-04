@@ -8,7 +8,7 @@ from functools import cached_property
 from apps.dashboard.permission_catalog import ACTIONS, PERMISSIONS, PROTECTED, SCOPES
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import QuerySet
+from django.db.models import F, Q, QuerySet
 
 from apps.dashboard.models import StudioMembership
 
@@ -105,9 +105,15 @@ class StudioAccess:
         return self.scope(permission) != "none"
 
 
+def studio_account_eligible(user):
+    return bool(user.is_authenticated and getattr(user, "can_login", False)
+                and getattr(user, "email_verified", False)
+                and not getattr(user, "required_password_reset", True))
+
+
 def access_for(user, *, studio=None, require=None):
     """Resolve active access for an explicitly authorized studio or legacy default."""
-    if not user.is_authenticated or not getattr(user, "can_login", False):
+    if not studio_account_eligible(user):
         raise PermissionDenied
     owned = getattr(user, "photographer_profile", None)
     if owned is not None and (studio is None or studio.pk == owned.pk):
@@ -138,7 +144,14 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
     DISTINCT query even though SQLite accepts it.
     """
     queryset = queryset.filter(photographer=access.studio)
-    module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(queryset.model._meta.model_name)
+    kind = queryset.model._meta.model_name
+    if kind == "clientsession":
+        queryset = queryset.filter(client__photographer_id=F("photographer_id"))
+    elif kind == "gallery":
+        queryset = queryset.filter(Q(client__isnull=True) | Q(client__photographer_id=F("photographer_id")),
+            Q(booking__isnull=True) | Q(booking__photographer_id=F("photographer_id")),
+            Q(booking__isnull=True) | Q(client__isnull=True) | Q(booking__client_id=F("client_id")))
+    module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(kind)
     if module and not access.allows_view(module):
         return queryset.none()
     if access.role == StudioMembership.Role.PHOTOGRAPHER:
@@ -187,7 +200,7 @@ def request_studio_access(request, *, studio_id=None, require=None):
 
 def available_studio_accesses(user):
     """Enumerate valid workspaces without treating membership as global access."""
-    if not user.is_authenticated or not getattr(user, "can_login", False):
+    if not studio_account_eligible(user):
         return []
     result = []
     owned = getattr(user, "photographer_profile", None)

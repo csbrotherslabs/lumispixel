@@ -64,19 +64,9 @@ def studio_entry(request, workspace_path=""):
         elif match.func not in (workspace_settings, client_contracts):
             raise Http404
 
-    # Enforce the same route permission ceiling for every authorized studio.
-    # Direct views must not bypass the checks applied by the legacy decorator.
-    access = request.studio_access
-    if access.membership is not None:
-        from .route_permissions import route_permission, route_actions
-        if match.url_name != "profile":
-            permission = route_permission(match.url_name)
-            if permission is None or (permission != "workspace" and not access.allows(permission)):
-                raise PermissionDenied
-            if permission == "manage_members" and not access.allows("team"):
-                raise PermissionDenied
-            if not all(access.allows_action(action) for action in route_actions(match.url_name, request.method)):
-                raise PermissionDenied
+    from .route_permissions import require_route
+    if match.url_name != "profile":
+        require_route(request.studio_access, match.url_name, request.method)
 
     original_match = request.resolver_match
     request.resolver_match = match

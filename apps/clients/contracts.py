@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django import forms
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from apps.notifications.email_delivery import public_url, queue_transactional_email
 from django.core.validators import validate_email
@@ -163,6 +163,10 @@ def _token_digest(raw_token):
 @transaction.atomic
 def send_contract_for_review(*, contract, actor, build_absolute_uri):
     """Deliver a rotating opaque review link, then atomically record success."""
+    # The signing/issuing actor must be the actual studio owner, not merely
+    # a member with permission to edit a booking.
+    if actor is None or actor.pk != contract.photographer.user_id:
+        raise PermissionDenied("Only the studio owner may execute an agreement.")
     contract = Contract.objects.select_for_update().select_related(
         "client", "booking", "photographer", "photographer__user"
     ).get(pk=contract.pk, photographer=contract.photographer)
@@ -270,6 +274,10 @@ def _content_hash(content):
 def sign_contract_as_photographer(*, contract, actor, signer_name, signature_value,
                                   consent_accepted, ip_address=None, user_agent="", expected_content_hash=None):
     """Countersign and lock the exact workspace-side contract snapshot."""
+    # The signing/issuing actor must be the actual studio owner, not merely
+    # a member with permission to edit a booking.
+    if actor is None or actor.pk != contract.photographer.user_id:
+        raise PermissionDenied("Only the studio owner may execute an agreement.")
     contract = Contract.objects.select_for_update().select_related(
         "booking", "client", "photographer"
     ).get(pk=contract.pk, photographer=contract.photographer)

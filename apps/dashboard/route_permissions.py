@@ -16,6 +16,26 @@ GROUPS = {
 }
 ROUTES = {name: permission for permission, names in GROUPS.items() for name in names.split()}
 
+# Full agreements contain confidential financial terms and legally binding
+# signatures. Until dedicated delegation is audited, these are owner-only.
+CONTRACT_OWNER_ROUTES = frozenset("client_contracts contracts contract_create contract_detail contract_customize contract_preview contract_discard contract_send signed_contract_pdf signed_contract_pdf_download signed_contract_pdf_retry contract_templates contract_template_create contract_template_edit contract_template_action".split())
+
+
+def require_route(access, name, method):
+    from django.core.exceptions import PermissionDenied
+    if access.membership is None:
+        return
+    if name in CONTRACT_OWNER_ROUTES:
+        raise PermissionDenied
+    permission = route_permission(name)
+    if permission is None or (permission != "workspace" and not access.allows_view(permission)):
+        raise PermissionDenied
+    if permission == "manage_members" and not access.allows_view("team"):
+        raise PermissionDenied
+    if not all(access.allows_action(action) for action in route_actions(name, method)):
+        raise PermissionDenied
+
+
 def route_permission(name):
     return ROUTES.get(name)
 
@@ -51,7 +71,7 @@ def route_actions(name, method):
 DISPATCH_ROUTES = frozenset({"gallery_actions", "gallery_photo_action",
     "gallery_photo_bulk_action", "album_action", "album_photo_action", "booking_action",
     "invoice_action", "financial_action", "gallery_archive_actions", "store_product_action",
-    "gallery_photo_comment_action", "mini_session_action", "constraint_action", "financial_transaction_bulk"})
+    "gallery_photo_comment_action", "mini_session_action", "constraint_action", "financial_transaction_bulk", "bookings"})
 
 def require_dispatch_action(access, module, action, mapping):
     from django.core.exceptions import PermissionDenied
