@@ -20,7 +20,7 @@ and Cloudflare Worker updates. The 16 migrations are automation 0001, clients
 - Historical migration rehearsal: use the exact baseline in an isolated database;
   capture synthetic snapshot, take a pre-upgrade dump, restore to a different
   disposable database, compare baseline, migrate, compare all 1,085 records and
-  validate the 138-migration target. Do not use live customer data or credentials.
+  validate the 139-migration target. Do not use live customer data or credentials.
 - The operations CI also restores a fully migrated database into a separate
   database and runs the restore verifier. Staging restore on a representative
   sanitized dataset and recovery timing remain separate release gates.

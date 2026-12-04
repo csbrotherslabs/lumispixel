@@ -40,3 +40,19 @@ class InfrastructureIsolationTests(SimpleTestCase):
                     self.assertEqual(app.amqp.router.route({}, task)["queue"].name, queue)
         finally:
             app.close()
+
+    def test_nonssl_ci_database_url_initializes_connection_options(self):
+        import os
+        import subprocess
+        import sys
+        env = {key: value for key, value in os.environ.items()
+               if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC"}}
+        env.update({"PYTHON_DOTENV_DISABLED": "1", "DJANGO_DEBUG": "1",
+                    "DATABASE_URL": "postgresql://ci:ci@127.0.0.1:5432/lumispixel_ci",
+                    "DB_SSL_REQUIRE": "0", "DB_TRANSACTION_POOLING": "0",
+                    "DB_APPLICATION_NAME": "ci-contract",
+                    "GALLERY_STORAGE_BACKEND": "local", "USER_UPLOAD_STORAGE_BACKEND": "local"})
+        result = subprocess.run([sys.executable, "-c",
+            "from config import settings; assert settings.DATABASES['default']['OPTIONS']['application_name'] == 'ci-contract'"],
+            env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)

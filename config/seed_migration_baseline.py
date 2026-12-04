@@ -44,8 +44,8 @@ def run():
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(821175)")
         executor = MigrationExecutor(connection)
-        if MigrationRecorder(connection).migration_qs.count() != 122 or executor.migration_plan(executor.loader.graph.leaf_nodes()):
-            raise RuntimeError("Expected fully migrated 122-migration baseline.")
+        if MigrationRecorder(connection).migration_qs.count() != 123 or executor.migration_plan(executor.loader.graph.leaf_nodes()):
+            raise RuntimeError("Expected fully migrated 123-migration baseline.")
         if any(m._base_manager.exists() for m in models):
             raise RuntimeError("Fixture tables must be empty; refusing duplicate or non-synthetic data.")
         for a in range(5):
