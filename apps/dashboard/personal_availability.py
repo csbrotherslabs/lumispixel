@@ -7,6 +7,7 @@ studios, including the empty-slot case.
 from datetime import timedelta, timezone as utc
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.db import connection
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -20,7 +21,10 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 def lock_people(user_ids):
     # Must be called in the enclosing write transaction, after any studio lock.
     # A stable order prevents competing multi-person bookings taking opposite locks.
-    list(User.objects.filter(pk__in=set(user_ids)).order_by("pk").select_for_update().values_list("pk", flat=True))
+    people = User.objects.filter(pk__in=set(user_ids)).order_by("pk")
+    # PostgreSQL NO KEY UPDATE avoids blocking unrelated foreign-key inserts.
+    people = people.select_for_update(no_key=connection.features.has_select_for_no_key_update)
+    list(people.values_list("pk", flat=True))
 
 
 def personal_zone(settings):

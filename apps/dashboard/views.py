@@ -3214,6 +3214,8 @@ def bookings_dashboard(request):
                 )
                 if not availability["available"]:
                     conflict_error = (
+                        "This photographer is unavailable during that time."
+                        if availability.get("private_unavailable") else
                         "This photographer already has a booking during that time."
                         if availability["conflicts"] else
                         "This time is blocked by a schedule constraint."
@@ -4306,7 +4308,8 @@ def reschedule_session(request, pk):
         return JsonResponse({"error": "Enter a valid start time and a duration in 15-minute increments."}, status=400)
 
     local_start = timezone.localtime(starts_at, studio_timezone(profile))
-    end = starts_at + timedelta(minutes=duration)
+    from datetime import timezone as utc
+    end = starts_at.astimezone(utc.utc) + timedelta(minutes=duration)
     member_ids = set(session.assigned_members.values_list("pk", flat=True))
     result = availability_for(studio=profile, starts_at=starts_at, duration_minutes=duration,
                               member_ids=member_ids, exclude_pk=session.pk)
