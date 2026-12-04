@@ -1,9 +1,10 @@
 from uuid import uuid4
 from django.contrib import messages
+from apps.dashboard.workspace_links import redirect
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
 from apps.dashboard.access import request_studio_access
 from apps.dashboard.models import StudioRole, StudioRolePermission, StudioRoleEvent, StudioMembership, StudioMembershipEvent
