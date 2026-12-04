@@ -305,6 +305,7 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     modules = [m | {"url": _reverse_module(m)} for m in WORKSPACE_MODULES if m["key"] != "dashboard"]
     context = {
         "active_key": active_key, "page_title": title, "workspace_nav": _workspace_nav(active_key, request.studio_access),
+        "can_view_financials": access.allows_view("financials"),
         "photographer_profile": profile, "identity": _identity(profile, request.user), "greeting": greeting,
         "welcome_name": request.user.first_name or (request.user.full_name.split()[0] if request.user.full_name else "Photographer"),
         "summary_cards": _dashboard_summary(profile),
@@ -3430,6 +3431,8 @@ def booking_detail(request, pk):
         "member_ids": list(booking.assigned_members.values_list("pk", flat=True)),
         "all_day": False,
     }
+    if not can_view_financials:
+        _redact_event_financials(booking_schedule_event)
     contracts = list(
         booking.contracts.select_related(
             "template", "created_by", "photographer_signature",
@@ -3837,8 +3840,17 @@ def contract_template_action(request, pk):
 
 
 
-def _schedule_booking_events(sessions, owner):
-    return [{
+def _redact_event_financials(event):
+    for key in ("booking_value", "payment_currency", "deposit_amount", "deposit_due_date", "balance_due_date"):
+        event[key] = ""
+    event["pricing_confirmed"] = False
+    event["payment_status"] = "Restricted"
+    event["warnings"] = [warning for warning in event.get("warnings", []) if warning != "Payment requires attention"]
+    return event
+
+
+def _schedule_booking_events(sessions, owner, *, can_view_financials=True):
+    events = [{
         "id": session.pk,
         "starts_at": timezone.localtime(session.starts_at),
         "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
@@ -3869,6 +3881,7 @@ def _schedule_booking_events(sessions, owner):
             + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
         ),
     } for session in sessions]
+    return events if can_view_financials else [_redact_event_financials(event) for event in events]
 
 
 @photographer_workspace_required
@@ -3986,7 +3999,7 @@ def schedule(request):
     sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
     owner = profile.user.full_name or "Studio photographer"
 
-    events = _schedule_booking_events(sessions, owner)
+    events = _schedule_booking_events(sessions, owner, can_view_financials=request.studio_access.allows_view("financials"))
 
     if not filter_values["event_type"] or filter_values["event_type"] == "mini":
         minis = MiniSession.objects.for_photographer(profile).filter(
@@ -5858,7 +5871,7 @@ def team_overview(request):
     ]
     upcoming_assignments = upcoming_assignments[:5]
 
-    preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name)
+    preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name, can_view_financials=request.studio_access.allows_view("financials"))
     for event in preview_events:
         event["drawer_id"] = f"team-booking-{event['id']}"
         event["duration"] = str(round((event["ends_at"] - event["starts_at"]).total_seconds() / 60)) + " min"
