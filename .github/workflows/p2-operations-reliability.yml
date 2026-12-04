@@ -74,6 +74,7 @@ jobs:
           --health-retries 5
     env:
       DJANGO_SETTINGS_MODULE: config.settings_test
+      LUMISPIXEL_TEST_SQLITE: "0"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: ci-only-secret-key
       DATABASE_URL: postgresql://lumispixel:lumispixel_ops_ci_password@127.0.0.1:5432/lumispixel_ops_ci

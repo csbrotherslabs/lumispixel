@@ -47,6 +47,7 @@ jobs:
           --health-retries 5
     env:
       DJANGO_SETTINGS_MODULE: "config.settings_test"
+      LUMISPIXEL_TEST_SQLITE: "0"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: "ci-only-secret-key"
       DATABASE_URL: "postgresql://lumispixel:lumispixel_ci_password@127.0.0.1:5432/lumispixel_ci"
@@ -145,6 +146,7 @@ jobs:
           --health-retries 5
     env:
       DJANGO_SETTINGS_MODULE: "config.settings_test"
+      LUMISPIXEL_TEST_SQLITE: "0"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: "ci-only-e2e-secret-key"
       DATABASE_URL: "postgresql://lumispixel:lumispixel_e2e_password@127.0.0.1:5432/lumispixel_e2e"
@@ -205,7 +207,10 @@ jobs:
           VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED: "true"
           VISUAL_SEARCH_PRIVATE_ACCESS_SHARED_CACHE: "true"
           LUMISPIXEL_RUN_INBOX_BROWSER_E2E: "1"
-        run: python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2
+        run: |
+          set -o pipefail
+          python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2 2>&1 | tee inbox-browser.log
+          python scripts/report_test_skips.py inbox-browser.log --no-skips
       - name: Run studio role and workspace browser acceptance
         env:
           LUMISPIXEL_RUN_STUDIO_BROWSER_E2E: "1"

@@ -41,7 +41,13 @@ jobs:
               'P3 Playwright Chromium golden paths',
               'Health, recovery and production contracts',
               'PostgreSQL migration and restore gate',
+              'Media Worker contracts',
+              'guard',
+              'semantic-contracts',
             ]);
+            if (context.payload.pull_request.head.ref === 'feat/photographer-website-publishing') {
+              required.add('PR 1175 legacy migration rehearsal');
+            }
             const ownCheck = 'Required CI Contract';
             const timeoutMs = 135 * 60 * 1000;
             const intervalMs = 15000;

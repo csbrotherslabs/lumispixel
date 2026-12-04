@@ -7,6 +7,8 @@ mode="$(python -c 'from config import settings; print("development" if settings.
 if [[ "$mode" == "production" ]]; then
   : "${LUMISPIXEL_RELEASE_BACKUP_REF:?Record a verified backup/restore drill reference before release}"
   : "${LUMISPIXEL_RELEASE_APPROVED_SHA:?Set the approved integrated release commit}"
+  : "${LUMISPIXEL_RELEASE_WORKERS_DRAINED:?Drain all old workers and beat before release}"
+  test "$LUMISPIXEL_RELEASE_WORKERS_DRAINED" = yes
   if [[ "$(git rev-parse HEAD)" != "$LUMISPIXEL_RELEASE_APPROVED_SHA" ]]; then
     echo "Release checkout does not match approved commit." >&2
     exit 3
@@ -15,6 +17,7 @@ if [[ "$mode" == "production" ]]; then
     echo "Release checkout has tracked local changes." >&2
     exit 3
   fi
+  python manage.py check_email_configuration --require-cutover
   python manage.py check --deploy --fail-level WARNING
 else
   python manage.py check

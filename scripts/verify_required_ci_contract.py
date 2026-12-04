@@ -62,8 +62,19 @@ def main():
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
         "state.conclusion !== 'success'",
+        "Media Worker contracts", "semantic-contracts", "guard",
+        "PR 1175 legacy migration rehearsal",
     ], "Required CI contract")
 
+    require(read(".github/workflows/upstream-migration-rehearsal.yml"), [
+        "PR 1175 legacy migration rehearsal", "postgres:18",
+        "config.seed_migration_baseline", "config.compare_migration_snapshot",
+        "pg_dump", "pg_restore", "verify_database_restore",
+    ], "Legacy migration rehearsal")
+    require(read(".github/workflows/media-worker-contracts.yml"), [
+        "Media Worker contracts", "npm ci && npm test",
+        "cloudflare/media-worker", "cloudflare/site-media-worker",
+    ], "Media Worker integration")
     print("Required CI contract is intact.")
     return 0
 

@@ -306,3 +306,30 @@ EMAIL_DEV_LIVE_ENABLED = env_bool("EMAIL_DEV_LIVE_ENABLED", False)
 EMAIL_DEV_RECIPIENT_ALLOWLIST = tuple(v.strip().casefold() for v in os.getenv("EMAIL_DEV_RECIPIENT_ALLOWLIST", "").split(",") if v.strip())
 # Explicit production opt-in is required for unrestricted Brevo delivery.
 EMAIL_BREVO_PRODUCTION_ENABLED = env_bool("EMAIL_BREVO_PRODUCTION_ENABLED", False)
+
+# Fail closed before serving production traffic or starting background workers.
+# Tests and local development remain isolated by their own settings module.
+if EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS < 0:
+    raise RuntimeError("EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS must be nonnegative.")
+if EMAIL_RECONCILIATION_START:
+    from datetime import datetime, timezone as datetime_timezone
+    try:
+        cutoff = datetime.fromisoformat(EMAIL_RECONCILIATION_START)
+        if cutoff.tzinfo is None or cutoff.utcoffset() is None or cutoff > datetime.now(datetime_timezone.utc):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise RuntimeError("EMAIL_RECONCILIATION_START must be an aware, nonfuture ISO timestamp.") from None
+if not DEBUG:
+    from cryptography.fernet import Fernet, MultiFernet
+    try:
+        MultiFernet([Fernet(key.strip().encode("ascii")) for key in EMAIL_PAYLOAD_KEYS.split(",") if key.strip()])
+    except (ValueError, TypeError, UnicodeError):
+        raise RuntimeError("Production EMAIL_PAYLOAD_KEYS must contain valid Fernet keys.") from None
+    if TRANSACTIONAL_EMAIL_TRANSPORT not in {"smtp", "brevo"}:
+        raise RuntimeError("Unsupported production transactional email transport.")
+    if EMAIL_DEV_LIVE_ENABLED:
+        raise RuntimeError("Development live email mode is not permitted in production.")
+    if TRANSACTIONAL_EMAIL_TRANSPORT == "brevo" and not (
+        EMAIL_BREVO_PRODUCTION_ENABLED and BREVO_API_KEY.strip() and BREVO_WEBHOOK_TOKEN.strip()
+    ):
+        raise RuntimeError("Production Brevo requires explicit enablement, API credentials and webhook authentication.")

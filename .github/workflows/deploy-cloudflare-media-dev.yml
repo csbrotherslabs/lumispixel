@@ -1,12 +1,6 @@
 name: Deploy Cloudflare Media Worker (Dev)
 
 on:
-  push:
-    branches:
-      - dev
-    paths:
-      - "cloudflare/media-worker/**"
-      - ".github/workflows/deploy-cloudflare-media-dev.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,7 +31,13 @@ jobs:
           node-version: "24"
 
       - name: Install Worker dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Test development Worker before deployment
+        run: npm test
+
+      - name: Require dev branch
+        run: test "$GITHUB_REF_NAME" = "dev"
 
       - name: Validate Cloudflare configuration
         run: |

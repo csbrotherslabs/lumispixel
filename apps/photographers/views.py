@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import transaction
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,7 +12,7 @@ from apps.accounts.views import _authenticated_destination_url
 from .forms import FIELD_SECTION_MAP, PhotographerBusinessPreferencesForm, PhotographerOnboardingProfileForm, PhotographerSpecialtiesForm, PhotographerWebsiteThemeForm, THEME_FIELD_CONFIG, IMAGE_TYPES, MAX_IMAGE_SIZE
 from .themes import SECTION_LIBRARY, THEME_DEFINITIONS, resolved_section_keys, section_options, theme_by_slug, theme_options
 from .website_content import preview_content
-from .publishing import PUBLISHED_KEY, snapshot, publication_errors
+from .publishing import PUBLISHED_KEY, snapshot, publication_errors, publication_account_allowed
 from .forms import section_required_fields, actual_hero_image
 
 THEME_OPTIONS = theme_options()
@@ -124,6 +125,7 @@ def onboarding_business(request):
 
 @login_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def onboarding_theme(request):
     builder_mode = request.resolver_match.url_name == "website-builder"
     if not request.user.has_photographer_profile:
@@ -133,6 +135,9 @@ def onboarding_theme(request):
     if profile.onboarding_completed and not builder_mode:
         return redirect("photographer_workspace:dashboard")
     website, _ = PhotographerWebsiteProfile.objects.get_or_create(photographer_profile=profile)
+    if request.method == "POST":
+        website = PhotographerWebsiteProfile.objects.select_for_update().get(pk=website.pk)
+        profile.refresh_from_db()
     action = request.POST.get("action", "continue_to_content") if request.method == "POST" else None
     preview_state = request.session.get(SELECTED_THEME_PREVIEW_SESSION_KEY) if request.method == "GET" and request.GET.get("restore_preview") == "1" else None
     preview_initial = None
@@ -157,6 +162,7 @@ def onboarding_theme(request):
 
 @login_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def website_content(request):
     from .notable_clients import client_rows, save_clients, existing_clients
     from .experience import existing, parse_experience
@@ -170,6 +176,9 @@ def website_content(request):
     if profile.onboarding_completed and not builder_mode:
         return redirect("photographer_workspace:dashboard")
     website, _ = PhotographerWebsiteProfile.objects.get_or_create(photographer_profile=profile)
+    if request.method == "POST":
+        website = PhotographerWebsiteProfile.objects.select_for_update().get(pk=website.pk)
+        profile.refresh_from_db()
     selected_sections = list(website.sections.filter(is_enabled=True).order_by("display_order", "id").values_list("section_type", flat=True))
     if not selected_sections:
         messages.info(request, "Choose a template and sections before adding website content.")
@@ -187,6 +196,9 @@ def website_content(request):
         request.POST if request.method == "POST" and "services" in selected_sections and "studio_specialties" in request.POST else None,
         instance=profile,
     )
+    if request.method == "POST" and action in {"studio_publish", "finish_and_publish"} and not publication_account_allowed(request.user):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
     if request.method == "POST" and form.is_valid():
         equipment_error = _equipment_upload_error(request, website) if "equipment" in selected_sections else None
         project_error = next((f"Project {index + 1} cover image must be 50 MB or smaller." for index in range(3) if request.FILES.get(f"project_{index}_cover_image") and request.FILES[f"project_{index}_cover_image"].size > MAX_IMAGE_SIZE), None) if "portfolio" in selected_sections else None
@@ -358,7 +370,8 @@ def _save_equipment_drafts(request, website):
         if request.POST.get(f"equipment_{index}_remove"):
             if item:
                 if not _published_equipment_image(website, item.image.name):
-                    item.image.delete(save=False)
+                    storage, name = item.image.storage, item.image.name
+                    transaction.on_commit(lambda s=storage, n=name: s.delete(n), robust=True)
                 item.delete()
             continue
         name = request.POST.get(f"equipment_{index}_name", "").strip()
@@ -376,7 +389,8 @@ def _save_equipment_drafts(request, website):
         item.save()
         saved_items.append(item)
         if image and old_image and old_image != item.image.name and not _published_equipment_image(website, old_image):
-            item.image.storage.delete(old_image)
+            storage = item.image.storage
+            transaction.on_commit(lambda s=storage, n=old_image: s.delete(n), robust=True)
 
     # Keep original indices for lookup until all submitted rows have been processed.
     for position, item in enumerate(saved_items):

@@ -39,6 +39,8 @@ class OperationsCIGateContractTests(SimpleTestCase):
         self.assertIn("python manage.py makemigrations --check --dry-run", self.workflow)
         self.assertIn("python manage.py deployment_preflight", self.workflow)
         self.assertIn("python manage.py verify_database_restore", self.workflow)
+        self.assertIn("pg_dump", self.workflow)
+        self.assertIn("pg_restore", self.workflow)
 
     def test_gate_does_not_cancel_in_progress_operational_checks(self):
         self.assertIn("cancel-in-progress: false", self.workflow)

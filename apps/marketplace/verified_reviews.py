@@ -95,7 +95,20 @@ def eligible_bookings(user, photographer):
 
 def review_context(request, photographer, draft_preview=False):
     from apps.dashboard.tenant_integrity import consistent
-    reviews = BookingReview.objects.filter(booking__in=consistent(PlatformBooking.objects.filter(photographer=photographer))).select_related("booking__customer")
+    # A verified review must remain attributable to the same studio and client.
+    # Do not expose a review from an inconsistent legacy booking relationship.
+    reviews = BookingReview.objects.filter(
+        booking__in=consistent(PlatformBooking.objects.filter(photographer=photographer)),
+        booking__photographer=photographer,
+        booking__session__photographer=photographer,
+        booking__session__client__photographer=photographer,
+        booking__session__client__user_id=F("booking__customer_id"),
+        booking__customer__isnull=False,
+        booking__session__event_kind=ClientSession.EventKind.BOOKING,
+        booking__session__status=ClientSession.Status.COMPLETED,
+    ).exclude(booking__customer_id=photographer.user_id).filter(
+        Q(booking__origin="client") | Q(booking__acknowledged_at__isnull=False)
+    ).select_related("booking__customer")
     summary = reviews.aggregate(average=Avg("rating"))
     page = Paginator(reviews, 6).get_page(request.GET.get("reviews_page", 1))
     return {"review_page": page, "review_average": summary["average"],
@@ -105,7 +118,8 @@ def review_context(request, photographer, draft_preview=False):
 
 def published_website(slug):
     website = get_object_or_404(PhotographerWebsiteProfile.objects.select_related("photographer_profile__user"), photographer_profile__slug=slug)
-    if not (website.theme_content or {}).get("_published_website"):
+    from apps.photographers.publishing import publication_account_allowed
+    if not publication_account_allowed(website.photographer_profile.user) or not (website.theme_content or {}).get("_published_website"):
         from django.http import Http404
         raise Http404
     return website

@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg18-trixie
         env:
           POSTGRES_USER: testuser
           POSTGRES_PASSWORD: testpass

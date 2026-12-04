@@ -24,6 +24,7 @@ class ProductionConfigurationContractTests(SimpleTestCase):
         env["PYTHON_DOTENV_DISABLED"] = "1"
         env.update({
             "DJANGO_DEBUG": "0",
+            "EMAIL_PAYLOAD_KEYS": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
             "DB_TRANSACTION_POOLING": "0",
             "USER_UPLOAD_STORAGE_BACKEND": "local",
             "DJANGO_SECRET_KEY": "x" * 50,
@@ -119,3 +120,31 @@ class ProductionConfigurationContractTests(SimpleTestCase):
         result = self._check({"ASSIGNMENT_RECONCILIATION_ENABLED": "1",
             "ASSIGNMENT_RECONCILIATION_START": "2020-01-01T00:00:00+00:00"})
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_production_requires_valid_email_keyring(self):
+        for value in ("", "not-a-key"):
+            with self.subTest(value=value):
+                result = self._check({"EMAIL_PAYLOAD_KEYS": value})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Production EMAIL_PAYLOAD_KEYS", result.stderr)
+
+    def test_invalid_email_reconciliation_cutoffs_are_rejected(self):
+        for value in ("garbage", "2020-01-01T00:00:00", "2999-01-01T00:00:00+00:00"):
+            with self.subTest(value=value):
+                result = self._check({"EMAIL_RECONCILIATION_START": value})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("EMAIL_RECONCILIATION_START", result.stderr)
+
+    def test_production_brevo_requires_explicit_configuration(self):
+        result = self._check({"TRANSACTIONAL_EMAIL_TRANSPORT": "brevo"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Production Brevo", result.stderr)
+        result = self._check({"TRANSACTIONAL_EMAIL_TRANSPORT": "brevo",
+            "EMAIL_BREVO_PRODUCTION_ENABLED": "1", "BREVO_API_KEY": "test-only",
+            "BREVO_WEBHOOK_TOKEN": "test-only"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_negative_email_retention_is_rejected(self):
+        result = self._check({"EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS": "-1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS", result.stderr)
