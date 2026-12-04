@@ -33,28 +33,35 @@ def bind_studio(view):
     return wrapped
 
 
+
 from django.http import HttpResponse
-from django.utils.html import format_html, format_html_join
 from django.views.decorators.http import require_safe
-from .access import available_studio_accesses
+from django.urls import resolve
+from django.utils.html import format_html
+from django.utils.cache import patch_cache_control
+
+
+# Explicitly opt in only the dashboard and read-only module landing pages.
+# Mutation routes and pages with unaudited external actions remain disabled.
+READ_ONLY_ROUTES = frozenset({
+    "dashboard",
+})
 
 
 @bind_studio
 @require_safe
-def studio_entry(request):
-    """Safe entry point while workspace-wide URL propagation is in progress."""
-    access = request.studio_access
-    links = format_html_join(
-        "", '<li><a href="{}">{}</a></li>',
-        ((studio_url(item.studio, "photographer_workspace:dashboard"),
-          item.studio.business_name or item.studio.display_name or "Studio")
-         for item in available_studio_accesses(request.user)),
-    )
-    response = HttpResponse(format_html(
-        '<!doctype html><html lang="en"><title>Studio workspace</title>'
-        '<main><h1>{}</h1><p>Studio access verified. Scoped workspace navigation '
-        'is not yet enabled.</p><ul>{}</ul></main></html>',
-        access.studio.business_name or access.studio.display_name or "Studio", links,
-    ))
-    response["Cache-Control"] = "private, no-store"
+def studio_entry(request, workspace_path=""):
+    """Dispatch to the original workspace view with its original permission name."""
+    from django.http import Http404
+    prefix = reverse("photographer_workspace:dashboard")
+    match = resolve(prefix + workspace_path)
+    if match.namespace != "photographer_workspace" or match.url_name not in READ_ONLY_ROUTES:
+        raise Http404
+    # Until navigation is scoped, prevent links from silently switching a member\n    # into another studio. Only the legacy-default studio can render this page.\n    from .access import access_for\n    if access_for(request.user).studio.pk != request.studio.pk:\n        raise PermissionDenied("Scoped navigation is not yet available for this studio.")\n    original_match = request.resolver_match
+    request.resolver_match = match
+    try:
+        response = match.func(request, *match.args, **match.kwargs)
+    finally:
+        request.resolver_match = original_match
+    patch_cache_control(response, private=True, no_store=True)
     return response
