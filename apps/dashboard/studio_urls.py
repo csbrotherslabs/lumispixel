@@ -7,7 +7,7 @@ from django.http import Http404
 from django.urls import resolve, reverse
 from django.utils.cache import patch_cache_control
 
-from .access import access_for, request_studio_access
+from .access import request_studio_access
 from .workspace_links import scope_workspace_url, workspace_link_context
 
 
@@ -58,10 +58,19 @@ def studio_entry(request, workspace_path=""):
         elif match.func not in (workspace_settings, client_contracts):
             raise Http404
 
-    # Existing business authorization is validated for the default studio.
-    # Keep non-default studio access blocked until the M5 audit is complete.
-    if access_for(request.user).studio.pk != request.studio.pk:
-        raise PermissionDenied("This studio is not yet available for scoped operations.")
+    # Enforce the same route permission ceiling for every authorized studio.
+    # Direct views must not bypass the checks applied by the legacy decorator.
+    access = request.studio_access
+    if access.membership is not None:
+        from .route_permissions import route_permission, route_actions
+        if match.url_name != "profile":
+            permission = route_permission(match.url_name)
+            if permission is None or (permission != "workspace" and not access.allows(permission)):
+                raise PermissionDenied
+            if permission == "manage_members" and not access.allows("team"):
+                raise PermissionDenied
+            if not all(access.allows_action(action) for action in route_actions(match.url_name, request.method)):
+                raise PermissionDenied
 
     original_match = request.resolver_match
     request.resolver_match = match
