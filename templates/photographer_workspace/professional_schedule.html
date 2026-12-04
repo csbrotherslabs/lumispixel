@@ -1,0 +1,96 @@
+{% load static tz %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow"><title>My Schedule | LumisPixel</title>
+  <link rel="icon" href="{% static 'img/lumis_favicon_v1.png' %}">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+  <link rel="stylesheet" href="{% static 'css/professional_dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/professional_schedule.css' %}">
+</head>
+<body class="lp-professional">
+  <a class="lp-pro-skip" href="#professional-main">Skip to main content</a>
+  <header class="lp-pro-header">
+    <a href="{% url 'core:index' %}" class="lp-pro-brand"><img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel"></a>
+    {% include "partials/workspace_switcher.html" with switcher_variant="professional" %}
+    <nav aria-label="Personal account">
+      <a href="{% url 'notifications:index' %}" aria-label="Notifications"><i class="bi bi-bell" aria-hidden="true"></i><span>Notifications</span></a>
+      <a href="{% url 'accounts:account-settings' %}" aria-label="Account settings"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Account settings</span></a>
+    </nav>
+  </header>
+  <main class="lp-pro-main" id="professional-main">
+    <a class="lp-cal-back" href="{% url 'accounts:professional-dashboard' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> My Professional Space</a>
+    <section class="lp-pro-hero">
+      <div><p class="lp-pro-eyebrow">MY PROFESSIONAL SPACE</p><h1>Schedule &amp; availability</h1><p>Your assignments and personal time, across all your studios.</p></div>
+      <a class="lp-pro-private" href="#availability"><i class="bi bi-calendar-check" aria-hidden="true"></i> Manage availability</a>
+    </section>
+    {% if error %}<p class="lp-cal-error" role="alert">{{ error }}</p>{% endif %}
+    {% for message in messages %}<p class="lp-cal-notice" role="status">{{ message }}</p>{% endfor %}
+    <section class="lp-pro-card lp-cal-card" aria-labelledby="calendar-title">
+      <div class="lp-cal-toolbar">
+        <div><h2 id="calendar-title">{{ monday|date:"M j" }} – {{ sunday|date:"M j, Y" }}</h2><p>{{ event_count }} events · {{ zone }}</p></div>
+        <nav class="lp-cal-nav" aria-label="Calendar week">
+          <a href="?date={{ previous }}&amp;studio={{ selected }}" aria-label="Previous week"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+          <a href="?date={{ today }}&amp;studio={{ selected }}">Today</a>
+          <a href="?date={{ next }}&amp;studio={{ selected }}" aria-label="Next week"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        </nav>
+        <form method="get" class="lp-cal-filter">
+          <input type="hidden" name="date" value="{{ monday|date:'Y-m-d' }}">
+          <label for="calendar-studio">Studio</label><select id="calendar-studio" name="studio">
+            <option value="all"{% if selected == "all" %} selected{% endif %}>All studios &amp; personal</option>
+            <option value="personal"{% if selected == "personal" %} selected{% endif %}>Personal time</option>
+            {% for studio in studios %}<option value="{{ studio.id }}"{% if selected == studio.id %} selected{% endif %}>{{ studio.name }}</option>{% endfor %}
+          </select><button type="submit">Apply</button>
+        </form>
+      </div>
+      <div class="lp-cal-legend"><span><i data-color="personal"></i> Personal</span>{% for studio in studios %}<span><i data-color="{{ studio.color }}"></i> {{ studio.name }}</span>{% endfor %}</div>
+      <div class="lp-cal-week">
+        {% for day in days %}
+        <section class="lp-cal-day{% if day.today %} is-today{% endif %}">
+          <h3><span>{{ day.date|date:"D" }}</span><strong>{{ day.date|date:"j" }}</strong></h3>
+          {% for event in day.events %}
+          <article class="lp-cal-event" data-color="{{ event.color }}">
+            {% localtime off %}<small>{{ event.local_start|date:"g:i A" }} – {{ event.local_end|date:"g:i A" }}</small>{% endlocaltime %}
+            {% if event.url %}<a href="{{ event.url }}"><strong>{{ event.title }}</strong></a>{% else %}<strong>{{ event.title }}</strong>{% endif %}
+            <small>{{ event.studio }} · {{ event.kind }}{% if event.continues %} · Continues{% endif %}</small>
+            {% if event.block %}<a class="lp-cal-edit" href="?date={{ monday|date:'Y-m-d' }}&amp;studio={{ selected }}&amp;edit={{ event.block }}#block-form">Edit</a>{% endif %}
+          </article>
+          {% empty %}<p class="lp-cal-empty">No events</p>{% endfor %}
+        </section>
+        {% endfor %}
+      </div>
+    </section>
+    <div class="lp-pro-grid" id="availability">
+      <section class="lp-pro-card" aria-labelledby="hours-title">
+        <header><h2 id="hours-title">Personal working hours</h2><p>Applies to future scheduling across all studios. Studio-specific restrictions still apply.</p></header>
+        <form method="post" class="lp-cal-form">
+          {% csrf_token %}<input type="hidden" name="action" value="save_hours">
+          <label>Timezone <input type="text" name="timezone_name" maxlength="64" required value="{{ zone }}" placeholder="America/Chicago"></label>
+          <fieldset><legend>Working days <small>(none selected = any day)</small></legend><div class="lp-cal-days">{% for value, label in weekdays %}<label><input type="checkbox" name="working_days" value="{{ value }}"{% if value in settings.working_days %} checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>
+          <div class="lp-cal-form-row"><label>From <input type="time" name="working_hours_start" value="{{ settings.working_hours_start|time:'H:i' }}"></label><label>Until <input type="time" name="working_hours_end" value="{{ settings.working_hours_end|time:'H:i' }}"></label></div>
+          <p class="lp-pro-foot">Leave both times empty for no hour restriction. Existing bookings are not changed.</p>
+          <button class="lp-cal-primary" type="submit">Save working hours</button>
+        </form>
+      </section>
+      <section class="lp-pro-card" id="block-form" aria-labelledby="block-title">
+        <header><h2 id="block-title">{% if edit %}Edit personal time{% else %}Block personal time{% endif %}</h2><p>Only you can see the title and details. Studios see unavailable, not the reason.</p></header>
+        <form method="post" class="lp-cal-form">
+          {% csrf_token %}<input type="hidden" name="action" value="{% if edit %}edit_block{% else %}create_block{% endif %}">
+          {% if edit %}<input type="hidden" name="block_id" value="{{ edit.pk }}">{% endif %}
+          <label>Type <select name="kind">{% for value, label in kinds %}<option value="{{ value }}"{% if edit.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <label>Private title <input type="text" name="title" maxlength="180" required value="{{ edit.title|default:'' }}" placeholder="Time off"></label>
+          <label>Starts ({{ zone }}) <input type="datetime-local" name="starts_at" required value="{{ edit.start|default:'' }}"></label>
+          <label>Ends ({{ zone }}) <input type="datetime-local" name="ends_at" required value="{{ edit.end|default:'' }}"></label>
+          <label class="lp-cal-check"><input type="checkbox" name="blocks_booking"{% if edit.blocking %} checked{% endif %}> Editing time also prevents bookings</label>
+          <p class="lp-pro-foot">Blocked time and vacation always prevent new conflicting bookings.</p>
+          <button class="lp-cal-primary" type="submit">{% if edit %}Save changes{% else %}Add personal time{% endif %}</button>
+        </form>
+        {% if edit %}<form method="post" class="lp-cal-delete">{% csrf_token %}<input type="hidden" name="action" value="delete_block"><input type="hidden" name="block_id" value="{{ edit.pk }}"><button type="submit">Delete personal time</button> <a href="?date={{ monday|date:'Y-m-d' }}&amp;studio={{ selected }}#block-form">Cancel</a></form>{% endif %}
+      </section>
+    </div>
+  </main>
+  <script src="{% static 'js/workspace_switcher.js' %}"></script>
+</body>
+</html>

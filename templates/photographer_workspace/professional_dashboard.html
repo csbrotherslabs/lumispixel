@@ -24,7 +24,7 @@
   <main class="lp-pro-main" id="professional-main">
     <section class="lp-pro-hero">
       <div><p class="lp-pro-eyebrow">MY PROFESSIONAL SPACE</p><h1>Hello, {{ first_name }}.</h1><p>Your photography work, across all your studios. One personal overview.</p></div>
-      <span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>
+      {% if studios %}<a class="lp-pro-private" href="{% url 'accounts:professional-schedule' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> My schedule &amp; availability</a>{% else %}<span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>{% endif %}
     </section>
     <section class="lp-pro-metrics" aria-label="Your professional overview">
       <article><i class="bi bi-buildings" aria-hidden="true"></i><span>Active studios</span><strong>{{ studios|length }}</strong></article>
@@ -67,7 +67,7 @@
       <section class="lp-pro-card" aria-labelledby="availability-title">
         <header><div><h2 id="availability-title">My availability</h2><p>Current studio-specific availability settings.</p></div></header>
         {% for studio in studios %}<div class="lp-pro-row"><span class="lp-pro-row-copy"><strong>{{ studio.name }}</strong><small>{{ studio.role }}</small></span><span class="lp-pro-status">{{ studio.availability }}</span></div>{% empty %}<p class="lp-pro-empty">No studio availability settings yet.</p>{% endfor %}
-        <p class="lp-pro-foot">Combined availability management will be available in a later update.</p>
+        <p class="lp-pro-foot">{% if studios %}<a href="{% url 'accounts:professional-schedule' %}#availability">Manage personal availability <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% else %}Join a studio to manage your professional schedule.{% endif %}</p>
       </section>
       <section class="lp-pro-card" aria-labelledby="notifications-title">
         <header><div><h2 id="notifications-title">Notifications</h2><p>Updates for your LumisPixel account.</p></div></header>

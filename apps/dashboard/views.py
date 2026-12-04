@@ -3099,6 +3099,13 @@ def bookings_dashboard(request):
             }
             with transaction.atomic():
                 PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+                from .personal_availability import lock_people
+                if not entire_team:
+                    people = set(StudioMembership.objects.filter(studio=profile, pk__in=member_ids,
+                        user__isnull=False).values_list("user_id", flat=True))
+                    if not member_ids:
+                        people.add(profile.user_id)
+                    lock_people(people)
                 if constraint:
                     for field, value in values.items():
                         setattr(constraint, field, value)
@@ -4312,6 +4319,9 @@ def reschedule_session(request, pk):
         {"key": "conflict", "label": "Booking conflicts", "ok": not conflicts, "detail": "No overlapping bookings" if not conflicts else ", ".join(conflicts)},
         {"key": "availability", "label": "Photographer availability", "ok": result["working_hours_ok"], "detail": "Within configured working hours" if result["working_hours_ok"] else "Outside the photographer's configured working hours"},
     ]
+    checks.append({"key": "personal_availability", "label": "Personal availability",
+                   "ok": not result.get("private_unavailable", False),
+                   "detail": "Unavailable during this time" if result.get("private_unavailable") else "No additional availability conflict"})
     blocking = not result["available"]
     response = {"starts_at": local_start.isoformat(), "ends_at": timezone.localtime(end).isoformat(),
                 "checks": checks, "blocking": blocking}

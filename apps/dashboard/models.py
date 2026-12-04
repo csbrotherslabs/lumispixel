@@ -155,6 +155,39 @@ class StudioMembershipEvent(models.Model):
         ordering = ["-occurred_at"]
 
 
+class PersonalAvailability(models.Model):
+    """Account-owned availability; never exposed as a studio-owned record."""
+    user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="personal_availability")
+    timezone_name = models.CharField(max_length=64, blank=True, default="")
+    working_days = models.JSONField(default=list, blank=True)
+    working_hours_start = models.TimeField(null=True, blank=True)
+    working_hours_end = models.TimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class PersonalScheduleBlock(models.Model):
+    class Kind(models.TextChoices):
+        BLOCKED = "blocked", "Blocked time"
+        VACATION = "vacation", "Vacation"
+        EDITING = "editing", "Editing time"
+
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="personal_schedule_blocks")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    title = models.CharField(max_length=180)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    blocks_booking = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("starts_at", "pk")
+        indexes = [models.Index(fields=("user", "starts_at"), name="personal_block_user_start")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(ends_at__gt=models.F("starts_at")), name="personal_block_positive"),
+        ]
+
+
 class ScheduleConstraint(models.Model):
     """Persisted non-booking work on a studio schedule.
 

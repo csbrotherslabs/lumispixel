@@ -1,5 +1,5 @@
 """Canonical booking availability and conflict rules for the workspace."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as utc
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db.models import Q
@@ -40,7 +40,7 @@ def _distinct_pks(queryset):
 def conflicting_sessions(*, studio, starts_at, duration_minutes, member_ids=(), exclude_pk=None,
                          lock=False):
     """Return active same-resource bookings whose actual half-open intervals overlap."""
-    ends_at = starts_at + timedelta(minutes=duration_minutes)
+    ends_at = starts_at.astimezone(utc.utc) + timedelta(minutes=duration_minutes)
     queryset = ClientSession.objects.for_photographer(studio).exclude(
         status=ClientSession.Status.CANCELLED
     ).filter(resource_query(member_ids, studio), starts_at__lt=ends_at)
@@ -55,7 +55,7 @@ def conflicting_sessions(*, studio, starts_at, duration_minutes, member_ids=(), 
 
 def conflicting_constraints(*, studio, starts_at, duration_minutes, member_ids=(), lock=False):
     """Return blocking constraints on the same resource using half-open intervals."""
-    ends_at = starts_at + timedelta(minutes=duration_minutes)
+    ends_at = starts_at.astimezone(utc.utc) + timedelta(minutes=duration_minutes)
     member_ids = set(member_ids)
     resource = Q(entire_team=True)
     resource |= resource_query(member_ids, studio)
@@ -81,6 +81,16 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
     if not member_ids:
         members = list(StudioMembership.objects.filter(studio=studio, user_id=studio.user_id,
             status=StudioMembership.Status.ACTIVE))
+    from .personal_availability import external_busy, lock_people
+    # The explicit assignment, or the implicit owner, is the global resource.
+    user_ids = {member.user_id for member in members if member.user_id}
+    if not member_ids:
+        user_ids.add(studio.user_id)
+    if lock:
+        lock_people(user_ids)
+    start_utc = starts_at.astimezone(utc.utc)
+    private_unavailable = external_busy(user_ids, start_utc,
+        start_utc + timedelta(minutes=duration_minutes), studio_id=studio.pk)
     working_hours_ok = all(member_working_hours_ok(member, studio, starts_at, duration_minutes) for member in members)
     conflicts = conflicting_sessions(
         studio=studio, starts_at=starts_at, duration_minutes=duration_minutes,
@@ -90,7 +100,7 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
         studio=studio, starts_at=starts_at, duration_minutes=duration_minutes,
         member_ids=member_ids, lock=lock,
     ))
-    ends_at = starts_at + timedelta(minutes=duration_minutes)
+    ends_at = starts_at.astimezone(utc.utc) + timedelta(minutes=duration_minutes)
     minis = MiniSession.objects.for_photographer(studio).exclude(status=MiniSession.Status.CANCELLED)
     minis = minis.filter(resource_query(member_ids, studio))
     if exclude_mini_pk:
@@ -101,7 +111,8 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
     else:
         minis = minis.distinct()
     mini_conflicts = [row for row in minis if row.starts_at + timedelta(minutes=row.duration_minutes) > starts_at]
-    return {"available": working_hours_ok and not conflicts and not constraints and not mini_conflicts,
+    return {"available": working_hours_ok and not conflicts and not constraints and not mini_conflicts and not private_unavailable,
+            "private_unavailable": private_unavailable,
             "working_hours_ok": working_hours_ok, "conflicts": conflicts,
             "constraint_conflicts": constraints, "mini_conflicts": mini_conflicts}
 
