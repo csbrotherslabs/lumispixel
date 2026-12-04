@@ -3,6 +3,8 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from apps.core.release_schema import verify_release_schema
+from apps.dashboard.tenant_integrity import audit_integrity
 
 
 REQUIRED_TABLES = {
@@ -82,6 +84,9 @@ class Command(BaseCommand):
                         f"Restore integrity check failed: {broken} broken {label}."
                     )
 
+        verify_release_schema(connection)
+        if any(audit_integrity(connection.alias)):
+            raise CommandError("Restore integrity check failed: registered tenant relationship violations.")
         self.stdout.write(self.style.SUCCESS(
             "Restore verification passed: PostgreSQL is reachable, migrations are current, "
             "core tables exist, and critical gallery relationships are intact."

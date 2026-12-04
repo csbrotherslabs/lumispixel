@@ -17,7 +17,9 @@ class DeploymentPreflightTests(SimpleTestCase):
         executor.migration_plan.return_value = []
         output = StringIO()
 
-        call_command("deployment_preflight", stdout=output)
+        with patch("apps.core.management.commands.deployment_preflight.verify_release_schema") as verify:
+            call_command("deployment_preflight", stdout=output)
+        verify.assert_called_once_with(connection)
 
         self.assertIn("Deployment preflight passed", output.getvalue())
 
