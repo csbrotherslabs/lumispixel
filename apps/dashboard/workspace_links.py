@@ -30,8 +30,13 @@ def scope_workspace_url(url, *, studio_id=None):
     parts = urlsplit(url)
     if parts.scheme or parts.netloc or url.startswith("//"):
         return url
-    prefix = get_script_prefix().rstrip("/") + "/photographer/workspace/"
+    script = get_script_prefix().rstrip("/")
+    prefix = script + "/photographer/workspace/"
     if not parts.path.startswith(prefix):
+        from .studio_external import is_scoped_external_path
+        relative = parts.path[len(script):] if parts.path.startswith(script + "/") else ""
+        if is_scoped_external_path(relative):
+            return urlunsplit(("", "", f"{prefix}studios/{studio_id}/external{relative}", parts.query, parts.fragment))
         return url
     tail = parts.path[len(prefix):]
     if tail.startswith(("studios/", "team/invitations/accept/")):
