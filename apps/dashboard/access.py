@@ -175,3 +175,24 @@ def request_studio_access(request, *, studio_id=None, require=None):
     request.studio_access = access
     request.studio = access.studio
     return access
+
+
+def available_studio_accesses(user):
+    """Enumerate valid workspaces without treating membership as global access."""
+    if not user.is_authenticated or not getattr(user, "can_login", False):
+        return []
+    result = []
+    owned = getattr(user, "photographer_profile", None)
+    if owned is not None:
+        result.append(access_for(user, studio=owned))
+    memberships = StudioMembership.objects.filter(
+        user=user, status=StudioMembership.Status.ACTIVE
+    ).select_related("studio", "access_role").order_by("studio_id")
+    for membership in memberships:
+        if owned is not None and membership.studio_id == owned.pk:
+            continue
+        try:
+            result.append(access_for(user, studio=membership.studio))
+        except PermissionDenied:
+            continue
+    return result
