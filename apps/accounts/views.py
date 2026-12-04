@@ -165,6 +165,8 @@ def _authenticated_destination_url(request, user):
         User.Workspace.OPERATIONS: "accounts:operations-dashboard",
     }
     route = workspace_routes.get(user.last_active_workspace)
+    if user.preferred_studio_id and route == "photographer_workspace:dashboard":
+        return reverse("accounts:account-settings")
     if route:
         return reverse(route)
     return reverse("accounts:post-login-redirect")
@@ -370,8 +372,12 @@ def photographer_onboarding_entry(request):
 @require_POST
 def enable_photographer_workspace(request):
     profile, _ = create_photographer_workspace(request.user)
+    from apps.dashboard.access import access_for
+    from apps.dashboard.workspace_selection import remember_workspace, studio_destination
+    access = access_for(request.user, studio=profile)
+    remember_workspace(request.user, access=access)
     if profile.onboarding_completed:
-        return redirect("photographer_workspace:dashboard")
+        return redirect(studio_destination(access))
     return redirect("photographers:setup-dashboard")
 
 
