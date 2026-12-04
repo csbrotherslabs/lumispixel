@@ -1,6 +1,7 @@
 from django.contrib import messages
+from apps.dashboard.workspace_links import redirect
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from apps.dashboard.views import _identity, _workspace_nav, photographer_workspace_required
