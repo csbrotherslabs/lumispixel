@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from . import views
+from apps.dashboard.workspace_selection import select_workspace
 from .account_settings import account_settings
 from .recovery import RateLimitedPasswordResetView
 
@@ -14,6 +15,7 @@ urlpatterns = [
     path("accounts/login/", views.login_view, name="login"),
     path("accounts/logout/", views.logout_view, name="logout"),
     path("account/settings/", account_settings, name="account-settings"),
+    path("account/workspace/select/", select_workspace, name="workspace-select"),
 
     path(
         "accounts/password-reset/",

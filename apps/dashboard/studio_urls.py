@@ -25,7 +25,13 @@ def bind_studio(view):
     @login_required
     @wraps(view)
     def wrapped(request, studio_id, *args, **kwargs):
-        access = request_studio_access(request, studio_id=studio_id)
+        try:
+            access = request_studio_access(request, studio_id=studio_id)
+        except PermissionDenied:
+            if request.method == "GET" and not request.headers.get("X-Requested-With") and "text/html" in request.headers.get("Accept", ""):
+                from .workspace_selection import workspace_unavailable
+                return workspace_unavailable(request)
+            raise
         if access.studio.pk != studio_id:
             raise PermissionDenied
         return view(request, *args, **kwargs)

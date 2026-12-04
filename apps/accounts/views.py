@@ -117,6 +117,11 @@ def _client_destination_url(request, user, fallback_route="clients:dashboard"):
 
 
 def _photographer_destination_url(request, user, fallback_route="photographer_workspace:dashboard"):
+    from apps.dashboard.workspace_selection import preferred_access, studio_destination
+    if fallback_route == "photographer_workspace:dashboard" and user.preferred_studio_id:
+        selected = preferred_access(user)
+        if selected is not None:
+            return studio_destination(selected)
     # Repair legacy photographer accounts whose profile was not provisioned.
     if not user.has_photographer_profile and _is_photographer_account(user):
         create_photographer_workspace(user)

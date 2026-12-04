@@ -50,7 +50,11 @@ class StudioLegacyMiddleware:
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             response = HttpResponse("Open the intended studio workspace before submitting this request.", status=409)
         else:
-            access = access_for(request.user, studio=owned) if is_external and owned else access_for(request.user)
+            from .workspace_selection import preferred_access
+            # Preferences can select the generic workspace landing page, never
+            # a resource URL or API operation carrying an implicit tenant.
+            selected = preferred_access(request.user) if path == prefix and not is_external else None
+            access = selected or (access_for(request.user, studio=owned) if is_external and owned else access_for(request.user))
             if is_external and access.membership is not None:
                 raise PermissionDenied
             response = HttpResponseRedirect(scope_workspace_url(request.get_full_path(), studio_id=access.studio.pk))
