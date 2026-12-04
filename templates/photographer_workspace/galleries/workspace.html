@@ -19,6 +19,14 @@
 </nav>
 <div class="lp-gw-content">
 {% if active_tab == 'overview' %}
+{% if can_assign_gallery %}
+<section class="lpw-card" style="padding:18px;margin-bottom:16px">
+  <h2 style="font-size:16px;margin:0 0 6px">Assigned team</h2><p>Assign active studio members who have gallery access.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="save_team_assignments">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">{% for member in gallery_team_choices %}<label><input type="checkbox" name="assigned_members" value="{{ member.id }}"{% if member.selected %} checked{% endif %}> {{ member.name }}</label>{% empty %}<p>No eligible team members.</p>{% endfor %}</div>
+  <button type="submit" class="lpw-btn lpw-btn-primary">Save assignments</button></form>
+</section>
+{% endif %}
 <div class="lp-gw-overview">
   <section class="lp-gw-overview-card lp-gw-overview-summary">
     <header><h2>Gallery summary</h2><a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Edit details</a></header>

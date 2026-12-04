@@ -155,6 +155,25 @@ class StudioMembershipEvent(models.Model):
         ordering = ["-occurred_at"]
 
 
+class ProfessionalNotificationPreference(models.Model):
+    user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="professional_notification_preference")
+    in_app = models.BooleanField(default=True)
+    email = models.BooleanField(default=False)
+
+
+class ProfessionalAssignmentEvent(models.Model):
+    """Durable, recipient-specific change evidence; no client or event content."""
+    recipient = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="professional_assignment_events")
+    membership = models.ForeignKey(StudioMembership, on_delete=models.CASCADE, related_name="professional_assignment_events")
+    record_kind = models.CharField(max_length=20)
+    record_id = models.PositiveBigIntegerField()
+    change = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["recipient", "membership", "record_kind", "record_id", "-id"], name="pro_assignment_latest")]
+
+
 class PersonalAvailability(models.Model):
     """Account-owned availability; never exposed as a studio-owned record."""
     user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="personal_availability")

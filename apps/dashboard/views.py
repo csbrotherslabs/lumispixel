@@ -1798,7 +1798,41 @@ def gallery_workspace(request, pk):
     gallery = get_object_or_404(
         _accessible_galleries(request).select_related("client"), pk=pk
     )
+    from .assignment_events import member_allowed
+    can_assign_gallery = (request.studio_access.membership is None or (
+        request.studio_access.role == StudioMembership.Role.MANAGER
+        and request.studio_access.allows("assignments")
+        and request.studio_access.allows_view("galleries")
+        and request.studio_access.allows_action("galleries.update")))
+    if request.method == "POST" and request.POST.get("action") == "save_team_assignments":
+        if not can_assign_gallery:
+            raise PermissionDenied
+        raw = request.POST.getlist("assigned_members")
+        try:
+            ids = {int(value) for value in raw}
+            if any(not 0 < value <= 9223372036854775807 for value in ids):
+                raise ValueError
+        except (TypeError, ValueError):
+            return HttpResponseBadRequest("Choose active team members.")
+        with transaction.atomic():
+            PhotographerProfile.objects.select_for_update().get(pk=request.studio.pk)
+            gallery = get_object_or_404(_accessible_galleries(request).select_for_update(), pk=pk)
+            candidates = StudioMembership.objects.filter(studio=request.studio, pk__in=ids,
+                status=StudioMembership.Status.ACTIVE).select_related("user", "studio")
+            allowed = {member.pk for member in candidates if member_allowed(member, gallery)}
+            if allowed != ids:
+                return HttpResponseBadRequest("Choose active team members with gallery access.")
+            gallery.assigned_members.set(ids)
+        messages.success(request, "Gallery assignments updated.")
+        return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
     context = _dashboard_context(request, "all_galleries", gallery.name)
+    if can_assign_gallery:
+        members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
+            user__isnull=False).select_related("user", "studio")
+        assigned_ids = set(gallery.assigned_members.values_list("pk", flat=True))
+        context["gallery_team_choices"] = [{"id": member.pk, "name": member.user.display_name,
+            "selected": member.pk in assigned_ids} for member in members if member_allowed(member, gallery)]
+        context["can_assign_gallery"] = True
     tab = request.GET.get("tab", "overview")
     tabs = ("overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings")
     if tab not in tabs:

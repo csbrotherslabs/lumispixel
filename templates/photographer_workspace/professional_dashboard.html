@@ -26,6 +26,7 @@
       <div><p class="lp-pro-eyebrow">MY PROFESSIONAL SPACE</p><h1>Hello, {{ first_name }}.</h1><p>Your photography work, across all your studios. One personal overview.</p></div>
       {% if studios %}<a class="lp-pro-private" href="{% url 'accounts:professional-schedule' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> My schedule &amp; availability</a>{% else %}<span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>{% endif %}
     </section>
+    <div class="lp-pro-card" style="margin-top:16px"><a class="lp-pro-row" href="{% url 'accounts:professional-assignments' %}"><span class="lp-pro-symbol"><i class="bi bi-list-task" aria-hidden="true"></i></span><span class="lp-pro-row-copy"><strong>My assignments</strong><small>Bookings, galleries, editing work and notification preferences</small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></div>
     <section class="lp-pro-metrics" aria-label="Your professional overview">
       <article><i class="bi bi-buildings" aria-hidden="true"></i><span>Active studios</span><strong>{{ studios|length }}</strong></article>
       <article><i class="bi bi-camera" aria-hidden="true"></i><span>Upcoming shoots · 30 days</span><strong>{{ shoot_count }}</strong></article>
