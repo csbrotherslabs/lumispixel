@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 15
     services:
       vectors:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg18-trixie
         env:
           POSTGRES_DB: lumispixel_visual_search_test_ci
           POSTGRES_USER: semantic

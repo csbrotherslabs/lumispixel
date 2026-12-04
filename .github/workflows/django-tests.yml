@@ -98,9 +98,25 @@ jobs:
       - name: Run visual search PostgreSQL concurrency contracts
         env:
           VISUAL_SEARCH_DJANGO_CONCURRENCY_TESTS: "1"
-        run: python manage.py test apps.visual_search.test_django_concurrency --verbosity 2
+        run: |
+          set -o pipefail
+          python manage.py test apps.visual_search.test_django_concurrency --verbosity 2 2>&1 | tee visual-search-concurrency.log
+          python scripts/report_test_skips.py visual-search-concurrency.log --no-skips
       - name: Run full Django suite on PostgreSQL
-        run: python manage.py test --verbosity 2
+        run: |
+          set -o pipefail
+          python manage.py test --verbosity 2 2>&1 | tee postgres-regression.log
+          python scripts/report_test_skips.py postgres-regression.log
+      - name: Preserve PostgreSQL acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-acceptance
+          path: |
+            postgres-regression.log
+            visual-search-concurrency.log
+          if-no-files-found: warn
+          retention-days: 14
 
   browser-e2e:
     name: P3 Playwright Chromium golden paths
@@ -183,7 +199,10 @@ jobs:
           VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED: "true"
           VISUAL_SEARCH_PRIVATE_ACCESS_SHARED_CACHE: "true"
           LUMISPIXEL_RUN_INBOX_BROWSER_E2E: "1"
-        run: python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2
+        run: |
+          set -o pipefail
+          python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2 2>&1 | tee inbox-browser.log
+          python scripts/report_test_skips.py inbox-browser.log --no-skips
 
   django-tests:
     name: Django tests (fast SQLite feedback)

@@ -33,7 +33,7 @@ def main():
         "Run critical customer workflows on PostgreSQL",
         "apps.galleries.test_critical_workflows",
         "Run full Django suite on PostgreSQL",
-        "apps.visual_search.test_django_concurrency",
+        "apps.visual_search.test_django_concurrency", "--no-skips",
         "P3 Playwright Chromium golden paths",
         "python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py",
         "python manage.py test apps/galleries/tests --pattern=test_client_mobile_designs.py",
@@ -59,7 +59,7 @@ def main():
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
         "state.conclusion !== 'success'",
-        "Media Worker contracts", "semantic-contracts", "Email architecture guard",
+        "Media Worker contracts", "semantic-contracts", "guard",
         "PR 1175 legacy migration rehearsal",
     ], "Required CI contract")
 

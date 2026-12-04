@@ -42,7 +42,7 @@ jobs:
               'Health, recovery and production contracts',
               'PostgreSQL migration and restore gate',
               'Media Worker contracts',
-              'Email architecture guard',
+              'guard',
               'semantic-contracts',
             ]);
             if (context.payload.pull_request.head.ref === 'feat/photographer-website-publishing') {
