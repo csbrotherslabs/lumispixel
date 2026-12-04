@@ -131,6 +131,8 @@ class SchedulingTests(SimpleTestCase):
             rows = enqueue_storage_deletions([{
                 "storage_backend": GalleryStorageDeletion.Backend.B2,
                 "object_key": key,
+                "photographer_id": 1,
+                "gallery_id": 2,
             }])
         self.assertEqual({row.object_key for row in rows}, {
             key,
