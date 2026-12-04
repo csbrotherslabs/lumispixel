@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import PhotographerWebsiteProfile
-from apps.dashboard.access import access_for
+from apps.dashboard.access import request_studio_access
 from apps.photographers.forms import PhotographerWebsiteThemeForm
 from apps.photographers.themes import THEME_DEFINITIONS, theme_options
 
@@ -18,7 +18,7 @@ from .views import _dashboard_context
 @login_required
 @require_http_methods(["GET", "POST"])
 def workspace_settings(request):
-    access = access_for(request.user, require="settings")
+    access = request_studio_access(request, require="settings")
     request.studio_access = access
     request.studio = access.studio
     profile = access.studio
