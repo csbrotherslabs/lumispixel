@@ -66,7 +66,7 @@ class ProfessionalScheduleTests(TestCase):
 
     def test_owner_implicit_resource_conflicts_with_assigned_work(self):
         self.booking(self.own, "Owner booking")
-        self.assertFalse(self.check(member=self.a_member)["available"])
+        self.assertFalse(self.check(studio=self.a, member=self.a_member)["available"])
         self.booking(self.a, "Assigned booking", self.a_member)
         self.assertFalse(self.check(studio=self.own)["available"])
 
@@ -93,15 +93,29 @@ class ProfessionalScheduleTests(TestCase):
 
     def test_personal_block_privacy_and_nonblocking_editing(self):
         row = self.block(blocking=False, kind=PersonalScheduleBlock.Kind.EDITING)
-        self.assertTrue(self.check(member=self.a_member)["available"])
+        for studio, member in ((self.a, self.a_member), (self.b, self.b_member)):
+            with self.subTest(studio=studio.pk, blocking=False):
+                result = self.check(studio=studio, member=member)
+                self.assertTrue(result["available"])
+                self.assertFalse(result["private_unavailable"])
         row.blocks_booking = True
         row.save(update_fields=["blocks_booking"])
-        result = self.check(member=self.a_member)
+        for studio, member in ((self.a, self.a_member), (self.b, self.b_member)):
+            with self.subTest(studio=studio.pk, blocking=True):
+                result = self.check(studio=studio, member=member)
+                self.assertFalse(result["available"])
+                self.assertTrue(result["private_unavailable"])
+                self.assertEqual(result["constraint_conflicts"], [])
+                self.assertTrue(self.check(studio=studio, member=member, start=self.end)["available"])
+                self.assertTrue(self.check(studio=studio)["available"])  # unrelated owner
+
+    def test_foreign_membership_cannot_be_selected_for_availability(self):
+        result = self.check(studio=self.b, member=self.a_member)
         self.assertFalse(result["available"])
-        self.assertTrue(result["private_unavailable"])
+        self.assertFalse(result["working_hours_ok"])
+        self.assertEqual(result["conflicts"], [])
         self.assertEqual(result["constraint_conflicts"], [])
-        self.assertTrue(self.check(member=self.a_member, start=self.end)["available"])
-        self.assertTrue(self.check(studio=self.a)["available"])  # unrelated owner
+        self.assertEqual(result["error"], "Select active photographers from this workspace.")
 
     def test_global_hours_and_local_hours_both_apply(self):
         from datetime import time
