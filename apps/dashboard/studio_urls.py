@@ -15,10 +15,10 @@ from .access import request_studio_access
 def studio_url(studio, name, *, args=None, kwargs=None):
     """Build an explicit workspace URL from a named legacy workspace route."""
     url = reverse(name, args=args, kwargs=kwargs)
-    prefix = reverse("photographer_workspace:dashboard")
+    prefix = "/photographer/workspace/"
     if not url.startswith(prefix):
         raise ValueError("Not a workspace URL")
-    return f"{prefix}studios/{studio.pk}/{url[len(prefix):]}"
+    return reverse("studio_workspace_entry", kwargs={"studio_id": studio.pk}) + url[len(prefix):]
 
 
 def bind_studio(view):
