@@ -91,7 +91,8 @@ def eligible_bookings(user, photographer):
 
 
 def review_context(request, photographer, draft_preview=False):
-    reviews = BookingReview.objects.filter(booking__photographer=photographer).select_related("booking__customer")
+    from apps.dashboard.tenant_integrity import consistent
+    reviews = BookingReview.objects.filter(booking__in=consistent(PlatformBooking.objects.filter(photographer=photographer))).select_related("booking__customer")
     summary = reviews.aggregate(average=Avg("rating"))
     page = Paginator(reviews, 6).get_page(request.GET.get("reviews_page", 1))
     return {"review_page": page, "review_average": summary["average"],

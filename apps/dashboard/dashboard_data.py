@@ -59,13 +59,13 @@ def build_dashboard(access, *, now=None):
     outstanding = None
     overdue_invoices = 0
     if financial:
-        payments = InvoicePayment.objects.filter(photographer=access.studio, status=InvoicePayment.Status.COMPLETED)
+        payments = InvoicePayment.objects.for_photographer(access.studio).filter( status=InvoicePayment.Status.COMPLETED)
         revenue = payments.filter(paid_at__date__gte=month_start).aggregate(
             value=Coalesce(Sum("amount"), Value(Decimal("0")), output_field=MONEY))["value"]
         previous_revenue = payments.filter(paid_at__date__range=(previous_start, previous_end)).aggregate(
             value=Coalesce(Sum("amount"), Value(Decimal("0")), output_field=MONEY))["value"]
         balance = ExpressionWrapper(F("total") - F("amount_paid"), output_field=MONEY)
-        open_invoices = ClientInvoice.objects.filter(photographer=access.studio).exclude(
+        open_invoices = ClientInvoice.objects.for_photographer(access.studio).exclude(
             status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID, ClientInvoice.Status.DRAFT]).annotate(balance=balance)
         outstanding = open_invoices.aggregate(value=Coalesce(Sum("balance"), Value(Decimal("0")), output_field=MONEY))["value"]
         overdue_invoices = open_invoices.filter(due_date__lt=today, balance__gt=0).count()
@@ -122,8 +122,8 @@ def build_dashboard(access, *, now=None):
                      for item in queue.order_by("updated_at")[:5]]
 
     activity = []
-    client_events = ClientActivity.objects.filter(photographer=access.studio).select_related("client", "lead")
-    gallery_events = GalleryActivity.objects.filter(photographer=access.studio).select_related("gallery")
+    client_events = ClientActivity.objects.for_photographer(access.studio).select_related("client", "lead")
+    gallery_events = GalleryActivity.objects.for_photographer(access.studio).select_related("gallery")
     if not access.allows_view("clients"):
         client_events = client_events.none()
     if not access.allows_view("galleries"):

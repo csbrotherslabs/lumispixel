@@ -769,14 +769,14 @@ def clients_workspace(request):
         client=OuterRef("pk"), starts_at__gte=now,
     ).exclude(status=ClientSession.Status.CANCELLED).order_by("starts_at")
     can_view_financials = request.studio_access.allows_view("financials")
-    invoices = ClientInvoice.objects.filter(
-        photographer=profile, client=OuterRef("pk"),
+    invoices = ClientInvoice.objects.for_photographer(profile).filter(
+        client=OuterRef("pk"),
     ) if can_view_financials else ClientInvoice.objects.none()
     invoices = invoices.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID]).values("client").annotate(
         due=Sum(balance)
     )
-    activity = ClientActivity.objects.filter(
-        photographer=profile, client=OuterRef("pk")
+    activity = ClientActivity.objects.for_photographer(profile).filter(
+        client=OuterRef("pk")
     ).order_by("-occurred_at")
     all_clients = scope_assigned(Client.objects.all(), request.studio_access)
     clients = all_clients.annotate(
@@ -991,7 +991,7 @@ def _accessible_galleries(request):
 
 
 def _accessible_photos(request):
-    return GalleryPhoto.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)).distinct()
+    return GalleryPhoto.objects.for_photographer(request.studio).filter(gallery__in=_accessible_galleries(request)).distinct()
 
 
 def _accessible_albums(request):
@@ -999,7 +999,7 @@ def _accessible_albums(request):
 
 
 def _accessible_gallery_activity(request):
-    return GalleryActivity.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)).distinct()
+    return GalleryActivity.objects.for_photographer(request.studio).filter(gallery__in=_accessible_galleries(request)).distinct()
 
 
 def _unique_gallery_slug(profile, name, exclude_pk=None):
@@ -3346,7 +3346,7 @@ def bookings_dashboard(request):
     today_sessions = list(all_sessions.filter(starts_at__date=today).exclude(status=ClientSession.Status.CANCELLED).order_by("starts_at")[:5])
 
     can_view_financials = request.studio_access.allows_view("financials")
-    finance_records = ClientInvoice.objects.filter(photographer=profile) if can_view_financials else ClientInvoice.objects.none()
+    finance_records = ClientInvoice.objects.for_photographer(profile) if can_view_financials else ClientInvoice.objects.none()
     open_invoices = finance_records.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID])
     overdue_invoices = open_invoices.filter(due_date__lt=today)
     tentative = upcoming.filter(status=ClientSession.Status.TENTATIVE)
@@ -4024,6 +4024,8 @@ def schedule(request):
         starts_at__date__gte=range_start,
         starts_at__date__lt=range_end,
     )
+    if request.studio_access.scope("schedule") != "all":
+        sessions_queryset = sessions_queryset.filter(assigned_members=request.studio_access.membership)
     visible_statuses = [ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED]
     if filter_values["show_completed"]:
         visible_statuses.append(ClientSession.Status.COMPLETED)
@@ -4078,6 +4080,8 @@ def schedule(request):
     elif filter_values["event_type"]:
         sessions_queryset = sessions_queryset.none()
     all_profile_sessions = scope_assigned(ClientSession.objects.all(), request.studio_access)
+    if request.studio_access.scope("schedule") != "all":
+        all_profile_sessions = all_profile_sessions.filter(assigned_members=request.studio_access.membership)
     session_types = list(all_profile_sessions.exclude(session_type="").values_list("session_type", flat=True).distinct().order_by("session_type"))
     locations = list(all_profile_sessions.exclude(location="").values_list("location", flat=True).distinct().order_by("location"))
     sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
@@ -4367,6 +4371,8 @@ def reschedule_session(request, pk):
 
     profile = request.studio
     session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access), pk=pk)
+    if request.studio_access.scope("schedule") != "all" and not session.assigned_members.filter(pk=request.studio_access.membership.pk).exists():
+        raise PermissionDenied
     try:
         payload = json.loads(request.body or "{}")
         starts_at = datetime.fromisoformat(payload["starts_at"].replace("Z", "+00:00"))

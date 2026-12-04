@@ -22,7 +22,8 @@ class GalleryQuerySet(models.QuerySet):
         return self.filter(archived_at__isnull=False, deleted_at__isnull=True)
 
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
 
 class Gallery(models.Model):
@@ -176,7 +177,8 @@ class GalleryArchivePolicy(models.Model):
 
 class GalleryActivityQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
 
 class GalleryActivity(models.Model):
@@ -238,7 +240,8 @@ class GalleryActivity(models.Model):
 
 class GalleryAnalyticsEventQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
     def for_gallery(self, gallery):
         return self.filter(gallery=gallery, photographer=gallery.photographer)
@@ -314,7 +317,8 @@ def gallery_photo_path(instance, filename):
 
 class GalleryPhotoQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
 
 class GalleryPhoto(models.Model):
@@ -454,7 +458,8 @@ class GalleryStorageDeletion(models.Model):
 
 class AlbumQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(gallery__photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(gallery__photographer=photographer))
 
 
 class Album(models.Model):

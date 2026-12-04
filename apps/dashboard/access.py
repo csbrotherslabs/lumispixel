@@ -157,18 +157,9 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
     callers that add select_for_update(): PostgreSQL rejects FOR UPDATE on a
     DISTINCT query even though SQLite accepts it.
     """
-    queryset = queryset.filter(photographer=access.studio)
+    from .tenant_integrity import consistent
+    queryset = consistent(queryset.filter(photographer=access.studio))
     kind = queryset.model._meta.model_name
-    if kind == "clientsession":
-        queryset = queryset.filter(client__photographer_id=F("photographer_id"))
-    elif kind == "gallery":
-        from apps.clients.models import Client, ClientSession
-        matching_clients = Client.objects.filter(pk=OuterRef("client_id"), photographer_id=OuterRef("photographer_id"))
-        matching_bookings = ClientSession.objects.filter(pk=OuterRef("booking_id"), photographer_id=OuterRef("photographer_id"))
-        matching_booking_client = matching_bookings.filter(client_id=OuterRef("client_id"))
-        queryset = queryset.filter(Q(client__isnull=True) | Exists(matching_clients),
-            Q(booking__isnull=True) | Exists(matching_bookings),
-            Q(booking__isnull=True) | Q(client__isnull=True) | Exists(matching_booking_client))
     module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(kind)
     if module and not access.allows_view(module):
         return queryset.none()
@@ -241,13 +232,15 @@ def available_studio_accesses(user):
 
 def scope_leads(queryset, access):
     """Leads have no assignment relation; never grant studio-wide leads to assigned-only staff."""
-    queryset = queryset.filter(photographer=access.studio)
+    from .tenant_integrity import consistent
+    queryset = consistent(queryset.filter(photographer=access.studio))
     return queryset if access.allows_view("clients") and access.scope("clients") == "all" else queryset.none()
 
 
 def scope_client_tasks(queryset, access):
     from apps.clients.models import Client
-    queryset = queryset.filter(photographer=access.studio)
+    from .tenant_integrity import consistent
+    queryset = consistent(queryset.filter(photographer=access.studio))
     if not access.allows_view("clients"):
         return queryset.none()
     if access.scope("clients") != "all":

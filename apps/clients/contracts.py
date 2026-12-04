@@ -167,7 +167,8 @@ def send_contract_for_review(*, contract, actor, build_absolute_uri):
     # a member with permission to edit a booking.
     if actor is None or actor.pk != contract.photographer.user_id:
         raise PermissionDenied("Only the studio owner may execute an agreement.")
-    contract = Contract.objects.select_for_update().select_related(
+    from apps.dashboard.tenant_integrity import consistent
+    contract = consistent(Contract.objects.all()).select_for_update(of=("self",)).select_related(
         "client", "booking", "photographer", "photographer__user"
     ).get(pk=contract.pk, photographer=contract.photographer)
     if not ContractPhotographerSignature.objects.filter(contract=contract).exists():
@@ -245,7 +246,8 @@ def open_contract_review(raw_token):
     """Resolve one unexpired token and record only its first successful view."""
     if not raw_token:
         return None
-    contract = Contract.objects.select_for_update().select_related(
+    from apps.dashboard.tenant_integrity import consistent
+    contract = consistent(Contract.objects.all()).select_for_update(of=("self",)).select_related(
         "client", "booking", "photographer", "photographer__user"
     ).filter(Q(review_token_digest=_token_digest(raw_token)) | Q(previous_review_digest=_token_digest(raw_token)), review_token_revoked_at__isnull=True).first()
     if not _valid_review_token(contract, raw_token):

@@ -30,15 +30,10 @@ def studio_id(obj):
 
 
 def valid_record(obj):
-    if isinstance(obj, ClientSession):
-        return obj.client.photographer_id == obj.photographer_id
-    if isinstance(obj, Gallery):
-        return ((not obj.client_id or obj.client.photographer_id == obj.photographer_id)
-                and (not obj.booking_id or (obj.booking.photographer_id == obj.photographer_id
-                     and (not obj.client_id or obj.booking.client_id == obj.client_id))))
     if isinstance(obj, ScheduleConstraint):
         return obj.kind == ScheduleConstraint.Kind.EDITING
-    return isinstance(obj, MiniSession)
+    from .tenant_integrity import consistent
+    return type(obj) in KINDS and consistent(type(obj).objects.filter(pk=obj.pk)).exists()
 
 
 def member_allowed(member, obj):
