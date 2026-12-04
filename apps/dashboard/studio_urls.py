@@ -34,17 +34,16 @@ def bind_studio(view):
 
 
 
-from django.http import HttpResponse
 from django.views.decorators.http import require_safe
 from django.urls import resolve
-from django.utils.html import format_html
 from django.utils.cache import patch_cache_control
 
 
 # Explicitly opt in only the dashboard and read-only module landing pages.
 # Mutation routes and pages with unaudited external actions remain disabled.
 READ_ONLY_ROUTES = frozenset({
-    "dashboard",
+    "dashboard", "bookings", "galleries", "clients", "schedule",
+    "invoices", "financial_overview", "transactions", "analytics", "leads", "crm",
 })
 
 
