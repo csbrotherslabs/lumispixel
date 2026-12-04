@@ -234,3 +234,55 @@ class TeamInvitationTests(TestCase):
             member.refresh_from_db()
             self.assertEqual(member.role, StudioMembership.Role.PHOTOGRAPHER)
             self.assertIsNone(member.access_role_id)
+
+
+    def test_existing_account_accepts_two_studios_and_suspension_is_local(self):
+        from django.core.exceptions import PermissionDenied
+        from apps.dashboard.access import access_for
+        from apps.accounts.models import ClientProfile
+        from apps.dashboard.team_invitations import issue_token
+
+        individual = User.objects.create_user(email="avery@example.com", password="password123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        ClientProfile.objects.create(user=individual)
+        other_owner = User.objects.create_user(email="second-studio@example.com", password="password123",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER, onboarding_completed=True,
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        other_studio = PhotographerProfile.objects.create(user=other_owner, onboarding_completed=True)
+        memberships = []
+        for owner, studio, role in [(self.owner, self.studio, "photographer"),
+                                    (other_owner, other_studio, "studio_manager")]:
+            self.client.force_login(owner)
+            self.client.post(self.invite_url, self.payload | {"role": role})
+            member = StudioMembership.objects.get(studio=studio, invitation_email=individual.email)
+            token = issue_token(member)
+            self.client.force_login(individual)
+            response = self.client.post(reverse("photographer_workspace:invitation_accept", args=[token]),
+                                        {"decision": "accept"})
+            self.assertContains(response, "Welcome to the studio")
+            member.refresh_from_db()
+            self.assertEqual(member.user_id, individual.pk)
+            self.assertEqual(access_for(individual, studio=studio).role, role)
+            memberships.append(member)
+        self.client.force_login(self.owner)
+        self.client.post(reverse("photographer_workspace:team_member_manage", args=[memberships[0].pk]),
+                         {"action": "suspend", "confirm": "yes"})
+        with self.assertRaises(PermissionDenied):
+            access_for(individual, studio=self.studio)
+        self.assertEqual(access_for(individual, studio=other_studio).role, "studio_manager")
+        self.assertTrue(ClientProfile.objects.filter(user=individual).exists())
+        self.client.post(self.invite_url, self.payload)
+        self.assertEqual(StudioMembership.objects.filter(studio=self.studio).count(), 1)
+        self.client.post(reverse("photographer_workspace:team_member_manage", args=[memberships[0].pk]),
+                         {"action": "reactivate", "confirm": "yes"})
+        self.assertEqual(access_for(individual, studio=self.studio).role, "photographer")
+
+    def test_pending_invitation_cannot_be_activated_by_owner(self):
+        self.client.post(self.invite_url, self.payload)
+        member = StudioMembership.objects.get(studio=self.studio)
+        self.client.post(reverse("photographer_workspace:team_member_manage", args=[member.pk]),
+                         {"action": "activate", "confirm": "yes"})
+        member.refresh_from_db()
+        self.assertEqual(member.status, StudioMembership.Status.INVITED)
+        self.assertIsNone(member.user_id)
+        self.assertTrue(member.invitation_token_digest)
