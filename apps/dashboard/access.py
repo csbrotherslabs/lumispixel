@@ -104,7 +104,7 @@ class StudioAccess:
 
 
 def access_for(user, *, studio=None, require=None):
-    """Resolve active access without accepting a studio identifier from a client."""
+    """Resolve active access for an explicitly authorized studio or legacy default."""
     if not user.is_authenticated or not getattr(user, "can_login", False):
         raise PermissionDenied
     owned = getattr(user, "photographer_profile", None)
