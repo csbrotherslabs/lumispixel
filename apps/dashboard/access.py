@@ -168,6 +168,12 @@ def request_studio_access(request, *, studio_id=None, require=None):
         return existing
     studio = None
     if studio_id is not None:
+        try:
+            studio_id = int(studio_id)
+        except (TypeError, ValueError, OverflowError):
+            raise PermissionDenied from None
+        if not 0 < studio_id <= 9223372036854775807:
+            raise PermissionDenied
         studio = PhotographerProfile.objects.filter(pk=studio_id).first()
         if studio is None:
             raise PermissionDenied
