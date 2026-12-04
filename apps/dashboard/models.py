@@ -13,6 +13,7 @@ class StudioRole(models.Model):
     name = models.CharField(max_length=120)
     protected = models.BooleanField(default=False)
     archived = models.BooleanField(default=False)
+    explicit_authorization = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -30,6 +30,8 @@ def require_route(access, name, method):
     permission = route_permission(name)
     if permission is None or (permission != "workspace" and not access.allows_view(permission)):
         raise PermissionDenied
+    if permission == "financials" and access.scope("financials") != "all":
+        raise PermissionDenied
     if permission == "manage_members":
         if not access.allows_view("team"):
             raise PermissionDenied

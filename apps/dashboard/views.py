@@ -1803,7 +1803,7 @@ def gallery_workspace(request, pk):
     )
     from .assignment_events import member_allowed
     can_assign_gallery = (request.studio_access.membership is None or (
-        request.studio_access.role == StudioMembership.Role.MANAGER
+        request.studio_access.scope("galleries") == "all"
         and request.studio_access.allows("assignments")
         and request.studio_access.allows_view("galleries")
         and request.studio_access.allows_action("galleries.update")))
@@ -3009,7 +3009,7 @@ def bookings_dashboard(request):
                 raise PermissionDenied
             is_edit = request.POST["action"] == "edit_mini"
             mini_queryset = MiniSession.objects.for_photographer(profile)
-            if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+            if request.studio_access.scope("schedule") != "all":
                 mini_queryset = mini_queryset.filter(assigned_members=request.studio_access.membership)
             mini = get_object_or_404(mini_queryset, pk=request.POST.get("mini_id")) if is_edit else None
             errors = {}
@@ -3035,7 +3035,7 @@ def bookings_dashboard(request):
             ).values_list("pk", flat=True))
             if valid_ids != member_ids:
                 errors["team"] = "Select active photographers from this workspace."
-            if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+            if request.studio_access.scope("schedule") != "all":
                 own_id = request.studio_access.membership.pk if request.studio_access.membership else None
                 if member_ids != {own_id}:
                     raise PermissionDenied
@@ -3126,7 +3126,7 @@ def bookings_dashboard(request):
             entire_team = request.POST.get("availability_scope") == "entire_team"
             if valid_ids != member_ids:
                 errors["team"] = "Select active photographers from this workspace."
-            if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+            if request.studio_access.scope("schedule") != "all":
                 own_id = request.studio_access.membership.pk if request.studio_access.membership else None
                 if entire_team or member_ids != {own_id}:
                     raise PermissionDenied
@@ -3134,7 +3134,7 @@ def bookings_dashboard(request):
             if request.POST["action"] == "edit_constraint":
                 constraint = get_object_or_404(ScheduleConstraint, studio=profile,
                                                pk=request.POST.get("constraint_id"))
-                if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER and (constraint.entire_team or not constraint.assigned_members.filter(pk=request.studio_access.membership.pk).exists()):
+                if request.studio_access.scope("schedule") != "all" and (constraint.entire_team or not constraint.assigned_members.filter(pk=request.studio_access.membership.pk).exists()):
                     raise PermissionDenied
             if errors:
                 return JsonResponse({"ok": False, "errors": errors}, status=400)
@@ -3228,7 +3228,7 @@ def bookings_dashboard(request):
             ).values_list("pk", flat=True))
             if valid_member_ids != member_ids:
                 errors["team"] = "Select active photographers from this workspace."
-            if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+            if request.studio_access.scope("bookings") != "all":
                 own_id = request.studio_access.membership.pk if request.studio_access.membership else None
                 # A photographer's assignment is trusted workspace context, not
                 # a value the browser must remember to submit.  The shared form
@@ -3928,7 +3928,7 @@ def _redact_event_financials(event):
     return event
 
 
-def _schedule_booking_events(sessions, owner, *, can_view_financials=True):
+def _schedule_booking_events(sessions, owner, *, can_view_financials=True, can_view_contracts=True):
     events = [{
         "id": session.pk,
         "starts_at": timezone.localtime(session.starts_at),
@@ -3960,7 +3960,12 @@ def _schedule_booking_events(sessions, owner, *, can_view_financials=True):
             + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
         ),
     } for session in sessions]
-    return events if can_view_financials else [_redact_event_contracts(_redact_event_financials(event)) for event in events]
+    for event in events:
+        if not can_view_financials:
+            _redact_event_financials(event)
+        if not can_view_contracts or not can_view_financials:
+            _redact_event_contracts(event)
+    return events
 
 
 @photographer_workspace_required
@@ -4078,13 +4083,13 @@ def schedule(request):
     sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
     owner = profile.user.full_name or "Studio photographer"
 
-    events = _schedule_booking_events(sessions, owner, can_view_financials=request.studio_access.allows_view("financials"))
+    events = _schedule_booking_events(sessions, owner, can_view_financials=request.studio_access.allows_view("financials"), can_view_contracts=request.studio_access.membership is None)
 
     if not filter_values["event_type"] or filter_values["event_type"] == "mini":
         minis = MiniSession.objects.for_photographer(profile).filter(
             starts_at__date__gte=range_start, starts_at__date__lt=range_end,
         )
-        if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+        if request.studio_access.scope("schedule") != "all":
             minis = minis.filter(assigned_members=request.studio_access.membership)
         if not filter_values["show_cancelled"]:
             minis = minis.exclude(status=MiniSession.Status.CANCELLED)
@@ -4097,7 +4102,7 @@ def schedule(request):
             # Explicit status takes precedence over inclusion toggles.
             minis = filter_resources(MiniSession.objects.for_photographer(profile).filter(
                 starts_at__date__gte=range_start, starts_at__date__lt=range_end, status="cancelled"))
-            if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+            if request.studio_access.scope("schedule") != "all":
                 minis = minis.filter(assigned_members=request.studio_access.membership)
         if filter_values["q"]:
             term = filter_values["q"]
@@ -4131,7 +4136,7 @@ def schedule(request):
     constraints_queryset = ScheduleConstraint.objects.filter(
         studio=profile, starts_at__lt=range_ends_at, ends_at__gt=range_starts_at,
     ).prefetch_related("assigned_members__user")
-    if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+    if request.studio_access.scope("schedule") != "all":
         constraints_queryset = constraints_queryset.filter(
             Q(entire_team=True) | Q(assigned_members=request.studio_access.membership)
         ).distinct()
@@ -4383,7 +4388,7 @@ def reschedule_session(request, pk):
     for other in result["conflicts"]:
         conflict_start = timezone.localtime(other.starts_at)
         conflict_time = conflict_start.strftime("%I:%M %p").lstrip("0")
-        if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+        if request.studio_access.scope("bookings") != "all":
             conflicts.append("Unavailable during this time")
         else:
             conflicts.append(f"{other.client} · {conflict_start:%b} {conflict_start.day}, {conflict_time}")
@@ -4481,7 +4486,7 @@ def mini_slot_book(request, pk):
             pk=pk, mini_session__photographer=profile, mini_session__status=MiniSession.Status.ACTIVE,
             cancelled_at__isnull=True,
         )
-        if (request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER and
+        if (request.studio_access.scope("schedule") != "all" and
                 not slot.mini_session.assigned_members.filter(pk=request.studio_access.membership.pk).exists()):
             raise PermissionDenied
         if slot.bookings.filter(cancelled_at__isnull=True).count() >= slot.mini_session.capacity_per_slot:
@@ -4504,7 +4509,7 @@ def mini_session_action(request, pk):
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "schedule", request.POST.get("action"), {"cancel":"update"})
     minis = MiniSession.objects.for_photographer(request.studio)
-    if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+    if request.studio_access.scope("schedule") != "all":
         minis = minis.filter(assigned_members=request.studio_access.membership)
     mini = get_object_or_404(minis, pk=pk)
     action = request.POST.get("action")
@@ -4533,7 +4538,7 @@ def constraint_action(request, pk):
     if not request.studio_access.allows("schedule"):
         raise PermissionDenied
     constraint = get_object_or_404(ScheduleConstraint, pk=pk, studio=request.studio)
-    if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+    if request.studio_access.scope("schedule") != "all":
         membership = request.studio_access.membership
         if constraint.entire_team or not constraint.assigned_members.filter(pk=membership.pk).exists():
             raise PermissionDenied
@@ -5586,7 +5591,7 @@ def team_member_detail(request, pk, manage=False):
             "availability": membership.availability,
         }
         if action in {"activate", "deactivate", "suspend", "reactivate"}:
-            if actor_access.membership is not None and membership.role == StudioMembership.Role.MANAGER:
+            if actor_access.membership is not None and (membership.role == StudioMembership.Role.MANAGER or membership.access_role_id):
                 raise PermissionDenied("Only the studio owner can change manager access.")
             if membership.user_id == request.user.id:
                 errors["access"] = "You cannot change your own access or role."
@@ -5965,7 +5970,7 @@ def team_overview(request):
     ]
     upcoming_assignments = upcoming_assignments[:5]
 
-    preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name, can_view_financials=request.studio_access.allows_view("financials"))
+    preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name, can_view_financials=request.studio_access.allows_view("financials"), can_view_contracts=request.studio_access.membership is None)
     for event in preview_events:
         event["drawer_id"] = f"team-booking-{event['id']}"
         event["duration"] = str(round((event["ends_at"] - event["starts_at"]).total_seconds() / 60)) + " min"

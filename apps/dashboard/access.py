@@ -5,7 +5,7 @@ request and scope every queryset on the server.
 """
 from dataclasses import dataclass
 from functools import cached_property
-from apps.dashboard.permission_catalog import ACTIONS, PERMISSIONS, PROTECTED, SCOPES
+from apps.dashboard.permission_catalog import ACTIONS, PERMISSIONS, PROTECTED, SCOPES, DELEGABLE_SCOPES
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Exists, F, OuterRef, Q, QuerySet
@@ -60,6 +60,18 @@ class StudioAccess:
         legacy = ROLE_PERMISSIONS.get(self.role, ())
         expected = "assigned" if self.role == StudioMembership.Role.PHOTOGRAPHER else "all"
         configured = dict(role.grants.values_list("permission", "scope"))
+        if getattr(role, "explicit_authorization", False):
+            grants = {p: scope for p, scope in configured.items()
+                      if p in DELEGABLE_SCOPES and scope in DELEGABLE_SCOPES[p]}
+            # Operations without audited independent scope still retain the
+            # legacy boundary, and owner-only privileges never delegate.
+            grants.update({p: scope for p, scope in configured.items()
+                if p in legacy and p not in PROTECTED and p not in DELEGABLE_SCOPES and scope == expected})
+            for permission in ACTIONS:
+                module = permission.split(".", 1)[0]
+                if module in grants and configured.get(permission) == grants[module]:
+                    grants[permission] = grants[module]
+            return grants
         grants = {p: scope for p, scope in configured.items()
                   if p in legacy and p not in PROTECTED and scope == expected}
         for permission in ACTIONS:
@@ -83,6 +95,8 @@ class StudioAccess:
         if not self.allows(module):
             return False
         if self.membership is None:
+            return self.allows(permission)
+        if self.membership.access_role_id and getattr(self.membership.access_role, "explicit_authorization", False):
             return self.allows(permission)
         if module not in self.configured_action_modules:
             # Existing module-only roles retain their current behavior.
@@ -158,10 +172,12 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
     module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(kind)
     if module and not access.allows_view(module):
         return queryset.none()
-    if access.role == StudioMembership.Role.PHOTOGRAPHER:
+    if module and access.scope(module) == "assigned":
         if access.membership is None:
             raise PermissionDenied
         queryset = queryset.filter(assigned_members=access.membership)
+    elif module and access.scope(module) != "all":
+        return queryset.none()
     return queryset
 
 

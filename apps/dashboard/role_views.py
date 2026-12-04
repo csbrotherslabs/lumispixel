@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
 from apps.dashboard.access import request_studio_access
 from apps.dashboard.models import StudioRole, StudioRolePermission, StudioRoleEvent, StudioMembership, StudioMembershipEvent
-from apps.dashboard.permission_catalog import ACTIONS, MODULES, PROTECTED, SCOPES
+from apps.dashboard.permission_catalog import ACTIONS, MODULES, PROTECTED, SCOPES, DELEGABLE_SCOPES
 from apps.dashboard.role_services import ensure_default_roles
 
 
@@ -72,11 +72,22 @@ def roles(request):
                 if action != "duplicate" and any(scope == "own" for scope in grants.values()):
                     messages.error(request, "Own-record access is not supported in this release. Choose None, Assigned or All.")
                     return redirect("photographer_workspace:team_roles")
+                # Explicit activation requires an owner save with a complete
+                # action matrix. Existing roles and duplicates never silently expand.
+                explicit = action != "duplicate" and request.POST.get("activate_explicit") == "yes"
+                if explicit:
+                    for permission, scope in grants.items():
+                        module = permission.split(".", 1)[0]
+                        if module in DELEGABLE_SCOPES and scope != "none" and scope not in DELEGABLE_SCOPES[module]:
+                            messages.error(request, "Choose a supported scope for " + module + ".")
+                            return redirect("photographer_workspace:team_roles")
                 if action != "edit":
-                    role = StudioRole.objects.create(studio=studio, code="custom-" + uuid4().hex, name=name)
+                    role = StudioRole.objects.create(studio=studio, code="custom-" + uuid4().hex,
+                        name=name, explicit_authorization=explicit)
                 else:
                     role.name = name
-                    role.save(update_fields=["name"])
+                    role.explicit_authorization = explicit
+                    role.save(update_fields=["name", "explicit_authorization"])
                 # Newly saved custom roles are explicitly action-scoped. Never
                 # interpret an omitted action as a grant. Predefined legacy
                 # templates retain their compatibility behavior until edited.
@@ -86,7 +97,7 @@ def roles(request):
                         grants.setdefault(permission, "none")
                 role.grants.all().delete()
                 StudioRolePermission.objects.bulk_create([StudioRolePermission(role=role, permission=p, scope=s) for p,s in grants.items() if p in (MODULES | ACTIONS) - PROTECTED and s in SCOPES])
-                changes = {"before": before, "after": grants, "name": name}
+                changes = {"before": before, "after": grants, "name": name, "explicit_authorization": explicit}
             else:
                 raise PermissionDenied
             StudioRoleEvent.objects.create(role=role, actor=request.user, action=action, changes=changes)

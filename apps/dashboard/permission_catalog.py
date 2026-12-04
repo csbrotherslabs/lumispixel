@@ -28,3 +28,13 @@ TEMPLATES = {
     "accountant": ("Accountant", {"financials"}, "all"),
     "studio_assistant": ("Studio Assistant", {"clients", "bookings", "schedule"}, "assigned"),
 }
+
+# Independent, tenant-scoped modules audited for owner-approved delegation.
+# Finance is inherently studio-wide; an assigned financial scope is not valid.
+DELEGABLE_SCOPES = {
+    "clients": frozenset({"assigned", "all"}),
+    "galleries": frozenset({"assigned", "all"}),
+    "bookings": frozenset({"assigned", "all"}),
+    "schedule": frozenset({"assigned", "all"}),
+    "financials": frozenset({"all"}),
+}

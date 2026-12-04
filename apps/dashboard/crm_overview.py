@@ -51,7 +51,7 @@ def build_crm_overview(access, *, now=None):
     ).distinct()[:6]
 
     activities = ClientActivity.objects.for_photographer(access.studio)
-    if access.membership is not None and access.role == "photographer":
+    if access.scope("clients") != "all":
         activities = activities.filter(client__in=clients, lead__isnull=True)
     activities = activities.select_related("client", "lead").distinct().order_by("-occurred_at")[:6]
     return {

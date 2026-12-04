@@ -128,10 +128,10 @@ def build_dashboard(access, *, now=None):
         client_events = client_events.none()
     if not access.allows_view("galleries"):
         gallery_events = gallery_events.none()
-    if access.role == "photographer":
+    if access.scope("clients") != "all":
         assigned_client_ids = scope_assigned(Client.objects.all(), access).values("pk")
         client_events = client_events.filter(client_id__in=assigned_client_ids)
-        gallery_events = gallery_events.filter(gallery_id__in=galleries.values("pk"))
+    gallery_events = gallery_events.filter(gallery_id__in=galleries.values("pk"))
     client_events = client_events.order_by("-occurred_at")[:6]
     gallery_events = gallery_events.order_by("-created_at")[:6]
     for event in client_events:
