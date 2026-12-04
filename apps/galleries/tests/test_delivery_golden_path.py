@@ -2,6 +2,7 @@ import io
 import re
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from django.core import mail
 from django.core.files.base import ContentFile
@@ -12,6 +13,8 @@ from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from apps.accounts.models import PhotographerProfile, User
+from apps.notifications.email_delivery import deliver_email
+from apps.notifications.models import EmailDelivery
 from apps.galleries.models import (
     Gallery, GalleryAnalyticsEvent, GalleryInvitation, GalleryPhoto, GalleryPhotoComment,
 )
@@ -19,6 +22,8 @@ from apps.galleries.models import (
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    TRANSACTIONAL_EMAIL_TRANSPORT="smtp",
+    PUBLIC_BASE_URL="https://lumispixel.example",
     GALLERY_STORAGE_BACKEND="local",
     B2_MULTIPART_MIN_PART_BYTES=5 * 1024 * 1024,
     MEDIA_SIGNING_SECRET="p3-e2e-media-signing-secret-not-production",
@@ -218,17 +223,39 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
 
         self.page.locator('#invite-client input[name="client_name"]').fill("Golden Client")
         self.page.locator('#invite-client input[name="email"]').fill("golden-client@example.com")
-        self.page.locator('#invite-client button[type="submit"]').click()
-        self.page.wait_for_load_state("networkidle")
-        self.assertTrue(mail.outbox)
+        # Exercise the browser request and durable outbox, then execute the
+        # real delivery service deterministically without a running Celery broker.
+        with patch("apps.notifications.tasks.deliver_transactional_email.delay") as enqueue:
+            self.page.locator('#invite-client button[type="submit"]').click()
+            self.page.wait_for_load_state("networkidle")
+        self.assertFalse(mail.outbox)
         invitation_id = self._db(
             lambda: GalleryInvitation.objects.values_list("pk", flat=True).get(
                 gallery_id=gallery_id, email="golden-client@example.com"
             )
         )
-        match = re.search(r"https?://[^\s]+/access/[^\s]+/", mail.outbox[-1].body)
+
+        def deliver_invitation():
+            delivery = EmailDelivery.objects.get(
+                lifecycle_kind="gallery.invite",
+                lifecycle_context__invitation_id=invitation_id,
+            )
+            self.assertEqual(delivery.status, EmailDelivery.Status.PENDING)
+            self.assertEqual(delivery.recipients, ["golden-client@example.com"])
+            self.assertTrue(delivery.sensitive)
+            self.assertTrue(delivery.encrypted_payload)
+            enqueue.assert_called_once_with(delivery.pk)
+            self.assertTrue(deliver_email(delivery.pk))
+            delivery.refresh_from_db()
+            self.assertEqual(delivery.status, EmailDelivery.Status.SENT)
+
+        self._db(deliver_invitation)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["golden-client@example.com"])
+        match = re.search(r"https?://[^\s]+/access/[^\s]+/", mail.outbox[0].body)
         self.assertIsNotNone(match)
-        client_url = match.group(0).replace("http://testserver", self.live_server_url).replace("https://testserver", self.live_server_url)
+        self.assertEqual(urlsplit(match.group(0)).netloc, "lumispixel.example")
+        client_url = self.live_server_url + urlsplit(match.group(0)).path
 
         def sign_in_recipient():
             recipient, _ = User.objects.get_or_create(email="golden-client@example.com", defaults={"email_verified": True})
