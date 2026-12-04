@@ -2,6 +2,7 @@
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.urls import reverse
+from apps.dashboard.workspace_links import scope_workspace_url
 
 from apps.accounts.models import User
 from apps.billing.models import Subscription
@@ -102,7 +103,7 @@ def gallery_client_event(sender, instance, created, raw=False, **kwargs):
     emit(recipient=instance.photographer.user, event_key=f"gallery-client:{instance.pk}", title=labels[instance.event_type],
          message=f"New client activity in {instance.gallery.name}.",
          category=Notification.Category.DOWNLOAD if "download" in instance.event_type else Notification.Category.GALLERY,
-         action_url=reverse("photographer_workspace:galleries"))
+         action_url=scope_workspace_url(reverse("photographer_workspace:galleries"), studio_id=instance.photographer_id))
 
 
 @receiver(post_save, sender=GalleryActivity, dispatch_uid="notifications.gallery.upload")
@@ -110,7 +111,7 @@ def gallery_activity(sender, instance, created, raw=False, **kwargs):
     if raw or not created or instance.event_type not in {"photos_uploaded", "ai_completed"} or instance.photographer_id != instance.gallery.photographer_id:
         return
     emit(recipient=instance.photographer.user, event_key=f"gallery-activity:{instance.pk}", title=instance.get_event_type_display(),
-         message=instance.gallery.name, category=Notification.Category.GALLERY, action_url=reverse("photographer_workspace:galleries"))
+         message=instance.gallery.name, category=Notification.Category.GALLERY, action_url=scope_workspace_url(reverse("photographer_workspace:galleries"), studio_id=instance.photographer_id))
 
 
 @receiver(post_save, sender=StudioInvitationEvent, dispatch_uid="notifications.team")
@@ -122,7 +123,7 @@ def team_event(sender, instance, created, raw=False, **kwargs):
         user = member.user or User.objects.filter(email__iexact=member.invitation_email).first()
         emit(recipient=user, event_key=f"team:{instance.pk}", title="Studio team invitation", message="You have been invited to join a photography studio.", action_url=reverse("notifications:index"))
     else:
-        emit(recipient=member.studio.user, event_key=f"team:{instance.pk}", title=f"Team invitation {instance.get_action_display().lower()}", message="A studio invitation has been updated.", action_url=reverse("photographer_workspace:team_members"))
+        emit(recipient=member.studio.user, event_key=f"team:{instance.pk}", title=f"Team invitation {instance.get_action_display().lower()}", message="A studio invitation has been updated.", action_url=scope_workspace_url(reverse("photographer_workspace:team_members"), studio_id=member.studio_id))
 
 
 @receiver(post_save, sender=SupportTicketComment, dispatch_uid="notifications.support.reply")
@@ -150,18 +151,18 @@ def password_changed(sender, instance, created, raw=False, **kwargs):
 @receiver(post_save, sender=Subscription, dispatch_uid="notifications.subscription")
 def subscription_changed(sender, instance, created, raw=False, **kwargs):
     if not raw and not created and changed(instance, "status"):
-        emit(recipient=instance.photographer.user, event_key=transition_key(instance, instance.status), title="Subscription status changed", message=f"Your subscription is {instance.get_status_display().lower()}.", category=Notification.Category.PAYMENT, action_url=reverse("photographer_workspace:billing"))
+        emit(recipient=instance.photographer.user, event_key=transition_key(instance, instance.status), title="Subscription status changed", message=f"Your subscription is {instance.get_status_display().lower()}.", category=Notification.Category.PAYMENT, action_url=scope_workspace_url(reverse("photographer_workspace:billing"), studio_id=instance.photographer_id))
 
 
 @receiver(post_save, sender=GalleryPhoto, dispatch_uid="notifications.photo.failure")
 def photo_failed(sender, instance, created, raw=False, **kwargs):
     if raw or instance.status != "failed" or (not created and not changed(instance, "status")) or instance.photographer_id != instance.gallery.photographer_id:
         return
-    emit(recipient=instance.photographer.user, event_key=f"photo-failed:{instance.pk}", title="Photo processing failed", message=f"A photo in {instance.gallery.name} needs attention.", category=Notification.Category.GALLERY, action_url=reverse("photographer_workspace:galleries"))
+    emit(recipient=instance.photographer.user, event_key=f"photo-failed:{instance.pk}", title="Photo processing failed", message=f"A photo in {instance.gallery.name} needs attention.", category=Notification.Category.GALLERY, action_url=scope_workspace_url(reverse("photographer_workspace:galleries"), studio_id=instance.photographer_id))
 
 
 @receiver(post_save, sender=GalleryMultipartUpload, dispatch_uid="notifications.upload.stopped")
 def upload_stopped(sender, instance, created, raw=False, **kwargs):
     if raw or not instance.aborted_at or (not created and not changed(instance, "aborted_at")) or instance.photographer_id != instance.gallery.photographer_id:
         return
-    emit(recipient=instance.photographer.user, event_key=f"upload-stopped:{instance.pk}", title="Upload stopped", message=f"An upload in {instance.gallery.name} was cancelled or interrupted.", category=Notification.Category.GALLERY, action_url=reverse("photographer_workspace:galleries"))
+    emit(recipient=instance.photographer.user, event_key=f"upload-stopped:{instance.pk}", title="Upload stopped", message=f"An upload in {instance.gallery.name} was cancelled or interrupted.", category=Notification.Category.GALLERY, action_url=scope_workspace_url(reverse("photographer_workspace:galleries"), studio_id=instance.photographer_id))
