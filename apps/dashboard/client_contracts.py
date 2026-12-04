@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404, render
 from apps.dashboard.workspace_links import reverse
 from django.views.decorators.http import require_GET
 
-from apps.clients.models import Client, Contract
+from apps.clients.models import Client, ClientSession, Contract
 from apps.dashboard.access import scope_assigned
 from apps.dashboard.views import _dashboard_context, photographer_workspace_required
 
@@ -21,7 +21,7 @@ def client_contracts(request, pk):
     )
     contracts = (
         Contract.objects.for_photographer(request.studio)
-        .filter(client=client)
+        .filter(client=client, booking__in=scope_assigned(ClientSession.objects.all(), request.studio_access))
         .select_related("booking", "template")
         .order_by("-created_at", "-pk")
     )
@@ -31,7 +31,7 @@ def client_contracts(request, pk):
         {
             "client_record": client,
             "contracts": contracts,
-            "can_view_financials": request.studio_access.allows("financials"),
+            "can_view_financials": request.studio_access.allows_view("financials"),
             "client_status_variant": {
                 Client.Status.ACTIVE: "success",
                 Client.Status.INACTIVE: "warning",
