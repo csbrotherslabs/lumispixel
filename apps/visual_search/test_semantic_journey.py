@@ -61,6 +61,7 @@ class SemanticJourneyTests(TestCase):
     def test_other_owner_and_facial_mutation_rejected(self):
         self.assertEqual(self.client.post(self.url, json.dumps({"semantic_enabled": True, "facial_enabled": True}), content_type="application/json").status_code, 400)
         other = get_user_model().objects.create_user(email="other-semantic@example.test", password="test")
+        other.mark_email_verified()
         self.client.force_login(other)
         self.assertEqual(self.client.get(self.url).status_code, 404)
         self.assertEqual(self.client.get(reverse("visual_search:semantic-search", args=[self.gallery.pk]), {"q": "cake"}).status_code, 404)

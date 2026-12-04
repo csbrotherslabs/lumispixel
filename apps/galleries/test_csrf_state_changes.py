@@ -16,6 +16,7 @@ class CsrfStateChangingEndpointTests(TestCase):
             email="csrf-owner@example.com", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.user.mark_email_verified()
         self.studio = PhotographerProfile.objects.create(
             user=self.user, slug="csrf-owner", onboarding_completed=True,
         )
