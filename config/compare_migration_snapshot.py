@@ -24,9 +24,9 @@ def run():
         with connection.cursor() as cursor:
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         count = MigrationRecorder(connection).migration_qs.count()
-        if count not in (122,138):
+        if count not in (123,139):
             raise RuntimeError(f"Unexpected migration count: {count}")
-        upgraded = count == 138
+        upgraded = count == 139
         for label, rows in baseline["rows"].items():
             model = apps.get_model(label)
             actual = {str(r["id"]):r for r in normalize(list(model._base_manager.values()))}

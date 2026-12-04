@@ -33,7 +33,7 @@ jobs:
           docker exec lp-upgrade pg_isready -h 127.0.0.1 -p 5433 -U postgres
           docker exec lp-upgrade psql -U postgres -p 5433 -v ON_ERROR_STOP=1 -c "CREATE ROLE lumispixel_migration_user LOGIN PASSWORD 'ci-only-rehearsal-password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;"
           docker exec lp-upgrade createdb -U postgres -p 5433 -O lumispixel_migration_user lumispixel_migration_validation
-      - name: Build and capture synthetic 122-migration baseline
+      - name: Build and capture synthetic 123-migration baseline
         run: |
           set -euo pipefail
           git worktree add --detach "$RUNNER_TEMP/legacy-baseline" 5e342dc21fd17eb51504d7e419c1fb7f700b7dab

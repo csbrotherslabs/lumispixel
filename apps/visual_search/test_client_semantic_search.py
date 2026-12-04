@@ -53,7 +53,7 @@ class ClientSemanticSearchTests(TestCase):
 
     def test_ranked_results_exclude_hidden_incomplete_and_other_gallery(self):
         def photo(gallery, **kwargs):
-            return GalleryPhoto.objects.create(gallery=gallery, photographer=self.profile, file="test.jpg", status=kwargs.pop("status", GalleryPhoto.Status.COMPLETED), **kwargs)
+            return GalleryPhoto.objects.create(gallery=gallery, photographer=self.profile, file=f"galleries/{self.profile.pk}/{gallery.pk}/originals/{uuid4()}.jpg", status=kwargs.pop("status", GalleryPhoto.Status.COMPLETED), **kwargs)
         first, second = photo(self.gallery), photo(self.gallery)
         hidden = photo(self.gallery, is_visible=False)
         incomplete = photo(self.gallery, status=GalleryPhoto.Status.QUEUED)
@@ -95,7 +95,7 @@ class ClientSemanticSearchTests(TestCase):
         self.permission.download_originals = True
         self.permission.save()
         photos = GalleryPhoto.objects.bulk_create([GalleryPhoto(
-            gallery=self.gallery, photographer=self.profile, file="test.jpg",
+            gallery=self.gallery, photographer=self.profile, file=f"galleries/{self.profile.pk}/{self.gallery.pk}/originals/{uuid4()}.jpg",
             status=GalleryPhoto.Status.COMPLETED, is_visible=True,
         ) for _ in range(100)])
         ranked = [photo.pk for photo in reversed(photos)]
@@ -112,13 +112,14 @@ class ClientSemanticSearchTests(TestCase):
                 self.assertIn('no-store', response.headers['Cache-Control'])
 
     def test_results_page_preserves_visibility_and_public_read_only_access(self):
-        visible = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file='test.jpg', status=GalleryPhoto.Status.COMPLETED)
-        hidden = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file='hidden.jpg', status=GalleryPhoto.Status.COMPLETED, is_visible=False)
+        visible = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file=f'galleries/{self.profile.pk}/{self.gallery.pk}/originals/test.jpg', status=GalleryPhoto.Status.COMPLETED)
+        hidden = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file=f'galleries/{self.profile.pk}/{self.gallery.pk}/originals/hidden.jpg', status=GalleryPhoto.Status.COMPLETED, is_visible=False)
         other = Gallery.objects.create(photographer=self.profile, name='Other result', slug='other-result')
-        foreign = GalleryPhoto.objects.create(gallery=other, photographer=self.profile, file='foreign.jpg', status=GalleryPhoto.Status.COMPLETED)
+        foreign = GalleryPhoto.objects.create(gallery=other, photographer=self.profile, file=f'galleries/{self.profile.pk}/{other.pk}/originals/foreign.jpg', status=GalleryPhoto.Status.COMPLETED)
         url = reverse('galleries:public_semantic_results', args=[self.gallery.public_id])
         with patch('apps.visual_search.semantic_api._semantic_results', return_value=[foreign.pk, hidden.pk, visible.pk]):
             response = self.client.get(url, {'q': 'celebration'})
+        self.assertEqual(response.status_code, 200)
         self.assertEqual([photo.pk for photo in response.context['photos']], [visible.pk])
         self.assertNotContains(response, 'data-favorite-form')
         self.assertNotContains(response, 'data-photo-download')
