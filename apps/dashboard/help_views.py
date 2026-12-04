@@ -1,4 +1,4 @@
-from django.shortcuts import redirect
+
 
 from .views import photographer_workspace_required
 
