@@ -1,7 +1,7 @@
 """Legacy workspace URLs cannot select a tenant for a multi-studio account."""
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, HttpResponseRedirect
-from django.utils.cache import patch_cache_control
+from django.utils.cache import patch_cache_control, patch_vary_headers
 
 from .access import access_for
 from .models import StudioMembership
@@ -14,7 +14,12 @@ class StudioLegacyMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        return self.get_response(request)
+        response = self.get_response(request)
+        match = getattr(request, "resolver_match", None)
+        if request.path_info.startswith("/photographer/workspace/") or (match and is_scoped_external_match(match)):
+            patch_cache_control(response, private=True, no_store=True)
+            patch_vary_headers(response, ("Cookie",))
+        return response
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         if not request.user.is_authenticated:
@@ -30,6 +35,8 @@ class StudioLegacyMiddleware:
         is_external = is_scoped_external_match(match)
         if not (is_workspace or is_external):
             return None
+        if is_external and not request.user.can_login:
+            raise PermissionDenied
 
         # Include former linked memberships: an old tab must not fall back
         # to a different studio after one of its memberships is suspended.
@@ -43,10 +50,7 @@ class StudioLegacyMiddleware:
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             response = HttpResponse("Open the intended studio workspace before submitting this request.", status=409)
         else:
-            try:
-                access = access_for(request.user, studio=owned) if is_external and owned else access_for(request.user)
-            except PermissionDenied:
-                raise
+            access = access_for(request.user, studio=owned) if is_external and owned else access_for(request.user)
             if is_external and access.membership is not None:
                 raise PermissionDenied
             response = HttpResponseRedirect(scope_workspace_url(request.get_full_path(), studio_id=access.studio.pk))
