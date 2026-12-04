@@ -995,7 +995,7 @@ def _accessible_photos(request):
 
 
 def _accessible_albums(request):
-    return Album.objects.filter(gallery__in=_accessible_galleries(request)).distinct()
+    return Album.objects.for_photographer(request.studio).filter(gallery__in=_accessible_galleries(request)).distinct()
 
 
 def _accessible_gallery_activity(request):
@@ -1807,6 +1807,13 @@ def gallery_workspace(request, pk):
         and request.studio_access.allows("assignments")
         and request.studio_access.allows_view("galleries")
         and request.studio_access.allows_action("galleries.update")))
+    if request.method == "POST" and request.studio_access.membership is not None:
+        from .route_permissions import require_dispatch_action
+        require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {
+            "save_team_assignments": "update", "publish_gallery": "update", "save_store": "update",
+            "add_discount": "create", "toggle_store": "update", "save_settings": "update",
+            "archive_gallery": "update", "duplicate_gallery": "create", "delete_gallery": "delete",
+            "save_access": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
     if request.method == "POST" and request.POST.get("action") == "save_team_assignments":
         if not can_assign_gallery:
             raise PermissionDenied
@@ -1975,7 +1982,8 @@ def gallery_workspace(request, pk):
                 return resend_client_gallery_invitation(request, gallery.pk, invitation.pk)
         if action not in {"save_settings", "save_store", "add_discount"}:
             return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=client-access")
-    photos = gallery.photos.annotate(
+    from .tenant_integrity import consistent
+    photos = consistent(gallery.photos.all()).annotate(
         client_favorite_count=Count(
             "analytics_events",
             filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.FAVORITE),
@@ -1992,12 +2000,14 @@ def gallery_workspace(request, pk):
     if query:
         photos = photos.filter(original_name__icontains=query)
     photos = photos.order_by("original_name" if request.GET.get("sort") == "name" else "-created_at")
-    albums = gallery.albums.annotate(photo_count=Count("photos"))
+    albums = consistent(gallery.albums.all()).annotate(photo_count=Count("photos"))
     invitations = gallery.invitations.all()
-    paid_orders = store.orders.filter(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
+    safe_orders = consistent(store.orders.all()).filter(gallery=gallery, photographer=request.studio)
+    safe_products = consistent(store.products.all()).filter(gallery=gallery, photographer=request.studio)
+    paid_orders = safe_orders.filter(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
     revenue = paid_orders.aggregate(value=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField(max_digits=10, decimal_places=2)))["value"]
-    orders_page = Paginator(store.orders.prefetch_related("items"), 10).get_page(request.GET.get("orders_page"))
-    products_page = Paginator(store.products.prefetch_related("variants"), 8).get_page(request.GET.get("products_page"))
+    orders_page = Paginator(safe_orders.prefetch_related("items"), 10).get_page(request.GET.get("orders_page"))
+    products_page = Paginator(safe_products.prefetch_related("variants"), 8).get_page(request.GET.get("products_page"))
     all_activity = _accessible_gallery_activity(request).filter(gallery=gallery)
     activity = all_activity.select_related("actor")
     activity_query, activity_type = request.GET.get("activity_q", "").strip(), request.GET.get("activity_type", "")
@@ -2026,7 +2036,7 @@ def gallery_workspace(request, pk):
     stable_gallery_url = request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id]))
     context.update({"gallery": gallery, "active_tab": tab, "photos": photos, "albums": albums, "stable_gallery_url": stable_gallery_url,
                     "store": store, "store_form": store_form, "discount_form": discount_form, "products": products_page, "orders": orders_page,
-                    "discounts": gallery.discount_codes.all(), "store_summary": {"revenue": revenue, "orders": store.orders.count(), "average": revenue / paid_orders.count() if paid_orders.count() else Decimal("0.00"), "products": store.products.filter(active=True).count()},
+                    "discounts": gallery.discount_codes.all(), "store_summary": {"revenue": revenue, "orders": safe_orders.count(), "average": revenue / paid_orders.count() if paid_orders.count() else Decimal("0.00"), "products": safe_products.filter(active=True).count()},
                     "general_form": general_form, "settings_form": settings_form,
                     "gallery_permissions": permissions, "invitations": invitations,
                     "unsent_invitation_count": invitations.filter(status=GalleryInvitation.Status.NOT_SENT).count(),
@@ -2208,7 +2218,8 @@ def store_product_action(request, pk):
 
 @photographer_workspace_required
 def gallery_order_detail(request, pk):
-    order = get_object_or_404(GalleryOrder.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)).select_related("gallery").prefetch_related("items__selected_photos"), pk=pk)
+    from .tenant_integrity import consistent
+    order = get_object_or_404(consistent(GalleryOrder.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request))).select_related("gallery").prefetch_related("items__selected_photos"), pk=pk)
     context=_dashboard_context(request,"all_galleries",order.order_number); context["order"]=order
     return render(request,"photographer_workspace/galleries/order_detail.html",context)
 
@@ -3170,12 +3181,14 @@ def bookings_dashboard(request):
             session = None
             if is_edit:
                 editable_sessions = scope_assigned(ClientSession.objects.all(), request.studio_access)
+                if request.studio_access.scope("schedule") != "all":
+                    editable_sessions = editable_sessions.filter(assigned_members=request.studio_access.membership)
                 session = get_object_or_404(editable_sessions, pk=request.POST.get("booking_id"))
             terms = {}
             financial_fields = {"price", "payment_currency", "complimentary", "deposit_required",
                                 "deposit_input", "deposit_type", "deposit_due_date", "balance_due_date"}
             if not is_consultation and financial_fields.intersection(request.POST):
-                if not request.studio_access.allows_view("financials"):
+                if not request.studio_access.allows_view("financials") or not request.studio_access.allows_action("financials.update"):
                     raise PermissionDenied
                 try:
                     terms = parse_payment_terms(request.POST, profile.default_currency)
@@ -3228,7 +3241,7 @@ def bookings_dashboard(request):
             ).values_list("pk", flat=True))
             if valid_member_ids != member_ids:
                 errors["team"] = "Select active photographers from this workspace."
-            if request.studio_access.scope("bookings") != "all":
+            if request.studio_access.scope("bookings") != "all" or request.studio_access.scope("schedule") != "all":
                 own_id = request.studio_access.membership.pk if request.studio_access.membership else None
                 # A photographer's assignment is trusted workspace context, not
                 # a value the browser must remember to submit.  The shared form
@@ -3646,7 +3659,7 @@ def contract_detail(request, pk):
     """Display a contract only when its booking is accessible in this studio."""
     accessible_bookings = scope_assigned(ClientSession.objects.all(), request.studio_access)
     contract = get_object_or_404(
-        Contract.objects.filter(photographer=request.studio, booking__in=accessible_bookings, client_id=F("booking__client_id"))
+        Contract.objects.for_photographer(request.studio).filter(booking__in=accessible_bookings, client_id=F("booking__client_id"))
         .select_related("booking", "client", "template", "created_by"),
         pk=pk,
     )
@@ -3680,7 +3693,7 @@ def contract_detail(request, pk):
 def _accessible_contract(request, pk):
     accessible_bookings = scope_assigned(ClientSession.objects.all(), request.studio_access)
     return get_object_or_404(
-        Contract.objects.filter(photographer=request.studio, booking__in=accessible_bookings, client_id=F("booking__client_id"))
+        Contract.objects.for_photographer(request.studio).filter(booking__in=accessible_bookings, client_id=F("booking__client_id"))
         .select_related("booking", "client", "photographer", "photographer__user",
                         "photographer_signature"), pk=pk,
     )
@@ -3766,7 +3779,7 @@ def contract_preview(request, pk):
 def contract_discard(request, pk):
     accessible = scope_assigned(ClientSession.objects.all(), request.studio_access)
     with transaction.atomic():
-        contract = get_object_or_404(Contract.objects.select_for_update().filter(photographer=request.studio, booking__in=accessible, client_id=F("booking__client_id")), pk=pk)
+        contract = get_object_or_404(Contract.objects.for_photographer(request.studio).select_for_update(of=("self",)).filter(booking__in=accessible, client_id=F("booking__client_id")), pk=pk)
         booking_id = contract.booking_id
         if contract.status not in (Contract.Status.DRAFT, Contract.Status.READY) or contract.send_count or contract.sent_at or contract.last_sent_at or contract.viewed_at or contract.signed_at:
             messages.error(request, "Only unsent agreements can be discarded.")
@@ -5184,7 +5197,7 @@ def invoice_action(request, pk, action):
     profile = request.studio
     with transaction.atomic():
         type(profile).objects.select_for_update().get(pk=profile.pk)
-        invoice = get_object_or_404(ClientInvoice.objects.select_for_update().filter(photographer=profile), pk=pk)
+        invoice = get_object_or_404(ClientInvoice.objects.for_photographer(profile).select_for_update(of=("self",)), pk=pk)
         if action == "duplicate":
             source = ClientInvoice.objects.prefetch_related("line_items", "payment_schedule").get(pk=invoice.pk)
             duplicate = ClientInvoice.objects.create(photographer=profile, client=source.client, booking=source.booking,
@@ -5594,6 +5607,8 @@ def team_member_detail(request, pk, manage=False):
         from .schedule_mutations import lock_studio
         lock_studio(profile)
         membership = get_object_or_404(StudioMembership.objects.select_for_update(of=("self",)), pk=pk, studio=profile)
+        if actor_access.membership is not None and membership.access_role_id and membership.access_role.explicit_authorization:
+            raise PermissionDenied("Only the studio owner may manage an explicitly delegated role.")
     if request.method == "POST" and not manage:
         return HttpResponse(status=405)
     if request.method == "POST":
@@ -5613,7 +5628,7 @@ def team_member_detail(request, pk, manage=False):
             "availability": membership.availability,
         }
         if action in {"activate", "deactivate", "suspend", "reactivate"}:
-            if actor_access.membership is not None and (membership.role == StudioMembership.Role.MANAGER or membership.access_role_id):
+            if actor_access.membership is not None and (membership.role == StudioMembership.Role.MANAGER or (membership.access_role_id and membership.access_role.explicit_authorization)):
                 raise PermissionDenied("Only the studio owner can change manager access.")
             if membership.user_id == request.user.id:
                 errors["access"] = "You cannot change your own access or role."

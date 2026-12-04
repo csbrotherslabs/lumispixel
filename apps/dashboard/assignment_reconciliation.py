@@ -77,6 +77,7 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
     cursors = cursors or {}
     next_cursors = {}
     result = {"state_changes": 0, "in_app": 0, "email": 0, "scanned": 0}
+    visited = set()
     for kind, (model, _) in MODELS.items():
         owner_field = "studio_id" if model is ScheduleConstraint else "photographer_id"
         rows = model.objects.filter(pk__gt=int(cursors.get(kind, 0)), updated_at__gte=since)
@@ -87,6 +88,7 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
         ids = list(rows.order_by("pk").values_list("pk", flat=True)[:limit])
         next_cursors[kind] = ids[-1] if len(ids) == limit else 0
         for pk in ids:
+            visited.add((kind, pk))
             with transaction.atomic():
                 result["state_changes"] += _reconcile_record(model, pk, since=since, studio_id=studio_id, apply=apply)
             result["scanned"] += 1
@@ -104,8 +106,10 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
                 "recipient", "membership__user", "membership__studio").first()
             if event is None or event.record_kind not in MODELS:
                 continue
-            result["state_changes"] += _reconcile_record(MODELS[event.record_kind][0], event.record_id,
-                since=since, studio_id=event.membership.studio_id, apply=apply)
+            if (event.record_kind, event.record_id) not in visited:
+                visited.add((event.record_kind, event.record_id))
+                result["state_changes"] += _reconcile_record(MODELS[event.record_kind][0], event.record_id,
+                    since=since, studio_id=event.membership.studio_id, apply=apply)
             if apply:
                 # Re-evaluate eligibility against any recovered transition.
                 recovered = dispatch_event(event)

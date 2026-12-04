@@ -197,7 +197,7 @@ def _client_thumbnail_refresh(request, gallery):
             raise ValueError
     except (ValueError, TypeError):
         return JsonResponse({"error": "Invalid photo IDs."}, status=400)
-    photos = GalleryPhoto.objects.filter(
+    photos = GalleryPhoto.objects.for_photographer(gallery.photographer).filter(
         gallery=gallery, pk__in=ids, is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
@@ -209,7 +209,8 @@ def _client_thumbnail_refresh(request, gallery):
 
 
 def stable_gallery_access(request, public_id, search_results=False):
-    gallery = get_object_or_404(Gallery.objects.select_related("photographer"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
+    from apps.dashboard.tenant_integrity import consistent
+    gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
     now = timezone.now()
     permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
     if gallery.expires_at and gallery.expires_at <= now:

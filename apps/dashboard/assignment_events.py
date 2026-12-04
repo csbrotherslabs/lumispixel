@@ -104,9 +104,11 @@ def publish_assignment(obj, member, change):
     return event
 
 
+@transaction.atomic
 def dispatch_event(event):
     """Create missing channel obligations, preserving original preference/recipient evidence."""
     from apps.notifications.models import EmailDelivery, EmailIntent, NotificationEventReceipt
+    event = ProfessionalAssignmentEvent.objects.select_for_update(of=("self",)).select_related("recipient", "membership__user", "membership__studio").filter(pk=event.pk).first()
     if not event_eligible(event):
         return {"in_app": 0, "email": 0}
     key = f"professional.assignment:{event.pk}"

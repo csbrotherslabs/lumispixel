@@ -37,11 +37,8 @@ def assignment_rows(user, accesses, selected, kind):
                     kind="Booking", status=ClientSession.Status(item["status"]).label,
                     date=item["starts_at"], url=studio_url(studio, "photographer_workspace:booking_detail", kwargs={"pk": item["pk"]})))
         if kind in ("all", "galleries") and access.allows_view("galleries"):
-            qs = Gallery.objects.filter(photographer=studio, deleted_at__isnull=True,
-                assigned_members__user=user, assigned_members__studio=studio, assigned_members__status="active").filter(
-                    Q(client__isnull=True) | Q(client__photographer=studio)).filter(
-                    Q(booking__isnull=True) | Q(booking__photographer=studio)).filter(
-                    Q(booking__isnull=True) | Q(client__isnull=True) | Q(booking__client_id=F("client_id"))
+            qs = Gallery.objects.for_photographer(studio).filter(deleted_at__isnull=True,
+                assigned_members__user=user, assigned_members__studio=studio, assigned_members__status="active"
                 ).distinct().order_by("-updated_at", "-pk")
             for item in qs.values("pk", "name", "status", "updated_at")[:100]:
                 rows.append(dict(title=item["name"], studio=name, kind="Gallery",

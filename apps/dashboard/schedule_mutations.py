@@ -34,6 +34,8 @@ def confirm_reserved_session(session):
     """Recheck a tentative reservation before turning it into confirmed work."""
     from apps.clients.models import ClientSession
     from django.utils import timezone
+    lock_studio(session.photographer)
+    session = lock_record(session)
     if session.status != ClientSession.Status.TENTATIVE:
         raise ValidationError("This reservation is no longer tentative.")
     require_available(session.photographer, session.starts_at, session.duration_minutes,

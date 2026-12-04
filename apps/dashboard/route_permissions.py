@@ -49,7 +49,7 @@ def route_permission(name):
 
 # Mixed-action handlers are deliberately conservative until their individual
 # dispatch branches have been audited. Never infer a grant from POST alone.
-CREATE_ROUTES = frozenset("create_gallery create_album add_lead add_client create_task add_client_note add_client_task create_lead_follow_up add_lead_note gallery_photo_comment_create gallery_multipart_initiate store_product_add contract_create invoice_create".split())
+CREATE_ROUTES = frozenset("create_gallery create_album add_lead add_client create_task add_client_note add_client_task create_lead_follow_up add_lead_note gallery_photo_comment_create gallery_multipart_initiate store_product_add contract_create invoice_create mini_slot_book".split())
 DELETE_ROUTES = frozenset("contract_discard archive_lead".split())
 UPDATE_ROUTES = frozenset("edit_client edit_lead edit_gallery edit_album store_product_edit reschedule_session complete_task update_lead_status mark_lead_booked mark_lead_lost contract_send signed_contract_pdf_retry invoice_edit gallery_multipart_resume gallery_multipart_sign_part gallery_multipart_complete gallery_multipart_abort gallery_thumbnail_refresh ai_job_action".split())
 READ_POST_ROUTES = frozenset("gallery_photo_bulk_download".split())
@@ -78,7 +78,7 @@ def route_actions(name, method):
 DISPATCH_ROUTES = frozenset({"gallery_actions", "gallery_photo_action",
     "gallery_photo_bulk_action", "album_action", "album_photo_action", "booking_action",
     "invoice_action", "financial_action", "gallery_archive_actions", "store_product_action",
-    "gallery_photo_comment_action", "mini_session_action", "constraint_action", "financial_transaction_bulk", "bookings"})
+    "gallery_photo_comment_action", "mini_session_action", "constraint_action", "financial_transaction_bulk", "bookings", "gallery_workspace"})
 
 def require_dispatch_action(access, module, action, mapping):
     from django.core.exceptions import PermissionDenied

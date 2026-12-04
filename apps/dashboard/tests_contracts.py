@@ -225,12 +225,13 @@ class ContractWorkflowTests(TestCase):
             404,
         )
 
-    def test_manager_and_assigned_photographer_can_access_but_unassigned_cannot(self):
+    def test_nonowners_cannot_access_confidential_contracts(self):
         manager = User.objects.create_user(email="manager-contract@example.com", password="pass12345")
         photographer = User.objects.create_user(email="assigned-contract@example.com", password="pass12345")
         unassigned = User.objects.create_user(email="unassigned-contract@example.com", password="pass12345")
         for user in (manager, photographer, unassigned):
             user.account_status = User.AccountStatus.ACTIVE
+            user.email_verified = True
             user.save()
         StudioMembership.objects.create(
             studio=self.studio, user=manager, role=StudioMembership.Role.MANAGER,
@@ -246,11 +247,9 @@ class ContractWorkflowTests(TestCase):
         )
         self.booking.assigned_members.add(assigned_membership)
         url = reverse("photographer_workspace:contract_create", args=[self.booking.pk])
-        for user in (manager, photographer):
+        for user in (manager, photographer, unassigned):
             self.client.force_login(user)
-            self.assertEqual(self.client.get(url).status_code, 200)
-        self.client.force_login(unassigned)
-        self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_anonymous_user_is_redirected_to_login(self):
         url = reverse("photographer_workspace:contract_create", args=[self.booking.pk])

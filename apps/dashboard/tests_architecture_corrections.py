@@ -87,3 +87,84 @@ class ArchitectureCorrectionTests(TestCase):
         self.assertEqual(blocks, [(start+timedelta(hours=2), start+timedelta(hours=3))])
         self.assertTrue(external_busy({self.person.pk}, start+timedelta(hours=2), start+timedelta(hours=3), studio_id=self.studio.pk))
         self.assertFalse(external_busy({self.person.pk}, start+timedelta(hours=3), start+timedelta(hours=4), studio_id=self.studio.pk))
+
+    def test_explicit_financial_role_is_opt_in_and_owner_privileges_stay_denied(self):
+        from .models import StudioRole, StudioRolePermission
+        from .route_permissions import require_route
+        role = StudioRole.objects.create(studio=self.studio, name="Accountant", code="custom-accountant")
+        for permission in ("financials", "financials.view", "assign_owner", "ownership_transfer"):
+            StudioRolePermission.objects.create(role=role, permission=permission, scope="all")
+        self.member.access_role = role
+        self.member.save(update_fields=["access_role"])
+        self.assertFalse(access_for(self.person, studio=self.studio).allows_view("financials"))
+        role.explicit_authorization = True
+        role.save(update_fields=["explicit_authorization"])
+        access = access_for(self.person, studio=self.studio)
+        self.assertTrue(access.allows_view("financials"))
+        self.assertFalse(access.allows_action("financials.update"))
+        self.assertFalse(access.allows("assign_owner"))
+        self.assertFalse(access.allows("ownership_transfer"))
+        require_route(access, "invoice_view", "GET")
+        for name, method in (("invoice_edit", "POST"), ("contract_preview", "GET"), ("team_roles", "POST")):
+            with self.assertRaises(PermissionDenied):
+                require_route(access, name, method)
+
+    def test_explicit_role_uses_module_scope_instead_of_legacy_role(self):
+        from .models import StudioRole, StudioRolePermission
+        unassigned = ClientSession.objects.create(photographer=self.studio, client=self.client_record,
+            session_type="Other booking", starts_at=timezone.now()+timedelta(days=5))
+        role = StudioRole.objects.create(studio=self.studio, code="custom-operations", name="Operations", explicit_authorization=True)
+        for permission, scope in (("bookings", "all"), ("bookings.view", "all"), ("galleries", "assigned"), ("galleries.view", "assigned")):
+            StudioRolePermission.objects.create(role=role, permission=permission, scope=scope)
+        self.member.access_role = role
+        self.member.save(update_fields=["access_role"])
+        access = access_for(self.person, studio=self.studio)
+        self.assertTrue(scope_assigned(ClientSession.objects.all(), access).filter(pk=unassigned.pk).exists())
+        gallery = Gallery.objects.create(photographer=self.studio, name="Unassigned gallery", slug="unassigned-gallery")
+        self.assertFalse(scope_assigned(Gallery.objects.all(), access).filter(pk=gallery.pk).exists())
+        gallery.assigned_members.add(self.member)
+        self.assertTrue(scope_assigned(Gallery.objects.all(), access).filter(pk=gallery.pk).exists())
+
+    def test_relational_integrity_filters_corrupt_invoices_and_reports_ids(self):
+        from apps.clients.models import ClientInvoice
+        from .tenant_integrity import audit_integrity
+        foreign_client = Client.objects.create(photographer=self.other, first_name="Foreign")
+        invalid = ClientInvoice.objects.create(photographer=self.studio, client=foreign_client, total=20)
+        valid = ClientInvoice.objects.create(photographer=self.studio, client=self.client_record, booking=self.booking, total=30)
+        self.assertEqual(list(ClientInvoice.objects.for_photographer(self.studio).values_list("pk", flat=True)), [valid.pk])
+        findings = {row["model"]: row for row in audit_integrity()}
+        self.assertIn(invalid.pk, findings["clients.clientinvoice"]["sample_ids"])
+
+    def test_booking_confirmation_rechecks_current_availability(self):
+        from django.core.exceptions import ValidationError
+        from django.db import transaction
+        from .schedule_mutations import confirm_reserved_session
+        PersonalScheduleBlock.objects.create(user=self.person, kind="blocked", title="Private",
+            starts_at=self.booking.starts_at, ends_at=self.booking.starts_at+timedelta(hours=3))
+        with self.assertRaises(ValidationError), transaction.atomic():
+            confirm_reserved_session(self.booking)
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, ClientSession.Status.TENTATIVE)
+        PersonalScheduleBlock.objects.filter(user=self.person).delete()
+        with transaction.atomic():
+            confirm_reserved_session(self.booking)
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, ClientSession.Status.CONFIRMED)
+
+    def test_public_request_respects_existing_owner_reservation(self):
+        from unittest.mock import patch
+        from .scheduling import studio_timezone
+        busy = ClientSession.objects.create(photographer=self.studio, client=self.client_record,
+            session_type="Portrait", starts_at=timezone.now()+timedelta(days=8), duration_minutes=120)
+        self.client.force_login(self.foreign)
+        website = SimpleNamespace(photographer_profile=self.studio, theme_content={
+            "_published_website": {"specialties": ["Portrait"], "brand": "Studio A"}})
+        starts = busy.starts_at.astimezone(studio_timezone(self.studio)).strftime("%Y-%m-%dT%H:%M")
+        payload = {"session_type": "Portrait", "duration_minutes": "60", "location": "Park",
+            "description": "Portrait session", "first_name": "Customer", "last_name": "Test",
+            "email": self.foreign.email, "contact_method": "email", "acknowledge": "on", "starts_at": starts}
+        count = ClientSession.objects.filter(photographer=self.studio).count()
+        with patch("apps.marketplace.verified_reviews.published_website", return_value=website):
+            response = self.client.post(reverse("public-photographer-booking", kwargs={"slug": "studio-a"}), payload)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(ClientSession.objects.filter(photographer=self.studio).count(), count)
