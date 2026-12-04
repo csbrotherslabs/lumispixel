@@ -99,14 +99,61 @@ def marketing_pricing(request):
 
 
 def studio_navigation(request):
-    from django.core.exceptions import PermissionDenied
-    from apps.dashboard.access import access_for
-    try:
-        if not hasattr(request, "user"):
-            return {"studio_nav_access": False}
-        access = getattr(request, "studio_access", None) or access_for(request.user)
-    except PermissionDenied:
-        return {"studio_nav_access": False}
-    return {"studio_nav_access": True, "studio_nav_settings": access.allows("settings"),
-            "studio_nav_billing": access.allows("billing"), "studio_nav_owner": access.membership is None,
-            "studio_nav_role": (access.membership.access_role.name if access.membership.access_role_id else access.membership.get_role_display()) if access.membership else "Owner"}
+    from django.urls import reverse
+    from apps.dashboard.access import available_studio_accesses
+    from apps.dashboard.studio_urls import studio_url
+    from apps.dashboard.workspace_selection import preferred_access, studio_destination
+
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated or not user.can_login:
+        return {"studio_nav_access": False, "workspace_choices": []}
+
+    accesses = available_studio_accesses(user)
+    active = getattr(request, "studio_access", None)
+    selected = active or preferred_access(user, accesses) or (accesses[0] if accesses else None)
+    personal = user.has_client_profile
+    personal_active = not active and request.path_info.startswith("/client/")
+    choices = []
+    for access in accesses:
+        studio = access.studio
+        name = studio.business_name or studio.display_name or "Photography studio"
+        membership = access.membership
+        role = (membership.access_role.name if membership.access_role_id else membership.get_role_display()) if membership else "Owner"
+        choices.append({
+            "value": f"studio:{studio.pk}",
+            "name": name,
+            "role": role,
+            "initials": "".join(word[:1] for word in name.split()[:2]).upper() or "LP",
+            "logo": studio.business_logo.url if studio.business_logo else "",
+            "url": studio_destination(access),
+            "active": bool(active and active.studio.pk == studio.pk),
+            "owned": membership is None,
+            "kind": "studio",
+        })
+    if personal:
+        choices.append({"value": "client", "name": "Client Dashboard", "role": "Personal photo space",
+                        "initials": "", "logo": "", "url": reverse("clients:dashboard"),
+                        "active": personal_active, "kind": "client", "owned": False})
+    current = next((choice for choice in choices if choice["active"]), None)
+    if current is None and choices:
+        if user.last_active_workspace == user.Workspace.CLIENT and personal:
+            current = choices[-1]
+        elif selected:
+            current = next((choice for choice in choices if choice["value"] == f"studio:{selected.studio.pk}"), None)
+        current = current or choices[0]
+    role = ""
+    if selected:
+        membership = selected.membership
+        role = (membership.access_role.name if membership.access_role_id else membership.get_role_display()) if membership else "Owner"
+    return {
+        "workspace_choices": choices, "workspace_current": current,
+        "studio_nav_access": bool(accesses),
+        "studio_nav_settings": bool(selected and selected.allows_view("settings")),
+        "studio_nav_billing": bool(selected and selected.allows_view("billing")),
+        "studio_nav_owner": bool(selected and selected.membership is None),
+        "studio_nav_role": role,
+        "studio_nav_name": (selected.studio.business_name or selected.studio.display_name or "Photography studio") if selected else "",
+        "studio_nav_dashboard_url": studio_destination(selected) if selected else "",
+        "studio_nav_profile_url": studio_url(selected.studio, "photographer_workspace:profile") if selected else "",
+        "studio_nav_settings_url": studio_url(selected.studio, "photographer_workspace:settings") if selected and selected.allows_view("settings") else "",
+    }
