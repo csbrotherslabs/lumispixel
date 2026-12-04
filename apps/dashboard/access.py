@@ -202,3 +202,19 @@ def available_studio_accesses(user):
         except PermissionDenied:
             continue
     return result
+
+
+def scope_leads(queryset, access):
+    """Leads have no assignment relation; never grant studio-wide leads to assigned-only staff."""
+    queryset = queryset.filter(photographer=access.studio)
+    return queryset if access.allows_view("clients") and access.scope("clients") == "all" else queryset.none()
+
+
+def scope_client_tasks(queryset, access):
+    from apps.clients.models import Client
+    queryset = queryset.filter(photographer=access.studio)
+    if not access.allows_view("clients"):
+        return queryset.none()
+    if access.scope("clients") != "all":
+        queryset = queryset.filter(client__in=scope_assigned(Client.objects.all(), access), lead__isnull=True)
+    return queryset

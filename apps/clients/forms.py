@@ -282,10 +282,14 @@ class ClientTaskForm(forms.ModelForm):
         fields = ("title", "due_date", "priority", "lead", "client")
         widgets = {"due_date": forms.DateInput(attrs={"type": "date"})}
 
-    def __init__(self, *args, photographer, **kwargs):
+    def __init__(self, *args, photographer, access=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["lead"].queryset = Lead.objects.for_photographer(photographer)
         self.fields["client"].queryset = Client.objects.for_photographer(photographer)
+        if access is not None:
+            from apps.dashboard.access import scope_assigned, scope_leads
+            self.fields["lead"].queryset = scope_leads(self.fields["lead"].queryset, access)
+            self.fields["client"].queryset = scope_assigned(self.fields["client"].queryset, access)
 
     def clean(self):
         data = super().clean()

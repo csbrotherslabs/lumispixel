@@ -45,7 +45,7 @@ def build_dashboard(access, *, now=None):
     now = now or timezone.now()
     today = timezone.localtime(now).date()
     month_start, previous_start, previous_end = _month_bounds(today)
-    financial = access.allows("financials")
+    financial = access.allows_view("financials")
     sessions = _sessions(access)
     galleries = _galleries(access)
 
@@ -107,7 +107,7 @@ def build_dashboard(access, *, now=None):
     failed_galleries = galleries.filter(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING]).filter(updated_at__lt=now-timedelta(days=1)).count()
     if failed_galleries:
         attentions.append({"icon": "bi-cloud-exclamation", "title": f"{failed_galleries} upload or processing job{'s' if failed_galleries != 1 else ''} may need review", "url": reverse("photographer_workspace:gallery_upload_queue")})
-    if access.role != "photographer":
+    if access.allows_view("clients") and access.scope("clients") == "all":
         unanswered = Lead.objects.for_photographer(access.studio).filter(status=Lead.Status.NEW, last_contacted_at__isnull=True).count()
         if unanswered:
             attentions.append({"icon": "bi-reply", "title": f"{unanswered} new lead{'s' if unanswered != 1 else ''} awaiting a response", "url": reverse("photographer_workspace:leads")})
@@ -124,6 +124,10 @@ def build_dashboard(access, *, now=None):
     activity = []
     client_events = ClientActivity.objects.filter(photographer=access.studio).select_related("client", "lead")
     gallery_events = GalleryActivity.objects.filter(photographer=access.studio).select_related("gallery")
+    if not access.allows_view("clients"):
+        client_events = client_events.none()
+    if not access.allows_view("galleries"):
+        gallery_events = gallery_events.none()
     if access.role == "photographer":
         assigned_client_ids = scope_assigned(Client.objects.all(), access).values("pk")
         client_events = client_events.filter(client_id__in=assigned_client_ids)

@@ -81,7 +81,7 @@ from apps.dashboard.storage_summary import build_storage_summary
 from apps.dashboard.crm_overview import build_crm_overview
 from apps.dashboard.models import (GrowthCampaign, ReferralLink, ReviewRequest, StudioInvitationEvent,
                                    ScheduleConstraint, StudioMembership, StudioMembershipEvent)
-from apps.dashboard.access import StudioAccess, ROLE_PERMISSIONS, ROLE_SUMMARIES as ACCESS_SUMMARIES, access_for, scope_assigned
+from apps.dashboard.access import StudioAccess, ROLE_PERMISSIONS, ROLE_SUMMARIES as ACCESS_SUMMARIES, access_for, scope_assigned, scope_leads, scope_client_tasks
 from apps.dashboard.team_invitations import (INVITATION_RESEND_COOLDOWN, InvitationForm,
                                              ROLE_SUMMARIES, find_valid_invitation,
                                              issue_token, record, send_invitation)
@@ -397,6 +397,9 @@ def _crm_form_page(request, form_class, title, success_message, activity_type=No
     kwargs = {"instance": model(photographer=profile)}
     if form_class is ClientTaskForm:
         kwargs["photographer"] = profile
+        kwargs["access"] = request.studio_access
+    if form_class is LeadForm and request.studio_access.scope("clients") != "all":
+        raise PermissionDenied
     if form_class is CrmClientForm:
         kwargs["photographer"] = profile
     form = form_class(request.POST or None, request.FILES or None, **kwargs)
@@ -513,14 +516,14 @@ def edit_lead(request, pk):
     profile = request.studio
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
-    lead = get_object_or_404(Lead.objects.for_photographer(profile), pk=pk, archived_at__isnull=True)
+    lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True)
     form = LeadForm(request.POST or None, instance=lead)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             # Re-read under a lock so a repeated/stale submission cannot produce
             # duplicate activity or overwrite a change committed just before it.
             current = get_object_or_404(
-                Lead.objects.select_for_update().for_photographer(profile),
+                scope_leads(Lead.objects.all(), request.studio_access).select_for_update(),
                 pk=pk,
                 archived_at__isnull=True,
             )
@@ -598,7 +601,7 @@ def create_task(request):
 def complete_task(request, pk):
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
-    task = get_object_or_404(ClientTask.objects.for_photographer(request.studio), pk=pk)
+    task = get_object_or_404(scope_client_tasks(ClientTask.objects.all(), request.studio_access), pk=pk)
     if task.client_id:
         get_object_or_404(
             scope_assigned(Client.objects.all(), request.studio_access), pk=task.client_id
@@ -615,7 +618,7 @@ def update_lead_status(request, pk):
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
     lead = get_object_or_404(
-        Lead.objects.for_photographer(request.studio), pk=pk, archived_at__isnull=True
+        scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True
     )
     status = request.POST.get("status")
     if status not in Lead.Status.values:
@@ -650,7 +653,7 @@ def update_lead_status(request, pk):
 def leads_workspace(request):
     """Render the photographer-scoped lead pipeline in board or list form."""
     profile = request.studio
-    base = Lead.objects.for_photographer(profile).filter(archived_at__isnull=True)
+    base = scope_leads(Lead.objects.all(), request.studio_access).filter(archived_at__isnull=True)
     leads = base.select_related("converted_client").annotate(last_activity_at=Max("activities__occurred_at"))
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -726,10 +729,10 @@ def leads_workspace(request):
     page = paginator.get_page(request.GET.get("page"))
     retained = request.GET.copy()
     retained.pop("page", None)
-    sources = Lead.objects.for_photographer(profile).exclude(lead_source="").values_list("lead_source", flat=True).distinct().order_by("lead_source")
-    event_types = Lead.objects.for_photographer(profile).exclude(event_type="").values_list("event_type", flat=True).distinct().order_by("event_type")
-    tasks_due = ClientTask.objects.filter(photographer=profile, lead__archived_at__isnull=True, status__in=[ClientTask.Status.OPEN, ClientTask.Status.IN_PROGRESS]).select_related("lead").order_by(F("due_date").asc(nulls_last=True), "-priority")[:6]
-    recent_activity = ClientActivity.objects.filter(photographer=profile, lead__isnull=False).select_related("lead").order_by("-occurred_at")[:5]
+    sources = scope_leads(Lead.objects.all(), request.studio_access).exclude(lead_source="").values_list("lead_source", flat=True).distinct().order_by("lead_source")
+    event_types = scope_leads(Lead.objects.all(), request.studio_access).exclude(event_type="").values_list("event_type", flat=True).distinct().order_by("event_type")
+    tasks_due = scope_client_tasks(ClientTask.objects.all(), request.studio_access).filter(lead__in=all_leads, status__in=[ClientTask.Status.OPEN, ClientTask.Status.IN_PROGRESS]).select_related("lead").order_by(F("due_date").asc(nulls_last=True), "-priority")[:6]
+    recent_activity = ClientActivity.objects.filter(photographer=profile, lead__in=all_leads).select_related("lead").order_by("-occurred_at")[:5]
     source_rows = list(all_leads.exclude(lead_source="").values("lead_source").annotate(
         count=Count("id"), booked=Count("id", filter=Q(status=Lead.Status.BOOKED)),
         pipeline_value=Coalesce(Sum("estimated_value", filter=~Q(status__in=[Lead.Status.BOOKED, Lead.Status.LOST])), Value(Decimal("0")), output_field=DecimalField())
@@ -1189,6 +1192,8 @@ def gallery_archive_actions(request):
     records = _accessible_galleries(request).filter(pk__in=ids, deleted_at__isnull=True)
     action = request.POST.get("action")
     if action == "save_policy":
+        if request.studio_access.membership is not None:
+            raise PermissionDenied
         policy, _ = GalleryArchivePolicy.objects.get_or_create(photographer=profile)
         policy.archive_delivered = bool(request.POST.get("archive_delivered"))
         policy.archive_after_expiration = bool(request.POST.get("archive_after_expiration"))
@@ -1198,6 +1203,8 @@ def gallery_archive_actions(request):
         policy.save()
         messages.success(request, "Archive policies saved.")
         return redirect("photographer_workspace:gallery_archive")
+    if ids and records.count() != len(set(ids)):
+        raise Http404("Gallery not found")
     if not ids:
         messages.error(request, "Select at least one gallery.")
         return redirect("photographer_workspace:gallery_archive")
@@ -1290,7 +1297,7 @@ def create_gallery(request):
             raise Http404("Booking not found")
         booking = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).filter(event_kind=ClientSession.EventKind.BOOKING), pk=booking_id)
         initial.update({"booking": booking.pk, "client": booking.client_id, "event_date": timezone.localtime(booking.starts_at).date()})
-    form = GalleryForm(request.POST or None, request.FILES or None, photographer=profile, initial=initial)
+    form = GalleryForm(request.POST or None, request.FILES or None, photographer=profile, access=request.studio_access, initial=initial)
     form.fields["description"].widget.attrs["rows"] = 3
     form.fields["cover_image"].widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
     form.fields["name"].widget.attrs["placeholder"] = "e.g. Maya & Rowan"
@@ -1329,7 +1336,7 @@ def create_gallery(request):
 def edit_gallery(request, pk):
     profile = request.studio
     gallery = get_object_or_404(_accessible_galleries(request), pk=pk)
-    form = GalleryForm(request.POST or None, request.FILES or None, instance=gallery, photographer=profile)
+    form = GalleryForm(request.POST or None, request.FILES or None, instance=gallery, photographer=profile, access=request.studio_access)
     if request.method == "POST" and form.is_valid():
         previous = {"name": gallery.name, "status": gallery.status, "visibility": gallery.visibility, "design_template": gallery.design_template}
         gallery = form.save(commit=False)
@@ -2760,7 +2767,7 @@ def bulk_update_leads(request):
     profile = request.studio
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
-    leads = Lead.objects.for_photographer(profile).filter(pk__in=request.POST.getlist("lead_ids"), archived_at__isnull=True)
+    leads = scope_leads(Lead.objects.all(), request.studio_access).filter(pk__in=request.POST.getlist("lead_ids"), archived_at__isnull=True)
     action = request.POST.get("action")
     if action in (Lead.Status.LOST, Lead.Status.BOOKED):
         messages.error(request, "Book or mark leads lost individually so the required client or loss details are recorded.")
@@ -2787,7 +2794,7 @@ def bulk_update_leads(request):
 @require_POST
 def archive_lead(request, pk):
     profile = request.studio
-    lead = get_object_or_404(Lead.objects.for_photographer(profile), pk=pk, archived_at__isnull=True)
+    lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True)
     lead.archived_at = timezone.now()
     lead.save(update_fields=["archived_at", "updated_at"])
     _log_lead(profile, lead, ClientActivity.EventType.LEAD_ARCHIVED, f"Lead {lead} was archived.")
@@ -2799,7 +2806,7 @@ def archive_lead(request, pk):
 @require_POST
 def create_lead_follow_up(request, pk):
     profile = request.studio
-    lead = get_object_or_404(Lead.objects.for_photographer(profile), pk=pk, archived_at__isnull=True)
+    lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True)
     title = request.POST.get("title", "").strip()
     due_date = request.POST.get("due_date", "").strip()
     if not title or not due_date:
@@ -2829,7 +2836,7 @@ def mark_lead_booked(request, pk):
     profile = request.studio
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
-    lead = get_object_or_404(Lead.objects.for_photographer(profile), pk=pk, archived_at__isnull=True)
+    lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True)
     try:
         client, created = convert_lead_to_client(lead=lead, actor=request.user)
     except DuplicateClientError as error:
@@ -2848,7 +2855,7 @@ def mark_lead_lost(request, pk):
     profile = request.studio
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
-    lead = get_object_or_404(Lead.objects.for_photographer(profile), pk=pk, archived_at__isnull=True)
+    lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True)
     reason = request.POST.get("reason", "").strip()
     if not reason:
         messages.error(request, "Provide a reason before marking this lead lost.")
@@ -2872,7 +2879,7 @@ def mark_lead_lost(request, pk):
 @require_POST
 def add_lead_note(request, pk):
     profile = request.studio
-    lead = get_object_or_404(Lead.objects.for_photographer(profile), pk=pk, archived_at__isnull=True)
+    lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access), pk=pk, archived_at__isnull=True)
     note = request.POST.get("note", "").strip()
     if not note:
         messages.error(request, "Enter a note before saving.")
@@ -2893,7 +2900,7 @@ def convert_lead(request, pk):
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
     with transaction.atomic():
-        lead = get_object_or_404(Lead.objects.select_for_update().for_photographer(profile), pk=pk)
+        lead = get_object_or_404(scope_leads(Lead.objects.all(), request.studio_access).select_for_update(), pk=pk)
         if Client.objects.filter(converted_lead=lead).exists():
             messages.error(request, "This lead has already been converted.")
             return redirect(_lead_destination(request))
@@ -3065,7 +3072,7 @@ def bookings_dashboard(request):
             if request.POST["action"] == "edit_constraint":
                 constraint = get_object_or_404(ScheduleConstraint, studio=profile,
                                                pk=request.POST.get("constraint_id"))
-                if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER and not constraint.assigned_members.filter(pk=request.studio_access.membership.pk).exists():
+                if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER and (constraint.entire_team or not constraint.assigned_members.filter(pk=request.studio_access.membership.pk).exists()):
                     raise PermissionDenied
             if errors:
                 return JsonResponse({"ok": False, "errors": errors}, status=400)
@@ -3331,7 +3338,7 @@ def bookings_dashboard(request):
         "booking_stages": booking_stages, "revenue_period": revenue_period, "revenue_periods": revenue_periods.items(),
         "revenue_summary": {"has_data": invoices.exists(), "total": revenue_total, "confirmed": confirmed, "pending": revenue_total - collected, "collected": collected, "change": change, "change_abs": abs(change) if change is not None else None},
         "recent_booking_activity": recent_activity,
-        "booking_clients": Client.objects.filter(photographer=profile).order_by("first_name", "last_name"),
+        "booking_clients": scope_assigned(Client.objects.all(), request.studio_access).order_by("first_name", "last_name"),
         "schedule_members": StudioMembership.objects.filter(
             studio=profile, status=StudioMembership.Status.ACTIVE
         ).select_related("user").order_by("user__first_name", "user__last_name", "invitation_first_name"),
@@ -4350,7 +4357,7 @@ def booking_action(request, pk):
 def mini_slot_book(request, pk):
     """Atomically assign a workspace client without exceeding persisted slot capacity."""
     profile = request.studio
-    client = get_object_or_404(Client.objects.for_photographer(profile), pk=request.POST.get("client"))
+    client = get_object_or_404(scope_assigned(Client.objects.all(), request.studio_access), pk=request.POST.get("client"))
     with transaction.atomic():
         PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
         slot = get_object_or_404(

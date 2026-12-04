@@ -4,14 +4,14 @@ from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import Client, ClientActivity, ClientSession, ClientTask, Lead
-from apps.dashboard.access import scope_assigned
+from apps.dashboard.access import scope_assigned, scope_leads, scope_client_tasks
 
 
 def build_crm_overview(access, *, now=None):
     now = now or timezone.now()
     today = timezone.localdate(now)
     month_start = today.replace(day=1)
-    leads = Lead.objects.for_photographer(access.studio).filter(archived_at__isnull=True)
+    leads = scope_leads(Lead.objects.all(), access).filter(archived_at__isnull=True)
     clients = scope_assigned(Client.objects.all(), access)
     sessions = scope_assigned(ClientSession.objects.all(), access).filter(
         starts_at__gte=now
@@ -41,11 +41,9 @@ def build_crm_overview(access, *, now=None):
     recent_leads = list(leads.select_related("converted_client").annotate(attention_order=priority)
                         .order_by("attention_order", F("next_follow_up").asc(nulls_last=True), "-created_at")[:8])
 
-    tasks = ClientTask.objects.for_photographer(access.studio).exclude(
+    tasks = scope_client_tasks(ClientTask.objects.all(), access).exclude(
         status__in=(ClientTask.Status.COMPLETED, ClientTask.Status.CANCELLED)
     )
-    if access.membership is not None and access.role == "photographer":
-        tasks = tasks.filter(Q(lead__isnull=False) | Q(client__assigned_members=access.membership))
     task_order = Case(When(due_date__lt=today, then=Value(0)), When(due_date=today, then=Value(1)),
                       When(due_date__isnull=False, then=Value(2)), default=Value(3), output_field=IntegerField())
     tasks = tasks.select_related("client", "lead").annotate(due_order=task_order).order_by(
@@ -54,7 +52,7 @@ def build_crm_overview(access, *, now=None):
 
     activities = ClientActivity.objects.for_photographer(access.studio)
     if access.membership is not None and access.role == "photographer":
-        activities = activities.filter(Q(lead__isnull=False) | Q(client__assigned_members=access.membership))
+        activities = activities.filter(client__in=clients, lead__isnull=True)
     activities = activities.select_related("client", "lead").distinct().order_by("-occurred_at")[:6]
     return {
         "crm_metrics": metrics, "pipeline": pipeline, "recent_leads": recent_leads,
