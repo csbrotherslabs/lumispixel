@@ -3,6 +3,8 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import GalleryMultipartUpload
@@ -24,27 +26,27 @@ def cleanup_stale_multipart_uploads(*, now=None):
     now = now or timezone.now()
     cutoff = now - timedelta(seconds=settings.B2_MULTIPART_STALE_AFTER_SECONDS)
     stale = GalleryMultipartUpload.objects.filter(
-        completed_at__isnull=True,
-        aborted_at__isnull=True,
-        created_at__lt=cutoff,
-    ).order_by("created_at")
-
-    aborted = 0
-    failed = 0
-    for session in stale.iterator():
-        try:
-            validate_gallery_record_key(session.object_key, photographer_id=session.photographer_id, gallery_id=session.gallery_id)
-            abort_multipart(key=session.object_key, upload_id=session.upload_id)
-        except Exception as exc:
-            failed += 1
-            logger.error("Could not abort stale multipart upload %s", session.pk, extra={"error_type": type(exc).__name__})
-            continue
-        updated = GalleryMultipartUpload.objects.filter(
-            pk=session.pk,
-            completed_at__isnull=True,
-            aborted_at__isnull=True,
-        ).update(aborted_at=now)
-        aborted += updated
+        Q(last_activity_at__lt=cutoff) | Q(last_activity_at__isnull=True, created_at__lt=cutoff),
+        completed_at__isnull=True, aborted_at__isnull=True,
+    )
+    aborted = failed = 0
+    for pk in stale.order_by("created_at").values_list("pk", flat=True).iterator(chunk_size=200):
+        with transaction.atomic():
+            # Recheck the predicate after acquiring the same row lock used by
+            # completion, signing, resume and explicit abort.
+            session = stale.select_for_update(of=("self",)).filter(pk=pk).first()
+            if session is None:
+                continue
+            try:
+                validate_gallery_record_key(session.object_key, photographer_id=session.photographer_id, gallery_id=session.gallery_id)
+                abort_multipart(key=session.object_key, upload_id=session.upload_id)
+            except Exception as exc:
+                failed += 1
+                logger.error("Could not abort stale multipart upload %s", session.pk, extra={"error_type": type(exc).__name__})
+                continue
+            session.aborted_at = now
+            session.save(update_fields=["aborted_at"])
+            aborted += 1
     return {"aborted": aborted, "failed": failed}
 
 

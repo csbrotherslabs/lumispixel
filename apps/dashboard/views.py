@@ -1487,11 +1487,14 @@ def _json_body(request):
         return None
 
 
-def _multipart_session(request, upload_uuid):
+def _multipart_session(request, upload_uuid, *, lock=False):
+    sessions = GalleryMultipartUpload.objects.select_related("gallery").filter(
+        gallery__in=_accessible_galleries(request)
+    )
+    if lock:
+        sessions = sessions.select_for_update(of=("self",))
     session = get_object_or_404(
-        GalleryMultipartUpload.objects.select_related("gallery").filter(
-            gallery__in=_accessible_galleries(request)
-        ),
+        sessions,
         pk=upload_uuid,
         photographer=request.studio,
     )
@@ -1552,14 +1555,17 @@ def gallery_multipart_initiate(request):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def gallery_multipart_resume(request, upload_uuid):
-    session = _multipart_session(request, upload_uuid)
+    session = _multipart_session(request, upload_uuid, lock=True)
     if session.completed_at or session.aborted_at:
         return JsonResponse({"error": "Upload is no longer active."}, status=409)
     try:
         parts = list_multipart_parts(key=session.object_key, upload_id=session.upload_id)
     except Exception:
         return JsonResponse({"error": "Could not inspect direct upload."}, status=502)
+    session.last_activity_at = timezone.now()
+    session.save(update_fields=["last_activity_at"])
     return JsonResponse({
         "upload": str(session.pk),
         "gallery": session.gallery_id,
@@ -1574,8 +1580,9 @@ def gallery_multipart_resume(request, upload_uuid):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def gallery_multipart_sign_part(request, upload_uuid):
-    session = _multipart_session(request, upload_uuid)
+    session = _multipart_session(request, upload_uuid, lock=True)
     if session.completed_at:
         photo = GalleryPhoto.objects.filter(multipart_upload=session).first()
         if photo:
@@ -1594,13 +1601,16 @@ def gallery_multipart_sign_part(request, upload_uuid):
         url = sign_part(key=session.object_key, upload_id=session.upload_id, part_number=part_number)
     except Exception:
         return JsonResponse({"error": "Could not authorize upload part."}, status=502)
+    session.last_activity_at = timezone.now()
+    session.save(update_fields=["last_activity_at"])
     return JsonResponse({"part_number": part_number, "url": url})
 
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def gallery_multipart_complete(request, upload_uuid):
-    session = _multipart_session(request, upload_uuid)
+    session = _multipart_session(request, upload_uuid, lock=True)
     if session.completed_at:
         photo = GalleryPhoto.objects.filter(multipart_upload=session).first()
         if photo:
@@ -1668,9 +1678,8 @@ def gallery_multipart_complete(request, upload_uuid):
         return JsonResponse({"error": "Invalid object key."}, status=400)
     relative_name = session.object_key[len(f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/"): ]
     with transaction.atomic():
-        # Re-read and lock the upload state after the provider completion call.
-        # A retry or concurrent completion must not create a second photo or
-        # increment gallery accounting twice.
+        # The upload has been locked since before the provider call. Retain
+        # the idempotent state check before persisting photo and accounting.
         locked_session = GalleryMultipartUpload.objects.select_for_update().get(pk=session.pk)
         if locked_session.completed_at:
             photo = GalleryPhoto.objects.filter(multipart_upload=locked_session).first()
@@ -1700,8 +1709,9 @@ def gallery_multipart_complete(request, upload_uuid):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def gallery_multipart_abort(request, upload_uuid):
-    session = _multipart_session(request, upload_uuid)
+    session = _multipart_session(request, upload_uuid, lock=True)
     if session.completed_at:
         return JsonResponse({"error": "Completed uploads cannot be aborted."}, status=409)
     if not session.aborted_at:
@@ -4565,7 +4575,9 @@ def mini_slot_book(request, pk):
     profile = request.studio
     client = get_object_or_404(scope_assigned(Client.objects.all(), request.studio_access), pk=request.POST.get("client"))
     with transaction.atomic():
-        PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+        from .schedule_mutations import refreshed_schedule_access
+        refreshed_schedule_access(request, operations=("schedule.create",))
+        client = get_object_or_404(scope_assigned(Client.objects.all(), request.studio_access), pk=client.pk)
         slot = get_object_or_404(
             MiniSessionSlot.objects.select_for_update().select_related("mini_session"),
             pk=pk, mini_session__photographer=profile, mini_session__status=MiniSession.Status.ACTIVE,

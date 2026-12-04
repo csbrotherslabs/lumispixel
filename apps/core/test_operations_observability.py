@@ -43,16 +43,18 @@ class OperationsObservabilityTests(SimpleTestCase):
         storage.bucket.meta.client.head_bucket.side_effect = RuntimeError("secret B2 endpoint credential")
         with patch("apps.core.health.Redis.from_url", return_value=redis), patch(
             "apps.core.health.gallery_photo_storage", return_value=storage
-        ):
+        ), self.assertLogs("apps.core.health", level="ERROR") as logs:
             response = self.client.get("/health/ready/")
+        self.assertNotIn("credential", " ".join(logs.output))
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"status": "unavailable"})
         self.assertNotIn(b"credential", response.content.lower())
         storage.bucket.meta.client.head_bucket.assert_called_once_with(Bucket="private-bucket")
 
     def test_broker_outage_makes_readiness_unavailable(self):
-        with patch("apps.core.health.Redis.from_url", side_effect=RuntimeError("broker password=secret")):
+        with patch("apps.core.health.Redis.from_url", side_effect=RuntimeError("broker password=secret")), self.assertLogs("apps.core.health", level="ERROR") as logs:
             response = self.client.get("/health/ready/")
+        self.assertNotIn("secret", " ".join(logs.output))
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"status": "unavailable"})
         self.assertNotIn(b"secret", response.content.lower())

@@ -66,3 +66,12 @@ class StaleMultipartUploadCleanupTests(TestCase):
         abort.assert_called_once_with(key=upload.object_key, upload_id=upload.upload_id)
         self.assertIsNone(upload.aborted_at)
         self.assertEqual(result, {"aborted": 0, "failed": 1})
+
+    @patch("apps.galleries.tasks.abort_multipart")
+    def test_recent_activity_preserves_old_upload(self, abort):
+        upload = self.session()
+        GalleryMultipartUpload.objects.filter(pk=upload.pk).update(last_activity_at=timezone.now())
+        self.assertEqual(cleanup_stale_multipart_uploads(), {"aborted": 0, "failed": 0})
+        abort.assert_not_called()
+        upload.refresh_from_db()
+        self.assertIsNone(upload.aborted_at)

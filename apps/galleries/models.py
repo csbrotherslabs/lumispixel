@@ -414,6 +414,7 @@ class GalleryMultipartUpload(models.Model):
     file_size = models.PositiveBigIntegerField()
     completed_at = models.DateTimeField(blank=True, null=True)
     aborted_at = models.DateTimeField(blank=True, null=True)
+    last_activity_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
