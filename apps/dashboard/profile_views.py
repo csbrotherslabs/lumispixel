@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from apps.accounts.models import User
-from apps.dashboard.access import access_for
+from apps.dashboard.access import request_studio_access, available_studio_accesses
 from apps.dashboard.identity import personal_photo_url
 
 
@@ -18,10 +18,10 @@ def photographer_profile(request):
     """Show the signed-in person's profile; editing belongs in account settings."""
     if not request.user.can_login or not request.user.can_use_photographer_workspace:
         return redirect("accounts:post-login-redirect")
-    access = access_for(request.user)
+    access = request_studio_access(request)
     name = request.user.full_name or request.user.email
     owned_studio = getattr(request.user, "photographer_profile", None)
-    memberships = request.user.studio_memberships.select_related("studio").filter(status="active").order_by("studio__business_name", "studio__display_name")
+    memberships = [a.membership for a in available_studio_accesses(request.user) if a.membership is not None]
     contexts = []
     if request.user.has_client_profile:
         contexts.append({"label": "Personal photo space", "kind": "Client", "icon": "bi-images"})
