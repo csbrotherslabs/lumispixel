@@ -106,7 +106,7 @@ jobs:
         run: |
           set -o pipefail
           python manage.py test --verbosity 2 2>&1 | tee postgres-regression.log
-          python scripts/report_test_skips.py postgres-regression.log
+          python scripts/report_test_skips.py postgres-regression.log --require-postgres
       - name: Preserve PostgreSQL acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4

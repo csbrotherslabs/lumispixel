@@ -14,7 +14,8 @@ if [ "$(python manage.py shell -c 'from django.conf import settings; print(int(s
 fi
 python manage.py makemigrations --check --dry-run
 python manage.py migrate --plan
+# Static build failure must halt before schema writes.
+python manage.py collectstatic --noinput
 python manage.py migrate --noinput
 python manage.py deployment_preflight
-python manage.py collectstatic --noinput
 python manage.py check --deploy
