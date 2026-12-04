@@ -24,7 +24,8 @@
       if(!panel||!invitationId||panel.querySelector('[data-gallery-share-link]'))return;
       const form=document.createElement('form');
       form.method='post';
-      form.action=`/galleries/share-link/${galleryId}/${invitationId}/`;
+      const studioRoot=window.location.pathname.match(/^(.*\/photographer\/workspace\/studios\/\d+\/)/)?.[1];
+      form.action=studioRoot?`${studioRoot}external/galleries/share-link/${galleryId}/${invitationId}/`:`/galleries/share-link/${galleryId}/${invitationId}/`;
       form.dataset.galleryShareLink='true';
       form.style.display='inline-flex';
       const token=document.createElement('input');
