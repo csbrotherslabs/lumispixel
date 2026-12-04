@@ -192,7 +192,10 @@ class AssignmentDirtyLink(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=("record_kind", "record_id", "membership_id", "studio_id"),
             name="assignment_dirty_link_unique")]
-        indexes = [models.Index(fields=("studio_id", "updated_at"), name="assignment_dirty_studio_time")]
+        indexes = [
+            models.Index(fields=("studio_id", "updated_at"), name="assignment_dirty_studio_time"),
+            models.Index(fields=("updated_at", "id"), name="assignment_dirty_updated_at"),
+        ]
 
 
 class AssignmentRecoveryCheckpoint(models.Model):

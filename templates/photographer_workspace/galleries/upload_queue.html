@@ -49,9 +49,10 @@
     </section>
 
     <aside class="lp-card lp-storage" aria-labelledby="storage-title">
-      <span class="lp-storage__icon"><i class="bi bi-device-ssd" aria-hidden="true"></i></span><div><span>Storage</span><h2 id="storage-title">{{ storage.used }} <small>of 100 GB</small></h2></div>
-      <progress max="100" value="{{ storage.percent }}" aria-label="Storage used: {{ storage.percent }} percent">{{ storage.percent }}%</progress>
-      <div class="lp-storage__meta"><strong>{{ storage.percent }}% used</strong><span>{{ storage.available }} remaining</span></div>
+      <span class="lp-storage__icon"><i class="bi bi-device-ssd" aria-hidden="true"></i></span><div><span>Studio storage</span><h2 id="storage-title">{{ storage.committed }} <small>of {{ storage.limit }}</small></h2></div>
+      <progress max="100" value="{{ storage.percent }}" aria-label="Studio storage used and reserved: {{ storage.percent }} percent">{{ storage.percent }}%</progress>
+      <div class="lp-storage__meta"><strong>{{ storage.percent }}% used or reserved</strong><span>{{ storage.available }} remaining</span></div>
+      <p class="lp-storage__meta"><span>{{ storage.used }} stored</span><span>{{ storage.reserved }} reserved</span></p>
       {% if storage.percent >= 95 %}<p class="lp-storage__warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Storage nearly full.</p>{% elif storage.percent >= 80 %}<p class="lp-storage__warning"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>Storage is getting full.</p>{% endif %}
     </aside>
   </div>

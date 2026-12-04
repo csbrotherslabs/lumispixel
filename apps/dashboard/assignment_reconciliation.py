@@ -211,9 +211,14 @@ def run_coordinated_reconciliation(*, since, limit=100, studio_id=None, cursors=
         if scheduled and checkpoint.cutover != since:
             checkpoint.cutover = since
             checkpoint.cursors = {}
+            checkpoint.last_success_at = None
+            checkpoint.last_failure_at = None
+            checkpoint.last_error_type = ""
+            checkpoint.last_result = {}
         checkpoint.lease_token = token
         checkpoint.lease_until = now + lease_duration()
-        checkpoint.save(update_fields=["cutover", "cursors", "lease_token", "lease_until", "updated_at"])
+        checkpoint.save(update_fields=["cutover", "cursors", "lease_token", "lease_until",
+            "last_success_at", "last_failure_at", "last_error_type", "last_result", "updated_at"])
         if scheduled:
             cursors = checkpoint.cursors
     try:

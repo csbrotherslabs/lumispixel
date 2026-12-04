@@ -289,6 +289,14 @@ EMAIL_PAYLOAD_KEYS = os.getenv('EMAIL_PAYLOAD_KEYS', '')
 EMAIL_RECONCILIATION_START = os.getenv("EMAIL_RECONCILIATION_START", "")
 ASSIGNMENT_RECONCILIATION_ENABLED = env_bool("ASSIGNMENT_RECONCILIATION_ENABLED", False)
 ASSIGNMENT_RECONCILIATION_START = os.getenv("ASSIGNMENT_RECONCILIATION_START", "")
+if ASSIGNMENT_RECONCILIATION_ENABLED:
+    from datetime import datetime as _datetime, timezone as _utc
+    try:
+        _assignment_cutover = _datetime.fromisoformat(ASSIGNMENT_RECONCILIATION_START)
+    except ValueError:
+        raise RuntimeError("Enabled assignment reconciliation requires an aware cutover timestamp.") from None
+    if _assignment_cutover.tzinfo is None or _assignment_cutover > _datetime.now(_utc.utc):
+        raise RuntimeError("Assignment reconciliation cutover must be timezone-aware and not in the future.")
 
 # Opt-in after legal/operational retention approval; zero disables general payload purge.
 EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS = int(os.getenv("EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS", "0"))
