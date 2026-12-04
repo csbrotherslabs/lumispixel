@@ -149,3 +149,29 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
 def validate_assignment(membership, record):
     if membership.studio_id != record.photographer_id:
         raise ValidationError("The member and assigned record must belong to the same studio.")
+
+
+def request_studio_access(request, *, studio_id=None, require=None):
+    """Bind one authorized tenant to a request; never fall back from an explicit ID.
+
+    Only server-side routing should supply studio_id. A session preference is
+    not an authorization credential. Repeated calls cannot change tenants.
+    """
+    from apps.accounts.models import PhotographerProfile
+
+    existing = getattr(request, "studio_access", None)
+    if existing is not None:
+        if studio_id is not None and str(existing.studio.pk) != str(studio_id):
+            raise PermissionDenied
+        if require and not existing.allows(require):
+            raise PermissionDenied
+        return existing
+    studio = None
+    if studio_id is not None:
+        studio = PhotographerProfile.objects.filter(pk=studio_id).first()
+        if studio is None:
+            raise PermissionDenied
+    access = access_for(request.user, studio=studio, require=require)
+    request.studio_access = access
+    request.studio = access.studio
+    return access
