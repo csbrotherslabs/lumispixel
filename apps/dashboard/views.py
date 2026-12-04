@@ -5471,6 +5471,8 @@ def team_member_detail(request, pk, manage=False):
             }[action]
             if (membership.role == StudioMembership.Role.OWNER or membership.user_id == profile.user_id) and target_status != StudioMembership.Status.ACTIVE:
                 errors["owner"] = "Owner access can only be changed through an ownership transfer."
+            if target_status == StudioMembership.Status.ACTIVE and (not membership.user_id or membership.status == StudioMembership.Status.INVITED):
+                errors["access"] = "The individual must accept a valid invitation before access can be activated."
             if not errors:
                 membership.status = target_status
                 membership.save(update_fields=["status", "updated_at"])
@@ -5647,6 +5649,13 @@ def invite_member(request):
                 messages.error(request, error)
         return redirect("photographer_workspace:team_members")
     with transaction.atomic():
+        PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+        form = InvitationForm(request.POST, studio=profile)
+        if not form.is_valid():
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, error)
+            return redirect("photographer_workspace:team_members")
         membership = StudioMembership.objects.create(
             studio=profile, invitation_email=form.cleaned_data["email"],
             invitation_first_name=form.cleaned_data["first_name"].strip(),
@@ -5737,6 +5746,8 @@ def invitation_accept(request, token):
             current.previous_invitation_digest = ""
             current.previous_invitation_expires_at = None
             if choice == "accept":
+                if current.studio.user_id == request.user.pk:
+                    return render(request, "photographer_workspace/team/invitation_invalid.html", status=409)
                 duplicate = StudioMembership.objects.filter(studio=current.studio, user=request.user).exclude(pk=current.pk).exists()
                 if duplicate:
                     return render(request, "photographer_workspace/team/invitation_invalid.html", status=409)
