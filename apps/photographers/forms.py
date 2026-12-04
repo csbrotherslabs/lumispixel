@@ -1,6 +1,7 @@
 from zoneinfo import available_timezones
 
 from django import forms
+from django.db import transaction
 from django.db.models import Case, IntegerField, Value, When
 from django.urls import reverse
 
@@ -370,16 +371,20 @@ class PhotographerWebsiteThemeForm(forms.ModelForm):
                 self.add_error("website_sections", f"{SECTION_LIBRARY[required_section]['name']} is required for every photographer website.")
         return cleaned
 
+    @transaction.atomic
     def save_structure(self):
         profile = self.save(commit=False)
         website, _ = PhotographerWebsiteProfile.objects.get_or_create(photographer_profile=profile)
-        profile.save()
+        website = PhotographerWebsiteProfile.objects.select_for_update().get(pk=website.pk)
+        profile.save(update_fields=["website_theme", "updated_at"])
         self._save_sections(website, profile.website_theme)
         return profile, website
 
+    @transaction.atomic
     def save_content(self):
         profile = self.save(commit=False)
         website, _ = PhotographerWebsiteProfile.objects.get_or_create(photographer_profile=profile)
+        website = PhotographerWebsiteProfile.objects.select_for_update().get(pk=website.pk)
         selected_sections = set(website.sections.filter(is_enabled=True).values_list("section_type", flat=True))
         allowed = set(THEME_FIELD_CONFIG[profile.website_theme]["required"] + THEME_FIELD_CONFIG[profile.website_theme]["optional"])
         allowed.update(section_required_fields(profile.website_theme, selected_sections))
@@ -393,10 +398,11 @@ class PhotographerWebsiteThemeForm(forms.ModelForm):
             website.hero_image = self.cleaned_data["hero_image"]
         elif is_sample_hero(website.hero_image):
             website.hero_image = ""
-        profile.save()
-        website.save()
+        profile.save(update_fields=["website_theme", "updated_at"])
+        website.save(update_fields=["theme_content", "hero_image", "updated_at"])
         return profile, website
 
+    @transaction.atomic
     def save_theme(self):
         profile, website = self.save_content()
         self._save_sections(website, profile.website_theme)

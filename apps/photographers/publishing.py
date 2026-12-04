@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.accounts.models import PhotographerProfile, PhotographerWebsiteProfile
 from .forms import FIELD_SECTION_MAP, THEME_FIELD_CONFIG, section_required_fields, actual_hero_image, is_sample_hero
 from django.core.validators import validate_email, URLValidator
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from .themes import SECTION_LIBRARY, THEME_DEFINITIONS
 
 from .video_links import video_details
@@ -17,6 +17,10 @@ from .experience import existing, parse_experience, visible
 from .team import existing_team, team_rows
 
 PUBLISHED_KEY = "_published_website"
+
+
+def publication_account_allowed(user):
+    return user.can_login and user.email_verified and not user.required_password_reset
 
 
 def publication_errors(profile, website):
@@ -92,6 +96,8 @@ def snapshot(profile, website):
 @require_POST
 @transaction.atomic
 def publish_website(request):
+    if not publication_account_allowed(request.user):
+        raise PermissionDenied
     website = get_object_or_404(PhotographerWebsiteProfile.objects.select_for_update(),
                                 photographer_profile__user=request.user)
     action = request.POST.get("action")
@@ -120,8 +126,11 @@ def publish_website(request):
 @require_GET
 @never_cache
 def public_website(request, slug):
-    website = get_object_or_404(PhotographerWebsiteProfile.objects.select_related("photographer_profile"),
+    website = get_object_or_404(PhotographerWebsiteProfile.objects.select_related("photographer_profile__user"),
                                 photographer_profile__slug=slug)
+    if not publication_account_allowed(website.photographer_profile.user):
+        from django.http import Http404
+        raise Http404
     data = (website.theme_content or {}).get(PUBLISHED_KEY)
     if not data or data.get("theme") not in THEME_DEFINITIONS:
         from django.http import Http404
@@ -133,6 +142,8 @@ def public_website(request, slug):
 @require_POST
 @never_cache
 def studio_preview(request):
+    if not publication_account_allowed(request.user):
+        raise PermissionDenied
     website = get_object_or_404(PhotographerWebsiteProfile.objects.select_related("photographer_profile"),
                                 photographer_profile__user=request.user)
     data = snapshot(website.photographer_profile, website)
