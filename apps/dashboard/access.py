@@ -77,6 +77,8 @@ class StudioAccess:
                          if p in ACTIONS)
 
     def allows_action(self, permission):
+        if permission not in ACTIONS:
+            return False
         module = permission.split(".", 1)[0]
         if not self.allows(module):
             return False
