@@ -112,6 +112,10 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         configured = next((m for m in active.values() if m.user_id == owner.pk), None) if key is None else member
         windows = working_windows(configured, studio, bounds)
         blocked = [(c.starts_at, c.ends_at) for c, ids in blocks if c.entire_team or keys & ids]
+        from .personal_availability import capacity_inputs, external_busy
+        person_id = member.user_id if member else owner.pk
+        windows, private_blocks = capacity_inputs(person_id, *bounds, studio_id=studio.pk, windows=windows)
+        blocked += private_blocks
         available = None if windows is None else sum((b-a).total_seconds()/60 - minutes_union(blocked,(a,b)) for a,b in windows)
         if configured and configured.availability == StudioMembership.Availability.AWAY:
             available = 0
@@ -121,8 +125,6 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals)) or any(interval(m)[0] <= now < interval(m)[1] for m in mini_events)
         # Check the same account-level free/busy policy as the booking writer.
         # Only the derived boolean is returned to the studio.
-        from .personal_availability import external_busy
-        person_id = member.user_id if member else owner.pk
         private_busy = external_busy({person_id}, now, now + timedelta(minutes=1), studio_id=studio.pk)
         ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability == StudioMembership.Availability.AVAILABLE and not busy and not private_busy and not conflict_count)
         upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)

@@ -218,3 +218,13 @@ class ScopedWorkspaceRouteTests(TestCase):
         root = studio_url(self.studio, "photographer_workspace:dashboard")
         self.assertEqual(self.client.get(root + "external/api/locations/regions/").status_code, 404)
         self.assertEqual(self.client.get(root + "external/api/visual-search/selfie/privacy/").status_code, 404)
+
+    def test_ambiguous_legacy_resource_read_does_not_choose_a_studio(self):
+        other = User.objects.create_user(email="ambiguous-read@example.com", password="password123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        studio = PhotographerProfile.objects.create(user=other, onboarding_completed=True)
+        StudioMembership.objects.create(studio=studio, user=self.owner, role=StudioMembership.Role.PHOTOGRAPHER,
+            status=StudioMembership.Status.ACTIVE)
+        response = self.client.get(legacy_reverse("photographer_workspace:booking_detail", args=[1]))
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("no-store", response["Cache-Control"])

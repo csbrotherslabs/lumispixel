@@ -4355,6 +4355,8 @@ def schedule(request):
 @photographer_workspace_required
 @require_POST
 def reschedule_session(request, pk):
+    if not request.studio_access.allows_action("bookings.update"):
+        raise PermissionDenied
     """Validate and atomically move one studio-owned booking."""
     import json
 

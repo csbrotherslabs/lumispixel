@@ -1,5 +1,5 @@
 """Bridge persisted assignments to the existing inbox and durable email outbox."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as utc
 import hashlib
 import json
 
@@ -77,7 +77,9 @@ def publish_assignment(obj, member, change):
     member = StudioMembership.objects.select_related("user", "studio").filter(pk=member.pk).first()
     if member is None or not member_allowed(member, obj):
         return
-    state = {field: str(getattr(obj, field, "")) for field in (
+    def normalized(value):
+        return value.astimezone(utc.utc).isoformat() if isinstance(value, datetime) and timezone.is_aware(value) else str(value)
+    state = {field: normalized(getattr(obj, field, "")) for field in (
         "status", "starts_at", "ends_at", "duration_minutes", "location", "kind",
         "archived_at", "deleted_at", "slot_count", "slot_duration_minutes", "buffer_minutes")}
     fingerprint = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()

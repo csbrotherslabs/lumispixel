@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 
 from .access import StudioAccess
 from .models import StudioMembership
-from .route_permissions import route_actions, require_dispatch_action
+from .route_permissions import route_actions, require_dispatch_action, require_route
 
 
 class GranularAuthorizationTests(SimpleTestCase):
@@ -49,3 +49,15 @@ class GranularAuthorizationTests(SimpleTestCase):
         self.assertEqual(route_actions("invoice_action", "POST"), ("financials.view",))
         self.assertEqual(route_actions("create_gallery", "GET"), ("galleries.create",))
         self.assertEqual(route_actions("gallery_photo_bulk_download", "POST"), ("galleries.view",))
+
+    def test_contract_routes_are_owner_only(self):
+        access = self.access({"bookings": "assigned", "bookings.view": "assigned",
+                              "bookings.update": "assigned", "financials": "all"})
+        for name in ("contract_preview", "contract_send", "signed_contract_pdf_download", "client_contracts"):
+            with self.subTest(name=name), self.assertRaises(PermissionDenied):
+                require_route(access, name, "GET")
+
+    def test_mutation_requires_module_view(self):
+        access = self.access({"galleries": "assigned", "galleries.view": "none", "galleries.update": "assigned"})
+        with self.assertRaises(PermissionDenied):
+            require_route(access, "edit_gallery", "POST")

@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone as utc
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.clients.models import ClientSession, MiniSession
@@ -43,7 +43,7 @@ def conflicting_sessions(*, studio, starts_at, duration_minutes, member_ids=(), 
     ends_at = starts_at.astimezone(utc.utc) + timedelta(minutes=duration_minutes)
     queryset = ClientSession.objects.for_photographer(studio).exclude(
         status=ClientSession.Status.CANCELLED
-    ).filter(resource_query(member_ids, studio), starts_at__lt=ends_at)
+    ).filter(resource_query(member_ids, studio), starts_at__lt=ends_at, client__photographer_id=F("photographer_id"))
     if exclude_pk:
         queryset = queryset.exclude(pk=exclude_pk)
     if lock:
@@ -74,8 +74,10 @@ def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), excl
     members = list(StudioMembership.objects.filter(
         studio=studio, pk__in=member_ids, status=StudioMembership.Status.ACTIVE
     ).select_related("user"))
-    if len(members) != len(member_ids) or any(not m.user or not m.user.can_login for m in members):
+    from .access import studio_account_eligible
+    if len(members) != len(member_ids) or any(not m.user or not studio_account_eligible(m.user) for m in members):
         return {"available": False, "working_hours_ok": False, "conflicts": [], "constraint_conflicts": [],
+                "mini_conflicts": [], "private_unavailable": False,
                 "error": "Select active photographers from this workspace."}
 
     if not member_ids:

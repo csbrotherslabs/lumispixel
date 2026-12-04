@@ -190,3 +190,30 @@ class ProfessionalAssignmentTests(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.post(url, {"action": "save_team_assignments"}).status_code, 403)
         self.assertTrue(gallery.assigned_members.filter(pk=self.member.pk).exists())
+
+    def test_duplicate_domain_event_uses_stable_transition_key(self):
+        from .assignment_events import publish_assignment
+        self.booking.assigned_members.add(self.member)
+        publish_assignment(self.booking, self.member, "assigned")
+        self.assertEqual(ProfessionalAssignmentEvent.objects.count(), 1)
+        self.assertEqual(self.notices().count(), 1)
+        event = ProfessionalAssignmentEvent.objects.get()
+        self.assertTrue(event.transition_key)
+
+    def test_bulk_gallery_status_change_notifies_assignee(self):
+        gallery = Gallery.objects.create(photographer=self.studio, name="Gallery", slug="bulk-gallery")
+        gallery.assigned_members.add(self.member)
+        self.client.force_login(self.owner)
+        url = studio_url(self.studio, "photographer_workspace:gallery_actions")
+        response = self.client.post(url, {"gallery_ids": [gallery.pk], "action": "status", "status": Gallery.Status.DELIVERED})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(ProfessionalAssignmentEvent.objects.filter(record_kind="gallery", record_id=gallery.pk, change="completed").exists())
+
+    def test_deleted_editing_assignment_has_durable_notice(self):
+        editing = ScheduleConstraint.objects.create(studio=self.studio, kind=ScheduleConstraint.Kind.EDITING,
+            title="Private editing", starts_at=timezone.now(), ends_at=timezone.now()+timedelta(hours=1))
+        editing.assigned_members.add(self.member)
+        pk = editing.pk
+        editing.delete()
+        self.assertTrue(ProfessionalAssignmentEvent.objects.filter(record_kind="editing", record_id=pk, change="deleted").exists())
+        self.assertTrue(self.notices().filter(title="Assignment removed").exists())
