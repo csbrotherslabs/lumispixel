@@ -56,7 +56,12 @@ def studio_entry(request, workspace_path=""):
     match = resolve(prefix + workspace_path)
     if match.namespace != "photographer_workspace" or match.url_name not in READ_ONLY_ROUTES:
         raise Http404
-    # Until navigation is scoped, prevent links from silently switching a member\n    # into another studio. Only the legacy-default studio can render this page.\n    from .access import access_for\n    if access_for(request.user).studio.pk != request.studio.pk:\n        raise PermissionDenied("Scoped navigation is not yet available for this studio.")\n    original_match = request.resolver_match
+    # Until navigation is scoped, prevent links from silently switching a member
+    # into another studio. Only the legacy-default studio can render this page.
+    from .access import access_for
+    if access_for(request.user).studio.pk != request.studio.pk:
+        raise PermissionDenied("Scoped navigation is not yet available for this studio.")
+    original_match = request.resolver_match
     request.resolver_match = match
     try:
         response = match.func(request, *match.args, **match.kwargs)
