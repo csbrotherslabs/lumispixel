@@ -180,6 +180,31 @@ class ProfessionalAssignmentEvent(models.Model):
         indexes = [models.Index(fields=["recipient", "membership", "record_kind", "record_id", "-id"], name="pro_assignment_latest")]
 
 
+class AssignmentDirtyLink(models.Model):
+    """Transactionally captured current-state evidence, even for raw M2M writes."""
+    record_kind = models.CharField(max_length=20)
+    record_id = models.PositiveBigIntegerField()
+    membership_id = models.PositiveBigIntegerField()
+    studio_id = models.PositiveBigIntegerField()
+    revision = models.PositiveBigIntegerField(default=1)
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("record_kind", "record_id", "membership_id", "studio_id"),
+            name="assignment_dirty_link_unique")]
+        indexes = [models.Index(fields=("studio_id", "updated_at"), name="assignment_dirty_studio_time")]
+
+
+class AssignmentRecoveryCheckpoint(models.Model):
+    """Persistent worker cursor and expiring ownership lease."""
+    key = models.CharField(max_length=80, unique=True)
+    cutover = models.DateTimeField()
+    cursors = models.JSONField(default=dict)
+    lease_token = models.CharField(max_length=64, blank=True, default="")
+    lease_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class PersonalAvailability(models.Model):
     """Account-owned availability; never exposed as a studio-owned record."""
     user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="personal_availability")
