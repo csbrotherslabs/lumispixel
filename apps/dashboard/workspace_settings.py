@@ -1,9 +1,10 @@
 from django.contrib import messages
+from apps.dashboard.workspace_links import reverse, redirect
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import QueryDict
-from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.shortcuts import render
+
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import PhotographerWebsiteProfile
