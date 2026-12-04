@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse, redirect
+from django.shortcuts import render
+
 from django.views.decorators.http import require_GET
 
 from apps.accounts.models import User
