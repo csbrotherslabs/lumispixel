@@ -38,7 +38,7 @@ from apps.clients.models import (Client, ClientActivity, ClientInvoice, ClientNo
                                 MiniSession, MiniSessionSlot, MiniSessionSlotBooking, PaymentRefund)
 from apps.clients.forms import ClientTaskForm, CrmClientForm, LeadForm
 from apps.clients.services import DuplicateClientError, convert_lead_to_client, create_client_note
-from apps.billing.services import PlanConfigurationError, get_allowance
+from apps.galleries.storage_quota import storage_limit as _storage_limit_bytes, storage_quota
 from apps.clients.contracts import (DEFAULT_SIGNATURE_CONSENT, ContractDeliveryError, PhotographerSignatureForm,
                                    contract_preview_content, create_contract_from_template,
                                    send_contract_for_review, sign_contract_as_photographer,
@@ -866,16 +866,6 @@ def clients_workspace(request):
     return render(request, "photographer_workspace/clients.html", context)
 
 
-def _storage_limit_bytes(photographer):
-    """Return the authoritative storage limit from the workspace billing plan."""
-    allowance = get_allowance(photographer, "storage_bytes")
-    if allowance.is_unlimited or allowance.is_custom:
-        return None
-    if allowance.value is None:
-        raise PlanConfigurationError("Numeric storage allowance is missing a value.")
-    return allowance.value
-
-
 def _storage_state(photographer, storage_used):
     limit = _storage_limit_bytes(photographer)
     if limit is None:
@@ -895,16 +885,6 @@ def _storage_state(photographer, storage_used):
         "limit_label": _format_storage(limit),
         "available_label": _format_storage(available),
     }
-
-
-def _multipart_reserved_bytes(photographer):
-    return GalleryMultipartUpload.objects.filter(
-        photographer=photographer,
-        completed_at__isnull=True,
-        aborted_at__isnull=True,
-    ).aggregate(
-        total=Coalesce(Sum("file_size"), Value(0), output_field=DecimalField())
-    )["total"]
 
 
 def _format_storage(byte_count):
@@ -1505,6 +1485,7 @@ def _multipart_session(request, upload_uuid, *, lock=False):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def gallery_multipart_initiate(request):
     data = _json_body(request)
     if not isinstance(data, dict):
@@ -1518,12 +1499,8 @@ def gallery_multipart_initiate(request):
         size = 0
     if not name or content_type not in ALLOWED_CONTENT_TYPES or size <= 0 or size > settings.MAX_GALLERY_UPLOAD_BYTES:
         return JsonResponse({"error": "Use a JPG, PNG, or WebP image within the configured upload limit."}, status=400)
-    storage_used = Gallery.objects.for_photographer(request.studio).aggregate(
-        total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField())
-    )["total"]
-    reserved = _multipart_reserved_bytes(request.studio)
-    storage_limit = _storage_limit_bytes(request.studio)
-    if storage_limit is not None and size > max(storage_limit - storage_used - reserved, 0):
+    quota = storage_quota(request.studio, lock=True)
+    if not quota.permits(size):
         return JsonResponse({"error": "Not enough storage to upload this file."}, status=400)
     key = multipart_object_key(
         photographer_id=request.studio.pk, gallery_id=gallery.pk,
@@ -1534,10 +1511,11 @@ def gallery_multipart_initiate(request):
     except Exception:
         return JsonResponse({"error": "Could not start direct upload."}, status=502)
     try:
-        session = GalleryMultipartUpload.objects.create(
-            gallery=gallery, photographer=request.studio, object_key=key, upload_id=upload_id,
-            original_name=name, content_type=content_type, file_size=size,
-        )
+        with transaction.atomic():
+            session = GalleryMultipartUpload.objects.create(
+                gallery=gallery, photographer=request.studio, object_key=key, upload_id=upload_id,
+                original_name=name, content_type=content_type, file_size=size,
+            )
     except Exception:
         # B2 accepted the multipart upload but Django could not persist its
         # recovery record. Abort immediately so the provider cannot retain an
@@ -1730,56 +1708,54 @@ def gallery_upload_queue(request):
     profile = request.studio
     galleries = _accessible_galleries(request).select_related("client")
     if request.method == "POST":
-        gallery = get_object_or_404(galleries, pk=request.POST.get("gallery"))
-        files = request.FILES.getlist("files")
-        if not files:
-            return JsonResponse({"error": "Choose at least one image."}, status=400)
-        created, errors = [], []
-        allowed = set(ALLOWED_CONTENT_TYPES)
-        max_size = settings.MAX_GALLERY_UPLOAD_BYTES
-        storage_used = galleries.aggregate(
-            total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField())
-        )["total"]
-        storage_limit = _storage_limit_bytes(profile)
-        reserved = _multipart_reserved_bytes(profile)
-        storage_remaining = None if storage_limit is None else max(storage_limit - storage_used - reserved, 0)
-        for upload in files:
-            if upload.content_type not in allowed or upload.size > max_size:
-                errors.append({"name": upload.name, "error": "Use a JPG, PNG, or WebP image within the configured upload limit."})
-                continue
-            if storage_remaining is not None and upload.size > storage_remaining:
-                errors.append({"name": upload.name, "error": "Not enough storage to upload these files."})
-                continue
-            try:
-                valid_image = _validate_image_file(upload, upload.content_type, expected_size=upload.size)
-                upload.seek(0)
-            except OSError:
-                valid_image = False
-            if not valid_image:
-                errors.append({"name": upload.name, "error": "The file is not a valid image."})
-                continue
-            photo = GalleryPhoto(gallery=gallery, photographer=profile, file=upload, original_name=upload.name[:255], file_size=upload.size, status=GalleryPhoto.Status.COMPLETED)
-            try:
-                photo.full_clean()
-                photo.save()
-            except Exception:
-                errors.append({"name": upload.name, "error": "The image could not be validated."})
-                continue
-            schedule_face_indexing(photo.pk)
-            created.append({"id": photo.pk, "name": photo.original_name, "size": photo.file_size, "status": photo.status})
-            if storage_remaining is not None:
-                storage_remaining -= upload.size
-        if created:
-            Gallery.objects.filter(pk=gallery.pk).update(image_count=F("image_count") + len(created), storage_used=F("storage_used") + sum(item["size"] for item in created))
-            log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PHOTOS_UPLOADED,
-                                 description=f"{len(created)} photo{'s' if len(created) != 1 else ''} uploaded successfully.", actor=request.user,
-                                 metadata={"count": len(created), "files": [item["name"] for item in created[:10]]})
-        return JsonResponse({"uploads": created, "errors": errors}, status=201 if created else 400)
+        with transaction.atomic():
+            gallery = get_object_or_404(galleries, pk=request.POST.get("gallery"))
+            files = request.FILES.getlist("files")
+            if not files:
+                return JsonResponse({"error": "Choose at least one image."}, status=400)
+            created, errors = [], []
+            allowed = set(ALLOWED_CONTENT_TYPES)
+            max_size = settings.MAX_GALLERY_UPLOAD_BYTES
+            storage_remaining = storage_quota(profile, lock=True).remaining
+            for upload in files:
+                if upload.content_type not in allowed or upload.size > max_size:
+                    errors.append({"name": upload.name, "error": "Use a JPG, PNG, or WebP image within the configured upload limit."})
+                    continue
+                if storage_remaining is not None and upload.size > storage_remaining:
+                    errors.append({"name": upload.name, "error": "Not enough storage to upload these files."})
+                    continue
+                try:
+                    valid_image = _validate_image_file(upload, upload.content_type, expected_size=upload.size)
+                    upload.seek(0)
+                except OSError:
+                    valid_image = False
+                if not valid_image:
+                    errors.append({"name": upload.name, "error": "The file is not a valid image."})
+                    continue
+                photo = GalleryPhoto(gallery=gallery, photographer=profile, file=upload, original_name=upload.name[:255], file_size=upload.size, status=GalleryPhoto.Status.COMPLETED)
+                try:
+                    with transaction.atomic():
+                        photo.full_clean()
+                        photo.save()
+                except Exception:
+                    errors.append({"name": upload.name, "error": "The image could not be validated."})
+                    continue
+                schedule_face_indexing(photo.pk)
+                created.append({"id": photo.pk, "name": photo.original_name, "size": photo.file_size, "status": photo.status})
+                if storage_remaining is not None:
+                    storage_remaining -= upload.size
+            if created:
+                Gallery.objects.filter(pk=gallery.pk).update(image_count=F("image_count") + len(created), storage_used=F("storage_used") + sum(item["size"] for item in created))
+                log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PHOTOS_UPLOADED,
+                                     description=f"{len(created)} photo{'s' if len(created) != 1 else ''} uploaded successfully.", actor=request.user,
+                                     metadata={"count": len(created), "files": [item["name"] for item in created[:10]]})
+            return JsonResponse({"uploads": created, "errors": errors}, status=201 if created else 400)
     upload_records = _accessible_photos(request)
     visible_upload_records = upload_records.filter(upload_queue_dismissed=False)
     counts = {status: visible_upload_records.filter(status=status).count() for status in GalleryPhoto.Status.values}
     uploads = visible_upload_records.select_related("gallery")[:100]
-    storage_used = galleries.aggregate(total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()))["total"]
+    quota = storage_quota(profile)
+    storage_used = quota.used + quota.reserved
     storage_state = _storage_state(profile, storage_used)
     storage_percent = storage_state["percent"]
     selected_gallery = galleries.filter(pk=request.GET.get("gallery")).first() if request.GET.get("gallery") else None
