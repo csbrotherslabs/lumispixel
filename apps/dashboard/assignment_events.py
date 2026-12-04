@@ -5,13 +5,14 @@ import json
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.clients.models import ClientSession, MiniSession
 from apps.galleries.models import Gallery
 from apps.notifications.events import emit
-from apps.notifications.email_delivery import public_url, queue_transactional_email
+from apps.notifications.email_delivery import delivery_key, public_url, queue_transactional_email
 from .access import access_for, studio_account_eligible
 from .models import ProfessionalAssignmentEvent, ProfessionalNotificationPreference, ScheduleConstraint, StudioMembership
 
@@ -61,6 +62,15 @@ def preferences(user):
     return (row.in_app, row.email) if row else (True, False)
 
 
+def state_fingerprint(obj):
+    def normalized(value):
+        return value.astimezone(utc.utc).isoformat() if isinstance(value, datetime) and timezone.is_aware(value) else str(value)
+    state = {field: normalized(getattr(obj, field, "")) for field in (
+        "status", "starts_at", "ends_at", "duration_minutes", "location", "kind",
+        "archived_at", "deleted_at", "slot_count", "slot_duration_minutes", "buffer_minutes")}
+    return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+
+
 @transaction.atomic
 def publish_assignment(obj, member, change):
     if change not in LABELS or not member_allowed(member, obj):
@@ -72,12 +82,7 @@ def publish_assignment(obj, member, change):
     member = StudioMembership.objects.select_related("user", "studio").filter(pk=member.pk).first()
     if member is None or not member_allowed(member, obj):
         return
-    def normalized(value):
-        return value.astimezone(utc.utc).isoformat() if isinstance(value, datetime) and timezone.is_aware(value) else str(value)
-    state = {field: normalized(getattr(obj, field, "")) for field in (
-        "status", "starts_at", "ends_at", "duration_minutes", "location", "kind",
-        "archived_at", "deleted_at", "slot_count", "slot_duration_minutes", "buffer_minutes")}
-    fingerprint = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+    fingerprint = state_fingerprint(obj)
     history = ProfessionalAssignmentEvent.objects.filter(recipient=member.user, membership=member,
         record_kind=KINDS[type(obj)], record_id=obj.pk)
     latest = history.order_by("-pk").first()
@@ -87,32 +92,54 @@ def publish_assignment(obj, member, change):
     transition = hashlib.sha256(f"{member.user_id}:{member.pk}:{KINDS[type(obj)]}:{obj.pk}:{change}:{fingerprint}:{latest.pk if latest else 0}".encode()).hexdigest()
     event, created = ProfessionalAssignmentEvent.objects.get_or_create(transition_key=transition,
         defaults=dict(recipient=member.user, membership=member, record_kind=KINDS[type(obj)],
-            record_id=obj.pk, change=change, state_fingerprint=fingerprint, email_expected=email))
+            record_id=obj.pk, change=change, state_fingerprint=fingerprint, email_expected=email, in_app_expected=in_app))
     if not created:
         return
     key = f"professional.assignment:{event.pk}"
-    url = reverse("accounts:professional-assignments")
-    if in_app:
-        emit(recipient=member.user, event_key=key, title=LABELS[change],
-             message=MESSAGE, action_url=url)
     if email:
+        event.recipient_email_key = delivery_key(event_key=key, recipients=[member.user.email])
+        event.save(update_fields=["recipient_email_key"])
+    if change != "deleted":
+        dispatch_event(event)
+    return event
+
+
+def dispatch_event(event):
+    """Create missing channel obligations, preserving original preference/recipient evidence."""
+    from apps.notifications.models import EmailDelivery, EmailIntent, NotificationEventReceipt
+    if not event_eligible(event):
+        return {"in_app": 0, "email": 0}
+    key = f"professional.assignment:{event.pk}"
+    user = event.recipient
+    in_app, email = preferences(user)
+    url = reverse("accounts:professional-assignments")
+    result = {"in_app": 0, "email": 0}
+    if in_app and event.in_app_expected and not NotificationEventReceipt.objects.filter(
+            recipient=user, event_key=hashlib.sha256(key.encode()).hexdigest()).exists():
+        emit(recipient=user, event_key=key, title=LABELS[event.change],
+             message=MESSAGE, action_url=url)
+        result["in_app"] = 1
+    expiry = event.created_at + timedelta(days=7)
+    if (email and event.email_expected and expiry > timezone.now()
+            and event.recipient_email_key
+            and event.recipient_email_key == delivery_key(event_key=key, recipients=[user.email])
+            and not EmailDelivery.objects.filter(event_key=key).exists()
+            and not EmailIntent.objects.filter(event_key=key).filter(
+                Q(cancelled_at__isnull=False) | Q(delivery__isnull=False)).exists()):
         queue_transactional_email(event_key=key, subject="LumisPixel professional update",
-            plain_body=MESSAGE + "\n\n" + public_url(url), recipients=[member.user.email],
+            plain_body=MESSAGE + "\n\n" + public_url(url), recipients=[user.email],
             lifecycle_kind="professional.assignment", lifecycle_context={"event_id": event.pk},
-            expires_at=timezone.now() + timedelta(days=7),
-            supersession_scope=f"professional.assignment:{member.user_id}:{member.pk}:{event.record_kind}:{event.record_id}")
+            expires_at=expiry,
+            supersession_scope=f"professional.assignment:{user.pk}:{event.membership_id}:{event.record_kind}:{event.record_id}")
+        result["email"] = 1
+    return result
 
 
-def delivery_eligible(delivery):
-    event = ProfessionalAssignmentEvent.objects.select_related(
-        "recipient", "membership__user", "membership__studio").filter(
-        pk=delivery.lifecycle_context.get("event_id")).first()
+def event_eligible(event):
     if not event or event.record_kind not in MODELS or event.change not in LABELS:
         return False
     member, user = event.membership, event.recipient
-    if member.user_id != user.pk or not studio_account_eligible(user) or member.status != StudioMembership.Status.ACTIVE or not preferences(user)[1]:
-        return False
-    if [value.casefold() for value in delivery.recipients] != [user.email.casefold()]:
+    if member.user_id != user.pk or not studio_account_eligible(user) or member.status != StudioMembership.Status.ACTIVE:
         return False
     if ProfessionalAssignmentEvent.objects.filter(recipient=user, membership=member,
             record_kind=event.record_kind, record_id=event.record_id, pk__gt=event.pk).exists():
@@ -121,7 +148,9 @@ def delivery_eligible(delivery):
     owner_field = "studio_id" if model is ScheduleConstraint else "photographer_id"
     obj = model.objects.filter(pk=event.record_id, **{owner_field: member.studio_id}).first()
     if event.change == "deleted":
-        if obj is not None:
+        # A deletion signal publishes while the row is still present. The
+        # original dispatch is handled after deletion by the recovery worker.
+        if model.objects.filter(pk=event.record_id).exists():
             return False
         try:
             return access_for(user, studio=member.studio).allows_view(MODELS[event.record_kind][1])
@@ -129,7 +158,17 @@ def delivery_eligible(delivery):
             return False
     if not obj or not member_allowed(member, obj):
         return False
+    if event.state_fingerprint and event.state_fingerprint != state_fingerprint(obj):
+        return False
     assigned = obj.assigned_members.filter(pk=member.pk).exists()
     if event.change == "removed":
         return not assigned
     return assigned and (event.change == "cancelled" or available_record(obj))
+
+
+def delivery_eligible(delivery):
+    event = ProfessionalAssignmentEvent.objects.select_related(
+        "recipient", "membership__user", "membership__studio").filter(
+        pk=delivery.lifecycle_context.get("event_id")).first()
+    return bool(event and event_eligible(event) and preferences(event.recipient)[1]
+        and [value.casefold() for value in delivery.recipients] == [event.recipient.email.casefold()])

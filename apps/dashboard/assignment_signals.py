@@ -1,7 +1,7 @@
 """Capture changes to canonical M2M assignments and persisted lifecycle fields."""
-from django.db.models.signals import m2m_changed, post_save, pre_save, pre_delete
+from django.db.models.signals import m2m_changed, post_save, pre_save, pre_delete, post_delete
 
-from .assignment_events import KINDS, publish_assignment
+from .assignment_events import KINDS, dispatch_event, publish_assignment
 from .models import StudioMembership
 
 FIELDS = ("status", "starts_at", "ends_at", "duration_minutes", "location",
@@ -75,8 +75,17 @@ def before_delete(sender, instance, using="default", origin=None, **kwargs):
     # Ignore account/studio cascade teardown; only direct domain deletions.
     if using != "default" or (origin is not None and getattr(origin, "model", type(origin)) is not sender):
         return
+    instance._professional_deleted_events = []
     for member in instance.assigned_members.select_related("user", "studio"):
-        publish_assignment(instance, member, "deleted")
+        event = publish_assignment(instance, member, "deleted")
+        if event:
+            instance._professional_deleted_events.append(event)
+
+
+def after_delete(sender, instance, using="default", **kwargs):
+    if using == "default":
+        for event in getattr(instance, "_professional_deleted_events", []):
+            dispatch_event(event)
 
 
 for model in KINDS:
@@ -86,3 +95,4 @@ for model in KINDS:
     pre_save.connect(before_save, sender=model, dispatch_uid=f"professional.before.{label}")
     post_save.connect(after_save, sender=model, dispatch_uid=f"professional.after.{label}")
     pre_delete.connect(before_delete, sender=model, dispatch_uid=f"professional.delete.{label}")
+    post_delete.connect(after_delete, sender=model, dispatch_uid=f"professional.deleted.{label}")

@@ -172,6 +172,8 @@ class ProfessionalAssignmentEvent(models.Model):
     transition_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
     state_fingerprint = models.CharField(max_length=64, blank=True, default="")
     email_expected = models.BooleanField(default=False)
+    in_app_expected = models.BooleanField(default=False)
+    recipient_email_key = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
