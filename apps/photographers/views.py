@@ -427,9 +427,6 @@ def theme_preview(request, theme_slug):
     if not theme:
         return redirect("photographers:onboarding-theme")
     website, _ = PhotographerWebsiteProfile.objects.get_or_create(photographer_profile=profile)
-    if request.method == "POST":
-        website = PhotographerWebsiteProfile.objects.select_for_update().get(pk=website.pk)
-        profile.refresh_from_db()
     section_keys = resolved_section_keys(theme["value"])
     sections = [dict(key=key, **SECTION_LIBRARY[key]) for key in section_keys]
     return render(request, theme["preview_template"], {"profile": profile, "website": website, "projects": website.projects.all()[:3], "theme": theme, "sections": sections, "demo": preview_content(profile, website), "sample_label": "Completed theme preview"})
@@ -471,9 +468,6 @@ def selected_theme_preview(request):
 
     profile = _photographer_profile(request.user)
     website, _ = PhotographerWebsiteProfile.objects.get_or_create(photographer_profile=profile)
-    if request.method == "POST":
-        website = PhotographerWebsiteProfile.objects.select_for_update().get(pk=website.pk)
-        profile.refresh_from_db()
     definition = THEME_DEFINITIONS[state["theme_value"]]
     theme = dict(value=state["theme_value"], **definition)
     section_keys = [key for key in state.get("sections", []) if key in SECTION_LIBRARY]

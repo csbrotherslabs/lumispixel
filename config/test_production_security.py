@@ -56,6 +56,7 @@ class ProductionConfigurationTests(SimpleTestCase):
         env["PYTHON_DOTENV_DISABLED"] = "1"
         env.update({
             "DJANGO_DEBUG": "0",
+            "EMAIL_PAYLOAD_KEYS": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
             "DB_TRANSACTION_POOLING": "0",
             "USER_UPLOAD_STORAGE_BACKEND": "local",
             "DJANGO_SECRET_KEY": "production-test-secret-key-not-real-123456789",
