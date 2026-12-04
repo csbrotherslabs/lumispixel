@@ -2,6 +2,8 @@ import json
 from datetime import datetime, timedelta, timezone as utc
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.test import Client as Browser, TestCase
 from django.urls import reverse
 
@@ -83,7 +85,18 @@ class ProfessionalScheduleTests(TestCase):
         self.assertTrue(self.check(member=self.b_member)["available"])
 
     def test_cross_tenant_corrupt_assignment_is_not_used(self):
-        self.booking(self.a, "Mismatched relation", self.b_member)
+        row = self.booking(self.a, "Mismatched relation")
+        with self.assertRaises(ValidationError), transaction.atomic():
+            row.assigned_members.add(self.b_member)
+        self.assertFalse(row.assigned_members.exists())
+        # Exercise the read-side defense independently of the write guard.
+        field = ClientSession._meta.get_field("assigned_members")
+        link = field.remote_field.through.objects.create(**{
+            field.m2m_field_name() + "_id": row.pk,
+            field.m2m_reverse_field_name() + "_id": self.b_member.pk,
+        })
+        self.assertIsNotNone(link.pk)
+        self.assertTrue(row.assigned_members.filter(pk=self.b_member.pk).exists())
         self.assertTrue(self.check(member=self.b_member)["available"])
 
     def test_same_studio_exclusion_is_preserved(self):

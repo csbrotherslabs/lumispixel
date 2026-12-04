@@ -9,6 +9,7 @@ from django.test import TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
 
 from apps.accounts.models import PhotographerProfile, User
+from apps.billing.models import Plan
 from apps.clients.models import Client, ClientSession
 from .models import StudioMembership
 from .schedule_mutations import require_available
@@ -16,6 +17,15 @@ from .schedule_mutations import require_available
 
 @skipUnlessDBFeature("has_select_for_update")
 class ScheduleConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        super().setUp()
+        # TransactionTestCase flushes migration-seeded catalog rows. Provision
+        # the minimum billing prerequisite for real profile/subscription creation
+        # on every test, independent of suite order.
+        Plan.objects.update_or_create(code="free", defaults={
+            "name": "Free", "is_active": True, "customer_selectable": True,
+        })
+
     def studio(self, code):
         owner = User.objects.create_user(email=code+"@example.test", email_verified=True,
             account_status=User.AccountStatus.ACTIVE)
@@ -36,13 +46,16 @@ class ScheduleConcurrencyTests(TransactionTestCase):
                         with connection.cursor() as cursor:
                             cursor.execute("SET LOCAL lock_timeout = '10s'")
                     studio = PhotographerProfile.objects.get(pk=studio_id)
-                    require_available(studio, starts, 60, member_ids=member_ids)
+                    try:
+                        require_available(studio, starts, 60, member_ids=member_ids)
+                    except ValidationError as exc:
+                        if exc.messages != ["The selected time is unavailable. Choose another time."]:
+                            raise
+                        return False
                     row = ClientSession.objects.create(photographer=studio, client_id=client_id,
                         starts_at=starts, duration_minutes=60, session_type="Portrait")
                     row.assigned_members.set(member_ids)
                 return True
-            except ValidationError:
-                return False
             finally:
                 connections["default"].close()
         with ThreadPoolExecutor(max_workers=2) as pool:

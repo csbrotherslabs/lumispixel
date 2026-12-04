@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -48,7 +50,20 @@ class ProfessionalDashboardTests(TestCase):
         own = self.shoot(self.own, "Owner shoot")
         assigned = self.shoot(self.other, "My assigned shoot", member=self.member)
         self.shoot(self.other, "Unassigned manager shoot")
-        self.shoot(self.foreign, "Foreign booking", member=self.member)
+        foreign = self.shoot(self.foreign, "Foreign booking")
+        # The ordinary relationship writer must reject cross-studio assignments.
+        with self.assertRaises(ValidationError), transaction.atomic():
+            foreign.assigned_members.add(self.member)
+        self.assertFalse(foreign.assigned_members.exists())
+        # Simulate pre-existing corruption below the related-manager guard.
+        # The read path must still exclude the foreign booking.
+        field = ClientSession._meta.get_field("assigned_members")
+        link = field.remote_field.through.objects.create(**{
+            field.m2m_field_name() + "_id": foreign.pk,
+            field.m2m_reverse_field_name() + "_id": self.member.pk,
+        })
+        self.assertIsNotNone(link.pk)
+        self.assertTrue(foreign.assigned_members.filter(pk=self.member.pk).exists())
         self.shoot(self.other, "Cancelled shoot", member=self.member, status=ClientSession.Status.CANCELLED)
         staff = StudioMembership.objects.create(studio=self.own, user=self.account("staff-pro@example.com"),
             role=StudioMembership.Role.PHOTOGRAPHER, status=StudioMembership.Status.ACTIVE)
