@@ -103,7 +103,9 @@ class ProfessionalDashboardTests(TestCase):
         Notification.objects.create(recipient=self.user, title="Mine", message="My message")
         Notification.objects.create(recipient=self.foreign.user, title="Secret notice", message="Secret message")
         response = self.client.get(self.url)
-        self.assertEqual(response.context["unread_count"], 1)
+        # Assignment creation now generates a recipient-specific notice too.
+        self.assertEqual(response.context["unread_count"], 2)
+        self.assertTrue(Notification.objects.filter(recipient=self.user, title="New assignment").exists())
         self.assertEqual(response.context["editing_count"], 1)
         self.assertContains(response, "My editing")
         self.assertNotContains(response, "Other editing")
