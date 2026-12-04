@@ -12,6 +12,9 @@ from apps.notifications.brevo_transport import recipients_allowed
 class Command(BaseCommand):
     help = "Check email configuration without sending messages or printing secrets."
 
+    def add_arguments(self, parser):
+        parser.add_argument('--require-cutover', action='store_true', help='Require an explicitly configured historical reconciliation boundary.')
+
     def handle(self, *args, **options):
         failures = []
         def check(label, passed):
@@ -57,7 +60,10 @@ class Command(BaseCommand):
             valid_cutoff = bool(cutoff and timezone.is_aware(cutoff) and cutoff <= timezone.now())
         except (ValueError, TypeError):
             valid_cutoff = False
-        self.stdout.write("Business reconciliation: " + ("configured" if valid_cutoff else "not configured or invalid"))
+        if options.get("require_cutover"):
+            check("Business reconciliation cutover", valid_cutoff)
+        else:
+            self.stdout.write("Business reconciliation: " + ("configured" if valid_cutoff else "not configured or invalid"))
         check("Retention setting", settings.EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS >= 0)
         if failures:
             raise CommandError("Email configuration not ready: " + ", ".join(failures))

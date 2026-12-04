@@ -1,0 +1,67 @@
+name: Upstream historical migration rehearsal
+on:
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  legacy-upgrade:
+    name: PR 1175 legacy migration rehearsal
+    if: github.head_ref == 'feat/photographer-website-publishing' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'feat/photographer-website-publishing')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      LUMISPIXEL_MIGRATION_VALIDATION: '1'
+      LUMISPIXEL_MIGRATION_DB_PASSWORD: 'ci-only-rehearsal-password'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Provision a disposable loopback-only PostgreSQL 18 database
+        run: |
+          set -euo pipefail
+          docker run -d --name lp-upgrade --network host -e POSTGRES_PASSWORD=ci-only-admin postgres:18 postgres -p 5433 -c listen_addresses=127.0.0.1
+          for i in $(seq 1 60); do
+            if docker exec lp-upgrade pg_isready -h 127.0.0.1 -p 5433 -U postgres; then break; fi
+            sleep 2
+          done
+          docker exec lp-upgrade pg_isready -h 127.0.0.1 -p 5433 -U postgres
+          docker exec lp-upgrade psql -U postgres -p 5433 -v ON_ERROR_STOP=1 -c "CREATE ROLE lumispixel_migration_user LOGIN PASSWORD 'ci-only-rehearsal-password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;"
+          docker exec lp-upgrade createdb -U postgres -p 5433 -O lumispixel_migration_user lumispixel_migration_validation
+      - name: Build and capture synthetic 122-migration baseline
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/legacy-baseline" 5e342dc21fd17eb51504d7e419c1fb7f700b7dab
+          cp config/settings_test.py config/settings_migration_validation.py config/validate_migration_target.py config/seed_migration_baseline.py config/compare_migration_snapshot.py "$RUNNER_TEMP/legacy-baseline/config/"
+          cd "$RUNNER_TEMP/legacy-baseline"
+          python -m config.validate_migration_target
+          python manage.py migrate --settings=config.settings_migration_validation --noinput
+          python -m config.seed_migration_baseline
+          python -m config.compare_migration_snapshot
+      - name: Restore pre-upgrade backup to a new disposable database
+        run: |
+          set -euo pipefail
+          docker exec lp-upgrade pg_dump -U postgres -p 5433 -Fc lumispixel_migration_validation > "$RUNNER_TEMP/legacy-baseline.dump"
+          test -s "$RUNNER_TEMP/legacy-baseline.dump"
+          docker exec lp-upgrade psql -U postgres -p 5433 -v ON_ERROR_STOP=1 -c 'ALTER DATABASE lumispixel_migration_validation RENAME TO lumispixel_migration_source;'
+          docker exec lp-upgrade createdb -U postgres -p 5433 -O lumispixel_migration_user lumispixel_migration_validation
+          docker exec -i lp-upgrade pg_restore -U postgres -p 5433 --exit-on-error --no-owner --role=lumispixel_migration_user -d lumispixel_migration_validation < "$RUNNER_TEMP/legacy-baseline.dump"
+          cd "$RUNNER_TEMP/legacy-baseline"
+          python -m config.compare_migration_snapshot
+      - name: Upgrade restored baseline and prove historical data invariants
+        run: |
+          set -euo pipefail
+          python -m config.validate_migration_target plan
+          python manage.py migrate --settings=config.settings_migration_validation --noinput
+          python -m config.compare_migration_snapshot
+          python manage.py makemigrations --check --dry-run --settings=config.settings_migration_validation
+          python manage.py deployment_preflight --settings=config.settings_migration_validation
+          python manage.py verify_database_restore --settings=config.settings_migration_validation
+      - name: Remove disposable database container
+        if: always()
+        run: docker rm -f -v lp-upgrade || true

@@ -5,6 +5,7 @@ on:
     branches: [dev, main]
 jobs:
   guard:
+    name: Email architecture guard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
