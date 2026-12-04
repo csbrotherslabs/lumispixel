@@ -37,6 +37,7 @@ urlpatterns = [
     path("billing/", include("apps.billing.urls")),
     path("notifications/", include("apps.notifications.urls")),
     path("photographer/workspace/studios/<int:studio_id>/", studio_entry, name="studio_workspace_entry"),
+    path("photographer/workspace/studios/<int:studio_id>/<path:workspace_path>", studio_entry, name="studio_workspace_module"),
     path("photographer/workspace/settings/", workspace_settings),
     path("photographer/workspace/clients/<int:pk>/contracts/", client_contracts, name="client_contracts"),
     path("photographer/workspace/", include("apps.dashboard.urls")),
