@@ -959,7 +959,7 @@ def galleries_dashboard(request):
             days = (gallery.event_date - timezone.localdate()).days
             deadlines.append({"gallery": gallery, "type": "Delivery target", "date": gallery.event_date, "urgency": "Urgent" if days <= 3 else "Upcoming", "urgent": days <= 3})
     attention = []
-    failed_jobs = AIJob.objects.for_photographer(request.studio).filter(status=AIJob.Status.FAILED).count()
+    failed_jobs = AIJob.objects.for_photographer(request.studio).filter(gallery__in=galleries, status=AIJob.Status.FAILED).count() if request.studio_access.allows_view("ai") else 0
     if failed_jobs:
         attention.append({"icon": "bi-exclamation-triangle", "title": f"{failed_jobs} processing job{'s' if failed_jobs != 1 else ''} failed", "description": "Review the failure details and retry when ready.", "url": reverse("photographer_workspace:ai_processing"), "action": "Review failures", "tone": "danger"})
     ready_count = galleries.filter(status=Gallery.Status.READY).count()
@@ -996,7 +996,7 @@ def _accessible_albums(request):
 
 
 def _accessible_gallery_activity(request):
-    return GalleryActivity.objects.filter(gallery__in=_accessible_galleries(request)).distinct()
+    return GalleryActivity.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)).distinct()
 
 
 def _unique_gallery_slug(profile, name, exclude_pk=None):
@@ -3280,7 +3280,9 @@ def bookings_dashboard(request):
     upcoming = all_sessions.filter(starts_at__gte=now).exclude(status__in=[ClientSession.Status.CANCELLED, ClientSession.Status.COMPLETED]).order_by("starts_at")
     today_sessions = list(all_sessions.filter(starts_at__date=today).exclude(status=ClientSession.Status.CANCELLED).order_by("starts_at")[:5])
 
-    open_invoices = ClientInvoice.objects.filter(photographer=profile).exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID])
+    can_view_financials = request.studio_access.allows_view("financials")
+    finance_records = ClientInvoice.objects.filter(photographer=profile) if can_view_financials else ClientInvoice.objects.none()
+    open_invoices = finance_records.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID])
     overdue_invoices = open_invoices.filter(due_date__lt=today)
     tentative = upcoming.filter(status=ClientSession.Status.TENTATIVE)
 
@@ -3299,8 +3301,8 @@ def bookings_dashboard(request):
     period_days = int(revenue_period)
     period_start = today - timedelta(days=period_days - 1)
     previous_start = period_start - timedelta(days=period_days)
-    invoices = ClientInvoice.objects.filter(photographer=profile, created_at__date__range=(period_start, today)).exclude(status=ClientInvoice.Status.VOID)
-    previous_total = ClientInvoice.objects.filter(photographer=profile, created_at__date__range=(previous_start, period_start - timedelta(days=1))).exclude(status=ClientInvoice.Status.VOID).aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
+    invoices = finance_records.filter(created_at__date__range=(period_start, today)).exclude(status=ClientInvoice.Status.VOID)
+    previous_total = finance_records.filter(created_at__date__range=(previous_start, period_start - timedelta(days=1))).exclude(status=ClientInvoice.Status.VOID).aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
     revenue_total = invoices.aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
     collected = invoices.aggregate(total=Coalesce(Sum("amount_paid"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
     confirmed = invoices.exclude(status=ClientInvoice.Status.DRAFT).aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
@@ -3329,16 +3331,22 @@ def bookings_dashboard(request):
         ClientActivity.EventType.CONSULTATION_SCHEDULED: "bi-calendar-event",
     }
     supported_events = list(activity_styles)
-    recent_activity = [{"icon": activity_styles[activity.event_type], "description": activity.description or activity.get_event_type_display(), "related": str(activity.client or activity.lead or "Booking workspace"), "occurred_at": activity.occurred_at} for activity in ClientActivity.objects.filter(photographer=profile, event_type__in=supported_events).select_related("lead", "client")[:5]]
+    if not can_view_financials:
+        supported_events.remove(ClientActivity.EventType.PAYMENT_RECEIVED)
+    booking_activity = ClientActivity.objects.filter(photographer=profile, event_type__in=supported_events)
+    if request.studio_access.membership is not None:
+        booking_activity = booking_activity.filter(booking__in=all_sessions)
+    recent_activity = [{"icon": activity_styles[activity.event_type], "description": activity.description or activity.get_event_type_display(), "related": str(activity.client or activity.lead or "Booking workspace"), "occurred_at": activity.occurred_at} for activity in booking_activity.select_related("lead", "client")[:5]]
 
     context = _dashboard_context(request, "bookings", "Overview")
     context.update({
+        "can_view_financials": can_view_financials,
         "booking_state": request.GET.get("state") if request.GET.get("state") in {"loading", "error"} else "ready",
         "booking_metrics": [
             {"label": "Upcoming Bookings", "value": upcoming.count(), "icon": "bi-calendar2-check", "context": "Tentative and confirmed sessions"},
             {"label": "Bookings This Month", "value": all_sessions.filter(starts_at__date__gte=month_start, starts_at__date__lt=next_month).exclude(status=ClientSession.Status.CANCELLED).count(), "icon": "bi-calendar3", "context": today.strftime("%B %Y")},
             {"label": "Pending Confirmations", "value": tentative.count(), "icon": "bi-clock-history", "context": "Tentative upcoming sessions"},
-            {"label": "Booking Revenue", "value": f"{profile.default_currency} {revenue_total:,.2f}", "icon": "bi-graph-up-arrow", "context": revenue_periods[revenue_period]},
+            *([{"label": "Booking Revenue", "value": f"{profile.default_currency} {revenue_total:,.2f}", "icon": "bi-graph-up-arrow", "context": revenue_periods[revenue_period]}] if can_view_financials else []),
         ],
         "today_focus": focus[:5], "today_sessions": today_sessions, "upcoming_bookings": upcoming_bookings,
         "booking_stages": booking_stages, "revenue_period": revenue_period, "revenue_periods": revenue_periods.items(),
@@ -4438,6 +4446,8 @@ def constraint_action(request, pk):
 @require_GET
 def analytics_overview(request):
     """Render owner-scoped analytics directly from operational records."""
+    if not request.studio_access.allows_view("financials"):
+        raise PermissionDenied("This report includes financial data.")
     context = _dashboard_context(request, "analytics", "Analytics")
     context.update(build_analytics_overview(request.studio, request.GET, request.path))
     if request.GET.get("export") == "csv":
@@ -5474,6 +5484,8 @@ def team_member_detail(request, pk, manage=False):
             "availability": membership.availability,
         }
         if action in {"activate", "deactivate", "suspend", "reactivate"}:
+            if actor_access.membership is not None and membership.role == StudioMembership.Role.MANAGER:
+                raise PermissionDenied("Only the studio owner can change manager access.")
             if membership.user_id == request.user.id:
                 errors["access"] = "You cannot change your own access or role."
             if request.POST.get("confirm") != "yes":
@@ -5648,6 +5660,8 @@ def team_member_detail(request, pk, manage=False):
 def invite_member(request):
     profile = request.studio_access.studio
     actor_access = access_for(request.user, studio=profile, require="manage_members")
+    if actor_access.membership is not None and request.POST.get("role") == StudioMembership.Role.MANAGER:
+        raise PermissionDenied("Only the studio owner can invite a manager.")
     from .models import StudioRole
     selected_role = None
     if request.POST.get("access_role"):
