@@ -77,6 +77,13 @@ def roles(request):
                 else:
                     role.name = name
                     role.save(update_fields=["name"])
+                # Newly saved custom roles are explicitly action-scoped. Never
+                # interpret an omitted action as a grant. Predefined legacy
+                # templates retain their compatibility behavior until edited.
+                for permission in ACTIONS:
+                    module = permission.split(".", 1)[0]
+                    if module in grants:
+                        grants.setdefault(permission, "none")
                 role.grants.all().delete()
                 StudioRolePermission.objects.bulk_create([StudioRolePermission(role=role, permission=p, scope=s) for p,s in grants.items() if p in (MODULES | ACTIONS) - PROTECTED and s in SCOPES])
                 changes = {"before": before, "after": grants, "name": name}

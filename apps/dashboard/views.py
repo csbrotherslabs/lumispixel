@@ -2985,7 +2985,7 @@ def bookings_dashboard(request):
             if action in {"create_booking", "edit_booking", "create_consultation", "edit_consultation"} and not access.allows_action("bookings." + required):
                 raise PermissionDenied
         if request.POST.get("action") == "edit_booking" and request.POST.get("pricing_only") == "1":
-            if not request.studio_access.allows("schedule") or not request.studio_access.allows_view("financials"):
+            if not request.studio_access.allows("schedule") or not request.studio_access.allows_view("financials") or not request.studio_access.allows_action("financials.update"):
                 raise PermissionDenied
             try:
                 terms = parse_payment_terms(request.POST, profile.default_currency)
@@ -3646,7 +3646,7 @@ def contract_detail(request, pk):
     """Display a contract only when its booking is accessible in this studio."""
     accessible_bookings = scope_assigned(ClientSession.objects.all(), request.studio_access)
     contract = get_object_or_404(
-        Contract.objects.filter(photographer=request.studio, booking__in=accessible_bookings)
+        Contract.objects.filter(photographer=request.studio, booking__in=accessible_bookings, client_id=F("booking__client_id"))
         .select_related("booking", "client", "template", "created_by"),
         pk=pk,
     )
@@ -3680,7 +3680,7 @@ def contract_detail(request, pk):
 def _accessible_contract(request, pk):
     accessible_bookings = scope_assigned(ClientSession.objects.all(), request.studio_access)
     return get_object_or_404(
-        Contract.objects.filter(photographer=request.studio, booking__in=accessible_bookings)
+        Contract.objects.filter(photographer=request.studio, booking__in=accessible_bookings, client_id=F("booking__client_id"))
         .select_related("booking", "client", "photographer", "photographer__user",
                         "photographer_signature"), pk=pk,
     )
@@ -3766,7 +3766,7 @@ def contract_preview(request, pk):
 def contract_discard(request, pk):
     accessible = scope_assigned(ClientSession.objects.all(), request.studio_access)
     with transaction.atomic():
-        contract = get_object_or_404(Contract.objects.select_for_update().filter(photographer=request.studio, booking__in=accessible), pk=pk)
+        contract = get_object_or_404(Contract.objects.select_for_update().filter(photographer=request.studio, booking__in=accessible, client_id=F("booking__client_id")), pk=pk)
         booking_id = contract.booking_id
         if contract.status not in (Contract.Status.DRAFT, Contract.Status.READY) or contract.send_count or contract.sent_at or contract.last_sent_at or contract.viewed_at or contract.signed_at:
             messages.error(request, "Only unsent agreements can be discarded.")
@@ -4433,8 +4433,9 @@ def booking_action(request, pk):
     session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access), pk=pk)
     action = request.POST.get("action")
     from .route_permissions import require_dispatch_action
-    if request.studio_access.membership is not None and action in {"confirm":"update","mark_complete":"update","cancel":"update"}:
+    if request.studio_access.membership is not None:
         require_dispatch_action(request.studio_access, "schedule", action, {"confirm":"update","mark_complete":"update","cancel":"update"})
+        require_dispatch_action(request.studio_access, "bookings", action, {"confirm":"update","mark_complete":"update","cancel":"update"})
     if action == "confirm" and hasattr(session, "platform_booking"):
         from apps.marketplace.booking_approval import confirm_booking
         from django.core.exceptions import ValidationError
@@ -5608,7 +5609,7 @@ def team_member_detail(request, pk, manage=False):
                 membership.status = target_status
                 membership.save(update_fields=["status", "updated_at"])
         elif action == "assign_booking":
-            if not actor_access.allows_action("bookings.update") or not actor_access.allows_view("bookings"):
+            if not actor_access.allows("assignments") or not actor_access.allows_action("bookings.update") or not actor_access.allows_view("bookings"):
                 raise PermissionDenied
             with transaction.atomic():
                 PhotographerProfile.objects.select_for_update().get(pk=profile.pk)

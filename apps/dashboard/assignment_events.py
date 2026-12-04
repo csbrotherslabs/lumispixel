@@ -72,10 +72,10 @@ def publish_assignment(obj, member, change):
         return
     if change == "assigned" and not available_record(obj):
         return
-    # Serialize transitions per membership. Record-state fingerprints suppress
-    # repeated delivery of a transition while permitting genuine reversals.
-    member = StudioMembership.objects.select_for_update(of=("self",)).select_related("user", "studio").get(pk=member.pk)
-    if not member_allowed(member, obj):
+    # Reload the membership before recording evidence; use a unique transition
+    # key instead of acquiring membership locks in a different scheduling order.
+    member = StudioMembership.objects.select_related("user", "studio").filter(pk=member.pk).first()
+    if member is None or not member_allowed(member, obj):
         return
     state = {field: str(getattr(obj, field, "")) for field in (
         "status", "starts_at", "ends_at", "duration_minutes", "location", "kind",
@@ -87,8 +87,12 @@ def publish_assignment(obj, member, change):
     if latest and latest.change == change and latest.state_fingerprint == fingerprint:
         return
     in_app, email = preferences(member.user)
-    event = history.create(recipient=member.user, membership=member, record_kind=KINDS[type(obj)],
-        record_id=obj.pk, change=change, state_fingerprint=fingerprint, email_expected=email)
+    transition = hashlib.sha256(f"{member.user_id}:{member.pk}:{KINDS[type(obj)]}:{obj.pk}:{change}:{fingerprint}:{latest.pk if latest else 0}".encode()).hexdigest()
+    event, created = ProfessionalAssignmentEvent.objects.get_or_create(transition_key=transition,
+        defaults=dict(recipient=member.user, membership=member, record_kind=KINDS[type(obj)],
+            record_id=obj.pk, change=change, state_fingerprint=fingerprint, email_expected=email))
+    if not created:
+        return
     key = f"professional.assignment:{event.pk}"
     url = reverse("accounts:professional-assignments")
     if in_app:

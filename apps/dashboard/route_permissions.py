@@ -30,8 +30,13 @@ def require_route(access, name, method):
     permission = route_permission(name)
     if permission is None or (permission != "workspace" and not access.allows_view(permission)):
         raise PermissionDenied
-    if permission == "manage_members" and not access.allows_view("team"):
-        raise PermissionDenied
+    if permission == "manage_members":
+        if not access.allows_view("team"):
+            raise PermissionDenied
+        if method not in ("GET", "HEAD", "OPTIONS"):
+            operation = "create" if name == "invite_member" else "update"
+            if not access.allows_action("team." + operation):
+                raise PermissionDenied
     if not all(access.allows_action(action) for action in route_actions(name, method)):
         raise PermissionDenied
 

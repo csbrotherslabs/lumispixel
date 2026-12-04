@@ -71,8 +71,9 @@ def after_save(sender, instance, created, raw=False, using="default", **kwargs):
         publish_assignment(instance, member, change)
 
 
-def before_delete(sender, instance, using="default", **kwargs):
-    if using != "default":
+def before_delete(sender, instance, using="default", origin=None, **kwargs):
+    # Ignore account/studio cascade teardown; only direct domain deletions.
+    if using != "default" or (origin is not None and getattr(origin, "model", type(origin)) is not sender):
         return
     for member in instance.assigned_members.select_related("user", "studio"):
         publish_assignment(instance, member, "deleted")

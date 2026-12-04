@@ -3,7 +3,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, HttpResponseRedirect
 from django.utils.cache import patch_cache_control, patch_vary_headers
 
-from .access import access_for
+from .access import studio_account_eligible
 from .models import StudioMembership
 from .studio_external import is_scoped_external_match
 from .workspace_links import scope_workspace_url
@@ -35,7 +35,7 @@ class StudioLegacyMiddleware:
         is_external = is_scoped_external_match(match)
         if not (is_workspace or is_external):
             return None
-        if is_external and not request.user.can_login:
+        if not studio_account_eligible(request.user):
             raise PermissionDenied
 
         # Include former linked memberships: an old tab must not fall back
