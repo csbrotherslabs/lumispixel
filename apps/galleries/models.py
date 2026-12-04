@@ -355,26 +355,42 @@ class GalleryPhoto(models.Model):
         if self.gallery_id and self.photographer_id and self.gallery.photographer_id != self.photographer_id:
             raise ValidationError({"gallery": "Gallery must belong to this photographer."})
 
+    def owned_file_name(self):
+        """Never issue access to a storage key outside this photo's gallery."""
+        from .object_keys import validate_gallery_record_name
+        from django.core.exceptions import SuspiciousFileOperation
+        if not self.file or self.photographer_id != self.gallery.photographer_id:
+            raise SuspiciousFileOperation("Photo ownership is inconsistent.")
+        return validate_gallery_record_name(self.file.name, photographer_id=self.photographer_id, gallery_id=self.gallery_id)
+
+    def _signed_delivery(self, variant):
+        from django.core.exceptions import SuspiciousFileOperation
+        try:
+            name = self.owned_file_name()
+        except SuspiciousFileOperation:
+            return ""
+        return signed_media_url(name, variant=variant)
+
     @property
     def delivery_url(self):
         """Return a short-lived Cloudflare URL for gallery preview delivery."""
         if not self.file:
             return ""
-        return signed_media_url(self.file.name, variant="preview")
+        return self._signed_delivery("preview")
 
     @property
     def thumbnail_url(self):
         """Return a short-lived Cloudflare URL for compact gallery thumbnails."""
         if not self.file:
             return ""
-        return signed_media_url(self.file.name, variant="thumbnail")
+        return self._signed_delivery("thumbnail")
 
     @property
     def original_delivery_url(self):
         """Return a short-lived Cloudflare URL for an explicitly requested original."""
         if not self.file:
             return ""
-        return signed_media_url(self.file.name, variant="original")
+        return self._signed_delivery("original")
 
 
 class GalleryMultipartUpload(models.Model):
