@@ -17,7 +17,7 @@ class SharedAccountSettingsTests(TestCase):
 
     def test_photographer_account_settings_is_person_level(self):
         user = self.make_user()
-        PhotographerProfile.objects.create(
+        studio = PhotographerProfile.objects.create(
             user=user,
             business_name="North & Pine",
             onboarding_completed=True,
@@ -32,7 +32,8 @@ class SharedAccountSettingsTests(TestCase):
         self.assertContains(response, 'id="profile"')
         self.assertContains(response, 'id="preferences"')
         self.assertContains(response, 'id="security"')
-        self.assertContains(response, reverse("photographer_workspace:settings"))
+        from apps.dashboard.studio_urls import studio_url
+        self.assertContains(response, studio_url(studio, "photographer_workspace:settings"))
 
     def test_client_legacy_settings_redirects_to_shared_settings(self):
         user = self.make_user("client@example.com")

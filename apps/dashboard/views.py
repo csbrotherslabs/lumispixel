@@ -173,6 +173,12 @@ def _workspace_nav(active_key, access=None):
     for index, group in enumerate(NAVIGATION):
         items = []
         for key, title, icon in group["items"]:
+            if access and key == "leads" and access.scope("clients") != "all":
+                continue
+            if access and key == "analytics" and not access.allows_view("financials"):
+                continue
+            if access and key == "team_members" and not access.allows_view("team"):
+                continue
             if access and key in NAV_PERMISSIONS and not access.allows(NAV_PERMISSIONS[key]):
                 continue
             if access and key in NAV_PERMISSIONS:

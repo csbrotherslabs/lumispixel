@@ -23,6 +23,14 @@ def studio_destination(access):
     return studio_url(access.studio, "photographer_workspace:dashboard")
 
 
+def workspace_settings_destination(user):
+    accesses = available_studio_accesses(user)
+    selected = preferred_access(user, accesses) or (accesses[0] if accesses else None)
+    if selected is None or not selected.allows_view("settings"):
+        return ""
+    return studio_url(selected.studio, "photographer_workspace:settings")
+
+
 def remember_workspace(user, *, access=None):
     # Persist only the preference. Every subsequent URL is independently authorized.
     user.last_active_workspace = User.Workspace.PHOTOGRAPHER if access else User.Workspace.CLIENT

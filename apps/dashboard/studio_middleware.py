@@ -53,8 +53,13 @@ class StudioLegacyMiddleware:
             from .workspace_selection import preferred_access
             # Preferences can select the generic workspace landing page, never
             # a resource URL or API operation carrying an implicit tenant.
-            selected = preferred_access(request.user) if path == prefix and not is_external else None
-            access = selected or (access_for(request.user, studio=owned) if is_external and owned else access_for(request.user))
+            from .access import available_studio_accesses
+            accesses = available_studio_accesses(request.user) if path == prefix and not is_external else []
+            selected = preferred_access(request.user, accesses) if accesses else None
+            if path == prefix and not is_external and not accesses:
+                from .workspace_selection import workspace_unavailable
+                return workspace_unavailable(request)
+            access = selected or (accesses[0] if accesses else None) or (access_for(request.user, studio=owned) if is_external and owned else access_for(request.user))
             if is_external and access.membership is not None:
                 raise PermissionDenied
             response = HttpResponseRedirect(scope_workspace_url(request.get_full_path(), studio_id=access.studio.pk))
