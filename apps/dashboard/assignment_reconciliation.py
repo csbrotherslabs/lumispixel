@@ -5,6 +5,7 @@ records a generic current-state update, never invents a past timestamp or sends
 to a recipient whose original delivery identity cannot be verified.
 """
 from datetime import timedelta
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
@@ -72,7 +73,7 @@ def _reconcile_record(model, record_id, *, since, studio_id=None, apply=False, m
     return count
 
 
-def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=False, include_existing=False):
+def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=False, include_existing=False, fence=None):
     """Each cursor advances through one bounded cohort; zero means wrap next run."""
     if timezone.is_naive(since) or since > timezone.now():
         raise ValueError("Provide an aware cutover timestamp in the past.")
@@ -98,6 +99,8 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
         for pk in ids:
             visited.add((kind, pk))
             with transaction.atomic():
+                if fence:
+                    fence()
                 result["state_changes"] += _reconcile_record(model, pk, since=since, studio_id=studio_id, apply=apply)
             result["scanned"] += 1
     # Include known current evidence even when the record update bypassed
@@ -110,6 +113,8 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
     next_cursors["events"] = ids[-1] if len(ids) == limit else 0
     for pk in ids:
         with transaction.atomic():
+            if fence:
+                fence()
             event = ProfessionalAssignmentEvent.objects.filter(pk=pk).select_related(
                 "recipient", "membership__user", "membership__studio").first()
             if event is None or event.record_kind not in MODELS:
@@ -139,6 +144,8 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
         if not apply and (link.record_kind, link.record_id) in visited:
             continue
         with transaction.atomic():
+            if fence:
+                fence()
             model = MODELS[link.record_kind][0]
             result["state_changes"] += _reconcile_record(model, link.record_id, since=since,
                 studio_id=link.studio_id, membership_id=link.membership_id, apply=apply)
@@ -154,32 +161,111 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
     return result | {"cursors": next_cursors}
 
 
-def run_scheduled_reconciliation(*, since, limit=100):
-    """Persist progress and serialize scheduled workers with a recoverable lease."""
-    from uuid import uuid4
-    token = uuid4().hex
+CHECKPOINT_KEY = "professional-assignment"
+
+
+class ReconciliationLeaseLost(RuntimeError):
+    """The worker must stop before performing another state change."""
+
+
+def lease_duration():
+    # The global hard task limit is configurable. Never allow a lease to expire
+    # solely because a worker is still inside its legitimate execution budget.
+    return timedelta(seconds=max(900, settings.CELERY_TASK_TIME_LIMIT + 120))
+
+
+def fence_lease(token):
+    """Hold the checkpoint row lock through the caller's entire write unit.
+
+    This is a database fencing check, not a cache hint: a worker that has lost
+    ownership cannot mutate events, delete evidence, or overwrite checkpoints.
+    A takeover must wait until the preceding atomic unit has committed.
+    """
+    checkpoint = AssignmentRecoveryCheckpoint.objects.select_for_update().get(key=CHECKPOINT_KEY)
     now = timezone.now()
-    key = "professional-assignment"
+    if checkpoint.lease_token != token or not checkpoint.lease_until or checkpoint.lease_until <= now:
+        raise ReconciliationLeaseLost("Assignment reconciliation ownership lost.")
+    if checkpoint.lease_until - now < lease_duration() / 2:
+        checkpoint.lease_until = now + lease_duration()
+        checkpoint.save(update_fields=["lease_until", "updated_at"])
+    return checkpoint
+
+
+def run_coordinated_reconciliation(*, since, limit=100, studio_id=None, cursors=None,
+                                   include_existing=False, scheduled=False):
+    """Share one fenced ownership protocol between manual and scheduled repair."""
+    from uuid import uuid4
+    if timezone.is_naive(since) or since > timezone.now():
+        raise ValueError("Provide an aware cutover timestamp in the past.")
+    if not 1 <= limit <= 1000:
+        raise ValueError("Limit must be between 1 and 1000.")
+    if not scheduled and studio_id is None:
+        raise ValueError("Manual repair requires an explicit studio.")
+    token = uuid4().hex
     with transaction.atomic():
-        checkpoint, _ = AssignmentRecoveryCheckpoint.objects.get_or_create(key=key, defaults={"cutover": since})
+        checkpoint, _ = AssignmentRecoveryCheckpoint.objects.get_or_create(key=CHECKPOINT_KEY, defaults={"cutover": since})
         checkpoint = AssignmentRecoveryCheckpoint.objects.select_for_update().get(pk=checkpoint.pk)
+        now = timezone.now()
         if checkpoint.lease_until and checkpoint.lease_until > now:
             return {"enabled": True, "busy": True}
-        if checkpoint.cutover != since:
+        if scheduled and checkpoint.cutover != since:
             checkpoint.cutover = since
             checkpoint.cursors = {}
         checkpoint.lease_token = token
-        checkpoint.lease_until = now + timedelta(minutes=15)
+        checkpoint.lease_until = now + lease_duration()
         checkpoint.save(update_fields=["cutover", "cursors", "lease_token", "lease_until", "updated_at"])
-        cursors = checkpoint.cursors
+        if scheduled:
+            cursors = checkpoint.cursors
     try:
-        result = reconcile_batch(since=since, limit=limit, cursors=cursors, apply=True)
-        AssignmentRecoveryCheckpoint.objects.filter(key=key, lease_token=token).update(
-            cursors=result["cursors"], updated_at=timezone.now())
-        # Pre-cutover evidence is intentionally excluded, not converted into
-        # new notifications. Retain a short window for inspection.
-        AssignmentDirtyLink.objects.filter(updated_at__lt=min(since, timezone.now()-timedelta(days=7))).delete()
+        result = reconcile_batch(since=since, studio_id=studio_id, limit=limit, cursors=cursors,
+            include_existing=include_existing, apply=True, fence=lambda: fence_lease(token))
+        with transaction.atomic():
+            checkpoint = fence_lease(token)
+            if scheduled:
+                checkpoint.cursors = result["cursors"]
+                # Only discard pre-cutover evidence, in bounded batches. Never
+                # silently expire pending post-cutover evidence.
+                obsolete = AssignmentDirtyLink.objects.filter(
+                    updated_at__lt=min(since, timezone.now()-timedelta(days=7)))
+                ids = list(obsolete.order_by("updated_at", "pk").values_list("pk", flat=True)[:limit])
+                obsolete.filter(pk__in=ids).delete()
+                checkpoint.last_success_at = timezone.now()
+                checkpoint.last_result = {key: result[key] for key in ("state_changes", "in_app", "email", "scanned")}
+                checkpoint.last_error_type = ""
+                checkpoint.save(update_fields=["cursors", "last_success_at", "last_result", "last_error_type", "updated_at"])
         return result
+    except Exception as exc:
+        if scheduled:
+            AssignmentRecoveryCheckpoint.objects.filter(key=CHECKPOINT_KEY, lease_token=token).update(
+                last_failure_at=timezone.now(), last_error_type=type(exc).__name__[:120], updated_at=timezone.now())
+        raise
     finally:
-        AssignmentRecoveryCheckpoint.objects.filter(key=key, lease_token=token).update(
+        AssignmentRecoveryCheckpoint.objects.filter(key=CHECKPOINT_KEY, lease_token=token).update(
             lease_token="", lease_until=None, updated_at=timezone.now())
+
+
+def run_scheduled_reconciliation(*, since, limit=100):
+    return run_coordinated_reconciliation(since=since, limit=limit, scheduled=True)
+
+
+def recovery_health(*, since=None):
+    """Read-only aggregate operational metrics; no recipient or record content."""
+    checkpoint = AssignmentRecoveryCheckpoint.objects.filter(key=CHECKPOINT_KEY).first()
+    pending = AssignmentDirtyLink.objects.all()
+    if since is not None:
+        pending = pending.filter(updated_at__gte=since)
+    oldest = pending.order_by("updated_at").values_list("updated_at", flat=True).first()
+    now = timezone.now()
+    return {
+        "enabled": getattr(settings, "ASSIGNMENT_RECONCILIATION_ENABLED", False),
+        "cutover": since,
+        "pending_links": pending.count(),
+        "oldest_pending_at": oldest,
+        "oldest_pending_seconds": max(0, int((now-oldest).total_seconds())) if oldest else 0,
+        "lease_active": bool(checkpoint and checkpoint.lease_until and checkpoint.lease_until > now),
+        "lease_expired": bool(checkpoint and checkpoint.lease_token and checkpoint.lease_until and checkpoint.lease_until <= now),
+        "last_success_at": checkpoint.last_success_at if checkpoint else None,
+        "last_failure_at": checkpoint.last_failure_at if checkpoint else None,
+        "last_error_type": checkpoint.last_error_type if checkpoint else "",
+        "last_result": checkpoint.last_result if checkpoint else {},
+    }

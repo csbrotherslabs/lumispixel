@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from apps.dashboard.assignment_reconciliation import reconcile_batch
+from apps.dashboard.assignment_reconciliation import reconcile_batch, run_coordinated_reconciliation
 
 
 class Command(BaseCommand):
@@ -24,8 +24,11 @@ class Command(BaseCommand):
         if options["apply"] and not options["studio"]:
             raise CommandError("Manual repair requires an explicit --studio.")
         try:
-            result = reconcile_batch(since=since, studio_id=options["studio"], limit=options["limit"],
-                cursors=json.loads(options["cursors"]), apply=options["apply"], include_existing=options["include_existing"])
+            kwargs = dict(since=since, studio_id=options["studio"], limit=options["limit"],
+                cursors=json.loads(options["cursors"]), include_existing=options["include_existing"])
+            result = run_coordinated_reconciliation(**kwargs) if options["apply"] else reconcile_batch(**kwargs)
+            if result.get("busy"):
+                raise CommandError("Assignment reconciliation is already running; no manual repair was applied.")
         except (TypeError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
         self.stdout.write(json.dumps(result))

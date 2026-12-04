@@ -92,4 +92,10 @@ def reconcile_professional_assignment_events(limit=100):
     since = parse_datetime(getattr(settings, "ASSIGNMENT_RECONCILIATION_START", ""))
     if not since or timezone.is_naive(since):
         raise ValueError("Assignment recovery requires a verified aware cutover timestamp.")
-    return run_scheduled_reconciliation(since=since, limit=limit)
+    try:
+        result = run_scheduled_reconciliation(since=since, limit=limit)
+    except Exception as exc:
+        logger.error("Assignment reconciliation failed", extra={"error_type": type(exc).__name__})
+        raise RuntimeError("Assignment reconciliation failed; inspect recovery status.") from None
+    logger.info("Assignment reconciliation completed: %s", result)
+    return result

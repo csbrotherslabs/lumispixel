@@ -345,3 +345,47 @@ class ProfessionalAssignmentTests(TestCase):
         checkpoint.save()
         self.assertTrue(run_scheduled_reconciliation(since=since, limit=1)["busy"])
         self.assertEqual(self.notices().count(), 1)
+
+
+    def test_lease_exceeds_configured_hard_task_limit_and_fences_stale_worker(self):
+        from django.test import override_settings
+        from .assignment_reconciliation import lease_duration, fence_lease, ReconciliationLeaseLost
+        from .models import AssignmentRecoveryCheckpoint
+        now = timezone.now()
+        with override_settings(CELERY_TASK_TIME_LIMIT=3600):
+            self.assertGreater(lease_duration().total_seconds(), 3600)
+        row = AssignmentRecoveryCheckpoint.objects.create(key="professional-assignment", cutover=now-timedelta(hours=1),
+            lease_token="new-worker", lease_until=now+timedelta(minutes=5))
+        with self.assertRaises(ReconciliationLeaseLost), transaction.atomic():
+            fence_lease("old-worker")
+        row.refresh_from_db()
+        self.assertEqual(row.lease_token, "new-worker")
+
+    def test_manual_repair_respects_scheduled_lease(self):
+        from .assignment_reconciliation import run_coordinated_reconciliation
+        from .models import AssignmentRecoveryCheckpoint
+        now = timezone.now()
+        self.raw_assignment()
+        AssignmentRecoveryCheckpoint.objects.create(key="professional-assignment", cutover=now-timedelta(hours=1),
+            lease_token="scheduled-worker", lease_until=now+timedelta(minutes=5))
+        result = run_coordinated_reconciliation(since=now-timedelta(hours=1), studio_id=self.studio.pk)
+        self.assertTrue(result["busy"])
+        self.assertFalse(self.notices().exists())
+
+    def test_recovery_health_records_failure_then_success(self):
+        from unittest.mock import patch
+        from .assignment_reconciliation import run_scheduled_reconciliation, recovery_health
+        since = timezone.now()-timedelta(hours=1)
+        self.raw_assignment()
+        with patch("apps.dashboard.assignment_reconciliation.reconcile_batch", side_effect=RuntimeError("secret")):
+            with self.assertRaises(RuntimeError):
+                run_scheduled_reconciliation(since=since)
+        report = recovery_health(since=since)
+        self.assertEqual(report["last_error_type"], "RuntimeError")
+        self.assertFalse(report["lease_active"])
+        self.assertEqual(report["pending_links"], 1)
+        run_scheduled_reconciliation(since=since)
+        report = recovery_health(since=since)
+        self.assertEqual(report["pending_links"], 0)
+        self.assertIsNotNone(report["last_success_at"])
+        self.assertEqual(report["last_error_type"], "")

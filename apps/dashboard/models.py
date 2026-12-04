@@ -202,6 +202,10 @@ class AssignmentRecoveryCheckpoint(models.Model):
     cursors = models.JSONField(default=dict)
     lease_token = models.CharField(max_length=64, blank=True, default="")
     lease_until = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_failure_at = models.DateTimeField(null=True, blank=True)
+    last_error_type = models.CharField(max_length=120, blank=True, default="")
+    last_result = models.JSONField(default=dict)
     updated_at = models.DateTimeField(auto_now=True)
 
 
