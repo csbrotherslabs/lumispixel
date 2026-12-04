@@ -116,7 +116,12 @@ def _paginate_client_gallery_photos(request, gallery):
         status=GalleryPhoto.Status.COMPLETED,
     ).order_by("created_at", "pk")
     page = Paginator(queryset, CLIENT_GALLERY_PAGE_SIZE).get_page(request.GET.get("page"))
-    return page, list(page.object_list)
+    photos = list(page.object_list)
+    # Both gallery and photographer IDs are constrained by the query above.
+    # Cache the already loaded gallery relation for media ownership validation.
+    for photo in photos:
+        photo.gallery = gallery
+    return page, photos
 
 
 def _semantic_photo_page(request, gallery):
@@ -131,9 +136,12 @@ def _semantic_photo_page(request, gallery):
         }, status=response.status_code)
     ids = [item["photo_id"] for item in json.loads(response.content)["results"]][:100]
     allowed = {photo.pk: photo for photo in GalleryPhoto.objects.filter(
-        pk__in=ids, gallery=gallery, is_visible=True, status=GalleryPhoto.Status.COMPLETED,
+        pk__in=ids, gallery=gallery, photographer_id=gallery.photographer_id,
+        is_visible=True, status=GalleryPhoto.Status.COMPLETED,
     )}
     photos = [allowed[photo_id] for photo_id in dict.fromkeys(ids) if photo_id in allowed]
+    for photo in photos:
+        photo.gallery = gallery
     page = Paginator(photos, 100).get_page(1)
     return page, photos, None
 
