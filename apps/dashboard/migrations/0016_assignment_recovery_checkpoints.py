@@ -53,7 +53,7 @@ def install(apps, schema_editor):
             schema_editor.execute(f"CREATE TRIGGER {prefix} AFTER INSERT OR UPDATE OR DELETE ON {table} FOR EACH ROW EXECUTE FUNCTION {prefix}()")
         else:
             for event, body in (("INSERT", insert("NEW")), ("DELETE", insert("OLD")), ("UPDATE", insert("OLD") + insert("NEW"))):
-                schema_editor.execute(f"CREATE TRIGGER {prefix}_{event.lower()} AFTER {event} ON {table} BEGIN {body} END")
+                schema_editor.execute(f"CREATE TRIGGER {prefix}_{event.lower()} AFTER {event} ON {table} BEGIN {body} END", params=None)
 
 
 def uninstall(apps, schema_editor):

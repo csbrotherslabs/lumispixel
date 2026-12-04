@@ -168,3 +168,80 @@ class ArchitectureCorrectionTests(TestCase):
             response = self.client.post(reverse("public-photographer-booking", kwargs={"slug": "studio-a"}), payload)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(ClientSession.objects.filter(photographer=self.studio).count(), count)
+
+
+    def test_booking_edit_without_finance_permission_redacts_response(self):
+        from .scheduling import studio_timezone
+        self.client_record.assigned_members.add(self.member)
+        ClientSession.objects.filter(pk=self.booking.pk).update(booking_value=98765, deposit_amount=123)
+        self.client.force_login(self.person)
+        start = self.booking.starts_at.astimezone(studio_timezone(self.studio)).replace(second=0, microsecond=0)
+        end = start + timedelta(hours=1)
+        response = self.client.post(studio_url(self.studio, "photographer_workspace:bookings"), {
+            "action": "edit_booking", "booking_id": self.booking.pk, "client": self.client_record.pk,
+            "session_type": "Portrait", "start_date": start.date().isoformat(), "start_time": start.strftime("%H:%M"),
+            "end_date": end.date().isoformat(), "end_time": end.strftime("%H:%M"),
+            "booking_status": "tentative", "location": "Studio", "team": [self.member.pk],
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.json()["payment_terms"])
+        self.assertNotIn(b"98765", response.content)
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.booking_value, 98765)
+
+    def test_gallery_read_only_does_not_initialize_configuration(self):
+        from apps.galleries.models import GalleryPermission, GallerySettings, GalleryStore
+        from .models import StudioRole, StudioRolePermission
+        gallery = Gallery.objects.create(photographer=self.studio, name="Read only")
+        gallery.assigned_members.add(self.member)
+        role = StudioRole.objects.create(studio=self.studio, name="Read only", code="read-only", explicit_authorization=True)
+        for permission in ("galleries", "galleries.view"):
+            StudioRolePermission.objects.create(role=role, permission=permission, scope="assigned")
+        self.member.access_role = role
+        self.member.save(update_fields=["access_role"])
+        models = (GalleryPermission, GallerySettings, GalleryStore)
+        for model in models:
+            model.objects.filter(gallery=gallery).delete()
+        self.client.force_login(self.person)
+        url = studio_url(self.studio, "photographer_workspace:gallery_workspace", kwargs={"pk": gallery.pk})
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(url, {"tab": "store"}).status_code, 403)
+        self.assertEqual(self.client.post(url, {"action": "toggle_store"}).status_code, 403)
+        for model in models:
+            self.assertFalse(model.objects.filter(gallery=gallery).exists())
+
+    def test_calendar_reschedule_respects_issued_agreement(self):
+        self.contract.status = Contract.Status.SENT
+        self.contract.save(update_fields=["status"])
+        self.client.force_login(self.owner)
+        original = self.booking.starts_at
+        url = studio_url(self.studio, "photographer_workspace:reschedule_session", kwargs={"pk": self.booking.pk})
+        response = self.client.post(url, data={"starts_at": (original+timedelta(days=3)).isoformat(),
+            "duration_minutes": 60, "preview": False}, content_type="application/json")
+        self.assertEqual(response.status_code, 409)
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.starts_at, original)
+
+    def test_order_photo_link_is_guarded_and_corruption_is_hidden(self):
+        from django.core.exceptions import ValidationError
+        from django.db import transaction
+        from apps.galleries.models import GalleryStore, GalleryOrder, GalleryOrderItem, GalleryPhoto
+        from .tenant_integrity import audit_integrity
+        gallery = Gallery.objects.create(photographer=self.studio, name="Orders")
+        foreign_gallery = Gallery.objects.create(photographer=self.other, name="Foreign")
+        photo = GalleryPhoto.objects.create(gallery=foreign_gallery, photographer=self.other,
+            original_name="private-foreign-photo.jpg", file=f"galleries/{self.other.pk}/{foreign_gallery.pk}/originals/private.jpg")
+        store = GalleryStore.objects.create(gallery=gallery, photographer=self.studio)
+        order = GalleryOrder.objects.create(gallery=gallery, photographer=self.studio, store=store,
+            order_number="SEC-1", customer_name="Client", customer_email="client@example.test")
+        item = GalleryOrderItem.objects.create(order=order, product_name="Print", unit_price=1, line_total=1)
+        with self.assertRaises(ValidationError), transaction.atomic():
+            item.selected_photos.add(photo)
+        field = GalleryOrderItem._meta.get_field("selected_photos")
+        link = field.remote_field.through.objects.create(**{
+            field.m2m_field_name()+"_id": item.pk, field.m2m_reverse_field_name()+"_id": photo.pk})
+        findings = {row["model"]: row for row in audit_integrity()}
+        self.assertIn(link.pk, findings[field.remote_field.through._meta.label_lower]["sample_ids"])
+        self.client.force_login(self.owner)
+        url = studio_url(self.studio, "photographer_workspace:gallery_order_detail", kwargs={"pk": order.pk})
+        self.assertNotContains(self.client.get(url), photo.original_name)

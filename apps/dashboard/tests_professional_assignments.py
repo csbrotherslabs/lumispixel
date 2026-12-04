@@ -90,7 +90,16 @@ class ProfessionalAssignmentTests(TestCase):
                          ["assigned", "rescheduled", "completed", "cancelled"])
 
     def test_foreign_and_revoked_membership_do_not_notify(self):
-        self.booking.assigned_members.add(self.other_member)
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError), transaction.atomic():
+            self.booking.assigned_members.add(self.other_member)
+        with self.assertRaises(ValidationError), transaction.atomic():
+            self.other_member.assigned_bookings.add(self.booking)
+        # Deliberately simulate legacy corruption below the ORM guard.
+        field = ClientSession._meta.get_field("assigned_members")
+        field.remote_field.through.objects.create(**{
+            field.m2m_field_name()+"_id": self.booking.pk,
+            field.m2m_reverse_field_name()+"_id": self.other_member.pk})
         self.assertFalse(self.notices().exists())
         self.member.status = StudioMembership.Status.SUSPENDED
         self.member.save(update_fields=["status"])
@@ -301,3 +310,38 @@ class ProfessionalAssignmentTests(TestCase):
         self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
         self.assertEqual(ProfessionalAssignmentEvent.objects.latest("pk").change, "deleted")
         self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
+
+
+    def test_dirty_link_recovers_raw_assignment_to_old_record(self):
+        from .models import AssignmentDirtyLink
+        ClientSession.objects.filter(pk=self.booking.pk).update(updated_at=timezone.now()-timedelta(days=30))
+        self.raw_assignment()
+        self.assertTrue(AssignmentDirtyLink.objects.filter(record_id=self.booking.pk, membership_id=self.member.pk).exists())
+        self.assertEqual(self.reconcile()["state_changes"], 1)
+        self.assertFalse(self.notices().exists())
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
+        self.assertEqual(self.notices().count(), 1)
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
+
+    def test_dirty_link_rollback_is_atomic(self):
+        from .models import AssignmentDirtyLink
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            self.raw_assignment()
+            raise RuntimeError("rollback")
+        self.assertFalse(AssignmentDirtyLink.objects.exists())
+        self.assertFalse(self.booking.assigned_members.exists())
+
+    def test_scheduled_checkpoint_persists_and_respects_active_lease(self):
+        from .assignment_reconciliation import run_scheduled_reconciliation
+        from .models import AssignmentRecoveryCheckpoint
+        since = timezone.now()-timedelta(hours=1)
+        self.raw_assignment()
+        first = run_scheduled_reconciliation(since=since, limit=1)
+        checkpoint = AssignmentRecoveryCheckpoint.objects.get(key="professional-assignment")
+        self.assertEqual(checkpoint.cursors, first["cursors"])
+        self.assertIsNone(checkpoint.lease_until)
+        checkpoint.lease_token = "other-worker"
+        checkpoint.lease_until = timezone.now()+timedelta(minutes=5)
+        checkpoint.save()
+        self.assertTrue(run_scheduled_reconciliation(since=since, limit=1)["busy"])
+        self.assertEqual(self.notices().count(), 1)

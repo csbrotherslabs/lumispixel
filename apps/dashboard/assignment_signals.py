@@ -1,5 +1,7 @@
 """Capture changes to canonical M2M assignments and persisted lifecycle fields."""
 from django.db.models.signals import m2m_changed, post_save, pre_save, pre_delete, post_delete
+from django.core.exceptions import ValidationError
+from apps.clients.models import Client
 
 from .assignment_events import KINDS, dispatch_event, publish_assignment
 from .models import StudioMembership
@@ -96,3 +98,25 @@ for model in KINDS:
     post_save.connect(after_save, sender=model, dispatch_uid=f"professional.after.{label}")
     pre_delete.connect(before_delete, sender=model, dispatch_uid=f"professional.delete.{label}")
     post_delete.connect(after_delete, sender=model, dispatch_uid=f"professional.deleted.{label}")
+
+
+def validate_assignment_members(sender, instance, action, reverse, model, pk_set, using, **kwargs):
+    """Reject cross-studio writes via either related manager, including Client."""
+    if action != "pre_add" or not pk_set:
+        return
+    from .models import ScheduleConstraint
+    record_model = model if reverse else type(instance)
+    owner_field = "studio_id" if record_model is ScheduleConstraint else "photographer_id"
+    if reverse:
+        studio_id = StudioMembership._base_manager.using(using).filter(pk=instance.pk).values_list("studio_id", flat=True).first()
+        valid = record_model._base_manager.using(using).filter(pk__in=pk_set, **{owner_field: studio_id})
+    else:
+        studio_id = record_model._base_manager.using(using).filter(pk=instance.pk).values_list(owner_field, flat=True).first()
+        valid = StudioMembership._base_manager.using(using).filter(pk__in=pk_set, studio_id=studio_id)
+    if studio_id is None or valid.count() != len(pk_set):
+        raise ValidationError("The member and assigned record must belong to the same studio.")
+
+
+for record_model in (*KINDS, Client):
+    m2m_changed.connect(validate_assignment_members, sender=record_model.assigned_members.through,
+        dispatch_uid=f"tenant.assignment.{record_model._meta.label}")
