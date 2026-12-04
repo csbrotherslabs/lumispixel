@@ -108,7 +108,12 @@ def studio_navigation(request):
     if not user or not user.is_authenticated or not user.can_login:
         return {"studio_nav_access": False, "workspace_choices": []}
 
-    accesses = available_studio_accesses(user)
+    from apps.dashboard.professional import professional_allowed
+    accesses = getattr(request, "professional_accesses", None)
+    if accesses is None:
+        accesses = available_studio_accesses(user)
+    professional_url = reverse("accounts:professional-dashboard") if professional_allowed(user, accesses) else ""
+    professional_active = bool(getattr(request, "professional_dashboard", False))
     active = getattr(request, "studio_access", None)
     selected = active or preferred_access(user, accesses) or (accesses[0] if accesses else None)
     personal = user.has_client_profile
@@ -141,12 +146,16 @@ def studio_navigation(request):
         elif selected:
             current = next((choice for choice in choices if choice["value"] == f"studio:{selected.studio.pk}"), None)
         current = current or choices[0]
+    if professional_active:
+        current = {"value": "professional", "name": "My Professional Space",
+                   "role": "Personal workspace", "initials": "MP", "kind": "professional"}
     role = ""
     if selected:
         membership = selected.membership
         role = (membership.access_role.name if membership.access_role_id else membership.get_role_display()) if membership else "Owner"
     return {
         "workspace_choices": choices, "workspace_current": current,
+        "professional_url": professional_url, "professional_active": professional_active,
         "studio_nav_access": bool(accesses),
         "studio_nav_settings": bool(selected and selected.allows_view("settings")),
         "studio_nav_billing": bool(selected and selected.allows_view("billing")),
