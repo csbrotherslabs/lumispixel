@@ -4,7 +4,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from .models import GalleryStorageDeletion
-from .object_keys import validate_gallery_object_key, validate_relative_gallery_name, validate_gallery_record_key
+from .object_keys import validate_relative_gallery_name, validate_gallery_record_key, validate_gallery_record_name
 from .multipart_uploads import delete_object as delete_b2_object
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,8 @@ def enqueue_storage_deletions(items):
             if not object_key.startswith("private/"):
                 object_key = f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/{validate_relative_gallery_name(object_key)}"
             validate_gallery_record_key(object_key, photographer_id=item.get('photographer_id'), gallery_id=item.get('gallery_id'))
+        elif object_key:
+            validate_gallery_record_name(object_key, photographer_id=item.get('photographer_id'), gallery_id=item.get('gallery_id'))
         key = (item["storage_backend"], object_key)
         if not item["object_key"] or key in seen:
             continue
@@ -70,8 +72,9 @@ def process_storage_deletions(*, limit=200, max_attempts=None):
                 validate_gallery_record_key(deletion.object_key, photographer_id=deletion.photographer_id, gallery_id=deletion.gallery_id)
                 delete_b2_object(key=deletion.object_key)
             else:
-                from django.core.files.storage import default_storage
-                default_storage.delete(deletion.object_key)
+                from django.core.files.storage import FileSystemStorage
+                validate_gallery_record_name(deletion.object_key, photographer_id=deletion.photographer_id, gallery_id=deletion.gallery_id)
+                FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT).delete(deletion.object_key)
         except Exception as exc:
             failed += 1
             deletion.attempts += 1
