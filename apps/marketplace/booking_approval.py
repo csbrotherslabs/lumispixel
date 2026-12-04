@@ -34,8 +34,11 @@ def deliver(email, subject, message, session, *, event="confirmed", audience="cl
 
 @transaction.atomic
 def confirm_booking(session, *, actor, client_acknowledgment=False):
-    booking = PlatformBooking.objects.select_for_update().get(session_id=session.pk)
-    session = ClientSession.objects.select_for_update().get(pk=session.pk)
+    from apps.dashboard.schedule_mutations import lock_studio, confirm_reserved_session
+    from apps.dashboard.tenant_integrity import consistent
+    lock_studio(session.photographer)
+    booking = consistent(PlatformBooking.objects.all()).select_for_update().get(session_id=session.pk, photographer=session.photographer)
+    session = ClientSession.objects.for_photographer(session.photographer).select_for_update(of=("self",)).get(pk=session.pk)
     if session.status != ClientSession.Status.TENTATIVE or not booking.customer_id or not booking.acknowledged_at:
         raise ValidationError("This booking is not eligible for confirmation.")
     if booking.origin == "photographer":
@@ -43,8 +46,18 @@ def confirm_booking(session, *, actor, client_acknowledgment=False):
             raise ValidationError("Only the client can acknowledge this booking.")
     elif client_acknowledgment:
         raise ValidationError("This booking requires photographer approval.")
-    session.status = ClientSession.Status.CONFIRMED
-    session.save(update_fields=["status", "updated_at"])
+    else:
+        from apps.dashboard.access import access_for, scope_assigned
+        from django.core.exceptions import PermissionDenied
+        try:
+            access = access_for(actor, studio=session.photographer)
+            if not access.allows_action("bookings.update") or not access.allows_action("schedule.update") or not scope_assigned(ClientSession.objects.all(), access).filter(pk=session.pk).exists():
+                raise PermissionDenied
+            if access.scope("schedule") != "all" and not session.assigned_members.filter(pk=access.membership.pk).exists():
+                raise PermissionDenied
+        except PermissionDenied:
+            raise ValidationError("This booking requires authorized studio approval.") from None
+    confirm_reserved_session(session)
     ClientActivity.objects.create(photographer=session.photographer, client=session.client, booking=session,
         actor=actor, event_type=ClientActivity.EventType.BOOKING_UPDATED,
         description="Booking confirmed by the receiving party.", metadata={"origin": booking.origin, "status": "confirmed"})

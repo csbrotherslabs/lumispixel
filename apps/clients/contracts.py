@@ -326,7 +326,14 @@ def sign_contract(*, raw_token, signer_name, signature_value, consent_accepted, 
     if not raw_token:
         raise ValidationError("This contract review link is invalid.")
     with transaction.atomic():
-        contract = Contract.objects.select_for_update(of=("self",)).select_related(
+        from apps.dashboard.tenant_integrity import consistent
+        from apps.dashboard.schedule_mutations import lock_studio, confirm_reserved_session
+        token_filter = Q(review_token_digest=_token_digest(raw_token)) | Q(previous_review_digest=_token_digest(raw_token))
+        candidate = consistent(Contract.objects.all()).filter(token_filter, review_token_revoked_at__isnull=True).select_related("photographer").first()
+        if candidate is None:
+            raise ValidationError("This contract review link is invalid or has expired.")
+        lock_studio(candidate.photographer)
+        contract = consistent(Contract.objects.all()).select_for_update(of=("self",)).select_related(
             "client", "booking", "photographer", "photographer__user", "photographer_signature"
         ).filter(Q(review_token_digest=_token_digest(raw_token)) | Q(previous_review_digest=_token_digest(raw_token)), review_token_revoked_at__isnull=True).first()
         now = timezone.now()
@@ -383,15 +390,13 @@ def sign_contract(*, raw_token, signer_name, signature_value, consent_accepted, 
         if ContractPhotographerSignature.objects.filter(contract=contract, content_hash=digest).exists():
             from apps.marketplace.models import PlatformBooking
             unacknowledged = PlatformBooking.objects.filter(session_id=contract.booking_id, acknowledged_at__isnull=True).exists()
-            session = None if unacknowledged else ClientSession.objects.select_for_update().filter(
+            session = None if unacknowledged else ClientSession.objects.for_photographer(contract.photographer).select_for_update(of=("self",)).filter(
                 pk=contract.booking_id, photographer_id=contract.photographer_id,
                 client_id=contract.client_id, status=ClientSession.Status.TENTATIVE,
                 event_kind=ClientSession.EventKind.BOOKING,
             ).first()
             if session is not None:
-                session.status = ClientSession.Status.CONFIRMED
-                session.confirmed_at = now
-                session.save(update_fields=["status", "confirmed_at", "updated_at"])
+                confirm_reserved_session(session)
                 ClientActivity.objects.create(
                     photographer_id=contract.photographer_id, client_id=contract.client_id,
                     booking_id=contract.booking_id, event_type=ClientActivity.EventType.BOOKING_UPDATED,

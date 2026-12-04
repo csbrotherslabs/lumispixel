@@ -70,6 +70,13 @@ def conflicting_constraints(*, studio, starts_at, duration_minutes, member_ids=(
 def availability_for(*, studio, starts_at, duration_minutes, member_ids=(), exclude_pk=None,
                      lock=False, exclude_mini_pk=None):
     """Evaluate persisted working hours and active booking conflicts."""
+    if timezone.is_naive(starts_at) or duration_minutes <= 0:
+        return {"available": False, "working_hours_ok": False, "conflicts": [],
+                "constraint_conflicts": [], "mini_conflicts": [], "private_unavailable": False,
+                "error": "Choose a valid interval."}
+    if lock:
+        from .schedule_mutations import lock_studio
+        lock_studio(studio)
     member_ids = set(member_ids)
     members = list(StudioMembership.objects.filter(
         studio=studio, pk__in=member_ids, status=StudioMembership.Status.ACTIVE

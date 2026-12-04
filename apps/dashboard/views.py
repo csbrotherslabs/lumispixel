@@ -4377,7 +4377,8 @@ def reschedule_session(request, pk):
         payload = json.loads(request.body or "{}")
         starts_at = datetime.fromisoformat(payload["starts_at"].replace("Z", "+00:00"))
         if timezone.is_naive(starts_at):
-            starts_at = timezone.make_aware(starts_at)
+            from .schedule_time import wall_time
+            starts_at = wall_time(starts_at.isoformat(), studio_timezone(profile))
         duration = int(payload.get("duration_minutes", session.duration_minutes))
         if duration < 30 or duration > 1440 or duration % 15:
             raise ValueError
@@ -4441,9 +4442,14 @@ def reschedule_session(request, pk):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def booking_action(request, pk):
     """Apply the state transitions supported by the schedule inspector."""
-    session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access), pk=pk)
+    from .schedule_mutations import lock_studio
+    lock_studio(request.studio)
+    session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).select_for_update(of=("self",)), pk=pk)
+    if request.studio_access.scope("schedule") != "all" and not session.assigned_members.filter(pk=request.studio_access.membership.pk).exists():
+        raise PermissionDenied
     action = request.POST.get("action")
     from .route_permissions import require_dispatch_action
     if request.studio_access.membership is not None:
@@ -4510,11 +4516,14 @@ def mini_slot_book(request, pk):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def mini_session_action(request, pk):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "schedule", request.POST.get("action"), {"cancel":"update"})
-    minis = MiniSession.objects.for_photographer(request.studio)
+    from .schedule_mutations import lock_studio
+    lock_studio(request.studio)
+    minis = MiniSession.objects.for_photographer(request.studio).select_for_update(of=("self",))
     if request.studio_access.scope("schedule") != "all":
         minis = minis.filter(assigned_members=request.studio_access.membership)
     mini = get_object_or_404(minis, pk=pk)
@@ -4536,6 +4545,7 @@ def mini_session_action(request, pk):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def constraint_action(request, pk):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
@@ -4543,7 +4553,9 @@ def constraint_action(request, pk):
     """Delete a studio-scoped schedule constraint with role/resource enforcement."""
     if not request.studio_access.allows("schedule"):
         raise PermissionDenied
-    constraint = get_object_or_404(ScheduleConstraint, pk=pk, studio=request.studio)
+    from .schedule_mutations import lock_studio
+    lock_studio(request.studio)
+    constraint = get_object_or_404(ScheduleConstraint.objects.select_for_update(), pk=pk, studio=request.studio)
     if request.studio_access.scope("schedule") != "all":
         membership = request.studio_access.membership
         if constraint.entire_team or not constraint.assigned_members.filter(pk=membership.pk).exists():
@@ -5578,6 +5590,10 @@ def team_member_detail(request, pk, manage=False):
         pk=pk, studio=profile,
     )
     errors = {}
+    if request.method == "POST" and manage:
+        from .schedule_mutations import lock_studio
+        lock_studio(profile)
+        membership = get_object_or_404(StudioMembership.objects.select_for_update(of=("self",)), pk=pk, studio=profile)
     if request.method == "POST" and not manage:
         return HttpResponse(status=405)
     if request.method == "POST":
@@ -5627,7 +5643,7 @@ def team_member_detail(request, pk, manage=False):
             with transaction.atomic():
                 PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
                 membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
-                booking = get_object_or_404(scope_assigned(ClientSession.objects.all(), actor_access).select_for_update(),
+                booking = get_object_or_404(scope_assigned(ClientSession.objects.all(), actor_access).select_for_update(of=("self",)),
                     pk=request.POST.get("booking_id"), event_kind=ClientSession.EventKind.BOOKING,
                     status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED])
                 if membership.status != StudioMembership.Status.ACTIVE or not membership.user or not membership.user.can_login:
