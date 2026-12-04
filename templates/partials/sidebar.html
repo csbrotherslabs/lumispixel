@@ -28,12 +28,11 @@
                     <span>{% if request.user.is_staff %}Admin{% elif request.user.can_use_photographer_workspace %}Photographer{% else %}Client{% endif %}</span>
                 </div>
             </div>
+            {% include "partials/workspace_switcher.html" with switcher_variant="inline" %}
             <ul class="mobile-account-links sidebar-account-links">
-                {% if request.user.has_client_profile %}<li><a href="{% url 'clients:dashboard' %}">Client Dashboard</a></li>{% endif %}
-                {% if studio_nav_access %}<li><a href="{% url 'photographer_workspace:dashboard' %}">Workspace</a></li>{% endif %}
-                {% if request.user.can_use_photographer_workspace %}<li><a href="{% url 'photographer_workspace:profile' %}">My Profile</a></li>{% endif %}
+                {% if studio_nav_access %}<li><a href="{{ studio_nav_profile_url }}">My Profile</a></li>{% endif %}
                 <li><a href="{% url 'accounts:account-settings' %}">Account Settings</a></li>
-                {% if request.user.can_use_photographer_workspace %}<li><a href="{% url 'photographer_workspace:settings' %}">Workspace Settings</a></li>{% endif %}
+                {% if studio_nav_settings %}<li><a href="{{ studio_nav_settings_url }}">Workspace Settings</a></li>{% endif %}
                 <li><a href="{% url 'core:help_center' %}">Help Center</a></li>
                 <li>
                     <form class="nav-logout-form" method="post" action="{% url 'accounts:logout' %}">
