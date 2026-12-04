@@ -23,7 +23,7 @@ def studio_fixture():
     user = User.objects.create_user(email="quota-owner@example.test", email_verified=True,
         account_status=User.AccountStatus.ACTIVE)
     studio = PhotographerProfile.objects.create(user=user, onboarding_completed=True)
-    gallery = Gallery.objects.create(photographer=studio, name="Assigned")
+    gallery = Gallery.objects.create(photographer=studio, name="Assigned", slug="quota-assigned")
     return studio, gallery
 
 
@@ -36,7 +36,7 @@ def reserve(studio, gallery, name, size):
 class StudioQuotaTests(TestCase):
     def setUp(self):
         self.studio, self.gallery = studio_fixture()
-        self.hidden = Gallery.objects.create(photographer=self.studio, name="Hidden", storage_used=900)
+        self.hidden = Gallery.objects.create(photographer=self.studio, name="Hidden", slug="quota-hidden", storage_used=900)
         member = User.objects.create_user(email="quota-member@example.test", email_verified=True,
             account_status=User.AccountStatus.ACTIVE)
         membership = StudioMembership.objects.create(studio=self.studio, user=member,

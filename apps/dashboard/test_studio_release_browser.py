@@ -32,9 +32,9 @@ class StudioReleaseBrowserTests(StaticLiveServerTestCase):
         self.other = PhotographerProfile.objects.create(user=self.account("other"), business_name="Studio B", onboarding_completed=True)
         self.member = self.membership(self.studio, self.account("photographer"))
         self.manager = self.membership(self.studio, self.account("manager"), role=StudioMembership.Role.MANAGER)
-        self.gallery = Gallery.objects.create(photographer=self.studio, name="Assigned portfolio")
-        self.hidden = Gallery.objects.create(photographer=self.studio, name="Unassigned private portfolio")
-        self.foreign = Gallery.objects.create(photographer=self.other, name="Foreign private portfolio")
+        self.gallery = Gallery.objects.create(photographer=self.studio, name="Assigned portfolio", slug="assigned-portfolio")
+        self.hidden = Gallery.objects.create(photographer=self.studio, name="Unassigned private portfolio", slug="unassigned-private-portfolio")
+        self.foreign = Gallery.objects.create(photographer=self.other, name="Foreign private portfolio", slug="foreign-private-portfolio")
         self.gallery.assigned_members.add(self.member)
         client = Client.objects.create(photographer=self.studio, first_name="Synthetic client")
         self.booking = ClientSession.objects.create(photographer=self.studio, client=client,
