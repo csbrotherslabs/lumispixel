@@ -25,11 +25,13 @@ def main():
     contract = read(".github/workflows/required-ci-contract.yml")
 
     require(django, [
-        "pull_request:", "- dev",
+        "pull_request:", "- dev", "- feat/photographer-website-publishing",
+        'LUMISPIXEL_TEST_SQLITE: "true"', "report_test_skips.py", "--require-postgres",
+        "apps.dashboard.test_studio_release_browser", "--no-skips",
         "Run Django system checks", "python manage.py check",
         "makemigrations --check --dry-run",
         "Run Django test suite", "python manage.py test --verbosity 2",
-        "postgres:16",
+        "postgres:18",
         "Run critical customer workflows on PostgreSQL",
         "apps.galleries.test_critical_workflows",
         "Run full Django suite on PostgreSQL",
@@ -40,16 +42,17 @@ def main():
     ], "Django CI")
 
     require(operations, [
-        "pull_request:", "branches: [dev]",
+        "pull_request:", "branches: [dev, feat/photographer-website-publishing]", "branches: [dev]",
+        'LUMISPIXEL_TEST_SQLITE: "true"', "pg_dump", "pg_restore",
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
-        "postgres:16", "deployment_preflight", "verify_database_restore",
+        "postgres:18", "deployment_preflight", "verify_database_restore",
     ], "Operations reliability CI")
 
     require(contract, [
         "name: Production Readiness",
-        "pull_request:", "branches: [dev]",
-        "name: Required CI Contract",
+        "pull_request:", "branches: [dev, feat/photographer-website-publishing]", "branches: [dev]",
+        "name: Required CI Contract", "context.sha",
         "Verify required CI definition",
         "python scripts/verify_required_ci_contract.py",
         "Django tests (fast SQLite feedback)",

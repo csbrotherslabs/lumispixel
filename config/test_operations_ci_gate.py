@@ -14,7 +14,9 @@ class OperationsCIGateContractTests(SimpleTestCase):
     def test_gate_runs_on_dev_pull_requests_and_pushes(self):
         self.assertIn("pull_request:", self.workflow)
         self.assertIn("push:", self.workflow)
-        self.assertGreaterEqual(self.workflow.count("branches: [dev]"), 2)
+        self.assertIn("branches: [dev, feat/photographer-website-publishing]", self.workflow)
+        self.assertIn("branches: [dev]", self.workflow)
+        self.assertIn('LUMISPIXEL_TEST_SQLITE: "true"', self.workflow)
 
     def test_gate_cannot_silently_drop_critical_operational_contracts(self):
         required = (
@@ -32,7 +34,7 @@ class OperationsCIGateContractTests(SimpleTestCase):
                 self.assertIn(contract, self.workflow)
 
     def test_gate_uses_real_postgresql_for_migration_and_restore_checks(self):
-        self.assertIn("image: postgres:16", self.workflow)
+        self.assertIn("image: postgres:18", self.workflow)
         self.assertIn("python manage.py migrate --noinput", self.workflow)
         self.assertIn("python manage.py makemigrations --check --dry-run", self.workflow)
         self.assertIn("python manage.py deployment_preflight", self.workflow)
