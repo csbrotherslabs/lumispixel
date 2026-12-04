@@ -125,3 +125,30 @@ class ScopedWorkspaceRouteTests(TestCase):
         root = studio_url(self.studio, "photographer_workspace:dashboard")
         self.assertEqual(self.client.get(root + "not-a-route/").status_code, 404)
         self.assertEqual(self.client.get(root + "team/invitations/accept/token/").status_code, 404)
+
+    def test_team_form_action_is_scoped_and_csrf_remains_required(self):
+        from django.test import Client
+        form_url = studio_url(self.studio, "photographer_workspace:invite_member")
+        team_url = studio_url(self.studio, "photographer_workspace:team_members")
+        response = self.client.get(team_url)
+        self.assertContains(response, 'action="' + form_url + '"')
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.owner)
+        self.assertEqual(csrf_client.post(form_url, {}).status_code, 403)
+
+    def test_explicit_nondefault_membership_remains_gated_until_m5(self):
+        other = User.objects.create_user(
+            email="second-scoped@example.com", password="password123",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER, onboarding_completed=True,
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        studio = PhotographerProfile.objects.create(
+            user=other, display_name="Second Studio", onboarding_completed=True,
+        )
+        StudioMembership.objects.create(
+            studio=studio, user=self.owner, invitation_email=self.owner.email,
+            role=StudioMembership.Role.PHOTOGRAPHER,
+            status=StudioMembership.Status.ACTIVE,
+        )
+        self.assertEqual(self.client.get(studio_url(studio, "photographer_workspace:dashboard")).status_code, 403)
+        self.assertEqual(self.client.get(studio_url(self.studio, "photographer_workspace:dashboard")).status_code, 200)
