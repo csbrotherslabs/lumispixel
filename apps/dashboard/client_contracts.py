@@ -1,6 +1,6 @@
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.views.decorators.http import require_GET
 
 from apps.clients.models import Client, Contract
