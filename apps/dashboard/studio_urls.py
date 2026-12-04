@@ -31,3 +31,30 @@ def bind_studio(view):
             raise PermissionDenied
         return view(request, *args, **kwargs)
     return wrapped
+
+
+from django.http import HttpResponse
+from django.utils.html import format_html, format_html_join
+from django.views.decorators.http import require_safe
+from .access import available_studio_accesses
+
+
+@bind_studio
+@require_safe
+def studio_entry(request):
+    """Safe entry point while workspace-wide URL propagation is in progress."""
+    access = request.studio_access
+    links = format_html_join(
+        "", '<li><a href="{}">{}</a></li>',
+        ((studio_url(item.studio, "photographer_workspace:dashboard"),
+          item.studio.business_name or item.studio.display_name or "Studio")
+         for item in available_studio_accesses(request.user)),
+    )
+    response = HttpResponse(format_html(
+        '<!doctype html><html lang="en"><title>Studio workspace</title>'
+        '<main><h1>{}</h1><p>Studio access verified. Scoped workspace navigation '
+        'is not yet enabled.</p><ul>{}</ul></main></html>',
+        access.studio.business_name or access.studio.display_name or "Studio", links,
+    ))
+    response["Cache-Control"] = "private, no-store"
+    return response
