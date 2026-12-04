@@ -217,3 +217,81 @@ class ProfessionalAssignmentTests(TestCase):
         editing.delete()
         self.assertTrue(ProfessionalAssignmentEvent.objects.filter(record_kind="editing", record_id=pk, change="deleted").exists())
         self.assertTrue(self.notices().filter(title="Assignment removed").exists())
+
+
+
+    def reconcile(self, *, apply=False, **kwargs):
+        from .assignment_reconciliation import reconcile_batch
+        return reconcile_batch(since=timezone.now()-timedelta(hours=1),
+            studio_id=self.studio.pk, apply=apply, **kwargs)
+
+    def raw_assignment(self):
+        field = ClientSession._meta.get_field("assigned_members")
+        return field.remote_field.through.objects.create(**{
+            field.m2m_field_name()+"_id": self.booking.pk,
+            field.m2m_reverse_field_name()+"_id": self.member.pk})
+
+    def test_reconcile_missing_assignment_and_removal(self):
+        link = self.raw_assignment()
+        self.assertEqual(self.reconcile()["state_changes"], 1)
+        self.assertFalse(ProfessionalAssignmentEvent.objects.exists())
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
+        self.assertEqual(self.notices().count(), 1)
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
+        link.delete()
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
+        self.assertEqual(ProfessionalAssignmentEvent.objects.latest("pk").change, "removed")
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
+
+    def test_reconcile_bulk_status_change_without_updated_at(self):
+        self.booking.assigned_members.add(self.member)
+        ClientSession.objects.filter(pk=self.booking.pk).update(status=ClientSession.Status.COMPLETED)
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
+        self.assertEqual(ProfessionalAssignmentEvent.objects.latest("pk").change, "completed")
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
+
+    def test_reconcile_missing_channels_and_preserve_dismissal(self):
+        from unittest.mock import patch
+        ProfessionalNotificationPreference.objects.create(user=self.user, in_app=True, email=True)
+        with patch("apps.dashboard.assignment_events.dispatch_event"):
+            self.booking.assigned_members.add(self.member)
+        self.assertFalse(self.notices().exists())
+        self.assertFalse(self.deliveries().exists())
+        result = self.reconcile()
+        self.assertEqual((result["in_app"], result["email"]), (1, 1))
+        self.assertFalse(self.notices().exists())
+        result = self.reconcile(apply=True)
+        self.assertEqual((result["in_app"], result["email"]), (1, 1))
+        self.notices().delete()
+        result = self.reconcile(apply=True)
+        self.assertEqual((result["in_app"], result["email"]), (0, 0))
+        self.assertFalse(self.notices().exists())
+        self.assertEqual(self.deliveries().count(), 1)
+
+    def test_reconcile_refuses_changed_recipient(self):
+        from unittest.mock import patch
+        ProfessionalNotificationPreference.objects.create(user=self.user, in_app=False, email=True)
+        with patch("apps.dashboard.assignment_events.dispatch_event"):
+            self.booking.assigned_members.add(self.member)
+        self.user.email = "changed-recovery@example.com"
+        self.user.save(update_fields=["email"])
+        self.assertEqual(self.reconcile(apply=True)["email"], 0)
+        self.assertFalse(self.deliveries().exists())
+
+    def test_reconcile_never_repairs_revoked_member(self):
+        self.raw_assignment()
+        self.member.status = StudioMembership.Status.SUSPENDED
+        self.member.save(update_fields=["status"])
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
+        self.assertFalse(ProfessionalAssignmentEvent.objects.exists())
+
+    def test_reconcile_deleted_record_from_prior_evidence(self):
+        from unittest.mock import patch
+        editing = ScheduleConstraint.objects.create(studio=self.studio, kind=ScheduleConstraint.Kind.EDITING,
+            title="Editing", starts_at=timezone.now(), ends_at=timezone.now()+timedelta(hours=1))
+        editing.assigned_members.add(self.member)
+        with patch("apps.dashboard.assignment_signals.publish_assignment"):
+            editing.delete()
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
+        self.assertEqual(ProfessionalAssignmentEvent.objects.latest("pk").change, "deleted")
+        self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)

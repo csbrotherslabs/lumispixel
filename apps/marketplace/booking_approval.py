@@ -57,7 +57,7 @@ def confirm_booking(session, *, actor, client_acknowledgment=False):
                 raise PermissionDenied
         except PermissionDenied:
             raise ValidationError("This booking requires authorized studio approval.") from None
-    confirm_reserved_session(session)
+    session = confirm_reserved_session(session)
     ClientActivity.objects.create(photographer=session.photographer, client=session.client, booking=session,
         actor=actor, event_type=ClientActivity.EventType.BOOKING_UPDATED,
         description="Booking confirmed by the receiving party.", metadata={"origin": booking.origin, "status": "confirmed"})

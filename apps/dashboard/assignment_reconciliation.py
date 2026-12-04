@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from .assignment_events import (MODELS, available_record, dispatch_event, member_allowed,
-    publish_assignment, state_fingerprint)
+    publish_assignment, state_fingerprint, recover_deleted_event)
 from .models import ProfessionalAssignmentEvent, StudioMembership, ScheduleConstraint
 from .tenant_integrity import consistent
 
@@ -68,19 +68,23 @@ def _reconcile_record(model, record_id, *, since, studio_id=None, apply=False):
     return count
 
 
-def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=False):
+def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=False, include_existing=False):
     """Each cursor advances through one bounded cohort; zero means wrap next run."""
     if timezone.is_naive(since) or since > timezone.now():
         raise ValueError("Provide an aware cutover timestamp in the past.")
     if not 1 <= limit <= 1000:
         raise ValueError("Limit must be between 1 and 1000.")
+    if include_existing and studio_id is None:
+        raise ValueError("Existing records require an explicit studio.")
     cursors = cursors or {}
     next_cursors = {}
     result = {"state_changes": 0, "in_app": 0, "email": 0, "scanned": 0}
     visited = set()
     for kind, (model, _) in MODELS.items():
         owner_field = "studio_id" if model is ScheduleConstraint else "photographer_id"
-        rows = model.objects.filter(pk__gt=int(cursors.get(kind, 0)), updated_at__gte=since)
+        rows = model.objects.filter(pk__gt=int(cursors.get(kind, 0)))
+        if not include_existing:
+            rows = rows.filter(updated_at__gte=since)
         if studio_id is not None:
             rows = rows.filter(**{owner_field: studio_id})
         if model is ScheduleConstraint:
@@ -106,14 +110,17 @@ def reconcile_batch(*, since, studio_id=None, limit=100, cursors=None, apply=Fal
                 "recipient", "membership__user", "membership__studio").first()
             if event is None or event.record_kind not in MODELS:
                 continue
+            if apply:
+                from .schedule_mutations import lock_studio
+                lock_studio(event.membership.studio)
+            result["state_changes"] += recover_deleted_event(event, apply=apply)
             if (event.record_kind, event.record_id) not in visited:
                 visited.add((event.record_kind, event.record_id))
                 result["state_changes"] += _reconcile_record(MODELS[event.record_kind][0], event.record_id,
                     since=since, studio_id=event.membership.studio_id, apply=apply)
-            if apply:
-                # Re-evaluate eligibility against any recovered transition.
-                recovered = dispatch_event(event)
-                result["in_app"] += recovered["in_app"]
-                result["email"] += recovered["email"]
+            # In dry-run, count eligible missing channels without writing.
+            recovered = dispatch_event(event, apply=apply)
+            result["in_app"] += recovered["in_app"]
+            result["email"] += recovered["email"]
             result["scanned"] += 1
     return result | {"cursors": next_cursors}

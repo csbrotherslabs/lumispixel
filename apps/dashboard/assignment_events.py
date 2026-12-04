@@ -105,11 +105,14 @@ def publish_assignment(obj, member, change):
 
 
 @transaction.atomic
-def dispatch_event(event):
+def dispatch_event(event, *, apply=True):
     """Create missing channel obligations, preserving original preference/recipient evidence."""
     from apps.notifications.models import EmailDelivery, EmailIntent, NotificationEventReceipt
-    event = ProfessionalAssignmentEvent.objects.select_for_update(of=("self",)).select_related("recipient", "membership__user", "membership__studio").filter(pk=event.pk).first()
-    if not event_eligible(event):
+    qs = ProfessionalAssignmentEvent.objects.select_related("recipient", "membership__user", "membership__studio")
+    if apply:
+        qs = qs.select_for_update(of=("self",))
+    event = qs.filter(pk=event.pk).first()
+    if not event_eligible(event) or event.created_at + timedelta(days=7) <= timezone.now():
         return {"in_app": 0, "email": 0}
     key = f"professional.assignment:{event.pk}"
     user = event.recipient
@@ -118,8 +121,9 @@ def dispatch_event(event):
     result = {"in_app": 0, "email": 0}
     if in_app and event.in_app_expected and not NotificationEventReceipt.objects.filter(
             recipient=user, event_key=hashlib.sha256(key.encode()).hexdigest()).exists():
-        emit(recipient=user, event_key=key, title=LABELS[event.change],
-             message=MESSAGE, action_url=url)
+        if apply:
+            emit(recipient=user, event_key=key, title=LABELS[event.change],
+                 message=MESSAGE, action_url=url)
         result["in_app"] = 1
     expiry = event.created_at + timedelta(days=7)
     if (email and event.email_expected and expiry > timezone.now()
@@ -128,11 +132,12 @@ def dispatch_event(event):
             and not EmailDelivery.objects.filter(event_key=key).exists()
             and not EmailIntent.objects.filter(event_key=key).filter(
                 Q(cancelled_at__isnull=False) | Q(delivery__isnull=False)).exists()):
-        queue_transactional_email(event_key=key, subject="LumisPixel professional update",
-            plain_body=MESSAGE + "\n\n" + public_url(url), recipients=[user.email],
-            lifecycle_kind="professional.assignment", lifecycle_context={"event_id": event.pk},
-            expires_at=expiry,
-            supersession_scope=f"professional.assignment:{user.pk}:{event.membership_id}:{event.record_kind}:{event.record_id}")
+        if apply:
+            queue_transactional_email(event_key=key, subject="LumisPixel professional update",
+                plain_body=MESSAGE + "\n\n" + public_url(url), recipients=[user.email],
+                lifecycle_kind="professional.assignment", lifecycle_context={"event_id": event.pk},
+                expires_at=expiry,
+                supersession_scope=f"professional.assignment:{user.pk}:{event.membership_id}:{event.record_kind}:{event.record_id}")
         result["email"] = 1
     return result
 
@@ -174,3 +179,39 @@ def delivery_eligible(delivery):
         pk=delivery.lifecycle_context.get("event_id")).first()
     return bool(event and event_eligible(event) and preferences(event.recipient)[1]
         and [value.casefold() for value in delivery.recipients] == [event.recipient.email.casefold()])
+
+
+@transaction.atomic
+def recover_deleted_event(previous, *, apply=False):
+    """Infer only a current removal, from recent assignment evidence and actual absence."""
+    if previous.change in ("removed", "deleted") or previous.record_kind not in MODELS:
+        return 0
+    member = previous.membership
+    user = previous.recipient
+    if member.user_id != user.pk or member.status != StudioMembership.Status.ACTIVE or not studio_account_eligible(user):
+        return 0
+    model, module = MODELS[previous.record_kind]
+    if model._base_manager.filter(pk=previous.record_id).exists():
+        return 0
+    try:
+        if not access_for(user, studio=member.studio).allows_view(module):
+            return 0
+    except PermissionDenied:
+        return 0
+    if ProfessionalAssignmentEvent.objects.filter(recipient=user, membership=member,
+            record_kind=previous.record_kind, record_id=previous.record_id, pk__gt=previous.pk).exists():
+        return 0
+    if not apply:
+        return 1
+    in_app, email = preferences(user)
+    transition = hashlib.sha256(f"recovery:deleted:{previous.pk}".encode()).hexdigest()
+    event, created = ProfessionalAssignmentEvent.objects.get_or_create(transition_key=transition, defaults=dict(
+        recipient=user, membership=member, record_kind=previous.record_kind, record_id=previous.record_id,
+        change="deleted", state_fingerprint=previous.state_fingerprint, in_app_expected=in_app, email_expected=email))
+    if not created:
+        return 0
+    if email:
+        event.recipient_email_key = delivery_key(event_key=f"professional.assignment:{event.pk}", recipients=[user.email])
+        event.save(update_fields=["recipient_email_key"])
+    dispatch_event(event)
+    return 1

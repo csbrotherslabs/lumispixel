@@ -15,6 +15,7 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, default=100)
         parser.add_argument("--cursors", default="{}")
         parser.add_argument("--apply", action="store_true")
+        parser.add_argument("--include-existing", action="store_true", help="Inspect older records for one explicitly selected studio.")
 
     def handle(self, *args, **options):
         since = parse_datetime(options["since"] or getattr(settings, "ASSIGNMENT_RECONCILIATION_START", ""))
@@ -24,7 +25,7 @@ class Command(BaseCommand):
             raise CommandError("Manual repair requires an explicit --studio.")
         try:
             result = reconcile_batch(since=since, studio_id=options["studio"], limit=options["limit"],
-                cursors=json.loads(options["cursors"]), apply=options["apply"])
+                cursors=json.loads(options["cursors"]), apply=options["apply"], include_existing=options["include_existing"])
         except (TypeError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
         self.stdout.write(json.dumps(result))
