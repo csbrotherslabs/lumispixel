@@ -30,6 +30,12 @@ def require_route(access, name, method):
     permission = route_permission(name)
     if permission is None or (permission != "workspace" and not access.allows_view(permission)):
         raise PermissionDenied
+    if name in {"store_product_add", "store_product_edit", "store_product_action", "gallery_order_detail"}:
+        if not access.allows_view("financials") or access.scope("financials") != "all":
+            raise PermissionDenied
+        operation = {"store_product_add": "create", "store_product_edit": "update"}.get(name)
+        if operation and method not in ("GET", "HEAD", "OPTIONS") and not access.allows_action("financials." + operation):
+            raise PermissionDenied
     if permission == "financials" and access.scope("financials") != "all":
         raise PermissionDenied
     if permission == "manage_members":

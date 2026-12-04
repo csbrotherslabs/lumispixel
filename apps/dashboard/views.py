@@ -1843,13 +1843,25 @@ def gallery_workspace(request, pk):
         context["gallery_team_choices"] = [{"id": member.pk, "name": member.user.display_name,
             "selected": member.pk in assigned_ids} for member in members if member_allowed(member, gallery)]
         context["can_assign_gallery"] = True
+    can_view_commerce = request.studio_access.allows_view("financials")
+    commerce_actions = {"save_store": "update", "add_discount": "create", "toggle_store": "update"}
+    if request.method == "POST" and request.POST.get("action") in commerce_actions:
+        if not can_view_commerce or not request.studio_access.allows_action("financials." + commerce_actions[request.POST["action"]]):
+            raise PermissionDenied
     tab = request.GET.get("tab", "overview")
+    if tab == "store" and not can_view_commerce:
+        raise PermissionDenied
     tabs = ("overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings")
     if tab not in tabs:
         tab = "overview"
-    permissions, _ = GalleryPermission.objects.get_or_create(gallery=gallery)
-    settings, _ = GallerySettings.objects.get_or_create(gallery=gallery, defaults={"gallery_url": gallery.slug})
-    store, _ = GalleryStore.objects.get_or_create(gallery=gallery, defaults={"photographer": request.studio, "name": f"{gallery.name} Store"})
+    from .tenant_integrity import consistent
+    # A read never initializes persistent configuration. Save only the object
+    # explicitly selected by an authorized mutation branch below.
+    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+    settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
+    store = consistent(GalleryStore.objects.filter(gallery=gallery, photographer=request.studio)).first() if can_view_commerce else None
+    if store is None:
+        store = GalleryStore(gallery=gallery, photographer=request.studio, name=f"{gallery.name} Store")
     store_form = StoreSettingsForm(request.POST or None, instance=store, prefix="store")
     discount_form = DiscountCodeForm(request.POST or None, prefix="discount")
     settings_form = GallerySettingsForm(request.POST or None, request.FILES or None, instance=settings,
@@ -1892,7 +1904,12 @@ def gallery_workspace(request, pk):
             else: messages.error(request, "Review the discount code details.")
             tab = "store"
         elif action == "toggle_store":
-            store.enabled = not store.enabled; store.save(update_fields=["enabled", "updated_at"])
+            store.enabled = not store.enabled
+            store.full_clean()
+            if store.pk:
+                store.save(update_fields=["enabled", "updated_at"])
+            else:
+                store.save()
             messages.success(request, f"Store {'enabled' if store.enabled else 'disabled'}.")
             return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=store")
         elif action == "save_settings":
@@ -1930,8 +1947,10 @@ def gallery_workspace(request, pk):
                     duplicate.status = Gallery.Status.DRAFT
                     duplicate.published_at = None
                     duplicate.save()
-                    copied_settings = GallerySettings.objects.get(pk=settings.pk)
+                    from copy import copy
+                    copied_settings = copy(settings)
                     copied_settings.pk = None
+                    copied_settings._state.adding = True
                     copied_settings.gallery = duplicate
                     copied_settings.gallery_url = duplicate.slug
                     copied_settings.save()
@@ -2002,8 +2021,8 @@ def gallery_workspace(request, pk):
     photos = photos.order_by("original_name" if request.GET.get("sort") == "name" else "-created_at")
     albums = consistent(gallery.albums.all()).annotate(photo_count=Count("photos"))
     invitations = gallery.invitations.all()
-    safe_orders = consistent(store.orders.all()).filter(gallery=gallery, photographer=request.studio)
-    safe_products = consistent(store.products.all()).filter(gallery=gallery, photographer=request.studio)
+    safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
+    safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
     paid_orders = safe_orders.filter(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
     revenue = paid_orders.aggregate(value=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField(max_digits=10, decimal_places=2)))["value"]
     orders_page = Paginator(safe_orders.prefetch_related("items"), 10).get_page(request.GET.get("orders_page"))
@@ -2036,7 +2055,7 @@ def gallery_workspace(request, pk):
     stable_gallery_url = request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id]))
     context.update({"gallery": gallery, "active_tab": tab, "photos": photos, "albums": albums, "stable_gallery_url": stable_gallery_url,
                     "store": store, "store_form": store_form, "discount_form": discount_form, "products": products_page, "orders": orders_page,
-                    "discounts": gallery.discount_codes.all(), "store_summary": {"revenue": revenue, "orders": safe_orders.count(), "average": revenue / paid_orders.count() if paid_orders.count() else Decimal("0.00"), "products": safe_products.filter(active=True).count()},
+                    "can_view_commerce": can_view_commerce, "discounts": consistent(gallery.discount_codes.filter(photographer=request.studio)) if can_view_commerce else gallery.discount_codes.none(), "store_summary": {"revenue": revenue, "orders": safe_orders.count(), "average": revenue / paid_orders.count() if paid_orders.count() else Decimal("0.00"), "products": safe_products.filter(active=True).count()},
                     "general_form": general_form, "settings_form": settings_form,
                     "gallery_permissions": permissions, "invitations": invitations,
                     "unsent_invitation_count": invitations.filter(status=GalleryInvitation.Status.NOT_SENT).count(),
@@ -2113,12 +2132,13 @@ def gallery_preview(request, pk):
     # route remains private and does not publish the gallery or issue a token.
     from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content
 
+    from .tenant_integrity import consistent
     photos = list(
-        gallery.photos.filter(is_visible=True, status=GalleryPhoto.Status.COMPLETED)
+        consistent(gallery.photos.filter(is_visible=True, status=GalleryPhoto.Status.COMPLETED))
         .order_by("created_at", "pk")
     )
     albums = list(
-        gallery.albums.exclude(visibility=Album.Visibility.HIDDEN)
+        consistent(gallery.albums.all()).exclude(visibility=Album.Visibility.HIDDEN)
         .order_by("display_order", "pk")
     )
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
@@ -2126,7 +2146,7 @@ def gallery_preview(request, pk):
     gallery_settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(
         gallery=gallery, gallery_url=gallery.slug
     )
-    store = GalleryStore.objects.filter(gallery=gallery, enabled=True).first()
+    store = consistent(GalleryStore.objects.filter(gallery=gallery, enabled=True)).first()
     context = {
         "gallery": gallery,
         "invitation": None,
@@ -2185,11 +2205,16 @@ def gallery_analytics(request, pk):
 def store_product_form(request, gallery_pk, pk=None):
     profile = request.studio
     gallery = get_object_or_404(_accessible_galleries(request), pk=gallery_pk)
-    store, _ = GalleryStore.objects.get_or_create(gallery=gallery, defaults={"photographer": profile, "name": f"{gallery.name} Store"})
-    product = get_object_or_404(StoreProduct.objects.filter(photographer=profile, gallery=gallery), pk=pk) if pk else None
+    from .tenant_integrity import consistent
+    store = consistent(GalleryStore.objects.filter(gallery=gallery, photographer=profile)).first()
+    product = get_object_or_404(consistent(StoreProduct.objects.filter(photographer=profile, gallery=gallery, store=store)), pk=pk) if pk else None
     form = StoreProductForm(request.POST or None, request.FILES or None, instance=product)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
+            if store is None:
+                store, _ = GalleryStore.objects.get_or_create(gallery=gallery, defaults={"photographer": profile, "name": f"{gallery.name} Store"})
+                if store.photographer_id != profile.pk:
+                    raise PermissionDenied
             product = form.save(commit=False); product.store=store; product.gallery=gallery; product.photographer=profile; product.full_clean(); product.save()
             product.variants.all().delete()
             ProductVariant.objects.bulk_create([ProductVariant(product=product, name=name.strip(), display_order=i) for i, name in enumerate(form.cleaned_data["variants"].splitlines()) if name.strip()])
@@ -2206,7 +2231,11 @@ def store_product_action(request, pk):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {"delete":"delete","toggle":"update","duplicate":"create"})
-    product = get_object_or_404(StoreProduct.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)), pk=pk)
+    from .tenant_integrity import consistent
+    action = request.POST.get("action")
+    if request.studio_access.membership is not None:
+        require_dispatch_action(request.studio_access, "financials", action, {"delete":"delete","toggle":"update","duplicate":"create"})
+    product = get_object_or_404(consistent(StoreProduct.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request))), pk=pk)
     action = request.POST.get("action")
     if action == "delete": product.delete(); messages.success(request, "Product deleted.")
     elif action == "toggle": product.active=not product.active; product.save(update_fields=["active", "updated_at"])
@@ -2219,7 +2248,11 @@ def store_product_action(request, pk):
 @photographer_workspace_required
 def gallery_order_detail(request, pk):
     from .tenant_integrity import consistent
-    order = get_object_or_404(consistent(GalleryOrder.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request))).select_related("gallery").prefetch_related("items__selected_photos"), pk=pk)
+    from django.db.models import Prefetch
+    from apps.galleries.models import GalleryOrderItem
+    order = get_object_or_404(consistent(GalleryOrder.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request))).select_related("gallery"), pk=pk)
+    items = consistent(GalleryOrderItem.objects.filter(order=order)).select_related("variant").prefetch_related(Prefetch("selected_photos", queryset=consistent(GalleryPhoto.objects.filter(gallery_id=order.gallery_id, photographer=request.studio))))
+    order.safe_items = list(items)
     context=_dashboard_context(request,"all_galleries",order.order_number); context["order"]=order
     return render(request,"photographer_workspace/galleries/order_detail.html",context)
 
@@ -2695,7 +2728,8 @@ def client_detail(request, pk):
         tab = "overview"
     notes = ClientNote.objects.for_photographer(profile).filter(client=client).select_related("author")
     activities = ClientActivity.objects.for_photographer(profile).filter(client=client).select_related("actor")
-    tasks = client.tasks.exclude(status__in=[ClientTask.Status.COMPLETED, ClientTask.Status.CANCELLED])
+    from .tenant_integrity import consistent
+    tasks = consistent(client.tasks.filter(photographer=profile)).exclude(status__in=[ClientTask.Status.COMPLETED, ClientTask.Status.CANCELLED])
     galleries_awaiting_delivery = galleries.filter(status=Gallery.Status.READY).count()
     operational_alerts = ([
         {"label": "Overdue invoices", "count": overdue.count(), "icon": "bi-receipt", "urgent": True},
@@ -3333,7 +3367,7 @@ def bookings_dashboard(request):
             session.refresh_from_db()
             return JsonResponse({
                 "ok": True,
-                "payment_terms": payment_snapshot(session) if not is_consultation else None,
+                "payment_terms": payment_snapshot(session) if not is_consultation and request.studio_access.allows_view("financials") else None,
                 "booking_url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
             }, status=200 if is_edit else 201)
         if request.POST.get("action") == "mark_complete":
@@ -3550,7 +3584,9 @@ def booking_detail(request, pk):
         totals[2] += invoice.balance
     payment_totals = [{"currency": currency, "total": format_currency(values[0], currency), "paid": format_currency(values[1], currency), "balance": format_currency(values[2], currency)} for currency, values in sorted(currency_totals.items())]
     galleries = scope_assigned(Gallery.objects.all(), request.studio_access).filter(client=booking.client, deleted_at__isnull=True)
-    activity = [{"label": event.get_event_type_display(), "description": event.description, "date": event.occurred_at} for event in booking.activities.all()[:50]]
+    from .tenant_integrity import consistent
+    safe_activity = consistent(booking.activities.filter(photographer=profile))
+    activity = [{"label": event.get_event_type_display(), "description": event.description, "date": event.occurred_at} for event in safe_activity[:50]]
     activity += [{"label": event.get_event_type_display(), "description": event.contract.title, "date": event.occurred_at} for event in ContractEvent.objects.filter(contract__in=contracts).select_related("contract")[:50]]
     activity.sort(key=lambda event: event["date"], reverse=True)
     booking_currency = booking.payment_currency or profile.default_currency
@@ -3610,7 +3646,7 @@ def booking_detail(request, pk):
         "booking_payment_terms": payment_clause(booking) if can_view_financials else "", "booking_tab": tab, "booking_tabs": booking_tabs, "can_view_financials": can_view_financials,
         "booking_invoices": invoices, "payment_totals": payment_totals, "related_client_galleries": galleries,
         "hub_activity": activity[:50],
-        "booking_activity": booking.activities.select_related("actor").all()[:20],
+        "booking_activity": safe_activity.select_related("actor")[:20],
         "contracts": contracts,
         "current_contract": current_contract,
         "contract_progress_steps": contract_progress_steps,
