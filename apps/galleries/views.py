@@ -111,6 +111,7 @@ CLIENT_GALLERY_PAGE_SIZE = 60
 def _paginate_client_gallery_photos(request, gallery):
     queryset = GalleryPhoto.objects.filter(
         gallery=gallery,
+        photographer_id=gallery.photographer_id,
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     ).order_by("created_at", "pk")

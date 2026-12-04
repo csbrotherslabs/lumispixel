@@ -23,7 +23,7 @@ class SemanticJourneyTests(TestCase):
         self.profile = PhotographerProfile.objects.create(user=self.owner, slug="semantic-test", onboarding_completed=True)
         self.gallery = Gallery.objects.create(photographer=self.profile, name="Search test", slug="search-test", status=Gallery.Status.PUBLISHED, visibility=Gallery.Visibility.PUBLIC)
         self.policy = GallerySemanticSearchPolicy.objects.create(gallery=self.gallery, processing_authorized=True)
-        self.photo = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file="test.jpg", status=GalleryPhoto.Status.COMPLETED)
+        self.photo = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file=f"galleries/{self.profile.pk}/{self.gallery.pk}/originals/test.jpg", status=GalleryPhoto.Status.COMPLETED)
         self.url = reverse("visual_search:ai-discovery-settings", args=[self.gallery.pk])
         self.client.force_login(self.owner)
 

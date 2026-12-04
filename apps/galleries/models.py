@@ -359,7 +359,7 @@ class GalleryPhoto(models.Model):
         """Never issue access to a storage key outside this photo's gallery."""
         from .object_keys import validate_gallery_record_name
         from django.core.exceptions import SuspiciousFileOperation
-        if not self.file or self.photographer_id != self.gallery.photographer_id:
+        if not self.file or not self.gallery_id or not self.photographer_id or self.photographer_id != self.gallery.photographer_id:
             raise SuspiciousFileOperation("Photo ownership is inconsistent.")
         return validate_gallery_record_name(self.file.name, photographer_id=self.photographer_id, gallery_id=self.gallery_id)
 

@@ -21,7 +21,7 @@ class RecoveryAndDegradedBehaviorTests(TestCase):
         delete_object.side_effect = [RuntimeError("outage"), None]
         deletion = GalleryStorageDeletion.objects.create(
             storage_backend=GalleryStorageDeletion.Backend.B2,
-            object_key="private/dev/galleries/1/2/recovery.jpg",
+            object_key=f"private/dev/galleries/{self.studio.pk}/{self.gallery.pk}/originals/recovery.jpg",
             photographer_id=self.studio.pk,
             gallery_id=self.gallery.pk,
         )
@@ -43,7 +43,9 @@ class RecoveryAndDegradedBehaviorTests(TestCase):
     def test_exhausted_storage_delete_is_quarantined_for_reconciliation(self, delete_object):
         deletion = GalleryStorageDeletion.objects.create(
             storage_backend=GalleryStorageDeletion.Backend.B2,
-            object_key="private/dev/galleries/1/2/poison.jpg",
+            object_key=f"private/dev/galleries/{self.studio.pk}/{self.gallery.pk}/originals/poison.jpg",
+            photographer_id=self.studio.pk,
+            gallery_id=self.gallery.pk,
         )
         process_storage_deletions()
         process_storage_deletions()
@@ -60,7 +62,7 @@ class RecoveryAndDegradedBehaviorTests(TestCase):
         session = GalleryMultipartUpload.objects.create(
             gallery=self.gallery,
             photographer=self.studio,
-            object_key="private/dev/galleries/1/2/stale.jpg",
+            object_key=f"private/dev/galleries/{self.studio.pk}/{self.gallery.pk}/originals/stale.jpg",
             upload_id="upload-1",
             original_name="stale.jpg",
             content_type="image/jpeg",

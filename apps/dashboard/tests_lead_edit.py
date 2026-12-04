@@ -182,7 +182,7 @@ class LeadEditTests(TestCase):
         self.client.force_login(inactive)
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
-    def test_existing_workspace_roles_with_client_access_can_edit(self):
+    def test_only_studio_wide_client_access_can_edit_unassigned_leads(self):
         for role in (StudioMembership.Role.MANAGER, StudioMembership.Role.PHOTOGRAPHER):
             member = make_user(f"edit-{role}@example.com")
             StudioMembership.objects.create(
@@ -196,9 +196,15 @@ class LeadEditTests(TestCase):
                 self.url,
                 self.edit_data(notes=f"Updated by {role}"),
             )
-            self.assertEqual(response.status_code, 302)
-            self.lead.refresh_from_db()
-            self.assertEqual(self.lead.notes, f"Updated by {role}")
+            if role == StudioMembership.Role.MANAGER:
+                self.assertEqual(response.status_code, 302)
+                self.lead.refresh_from_db()
+                self.assertEqual(self.lead.notes, f"Updated by {role}")
+            else:
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(self.client.get(self.url).status_code, 404)
+                self.lead.refresh_from_db()
+                self.assertEqual(self.lead.notes, f"Updated by {StudioMembership.Role.MANAGER}")
 
     def test_repeated_identical_submission_does_not_duplicate_activity(self):
         self.client.force_login(self.owner)
