@@ -509,7 +509,7 @@ def client_gallery_photo_media(request, token, photo_id):
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
-    return FileResponse(photo.file.open("rb"), as_attachment=False, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=False, filename=photo.original_name)
 
 
 @require_POST
@@ -724,7 +724,7 @@ def client_gallery_download(request, token, photo_id):
     )
     if resized is not None:
         return FileResponse(resized, as_attachment=True, filename=f"photo-{photo.pk}-{requested_size}.jpg", content_type="image/jpeg")
-    return FileResponse(photo.file.open("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)
 
 
 @require_GET
@@ -774,7 +774,7 @@ def client_gallery_download_original(request, token, photo_id):
         related_object=photo,
         metadata={"original": True},
     )
-    return FileResponse(photo.file.open("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)
 
 
 @require_GET
@@ -816,7 +816,7 @@ def client_gallery_download_all(request, token):
                 name = f"{stem or base_name}-{suffix}{dot}{ext}" if dot else f"{base_name}-{suffix}"
                 suffix += 1
             used_names.add(name)
-            with photo.file.open("rb") as source, bundle.open(name, "w", force_zip64=True) as destination:
+            with photo.open_owned_file("rb") as source, bundle.open(name, "w", force_zip64=True) as destination:
                 while True:
                     chunk = source.read(1024 * 1024)
                     if not chunk:
@@ -1043,4 +1043,4 @@ def owner_gallery_download(request, public_id, photo_id, original=False):
             return HttpResponseBadRequest("Choose small, medium, or large.")
         from .photo_downloads import resized_download
         return FileResponse(resized_download(photo, size), as_attachment=True, filename=f"photo-{photo.pk}-{size}.jpg", content_type="image/jpeg")
-    return FileResponse(photo.file.open("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)

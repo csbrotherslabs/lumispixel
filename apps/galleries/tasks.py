@@ -68,6 +68,7 @@ def generate_gallery_photo_derivatives(self, photo_id):
     photo = GalleryPhoto.objects.filter(pk=photo_id, status=GalleryPhoto.Status.COMPLETED, photographer_id=F("gallery__photographer_id"), gallery__deleted_at__isnull=True).first()
     if photo is None:
         return {"skipped": True}
+    photo.owned_file_name()
     return {"generated": generate_photo_derivatives(photo)}
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True,

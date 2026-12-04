@@ -59,7 +59,7 @@ def index_semantic_photo(self, job_id):
     try:
         # The photo and gallery are already loaded; reconnect for the final locked write.
         release_inference_connection(job._state.db or "default")
-        with job.photo.file.open("rb") as stream:
+        with job.photo.open_owned_file("rb") as stream:
             vector = embed_image(stream)
         # Serialize authorization changes and vector writes with the policy row.
         with transaction.atomic():

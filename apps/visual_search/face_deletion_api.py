@@ -96,7 +96,7 @@ def photographer_confirm_face_deletion(request, deletion_id):
         from .inference import extract_face_review_crops
         from .vector_store import verify_stored_face_slot
         photo = GalleryPhoto.objects.get(pk=photo_id)
-        with photo.file.open("rb") as stream:
+        with photo.open_owned_file("rb") as stream:
             crops = extract_face_review_crops(stream)
         face = next((value for value in crops if value["face_index"] == face_index), None)
         if face is None or not verify_stored_face_slot(
@@ -198,7 +198,7 @@ def photographer_face_review_crops(request, deletion_id, photo_id):
     try:
         from .inference import extract_face_review_crops
         from .vector_store import verify_stored_face_slot
-        with photo.file.open("rb") as stream:
+        with photo.open_owned_file("rb") as stream:
             crops = extract_face_review_crops(stream)
         verified = [
             {"face_index": face["face_index"], "preview": face["preview"]}

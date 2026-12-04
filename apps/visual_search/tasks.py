@@ -57,7 +57,7 @@ def process_face_index_job(self, job_id):
 
         # The photo and gallery are already loaded; reconnect for the final locked write.
         release_inference_connection(job._state.db or "default")
-        with job.photo.file.open("rb") as stream:
+        with job.photo.open_owned_file("rb") as stream:
             vectors = extract_face_embeddings(stream)
 
         with transaction.atomic():

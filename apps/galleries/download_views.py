@@ -26,7 +26,7 @@ def _copy_photo_to_zip(photo, bundle, archive_name):
     django-storages/B2 file objects are explicitly opened and closed here rather
     than relying on local-file context-manager behavior.
     """
-    photo.file.open("rb")
+    photo.open_owned_file("rb")
     source = photo.file.file
     try:
         with bundle.open(archive_name, "w", force_zip64=True) as destination:

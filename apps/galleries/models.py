@@ -363,6 +363,10 @@ class GalleryPhoto(models.Model):
             raise SuspiciousFileOperation("Photo ownership is inconsistent.")
         return validate_gallery_record_name(self.file.name, photographer_id=self.photographer_id, gallery_id=self.gallery_id)
 
+    def open_owned_file(self, mode="rb"):
+        self.owned_file_name()
+        return self.file.open(mode)
+
     def _signed_delivery(self, variant):
         from django.core.exceptions import SuspiciousFileOperation
         try:

@@ -1217,7 +1217,7 @@ def gallery_archive_actions(request):
                 bundle.writestr(f"{slugify(gallery.name)}/archive-info.txt", manifest)
                 for photo in gallery.photos.all():
                     if photo.file:
-                        with photo.file.open("rb") as source:
+                        with photo.open_owned_file("rb") as source:
                             bundle.writestr(f"{slugify(gallery.name)}/photos/{photo.original_name}", source.read())
         archive.seek(0)
         return FileResponse(archive, as_attachment=True, filename="lumispixel-gallery-archive.zip", content_type="application/zip")
@@ -2383,7 +2383,7 @@ def gallery_thumbnail_refresh(request, pk):
 def gallery_photo_media(request, pk):
     photo = get_object_or_404(_accessible_photos(request), pk=pk)
     content_type = mimetypes.guess_type(photo.original_name)[0] or "application/octet-stream"
-    response = FileResponse(photo.file.open("rb"), content_type=content_type)
+    response = FileResponse(photo.open_owned_file("rb"), content_type=content_type)
     response["Content-Disposition"] = f'inline; filename="{photo.original_name.replace(chr(34), "")}"'
     response["X-Content-Type-Options"] = "nosniff"
     return response
@@ -2483,7 +2483,7 @@ def gallery_photo_bulk_download(request, pk):
                 candidate = f"{name}-{counter}{'.' + suffix if suffix else ''}"
                 counter += 1
             used_names.add(candidate)
-            with photo.file.open("rb") as source:
+            with photo.open_owned_file("rb") as source:
                 bundle.writestr(candidate, source.read())
     archive.seek(0)
     response = HttpResponse(archive.getvalue(), content_type="application/zip")
