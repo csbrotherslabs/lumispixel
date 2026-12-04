@@ -32,11 +32,13 @@ class OperationsCIGateContractTests(SimpleTestCase):
                 self.assertIn(contract, self.workflow)
 
     def test_gate_uses_real_postgresql_for_migration_and_restore_checks(self):
-        self.assertIn("image: postgres:16", self.workflow)
+        self.assertIn("image: postgres:18", self.workflow)
         self.assertIn("python manage.py migrate --noinput", self.workflow)
         self.assertIn("python manage.py makemigrations --check --dry-run", self.workflow)
         self.assertIn("python manage.py deployment_preflight", self.workflow)
         self.assertIn("python manage.py verify_database_restore", self.workflow)
+        self.assertIn("pg_dump", self.workflow)
+        self.assertIn("pg_restore", self.workflow)
 
     def test_gate_does_not_cancel_in_progress_operational_checks(self):
         self.assertIn("cancel-in-progress: false", self.workflow)
