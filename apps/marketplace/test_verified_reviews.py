@@ -2,13 +2,13 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, RequestFactory
 from django.utils import timezone
 
 from apps.accounts.models import PhotographerProfile
 from apps.clients.models import Client, ClientSession
 from .models import BookingReview, PlatformBooking
-from .verified_reviews import eligible_bookings
+from .verified_reviews import eligible_bookings, review_context
 
 
 class VerifiedReviewEligibilityTests(TestCase):
@@ -60,3 +60,13 @@ class VerifiedReviewEligibilityTests(TestCase):
         self.client_record.save()
         self.assertFalse(eligible_bookings(self.customer, self.photographer).exists())
         self.assertFalse(eligible_bookings(self.other, self.photographer).exists())
+
+    def test_public_reviews_exclude_inconsistent_booking_provenance(self):
+        booking = self.platform_booking()
+        review = BookingReview.objects.create(booking=booking, rating=5, comment="Verified")
+        request = RequestFactory().get("/")
+        request.user = self.other
+        self.assertEqual(list(review_context(request, self.photographer)["review_page"]), [review])
+        self.client_record.user = self.other
+        self.client_record.save(update_fields=["user"])
+        self.assertEqual(review_context(request, self.photographer)["review_count"], 0)

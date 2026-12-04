@@ -98,7 +98,7 @@ def snapshot(profile, website):
 def publish_website(request):
     if not publication_account_allowed(request.user):
         raise PermissionDenied
-    website = get_object_or_404(PhotographerWebsiteProfile.objects.select_for_update(),
+    website = get_object_or_404(PhotographerWebsiteProfile.objects.select_for_update(of=("self",)),
                                 photographer_profile__user=request.user)
     action = request.POST.get("action")
     content = dict(website.theme_content or {})
