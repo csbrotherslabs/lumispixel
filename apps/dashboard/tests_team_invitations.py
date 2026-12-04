@@ -286,3 +286,32 @@ class TeamInvitationTests(TestCase):
         self.assertEqual(member.status, StudioMembership.Status.INVITED)
         self.assertIsNone(member.user_id)
         self.assertTrue(member.invitation_token_digest)
+
+
+    def test_explicit_workspace_context_never_falls_back_or_switches(self):
+        from django.test import RequestFactory
+        from django.core.exceptions import PermissionDenied
+        from apps.dashboard.access import request_studio_access, available_studio_accesses
+
+        other_owner = User.objects.create_user(email="workspace-owner@example.com", password="password123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        other = PhotographerProfile.objects.create(user=other_owner, onboarding_completed=True)
+        membership = StudioMembership.objects.create(studio=other, user=self.owner,
+            status=StudioMembership.Status.ACTIVE, role=StudioMembership.Role.PHOTOGRAPHER)
+        self.assertEqual({a.studio.pk for a in available_studio_accesses(self.owner)},
+                         {self.studio.pk, other.pk})
+        first = RequestFactory().get("/")
+        first.user = self.owner
+        second = RequestFactory().get("/")
+        second.user = self.owner
+        self.assertIsNone(request_studio_access(first, studio_id=self.studio.pk).membership)
+        self.assertEqual(request_studio_access(second, studio_id=other.pk).membership.pk, membership.pk)
+        with self.assertRaises(PermissionDenied):
+            request_studio_access(first, studio_id=other.pk)
+        membership.status = StudioMembership.Status.SUSPENDED
+        membership.save(update_fields=["status"])
+        third = RequestFactory().get("/")
+        third.user = self.owner
+        with self.assertRaises(PermissionDenied):
+            request_studio_access(third, studio_id=other.pk)
+        self.assertEqual([a.studio.pk for a in available_studio_accesses(self.owner)], [self.studio.pk])
