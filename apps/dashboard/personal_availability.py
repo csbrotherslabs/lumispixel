@@ -57,6 +57,21 @@ def personal_hours_ok(settings, start, end):
     return True
 
 
+def reactivation_conflicts(member):
+    """Prevent restoring an assignment that would double-book an account.
+    Caller holds the studio lock and the person's account lock.
+    """
+    now = timezone.now()
+    for model in (ClientSession, MiniSession):
+        qs = model.objects.filter(photographer_id=member.studio_id, assigned_members=member).exclude(status="cancelled")
+        for row in qs.iterator():
+            start = row.starts_at.astimezone(utc.utc)
+            end = start + timedelta(minutes=row.duration_minutes)
+            if end > now and external_busy({member.user_id}, start, end, studio_id=member.studio_id):
+                return True
+    return False
+
+
 def person_resource(user_id, studio_field):
     """Same-studio active membership, or an unassigned event in one's own studio."""
     return (Q(assigned_members__user_id=user_id, assigned_members__status=StudioMembership.Status.ACTIVE,

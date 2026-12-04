@@ -1,5 +1,5 @@
 """Capture changes to canonical M2M assignments and persisted lifecycle fields."""
-from django.db.models.signals import m2m_changed, post_save, pre_save
+from django.db.models.signals import m2m_changed, post_save, pre_save, pre_delete
 
 from .assignment_events import KINDS, publish_assignment
 from .models import StudioMembership
@@ -71,9 +71,17 @@ def after_save(sender, instance, created, raw=False, using="default", **kwargs):
         publish_assignment(instance, member, change)
 
 
+def before_delete(sender, instance, using="default", **kwargs):
+    if using != "default":
+        return
+    for member in instance.assigned_members.select_related("user", "studio"):
+        publish_assignment(instance, member, "deleted")
+
+
 for model in KINDS:
     label = model._meta.label
     m2m_changed.connect(assignment_changed, sender=model.assigned_members.through,
                         dispatch_uid=f"professional.assignments.{label}")
     pre_save.connect(before_save, sender=model, dispatch_uid=f"professional.before.{label}")
     post_save.connect(after_save, sender=model, dispatch_uid=f"professional.after.{label}")
+    pre_delete.connect(before_delete, sender=model, dispatch_uid=f"professional.delete.{label}")

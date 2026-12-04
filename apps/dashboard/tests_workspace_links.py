@@ -177,7 +177,7 @@ class ScopedWorkspaceRouteTests(TestCase):
 
     def test_member_cannot_invoke_owner_api_in_another_studio(self):
         from apps.galleries.models import Gallery
-        other = User.objects.create_user(email="api-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE)
+        other = User.objects.create_user(email="api-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE, email_verified=True)
         studio = PhotographerProfile.objects.create(user=other, onboarding_completed=True)
         member = StudioMembership.objects.create(studio=studio, user=self.owner, role=StudioMembership.Role.PHOTOGRAPHER, status=StudioMembership.Status.ACTIVE)
         gallery = Gallery.objects.create(photographer=studio, name="Other gallery", slug="other-gallery")
@@ -190,7 +190,7 @@ class ScopedWorkspaceRouteTests(TestCase):
     def test_two_studios_keep_records_and_legacy_writes_separate(self):
         from apps.clients.models import Client
         from apps.galleries.models import Gallery
-        other = User.objects.create_user(email="record-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE)
+        other = User.objects.create_user(email="record-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE, email_verified=True)
         studio = PhotographerProfile.objects.create(user=other, onboarding_completed=True)
         membership = StudioMembership.objects.create(studio=studio, user=self.owner, role=StudioMembership.Role.PHOTOGRAPHER, status=StudioMembership.Status.ACTIVE)
         own = Client.objects.create(photographer=self.studio, first_name="Own Client", email="own-record@example.com")

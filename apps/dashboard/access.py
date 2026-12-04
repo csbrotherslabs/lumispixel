@@ -8,7 +8,7 @@ from functools import cached_property
 from apps.dashboard.permission_catalog import ACTIONS, PERMISSIONS, PROTECTED, SCOPES
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import F, Q, QuerySet
+from django.db.models import Exists, F, OuterRef, Q, QuerySet
 
 from apps.dashboard.models import StudioMembership
 
@@ -148,9 +148,13 @@ def scope_assigned(queryset: QuerySet, access: StudioAccess):
     if kind == "clientsession":
         queryset = queryset.filter(client__photographer_id=F("photographer_id"))
     elif kind == "gallery":
-        queryset = queryset.filter(Q(client__isnull=True) | Q(client__photographer_id=F("photographer_id")),
-            Q(booking__isnull=True) | Q(booking__photographer_id=F("photographer_id")),
-            Q(booking__isnull=True) | Q(client__isnull=True) | Q(booking__client_id=F("client_id")))
+        from apps.clients.models import Client, ClientSession
+        matching_clients = Client.objects.filter(pk=OuterRef("client_id"), photographer_id=OuterRef("photographer_id"))
+        matching_bookings = ClientSession.objects.filter(pk=OuterRef("booking_id"), photographer_id=OuterRef("photographer_id"))
+        matching_booking_client = matching_bookings.filter(client_id=OuterRef("client_id"))
+        queryset = queryset.filter(Q(client__isnull=True) | Exists(matching_clients),
+            Q(booking__isnull=True) | Exists(matching_bookings),
+            Q(booking__isnull=True) | Q(client__isnull=True) | Exists(matching_booking_client))
     module = {"client": "clients", "clientsession": "bookings", "gallery": "galleries"}.get(kind)
     if module and not access.allows_view(module):
         return queryset.none()

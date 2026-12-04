@@ -168,6 +168,8 @@ class ProfessionalAssignmentEvent(models.Model):
     record_kind = models.CharField(max_length=20)
     record_id = models.PositiveBigIntegerField()
     change = models.CharField(max_length=20)
+    state_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    email_expected = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

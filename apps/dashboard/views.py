@@ -200,6 +200,9 @@ def _photographer_workspace_response(request):
     user = request.user
     if not user.is_authenticated:
         return redirect(f"{reverse('accounts:login')}?next={request.path}")
+    from apps.dashboard.access import studio_account_eligible
+    if not studio_account_eligible(user):
+        raise PermissionDenied
     try:
         from apps.dashboard.access import request_studio_access
         access = request_studio_access(request)
@@ -1404,10 +1407,17 @@ def gallery_actions(request):
                                  description="Gallery archived from the gallery list.", actor=request.user)
         messages.success(request, "Selected galleries archived.")
     elif action == "publish":
-        records.update(status=Gallery.Status.PUBLISHED, published_at=timezone.now())
+        with transaction.atomic():
+            for gallery in records.select_for_update(of=("self",)):
+                gallery.status = Gallery.Status.PUBLISHED
+                gallery.published_at = timezone.now()
+                gallery.save(update_fields=["status", "published_at", "updated_at"])
         messages.success(request, "Selected galleries published.")
     elif action == "status" and request.POST.get("status") in Gallery.Status.values:
-        records.update(status=request.POST["status"])
+        with transaction.atomic():
+            for gallery in records.select_for_update(of=("self",)):
+                gallery.status = request.POST["status"]
+                gallery.save(update_fields=["status", "updated_at"])
         messages.success(request, "Gallery status updated.")
     elif action == "duplicate" and len(ids) == 1:
         original = records.first()
@@ -4371,7 +4381,10 @@ def reschedule_session(request, pk):
     for other in result["conflicts"]:
         conflict_start = timezone.localtime(other.starts_at)
         conflict_time = conflict_start.strftime("%I:%M %p").lstrip("0")
-        conflicts.append(f"{other.client} · {conflict_start:%b} {conflict_start.day}, {conflict_time}")
+        if request.studio_access.role == StudioMembership.Role.PHOTOGRAPHER:
+            conflicts.append("Unavailable during this time")
+        else:
+            conflicts.append(f"{other.client} · {conflict_start:%b} {conflict_start.day}, {conflict_time}")
     checks = [
         {"key": "conflict", "label": "Booking conflicts", "ok": not conflicts, "detail": "No overlapping bookings" if not conflicts else ", ".join(conflicts)},
         {"key": "availability", "label": "Photographer availability", "ok": result["working_hours_ok"], "detail": "Within configured working hours" if result["working_hours_ok"] else "Outside the photographer's configured working hours"},
@@ -5586,6 +5599,11 @@ def team_member_detail(request, pk, manage=False):
                 errors["owner"] = "Owner access can only be changed through an ownership transfer."
             if target_status == StudioMembership.Status.ACTIVE and (not membership.user_id or membership.status == StudioMembership.Status.INVITED):
                 errors["access"] = "The individual must accept a valid invitation before access can be activated."
+            if not errors and membership.user_id:
+                from .personal_availability import lock_people, reactivation_conflicts
+                lock_people([membership.user_id])
+                if target_status == StudioMembership.Status.ACTIVE and membership.status != target_status and reactivation_conflicts(membership):
+                    errors["access"] = "Existing assignments conflict with personal availability. Reassign them before restoring access."
             if not errors:
                 membership.status = target_status
                 membership.save(update_fields=["status", "updated_at"])

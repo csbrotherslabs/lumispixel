@@ -381,12 +381,15 @@ def sign_contract(*, raw_token, signer_name, signature_value, consent_accepted, 
         if ContractPhotographerSignature.objects.filter(contract=contract, content_hash=digest).exists():
             from apps.marketplace.models import PlatformBooking
             unacknowledged = PlatformBooking.objects.filter(session_id=contract.booking_id, acknowledged_at__isnull=True).exists()
-            updated = 0 if unacknowledged else ClientSession.objects.filter(
+            session = None if unacknowledged else ClientSession.objects.select_for_update().filter(
                 pk=contract.booking_id, photographer_id=contract.photographer_id,
                 client_id=contract.client_id, status=ClientSession.Status.TENTATIVE,
                 event_kind=ClientSession.EventKind.BOOKING,
-            ).update(status=ClientSession.Status.CONFIRMED, confirmed_at=now, updated_at=now)
-            if updated:
+            ).first()
+            if session is not None:
+                session.status = ClientSession.Status.CONFIRMED
+                session.confirmed_at = now
+                session.save(update_fields=["status", "confirmed_at", "updated_at"])
                 ClientActivity.objects.create(
                     photographer_id=contract.photographer_id, client_id=contract.client_id,
                     booking_id=contract.booking_id, event_type=ClientActivity.EventType.BOOKING_UPDATED,

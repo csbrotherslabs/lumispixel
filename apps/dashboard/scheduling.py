@@ -127,8 +127,13 @@ def member_working_hours_ok(member, studio, starts_at, duration_minutes):
     from datetime import timezone as utc
     start = starts_at.astimezone(zone)
     end = (starts_at.astimezone(utc.utc) + timedelta(minutes=duration_minutes)).astimezone(zone)
-    if member.working_days and start.strftime("%a").lower() not in {d.lower() for d in member.working_days}:
-        return False
+    if member.working_days:
+        last = (end.astimezone(utc.utc) - timedelta(microseconds=1)).astimezone(zone).date()
+        day = start.date()
+        while day <= last:
+            if day.strftime("%a").lower() not in {d.lower() for d in member.working_days}:
+                return False
+            day += timedelta(days=1)
     if member.working_hours_start or member.working_hours_end:
         if start.date() != end.date():
             return False
@@ -141,5 +146,5 @@ def member_working_hours_ok(member, studio, starts_at, duration_minutes):
 
 def parse_local_datetime(studio, date_value, time_value):
     """Interpret browser wall time in the persisted studio timezone."""
-    value = datetime.fromisoformat(f"{date_value}T{time_value}")
-    return timezone.make_aware(value, studio_timezone(studio))
+    from .schedule_time import wall_time
+    return wall_time(f"{date_value}T{time_value}", studio_timezone(studio))

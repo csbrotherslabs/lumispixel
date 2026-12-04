@@ -119,7 +119,12 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         remaining = None if available is None else max(0, available - (used or 0))
         conflict_count = sum(s.pk in conflicts for s in events) + sum(m.pk in mini_conflicts for m in mini_events)
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals)) or any(interval(m)[0] <= now < interval(m)[1] for m in mini_events)
-        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability == StudioMembership.Availability.AVAILABLE and not busy and not conflict_count)
+        # Check the same account-level free/busy policy as the booking writer.
+        # Only the derived boolean is returned to the studio.
+        from .personal_availability import external_busy
+        person_id = member.user_id if member else owner.pk
+        private_busy = external_busy({person_id}, now, now + timedelta(minutes=1), studio_id=studio.pk)
+        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability == StudioMembership.Availability.AVAILABLE and not busy and not private_busy and not conflict_count)
         upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)
         current = next((s for s in upcoming if interval(s)[0] <= now < interval(s)[1]), None)
         next_booking = current or (upcoming[0] if upcoming else None)
@@ -131,7 +136,7 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
             assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events) + len(mini_events),
             scheduled_hours=round(scheduled/60,2), available_hours=None if available is None else round(available/60,2),
             utilization=round(100*scheduled/available) if available else None, overlaps=conflict_count,
-            status="Conflict" if conflict_count else "On assignment" if busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
+            status="Conflict" if conflict_count else "On assignment" if busy else "Unavailable" if private_busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
             tone="danger" if conflict_count else "success" if ready else "neutral", ready=ready, busy=busy))
     return dict(rows=rows, names=names, assigned=assigned, conflicts=conflicts, mini_conflicts=mini_conflicts,
                 active_count=int(owner.can_login)+sum(m.user_id != owner.pk for m in active.values()))

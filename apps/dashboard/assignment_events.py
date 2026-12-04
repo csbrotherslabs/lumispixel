@@ -1,5 +1,7 @@
 """Bridge persisted assignments to the existing inbox and durable email outbox."""
 from datetime import timedelta
+import hashlib
+import json
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -10,7 +12,7 @@ from apps.clients.models import ClientSession, MiniSession
 from apps.galleries.models import Gallery
 from apps.notifications.events import emit
 from apps.notifications.email_delivery import public_url, queue_transactional_email
-from .access import access_for
+from .access import access_for, studio_account_eligible
 from .models import ProfessionalAssignmentEvent, ProfessionalNotificationPreference, ScheduleConstraint, StudioMembership
 
 MODELS = {"booking": (ClientSession, "bookings"), "gallery": (Gallery, "galleries"),
@@ -18,7 +20,8 @@ MODELS = {"booking": (ClientSession, "bookings"), "gallery": (Gallery, "gallerie
 KINDS = {model: kind for kind, (model, module) in MODELS.items()}
 LABELS = {"assigned": "New assignment", "removed": "Assignment removed",
           "updated": "Assignment updated", "rescheduled": "Assignment rescheduled",
-          "cancelled": "Assignment cancelled", "completed": "Assignment completed"}
+          "cancelled": "Assignment cancelled", "completed": "Assignment completed",
+          "deleted": "Assignment removed"}
 MESSAGE = "Your professional work has changed. Sign in to review your current assignments."
 
 
@@ -69,11 +72,24 @@ def publish_assignment(obj, member, change):
         return
     if change == "assigned" and not available_record(obj):
         return
-    event = ProfessionalAssignmentEvent.objects.create(
-        recipient=member.user, membership=member, record_kind=KINDS[type(obj)],
-        record_id=obj.pk, change=change)
-    key = f"professional.assignment:{event.pk}"
+    # Serialize transitions per membership. Record-state fingerprints suppress
+    # repeated delivery of a transition while permitting genuine reversals.
+    member = StudioMembership.objects.select_for_update(of=("self",)).select_related("user", "studio").get(pk=member.pk)
+    if not member_allowed(member, obj):
+        return
+    state = {field: str(getattr(obj, field, "")) for field in (
+        "status", "starts_at", "ends_at", "duration_minutes", "location", "kind",
+        "archived_at", "deleted_at", "slot_count", "slot_duration_minutes", "buffer_minutes")}
+    fingerprint = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+    history = ProfessionalAssignmentEvent.objects.filter(recipient=member.user, membership=member,
+        record_kind=KINDS[type(obj)], record_id=obj.pk)
+    latest = history.order_by("-pk").first()
+    if latest and latest.change == change and latest.state_fingerprint == fingerprint:
+        return
     in_app, email = preferences(member.user)
+    event = history.create(recipient=member.user, membership=member, record_kind=KINDS[type(obj)],
+        record_id=obj.pk, change=change, state_fingerprint=fingerprint, email_expected=email)
+    key = f"professional.assignment:{event.pk}"
     url = reverse("accounts:professional-assignments")
     if in_app:
         emit(recipient=member.user, event_key=key, title=LABELS[change],
@@ -93,7 +109,7 @@ def delivery_eligible(delivery):
     if not event or event.record_kind not in MODELS or event.change not in LABELS:
         return False
     member, user = event.membership, event.recipient
-    if member.user_id != user.pk or not preferences(user)[1]:
+    if member.user_id != user.pk or not studio_account_eligible(user) or member.status != StudioMembership.Status.ACTIVE or not preferences(user)[1]:
         return False
     if [value.casefold() for value in delivery.recipients] != [user.email.casefold()]:
         return False
@@ -103,6 +119,13 @@ def delivery_eligible(delivery):
     model = MODELS[event.record_kind][0]
     owner_field = "studio_id" if model is ScheduleConstraint else "photographer_id"
     obj = model.objects.filter(pk=event.record_id, **{owner_field: member.studio_id}).first()
+    if event.change == "deleted":
+        if obj is not None:
+            return False
+        try:
+            return access_for(user, studio=member.studio).allows_view(MODELS[event.record_kind][1])
+        except PermissionDenied:
+            return False
     if not obj or not member_allowed(member, obj):
         return False
     assigned = obj.assigned_members.filter(pk=member.pk).exists()

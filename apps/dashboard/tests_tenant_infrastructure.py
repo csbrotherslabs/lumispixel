@@ -13,8 +13,8 @@ from apps.galleries.storage_cleanup import enqueue_storage_deletions, process_st
 
 class TenantInfrastructureTests(TestCase):
     def setUp(self):
-        owner = User.objects.create_user(email="infra-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE)
-        other = User.objects.create_user(email="infra-other@example.com", password="password123", account_status=User.AccountStatus.ACTIVE)
+        owner = User.objects.create_user(email="infra-owner@example.com", password="password123", account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        other = User.objects.create_user(email="infra-other@example.com", password="password123", account_status=User.AccountStatus.ACTIVE, email_verified=True)
         self.owner = owner
         self.studio = PhotographerProfile.objects.create(user=owner, onboarding_completed=True)
         self.other = PhotographerProfile.objects.create(user=other, onboarding_completed=True)
