@@ -7,6 +7,7 @@ from apps.core.health import live, ready
 from apps.core.support_views import help_center, support_attachment_download, support_ticket_detail
 from apps.dashboard.client_contracts import client_contracts
 from apps.dashboard.workspace_settings import workspace_settings
+from apps.dashboard.studio_urls import studio_entry
 
 from apps.photographers.publishing import public_website
 from apps.marketplace.verified_reviews import request_booking, submit_review, verify_booking
@@ -35,6 +36,7 @@ urlpatterns = [
     path("marketplace/", include("apps.marketplace.urls")),
     path("billing/", include("apps.billing.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    path("photographer/workspace/studios/<int:studio_id>/", studio_entry, name="studio_workspace_entry"),
     path("photographer/workspace/settings/", workspace_settings),
     path("photographer/workspace/clients/<int:pk>/contracts/", client_contracts, name="client_contracts"),
     path("photographer/workspace/", include("apps.dashboard.urls")),
