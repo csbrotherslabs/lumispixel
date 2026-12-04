@@ -1,0 +1,195 @@
+"""Opt-in Chromium acceptance journeys with real requests and persisted roles."""
+import os
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.db import connections
+from django.urls import reverse
+from django.utils import timezone
+from playwright.sync_api import sync_playwright, expect
+
+from apps.accounts.models import PhotographerProfile, User
+from apps.billing.models import Plan, PlanAllowance
+from apps.clients.models import Client, ClientSession
+from apps.galleries.models import Gallery
+from .models import ScheduleConstraint, StudioMembership, StudioRole, StudioRolePermission
+from .studio_urls import studio_url
+
+
+@unittest.skipUnless(os.environ.get("LUMISPIXEL_RUN_STUDIO_BROWSER_E2E") == "1",
+    "Dedicated studio Chromium acceptance job only")
+class StudioReleaseBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        plan, _ = Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        for key in ("storage_bytes", "active_galleries", "crm_contacts", "team_members", "ai_monthly_actions"):
+            PlanAllowance.objects.update_or_create(plan=plan, key=key, defaults={
+                "label": key, "limit_type": "numeric", "value": 5*1024**3 if key == "storage_bytes" else 100})
+        self.owner = self.account("owner")
+        self.studio = PhotographerProfile.objects.create(user=self.owner, business_name="Studio A", onboarding_completed=True)
+        self.other = PhotographerProfile.objects.create(user=self.account("other"), business_name="Studio B", onboarding_completed=True)
+        self.member = self.membership(self.studio, self.account("photographer"))
+        self.manager = self.membership(self.studio, self.account("manager"), role=StudioMembership.Role.MANAGER)
+        self.gallery = Gallery.objects.create(photographer=self.studio, name="Assigned portfolio")
+        self.hidden = Gallery.objects.create(photographer=self.studio, name="Unassigned private portfolio")
+        self.foreign = Gallery.objects.create(photographer=self.other, name="Foreign private portfolio")
+        self.gallery.assigned_members.add(self.member)
+        client = Client.objects.create(photographer=self.studio, first_name="Synthetic client")
+        self.booking = ClientSession.objects.create(photographer=self.studio, client=client,
+            session_type="Portrait", event_title="Assigned booking", starts_at=timezone.now()+timedelta(days=3))
+        self.booking.assigned_members.add(self.member)
+        self.addCleanup(self._close_browser)
+        self.playwright = self.browser = self.context = None
+        self.playwright = sync_playwright().start()
+        self.browser = self.playwright.chromium.launch(headless=True)
+        self.context = self.browser.new_context(viewport={"width": 1280, "height": 900})
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(10000)
+
+    def _close_browser(self):
+        if self.context:
+            self.context.close()
+        if self.browser:
+            self.browser.close()
+        if self.playwright:
+            self.playwright.stop()
+
+    def account(self, label):
+        return User.objects.create_user(email=f"studio-release-{label}@example.test",
+            password="BrowserFixtureOnly123!", email_verified=True, account_status=User.AccountStatus.ACTIVE)
+
+    def membership(self, studio, user, role=StudioMembership.Role.PHOTOGRAPHER):
+        return StudioMembership.objects.create(studio=studio, user=user, role=role, status=StudioMembership.Status.ACTIVE)
+
+    def _db(self, operation):
+        # Playwright uses an event loop; keep Django's synchronous ORM off it.
+        def execute():
+            try:
+                return operation()
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(execute).result(timeout=30)
+
+    def login(self, user):
+        def session():
+            self.client.force_login(user)
+            return self.client.cookies["sessionid"].value
+        self.context.clear_cookies()
+        self.context.add_cookies([{"name": "sessionid", "value": self._db(session), "url": self.live_server_url}])
+
+    def url(self, name, pk=None, studio=None):
+        return self.live_server_url + studio_url(studio or self.studio, "photographer_workspace:"+name,
+            kwargs={"pk": pk} if pk is not None else None)
+
+    def open(self, name, pk=None, studio=None, status=200):
+        response = self.page.goto(self.url(name, pk, studio))
+        self.assertEqual(response.status, status)
+        return response
+
+    def test_owner_creates_and_assigns_read_only_role_and_denies_mutation(self):
+        self.login(self.owner)
+        self.open("team_roles")
+        self.page.get_by_role("link", name="Create role").click()
+        form = self.page.locator("[data-role-editor]")
+        form.locator('[name="name"]').fill("Browser read only")
+        form.locator('[name="activate_explicit"]').check()
+        form.locator('[name="grant_galleries"]').select_option("assigned")
+        form.locator('[name="grant_galleries.view"]').select_option("assigned")
+        expect(form.locator("[data-permission-count]")).to_have_text(__import__("re").compile(r"^2 of .* enabled$"))
+        form.get_by_role("button", name="Create role").click()
+        role_id = self._db(lambda: StudioRole.objects.get(studio=self.studio, name="Browser read only").pk)
+        assignment = self.page.locator("form.lpr-member").filter(
+            has=self.page.locator(f'input[name="member_id"][value="{self.member.pk}"]'))
+        assignment.locator('[name="role_id"]').select_option(str(role_id))
+        assignment.get_by_role("button", name="Update role").click()
+        self.assertEqual(self._db(lambda: StudioMembership.objects.get(pk=self.member.pk).access_role_id), role_id)
+        self.login(self.member.user)
+        self.open("gallery_workspace", self.gallery.pk)
+        expect(self.page.locator("#workspace-page-title")).to_have_text(self.gallery.name)
+        expect(self.page.locator('a[href="?tab=store"]')).to_have_count(0)
+        self.open("gallery_workspace", self.hidden.pk, status=404)
+        self.open("team_roles", status=403)
+        self.open("gallery_workspace", self.gallery.pk)
+        self.page.locator(".lp-gw-actions-menu summary").click()
+        with self.page.expect_navigation() as denied:
+            self.page.locator('button[value="archive_gallery"]').click()
+        self.assertEqual(denied.value.status, 403)
+        self.assertIsNone(self._db(lambda: Gallery.objects.get(pk=self.gallery.pk).archived_at))
+
+    def test_manager_invites_photographer_and_assigns_gallery(self):
+        self.login(self.manager.user)
+        self.open("team_members")
+        self.page.locator('[data-member-dialog-open="invite"]').first.click()
+        form = self.page.locator("[data-invitation-form]")
+        expect(form).to_be_visible()
+        for field, value in (("first_name", "Browser"), ("last_name", "Invite"),
+                ("email", "browser-invite@example.test"), ("primary_location", "Studio A")):
+            form.locator(f'[name="{field}"]').fill(value)
+        form.locator('[name="role"]').select_option("photographer")
+        form.get_by_role("button", name="Send invitation").click()
+        self.assertTrue(self._db(lambda: StudioMembership.objects.filter(studio=self.studio,
+            invitation_email="browser-invite@example.test", status=StudioMembership.Status.INVITED).exists()))
+        self.open("gallery_workspace", self.hidden.pk)
+        self.page.locator(f'input[name="assigned_members"][value="{self.member.pk}"]').check()
+        self.page.get_by_role("button", name="Save assignments").click()
+        self.assertTrue(self._db(lambda: Gallery.objects.get(pk=self.hidden.pk).assigned_members.filter(pk=self.member.pk).exists()))
+        self.open("team_roles", status=403)
+
+    def test_workspace_switch_and_revocation_are_isolated(self):
+        other_membership = self._db(lambda: self.membership(self.other, self.member.user).pk)
+        self.login(self.member.user)
+        self.open("gallery_workspace", self.gallery.pk)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        switcher = self.page.locator(".lp-switcher--topbar")
+        switcher.locator("summary").click()
+        switcher.locator(f'button[value="studio:{self.other.pk}"]').click()
+        self.page.wait_for_url(self.url("dashboard", studio=self.other))
+        self.assertEqual(self._db(lambda: User.objects.get(pk=self.member.user_id).preferred_studio_id), self.other.pk)
+        self.open("gallery_workspace", self.gallery.pk)
+        self._db(lambda: StudioMembership.objects.filter(pk=self.member.pk).update(status=StudioMembership.Status.SUSPENDED))
+        self.open("gallery_workspace", self.gallery.pk, status=403)
+        self.open("dashboard", studio=self.other)
+        self.assertTrue(self._db(lambda: StudioMembership.objects.filter(pk=other_membership,
+            status=StudioMembership.Status.ACTIVE).exists()))
+
+    def test_contract_photographer_editor_and_accountant_matrix(self):
+        def prepare():
+            def role_for(code, scopes):
+                role = StudioRole.objects.create(studio=self.studio, code=code, name=code, explicit_authorization=True)
+                for module, scope in scopes.items():
+                    StudioRolePermission.objects.bulk_create([
+                        StudioRolePermission(role=role, permission=module, scope=scope),
+                        StudioRolePermission(role=role, permission=module+".view", scope=scope)])
+                return role
+            photographer = role_for("contract-browser", {"bookings":"assigned", "galleries":"assigned"})
+            StudioMembership.objects.filter(pk=self.member.pk).update(access_role=photographer)
+            editor = self.membership(self.studio, self.account("editor"))
+            editor.access_role = role_for("editor-browser", {"galleries":"assigned", "schedule":"assigned"})
+            editor.save(update_fields=["access_role"])
+            self.gallery.assigned_members.add(editor)
+            editing = ScheduleConstraint.objects.create(studio=self.studio, title="Assigned editing",
+                kind=ScheduleConstraint.Kind.EDITING, starts_at=timezone.now()+timedelta(days=1),
+                ends_at=timezone.now()+timedelta(days=1, hours=1))
+            editing.assigned_members.add(editor)
+            accountant = self.membership(self.studio, self.account("accountant"))
+            accountant.access_role = role_for("accountant-browser", {"financials":"all"})
+            accountant.save(update_fields=["access_role"])
+            return editor.user, accountant.user
+        editor, accountant = self._db(prepare)
+        self.login(self.member.user)
+        self.open("booking_detail", self.booking.pk)
+        self.open("gallery_workspace", self.gallery.pk)
+        self.open("gallery_workspace", self.hidden.pk, status=404)
+        self.open("financial_overview", status=403)
+        self.login(editor)
+        self.open("gallery_workspace", self.gallery.pk)
+        response = self.page.goto(self.live_server_url+reverse("accounts:professional-assignments"))
+        self.assertEqual(response.status, 200)
+        expect(self.page.get_by_text("Assigned editing", exact=True)).to_be_visible()
+        self.open("financial_overview", status=403)
+        self.login(accountant)
+        self.open("financial_overview")
+        self.open("gallery_workspace", self.gallery.pk, status=403)
