@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
-from apps.dashboard.access import access_for
+from apps.dashboard.access import request_studio_access
 from apps.dashboard.models import StudioRole, StudioRolePermission, StudioRoleEvent, StudioMembership, StudioMembershipEvent
 from apps.dashboard.permission_catalog import ACTIONS, MODULES, PROTECTED, SCOPES
 from apps.dashboard.role_services import ensure_default_roles
@@ -16,7 +16,7 @@ from apps.dashboard.role_services import ensure_default_roles
 @transaction.atomic
 def roles(request):
     from apps.dashboard.views import _dashboard_context
-    access = access_for(request.user)
+    access = request_studio_access(request)
     if access.membership is not None:
         raise PermissionDenied
     studio = access.studio
