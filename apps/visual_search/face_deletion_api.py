@@ -238,7 +238,7 @@ def photographer_assess_deletion(request, deletion_id):
         pk=gallery_id, photographer__user=request.user,
         
     ).first()
-    if gallery is None:
+    if gallery is None or deletion is None or not _gallery_in_request_scope(deletion, gallery):
         return JsonResponse({"error": "not_found"}, status=404)
     with transaction.atomic():
         PhotographerDeletionAssessment.objects.update_or_create(

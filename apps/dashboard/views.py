@@ -988,7 +988,7 @@ def _accessible_galleries(request):
 
 
 def _accessible_photos(request):
-    return GalleryPhoto.objects.filter(gallery__in=_accessible_galleries(request)).distinct()
+    return GalleryPhoto.objects.filter(photographer=request.studio, gallery__in=_accessible_galleries(request)).distinct()
 
 
 def _accessible_albums(request):
@@ -1478,13 +1478,16 @@ def _json_body(request):
 
 
 def _multipart_session(request, upload_uuid):
-    return get_object_or_404(
+    session = get_object_or_404(
         GalleryMultipartUpload.objects.select_related("gallery").filter(
             gallery__in=_accessible_galleries(request)
         ),
         pk=upload_uuid,
         photographer=request.studio,
     )
+    from apps.galleries.object_keys import validate_gallery_record_key
+    validate_gallery_record_key(session.object_key, photographer_id=session.photographer_id, gallery_id=session.gallery_id)
+    return session
 
 
 @photographer_workspace_required
@@ -1801,7 +1804,7 @@ def gallery_workspace(request, pk):
     settings_form = GallerySettingsForm(request.POST or None, request.FILES or None, instance=settings,
                                         photographer=request.studio, prefix="settings")
     general_form = GalleryForm(request.POST or None, request.FILES or None, instance=gallery,
-                               photographer=request.studio, prefix="general")
+                               photographer=request.studio, access=request.studio_access, prefix="general")
     general_form.fields["status"].choices = [(value, label) for value, label in Gallery.Status.choices
                                                if value in {Gallery.Status.DRAFT, Gallery.Status.PUBLISHED, Gallery.Status.ARCHIVED}]
     if request.method == "POST":
@@ -2748,7 +2751,7 @@ def add_client_task(request, pk):
     data = request.POST.copy()
     data["client"] = client.pk
     data.pop("lead", None)
-    form = ClientTaskForm(data, photographer=profile, instance=ClientTask(photographer=profile))
+    form = ClientTaskForm(data, photographer=profile, access=request.studio_access, instance=ClientTask(photographer=profile))
     if form.is_valid():
         task = form.save(commit=False)
         task.photographer = profile
@@ -2767,7 +2770,10 @@ def bulk_update_leads(request):
     profile = request.studio
     if not request.studio_access.allows("clients"):
         raise PermissionDenied
-    leads = scope_leads(Lead.objects.all(), request.studio_access).filter(pk__in=request.POST.getlist("lead_ids"), archived_at__isnull=True)
+    ids = request.POST.getlist("lead_ids")
+    leads = scope_leads(Lead.objects.all(), request.studio_access).filter(pk__in=ids, archived_at__isnull=True)
+    if leads.count() != len(set(ids)):
+        raise PermissionDenied
     action = request.POST.get("action")
     if action in (Lead.Status.LOST, Lead.Status.BOOKED):
         messages.error(request, "Book or mark leads lost individually so the required client or loss details are recorded.")

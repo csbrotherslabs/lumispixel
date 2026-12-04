@@ -12,7 +12,8 @@ logger = logging.getLogger(__name__)
 
 def authorized(photo):
     return bool(
-        semantic_enabled()
+        photo.photographer_id == photo.gallery.photographer_id
+        and semantic_enabled()
         and getattr(settings, "VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED", False)
         and photo.status == GalleryPhoto.Status.COMPLETED
         and photo.file
@@ -89,7 +90,7 @@ def index_semantic_gallery(gallery_id):
         return "unauthorized"
     count = 0
     for photo_id in GalleryPhoto.objects.filter(
-        gallery=gallery, status=GalleryPhoto.Status.COMPLETED
+        photographer_id=gallery.photographer_id, gallery=gallery, status=GalleryPhoto.Status.COMPLETED
     ).exclude(file="").values_list("pk", flat=True).iterator():
         if schedule_semantic_photo(photo_id):
             count += 1

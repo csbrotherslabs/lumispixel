@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from .models import GalleryMultipartUpload
 from .multipart_uploads import abort as abort_multipart
-from .object_keys import validate_gallery_object_key
+from .object_keys import validate_gallery_record_key
 from .storage_cleanup import process_storage_deletions
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ def cleanup_stale_multipart_uploads(*, now=None):
     failed = 0
     for session in stale.iterator():
         try:
-            validate_gallery_object_key(session.object_key)
+            validate_gallery_record_key(session.object_key, photographer_id=session.photographer_id, gallery_id=session.gallery_id)
             abort_multipart(key=session.object_key, upload_id=session.upload_id)
         except Exception:
             failed += 1
@@ -64,7 +64,8 @@ def generate_gallery_photo_derivatives(self, photo_id):
     """Idempotent background generation for an uploaded gallery photograph."""
     from .models import GalleryPhoto
     from .derivatives import generate_photo_derivatives
-    photo = GalleryPhoto.objects.filter(pk=photo_id, status=GalleryPhoto.Status.COMPLETED).first()
+    from django.db.models import F
+    photo = GalleryPhoto.objects.filter(pk=photo_id, status=GalleryPhoto.Status.COMPLETED, photographer_id=F("gallery__photographer_id"), gallery__deleted_at__isnull=True).first()
     if photo is None:
         return {"skipped": True}
     return {"generated": generate_photo_derivatives(photo)}
