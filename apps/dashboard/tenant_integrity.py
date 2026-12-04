@@ -130,3 +130,17 @@ def audit_integrity(using="default"):
         if count:
             yield {"model": through._meta.label_lower, "count": count,
                    "sample_ids": list(invalid.order_by("pk").values_list("pk", flat=True)[:25])}
+
+    # Order-item photo links must reference photos from the order's own gallery.
+    item = apps.get_model("galleries", "GalleryOrderItem")
+    relation = item._meta.get_field("selected_photos")
+    through = relation.remote_field.through
+    source, target = relation.m2m_field_name(), relation.m2m_reverse_field_name()
+    invalid = through._base_manager.using(using).exclude(**{
+        target + "__gallery_id": F(source + "__order__gallery_id"),
+        target + "__photographer_id": F(source + "__order__photographer_id"),
+    })
+    count = invalid.count()
+    if count:
+        yield {"model": through._meta.label_lower, "count": count,
+               "sample_ids": list(invalid.order_by("pk").values_list("pk", flat=True)[:25])}

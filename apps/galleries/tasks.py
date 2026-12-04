@@ -35,9 +35,9 @@ def cleanup_stale_multipart_uploads(*, now=None):
         try:
             validate_gallery_record_key(session.object_key, photographer_id=session.photographer_id, gallery_id=session.gallery_id)
             abort_multipart(key=session.object_key, upload_id=session.upload_id)
-        except Exception:
+        except Exception as exc:
             failed += 1
-            logger.exception("Could not abort stale multipart upload %s", session.pk)
+            logger.error("Could not abort stale multipart upload %s", session.pk, extra={"error_type": type(exc).__name__})
             continue
         updated = GalleryMultipartUpload.objects.filter(
             pk=session.pk,

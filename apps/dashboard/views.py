@@ -3015,6 +3015,7 @@ def convert_lead(request, pk):
 @require_http_methods(["GET", "POST"])
 def bookings_dashboard(request):
     """Render the tenant-scoped booking operations overview."""
+    from .schedule_mutations import refreshed_schedule_access, lock_editable_schedule_record, ensure_material_change_allowed
     profile = request.studio
     if request.method == "POST":
         access = request.studio_access
@@ -3037,7 +3038,9 @@ def bookings_dashboard(request):
             except ValidationError as exc:
                 return JsonResponse({"ok": False, "error": exc.messages[0]}, status=400)
             with transaction.atomic():
-                session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).select_for_update(), pk=request.POST.get("booking_id"))
+                session = lock_editable_schedule_record(request, ClientSession, request.POST.get("booking_id"))
+                if not request.studio_access.allows_view("financials") or not request.studio_access.allows_action("financials.update"):
+                    raise PermissionDenied
                 if not hasattr(session, "platform_booking"):
                     return JsonResponse({"ok": False, "error": "Invalid pricing-only request."}, status=400)
                 if session.status == ClientSession.Status.CANCELLED or session.contracts.exclude(status=Contract.Status.VOIDED).exclude(status=Contract.Status.DRAFT).exists():
@@ -3088,10 +3091,12 @@ def bookings_dashboard(request):
                 return JsonResponse({"ok": False, "errors": errors}, status=400)
             duration = slot_count * slot_duration + max(0, slot_count - 1) * buffer_minutes
             with transaction.atomic():
-                PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+                refreshed_schedule_access(request, operations=("schedule.update" if is_edit else "schedule.create",))
+                if request.studio_access.scope("schedule") != "all" and member_ids != {request.studio_access.membership.pk}:
+                    raise PermissionDenied
                 changing_grid = mini is None
                 if mini:
-                    mini = MiniSession.objects.select_for_update().get(pk=mini.pk, photographer=profile)
+                    mini = lock_editable_schedule_record(request, MiniSession, mini.pk)
                     changing_grid = (mini.starts_at != starts_at or mini.slot_duration_minutes != slot_duration or
                                      mini.slot_count != slot_count or mini.buffer_minutes != buffer_minutes)
                     if changing_grid and mini.slots.filter(bookings__cancelled_at__isnull=True).exists():
@@ -3192,7 +3197,13 @@ def bookings_dashboard(request):
                                   and request.POST.get("prevent_booking") == "on",
             }
             with transaction.atomic():
-                PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+                refreshed_schedule_access(request, operations=("schedule.update" if constraint else "schedule.create",))
+                if request.studio_access.scope("schedule") != "all" and (entire_team or member_ids != {request.studio_access.membership.pk}):
+                    raise PermissionDenied
+                if constraint:
+                    constraint = lock_editable_schedule_record(request, ScheduleConstraint, constraint.pk)
+                if set(StudioMembership.objects.filter(studio=profile, status=StudioMembership.Status.ACTIVE, pk__in=member_ids).values_list("pk", flat=True)) != member_ids:
+                    raise PermissionDenied
                 from .personal_availability import lock_people
                 if not entire_team:
                     people = set(StudioMembership.objects.filter(studio=profile, pk__in=member_ids,
@@ -3302,7 +3313,16 @@ def bookings_dashboard(request):
             with transaction.atomic():
                 # Serialize scheduling writes per studio. This closes the usual
                 # empty-slot check/create race where there is no booking row to lock.
-                PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+                operation = "update" if is_edit else "create"
+                refreshed_schedule_access(request, operations=("schedule." + operation, "bookings." + operation))
+                if is_edit:
+                    session = lock_editable_schedule_record(request, ClientSession, session.pk)
+                if not scope_assigned(Client.objects.all(), request.studio_access).filter(pk=client.pk).exists():
+                    raise PermissionDenied
+                if (request.studio_access.scope("bookings") != "all" or request.studio_access.scope("schedule") != "all") and member_ids != {request.studio_access.membership.pk}:
+                    raise PermissionDenied
+                if terms and (not request.studio_access.allows_view("financials") or not request.studio_access.allows_action("financials.update")):
+                    raise PermissionDenied
                 availability = availability_for(
                     studio=profile, starts_at=starts_at,
                     duration_minutes=values["duration_minutes"], member_ids=member_ids,
@@ -3320,13 +3340,14 @@ def bookings_dashboard(request):
                     )
                     return JsonResponse({"ok": False, "errors": {"start_time": conflict_error}}, status=409)
                 if is_edit:
-                    session = ClientSession.objects.select_for_update().get(pk=session.pk, photographer=profile)
                     if hasattr(session, "platform_booking"):
                         return JsonResponse({"ok": False, "errors": {"booking_status": "Marketplace bookings cannot be edited here. Cancel and request a new booking if details change."}}, status=409)
                     if session.pricing_confirmed and "booking_value" in values and values["booking_value"] != session.booking_value:
                         return JsonResponse({"ok": False, "error": "Use Save Pricing & Payment Terms to change the agreed fee."}, status=409)
-                    if session.contracts.filter(status__in=[Contract.Status.READY, Contract.Status.SENT, Contract.Status.VIEWED, Contract.Status.SIGNED]).exists() and any(getattr(session, field) != values[field] for field in ("client", "session_type", "starts_at", "duration_minutes", "location", "event_kind", *terms.keys())):
-                        return JsonResponse({"ok": False, "error": "This booking has a signed or issued agreement. Material changes require a replacement agreement or amendment."}, status=409)
+                    try:
+                        ensure_material_change_allowed(session, {field: values[field] for field in ("client", "session_type", "starts_at", "duration_minutes", "location", "event_kind", *terms.keys())})
+                    except ValidationError as exc:
+                        return JsonResponse({"ok": False, "error": exc.messages[0]}, status=409)
                     before = {
                         "client_id": session.client_id, "session_type": session.session_type, "event_title": session.event_title,
                         "starts_at": session.starts_at.isoformat(), "duration_minutes": session.duration_minutes,
@@ -4463,8 +4484,12 @@ def reschedule_session(request, pk):
     if blocking:
         return JsonResponse(response | {"error": "Resolve booking conflicts or working hours before saving."}, status=409)
     with transaction.atomic():
-        PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
-        locked = ClientSession.objects.select_for_update().get(pk=session.pk, photographer=profile)
+        from .schedule_mutations import lock_editable_schedule_record, ensure_material_change_allowed
+        locked = lock_editable_schedule_record(request, ClientSession, session.pk)
+        try:
+            ensure_material_change_allowed(locked, {"starts_at": starts_at, "duration_minutes": duration})
+        except ValidationError as exc:
+            return JsonResponse({"error": exc.messages[0]}, status=409)
         locked_members = set(locked.assigned_members.values_list("pk", flat=True))
         locked_result = availability_for(
             studio=profile, starts_at=starts_at, duration_minutes=duration,
@@ -4494,9 +4519,8 @@ def reschedule_session(request, pk):
 @transaction.atomic
 def booking_action(request, pk):
     """Apply the state transitions supported by the schedule inspector."""
-    from .schedule_mutations import lock_studio
-    lock_studio(request.studio)
-    session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).select_for_update(of=("self",)), pk=pk)
+    from .schedule_mutations import lock_editable_schedule_record
+    session = lock_editable_schedule_record(request, ClientSession, pk)
     if request.studio_access.scope("schedule") != "all" and not session.assigned_members.filter(pk=request.studio_access.membership.pk).exists():
         raise PermissionDenied
     action = request.POST.get("action")
@@ -4570,12 +4594,8 @@ def mini_session_action(request, pk):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "schedule", request.POST.get("action"), {"cancel":"update"})
-    from .schedule_mutations import lock_studio
-    lock_studio(request.studio)
-    minis = MiniSession.objects.for_photographer(request.studio).select_for_update(of=("self",))
-    if request.studio_access.scope("schedule") != "all":
-        minis = minis.filter(assigned_members=request.studio_access.membership)
-    mini = get_object_or_404(minis, pk=pk)
+    from .schedule_mutations import lock_editable_schedule_record
+    mini = lock_editable_schedule_record(request, MiniSession, pk)
     action = request.POST.get("action")
     if action == "cancel":
         now = timezone.now()
@@ -4602,9 +4622,8 @@ def constraint_action(request, pk):
     """Delete a studio-scoped schedule constraint with role/resource enforcement."""
     if not request.studio_access.allows("schedule"):
         raise PermissionDenied
-    from .schedule_mutations import lock_studio
-    lock_studio(request.studio)
-    constraint = get_object_or_404(ScheduleConstraint.objects.select_for_update(), pk=pk, studio=request.studio)
+    from .schedule_mutations import lock_editable_schedule_record
+    constraint = lock_editable_schedule_record(request, ScheduleConstraint, pk, operation="delete")
     if request.studio_access.scope("schedule") != "all":
         membership = request.studio_access.membership
         if constraint.entire_team or not constraint.assigned_members.filter(pk=membership.pk).exists():

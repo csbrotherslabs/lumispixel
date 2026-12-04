@@ -60,8 +60,8 @@ def ready(request):
     ):
         try:
             check()
-        except Exception:
-            logger.exception("Readiness dependency failed", extra={"dependency": dependency})
+        except Exception as exc:
+            logger.error("Readiness dependency failed", extra={"dependency": dependency, "error_type": type(exc).__name__})
             return _response(False)
 
     return _response(True)
