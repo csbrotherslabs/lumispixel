@@ -96,6 +96,21 @@ jobs:
             --verbosity 2
       - name: Run critical customer workflows on PostgreSQL
         run: python manage.py test apps.galleries.test_critical_workflows --verbosity 2
+      - name: Run visual search PostgreSQL concurrency contracts
+        env:
+          VISUAL_SEARCH_DJANGO_CONCURRENCY_TESTS: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.visual_search.test_django_concurrency --verbosity 2 2>&1 | tee visual-search-concurrency.log
+          python scripts/report_test_skips.py visual-search-concurrency.log --no-skips
+      - name: Preserve visual search concurrency evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-search-concurrency
+          path: visual-search-concurrency.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run full Django suite on PostgreSQL
         run: |
           set -o pipefail

@@ -28,6 +28,7 @@ def main():
         "pull_request:", "- dev", "- feat/photographer-website-publishing",
         'LUMISPIXEL_TEST_SQLITE: "true"', "report_test_skips.py", "--require-postgres",
         "apps.dashboard.test_studio_release_browser", "--no-skips",
+        "apps.visual_search.test_django_concurrency", 'VISUAL_SEARCH_DJANGO_CONCURRENCY_TESTS: "1"',
         "Run Django system checks", "python manage.py check",
         "makemigrations --check --dry-run",
         "Run Django test suite", "python manage.py test --verbosity 2",

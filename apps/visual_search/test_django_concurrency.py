@@ -47,9 +47,12 @@ class DjangoModelConcurrencyTests(TransactionTestCase):
         )
         self.photo = GalleryPhoto.objects.create(
             gallery=self.gallery, photographer=photographer,
-            file="test/synthetic-race.jpg", original_name="synthetic-race.jpg",
+            file=f"galleries/{photographer.pk}/{self.gallery.pk}/originals/synthetic-race.jpg",
+            original_name="synthetic-race.jpg",
             status=GalleryPhoto.Status.COMPLETED,
         )
+        # Exercise the actual namespace guard before starting worker threads.
+        self.assertEqual(self.photo.owned_file_name(), self.photo.file.name)
         self.policy = GalleryFaceSearchPolicy.objects.create(
             gallery=self.gallery, processing_authorized=True,
         )
