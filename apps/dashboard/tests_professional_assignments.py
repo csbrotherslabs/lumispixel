@@ -290,8 +290,14 @@ class ProfessionalAssignmentTests(TestCase):
         editing = ScheduleConstraint.objects.create(studio=self.studio, kind=ScheduleConstraint.Kind.EDITING,
             title="Editing", starts_at=timezone.now(), ends_at=timezone.now()+timedelta(hours=1))
         editing.assigned_members.add(self.member)
-        with patch("apps.dashboard.assignment_signals.publish_assignment"):
+        # Simulate a missed deletion event, not a truthy non-persisted mock event.
+        editing_pk = editing.pk
+        with patch("apps.dashboard.assignment_signals.publish_assignment", return_value=None) as publish:
             editing.delete()
+        publish.assert_called_once()
+        self.assertFalse(ScheduleConstraint.objects.filter(pk=editing_pk).exists())
+        self.assertFalse(ProfessionalAssignmentEvent.objects.filter(
+            record_kind="editing", record_id=editing_pk, change="deleted").exists())
         self.assertEqual(self.reconcile(apply=True)["state_changes"], 1)
         self.assertEqual(ProfessionalAssignmentEvent.objects.latest("pk").change, "deleted")
         self.assertEqual(self.reconcile(apply=True)["state_changes"], 0)
