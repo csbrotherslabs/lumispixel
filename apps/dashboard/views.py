@@ -194,7 +194,8 @@ def _photographer_workspace_response(request):
     if not user.is_authenticated:
         return redirect(f"{reverse('accounts:login')}?next={request.path}")
     try:
-        access = access_for(user)
+        from apps.dashboard.access import request_studio_access
+        access = request_studio_access(request)
     except PermissionDenied:
         if user.primary_role == User.PrimaryRole.CLIENT:
             return redirect("clients:dashboard")
@@ -5176,7 +5177,7 @@ def team_placeholder(request, page_key):
 
 def team_performance(request):
     can_view_financials = request.studio_access.allows_view("financials")
-    report = team_performance_report(authorized_studio(request.user), request.GET,
+    report = team_performance_report(request.studio_access.studio, request.GET,
                                      can_view_financials=can_view_financials)
     preserved = request.GET.copy()
     preserved.pop("page", None)
@@ -5206,7 +5207,7 @@ def team_performance(request):
 @require_GET
 def team_performance_member(request, pk):
     """Read-only performance drill-down; source tools remain the place for edits."""
-    studio = authorized_studio(request.user)
+    studio = request.studio_access.studio
     membership = get_object_or_404(StudioMembership.objects.select_related("user"), studio=studio, pk=pk)
     can_view_financials = request.studio_access.allows_view("financials")
     report = team_performance_report(studio, {**request.GET.dict(), "member": str(pk), "status": membership.status},
@@ -5247,7 +5248,7 @@ def team_performance_member(request, pk):
 
 def team_members(request):
     """Paginated, owner-scoped directory backed by memberships and user records."""
-    profile = authorized_studio(request.user)
+    profile = request.studio_access.studio
     StudioMembership.objects.filter(studio=profile, status=StudioMembership.Status.INVITED,
                                     invitation_expires_at__lte=timezone.now()).update(
         status=StudioMembership.Status.EXPIRED, invitation_token_digest="", updated_at=timezone.now())
@@ -5409,7 +5410,7 @@ def team_members(request):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def team_owner_detail(request):
-    profile = authorized_studio(request.user)
+    profile = request.studio_access.studio
     access_for(request.user, studio=profile, require="manage_members")
     if request.user.pk != profile.user_id:
         raise PermissionDenied
@@ -5433,7 +5434,7 @@ def team_owner_detail(request):
 @transaction.atomic
 def team_member_detail(request, pk, manage=False):
     """Show and update studio-owned member metadata without touching account credentials."""
-    profile = authorized_studio(request.user)
+    profile = request.studio_access.studio
     actor_access = access_for(request.user, studio=profile, require="manage_members")
     membership = get_object_or_404(
         StudioMembership.objects.select_related("user").prefetch_related("specialties", "change_events__actor"),
@@ -5631,7 +5632,7 @@ def team_member_detail(request, pk, manage=False):
 @photographer_workspace_required
 @require_POST
 def invite_member(request):
-    profile = authorized_studio(request.user)
+    profile = request.studio_access.studio
     actor_access = access_for(request.user, studio=profile, require="manage_members")
     from .models import StudioRole
     selected_role = None
@@ -5687,7 +5688,7 @@ def invite_member(request):
 @require_POST
 @transaction.atomic
 def invitation_action(request, pk, action):
-    profile = authorized_studio(request.user)
+    profile = request.studio_access.studio
     membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile,
                                    status=StudioMembership.Status.INVITED)
     if action == "revoke":
@@ -5770,7 +5771,7 @@ def invitation_accept(request, token):
 
 def team_overview(request):
     """Owner-scoped team snapshot built only from records that exist today."""
-    profile = authorized_studio(request.user)
+    profile = request.studio_access.studio
     filters = parse_team_filters(request.GET)
     selected_date, selected_location = filters["date"], filters["location"]
     search_term, selected_role, selected_availability = filters["q"], filters["role"], filters["availability"]
