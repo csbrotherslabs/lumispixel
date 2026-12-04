@@ -42,12 +42,21 @@ def studio_entry(request, workspace_path=""):
     # resolve() takes a path relative to the application's SCRIPT_NAME.
     from django.urls import get_script_prefix
     script_prefix = get_script_prefix().rstrip("/")
-    match = resolve(prefix[len(script_prefix):] + workspace_path)
-    if match.namespace == "photographer_workspace":
-        if match.url_name == "invitation_accept":
+    if workspace_path.startswith("external/"):
+        from .studio_external import is_scoped_external_match
+        match = resolve("/" + workspace_path[len("external/"):])
+        if not is_scoped_external_match(match):
             raise Http404
-    elif match.func not in (workspace_settings, client_contracts):
-        raise Http404
+        # Existing sensitive owner APIs retain their original owner boundary.
+        if request.studio_access.membership is not None:
+            raise PermissionDenied
+    else:
+        match = resolve(prefix[len(script_prefix):] + workspace_path)
+        if match.namespace == "photographer_workspace":
+            if match.url_name == "invitation_accept":
+                raise Http404
+        elif match.func not in (workspace_settings, client_contracts):
+            raise Http404
 
     # Existing business authorization is validated for the default studio.
     # Keep non-default studio access blocked until the M5 audit is complete.
@@ -57,7 +66,9 @@ def studio_entry(request, workspace_path=""):
     original_match = request.resolver_match
     request.resolver_match = match
     try:
-        with workspace_link_context(request.studio.pk):
+        from django.utils import timezone
+        from .scheduling import studio_timezone
+        with timezone.override(studio_timezone(request.studio)), workspace_link_context(request.studio.pk):
             response = match.func(request, *match.args, **match.kwargs)
             if hasattr(response, "render") and not response.is_rendered:
                 response.render()
