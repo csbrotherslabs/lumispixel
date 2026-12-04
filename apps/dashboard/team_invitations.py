@@ -44,6 +44,10 @@ class InvitationForm(forms.Form):
         if StudioMembership.objects.filter(studio=self.studio, status=StudioMembership.Status.INVITED,
                                            invitation_email__iexact=email).exists():
             raise forms.ValidationError("A pending invitation already exists. Use Resend or Revoke below.")
+        if StudioMembership.objects.filter(studio=self.studio, user__email__iexact=email).exists():
+            raise forms.ValidationError("This person already has a membership in your studio. Manage their existing access instead.")
+        if self.studio.user.email.lower() == email:
+            raise forms.ValidationError("The studio owner already has access.")
         return email
 
 
