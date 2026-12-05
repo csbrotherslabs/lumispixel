@@ -311,3 +311,53 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(root.locator("[data-showroom-interactive]")).to_be_hidden()
         finally:
             context.close()
+
+
+    def test_marketplace_sample_filters_keyboard_and_mobile_layout(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-market]")
+                    expect(root).to_be_visible()
+                    expect(root.locator("[data-market-card]:visible")).to_have_count(6)
+                    for key in ("wedding", "portrait", "events"):
+                        button = root.locator(f'[data-market-category="{key}"]')
+                        button.click()
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(root.locator("[data-market-card]:visible")).to_have_count(2)
+                        expect(root.locator(f'[data-market-card="{key}"]:visible')).to_have_count(2)
+                        expect(root.locator("[data-market-count]")).to_have_text("2 sample portfolios")
+                        self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    root.locator('[data-market-category="events"]').press("Home")
+                    expect(root.locator('[data-market-category="all"]')).to_be_focused()
+                    expect(root.locator("[data-market-card]:visible")).to_have_count(6)
+                    root.locator('[data-market-category="all"]').press("ArrowRight")
+                    expect(root.locator('[data-market-category="wedding"]')).to_be_focused()
+                    expect(root.locator('[data-market-card="wedding"]:visible')).to_have_count(2)
+                    link = root.get_by_role("link", name="Find a photographer")
+                    expect(link).to_have_attribute("href", reverse("marketplace:find_photographer"))
+                    expect(link).to_have_css("background-color", "rgb(208, 0, 0)")
+                    expect(root.get_by_role("link", name="Join as a photographer")).to_have_attribute(
+                        "href", reverse("accounts:get-started"))
+                finally:
+                    context.close()
+
+    def test_marketplace_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-market]")
+            expect(root).to_be_visible()
+            expect(root.locator("[data-market-filters]")).to_be_hidden()
+            expect(root.locator("[data-market-card]:visible")).to_have_count(6)
+            expect(root.get_by_role("link", name="Find a photographer")).to_have_attribute(
+                "href", reverse("marketplace:find_photographer"))
+        finally:
+            context.close()

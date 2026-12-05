@@ -447,3 +447,21 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(response, "Interactive sample gallery")
         self.assertContains(response, "never modify a real gallery")
         self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_gallery_showroom.html")
+
+
+    def test_premium_marketplace_replaces_legacy_previews(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_marketplace_experience.html")
+        self.assertContains(response, "css/public_marketplace_experience.css", count=1)
+        self.assertContains(response, "js/public_marketplace_experience.js", count=1)
+        for key in ("all", "wedding", "portrait", "events"):
+            self.assertContains(response, f'data-market-category="{key}"', count=1)
+        for key in ("wedding", "portrait", "events"):
+            self.assertContains(response, f'data-market-card="{key}"', count=2)
+        self.assertContains(response, "not live photographer listings")
+        self.assertContains(response, f'href="{reverse("marketplace:find_photographer")}"')
+        self.assertContains(response, f'href="{reverse("core:for_photographers")}"')
+        self.assertNotContains(response, 'class="lp-marketplace"')
+        self.assertNotContains(response, 'aria-labelledby="lpm-market-title"')
+        self.assertNotContains(response, "homepage_marketplace_preview.css")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_marketplace_experience.html")
