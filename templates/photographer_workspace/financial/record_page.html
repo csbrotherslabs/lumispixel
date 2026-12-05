@@ -1,9 +1,87 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/photographer_transactions_refresh.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/photographer_transactions_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/financial_record_page.css' %}">{% endblock %}
 {% block workspace_content %}
-<div class="lp-workspace-page lpw-financial-record-page" id="main-content">
-<nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:financial_overview' %}">Financial</a> / <a href="{% url 'photographer_workspace:transactions' %}">Transactions</a> / <strong>{{ record.reference }}</strong></nav>
-{% include "photographer_workspace/financial/_record_detail.html" %}
+<div class="lp-workspace-page lpw-financial-record-page lp-financial-detail" id="main-content">
+  {% url 'photographer_workspace:transactions' as transactions_url %}
+  {% url 'photographer_workspace:financial_overview' as financial_url %}
+  <header class="lp-card lp-financial-detail__hero">
+    <div class="lp-hero-navigation">
+      <nav class="lp-hero-breadcrumb" aria-label="Breadcrumb">
+        <a class="lp-hero-breadcrumb__home" href="{{ financial_url }}" aria-label="Financial overview"><i class="bi bi-house-door" aria-hidden="true"></i></a>
+        <a href="{{ financial_url }}">Financial</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <a href="{{ transactions_url }}">Transactions</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <span aria-current="page">{{ record.reference }}</span>
+      </nav>
+      {% include "photographer_workspace/components/button.html" with href=transactions_url variant="outline" label="Back to transactions" leading_icon="bi-arrow-left" %}
+    </div>
+    <div class="lp-financial-detail__hero-main">
+      <div class="lp-financial-detail__identity">
+        <span class="lp-financial-detail__hero-icon"><i class="bi {% if record.kind == 'payment' %}bi-credit-card{% elif record.kind == 'refund' %}bi-arrow-counterclockwise{% else %}bi-wallet2{% endif %}" aria-hidden="true"></i></span>
+        <div class="lp-financial-detail__identity-copy">
+          <p class="lp-financial-detail__eyebrow">{{ record.type_label }} details</p>
+          <div class="lp-financial-detail__title"><h1 id="workspace-page-title">{{ record.reference }}</h1>{% if record.status == "completed" or record.status == "applied" %}{% include "photographer_workspace/components/badge.html" with variant="success" label=record.status_label dot=True %}{% elif record.status == "failed" or record.status == "canceled" or record.status == "void" %}{% include "photographer_workspace/components/badge.html" with variant="danger" label=record.status_label dot=True %}{% elif record.status == "pending" %}{% include "photographer_workspace/components/badge.html" with variant="warning" label=record.status_label dot=True %}{% else %}{% include "photographer_workspace/components/badge.html" with variant="neutral" label=record.status_label dot=True %}{% endif %}</div>
+          <p><a href="{{ record.client_url }}">{{ record.client }}</a> <span aria-hidden="true">·</span> <a href="{{ record.invoice_url }}">{{ record.invoice_reference }}</a></p>
+        </div>
+      </div>
+      <div class="lp-financial-detail__amount">
+        <span>Recorded {{ record.type_label|lower }} amount</span>
+        <strong>{{ record.amount }}</strong>
+        {% if record.occurred %}<time datetime="{{ record.occurred|date:'c' }}">{{ record.occurred|date:'M j, Y' }}</time>{% endif %}
+      </div>
+    </div>
+    {% if record.kind == "payment" and record.status != "completed" %}
+    <div class="lp-financial-detail__notice"><i class="bi bi-info-circle" aria-hidden="true"></i><p>This payment is {{ record.status_label|lower }}. The recorded amount is not counted as a completed payment.</p></div>
+    {% elif record.kind == "refund" and record.status != "completed" %}
+    <div class="lp-financial-detail__notice"><i class="bi bi-info-circle" aria-hidden="true"></i><p>This refund is {{ record.status_label|lower }}. The recorded amount is not counted as a completed refund.</p></div>
+    {% elif record.kind == "credit" %}
+    <div class="lp-financial-detail__notice"><i class="bi bi-info-circle" aria-hidden="true"></i><p>Client credit is a non-cash adjustment, not a payment received.</p></div>
+    {% endif %}
+  </header>
+
+  <section class="lp-card lp-financial-detail__card" aria-labelledby="financial-summary-title">
+    <header class="lp-card__header"><div class="lp-financial-detail__heading"><span class="lp-financial-detail__icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span><div><h2 id="financial-summary-title">Financial summary</h2><p>Amounts recorded for this {{ record.type_label|lower }}.</p></div></div></header>
+    <dl class="lp-financial-detail__metrics lp-card__body">
+      {% for label,value in record.summary %}<div class="lp-financial-detail__metric{% if forloop.last %} is-total{% endif %}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    </dl>
+  </section>
+
+  <div class="lp-financial-detail__columns">
+    <div class="lp-financial-detail__stack">
+      <section class="lp-card lp-financial-detail__card" aria-labelledby="record-details-title">
+        <header class="lp-card__header"><div class="lp-financial-detail__heading"><span class="lp-financial-detail__icon"><i class="bi bi-info-circle" aria-hidden="true"></i></span><div><h2 id="record-details-title">Record details</h2><p>Transaction information and references.</p></div></div></header>
+        <dl class="lp-financial-detail__fields lp-card__body">
+          {% for label,value in record.details %}<div><dt>{{ label }}</dt><dd>{% if value.isoformat %}<time datetime="{{ value|date:'c' }}">{{ value|date:'M j, Y' }}{% if value.hour != None %}, {{ value|time:'g:i A' }}{% endif %}</time>{% else %}{{ value }}{% endif %}</dd></div>{% endfor %}
+        </dl>
+      </section>
+      <section class="lp-card lp-financial-detail__card" aria-labelledby="record-activity-title">
+        <header class="lp-card__header"><div class="lp-financial-detail__heading"><span class="lp-financial-detail__icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span><div><h2 id="record-activity-title">Recent activity</h2><p>Record creation and recent activity across this client, not a payment-only audit log.</p></div></div></header>
+        <div class="lp-card__body">
+          <ol class="lp-financial-detail__timeline">{% for event in record.timeline|slice:":3" %}{% include "photographer_workspace/financial/_record_activity_item.html" %}{% empty %}<li>No activity recorded.</li>{% endfor %}</ol>
+          {% if record.timeline|length > 3 %}<details class="lp-financial-detail__more"><summary>Show older activity <i class="bi bi-chevron-down" aria-hidden="true"></i></summary><ol class="lp-financial-detail__timeline" start="4">{% for event in record.timeline|slice:"3:" %}{% include "photographer_workspace/financial/_record_activity_item.html" %}{% endfor %}</ol></details>{% endif %}
+        </div>
+      </section>
+    </div>
+    <aside class="lp-financial-detail__stack" aria-label="Related information">
+      <section class="lp-card lp-financial-detail__card" aria-labelledby="record-client-title">
+        <header class="lp-card__header"><div class="lp-financial-detail__heading"><span class="lp-financial-detail__icon"><i class="bi bi-people" aria-hidden="true"></i></span><div><h2 id="record-client-title">Client and booking</h2><p>Connected client records.</p></div></div></header>
+        <div class="lp-card__body lp-financial-detail__links">
+          <a class="lp-financial-detail__link" href="{{ record.client_url }}"><span class="lp-financial-detail__link-icon"><i class="bi bi-person" aria-hidden="true"></i></span><span><small>Client</small><strong>{{ record.client }}</strong></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+          {% if record.booking %}<a class="lp-financial-detail__link" href="{{ record.booking_url }}"><span class="lp-financial-detail__link-icon"><i class="bi bi-calendar-event" aria-hidden="true"></i></span><span><small>Related booking</small><strong>{{ record.booking.display_title|default:record.booking.session_type }}</strong></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% else %}<div class="lp-financial-detail__link"><span class="lp-financial-detail__link-icon"><i class="bi bi-calendar-event" aria-hidden="true"></i></span><span><small>Related booking</small><strong>No booking linked</strong></span></div>{% endif %}
+        </div>
+      </section>
+      <section class="lp-card lp-financial-detail__card" aria-labelledby="record-related-title">
+        <header class="lp-card__header"><div class="lp-financial-detail__heading"><span class="lp-financial-detail__icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></span><div><h2 id="record-related-title">Related records</h2><p>Invoice and associated transactions.</p></div></div></header>
+        <div class="lp-card__body lp-financial-detail__links">
+          <a class="lp-financial-detail__link" href="{{ record.invoice_url }}"><span class="lp-financial-detail__link-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span><span><small>Related invoice</small><strong>{{ record.invoice_reference }}</strong></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+          {% for related in record.related_records %}<a class="lp-financial-detail__link" href="{{ related.url }}"><span class="lp-financial-detail__link-icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></span><span><strong>{{ related.label }}</strong></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% empty %}<p class="lp-financial-detail__empty">No other related transactions.</p>{% endfor %}
+        </div>
+      </section>
+      <section class="lp-card lp-financial-detail__card" aria-labelledby="record-notes-title">
+        <header class="lp-card__header"><div class="lp-financial-detail__heading"><span class="lp-financial-detail__icon"><i class="bi bi-sticky" aria-hidden="true"></i></span><div><h2 id="record-notes-title">Internal notes</h2><p>Notes stored with this record.</p></div></div></header>
+        <div class="lp-card__body">{% if record.notes %}<p class="lp-financial-detail__notes">{{ record.notes|linebreaksbr }}</p>{% else %}<p class="lp-financial-detail__empty">No internal notes have been added.</p>{% endif %}</div>
+      </section>
+    </aside>
+  </div>
 </div>
 {% endblock %}
