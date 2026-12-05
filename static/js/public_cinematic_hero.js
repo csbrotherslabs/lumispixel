@@ -1,0 +1,48 @@
+/* HP3 — user-controlled story selector; no autoplay, no cloned slides. */
+(() => {
+  'use strict';
+  const root = document.querySelector('[data-lpp-hero]');
+  if (!root) return;
+  const stories = [...root.querySelectorAll('[data-lpp-story]')];
+  const buttons = [...root.querySelectorAll('[data-lpp-select]')];
+  const prev = root.querySelector('[data-lpp-prev]');
+  const next = root.querySelector('[data-lpp-next]');
+  const counter = root.querySelector('[data-lpp-counter]');
+  const status = root.querySelector('[data-lpp-announcement]');
+  if (!stories.length || stories.length !== buttons.length || !prev || !next || !counter || !status) return;
+  let active = 0;
+  function show(index) {
+    const target = (index + stories.length) % stories.length;
+    if (target === active) return;
+    const story = stories[target];
+    const picture = story.querySelector('template[data-lpp-picture]');
+    if (picture) picture.replaceWith(picture.content.cloneNode(true));
+    const previous = stories[active];
+    if (previous.contains(document.activeElement)) buttons[target].focus();
+    previous.hidden = true;
+    previous.removeAttribute('data-lpp-entering');
+    story.hidden = false;
+    story.setAttribute('data-lpp-entering', '');
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === target)));
+    active = target;
+    const number = value => String(value).padStart(2, '0');
+    counter.textContent = number(active + 1) + ' / ' + number(stories.length);
+    status.textContent = buttons[target].querySelector('strong').textContent + ', story ' + (target + 1) + ' of ' + stories.length;
+  }
+  buttons.forEach((button, i) => {
+    button.addEventListener('click', () => show(i));
+    button.addEventListener('keydown', event => {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+      const target = event.key === 'Home' ? 0 : event.key === 'End' ? stories.length - 1 :
+        (i + (event.key === 'ArrowRight' ? 1 : -1) + stories.length) % stories.length;
+      show(target);
+      buttons[target].focus();
+    });
+  });
+  prev.addEventListener('click', () => show(active - 1));
+  next.addEventListener('click', () => show(active + 1));
+  root.querySelectorAll('[data-lpp-hero-controls]').forEach(el => { el.hidden = false; });
+  root.querySelector('[data-lpp-hero-fallback]').hidden = true;
+})();

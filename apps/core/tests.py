@@ -290,3 +290,28 @@ class MarketingBehaviorTests(TestCase):
                 response = self.client.get(reverse(route))
                 self.assertIn("active", self.nav_item(response, parent)["classes"])
                 self.assertIsNone(self.nav_item(response, parent)["aria_current"])
+
+
+    def test_cinematic_hero_is_homepage_only_with_four_stories(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(home, "components/premium_cinematic_hero.html")
+        self.assertContains(home, "css/public_cinematic_hero.css", count=1)
+        self.assertContains(home, "js/public_cinematic_hero.js", count=1)
+        self.assertNotContains(home, "homepage_hero_images_v2.js")
+        self.assertNotContains(home, "wptb-swiper-slider-three")
+        for key in ("platform", "clients", "photographers", "marketplace"):
+            with self.subTest(key=key):
+                self.assertContains(home, f'data-lpp-story="{key}"', count=1)
+                self.assertContains(home, f'aria-controls="lpp-hero-{key}"', count=1)
+        self.assertContains(home, 'fetchpriority="high" loading="eager"', count=1)
+        self.assertContains(home, '<template data-lpp-picture>', count=3)
+        self.assertContains(home, 'data-lpp-hero-fallback')
+        self.assertContains(home, "Coming next")
+        self.assertContains(home, "AI photo culling and editing")
+        self.assertContains(home, reverse("accounts:get-started"))
+        self.assertContains(home, reverse("accounts:find-photos-placeholder"))
+        self.assertContains(home, reverse("marketplace:find_photographer"))
+        self.assertContains(home, reverse("core:business_hub"))
+        pricing = self.client.get(reverse("core:pricing"))
+        self.assertTemplateNotUsed(pricing, "components/premium_cinematic_hero.html")
+        self.assertNotContains(pricing, "public_cinematic_hero.")
