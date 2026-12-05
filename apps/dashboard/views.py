@@ -69,6 +69,8 @@ from apps.dashboard.invoices import next_invoice_number, save_invoice
 from apps.dashboard.contracts import ContractCreateForm, ContractCustomizeForm, ContractTemplateForm
 from apps.dashboard.contract_starters import serialized_contract_starters
 from apps.clients.contracts import MERGE_FIELDS
+from apps.clients.payment_terms import parse_payment_terms, payment_clause, payment_snapshot, validate_saved_payment_terms
+from apps.clients.contracts import _content_hash
 from apps.clients.contract_pdfs import generate_signed_contract_pdf
 from apps.dashboard.analytics_overview import analytics_overview as build_analytics_overview
 from apps.dashboard.scheduling import availability_for, parse_local_datetime, studio_timezone
@@ -157,16 +159,27 @@ def _reverse_module(module):
     return reverse(f"photographer_workspace:{module['url_name']}")
 
 
-def _workspace_nav(active_key):
+NAV_PERMISSIONS = {"crm": "clients", "leads": "clients", "clients": "clients",
+    "bookings": "bookings", "calendar": "schedule", "galleries": "galleries",
+    "all_galleries": "galleries", "financial_overview": "financials", "transactions": "financials",
+    "growth": "growth", "analytics": "analytics", "team_overview": "team",
+    "team_members": "manage_members", "team_performance": "team", "settings": "settings"}
+
+
+def _workspace_nav(active_key, access=None):
     active_key = NAV_ACTIVE_ALIASES.get(active_key, active_key)
     groups = []
     for index, group in enumerate(NAVIGATION):
         items = []
         for key, title, icon in group["items"]:
+            if access and key in NAV_PERMISSIONS and not access.allows(NAV_PERMISSIONS[key]):
+                continue
             module = MODULE_BY_KEY[key]
             items.append({"key": key, "title": title, "icon": icon, "url": _reverse_module(module), "active": key == active_key})
-        if group["title"] == "Galleries" and getattr(settings, "VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED", False):
+        if group["title"] == "Galleries" and (access is None or access.membership is None) and getattr(settings, "VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED", False):
             items.append({"key": "private_gallery_requests", "title": "Access requests", "icon": "bi-person-check", "url": reverse("photographer_workspace:private_gallery_requests"), "active": active_key == "private_gallery_requests"})
+        if not items:
+            continue
         groups.append({"title": group["title"], "icon": group["icon"], "id": f"nav-group-{index}", "items": items, "expanded": not group["title"] or any(item["active"] for item in items), "active": any(item["active"] for item in items)})
     return groups
 
@@ -205,7 +218,9 @@ def photographer_workspace_required(view_func):
                       "settings", "revenue", "payments"}
         team_pages = {"team_overview", "team_members", "team_member_detail", "invite_member",
                       "invitation_action", "team_performance", "team_performance_member"}
-        if name in owner_only and not request.studio_access.allows("financials" if name not in {"growth"} else "growth"):
+        if name in owner_only and not request.studio_access.allows({"growth": "growth", "settings": "settings", "billing": "billing"}.get(name, "financials")):
+            raise PermissionDenied
+        if name in NAV_PERMISSIONS and not request.studio_access.allows(NAV_PERMISSIONS[name]):
             raise PermissionDenied
         if name in team_pages and not request.studio_access.allows("team"):
             raise PermissionDenied
@@ -285,7 +300,7 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
     modules = [m | {"url": _reverse_module(m)} for m in WORKSPACE_MODULES if m["key"] != "dashboard"]
     context = {
-        "active_key": active_key, "page_title": title, "workspace_nav": _workspace_nav(active_key),
+        "active_key": active_key, "page_title": title, "workspace_nav": _workspace_nav(active_key, request.studio_access),
         "photographer_profile": profile, "identity": _identity(profile, request.user), "greeting": greeting,
         "welcome_name": request.user.first_name or (request.user.full_name.split()[0] if request.user.full_name else "Photographer"),
         "summary_cards": _dashboard_summary(profile),
@@ -1245,6 +1260,12 @@ def create_gallery(request):
     valid_designs = {choice.value for choice in Gallery.DesignTemplate}
     if request.method == "GET" and requested_design in valid_designs:
         initial["design_template"] = requested_design
+    if request.method == "GET" and request.GET.get("booking"):
+        booking_id = request.GET["booking"]
+        if not booking_id.isascii() or not booking_id.isdecimal() or len(booking_id) > 18:
+            raise Http404("Booking not found")
+        booking = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).filter(event_kind=ClientSession.EventKind.BOOKING), pk=booking_id)
+        initial.update({"booking": booking.pk, "client": booking.client_id, "event_date": timezone.localtime(booking.starts_at).date()})
     form = GalleryForm(request.POST or None, request.FILES or None, photographer=profile, initial=initial)
     form.fields["description"].widget.attrs["rows"] = 3
     form.fields["cover_image"].widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
@@ -2843,6 +2864,26 @@ def bookings_dashboard(request):
     """Render the tenant-scoped booking operations overview."""
     profile = request.studio
     if request.method == "POST":
+        if request.POST.get("action") == "edit_booking" and request.POST.get("pricing_only") == "1":
+            if not request.studio_access.allows("schedule") or not request.studio_access.allows("financials"):
+                raise PermissionDenied
+            try:
+                terms = parse_payment_terms(request.POST, profile.default_currency)
+            except ValidationError as exc:
+                return JsonResponse({"ok": False, "error": exc.messages[0]}, status=400)
+            with transaction.atomic():
+                session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access).select_for_update(), pk=request.POST.get("booking_id"))
+                if not hasattr(session, "platform_booking"):
+                    return JsonResponse({"ok": False, "error": "Invalid pricing-only request."}, status=400)
+                if session.status == ClientSession.Status.CANCELLED or session.contracts.exclude(status=Contract.Status.VOIDED).exclude(status=Contract.Status.DRAFT).exists():
+                    return JsonResponse({"ok": False, "error": "Discard any unsent signed agreement or arrange an amendment before changing pricing."}, status=409)
+                for field, value in terms.items():
+                    setattr(session, field, value)
+                session.save(update_fields=[*terms, "updated_at"])
+                ClientActivity.objects.create(photographer=profile, actor=request.user, client=session.client, booking=session, event_type=ClientActivity.EventType.BOOKING_UPDATED, description="Agreed payment terms updated.")
+            session.refresh_from_db()
+            return JsonResponse({"ok": True, "payment_terms": payment_snapshot(session), "booking_url": reverse("photographer_workspace:booking_detail", args=[session.pk])})
+
         if request.POST.get("action") in {"create_mini", "edit_mini"}:
             if not request.studio_access.allows("schedule"):
                 raise PermissionDenied
@@ -3003,6 +3044,16 @@ def bookings_dashboard(request):
             if is_edit:
                 editable_sessions = scope_assigned(ClientSession.objects.all(), request.studio_access)
                 session = get_object_or_404(editable_sessions, pk=request.POST.get("booking_id"))
+            terms = {}
+            financial_fields = {"price", "payment_currency", "complimentary", "deposit_required",
+                                "deposit_input", "deposit_type", "deposit_due_date", "balance_due_date"}
+            if not is_consultation and financial_fields.intersection(request.POST):
+                if not request.studio_access.allows("financials"):
+                    raise PermissionDenied
+                try:
+                    terms = parse_payment_terms(request.POST, profile.default_currency)
+                except ValidationError as exc:
+                    return JsonResponse({"ok": False, "error": exc.messages[0]}, status=400)
             errors = {}
             client = scope_assigned(Client.objects.all(), request.studio_access).filter(
                 pk=request.POST.get("contact") if is_consultation else request.POST.get("client")
@@ -3011,8 +3062,17 @@ def bookings_dashboard(request):
                 errors["client"] = "Select a client from this workspace."
             session_type = (request.POST.get("meeting_type", "").strip() if is_consultation
                             else request.POST.get("session_type", "").strip())
-            if not session_type:
-                errors["session_type"] = "Enter a session type."
+            event_title = request.POST.get("title")
+            if event_title is not None:
+                event_title = event_title.strip()
+                if not event_title or len(event_title) > 255:
+                    errors["title"] = "Enter an event title of 1–255 characters."
+            if not is_consultation and session_type == "__custom__":
+                session_type = request.POST.get("custom_session_type", "").strip()
+                if not session_type or len(session_type) > 120 or session_type == "__custom__":
+                    errors["custom_session_type"] = "Enter a custom session type of 1–120 characters."
+            elif not session_type or len(session_type) > 120:
+                errors["session_type"] = "Enter a session type of 1–120 characters."
             try:
                 starts_at = parse_local_datetime(profile, request.POST.get("start_date", ""), request.POST.get("start_time", ""))
                 ends_at = parse_local_datetime(profile, request.POST.get("end_date", ""), request.POST.get("end_time", ""))
@@ -3061,6 +3121,10 @@ def bookings_dashboard(request):
                              if is_consultation else request.POST.get("location", "").strip()), "status": status,
                 "booking_value": booking_value, "notes": request.POST.get("notes", "").strip(),
             }
+            if event_title is not None:
+                values["event_title"] = event_title
+            values.pop("booking_value", None)
+            values.update(terms)
             with transaction.atomic():
                 # Serialize scheduling writes per studio. This closes the usual
                 # empty-slot check/create race where there is no booking row to lock.
@@ -3080,8 +3144,15 @@ def bookings_dashboard(request):
                     )
                     return JsonResponse({"ok": False, "errors": {"start_time": conflict_error}}, status=409)
                 if is_edit:
+                    session = ClientSession.objects.select_for_update().get(pk=session.pk, photographer=profile)
+                    if hasattr(session, "platform_booking"):
+                        return JsonResponse({"ok": False, "errors": {"booking_status": "Marketplace bookings cannot be edited here. Cancel and request a new booking if details change."}}, status=409)
+                    if session.pricing_confirmed and "booking_value" in values and values["booking_value"] != session.booking_value:
+                        return JsonResponse({"ok": False, "error": "Use Save Pricing & Payment Terms to change the agreed fee."}, status=409)
+                    if session.contracts.filter(status__in=[Contract.Status.READY, Contract.Status.SENT, Contract.Status.VIEWED, Contract.Status.SIGNED]).exists() and any(getattr(session, field) != values[field] for field in ("client", "session_type", "starts_at", "duration_minutes", "location", "event_kind", *terms.keys())):
+                        return JsonResponse({"ok": False, "error": "This booking has a signed or issued agreement. Material changes require a replacement agreement or amendment."}, status=409)
                     before = {
-                        "client_id": session.client_id, "session_type": session.session_type,
+                        "client_id": session.client_id, "session_type": session.session_type, "event_title": session.event_title,
                         "starts_at": session.starts_at.isoformat(), "duration_minutes": session.duration_minutes,
                         "location": session.location, "status": session.status,
                         "booking_value": str(session.booking_value.quantize(Decimal("0.01"))), "notes": session.notes,
@@ -3092,7 +3163,7 @@ def bookings_dashboard(request):
                     session.save()
                     session.assigned_members.set(member_ids)
                     after = before | {
-                        "client_id": session.client_id, "session_type": session.session_type,
+                        "client_id": session.client_id, "session_type": session.session_type, "event_title": session.event_title,
                         "starts_at": session.starts_at.isoformat(), "duration_minutes": session.duration_minutes,
                         "location": session.location, "status": session.status,
                         "booking_value": str(session.booking_value.quantize(Decimal("0.01"))), "notes": session.notes,
@@ -3117,8 +3188,10 @@ def bookings_dashboard(request):
                                     if is_consultation else ClientActivity.EventType.BOOKING_CREATED),
                         description=f"{session.session_type} was created.",
                     )
+            session.refresh_from_db()
             return JsonResponse({
                 "ok": True,
+                "payment_terms": payment_snapshot(session) if not is_consultation else None,
                 "booking_url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
             }, status=200 if is_edit else 201)
         if request.POST.get("action") == "mark_complete":
@@ -3128,6 +3201,8 @@ def bookings_dashboard(request):
                 ),
                 pk=request.POST.get("session_id"),
             )
+            if hasattr(session, "platform_booking") and session.status != ClientSession.Status.CONFIRMED:
+                return HttpResponseBadRequest("Confirm the booking before completing it.")
             session.status = ClientSession.Status.COMPLETED
             session.save(update_fields=["status"])
             messages.success(request, f"{session.session_type} for {session.client} marked complete.")
@@ -3230,6 +3305,18 @@ def bookings_dashboard(request):
     return render(request, "photographer_workspace/bookings/dashboard.html", context)
 
 
+def _booking_contract_summary(session):
+    items = [item for item in session.contracts.all() if item.status != Contract.Status.VOIDED]
+    item = items[0] if items else None
+    url = reverse("photographer_workspace:booking_detail", args=[session.pk]) + "?tab=contract#contract"
+    if not item:
+        return {"contract_status": "No contract", "contract_title": "", "contract_url": url, "contract_action": "Create Contract", "contract_action_url": reverse("photographer_workspace:contract_create", args=[session.pk]), "photographer_signed": False, "client_signed": False}
+    signed = item.status == Contract.Status.SIGNED
+    photographer_signed = hasattr(item, "photographer_signature")
+    label = "View signed contract" if signed else "Re-send Contract" if item.status in (Contract.Status.SENT, Contract.Status.VIEWED) else "Send to Client" if photographer_signed else "Review & Sign Contract"
+    return {"contract_status": item.get_status_display(), "contract_title": item.title, "contract_url": url, "contract_action": label, "contract_action_url": reverse("photographer_workspace:signed_contract_pdf" if signed and getattr(getattr(item, "signed_document", None), "status", None) == "ready" else "photographer_workspace:contract_preview", args=[item.pk]), "contract_customize_url": reverse("photographer_workspace:contract_customize", args=[item.pk]) if item.status == Contract.Status.DRAFT else "", "contract_preview_url": reverse("photographer_workspace:contract_preview", args=[item.pk]), "photographer_signed": photographer_signed, "client_signed": signed}
+
+
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def booking_detail(request, pk):
@@ -3245,7 +3332,12 @@ def booking_detail(request, pk):
         return HttpResponseBadRequest("Unsupported booking action.")
 
     tab = request.GET.get("tab", "overview")
-    if tab not in {"overview", "contract"}:
+    can_view_financials = request.studio_access.allows("financials")
+    booking_tabs = [("overview", "Overview"), ("contract", "Contracts")]
+    if can_view_financials:
+        booking_tabs.append(("payments", "Payments"))
+    booking_tabs.extend([("galleries", "Galleries"), ("questionnaires", "Questionnaires"), ("tasks", "Tasks & Notes"), ("activity", "Activity")])
+    if tab not in dict(booking_tabs):
         tab = "overview"
     local_start = timezone.localtime(booking.starts_at, studio_timezone(profile))
     local_end = local_start + timedelta(minutes=booking.duration_minutes)
@@ -3253,15 +3345,16 @@ def booking_detail(request, pk):
     booking_schedule_event = {
         "id": booking.pk,
         "drawer_id": booking_event_id,
+        **_booking_contract_summary(booking),
         "starts_at": local_start,
         "ends_at": local_end,
-        "name": str(booking.client),
+        "name": str(booking.client), "event_title": booking.event_title, "display_title": booking.display_title,
         "session_type": booking.session_type,
         "location": booking.location or "",
         "notes": booking.notes,
         "client_id": booking.client_id,
         "status_key": booking.status,
-        "booking_value": str(booking.booking_value),
+        "booking_value": str(booking.booking_value), "pricing_confirmed": booking.pricing_confirmed, "payment_currency": booking.payment_currency or booking.photographer.default_currency, "marketplace_booking": hasattr(booking, "platform_booking"), "deposit_amount": str(booking.deposit_amount), "deposit_due_date": booking.deposit_due_date.isoformat() if booking.deposit_due_date else "", "balance_due_date": booking.balance_due_date.isoformat() if booking.balance_due_date else "",
         "member_ids": list(booking.assigned_members.values_list("pk", flat=True)),
         "all_day": False,
     }
@@ -3280,24 +3373,40 @@ def booking_detail(request, pk):
     }
     for contract in contracts:
         contract.status_variant = contract_status_variants[contract.status]
-    current_contract = contracts[0] if contracts else None
+    current_contract = next((item for item in contracts if item.status != Contract.Status.VOIDED), None)
     contract_progress_steps = []
     if current_contract and current_contract.status != Contract.Status.VOIDED:
-        progress_rank = {
-            Contract.Status.DRAFT: 0,
-            Contract.Status.READY: 0,
-            Contract.Status.SENT: 1,
-            Contract.Status.VIEWED: 2,
-            Contract.Status.SIGNED: 3,
-        }[current_contract.status]
+        completed = [True, hasattr(current_contract, "photographer_signature"), bool(current_contract.sent_at), current_contract.status in (Contract.Status.VIEWED, Contract.Status.SIGNED), current_contract.status == Contract.Status.SIGNED]
+        next_step = next((index for index, done in enumerate(completed) if not done), None)
         contract_progress_steps = [
-            {
-                "label": label,
-                "complete": index < progress_rank or current_contract.status == Contract.Status.SIGNED,
-                "current": index == progress_rank and current_contract.status != Contract.Status.SIGNED,
-            }
-            for index, label in enumerate(("Draft", "Sent", "Viewed", "Signed"))
+            {"label": label, "complete": completed[index], "current": index == next_step}
+            for index, label in enumerate(("Draft created", "Photographer signed", "Sent to client", "Client viewed", "Client signed"))
         ]
+    invoices = list(ClientInvoice.objects.for_photographer(profile).filter(booking=booking)) if can_view_financials else []
+    currency_totals = {}
+    for invoice in invoices:
+        if invoice.status in (ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID):
+            continue
+        totals = currency_totals.setdefault(invoice.currency, [Decimal("0"), Decimal("0"), Decimal("0")])
+        totals[0] += invoice.total
+        totals[1] += invoice.amount_paid
+        totals[2] += invoice.balance
+    payment_totals = [{"currency": currency, "total": format_currency(values[0], currency), "paid": format_currency(values[1], currency), "balance": format_currency(values[2], currency)} for currency, values in sorted(currency_totals.items())]
+    galleries = scope_assigned(Gallery.objects.all(), request.studio_access).filter(client=booking.client, deleted_at__isnull=True)
+    activity = [{"label": event.get_event_type_display(), "description": event.description, "date": event.occurred_at} for event in booking.activities.all()[:50]]
+    activity += [{"label": event.get_event_type_display(), "description": event.contract.title, "date": event.occurred_at} for event in ContractEvent.objects.filter(contract__in=contracts).select_related("contract")[:50]]
+    activity.sort(key=lambda event: event["date"], reverse=True)
+    booking_currency = booking.payment_currency or profile.default_currency
+    booking_totals = currency_totals.get(booking_currency, [Decimal("0")] * 3)
+    session_days = (local_start.date() - timezone.localtime(timezone.now(), studio_timezone(profile)).date()).days
+    lifecycle = [
+        {"label": "Booking confirmed", "done": booking.status in ("confirmed", "completed"), "icon": "bi-calendar-check"},
+        {"label": "Contract signed", "done": bool(current_contract and current_contract.status == Contract.Status.SIGNED), "icon": "bi-file-earmark-check"},
+    ]
+    if can_view_financials:
+        lifecycle.append({"label": "Invoice issued", "done": bool(currency_totals), "icon": "bi-receipt"})
+    lifecycle.append({"label": "Session completed", "done": booking.status == "completed", "icon": "bi-camera"})
+    lifecycle.append({"label": "Client galleries", "done": False, "icon": "bi-images"})
     context = _dashboard_context(request, "bookings", f"Booking LP-{booking.pk:04d}")
     context.update({
         "booking": booking,
@@ -3306,7 +3415,13 @@ def booking_detail(request, pk):
             f"{booking.duration_minutes // 60} hour{'s' if booking.duration_minutes // 60 != 1 else ''}"
             + (f" {booking.duration_minutes % 60} minutes" if booking.duration_minutes % 60 else "")
         ) if booking.duration_minutes >= 60 else f"{booking.duration_minutes} minutes",
-        "booking_value_display": format_currency(booking.booking_value, profile.default_currency),
+        "booking_value_display": format_currency(booking.booking_value, booking_currency),
+        "command_invoiced": format_currency(booking_totals[0], booking_currency),
+        "command_paid": format_currency(booking_totals[1], booking_currency),
+        "command_balance": format_currency(booking_totals[2], booking_currency),
+        "command_other_currencies": any(currency != booking_currency for currency in currency_totals),
+        "command_session_days": session_days, "command_start": local_start, "command_end": local_end,
+        "command_lifecycle": lifecycle,
         "booking_event_id": booking_event_id,
         "booking_schedule_events": [booking_schedule_event],
         "booking_clients": scope_assigned(Client.objects.all(), request.studio_access).order_by("first_name", "last_name"),
@@ -3335,7 +3450,9 @@ def booking_detail(request, pk):
             ClientSession.Status.COMPLETED: "This photography session has been completed.",
             ClientSession.Status.CANCELLED: "This booking has been cancelled.",
         }[booking.status],
-        "booking_tab": tab,
+        "booking_payment_terms": payment_clause(booking) if can_view_financials else "", "booking_tab": tab, "booking_tabs": booking_tabs, "can_view_financials": can_view_financials,
+        "booking_invoices": invoices, "payment_totals": payment_totals, "related_client_galleries": galleries,
+        "hub_activity": activity[:50],
         "booking_activity": booking.activities.select_related("actor").all()[:20],
         "contracts": contracts,
         "current_contract": current_contract,
@@ -3448,7 +3565,7 @@ def signed_contract_pdf_retry(request, pk):
         messages.success(request, "The signed PDF is ready.")
     else:
         messages.error(request, "The signed PDF could not be generated. You can retry safely.")
-    return redirect("photographer_workspace:contract_detail", pk=contract.pk)
+    return redirect("photographer_workspace:contract_preview", pk=contract.pk)
 
 
 @photographer_workspace_required
@@ -3462,6 +3579,7 @@ def contract_preview(request, pk):
                 contract=contract, actor=request.user,
                 ip_address=request.META.get("REMOTE_ADDR") or None,
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                expected_content_hash=request.POST.get("preview_hash", ""),
                 **signature_form.cleaned_data,
             )
         except ValidationError as exc:
@@ -3479,8 +3597,15 @@ def contract_preview(request, pk):
         send_errors = []
     except ValidationError as exc:
         send_errors = exc.messages
+    rendered = contract_preview_content(contract)
+    payment_errors = []
+    if not contract.locked_at:
+        try:
+            validate_saved_payment_terms(contract.booking)
+        except ValidationError as exc:
+            payment_errors = exc.messages
     context = _dashboard_context(request, "bookings", f"Preview {contract.title}")
-    context.update({"contract": contract, "rendered_content": contract_preview_content(contract),
+    context.update({"contract": contract, "rendered_content": rendered, "preview_hash": _content_hash(rendered), "payment_errors": payment_errors, "payment_summary": payment_snapshot(contract.booking) if not contract.locked_at else None,
                     "send_errors": send_errors, "signature_form": signature_form,
                     "signature_consent_text": DEFAULT_SIGNATURE_CONSENT,
                     "contract_status_variant": {
@@ -3489,6 +3614,23 @@ def contract_preview(request, pk):
                         Contract.Status.SIGNED: "success", Contract.Status.VOIDED: "danger",
                     }[contract.status]})
     return render(request, "photographer_workspace/contracts/preview.html", context)
+
+
+@photographer_workspace_required
+@require_POST
+def contract_discard(request, pk):
+    accessible = scope_assigned(ClientSession.objects.all(), request.studio_access)
+    with transaction.atomic():
+        contract = get_object_or_404(Contract.objects.select_for_update().filter(photographer=request.studio, booking__in=accessible), pk=pk)
+        booking_id = contract.booking_id
+        if contract.status not in (Contract.Status.DRAFT, Contract.Status.READY) or contract.send_count or contract.sent_at or contract.last_sent_at or contract.viewed_at or contract.signed_at:
+            messages.error(request, "Only unsent agreements can be discarded.")
+        else:
+            contract.status = Contract.Status.VOIDED
+            contract.review_token_revoked_at = timezone.now()
+            contract.save(update_fields=["status", "review_token_revoked_at", "updated_at"])
+            messages.success(request, "Unsent agreement discarded. Its audit history is preserved.")
+    return redirect(reverse("photographer_workspace:booking_detail", args=[booking_id]) + "?tab=contract")
 
 
 @photographer_workspace_required
@@ -3502,17 +3644,36 @@ def contract_send(request, pk):
         for error in exc.messages:
             messages.error(request, error)
     except ContractDeliveryError:
-        messages.error(request, "The email could not be delivered. The contract was not marked as sent.")
+        messages.error(request, "The email could not be queued. Contract issuance was not updated.")
     else:
         messages.success(request, "Contract review link sent to the client.")
     return redirect("photographer_workspace:contract_preview", pk=contract.pk)
 
 
 @photographer_workspace_required
-@require_GET
+@require_http_methods(["GET", "POST"])
 def contract_templates(request):
     if not request.studio_access.allows("settings"):
         raise PermissionDenied
+    specialties = list(request.studio.specialties.values_list("name", flat=True))
+    if request.method == "POST":
+        if request.POST.get("action") == "generate_missing":
+            from apps.marketplace.booking_approval import generate_missing_drafts
+            count = generate_missing_drafts(request.studio, request.user)
+            messages.success(request, f"{count} missing contract draft(s) generated.")
+            return redirect("photographer_workspace:contract_templates")
+        with transaction.atomic():
+            PhotographerProfile.objects.select_for_update().get(pk=request.studio.pk)
+            items = list(ContractTemplate.objects.select_for_update().filter(photographer=request.studio))
+            active = {str(item.pk): item for item in items if item.is_active}
+            selections = [(name, request.POST.get(f"specialty_{i}", "")) for i, name in enumerate(specialties)]
+            if any(value and value not in active for _, value in selections):
+                return HttpResponseBadRequest("Select an active contract from this workspace.")
+            for item in items:
+                item.default_specialties = [name for name, value in selections if value == str(item.pk)]
+                item.save(update_fields=["default_specialties"])
+        messages.success(request, "Default contracts saved.")
+        return redirect("photographer_workspace:contract_templates")
     templates = list(
         ContractTemplate.objects.filter(photographer=request.studio)
         .select_related("created_by")
@@ -3521,6 +3682,8 @@ def contract_templates(request):
     context = _dashboard_context(request, "settings", "Contract Templates")
     context.update({
         "templates": templates,
+        "starter_library": list(serialized_contract_starters().values()),
+        "specialty_defaults": [{"name": name, "index": i, "selected": next((item.pk for item in templates if item.is_active and name in item.default_specialties), None)} for i, name in enumerate(specialties)],
         "template_count": len(templates),
         "active_template_count": sum(item.is_active for item in templates),
         "archived_template_count": sum(not item.is_active for item in templates),
@@ -3535,7 +3698,9 @@ def contract_template_form(request, pk=None):
     if not request.studio_access.allows("settings"):
         raise PermissionDenied
     template = get_object_or_404(ContractTemplate, photographer=request.studio, pk=pk) if pk else None
-    form = ContractTemplateForm(request.POST or None, instance=template)
+    starter = serialized_contract_starters().get(request.GET.get("starter", "")) if template is None else None
+    initial = {**{key: starter[key] for key in ("name", "category", "title", "content")}, "start_from": starter["key"]} if starter else None
+    form = ContractTemplateForm(request.POST or None, instance=template, initial=initial)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         item.photographer = request.studio
@@ -3543,15 +3708,34 @@ def contract_template_form(request, pk=None):
         if template and form.has_changed():
             item.version += 1
         item.full_clean()
-        item.save()
+        with transaction.atomic():
+            PhotographerProfile.objects.select_for_update().get(pk=request.studio.pk)
+            assigned = request.POST.get("assign_specialty", "")
+            if assigned and item.is_active and assigned in request.studio.specialties.values_list("name", flat=True):
+                for other in ContractTemplate.objects.select_for_update().filter(photographer=request.studio).exclude(pk=item.pk):
+                    if assigned in other.default_specialties:
+                        other.default_specialties = [name for name in other.default_specialties if name != assigned]
+                        other.save(update_fields=["default_specialties"])
+                item.default_specialties = list(set(item.default_specialties + [assigned]))
+            item.save()
         messages.success(request, "Contract template saved.")
         return redirect("photographer_workspace:contract_templates")
     context = _dashboard_context(request, "settings", "Edit Contract Template" if template else "Create Contract Template")
     context.update({
         "form": form,
         "template_object": template,
+        "assignment_specialties": request.studio.specialties.values_list("name", flat=True),
         "merge_fields": MERGE_FIELDS.items(),
         "contract_starters": serialized_contract_starters() if template is None else {},
+        "preview_values": {
+            "workspace.name": request.studio.business_name or request.studio.display_name or request.studio.user.full_name or "Business name not configured",
+            "photographer.name": request.studio.business_name or request.studio.display_name or request.studio.user.full_name or "Photographer name not configured",
+            "client.first_name": "Jane", "client.last_name": "Example",
+            "client.full_name": "Jane Example", "client.email": "jane@example.com",
+            "booking.service": "Portrait photography", "booking.date": "December 12, 2026",
+            "booking.start_time": "2:00 PM", "booking.location": "Example studio",
+            "booking.value": "Not yet agreed",
+        },
     })
     return render(request, "photographer_workspace/contracts/template_form.html", context)
 
@@ -3568,6 +3752,7 @@ def contract_template_action(request, pk):
         source.name = f"{source.name} (copy)"
         source.created_by = request.user
         source.version = 1
+        source.default_specialties = []
         source.save()
         messages.success(request, "Contract template duplicated.")
     elif action == "toggle_active":
@@ -3577,6 +3762,41 @@ def contract_template_action(request, pk):
     else:
         return HttpResponseBadRequest("Unsupported template action.")
     return redirect("photographer_workspace:contract_templates")
+
+
+
+def _schedule_booking_events(sessions, owner):
+    return [{
+        "id": session.pk,
+        "starts_at": timezone.localtime(session.starts_at),
+        "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
+        "name": str(session.client), "event_title": session.event_title, "display_title": session.display_title, "session_type": session.session_type,
+        "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
+        "photographer": ", ".join(
+            membership.user.full_name or membership.user.email
+            for membership in session.assigned_members.all() if membership.user_id
+        ) or owner, "status": session.get_status_display(), "status_key": session.status,
+        "kind": session.event_kind,
+        "icon": "bi-chat-square-text" if session.event_kind == ClientSession.EventKind.CONSULTATION else "bi-camera",
+        "warning": session.status == ClientSession.Status.TENTATIVE,
+        "persisted": True, "move_url": reverse("photographer_workspace:reschedule_session", args=[session.pk]),
+        "all_day": False, "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
+        "contact": " · ".join(value for value in (session.client.email, session.client.phone) if value) or "No contact information",
+        "contact_email": session.client.email, "contact_phone": session.client.phone,
+        "package": "Not assigned", **_booking_contract_summary(session),
+        "payment_status": (
+            "Not invoiced" if not session.invoices.all()
+            else "Paid" if all(invoice.status in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all())
+            else "Payment due"
+        ), "questionnaire_status": "Not tracked",
+        "notes": session.notes,
+        "client_id": session.client_id, "booking_value": str(session.booking_value), "pricing_confirmed": session.pricing_confirmed, "payment_currency": session.payment_currency or session.photographer.default_currency, "marketplace_booking": hasattr(session, "platform_booking"), "deposit_amount": str(session.deposit_amount), "deposit_due_date": session.deposit_due_date.isoformat() if session.deposit_due_date else "", "balance_due_date": session.balance_due_date.isoformat() if session.balance_due_date else "",
+        "member_ids": [membership.pk for membership in session.assigned_members.all()],
+        "warnings": (
+            (["Session is tentative"] if session.status == ClientSession.Status.TENTATIVE else [])
+            + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
+        ),
+    } for session in sessions]
 
 
 @photographer_workspace_required
@@ -3648,7 +3868,7 @@ def schedule(request):
         term = filter_values["q"]
         booking_number = term.upper().removeprefix("LP-").removeprefix("#")
         query = (Q(client__first_name__icontains=term) | Q(client__last_name__icontains=term) |
-                 Q(session_type__icontains=term) | Q(location__icontains=term))
+                 Q(event_title__icontains=term) | Q(session_type__icontains=term) | Q(location__icontains=term))
         if booking_number.isdigit():
             query |= Q(pk=int(booking_number))
         sessions_queryset = sessions_queryset.filter(query)
@@ -3683,39 +3903,10 @@ def schedule(request):
     all_profile_sessions = scope_assigned(ClientSession.objects.all(), request.studio_access)
     session_types = list(all_profile_sessions.exclude(session_type="").values_list("session_type", flat=True).distinct().order_by("session_type"))
     locations = list(all_profile_sessions.exclude(location="").values_list("location", flat=True).distinct().order_by("location"))
-    sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user").order_by("starts_at"))
+    sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
     owner = request.user.full_name or "Studio photographer"
-    events = [{
-        "id": session.pk,
-        "starts_at": timezone.localtime(session.starts_at),
-        "ends_at": timezone.localtime(session.starts_at) + timedelta(minutes=session.duration_minutes),
-        "name": str(session.client), "session_type": session.session_type,
-        "booking_number": f"LP-{session.pk:04d}", "location": session.location or "Location not set",
-        "photographer": ", ".join(
-            membership.user.full_name or membership.user.email
-            for membership in session.assigned_members.all()
-        ) or owner, "status": session.get_status_display(), "status_key": session.status,
-        "kind": session.event_kind,
-        "icon": "bi-chat-square-text" if session.event_kind == ClientSession.EventKind.CONSULTATION else "bi-camera",
-        "warning": session.status == ClientSession.Status.TENTATIVE,
-        "persisted": True, "move_url": reverse("photographer_workspace:reschedule_session", args=[session.pk]),
-        "all_day": False, "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
-        "contact": " · ".join(value for value in (session.client.email, session.client.phone) if value) or "No contact information",
-        "contact_email": session.client.email, "contact_phone": session.client.phone,
-        "package": "Not assigned", "contract_status": "Not tracked",
-        "payment_status": (
-            "Not invoiced" if not session.invoices.all()
-            else "Paid" if all(invoice.status in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all())
-            else "Payment due"
-        ), "questionnaire_status": "Not tracked",
-        "notes": session.notes,
-        "client_id": session.client_id, "booking_value": str(session.booking_value),
-        "member_ids": [membership.pk for membership in session.assigned_members.all()],
-        "warnings": (
-            (["Session is tentative"] if session.status == ClientSession.Status.TENTATIVE else [])
-            + (["Payment requires attention"] if session.invoices.all() and any(invoice.status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID) for invoice in session.invoices.all()) else [])
-        ),
-    } for session in sessions]
+
+    events = _schedule_booking_events(sessions, owner)
 
     if not filter_values["event_type"] or filter_values["event_type"] == "mini":
         minis = MiniSession.objects.for_photographer(profile).filter(
@@ -4015,6 +4206,8 @@ def reschedule_session(request, pk):
         if not locked_result["available"]:
             return JsonResponse(response | {"blocking": True, "error": "The slot became unavailable. Refresh and choose another time."}, status=409)
         before = {"starts_at": locked.starts_at.isoformat(), "duration_minutes": locked.duration_minutes}
+        if hasattr(locked, "platform_booking"):
+            return JsonResponse({"error": "Cancel and request a new marketplace booking to change the agreed time."}, status=409)
         locked.starts_at, locked.duration_minutes = starts_at, duration
         locked.save(update_fields=("starts_at", "duration_minutes", "updated_at"))
         after = {"starts_at": locked.starts_at.isoformat(), "duration_minutes": locked.duration_minutes}
@@ -4035,7 +4228,16 @@ def booking_action(request, pk):
     """Apply the state transitions supported by the schedule inspector."""
     session = get_object_or_404(scope_assigned(ClientSession.objects.all(), request.studio_access), pk=pk)
     action = request.POST.get("action")
-    if action == "mark_complete" and session.status in (ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED):
+    if action == "confirm" and hasattr(session, "platform_booking"):
+        from apps.marketplace.booking_approval import confirm_booking
+        from django.core.exceptions import ValidationError
+        try:
+            confirm_booking(session, actor=request.user)
+            messages.success(request, "Booking confirmed.")
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+        return redirect("photographer_workspace:booking_detail", pk=session.pk)
+    if action == "mark_complete" and session.status in (ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED) and (not hasattr(session, "platform_booking") or session.status == ClientSession.Status.CONFIRMED):
         session.status = ClientSession.Status.COMPLETED
         session.save(update_fields=("status", "updated_at"))
         messages.success(request, f"{session.session_type} for {session.client} marked complete.")
@@ -4460,6 +4662,8 @@ def financial_transactions(request):
         "transaction_records": records,
         "sort_links": sort_links,
         "page_query": page_query.urlencode(),
+        "transaction_filter_clients": Client.objects.for_photographer(profile).order_by("first_name", "last_name"),
+        "transaction_filter_bookings": ClientSession.objects.for_photographer(profile).exclude(session_type="").order_by("session_type").values_list("session_type", flat=True).distinct(),
         "financial_clients": Client.objects.for_photographer(profile).filter(status=Client.Status.ACTIVE),
         "financial_invoices": ClientInvoice.objects.for_photographer(profile).select_related("client").exclude(status__in=[ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID, ClientInvoice.Status.PAID]),
         "refundable_payments": [
@@ -4532,6 +4736,8 @@ def _action_errors(exc):
 @photographer_workspace_required
 @require_POST
 def financial_action(request, action):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
     """Run a confirmed financial mutation and return refresh targets to the client."""
     handlers = {"payment": record_payment, "refund": issue_refund, "credit": add_credit}
     if action not in handlers:
@@ -4539,6 +4745,21 @@ def financial_action(request, action):
     if request.POST.get("confirmed") != "yes":
         return JsonResponse({"errors": {"confirmation": "Confirm this financial action before continuing."}}, status=400)
     try:
+        if action == "payment":
+            from .financial_actions import save_payment_draft
+            invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio), pk=request.POST.get("invoice"), client_id=request.POST.get("client"))
+            draft = save_payment_draft(request.studio, invoice.pk, request.POST)
+            from django.core import signing
+            from .financial_actions import payment_draft_snapshot
+            from .financial_automation import receipt_content
+            draft.refresh_from_db()
+            return JsonResponse({"ok": True, "record_id": draft.pk, "invoice_id": invoice.pk,
+                "review_token": signing.dumps(payment_draft_snapshot(draft), salt="invoice-payment-review"),
+                "receipt": receipt_content(draft), "recipient": invoice.client.email,
+                "remaining": str(invoice.balance-draft.amount), "currency": invoice.currency,
+                "confirm_url": reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]),
+                "discard_url": reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_discard"]),
+                "detail_url": reverse("photographer_workspace:invoice_view", args=[invoice.pk])})
         record, duplicate = handlers[action](request.studio, request.POST)
     except ValidationError as exc:
         return JsonResponse({"errors": _action_errors(exc)}, status=400)
@@ -4558,6 +4779,12 @@ def financial_record_detail_view(request, record_type, pk):
                                      getattr(request.studio, "default_currency", "USD"))
     if detail is None:
         return JsonResponse({"error": "This financial record was not found."}, status=404)
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        if record_type == "invoice":
+            return redirect(detail["invoice_url"])
+        context = _dashboard_context(request, "financial", detail["reference"])
+        context.update({"record": detail, "record_page": True})
+        return render(request, "photographer_workspace/financial/record_page.html", context)
     html = render_to_string("photographer_workspace/financial/_record_detail.html", {"record": detail}, request=request)
     return JsonResponse({"html": html, "reference": detail["reference"]})
 
@@ -4588,6 +4815,9 @@ def invoices_workspace(request):
         "overdue": invoices.filter(overdue_query).count(),
         "paid": invoices.filter(status=ClientInvoice.Status.PAID).count(),
     }
+    financial_totals = list(invoices.exclude(status__in=[ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID]).order_by().values("currency").annotate(invoiced=Sum("total"), paid=Sum("amount_paid")))
+    for totals in financial_totals:
+        totals["balance"] = totals["invoiced"] - totals["paid"]
     selected = {key: request.GET.get(key, "").strip() for key in ("q", "status", "client", "due_from", "due_to")}
     if selected["q"]:
         invoices = invoices.filter(
@@ -4595,7 +4825,9 @@ def invoices_workspace(request):
             Q(client__last_name__icontains=selected["q"]) | Q(client__company__icontains=selected["q"]) |
             Q(booking__session_type__icontains=selected["q"])
         )
-    if selected["status"] == "overdue":
+    if selected["status"] == "outstanding":
+        invoices = invoices.filter(status__in=[ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID])
+    elif selected["status"] == "overdue":
         invoices = invoices.filter(overdue_query)
     elif selected["status"] in ClientInvoice.Status.values:
         invoices = invoices.filter(status=selected["status"])
@@ -4613,7 +4845,7 @@ def invoices_workspace(request):
         invoice.is_overdue = invoice.due_date and invoice.due_date < today and invoice.status in {
             ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID}
     context = _dashboard_context(request, "invoices", "Invoices")
-    context.update({"invoices": page, "invoice_total_count": total_count, "invoice_summary": summary,
+    context.update({"invoices": page, "invoice_total_count": total_count, "invoice_summary": summary, "invoice_financial_totals": financial_totals,
                     "invoice_filters": selected, "invoice_filters_active": active_filters,
                     "invoice_filters_query": urlencode({key: value for key, value in selected.items() if value}),
                     "invoice_clients": Client.objects.for_photographer(profile).filter(invoices__isnull=False).distinct().order_by("first_name", "last_name")})
@@ -4623,19 +4855,37 @@ def invoices_workspace(request):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def invoice_create(request):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
+    booking_id = request.GET.get("booking")
+    source_booking = None
+    if booking_id:
+        if not booking_id.isdigit():
+            return HttpResponse(status=400)
+        source_booking = get_object_or_404(ClientSession.objects.for_photographer(request.studio).exclude(status=ClientSession.Status.CANCELLED), pk=booking_id)
     if request.method == "POST":
         try:
+            if source_booking and (str(request.POST.get("booking")) != str(source_booking.pk) or str(request.POST.get("client")) != str(source_booking.client_id)):
+                raise ValidationError({"booking": "This invoice must remain linked to its originating booking."})
             invoice = save_invoice(request.studio, request.POST, send=request.POST.get("intent") == "send")
-            messages.success(request, f"{invoice.invoice_number} was {'sent' if invoice.status == ClientInvoice.Status.SENT else 'saved as a draft'}.")
+            messages.success(request, f"{invoice.invoice_number} was {'issued and email queued' if invoice.status == ClientInvoice.Status.SENT else 'saved as a draft'}.")
             return redirect("photographer_workspace:invoice_view", pk=invoice.pk)
         except ValidationError as exc:
             return render(request, "photographer_workspace/invoices/form.html", _invoice_context(request, errors=exc.message_dict if hasattr(exc, "message_dict") else {"__all__": exc.messages}), status=400)
-    return render(request, "photographer_workspace/invoices/form.html", _invoice_context(request))
+    context = _invoice_context(request)
+    if source_booking:
+        billed = ClientInvoice.objects.for_photographer(request.studio).filter(booking=source_booking).exclude(status=ClientInvoice.Status.VOID).aggregate(value=Sum("total"))["value"] or Decimal("0")
+        context.update({"source_booking": source_booking, "initial_client_id": source_booking.client_id,
+            "initial_booking_id": source_booking.pk, "initial_currency": source_booking.payment_currency,
+            "initial_line": {"description": source_booking.event_title or source_booking.session_type, "item_type": "session", "quantity": "1.00", "unit_price": max(Decimal("0"), source_booking.booking_value - billed)}})
+    return render(request, "photographer_workspace/invoices/form.html", context)
 
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def invoice_edit(request, pk):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).prefetch_related("line_items", "payment_schedule"), pk=pk)
     if invoice.status != ClientInvoice.Status.DRAFT:
         messages.error(request, "Only draft invoices can be edited.")
@@ -4653,15 +4903,35 @@ def invoice_edit(request, pk):
 @photographer_workspace_required
 @require_GET
 def invoice_view(request, pk):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).select_related("client", "booking").prefetch_related("line_items", "payment_schedule", "activity"), pk=pk)
-    return render(request, "photographer_workspace/invoices/detail.html", _invoice_context(request, invoice))
+    from uuid import uuid4
+    context = _invoice_context(request, invoice)
+    context["payment_submission_key"] = uuid4().hex
+    context["receipt_payments"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.COMPLETED)
+    context["payment_methods"] = InvoicePayment.Method.choices
+    context["payment_drafts"] = InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice, status=InvoicePayment.Status.PENDING)
+    from apps.notifications.models import EmailDelivery
+    payments = list(InvoicePayment.objects.for_photographer(request.studio).filter(invoice=invoice).order_by("-created_at"))
+    deliveries = {d.event_key: d for d in EmailDelivery.objects.filter(event_key__in=[f"payment.receipt:{p.pk}" for p in payments])}
+    for payment in payments:
+        payment.receipt_delivery = deliveries.get(f"payment.receipt:{payment.pk}")
+    tab = request.GET.get("tab", "invoice")
+    context["tab"] = tab if tab in {"invoice", "payments", "receipts", "documents", "notes"} else "invoice"
+    context["payment_history"] = payments
+    context["payment_progress"] = min(100, int(invoice.amount_paid / invoice.total * 100)) if invoice.total else 0
+    return render(request, "photographer_workspace/invoices/detail.html", context)
 
 
 @photographer_workspace_required
 @require_POST
 def invoice_action(request, pk, action):
+    if not request.studio_access.allows("financials"):
+        return HttpResponse(status=403)
     profile = request.studio
     with transaction.atomic():
+        type(profile).objects.select_for_update().get(pk=profile.pk)
         invoice = get_object_or_404(ClientInvoice.objects.select_for_update().filter(photographer=profile), pk=pk)
         if action == "duplicate":
             source = ClientInvoice.objects.prefetch_related("line_items", "payment_schedule").get(pk=invoice.pk)
@@ -4677,10 +4947,17 @@ def invoice_action(request, pk, action):
             if invoice.status not in {ClientInvoice.Status.DRAFT, ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID} or not invoice.client.email:
                 messages.error(request, "This invoice cannot be sent in its current state, or the client has no email address.")
             else:
-                invoice.status, invoice.sent_at = ClientInvoice.Status.SENT if invoice.status == ClientInvoice.Status.DRAFT else invoice.status, timezone.now()
-                invoice.save(update_fields=["status", "sent_at"])
-                InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action=action, description="Invoice emailed to client.")
-                messages.success(request, "Invoice sent.")
+                from .invoices import queue_invoice_email
+                try:
+                    delivery = queue_invoice_email(invoice, profile, purpose="issue" if invoice.status == ClientInvoice.Status.DRAFT else "resend")
+                except ValidationError as exc:
+                    messages.error(request, "; ".join(exc.messages))
+                else:
+                    if invoice.status == ClientInvoice.Status.DRAFT:
+                        invoice.status, invoice.sent_at = ClientInvoice.Status.SENT, timezone.now()
+                        invoice.save(update_fields=["status", "sent_at"])
+                    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="email_queued", description=f"Invoice email outbox #{delivery.pk}: {delivery.get_status_display()}.")
+                    messages.success(request, f"Invoice email status: {delivery.get_status_display()}.")
         elif action == "void":
             if invoice.status in {ClientInvoice.Status.PAID, ClientInvoice.Status.VOID} or invoice.amount_paid > 0:
                 messages.error(request, "Paid, partially paid, or already void invoices cannot be voided.")
@@ -4688,20 +4965,67 @@ def invoice_action(request, pk, action):
                 invoice.status = ClientInvoice.Status.VOID; invoice.save(update_fields=["status"])
                 InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="voided", description="Invoice voided.")
                 messages.success(request, "Invoice voided.")
-        elif action == "payment":
-            if invoice.status in {ClientInvoice.Status.PAID, ClientInvoice.Status.VOID, ClientInvoice.Status.DRAFT}:
-                messages.error(request, "A payment cannot be recorded for this invoice.")
-            else:
-                try: amount = Decimal(request.POST.get("amount", "0")).quantize(Decimal("0.01"))
-                except Exception: amount = Decimal("0")
-                if amount <= 0 or amount > invoice.balance:
-                    messages.error(request, "Payment must be greater than zero and no more than the balance.")
+        elif action in {"payment_review", "payment_resume"}:
+            from .financial_actions import save_payment_draft, payment_draft_snapshot
+            from .financial_automation import receipt_content
+            from django.core import signing
+            try:
+                if action == "payment_resume":
+                    draft = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
+                        invoice=invoice, pk=request.POST.get("payment_id"), status=InvoicePayment.Status.PENDING)
                 else:
-                    InvoicePayment.objects.create(photographer=profile, invoice=invoice, amount=amount)
-                    invoice.amount_paid += amount; invoice.status = ClientInvoice.Status.PAID if invoice.amount_paid == invoice.total else ClientInvoice.Status.PARTIALLY_PAID
-                    invoice.save(update_fields=["amount_paid", "status"])
-                    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment", description=f"Payment of {amount} recorded.")
-                    messages.success(request, "Payment recorded.")
+                    draft = save_payment_draft(profile, invoice.pk, request.POST)
+                draft.refresh_from_db()
+                context = _invoice_context(request, invoice)
+                context.update(payment=draft, remaining=invoice.balance-draft.amount,
+                    payment_methods=InvoicePayment.Method.choices,
+                    payment_date=timezone.localtime(draft.paid_at).date().isoformat(),
+                    receipt=receipt_content(draft),
+                    review_token=signing.dumps(payment_draft_snapshot(draft), salt="invoice-payment-review"))
+                return render(request, "photographer_workspace/invoices/payment_review.html", context)
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+        elif action == "payment_discard":
+            draft = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
+                invoice=invoice, pk=request.POST.get("payment_id"), status=InvoicePayment.Status.PENDING)
+            draft.status = InvoicePayment.Status.CANCELED
+            draft.save(update_fields=["status"])
+            messages.success(request, "Payment draft discarded.")
+        elif action == "payment":
+            from django.core import signing
+            from .financial_actions import confirm_payment_draft
+            try:
+                data = signing.loads(request.POST.get("review_token", ""), salt="invoice-payment-review", max_age=1800)
+                intent = request.POST.get("intent")
+                if intent not in {"send", "save"}:
+                    raise ValidationError("Choose how to confirm the payment.")
+                payment, duplicate = confirm_payment_draft(profile, invoice.pk, data["id"], data, send_receipt=intent == "send")
+            except signing.BadSignature:
+                messages.error(request, "Payment review expired or invalid. Review the payment again.")
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+            else:
+                messages.success(request, "Payment already recorded." if duplicate else "Payment recorded.")
+        elif action == "payment_reverse":
+            from .financial_actions import reverse_payment
+            try:
+                if request.POST.get("confirmed") != "yes":
+                    raise ValidationError("Confirm the reversal before continuing.")
+                reverse_payment(profile, invoice.pk, request.POST.get("payment_id"), request.POST.get("reason"), request.user)
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+            else:
+                messages.success(request, "Payment reversed. No funds were transferred. Review any previously sent receipt.")
+        elif action == "receipt":
+            from .financial_automation import queue_receipt
+            payment = get_object_or_404(InvoicePayment.objects.for_photographer(profile),
+                                        pk=request.POST.get("payment_id"), invoice=invoice,
+                                        status=InvoicePayment.Status.COMPLETED)
+            delivery = queue_receipt(payment)
+            if delivery:
+                messages.success(request, f"Receipt email status: {delivery.get_status_display()}.")
+            else:
+                messages.error(request, "Receipt could not be queued. Check the client email.")
     return redirect("photographer_workspace:invoice_view", pk=pk)
 
 
@@ -4837,7 +5161,12 @@ def team_members(request):
     if availability not in {"", *(choice[0] for choice in StudioMembership.Availability.choices)}: availability = ""
     if sort not in {"name", "role", "status", "location", "recent"}: sort = "name"
 
-    name = request.user.full_name or profile.display_name or request.user.email
+    from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
+    metrics = directory_metrics(profile, timezone.now())
+    owner_user = profile.user
+    owner_membership = StudioMembership.objects.filter(studio=profile, user=owner_user).first()
+    owner_availability = owner_membership.availability if owner_membership else StudioMembership.Availability.UNKNOWN
+    name = owner_user.full_name or profile.display_name or owner_user.email
     location = ", ".join(part for part in (profile.city, profile.state, profile.country) if part)
     # Keep directory locations concise while retaining the persisted value for filtering and tooltips.
     us_states = {"Kansas": "KS", "Oregon": "OR"}
@@ -4845,33 +5174,37 @@ def team_members(request):
     compact_location = ", ".join(part for part in (profile.city, compact_state) if part) or "Not configured"
     owner = {
         "name": name,
-        "email": request.user.email,
+        "email": owner_user.email,
         "initials": "".join(part[0] for part in name.split()[:2]).upper() or "LP",
         "role": "Owner",
         "permission_summary": ACCESS_SUMMARIES[StudioMembership.Role.OWNER],
-        "status": "Active" if request.user.can_login else "Inactive",
+        "status": "Active" if owner_user.can_login else "Inactive",
         "location": compact_location,
         "full_location": location or "Not configured",
-        "availability": "Not configured",
-        "availability_code": "not_configured",
-        "status_code": "active" if request.user.can_login else "inactive",
+        "availability": owner_membership.get_availability_display() if owner_membership else "Not configured",
+        "availability_code": owner_availability,
+        "status_code": "active" if owner_user.can_login else "inactive",
         "specialties": list(profile.specialties.values_list("name", flat=True)),
         "assignment": "No assignment recorded",
-        "last_active": request.user.last_login,
+        "last_active": owner_user.last_login,
         "is_owner": True,
         "can_manage": True,
     }
+    owner["working_hours"] = f"{owner_membership.working_hours_start:%H:%M}–{owner_membership.working_hours_end:%H:%M}" if owner_membership and owner_membership.working_hours_start and owner_membership.working_hours_end else ""
+    owner["time_zone"] = owner_membership.time_zone if owner_membership else ""
+    owner["effective_permissions"] = sorted(ROLE_PERMISSIONS[StudioMembership.Role.OWNER]) if owner_user.can_login else []
+    owner.update(directory_row_metrics(metrics.get(None) if owner_user.can_login else None))
     owner_matches = (
-        (not query or query.casefold() in f"{name} {request.user.email}".casefold())
+        (not query or query.casefold() in f"{name} {owner_user.email}".casefold())
         and (not role or role == "owner")
         and (not status or status == owner["status"].casefold())
         and (not location_filter or location_filter == (location or "Not configured"))
-        and (not availability or availability == "not_configured")
+        and (not availability or availability == owner_availability)
         and (not specialty or specialty in {str(pk) for pk in profile.specialties.values_list("pk", flat=True)})
     )
     memberships = StudioMembership.objects.filter(studio=profile).exclude(
         status=StudioMembership.Status.INVITED
-    ).select_related("user").prefetch_related("specialties")
+    ).exclude(user=owner_user).select_related("user").prefetch_related("specialties")
     if query:
         memberships = memberships.filter(Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query) |
                                          Q(user__email__icontains=query) | Q(invitation_email__icontains=query))
@@ -4905,7 +5238,10 @@ def team_members(request):
             "availability_code": membership.availability,
             "status_code": membership.status,
             "specialties": [item.name for item in membership.specialties.all()],
-            "assignment": membership.current_assignment or "No assignment recorded",
+            **directory_row_metrics(metrics.get(membership.pk)),
+            "effective_permissions": sorted(ROLE_PERMISSIONS[membership.role]) if membership.status == StudioMembership.Status.ACTIVE and member_user and member_user.can_login else [],
+            "working_hours": f"{membership.working_hours_start:%H:%M}–{membership.working_hours_end:%H:%M}" if membership.working_hours_start and membership.working_hours_end else "",
+            "time_zone": membership.time_zone,
             "last_active": member_user.last_login if member_user else None,
             "is_owner": False, "can_manage": True,
         })
@@ -4944,23 +5280,47 @@ def team_members(request):
         "specialty_choices": profile.specialties.model.objects.all().order_by("name"),
         "active_filters": active_filters, "page_obj": page_obj,
         "pagination_query": base_params.urlencode(), "total_members": paginator.count + (1 if owner_matches else 0),
-        "is_solo": not StudioMembership.objects.filter(studio=profile).exists(), "can_invite": True,
+        "is_solo": not StudioMembership.objects.filter(studio=profile).exclude(user=owner_user).exists(), "can_invite": True,
         "invitation_form": InvitationForm(studio=profile),
         "role_summaries": ROLE_SUMMARIES,
         "pending_invitations": pending_invitations,
         "summary": {
-            "total": StudioMembership.objects.filter(studio=profile).exclude(status="invited").count() + 1,
-            "active": StudioMembership.objects.filter(studio=profile, status="active").count() + (1 if request.user.can_login else 0),
+            "total": StudioMembership.objects.filter(studio=profile).exclude(user=owner_user).count() + 1,
+            "active": sum(row["id"] is not None for row in metrics.values()) + int(owner_user.can_login),
             "managers": StudioMembership.objects.filter(studio=profile, role="studio_manager").count(),
             "photographers": StudioMembership.objects.filter(studio=profile, role="photographer").count(),
             "pending": StudioMembership.objects.filter(studio=profile, status="invited").count(),
-            "inactive": StudioMembership.objects.filter(studio=profile, status__in=("inactive", "access_suspended")).count() + (0 if request.user.can_login else 1),
+            "inactive": StudioMembership.objects.filter(studio=profile, status__in=("inactive", "access_suspended")).exclude(user=owner_user).count() + (0 if owner_user.can_login else 1),
         },
     })
     return render(request, "photographer_workspace/team/members.html", context)
 
 
 @photographer_workspace_required
+@require_http_methods(["GET", "POST"])
+def team_owner_detail(request):
+    profile = authorized_studio(request.user)
+    access_for(request.user, studio=profile, require="manage_members")
+    if request.user.pk != profile.user_id:
+        raise PermissionDenied
+    if request.method == "POST":
+        if request.POST.get("action") != "initialize":
+            return HttpResponseBadRequest("Unsupported owner action.")
+        with transaction.atomic():
+            PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+            member, _ = StudioMembership.objects.get_or_create(studio=profile, user=profile.user,
+                defaults={"role": StudioMembership.Role.OWNER, "status": StudioMembership.Status.ACTIVE})
+        return redirect(reverse("photographer_workspace:team_member_detail", args=[member.pk]) + "#availability")
+    member = StudioMembership.objects.filter(studio=profile, user=profile.user).first()
+    if member:
+        return redirect("photographer_workspace:team_member_detail", pk=member.pk)
+    return render(request, "photographer_workspace/team/owner_setup.html",
+        _dashboard_context(request, "team_members", "Owner Profile") | {"owner_user": profile.user})
+
+
+@photographer_workspace_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
 def team_member_detail(request, pk):
     """Show and update studio-owned member metadata without touching account credentials."""
     profile = authorized_studio(request.user)
@@ -4971,6 +5331,10 @@ def team_member_detail(request, pk):
     )
     errors = {}
     if request.method == "POST":
+        PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+        membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
+        if membership.user_id == profile.user_id and request.user.pk != profile.user_id:
+            raise PermissionDenied
         action = request.POST.get("action", "save")
         before = {
             "role": membership.role, "status": membership.status,
@@ -4993,27 +5357,69 @@ def team_member_detail(request, pk):
                 "deactivate": StudioMembership.Status.INACTIVE,
                 "suspend": StudioMembership.Status.SUSPENDED,
             }[action]
-            if membership.role == StudioMembership.Role.OWNER and target_status != StudioMembership.Status.ACTIVE:
+            if (membership.role == StudioMembership.Role.OWNER or membership.user_id == profile.user_id) and target_status != StudioMembership.Status.ACTIVE:
                 errors["owner"] = "Owner access can only be changed through an ownership transfer."
             if not errors:
                 membership.status = target_status
                 membership.save(update_fields=["status", "updated_at"])
-        else:
+        elif action == "assign_booking":
+            with transaction.atomic():
+                PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+                membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile)
+                booking = get_object_or_404(ClientSession.objects.for_photographer(profile).select_for_update(),
+                    pk=request.POST.get("booking_id"), event_kind=ClientSession.EventKind.BOOKING,
+                    status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED])
+                if membership.status != StudioMembership.Status.ACTIVE or not membership.user or not membership.user.can_login:
+                    errors["assignment"] = "Only active members can be assigned."
+                elif booking.starts_at < timezone.now() or hasattr(booking, "platform_booking"):
+                    errors["assignment"] = "Select a future non-marketplace booking."
+                else:
+                    old_ids = set(booking.assigned_members.values_list("pk", flat=True))
+                    new_ids = old_ids | {membership.pk}
+                    if new_ids != old_ids:
+                        result = availability_for(studio=profile, starts_at=booking.starts_at,
+                            duration_minutes=booking.duration_minutes, member_ids=new_ids, exclude_pk=booking.pk, lock=True)
+                        if not result["available"]:
+                            errors["assignment"] = "The selected team has a scheduling conflict or is unavailable."
+                        else:
+                            booking.assigned_members.add(membership)
+                            ClientActivity.objects.create(photographer=profile, actor=request.user,
+                                client=booking.client, booking=booking, event_type=ClientActivity.EventType.BOOKING_UPDATED,
+                                description="Team assignment updated.",
+                                metadata={"changes": {"member_ids": {"before": sorted(old_ids), "after": sorted(new_ids)}}})
+                            StudioMembershipEvent.objects.create(membership=membership, actor=request.user,
+                                action="assign_booking", changes={"booking_id": booking.pk})
+                    if not errors:
+                        messages.success(request, "Booking assignment saved.")
+                        return redirect("photographer_workspace:team_member_detail", pk=pk)
+        elif action == "save":
             role = request.POST.get("role", "")
             availability = request.POST.get("availability", "")
             if role not in StudioMembership.Role.values: errors["role"] = "Choose a valid role."
             if membership.user_id == request.user.id and role != membership.role:
                 errors["role"] = "You cannot change your own role."
-            if membership.role == StudioMembership.Role.OWNER and role != membership.role:
+            if (membership.role == StudioMembership.Role.OWNER or membership.user_id == profile.user_id) and role != membership.role:
                 errors["role"] = "Transfer ownership before changing the Owner role."
-            if role == StudioMembership.Role.OWNER and not actor_access.allows("assign_owner"):
+            if role == StudioMembership.Role.OWNER and membership.user_id != profile.user_id:
                 errors["role"] = "Only an Owner can assign Owner access."
             if role != membership.role and request.POST.get("confirm") != "yes":
                 errors["confirm"] = "Confirm this sensitive role change to continue."
             if availability not in StudioMembership.Availability.values: errors["availability"] = "Choose a valid availability."
             start, end = request.POST.get("working_hours_start", ""), request.POST.get("working_hours_end", "")
             if bool(start) != bool(end): errors["working_hours"] = "Enter both a start and end time."
-            if start and end and start >= end: errors["working_hours"] = "End time must be later than start time."
+            from datetime import time as clock_time
+            from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+            try:
+                if start and end and clock_time.fromisoformat(start) >= clock_time.fromisoformat(end):
+                    errors["working_hours"] = "End time must be later than start time."
+            except ValueError:
+                errors["working_hours"] = "Enter valid working hours."
+            zone = request.POST.get("time_zone", "").strip()
+            if zone:
+                try:
+                    ZoneInfo(zone)
+                except (ValueError, ZoneInfoNotFoundError):
+                    errors["time_zone"] = "Enter a valid IANA time zone, such as America/Chicago."
             days = [day for day in request.POST.getlist("working_days") if day in {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}]
             if not errors:
                 membership.role, membership.availability = role, availability
@@ -5025,10 +5431,9 @@ def team_member_detail(request, pk):
                 membership.time_zone = request.POST.get("time_zone", "").strip()[:64]
                 membership.save()
                 membership.specialties.set(profile.specialties.model.objects.filter(pk__in=request.POST.getlist("specialties")))
-                if membership.user:
-                    membership.user.first_name = request.POST.get("first_name", "").strip()[:150]
-                    membership.user.last_name = request.POST.get("last_name", "").strip()[:150]
-                    membership.user.save(update_fields=["first_name", "last_name", "updated_at"])
+
+        else:
+            return HttpResponseBadRequest("Unsupported member action.")
         if not errors:
             after = {**before, "role": membership.role, "status": membership.status,
                      "primary_location": membership.primary_location, "additional_locations": membership.additional_locations,
@@ -5042,24 +5447,36 @@ def team_member_detail(request, pk):
             messages.success(request, "Member profile updated.")
             return redirect("photographer_workspace:team_member_detail", pk=membership.pk)
     user = membership.user
-    permissions = ROLE_PERMISSIONS[membership.role]
+    permissions = ROLE_PERMISSIONS[membership.role] if membership.status == StudioMembership.Status.ACTIVE and user and user.can_login else frozenset()
     permission_groups = [
         ("Clients", "clients"), ("Bookings", "bookings"), ("Galleries", "galleries"),
         ("Financial", "financials"), ("Growth", "growth"), ("Analytics", "analytics"),
         ("Team", "team"), ("Settings", "settings"),
     ]
+    from apps.dashboard.scheduling import resource_query
+    resource = resource_query([membership.pk], profile)
     upcoming_assignments = list(
         ClientSession.objects.for_photographer(profile).filter(
-            assigned_members=membership, starts_at__gte=timezone.now(),
+            resource, starts_at__gte=timezone.now(),
         ).exclude(status=ClientSession.Status.CANCELLED).select_related("client").order_by("starts_at")[:6]
     )
+    from apps.dashboard.team_operations import directory_metrics, directory_row_metrics
+    operational = directory_row_metrics(directory_metrics(profile, timezone.now()).get(None if membership.user_id == profile.user_id else membership.pk))
+    constraints = ScheduleConstraint.objects.filter(studio=profile, ends_at__gt=timezone.now()).filter(
+        Q(entire_team=True) | resource).distinct().order_by("starts_at")[:10]
+    assignment_choices = ClientSession.objects.for_photographer(profile).filter(
+        event_kind=ClientSession.EventKind.BOOKING, starts_at__gte=timezone.now(),
+        status__in=[ClientSession.Status.TENTATIVE, ClientSession.Status.CONFIRMED]
+    ).exclude(assigned_members=membership).select_related("client").order_by("starts_at")[:100]
     context = _dashboard_context(request, "team_members", "Member Profile")
     context.update({"membership": membership, "member_user": user, "errors": errors,
                     "permission_summary": ACCESS_SUMMARIES[membership.role],
+                    "operational": operational, "constraints": constraints, "assignment_choices": assignment_choices,
+                    "can_assign": membership.status == StudioMembership.Status.ACTIVE and bool(user and user.can_login),
                     "permission_groups": [(label, key in permissions) for label, key in permission_groups],
                     "is_protected_owner": membership.role == StudioMembership.Role.OWNER,
                     "upcoming_assignments": upcoming_assignments,
-                    "future_assignment_count": membership.assigned_bookings.filter(starts_at__gte=timezone.now()).count(),
+                    "future_assignment_count": membership.assigned_bookings.filter(photographer=profile, starts_at__gte=timezone.now()).exclude(status__in=[ClientSession.Status.CANCELLED, ClientSession.Status.COMPLETED]).count(),
                     "specialty_choices": profile.specialties.model.objects.all().order_by("name"),
                     "selected_specialties": set(membership.specialties.values_list("pk", flat=True)),
                     "day_choices": [("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"),
@@ -5092,27 +5509,32 @@ def invite_member(request):
         specialty_names = [value.strip() for value in form.cleaned_data["specialties"].split(",") if value.strip()]
         if specialty_names:
             membership.specialties.set(profile.specialties.model.objects.filter(name__in=specialty_names))
-        token = issue_token(membership)
-        record(membership, request.user, StudioInvitationEvent.Action.SENT)
     try:
-        send_invitation(request, membership, token)
+        with transaction.atomic():
+            membership = StudioMembership.objects.select_for_update().get(pk=membership.pk, studio=profile, status=StudioMembership.Status.INVITED)
+            token = issue_token(membership)
+            send_invitation(request, membership, token)
+            record(membership, request.user, StudioInvitationEvent.Action.SENT)
     except RuntimeError:
         messages.error(request, "The invitation was saved, but could not be sent. You can resend it below.")
     else:
-        messages.success(request, f"Invitation sent to {membership.invitation_email}.")
+        messages.success(request, f"Invitation queued for {membership.invitation_email}.")
     return redirect("photographer_workspace:team_members")
 
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def invitation_action(request, pk, action):
     profile = authorized_studio(request.user)
-    membership = get_object_or_404(StudioMembership, pk=pk, studio=profile,
+    membership = get_object_or_404(StudioMembership.objects.select_for_update(), pk=pk, studio=profile,
                                    status=StudioMembership.Status.INVITED)
     if action == "revoke":
         membership.status = StudioMembership.Status.INACTIVE
         membership.invitation_token_digest = ""
-        membership.save(update_fields=["status", "invitation_token_digest", "updated_at"])
+        membership.previous_invitation_digest = ""
+        membership.previous_invitation_expires_at = None
+        membership.save(update_fields=["status", "invitation_token_digest", "previous_invitation_digest", "previous_invitation_expires_at", "updated_at"])
         record(membership, request.user, StudioInvitationEvent.Action.REVOKED)
         messages.success(request, "Invitation revoked.")
     elif action == "resend":
@@ -5120,14 +5542,15 @@ def invitation_action(request, pk, action):
                 timezone.now() - membership.invitation_sent_at < INVITATION_RESEND_COOLDOWN):
             messages.error(request, "Please wait one minute before resending this invitation.")
             return redirect("photographer_workspace:team_members")
-        token = issue_token(membership)
-        record(membership, request.user, StudioInvitationEvent.Action.RESENT)
         try:
-            send_invitation(request, membership, token)
+            from .invitation_delivery import rotate_invitation_after_delivery
+            with transaction.atomic():
+                rotate_invitation_after_delivery(request, membership)
+                record(membership, request.user, StudioInvitationEvent.Action.RESENT)
         except RuntimeError:
             messages.error(request, "The invitation could not be sent. Please try again.")
         else:
-            messages.success(request, "Invitation resent with a new secure link and expiration date.")
+            messages.success(request, "Replacement invitation queued.")
     else:
         return HttpResponse(status=404)
     return redirect("photographer_workspace:team_members")
@@ -5147,6 +5570,8 @@ def invitation_accept(request, token):
         })
     email_matches = User.objects.normalize_email(request.user.email).lower() == invited_email
     if request.method == "POST" and email_matches:
+        if not request.user.email_verified or not request.user.can_login:
+            return HttpResponse(status=403)
         choice = request.POST.get("decision")
         if choice not in {"accept", "decline"}:
             return HttpResponse(status=400)
@@ -5154,18 +5579,22 @@ def invitation_accept(request, token):
             current = find_valid_invitation(token, lock=True)
             if not current:
                 return render(request, "photographer_workspace/team/invitation_invalid.html", status=410)
+            if User.objects.normalize_email(current.invitation_email).lower() != User.objects.normalize_email(request.user.email).lower():
+                return HttpResponse(status=403)
             current.invitation_token_digest = ""
+            current.previous_invitation_digest = ""
+            current.previous_invitation_expires_at = None
             if choice == "accept":
                 duplicate = StudioMembership.objects.filter(studio=current.studio, user=request.user).exclude(pk=current.pk).exists()
                 if duplicate:
                     return render(request, "photographer_workspace/team/invitation_invalid.html", status=409)
                 current.user = request.user
                 current.status = StudioMembership.Status.ACTIVE
-                current.save(update_fields=["user", "status", "invitation_token_digest", "updated_at"])
+                current.save(update_fields=["user", "status", "invitation_token_digest", "previous_invitation_digest", "previous_invitation_expires_at", "updated_at"])
                 record(current, request.user, StudioInvitationEvent.Action.ACCEPTED)
             else:
                 current.status = StudioMembership.Status.INACTIVE
-                current.save(update_fields=["status", "invitation_token_digest", "updated_at"])
+                current.save(update_fields=["status", "invitation_token_digest", "previous_invitation_digest", "previous_invitation_expires_at", "updated_at"])
                 record(current, request.user, StudioInvitationEvent.Action.DECLINED)
         return render(request, "photographer_workspace/team/invitation_result.html", {"accepted": choice == "accept", "membership": current})
     return render(request, "photographer_workspace/team/invitation_accept.html", {
@@ -5183,113 +5612,75 @@ def team_overview(request):
     locations, day_sessions, upcoming, day_start, day_end = studio_sessions(profile, selected_date, selected_location)
     upcoming_end = day_end + timedelta(days=14)
 
-    # ClientSession is the booking/schedule source of truth. Team-member assignment
-    # records do not exist yet, so this overview deliberately reports that gap and
-    # links back to the established booking workflow rather than inventing one.
+    from apps.dashboard.team_operations import snapshot
     now = timezone.now()
-
-    def overlaps(candidate, collection):
-        return any(sessions_overlap(candidate, other) for other in collection)
-
-    def assignment_row(session, collection, upcoming_row=False):
-        ends_at = session.starts_at + timedelta(minutes=session.duration_minutes)
-        conflict = overlaps(session, collection)
-        missing_location = not bool(session.location.strip())
-        if session.status == ClientSession.Status.COMPLETED:
-            status, tone = "Completed", "success"
-        elif conflict:
-            status, tone = "Conflict", "danger"
-        elif not upcoming_row and session.starts_at <= now < ends_at:
-            status, tone = "In progress", "info"
-        elif not upcoming_row and now >= ends_at:
-            status, tone = "Delayed", "danger"
-        else:
-            status, tone = "Unassigned", "warning"
-        issues = []
-        if conflict:
-            issues.append("Overlaps another booking")
-        if missing_location:
-            issues.append("Location missing")
-        issues.append("Photographer not assigned")
-        return {
-            "session": session,
-            "ends_at": ends_at,
-            "status": status,
-            "tone": tone,
-            "assigned_names": [],
-            "issue": " · ".join(issues),
-            "needs_attention": conflict or missing_location or not session.status == ClientSession.Status.COMPLETED,
-            "readiness": "Needs attention" if conflict or missing_location else "Assignment needed",
-        }
-
-    today_assignments = [assignment_row(session, day_sessions) for session in day_sessions]
-    upcoming_assignments = [assignment_row(session, upcoming, True) for session in upcoming]
-    upcoming_assignments.sort(key=lambda row: (not row["needs_attention"], row["session"].starts_at))
-    upcoming_assignments = upcoming_assignments[:5]
-
-    # Membership, assignment, availability, leave, and role-change audit records
-    # do not exist yet. Keep the activity timeline empty rather than repurposing
-    # CRM or gallery events as team activity.
-    activity = []
-    owner_name = request.user.full_name or profile.display_name or request.user.email
+    metrics = snapshot(profile, day_start, day_end, upcoming_end, now)
+    owner_name = metrics["names"][None]
     initials = "".join(part[0] for part in owner_name.split()[:2]).upper() or "LP"
-    confirmed = sum(session.status == ClientSession.Status.CONFIRMED for session in day_sessions)
     owner_location = ", ".join(part for part in (profile.city, profile.state, profile.country) if part) or "Location not configured"
-    member_matches = (
-        (not search_term or search_term.casefold() in owner_name.casefold())
-        and (not selected_role or selected_role == "owner")
-        and (not selected_location or selected_location == owner_location)
-        and (not selected_availability or selected_availability == "not_configured")
-    )
-    workload_rows = [{
-        "name": owner_name,
-        "initials": initials,
-        "role": "Owner",
-        "assigned_shoots": None,
-        "scheduled_hours": None,
-        "available_hours": None,
-        "utilization": None,
-        "overlaps": None,
-        "status": "Insufficient data",
-        "tone": "neutral",
-    }]
+    workload_rows = metrics["rows"]
+    confirmed = sum(session.status == ClientSession.Status.CONFIRMED for session in day_sessions)
+    member_matches = True
 
+    def assignment_row(session):
+        ids = metrics["assigned"].get(session.pk, {None})
+        names = [metrics["names"][pk] for pk in ids if pk in metrics["names"]]
+        conflict = session.pk in metrics["conflicts"]
+        missing = not names
+        attention = session.status != ClientSession.Status.COMPLETED and (conflict or missing or not session.location.strip())
+        return {"session": session, "assigned_names": names, "needs_attention": attention,
+                "status": "Conflict" if conflict else "Unassigned" if missing else session.get_status_display(),
+                "tone": "danger" if conflict else "warning" if missing else "success"}
+
+    today_assignments = [assignment_row(s) for s in day_sessions]
+    upcoming_assignments = [assignment_row(s) for s in upcoming]
+    upcoming_assignments.sort(key=lambda row: (not row["needs_attention"], row["session"].starts_at))
     alerts = []
     for row in today_assignments + upcoming_assignments:
+        if not row["needs_attention"]:
+            continue
         session = row["session"]
-        timing = timezone.localtime(session.starts_at)
-        if row["status"] == "Conflict":
-            alerts.append({
-                "severity": "Critical", "tone": "critical", "icon": "bi-calendar2-x",
-                "title": "Scheduling conflict",
-                "explanation": "This booking overlaps another shoot. No member assignment exists to resolve coverage.",
-                "affected": f"{session.session_type} · {session.client}", "timing": timing,
-                "action": "Review booking", "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
-            })
-        if session.status != ClientSession.Status.COMPLETED:
-            alerts.append({
-                "severity": "Attention", "tone": "attention", "icon": "bi-person-exclamation",
-                "title": "Unassigned upcoming shoot" if session.starts_at >= day_end else "Unassigned shoot",
-                "explanation": "No photographer assignment is recorded for this booking.",
-                "affected": f"{session.session_type} · {session.client}", "timing": timing,
-                "action": "View booking", "url": reverse("photographer_workspace:booking_detail", args=[session.pk]),
-            })
-    alerts.append({
-        "severity": "Information", "tone": "information", "icon": "bi-info-circle",
-        "title": "Availability not configured",
-        "explanation": "Working hours and time off are not configured, so capacity and leave conflicts cannot be calculated.",
-        "affected": owner_name, "timing_label": "Selected day",
-        "action": "View members", "url": reverse("photographer_workspace:team_members"),
-    })
+        alerts.append({"severity": "Attention", "tone": "attention", "icon": "bi-calendar2-x",
+            "title": row["status"] if row["status"] in ("Conflict", "Unassigned") else "Location missing",
+            "explanation": "Review assignment, scheduling conflicts or missing location.",
+            "affected": session.display_title, "action": "Review booking",
+            "url": reverse("photographer_workspace:booking_detail", args=[session.pk])})
+    for row in workload_rows:
+        if row["available_hours"] is None:
+            alerts.append({"severity": "Information", "tone": "information", "icon": "bi-info-circle",
+                "title": "Availability not configured", "explanation": "Configure working hours to calculate capacity.",
+                "affected": row["name"], "action": "View members",
+                "url": reverse("photographer_workspace:team_members")})
+    activity = [{"title": event.action.replace("_", " ").title(),
+                 "description": event.membership.email, "at": event.occurred_at, "icon": "bi-person-gear"}
+                for event in StudioMembershipEvent.objects.filter(membership__studio=profile)
+                .select_related("membership__user").order_by("-occurred_at")[:10]]
+    unassigned = sum(not row["assigned_names"] and row["session"].status != ClientSession.Status.COMPLETED for row in today_assignments)
     kpis = [
-        {"label": "Active Team Members", "value": "1", "definition": "Active people with access to this studio workspace.", "status": "Current", "tone": "success", "icon": "bi-people", "available": True},
-        {"label": "Available Today", "value": "—", "definition": "Members inside configured working hours with remaining capacity.", "status": "Not configured", "tone": "neutral", "icon": "bi-person-check", "available": False},
-        {"label": "On Assignment", "value": "—", "definition": "Members linked to an active shoot on the selected date.", "status": "Data unavailable", "tone": "neutral", "icon": "bi-camera", "available": False},
-        {"label": "Unassigned shoots", "value": str(len(day_sessions)), "definition": "Non-cancelled shoots without member-assignment records.", "status": "Needs review" if day_sessions else "Clear", "tone": "warning" if day_sessions else "success", "icon": "bi-exclamation-diamond", "available": True},
+        {"label": "Active Team Members", "value": metrics["active_count"], "status": "Current", "icon": "bi-people"},
+        {"label": "Available Today", "value": sum(row["ready"] for row in workload_rows), "status": "Configured capacity only", "icon": "bi-person-check"},
+        {"label": "On Assignment", "value": sum(row["busy"] for row in workload_rows), "status": "In progress", "icon": "bi-camera"},
+        {"label": "Unassigned shoots", "value": unassigned, "status": "Needs review" if unassigned else "Clear", "icon": "bi-exclamation-diamond"},
     ]
+    upcoming_assignments = upcoming_assignments[:5]
+
+    preview_events = _schedule_booking_events([row["session"] for row in upcoming_assignments], owner_name)
+    for event in preview_events:
+        event["drawer_id"] = f"team-booking-{event['id']}"
+        event["duration"] = str(round((event["ends_at"] - event["starts_at"]).total_seconds() / 60)) + " min"
+        event["actions"] = [
+            {"label": "Open Full Booking", "type": "link", "url": event["url"], "priority": "primary", "icon": "bi-arrow-right"},
+            *([{"label": "Edit Booking", "type": "edit", "priority": "secondary", "icon": "bi-pencil"}] if not event["marketplace_booking"] and event["status_key"] != ClientSession.Status.CANCELLED else []),
+        ]
 
     context = _dashboard_context(request, "team_overview", "Team Overview")
     context.update({
+        "schedule_events": preview_events,
+        "event_form_types": [("booking", "Booking", "bi-camera")],
+        "booking_clients": scope_assigned(Client.objects.all(), request.studio_access).order_by("first_name", "last_name"),
+        "schedule_members": StudioMembership.objects.filter(studio=profile, status=StudioMembership.Status.ACTIVE).select_related("user"),
+        "studio_timezone": str(studio_timezone(profile)),
+        "booking_status_options": ClientSession.Status.choices,
         "selected_date": selected_date,
         "is_today": selected_date == timezone.localdate(),
         "selected_location": selected_location,
@@ -5316,7 +5707,7 @@ def team_overview(request):
         "capacity_percent": None,
         "total_hours": None,
         "last_updated": timezone.now(),
-        "is_solo": True,
+        "is_solo": metrics["active_count"] <= 1,
         "is_multi_location": len(locations) > 1,
     })
     return render(request, "photographer_workspace/team/overview.html", context)

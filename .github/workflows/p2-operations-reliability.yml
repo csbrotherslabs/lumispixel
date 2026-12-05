@@ -17,9 +17,10 @@ jobs:
   operational-contracts:
     name: Health, recovery and production contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     env:
       DJANGO_SETTINGS_MODULE: config.settings_test
+      LUMISPIXEL_TEST_SQLITE: "1"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: ci-only-secret-key
       GALLERY_STORAGE_BACKEND: local
@@ -56,10 +57,10 @@ jobs:
   postgres-operational-gate:
     name: PostgreSQL migration and restore gate
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_DB: lumispixel_ops_ci
           POSTGRES_USER: lumispixel
@@ -94,5 +95,12 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: Require clean deployment preflight
         run: python manage.py deployment_preflight
-      - name: Prove restored database integrity contract
-        run: python manage.py verify_database_restore
+      - name: Backup and restore into a separate disposable database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_CONTAINER" pg_dump -U lumispixel -Fc lumispixel_ops_ci > "$RUNNER_TEMP/ops.dump"
+          docker exec "$PG_CONTAINER" createdb -U lumispixel lumispixel_ops_restore_ci
+          docker exec -i "$PG_CONTAINER" pg_restore -U lumispixel --exit-on-error --no-owner -d lumispixel_ops_restore_ci < "$RUNNER_TEMP/ops.dump"
+          DATABASE_URL=postgresql://lumispixel:lumispixel_ops_ci_password@127.0.0.1:5432/lumispixel_ops_restore_ci python manage.py verify_database_restore

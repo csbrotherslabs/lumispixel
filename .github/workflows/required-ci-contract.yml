@@ -20,7 +20,7 @@ jobs:
   required-ci-contract:
     name: Required CI Contract
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 140
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -41,21 +41,28 @@ jobs:
               'P3 Playwright Chromium golden paths',
               'Health, recovery and production contracts',
               'PostgreSQL migration and restore gate',
+              'Media Worker contracts',
+              'guard',
+              'semantic-contracts',
             ]);
+            if (context.payload.pull_request.head.ref === 'feat/photographer-website-publishing') {
+              required.add('PR 1175 legacy migration rehearsal');
+            }
             const ownCheck = 'Required CI Contract';
-            const timeoutMs = 30 * 60 * 1000;
+            const timeoutMs = 135 * 60 * 1000;
             const intervalMs = 15000;
             const started = Date.now();
 
             while (Date.now() - started < timeoutMs) {
-              const { data } = await github.rest.checks.listForRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: context.payload.pull_request.head.sha,
-                per_page: 100,
-              });
+              const pr = context.payload.pull_request;
+              const params = {owner: context.repo.owner, repo: context.repo.repo, per_page: 100};
+              const mergeRuns = await github.paginate(github.rest.checks.listForRef, {...params, ref: context.sha});
+              const headRuns = await github.paginate(github.rest.checks.listForRef, {...params, ref: pr.head.sha});
+              const runs = [...mergeRuns, ...headRuns.filter(run =>
+                (run.pull_requests || []).some(link => link.number === pr.number &&
+                  link.base.sha === pr.base.sha && link.head.sha === pr.head.sha))];
               const states = new Map();
-              for (const run of data.check_runs) {
+              for (const run of runs.sort((a, b) => a.id - b.id)) {
                 if (run.name === ownCheck) continue;
                 states.set(run.name, {status: run.status, conclusion: run.conclusion});
               }

@@ -29,10 +29,11 @@ def main():
         "Run Django system checks", "python manage.py check",
         "makemigrations --check --dry-run",
         "Run Django test suite", "python manage.py test --verbosity 2",
-        "postgres:16",
+        "postgres:18",
         "Run critical customer workflows on PostgreSQL",
         "apps.galleries.test_critical_workflows",
         "Run full Django suite on PostgreSQL",
+        "apps.visual_search.test_django_concurrency", "--no-skips", "--require-postgres",
         "P3 Playwright Chromium golden paths",
         "python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py",
         "python manage.py test apps/galleries/tests --pattern=test_client_mobile_designs.py",
@@ -43,7 +44,7 @@ def main():
         "pull_request:", "branches: [dev]",
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
-        "postgres:16", "deployment_preflight", "verify_database_restore",
+        "postgres:18", "deployment_preflight", "verify_database_restore",
     ], "Operations reliability CI")
 
     require(contract, [
@@ -58,8 +59,19 @@ def main():
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
         "state.conclusion !== 'success'",
+        "Media Worker contracts", "semantic-contracts", "guard",
+        "PR 1175 legacy migration rehearsal",
     ], "Required CI contract")
 
+    require(read(".github/workflows/upstream-migration-rehearsal.yml"), [
+        "PR 1175 legacy migration rehearsal", "postgres:18",
+        "config.seed_migration_baseline", "config.compare_migration_snapshot",
+        "pg_dump", "pg_restore", "verify_database_restore",
+    ], "Legacy migration rehearsal")
+    require(read(".github/workflows/media-worker-contracts.yml"), [
+        "Media Worker contracts", "npm ci && npm test",
+        "cloudflare/media-worker", "cloudflare/site-media-worker",
+    ], "Media Worker integration")
     print("Required CI contract is intact.")
     return 0
 

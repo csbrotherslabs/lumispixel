@@ -2,16 +2,20 @@ import io
 import re
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.db import close_old_connections, connections
-from django.test import LiveServerTestCase, override_settings
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from apps.accounts.models import PhotographerProfile, User
+from apps.notifications.email_delivery import deliver_email
+from apps.notifications.models import EmailDelivery
 from apps.galleries.models import (
     Gallery, GalleryAnalyticsEvent, GalleryInvitation, GalleryPhoto, GalleryPhotoComment,
 )
@@ -19,11 +23,13 @@ from apps.galleries.models import (
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    TRANSACTIONAL_EMAIL_TRANSPORT="smtp",
+    PUBLIC_BASE_URL="https://lumispixel.example",
     GALLERY_STORAGE_BACKEND="local",
     B2_MULTIPART_MIN_PART_BYTES=5 * 1024 * 1024,
     MEDIA_SIGNING_SECRET="p3-e2e-media-signing-secret-not-production",
 )
-class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
+class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
     """Browser-level smoke test for the revenue-critical gallery delivery lifecycle."""
 
     serialized_rollback = True
@@ -218,17 +224,39 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
 
         self.page.locator('#invite-client input[name="client_name"]').fill("Golden Client")
         self.page.locator('#invite-client input[name="email"]').fill("golden-client@example.com")
-        self.page.locator('#invite-client button[type="submit"]').click()
-        self.page.wait_for_load_state("networkidle")
-        self.assertTrue(mail.outbox)
+        # Exercise the browser request and durable outbox, then execute the
+        # real delivery service deterministically without a running Celery broker.
+        with patch("apps.notifications.tasks.deliver_transactional_email.delay") as enqueue:
+            self.page.locator('#invite-client button[type="submit"]').click()
+            self.page.wait_for_load_state("networkidle")
+        self.assertFalse(mail.outbox)
         invitation_id = self._db(
             lambda: GalleryInvitation.objects.values_list("pk", flat=True).get(
                 gallery_id=gallery_id, email="golden-client@example.com"
             )
         )
-        match = re.search(r"https?://[^\s]+/access/[^\s]+/", mail.outbox[-1].body)
+
+        def deliver_invitation():
+            delivery = EmailDelivery.objects.get(
+                lifecycle_kind="gallery.invite",
+                lifecycle_context__invitation_id=invitation_id,
+            )
+            self.assertEqual(delivery.status, EmailDelivery.Status.PENDING)
+            self.assertEqual(delivery.recipients, ["golden-client@example.com"])
+            self.assertTrue(delivery.sensitive)
+            self.assertTrue(delivery.encrypted_payload)
+            enqueue.assert_called_once_with(delivery.pk)
+            self.assertTrue(deliver_email(delivery.pk))
+            delivery.refresh_from_db()
+            self.assertEqual(delivery.status, EmailDelivery.Status.SENT)
+
+        self._db(deliver_invitation)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["golden-client@example.com"])
+        match = re.search(r"https?://[^\s]+/access/[^\s]+/", mail.outbox[0].body)
         self.assertIsNotNone(match)
-        client_url = match.group(0).replace("http://testserver", self.live_server_url).replace("https://testserver", self.live_server_url)
+        self.assertEqual(urlsplit(match.group(0)).netloc, "lumispixel.example")
+        client_url = self.live_server_url + urlsplit(match.group(0)).path
 
         def sign_in_recipient():
             recipient, _ = User.objects.get_or_create(email="golden-client@example.com", defaults={"email_verified": True})
@@ -237,6 +265,14 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         client_cookie = self._db(sign_in_recipient)
         client_context = self.browser.new_context(accept_downloads=True)
         client_page = client_context.new_page()
+        client_errors = []
+        viewer_assets = []
+        client_page.on("pageerror", lambda exc: client_errors.append(str(exc)))
+        client_page.on(
+            "response",
+            lambda response: viewer_assets.append((response.status, response.url))
+            if "/static/js/client_photo_viewer.js" in response.url else None,
+        )
         client_page.goto(client_url)
         self.assertIn('/login/', client_page.url)
         client_context.add_cookies([{'name': 'sessionid', 'value': client_cookie, 'url': self.live_server_url}])
@@ -250,9 +286,20 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         comment_toggle = photo.locator("[data-comment-toggle]")
         comment_panel = photo.locator("[data-comment-panel]")
         expect(comment_panel).to_be_hidden()
+        # StaticLiveServerTestCase serves the checkout's assets, rather than
+        # relying on a potentially stale local collectstatic directory.
+        self.assertTrue(
+            any(status == 200 for status, _ in viewer_assets),
+            f"Photo viewer script not served: {viewer_assets!r}; errors={client_errors!r}",
+        )
         comment_toggle.click()
         viewer = client_page.get_by_role("dialog", name="Photo viewer", exact=True)
-        expect(viewer).to_be_visible()
+        try:
+            expect(viewer).to_be_visible()
+        except AssertionError as exc:
+            self.fail(f"Comment control did not open the shared viewer; "
+                      f"client page errors={client_errors!r}; "
+                      f"viewer assets={viewer_assets!r}; {exc}")
         comment_panel = viewer.locator("[data-comment-panel]")
         expect(comment_panel).to_be_visible()
         expect(viewer.locator("[data-viewer-comments]")).to_have_attribute("aria-expanded", "true")
@@ -262,7 +309,15 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         expect(comment_panel.locator("[data-comment-thread]")).to_contain_text("This one is perfect.")
         expect(viewer.locator("[data-viewer-comment-count]")).to_have_text("1")
 
-        viewer.get_by_text("Medium", exact=True).click()
+        # The native size selector is inside a collapsed details element.
+        # Open the same download menu a client uses before selecting a size.
+        download_menu = viewer.locator(".lp-viewer-download-menu")
+        download_menu.locator("summary").click()
+        expect(download_menu).to_have_attribute("open", "")
+        download_size = viewer.get_by_label("Download size", exact=True)
+        expect(download_size).to_be_visible()
+        download_size.select_option("medium")
+        expect(download_size).to_have_value("medium")
         expect(viewer.locator("[data-viewer-download]")).to_have_attribute("href", re.compile(r"size=medium"))
         with client_page.expect_download() as download_info:
             viewer.locator("[data-viewer-download]").click()

@@ -429,12 +429,18 @@ class ClientSession(PhotographerOwnedModel):
 
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="sessions")
     event_kind = models.CharField(max_length=16, choices=EventKind.choices, default=EventKind.BOOKING)
+    event_title = models.CharField(max_length=255, blank=True, default="")
     session_type = models.CharField(max_length=120)
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveIntegerField(default=120)
     location = models.CharField(max_length=255, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TENTATIVE)
     booking_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    pricing_confirmed = models.BooleanField(default=False)
+    payment_currency = models.CharField(max_length=3, blank=True)
+    deposit_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    deposit_due_date = models.DateField(null=True, blank=True)
+    balance_due_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
     # Reporting uses the business event date, not the row creation date.  Keeping
     # this separate also means a tentative request confirmed later lands in the
@@ -464,6 +470,14 @@ class ClientSession(PhotographerOwnedModel):
         if self.client_id and self.photographer_id != self.client.photographer_id:
             raise ValidationError({"client": "The client must belong to this photographer."})
 
+    @property
+    def display_title(self):
+        if self.event_title.strip():
+            return self.event_title.strip()
+        if self.session_type.strip():
+            return f"{self.client} — {self.session_type.strip()}"
+        return "Untitled booking"
+
     def __str__(self):
         return f"{self.client} — {self.session_type}"
 
@@ -483,6 +497,7 @@ class ContractTemplate(PhotographerOwnedModel):
     description = models.TextField(blank=True)
     title = models.CharField(max_length=200)
     content = models.TextField()
+    default_specialties = models.JSONField(default=list, blank=True)
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.GENERAL)
     is_active = models.BooleanField(default=True)
     version = models.PositiveIntegerField(default=1)
@@ -542,6 +557,8 @@ class Contract(PhotographerOwnedModel):
     review_token_digest = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
     review_token_expires_at = models.DateTimeField(null=True, blank=True)
     review_token_revoked_at = models.DateTimeField(null=True, blank=True)
+    previous_review_digest = models.CharField(max_length=64, blank=True, default="", db_index=True, editable=False)
+    previous_review_expires_at = models.DateTimeField(null=True, blank=True)
     sent_to_email = models.EmailField(blank=True)
     send_count = models.PositiveIntegerField(default=0)
     last_sent_at = models.DateTimeField(null=True, blank=True)

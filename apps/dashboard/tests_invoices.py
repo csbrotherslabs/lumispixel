@@ -1,3 +1,5 @@
+from apps.notifications.models import EmailDelivery
+from apps.notifications.email_delivery import deliver_email
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -122,6 +124,10 @@ class InvoiceWorkspaceTests(TestCase):
         invoice = ClientInvoice.objects.get()
         self.assertEqual(invoice.status, ClientInvoice.Status.SENT)
         self.assertIsNotNone(invoice.sent_at)
+        delivery = EmailDelivery.objects.get(lifecycle_kind="invoice.email")
+        self.assertEqual(delivery.status, EmailDelivery.Status.PENDING)
+        self.assertEqual(delivery.recipients, [self.client_record.email])
+        self.assertTrue(deliver_email(delivery.pk))
         self.assertEqual(len(mail.outbox), 1)
 
         message = mail.outbox[0]
@@ -137,15 +143,15 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertIn("USD 284.63", html)
         self.assertNotIn("/workspace/", message.body)
         self.assertNotIn("/workspace/", html)
-        self.assertEqual(InvoiceActivity.objects.get().action, "sent")
+        self.assertEqual(InvoiceActivity.objects.get().action, "email_queued")
 
-    def test_delivery_failure_rolls_back_invoice_changes_and_sent_activity(self):
+    def test_queue_failure_rolls_back_invoice_changes_and_sent_activity(self):
         self.client.post(reverse("photographer_workspace:invoice_create"), self.payload())
         invoice = ClientInvoice.objects.get()
         original_total = invoice.total
         original_activity_count = InvoiceActivity.objects.count()
 
-        with patch("apps.dashboard.invoices.EmailMultiAlternatives.send", side_effect=RuntimeError("smtp unavailable")):
+        with patch("apps.notifications.email_delivery.queue_transactional_email", side_effect=ValueError("queue unavailable")):
             response = self.client.post(
                 reverse("photographer_workspace:invoice_edit", args=[invoice.pk]),
                 self.payload(
@@ -163,7 +169,7 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertEqual(invoice.client_notes, "")
         self.assertEqual(InvoiceActivity.objects.count(), original_activity_count)
         self.assertFalse(InvoiceActivity.objects.filter(action="sent").exists())
-        self.assertContains(response, "We couldn&#x27;t send this invoice email", status_code=400)
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="invoice.email").exists())
 
     def test_invalid_item_is_rejected_without_partial_invoice(self):
         response = self.client.post(
@@ -180,12 +186,10 @@ class InvoiceWorkspaceTests(TestCase):
         )
         invoice = ClientInvoice.objects.get()
         self.assertEqual(invoice.status, ClientInvoice.Status.SENT)
-        self.assertEqual(InvoiceActivity.objects.get().action, "sent")
+        self.assertEqual(InvoiceActivity.objects.get().action, "email_queued")
 
-        self.client.post(
-            reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]),
-            {"amount": invoice.total},
-        )
+        review = self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_review"]), {"amount": invoice.total})
+        self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]), {"review_token": review.context["review_token"], "intent": "send"})
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, ClientInvoice.Status.PAID)
 
@@ -281,3 +285,95 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertContains(response, overdue.invoice_number)
         self.assertNotContains(response, "INV-FUTURE")
         self.assertNotContains(response, "PRIVATE-INVOICE")
+
+    def test_payment_submission_replay_does_not_double_record(self):
+        self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
+        invoice = ClientInvoice.objects.get()
+        url = reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"])
+        review = self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_review"]), {"amount": "50.00", "submission_key": "invoice-payment-replay"})
+        payload = {"review_token": review.context["review_token"], "intent": "send"}
+        self.client.post(url, payload)
+        self.client.post(url, payload)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.amount_paid, Decimal("50.00"))
+        self.assertEqual(InvoicePayment.objects.filter(invoice=invoice).count(), 1)
+
+    def test_nonfinite_payment_and_line_item_are_rejected(self):
+        response = self.client.post(reverse("photographer_workspace:invoice_create"),
+                                    self.payload(**{"item_quantity[]": ["NaN", "1"]}))
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ClientInvoice.objects.exists())
+        self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
+        invoice = ClientInvoice.objects.get()
+        self.client.post(reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_review"]),
+                         {"amount": "NaN"})
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.amount_paid, Decimal("0.00"))
+        self.assertFalse(InvoicePayment.objects.exists())
+
+
+    def test_saved_payment_review_edit_and_deferred_receipt(self):
+        self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
+        invoice = ClientInvoice.objects.get()
+        url = lambda action: reverse("photographer_workspace:invoice_action", args=[invoice.pk, action])
+        data = {"amount": "50.00", "method": "cash", "submission_key": "saved-review"}
+        first = self.client.post(url("payment_review"), data)
+        draft = InvoicePayment.objects.get()
+        self.assertEqual(draft.status, "pending")
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.amount_paid, Decimal("0"))
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())
+        second = self.client.post(url("payment_review"), {**data, "amount": "40.00"})
+        self.client.post(url("payment"), {"review_token": first.context["review_token"], "intent": "send"})
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "pending")
+        payload = {"review_token": second.context["review_token"], "intent": "save"}
+        self.client.post(url("payment"), payload)
+        self.client.post(url("payment"), payload)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.amount_paid, Decimal("40"))
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())
+        for _ in range(2):
+            self.client.post(url("receipt"), {"payment_id": draft.pk})
+        delivery = EmailDelivery.objects.get(lifecycle_kind="payment.receipt")
+        self.assertEqual(delivery.subject, second.context["receipt"]["subject"])
+
+    def test_discarded_payment_cannot_be_confirmed(self):
+        self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
+        invoice = ClientInvoice.objects.get()
+        url = lambda action: reverse("photographer_workspace:invoice_action", args=[invoice.pk, action])
+        review = self.client.post(url("payment_review"), {"amount": "50"})
+        draft = InvoicePayment.objects.get()
+        self.client.post(url("payment_discard"), {"payment_id": draft.pk})
+        self.client.post(url("payment"), {"review_token": review.context["review_token"], "intent": "send"})
+        draft.refresh_from_db()
+        invoice.refresh_from_db()
+        self.assertEqual(draft.status, "canceled")
+        self.assertEqual(invoice.amount_paid, Decimal("0"))
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())
+
+
+    def test_other_workspace_cannot_confirm_or_discard_payment(self):
+        self.client.post(reverse("photographer_workspace:invoice_create"), self.payload(intent="send"))
+        invoice = ClientInvoice.objects.get()
+        url = lambda action: reverse("photographer_workspace:invoice_action", args=[invoice.pk, action])
+        review = self.client.post(url("payment_review"), {"amount": "50"})
+        draft = InvoicePayment.objects.get()
+        other = User.objects.create_user(email="other-invoice@example.com", password="test",
+            email_verified=True, account_status=User.AccountStatus.ACTIVE,
+            primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        PhotographerProfile.objects.create(user=other, slug="other-invoice-studio", onboarding_completed=True)
+        self.client.force_login(other)
+        for action, payload in (
+            ("payment", {"review_token": review.context["review_token"], "intent": "send"}),
+            ("payment_discard", {"payment_id": draft.pk}),
+            ("payment_resume", {"payment_id": draft.pk}),
+            ("receipt", {"payment_id": draft.pk}),
+        ):
+            response = self.client.post(url(action), payload)
+            self.assertIn(response.status_code, (403, 404))
+        draft.refresh_from_db()
+        invoice.refresh_from_db()
+        self.assertEqual(draft.status, "pending")
+        self.assertEqual(invoice.amount_paid, Decimal("0"))
+        self.assertFalse(EmailDelivery.objects.filter(lifecycle_kind="payment.receipt").exists())

@@ -55,13 +55,14 @@ def financial_record_detail(profile, kind, pk, currency="USD"):
         details = [("Reason", item.reason or "Not recorded"), ("Expiration date", item.expires_at or "No expiration"), ("Applied date", item.applied_at)]
         notes = item.internal_note
 
-    related_records = [{"label": f"Payment PAY-{p.pk:06d}", "url": f"?payment={p.pk}"} for p in payments if kind != "payment" or p.pk != item.pk]
-    related_records += [{"label": f"Credit CRD-{c.pk:06d}", "url": f"?credit={c.pk}"} for c in credits if kind != "credit" or c.pk != item.pk]
-    related_records += [{"label": f"Refund REF-{r.pk:06d}", "url": f"?refund={r.pk}"} for p in payments for r in p.refunds.all() if kind != "refund" or r.pk != item.pk]
+    related_records = [{"label": f"Payment PAY-{p.pk:06d}", "url": reverse("photographer_workspace:financial_record_detail", args=["payment", p.pk])} for p in payments if kind != "payment" or p.pk != item.pk]
+    related_records += [{"label": f"Credit CRD-{c.pk:06d}", "url": reverse("photographer_workspace:financial_record_detail", args=["credit", c.pk])} for c in credits if kind != "credit" or c.pk != item.pk]
+    related_records += [{"label": f"Refund REF-{r.pk:06d}", "url": reverse("photographer_workspace:financial_record_detail", args=["refund", r.pk])} for p in payments for r in p.refunds.all() if kind != "refund" or r.pk != item.pk]
     activities = list(ClientActivity.objects.for_photographer(profile).filter(client=client).order_by("-occurred_at")[:8])
     timeline = [{"label": a.get_event_type_display(), "detail": a.description, "at": a.occurred_at} for a in activities]
     timeline.append({"label": "Created", "detail": f"{kind.title()} record created", "at": item.created_at})
     return {"kind": kind, "type_label": kind.title(), "reference": f"{PREFIXES[kind]}-{item.pk:06d}",
+            "detail_url": reverse("photographer_workspace:financial_record_detail", args=[kind, item.pk]),
             "status": item.status, "status_label": item.get_status_display(), "amount": format_currency(amount, currency),
             "summary": summary, "details": details, "client": client, "client_url": reverse("photographer_workspace:client_detail", args=[client.pk]),
             "booking": booking, "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",

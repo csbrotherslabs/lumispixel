@@ -37,9 +37,10 @@ def _base_row(kind, item, invoice, occurred_at, amount, currency, booking):
         "id": f"{kind}-{item.pk}", "type": kind, "type_label": kind.title(), "icon": icons[kind],
         "reference": f"{references[kind]}-{item.pk:06d}", "client": str(client),
         "client_url": reverse("photographer_workspace:client_detail", args=[client.pk]),
-        "booking": booking.session_type if booking else "", "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
+        "booking": booking.display_title if booking else "", "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
         "description": description, "date": occurred_at, "sort_amount": amount,
-        "record_url": f"{reverse('photographer_workspace:transactions')}?{kind}={item.pk}",
+        "preview_url": f"{reverse('photographer_workspace:transactions')}?{kind}={item.pk}",
+        "record_url": reverse("photographer_workspace:invoice_view", args=[item.pk]) if kind == "invoice" else reverse("photographer_workspace:financial_record_detail", args=[kind, item.pk]),
         "client_email": client.email, "due_date": invoice.due_date, "currency": invoice.currency or currency,
         "gross_amount": amount, "fee_amount": Decimal("0.00"), "net_amount": amount,
         "balance_amount": invoice.balance, "gross": format_currency(amount, currency), "fee": "—", "net": "—",
@@ -83,10 +84,10 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
         refunds = refunds.filter(Q(payment__invoice__client__first_name__icontains=client) | Q(payment__invoice__client__last_name__icontains=client) | Q(payment__invoice__client__email__icontains=client))
         credits = credits.filter(Q(invoice__client__first_name__icontains=client) | Q(invoice__client__last_name__icontains=client) | Q(invoice__client__email__icontains=client))
     if booking:
-        invoices = invoices.filter(client__sessions__session_type__icontains=booking).distinct()
-        payments = payments.filter(invoice__client__sessions__session_type__icontains=booking).distinct()
-        refunds = refunds.filter(payment__invoice__client__sessions__session_type__icontains=booking).distinct()
-        credits = credits.filter(invoice__client__sessions__session_type__icontains=booking).distinct()
+        invoices = invoices.filter(booking__session_type__icontains=booking).distinct()
+        payments = payments.filter(invoice__booking__session_type__icontains=booking).distinct()
+        refunds = refunds.filter(payment__invoice__booking__session_type__icontains=booking).distinct()
+        credits = credits.filter(invoice__booking__session_type__icontains=booking).distinct()
 
     dated = (("invoice", invoices, "created_at"), ("payment", payments, "paid_at"), ("refund", refunds, "refunded_at"), ("credit", credits, "applied_at"))
     rows = []
@@ -112,7 +113,7 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
                 continue
             if minimum is not None and amount < minimum or maximum is not None and amount > maximum:
                 continue
-            booking_item = invoice.client.transaction_bookings[0] if invoice.client.transaction_bookings else None
+            booking_item = invoice.booking
             row = _base_row(kind, item, invoice, getattr(item, date_field), -amount if kind == "refund" else amount, currency, booking_item)
             row.update({"status": status, "status_label": status_label})
             row["amount_label"], row["amount_meaning"] = _amount_semantics(kind, status)

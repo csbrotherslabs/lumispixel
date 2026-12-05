@@ -1,12 +1,6 @@
 name: Deploy Cloudflare Media Worker (Dev)
 
 on:
-  push:
-    branches:
-      - dev
-    paths:
-      - "cloudflare/media-worker/**"
-      - ".github/workflows/deploy-cloudflare-media-dev.yml"
   workflow_dispatch:
 
 permissions:
@@ -31,13 +25,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Python for cross-language signing tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install application signing dependencies
+        working-directory: .
+        run: python -m pip install -r requirements.txt
+
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: "24"
 
       - name: Install Worker dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Test development Worker before deployment
+        run: npm test
+
+      - name: Require dev branch
+        run: test "$GITHUB_REF_NAME" = "dev"
 
       - name: Validate Cloudflare configuration
         run: |

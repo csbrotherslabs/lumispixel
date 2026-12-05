@@ -821,7 +821,7 @@
   }
   function readiness(label, value, icon) {
     const normalized = String(value || '').toLowerCase();
-    const tone = normalized === 'paid' || normalized === 'signed' || normalized === 'complete' ? 'success' : normalized === 'not tracked' || normalized === 'not invoiced' ? 'neutral' : 'warning';
+    const tone = normalized === 'paid' || normalized === 'signed' || normalized === 'complete' || normalized === 'confirmed' ? 'success' : normalized === 'not tracked' || normalized === 'not invoiced' ? 'neutral' : 'warning';
     const stateIcon = tone === 'success' ? 'bi-check-circle-fill' : tone === 'warning' ? 'bi-exclamation-circle-fill' : 'bi-dash-circle';
     return '<div class="lpw-readiness-row"><dt><i class="bi ' + icon + '" aria-hidden="true"></i>' + escapeHtml(label) + '</dt><dd class="lpw-readiness-badge is-' + tone + '"><i class="bi ' + stateIcon + '" aria-hidden="true"></i>' + escapeHtml(value) + '</dd></div>';
   }
@@ -834,7 +834,7 @@
   function openDrawer(event, button) {
     opener = button;
     layer.querySelector('[data-event-kind]').textContent = event.kind === 'booking' ? 'Booking' : event.kind === 'mini' ? 'Mini session' : event.kind;
-    layer.querySelector('[data-event-title]').textContent = event.name;
+    layer.querySelector('[data-event-title]').textContent = event.display_title || event.name;
     const startsAt = new Date(event.starts_at);
     const endsAt = event.ends_at ? new Date(event.ends_at) : null;
     const statusNode = layer.querySelector('[data-event-status]');
@@ -846,15 +846,18 @@
     summaryLocation.querySelector('span').textContent = event.location || '';
     const bookingOnly = event.kind === 'booking';
     const clientEvent = bookingOnly || event.kind === 'consultation' || event.kind === 'mini';
+    drawer.classList.toggle('is-booking-preview', bookingOnly);
+    layer.querySelector('[data-preview-reference]').textContent = event.booking_number || '';
+    layer.querySelector('[data-preview-month]').textContent = startsAt.toLocaleDateString([], {month:'short'});
+    layer.querySelector('[data-preview-day]').textContent = startsAt.getDate();
+    layer.querySelector('[data-preview-weekday]').textContent = startsAt.toLocaleDateString([], {weekday:'short'});
+    layer.querySelector('[data-preview-session]').textContent = event.session_type || '';
+    if (bookingOnly && event.duration) layer.querySelector('[data-event-summary]').textContent += ' · ' + event.duration;
+    const initials = String(event.name || '').trim().split(/\s+/).slice(0,2).map(part => part.charAt(0).toUpperCase()).join('');
     const details = bookingOnly ? [
-      section('Session', 'bi-calendar-event', [
-        detail('Date', startsAt.toLocaleDateString([], {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})),
-        detail('Start time', startsAt.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})), endsAt ? detail('End time', endsAt.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})) : '', detail('Duration', event.duration),
-        detail('Session type', event.session_type), detail('Package', event.package), detail('Location', event.location)
-      ]),
-      section('Client', 'bi-person', [detail('Client name', event.name), detail('Email', event.contact_email), detail('Phone', event.contact_phone)]),
-      section('Booking', 'bi-briefcase', [detail('Booking number', event.booking_number), detail('Assigned photographer', event.photographer), detail('Status', event.status)]),
-      section('Readiness', 'bi-clipboard-check', [readiness('Contract', event.contract_status, 'bi-file-earmark-text'), readiness('Payment', event.payment_status, 'bi-credit-card'), readiness('Questionnaire', event.questionnaire_status, 'bi-ui-checks-grid')], 'lpw-event-readiness')
+      section('Booking readiness', 'bi-clipboard-check', [readiness('Booking', event.status, 'bi-calendar-check'), readiness('Contract', event.contract_status, 'bi-file-earmark-text'), readiness('Payment', event.payment_status, 'bi-credit-card'), readiness('Location', event.location === 'Location not set' || !event.location ? 'Not set' : 'Complete', 'bi-geo-alt')], 'lpw-event-readiness'),
+      '<section class="lpw-event-detail-section lpw-preview-client"><h3><i class="bi bi-person" aria-hidden="true"></i>Client</h3><div class="lpw-preview-client-row"><span class="lpw-preview-avatar">' + escapeHtml(initials) + '</span><div><strong>' + escapeHtml(event.name || 'Client') + '</strong><small>Photography client</small></div>' + (event.contact_email ? '<a aria-label="Email client" href="mailto:' + escapeHtml(encodeURIComponent(event.contact_email)) + '"><i class="bi bi-envelope"></i></a>' : '') + (event.contact_phone ? '<a aria-label="Call client" href="tel:' + escapeHtml(String(event.contact_phone).replace(/[^+0-9]/g,'')) + '"><i class="bi bi-telephone"></i></a>' : '') + '</div></section>',
+      section('Session information', 'bi-camera', [detail('Session type', event.session_type), detail('Package', event.package), detail('Assigned photographer', event.photographer)])
     ].join('') : section('Event details', 'bi-calendar-event', [
       clientEvent ? detail('Client / event', event.name) : '', clientEvent ? detail('Contact', event.contact) : '',
       detail('Event type', event.session_type), detail('Date and time', startsAt.toLocaleString([], {dateStyle: 'long', timeStyle: event.all_day ? undefined : 'short'})),
@@ -866,15 +869,15 @@
     warnings.innerHTML = (event.warnings || []).length ? (event.warnings || []).map(function (warning) { return '<p><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' + escapeHtml(warning) + '</span></p>'; }).join('') : (bookingOnly ? '<p class="is-ready"><i class="bi bi-check-circle" aria-hidden="true"></i><span>No active scheduling alerts</span></p>' : '');
     warnings.hidden = !bookingOnly && (!event.warnings || !event.warnings.length);
     const notesWrap = layer.querySelector('[data-event-notes-wrap]');
-    notesWrap.hidden = !event.notes || event.kind === 'vacation';
-    layer.querySelector('[data-event-notes]').textContent = event.notes || '';
+    notesWrap.hidden = bookingOnly || !event.notes || event.kind === 'vacation';
+    layer.querySelector('[data-event-notes]').textContent = bookingOnly ? '' : (event.notes || '');
     function actionMarkup(action, menuItem) {
       const icon = action.icon ? '<i class="bi ' + escapeHtml(action.icon) + '" aria-hidden="true"></i>' : '';
       const variant = action.priority === 'primary' ? 'primary' : action.priority === 'destructive' ? 'destructive' : 'outline';
       const classes = 'lp-button lp-button--' + variant + ' lp-button--md' + (action.priority === 'primary' ? ' lp-button--full' : '');
       const menuRole = menuItem ? ' role="menuitem"' : '';
       if (action.type === 'edit' || action.type === 'reschedule') return '<button type="button" class="' + classes + '"' + menuRole + ' data-detail-' + action.type + '="' + escapeHtml(event.drawer_id) + '">' + icon + escapeHtml(action.label) + '</button>';
-      if (action.type === 'post') return '<form method="post" action="' + escapeHtml(action.url) + '"' + (action.priority === 'destructive' ? ' data-confirm-cancel' : '') + '><input type="hidden" name="csrfmiddlewaretoken" value="' + escapeHtml((document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [,''])[1]) + '"><input type="hidden" name="action" value="' + escapeHtml(action.value) + '"><button type="submit" class="' + classes + '"' + menuRole + '>' + icon + escapeHtml(action.label) + '</button></form>';
+      if (action.type === 'post') return '<form method="post" action="' + escapeHtml(action.url) + '"' + (action.priority === 'destructive' ? ' data-confirm-cancel' : '') + '><input type="hidden" name="csrfmiddlewaretoken" value="' + escapeHtml((document.querySelector('[data-schedule-csrf] input[name="csrfmiddlewaretoken"]')?.value || '')) + '"><input type="hidden" name="action" value="' + escapeHtml(action.value) + '"><button type="submit" class="' + classes + '"' + menuRole + '>' + icon + escapeHtml(action.label) + '</button></form>';
       return '<a class="' + classes + '" href="' + escapeHtml(action.url) + '"' + menuRole + '>' + icon + escapeHtml(action.label) + '</a>';
     }
     const primaryActions = layer.querySelector('[data-event-primary-actions]');
@@ -968,6 +971,37 @@
   let dirty = false;
   let opener = null;
   let editing = false;
+  let activeContractEvent = null;
+  const contractSection = layer.querySelector('[data-edit-contract-section]');
+  function renderEditContract() {
+    if (!contractSection) return;
+    const event = activeContractEvent;
+    contractSection.hidden = !editing || currentType() !== 'booking' || !event || !event.contract_url;
+    const card = contractSection.querySelector('[data-edit-contract-card]');
+    card.replaceChildren();
+    if (contractSection.hidden) return;
+    const box = document.createElement('div'); box.className = 'lpw-edit-contract-card';
+    const heading = document.createElement('strong'); heading.textContent = event.contract_title || 'No contract attached'; box.append(heading);
+    const status = document.createElement('span'); status.className = 'lpw-edit-contract-status'; status.textContent = event.contract_status; box.append(status);
+    if (event.contract_title) {
+      [['Photographer', event.photographer_signed], ['Client', event.client_signed]].forEach(function (entry) {
+        const row = document.createElement('div'); row.className = 'lpw-edit-signature-row';
+        const label = document.createElement('span'); label.textContent = entry[0] + ' signature';
+        const badge = document.createElement('strong'); badge.className = entry[1] ? 'is-complete' : 'is-pending'; badge.textContent = entry[1] ? 'Completed' : 'Pending'; row.append(label, badge); box.append(row);
+      });
+    }
+    function link(label, url, primary) {
+      if (!url) return;
+      const a = document.createElement('a'); a.href = url; a.textContent = label; a.className = 'lp-button lp-button--' + (primary ? 'primary' : 'outline');
+      a.addEventListener('click', function (e) { if (dirty) { if (!window.confirm('Discard unsaved booking changes and open the contract?')) { e.preventDefault(); return; } dirty = false; } }); box.append(a);
+    }
+    link(event.contract_action, event.contract_action_url || event.contract_url, true);
+    link('Customize contract', event.contract_customize_url, false);
+    if (event.contract_preview_url && event.contract_preview_url !== event.contract_action_url) link('Preview contract', event.contract_preview_url, false);
+    link('Manage all contracts', event.contract_url, false);
+    if (event.photographer_signed || event.client_signed) { const note = document.createElement('p'); note.textContent = 'Signed agreements are preserved. Material booking changes require a replacement agreement or amendment.'; box.append(note); }
+    card.append(box);
+  }
 
   if (!window.LumisScheduleEvents) {
     const dataNode = document.getElementById('schedule-event-data');
@@ -979,7 +1013,37 @@
     }
   }
 
+    function updatePaymentSummary() {
+    const total = Number(form.elements.price.value || 0);
+    const raw = Number(form.elements.deposit_input.value || 0);
+    const deposit = form.elements.deposit_required.checked ? (form.elements.deposit_type.value === 'percentage' ? Math.round(total * raw) / 100 : raw) : 0;
+    const summary = layer.querySelector('[data-payment-summary]');
+    const currency = form.elements.payment_currency.value || 'USD';
+    const format = value => new Intl.NumberFormat(undefined, {style:'currency', currency, currencyDisplay:'code'}).format(value);
+    layer.querySelectorAll('[data-deposit-field]').forEach(el => { el.hidden = !form.elements.deposit_required.checked; });
+    const label = layer.querySelector('[data-deposit-label]');
+    if (label) label.textContent = form.elements.deposit_type.value === 'percentage' ? 'Down payment (%)' : 'Down payment (' + currency + ')';
+    if (summary) summary.textContent = deposit > total ? 'Down payment cannot exceed agreed fee.' : 'Down payment: ' + format(deposit) + ' · Remaining balance: ' + format(total - deposit);
+  }
+  form.addEventListener('input', updatePaymentSummary);
+  form.addEventListener('change', updatePaymentSummary);
   function currentType() { return form.elements.event_type.value; }
+  function syncSessionType() {
+    const custom = form.elements.custom_session_type;
+    const visible = currentType() === 'booking' && form.elements.session_type.value === '__custom__';
+    custom.closest('[data-custom-session]').hidden = !visible;
+    custom.disabled = !visible;
+    custom.required = visible;
+  }
+  form.elements.session_type.addEventListener('change', syncSessionType);
+  function loadSessionType(value) {
+    const select = form.elements.session_type;
+    const existing = Array.from(select.options).find(option => option.value === value && option.value !== '__custom__');
+    select.value = existing ? existing.value : value ? '__custom__' : '';
+    form.elements.custom_session_type.value = existing ? '' : (value || '');
+    syncSessionType();
+  }
+
   function syncType() {
     const type = currentType();
     layer.querySelectorAll('[data-type-fields]').forEach(function (section) {
@@ -989,7 +1053,10 @@
         field.required = visible && field.dataset.requiredFor.split(' ').includes(type);
       });
     });
+    syncSessionType();
     const selectedType = form.querySelector('input[name="event_type"]:checked');
+    renderEditContract();
+
     if (!editing && selectedType) title.textContent = 'Create ' + selectedType.nextElementSibling.textContent.trim();
     checkConflict();
   }
@@ -1029,6 +1096,7 @@
     opener = button;
     resetForm();
     editing = Boolean(event);
+    activeContractEvent = event || null;
     const radio = form.querySelector('input[name="event_type"][value="' + type + '"]');
     if (radio) radio.checked = true;
     if (event) {
@@ -1037,13 +1105,20 @@
       setValue('constraint_id', event.constraint_id);
       setValue('mini_id', event.mini_id);
       title.textContent = 'Edit ' + (type === 'mini' ? 'Mini Session' : type.charAt(0).toUpperCase() + type.slice(1));
-      setValue('title', event.name);
+      setValue('title', event.event_title || event.display_title || event.name);
       setValue('location', event.location === 'Away' ? '' : event.location);
       setValue('notes', event.notes);
-      setValue('session_type', event.session_type);
+      loadSessionType(event.session_type);
       setValue('client', event.client_id);
       setValue('booking_status', event.status_key);
       setValue('price', event.booking_value);
+      setValue('payment_currency', event.payment_currency || 'USD');
+      form.elements.complimentary.checked = Boolean(event.pricing_confirmed && Number(event.booking_value) === 0);
+      form.elements.deposit_required.checked = Number(event.deposit_amount) > 0;
+      setValue('deposit_type', 'fixed');
+      setValue('deposit_input', event.deposit_amount);
+      setValue('deposit_due_date', event.deposit_due_date);
+      setValue('balance_due_date', event.balance_due_date);
       Array.from(form.elements.team.options).forEach(function (option) {
         option.selected = (event.member_ids || []).includes(Number(option.value));
       });
@@ -1070,7 +1145,7 @@
       setValue('constraint_id', '');
       setValue('mini_id', '');
     }
-    syncType(); syncAllDay();
+    syncType(); syncAllDay(); updatePaymentSummary();
     layer.hidden = false;
     window.requestAnimationFrame(function () { layer.classList.add('is-open'); });
     document.body.classList.add('lpw-drawer-open');
@@ -1109,7 +1184,7 @@
   form.addEventListener('change', function (event) { dirty = true; if (event.target.name === 'event_type') syncType(); if (event.target.name === 'all_day') syncAllDay(); checkConflict(); });
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
-    if (!validate()) return;
+    if (!(activeContractEvent && activeContractEvent.marketplace_booking) && !validate()) return;
     const another = event.submitter && event.submitter.value === 'another';
     const type = currentType();
     form.elements.action.value = type === 'booking'
@@ -1127,7 +1202,7 @@
       // access can therefore resolve `form.action` to that input element rather
       // than to the form's URL, producing a request for "[object HTMLInputElement]".
       response = await fetch(form.getAttribute('action'), {
-        method: 'POST', body: new FormData(form),
+        method: 'POST', body: (() => { const data = new FormData(form); if (activeContractEvent && activeContractEvent.marketplace_booking) data.set('pricing_only','1'); return data; })(),
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
       const contentType = response.headers.get('content-type') || '';
@@ -1168,7 +1243,7 @@
   drawer.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') { event.preventDefault(); close(false); }
     if (event.key !== 'Tab') return;
-    const focusable = Array.from(drawer.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')).filter(function (el) { return !el.closest('[hidden]'); });
+    const focusable = Array.from(drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')).filter(function (el) { return !el.closest('[hidden]'); });
     const first = focusable[0]; const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
@@ -1299,8 +1374,7 @@
   let pending = null; let opener = null;
 
   function csrf() {
-    const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
+    return document.querySelector('[data-schedule-csrf] input[name="csrfmiddlewaretoken"]')?.value || '';
   }
   function request(url, body) {
     return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()}, body: JSON.stringify(body)})

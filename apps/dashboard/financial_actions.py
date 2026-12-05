@@ -17,7 +17,7 @@ def money(value, field="amount"):
         result = Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
     except (InvalidOperation, TypeError, ValueError):
         raise ValidationError({field: "Enter a valid monetary amount."})
-    if result <= ZERO:
+    if not result.is_finite() or result <= ZERO:
         raise ValidationError({field: "Amount must be greater than zero."})
     return result
 
@@ -33,11 +33,17 @@ def _duplicate(model, profile, key):
 
 
 @transaction.atomic
-def record_payment(profile, data):
+def record_payment(profile, data, *, send_receipt=True):
     """Record a complete payment and update its invoice under row locks."""
     key = str(data.get("submission_key", "")).strip()
+    # Serialize submission identities across all invoices in this studio.
+    type(profile).objects.select_for_update().get(pk=profile.pk)
     duplicate = _duplicate(InvoicePayment, profile, key)
     if duplicate:
+        if str(duplicate.invoice_id) != str(data.get("invoice")) or duplicate.amount != money(data.get("amount")):
+            raise ValidationError("Submission key already belongs to a different transaction.")
+        if duplicate.status != InvoicePayment.Status.COMPLETED:
+            raise ValidationError("Confirm this payment through its review page.")
         return duplicate, True
     client = Client.objects.for_photographer(profile).filter(pk=data.get("client")).first()
     if not client:
@@ -64,6 +70,9 @@ def record_payment(profile, data):
     invoice.save(update_fields=["amount_paid", "status"])
     InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment_received",
                                    description=f"Payment PAY-{payment.pk:06d} of {amount} recorded.")
+    from .financial_automation import queue_receipt
+    if send_receipt:
+        queue_receipt(payment)
     return payment, False
 
 
@@ -71,8 +80,12 @@ def record_payment(profile, data):
 def issue_refund(profile, data):
     """Refund no more than the locked payment's unrefunded completed value."""
     key = str(data.get("submission_key", "")).strip()
+    # Serialize submission identities across all invoices in this studio.
+    type(profile).objects.select_for_update().get(pk=profile.pk)
     duplicate = _duplicate(PaymentRefund, profile, key)
     if duplicate:
+        if str(duplicate.payment_id) != str(data.get("payment")) or duplicate.amount != money(data.get("amount")):
+            raise ValidationError("Submission key already belongs to a different refund.")
         return duplicate, True
     payment = (InvoicePayment.objects.select_for_update().for_photographer(profile)
                .select_related("invoice").filter(pk=data.get("payment"), status=InvoicePayment.Status.COMPLETED).first())
@@ -88,7 +101,9 @@ def issue_refund(profile, data):
     refund = PaymentRefund.objects.create(photographer=profile, payment=payment, amount=amount, reason=reason,
         internal_note=str(data.get("internal_note", "")).strip(), submission_key=key)
     invoice = ClientInvoice.objects.select_for_update().get(pk=payment.invoice_id)
-    invoice.amount_paid = max(ZERO, invoice.amount_paid - amount)
+    if amount > invoice.amount_paid:
+        raise ValidationError("Refund exceeds recorded invoice payments; reconcile the ledger first.")
+    invoice.amount_paid -= amount
     invoice.status = _invoice_status(invoice)
     invoice.save(update_fields=["amount_paid", "status"])
     # Keep the original cash receipt completed: reporting subtracts this refund
@@ -102,8 +117,14 @@ def issue_refund(profile, data):
 def add_credit(profile, data):
     """Issue client credit, retaining original and spendable values."""
     key = str(data.get("submission_key", "")).strip()
+    # Serialize submission identities across all invoices in this studio.
+    type(profile).objects.select_for_update().get(pk=profile.pk)
     duplicate = _duplicate(InvoiceCredit, profile, key)
     if duplicate:
+        if (str(duplicate.invoice_id) != str(data.get("invoice"))
+                or str(duplicate.invoice.client_id) != str(data.get("client"))
+                or duplicate.original_amount != money(data.get("amount"))):
+            raise ValidationError("Submission key already belongs to a different credit.")
         return duplicate, True
     client = Client.objects.for_photographer(profile).filter(pk=data.get("client")).first()
     if not client:
@@ -136,3 +157,115 @@ def use_credit(profile, credit_id, amount):
     credit.status = InvoiceCredit.Status.APPLIED if credit.remaining_amount == ZERO else InvoiceCredit.Status.DRAFT
     credit.save(update_fields=["remaining_amount", "status"])
     return credit
+
+
+@transaction.atomic
+def save_payment_draft(profile, invoice_id, data):
+    from uuid import uuid4
+    from django.utils.dateparse import parse_date
+    from datetime import datetime, time
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
+    amount = money(data.get("amount"))
+    if not invoice or invoice.status not in ("sent", "partially_paid") or amount > invoice.balance:
+        raise ValidationError("Payment exceeds the available invoice balance.")
+    method = data.get("method", InvoicePayment.Method.OTHER)
+    if method not in dict(InvoicePayment.Method.choices):
+        raise ValidationError("Select a supported payment method.")
+    try:
+        day = parse_date(data.get("payment_date") or data.get("paid_at") or timezone.localdate().isoformat())
+        if not day or day > timezone.localdate():
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise ValidationError("Enter a valid payment date no later than today.")
+    reference = str(data.get("external_reference", "")).strip()
+    if len(reference) > 120:
+        raise ValidationError("Payment reference must be at most 120 characters.")
+    key = str(data.get("submission_key") or uuid4().hex)
+    if len(key) > 64:
+        raise ValidationError("Invalid submission key.")
+    draft = _duplicate(InvoicePayment, profile, key)
+    if draft and (draft.invoice_id != invoice.pk or draft.status != InvoicePayment.Status.PENDING):
+        raise ValidationError("This payment is no longer editable.")
+    try:
+        fee = Decimal(str(data.get("processor_fee") or "0")).quantize(CENT)
+        if not fee.is_finite() or fee < ZERO or fee > amount:
+            raise ValueError()
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValidationError("Enter a valid nonnegative processor fee no greater than the payment.")
+    values = dict(amount=amount, method=method, external_reference=reference,
+                  processor_fee=fee, internal_note=str(data.get("internal_note", "")),
+                  paid_at=timezone.make_aware(datetime.combine(day, time.min)))
+    if draft:
+        for field, value in values.items():
+            setattr(draft, field, value)
+        draft.save(update_fields=list(values))
+    else:
+        draft = InvoicePayment.objects.create(photographer=profile, invoice=invoice,
+            submission_key=key, status=InvoicePayment.Status.PENDING, **values)
+    return draft
+
+
+@transaction.atomic
+def confirm_payment_draft(profile, invoice_id, draft_id, snapshot, *, send_receipt):
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
+    if not invoice:
+        raise ValidationError("Invoice not found in this workspace.")
+    draft = InvoicePayment.objects.select_for_update().for_photographer(profile).filter(pk=draft_id, invoice=invoice).first()
+    if not draft or payment_draft_snapshot(draft) != snapshot:
+        raise ValidationError("Payment changed. Review it again.")
+    if draft.status == InvoicePayment.Status.COMPLETED:
+        return draft, True
+    if draft.status != InvoicePayment.Status.PENDING or invoice.status not in ("sent", "partially_paid") or draft.amount > invoice.balance:
+        raise ValidationError("Payment is no longer eligible for confirmation.")
+    draft.status = InvoicePayment.Status.COMPLETED
+    draft.save(update_fields=["status"])
+    invoice.amount_paid += draft.amount
+    invoice.status = _invoice_status(invoice)
+    invoice.save(update_fields=["amount_paid", "status"])
+    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment_received",
+        description=f"Payment PAY-{draft.pk:06d} of {draft.amount} recorded.")
+    if send_receipt:
+        from .financial_automation import queue_receipt
+        if not queue_receipt(draft):
+            raise ValidationError("Receipt could not be queued. Confirm without sending or check the client email.")
+    return draft, False
+
+
+def payment_draft_snapshot(draft):
+    return {"id": draft.pk, "amount": str(draft.amount), "method": draft.method,
+            "external_reference": draft.external_reference, "paid_at": draft.paid_at.isoformat(),
+            "processor_fee": str(draft.processor_fee), "internal_note": draft.internal_note}
+
+
+@transaction.atomic
+def reverse_payment(profile, invoice_id, payment_id, reason, actor):
+    """Correct a mistaken manual ledger entry; never move external funds."""
+    reason = str(reason or "").strip()
+    if not reason or len(reason) > 140:
+        raise ValidationError("Enter a reversal reason of 1–140 characters.")
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
+    payment = InvoicePayment.objects.select_for_update().for_photographer(profile).filter(pk=payment_id, invoice=invoice).first()
+    if not invoice or not payment or payment.status != InvoicePayment.Status.COMPLETED:
+        raise ValidationError("Select a completed payment on this invoice.")
+    if payment.refunds.exists():
+        raise ValidationError("Payments with refund records require ledger reconciliation.")
+    if payment.method not in {InvoicePayment.Method.CASH, InvoicePayment.Method.CHECK, InvoicePayment.Method.BANK_TRANSFER, InvoicePayment.Method.OTHER}:
+        raise ValidationError("Externally processed payments require reconciliation before reversal.")
+    if invoice.amount_paid < payment.amount or invoice.status == ClientInvoice.Status.VOID:
+        raise ValidationError("Reconcile the invoice ledger before reversal.")
+    from apps.notifications.models import EmailDelivery
+    deliveries = EmailDelivery.objects.select_for_update().filter(event_key=f"payment.receipt:{payment.pk}")
+    if deliveries.filter(status__in=["sending", "uncertain"]).exists():
+        raise ValidationError("Receipt delivery is in progress or uncertain. Reconcile it before reversing.")
+    deliveries.filter(status__in=["pending", "retry"]).update(status="cancelled", next_attempt_at=None)
+    payment.status = InvoicePayment.Status.CANCELED
+    payment.save(update_fields=["status"])
+    invoice.amount_paid -= payment.amount
+    invoice.status = _invoice_status(invoice)
+    invoice.save(update_fields=["amount_paid", "status"])
+    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="payment_reversed",
+        description=f"PAY-{payment.pk:06d} reversed by user {actor.pk}: {reason}"[:255])
+    return payment

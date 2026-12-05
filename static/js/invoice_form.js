@@ -106,10 +106,61 @@
 
   const client = form.querySelector('[data-client]');
   const booking = form.querySelector('[data-booking]');
+  const standalone = form.elements.standalone_confirm;
+  const viewBooking = form.querySelector('[data-view-booking]');
+  const bookingState = form.querySelector('[data-booking-state]');
+  const newClient = form.querySelector('#invoice-new-client');
+  const newClientToggle = form.querySelector('[data-new-client-toggle]');
+  let previousClient = client.value;
+  let previousBooking = booking.value;
+  const originalBooking = booking.value;
+  function syncAssociation() {
+    [...booking.options].forEach(option => {
+      const mismatch = Boolean(option.dataset.client && option.dataset.client !== client.value);
+      option.hidden = mismatch;
+      option.disabled = mismatch;
+    });
+    booking.disabled = standalone.checked;
+    const url = !standalone.checked && booking.selectedOptions[0]?.dataset.url;
+    viewBooking.hidden = !url;
+    if (url) viewBooking.href = url; else viewBooking.removeAttribute('href');
+    bookingState.textContent = url ? 'Invoice linked to booking' : standalone.checked ? 'Standalone invoice confirmed' : 'No booking selected';
+    bookingState.classList.toggle('is-linked', Boolean(url));
+    updateReadiness();
+  }
   client.addEventListener('change', () => {
-    [...booking.options].forEach(option => { option.hidden = option.dataset.client && option.dataset.client !== client.value; });
-    if (booking.selectedOptions[0]?.hidden) booking.value = '';
+    if (previousBooking && client.value !== previousClient && !window.confirm('Changing the client removes the selected booking. Continue?')) {
+      client.value = previousClient;
+    } else if (client.value !== previousClient) {
+      booking.value = '';
+      standalone.checked = false;
+    }
+    previousClient = client.value;
+    previousBooking = booking.value;
+    syncAssociation();
   });
+  booking.addEventListener('change', () => {
+    if (previousBooking && !booking.value && !window.confirm('Remove the selected booking? Confirm standalone billing or select another booking before saving.')) booking.value = previousBooking;
+    previousBooking = booking.value;
+    syncAssociation();
+  });
+  standalone.addEventListener('change', () => {
+    if (standalone.checked && booking.value && !window.confirm('Remove the selected booking and make this a standalone invoice?')) standalone.checked = false;
+    if (standalone.checked) booking.value = '';
+    previousBooking = booking.value;
+    syncAssociation();
+  });
+  newClientToggle.addEventListener('click', () => { newClient.open = !newClient.open; });
+  newClient.addEventListener('toggle', () => { newClientToggle.setAttribute('aria-expanded', String(newClient.open)); });
+  form.addEventListener('submit', event => {
+    if (originalBooking && !booking.value && !standalone.checked) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      bookingState.textContent = 'Select a booking or confirm standalone billing before saving.';
+      standalone.focus();
+    }
+  });
+  syncAssociation();
 
   const dialog = document.querySelector('[data-preview-dialog]');
   form.querySelector('[data-preview]').addEventListener('click', () => { calculate(); dialog.showModal(); });

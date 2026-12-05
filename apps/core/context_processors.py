@@ -96,3 +96,15 @@ def marketing_pricing(request):
     except DatabaseError:
         catalog = []
     return {"marketing_pricing_plans": catalog}
+
+
+def studio_navigation(request):
+    from django.core.exceptions import PermissionDenied
+    from apps.dashboard.access import access_for
+    try:
+        access = access_for(request.user)
+    except PermissionDenied:
+        return {"studio_nav_access": False}
+    return {"studio_nav_access": True, "studio_nav_settings": access.allows("settings"),
+            "studio_nav_billing": access.allows("billing"), "studio_nav_owner": access.membership is None,
+            "studio_nav_role": access.membership.get_role_display() if access.membership else "Owner"}

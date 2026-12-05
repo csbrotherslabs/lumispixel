@@ -727,3 +727,40 @@
   .lp-invoice-builder .lpw-add-line:hover,
   .lp-invoice-builder .lpw-add-line:focus-visible{transform:none}
 }
+
+/* Compact client and booking association controls. */
+.lp-invoice-builder .lpw-client-field{min-width:0;display:grid;gap:8px}
+.lp-invoice-builder .lpw-association-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:24px}
+.lp-invoice-builder .lpw-association-heading label{display:inline;font-size:12px;font-weight:600}
+.lp-invoice-builder .lpw-association-heading button,.lp-invoice-builder .lpw-association-heading a{border:0;background:none;color:#b42318;font:inherit;font-size:12px;font-weight:600;padding:4px 0;cursor:pointer;text-decoration:none}
+.lp-invoice-builder .lpw-association-heading a[hidden]{display:none}
+.lp-invoice-builder .lpw-client-field select{width:100%;min-width:0}
+.lp-invoice-builder .lpw-client-booking-grid .lpw-standalone{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:12px 14px;border:1px solid rgba(128,128,128,.18);border-radius:10px;background:rgba(128,128,128,.04);cursor:pointer}
+.lp-invoice-builder .lpw-client-booking-grid .lpw-standalone input[type=checkbox]{appearance:auto;width:17px;height:17px;min-width:17px;min-height:17px;flex:0 0 17px;margin:0;padding:0;accent-color:#b42318}
+.lp-invoice-builder .lpw-client-booking-grid .lpw-standalone>span{display:grid;gap:4px;text-transform:none;letter-spacing:normal;font-size:13px}
+.lp-invoice-builder .lpw-standalone small{font-weight:400;font-size:12px;text-transform:none}
+.lp-invoice-builder .lpw-booking-state{margin:0;font-size:12px}
+.lp-invoice-builder .lpw-booking-state.is-linked{color:#26734d}
+.lp-invoice-builder .lpw-client-booking-grid .lpw-new-client:not([open]){display:none}
+.lp-invoice-builder .lpw-client-booking-grid .lpw-new-client>summary{display:none}
+@media(max-width:640px){.lp-invoice-builder .lpw-client-booking-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Isolate association controls from generic CRM label and input rules. */
+#invoice-association{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px}
+#invoice-association .lpw-client-field{display:grid;grid-template-rows:28px auto;gap:6px;min-width:0}
+#invoice-association .lpw-association-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#invoice-association .lpw-association-heading label{display:inline-flex;align-items:center;gap:4px;margin:0;padding:0;font-size:12px;font-weight:600;line-height:1.3}
+#invoice-association .lpw-association-heading label :is(em,small){display:inline;margin:0;font-size:11px;line-height:inherit}
+#invoice-association .lpw-association-heading :is(button,a){display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--lp-text-brand,#b42318);padding:4px 0;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;min-height:0;width:auto;text-decoration:none;cursor:pointer}
+#invoice-association .lpw-association-heading a[hidden]{display:none}
+#invoice-association .lpw-client-field select{width:100%;min-width:0;height:46px;margin:0}
+#invoice-association .lpw-standalone{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;margin:0;padding:12px 14px}
+#invoice-association .lpw-standalone input[type=checkbox]{appearance:auto;display:block;width:17px;height:17px;min-width:17px;min-height:17px;max-width:17px;max-height:17px;flex:0 0 17px;margin:0;padding:0}
+#invoice-association .lpw-standalone>span{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-transform:none;letter-spacing:normal;line-height:1.4}
+#invoice-association .lpw-standalone>span :is(strong,small){display:block;margin:0;text-transform:none;letter-spacing:normal}
+#invoice-association .lpw-standalone strong{font-size:13px;font-weight:600}
+#invoice-association .lpw-standalone small{font-size:12px;font-weight:400}
+#invoice-association .lpw-new-client:not([open]),#invoice-association .lpw-new-client>summary{display:none}
+#invoice-association .lpw-new-client[open]>div{padding:12px}
+#invoice-association .lpw-booking-state{margin:0;font-size:12px;line-height:1.4}
+@media(max-width:640px){#invoice-association{grid-template-columns:minmax(0,1fr);padding:16px}}

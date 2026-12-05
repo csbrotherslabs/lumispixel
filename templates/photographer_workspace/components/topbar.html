@@ -18,15 +18,15 @@
     <div class="lpw-profile-menu" data-profile-menu>
       <button class="lpw-profile-trigger" type="button" data-profile-toggle aria-expanded="false" aria-haspopup="menu">
         {% if identity.image_url %}<img src="{{ identity.image_url }}" alt="{{ identity.image_alt }}">{% else %}<span class="lpw-profile-avatar" aria-hidden="true">{{ identity.initials }}</span>{% endif %}
-        <span class="lpw-profile-copy"><strong>{{ identity.name }}</strong><small>Photographer</small></span>
+        <span class="lpw-profile-copy"><strong>{{ identity.name }}</strong><small>{{ studio_nav_role|default:'Photographer' }}</small></span>
         <svg class="lpw-profile-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
       </button>
       <div class="lpw-profile-dropdown" role="menu" data-profile-dropdown hidden>
-        <div class="lpw-dropdown-identity"><strong>{{ identity.name }}</strong><small>Photographer</small></div>
-        <a role="menuitem" href="{% url 'photographer_workspace:profile' %}"><i class="bi bi-person"></i>My Profile</a>
-        <a role="menuitem" href="{% url 'photographer_workspace:settings' %}"><i class="bi bi-building-gear"></i>Business Settings</a>
+        <div class="lpw-dropdown-identity"><strong>{{ identity.name }}</strong><small>{{ studio_nav_role|default:'Photographer' }}</small></div>
+        {% if studio_nav_owner %}<a role="menuitem" href="{% url 'photographer_workspace:profile' %}"><i class="bi bi-person"></i>My Profile</a>{% endif %}<a role="menuitem" href="{% url 'accounts:account-settings' %}"><i class="bi bi-person"></i>Account Settings</a>
+        {% if studio_nav_settings %}<a role="menuitem" href="{% url 'photographer_workspace:settings' %}"><i class="bi bi-building-gear"></i>Business Settings</a>{% endif %}
         <a role="menuitem" href="{% url 'notifications:index' %}"><i class="bi bi-bell"></i>Notifications</a>
-        <a role="menuitem" href="{% url 'photographer_workspace:billing' %}"><i class="bi bi-credit-card"></i>Billing</a>
+        {% if studio_nav_billing %}<a role="menuitem" href="{% url 'photographer_workspace:billing' %}"><i class="bi bi-credit-card"></i>Billing</a>{% endif %}
         <a role="menuitem" href="{% url 'photographer_workspace:help' %}"><i class="bi bi-question-circle"></i>Help</a>
         <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button role="menuitem" type="submit"><i class="bi bi-box-arrow-right"></i>Sign Out</button></form>
       </div>
