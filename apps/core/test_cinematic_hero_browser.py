@@ -622,3 +622,32 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(pricing.locator("[data-pricing-announcement]")).to_contain_text("Pro: $16 / month")
         finally:
             context.close()
+
+
+    def test_lean_public_shell_loads_only_modern_scripts_and_back_to_top(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 390, "height": 844},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            scripts, errors = [], []
+            page.on("request", lambda request: scripts.append(request.url) if request.resource_type == "script" else None)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            for route, args in (("core:index", []), ("core:pricing", []),
+                                ("core:gallery_demo", ["standard"])):
+                scripts.clear()
+                page.goto(self.live_server_url + reverse(route, args=args))
+                expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
+                expect(page.locator("#preloader")).to_have_count(0)
+                self.assertFalse(any("/plugins/" in url or "/js/theme.js" in url
+                                     or "/js/jquery-" in url for url in scripts), scripts)
+                page.evaluate("window.scrollTo(0, 1200)")
+                top = page.locator("[data-lpp-back-to-top]")
+                expect(top).to_be_visible()
+                top.get_by_role("link", name="Back to top").click()
+                expect(page.locator("#main-content")).to_be_focused()
+                self.assertLessEqual(page.evaluate("window.scrollY"), 1)
+                expect(top).to_be_hidden()
+            self.assertEqual(errors, [])
+        finally:
+            context.close()

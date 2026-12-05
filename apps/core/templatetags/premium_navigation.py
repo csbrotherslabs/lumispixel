@@ -52,4 +52,5 @@ def premium_navigation(request):
     elif route in COMPANY_ROUTES:
         group = "company"
     return {"enabled": bool(group) or route in ACCOUNT_ENTRY_ROUTES,
-            "group": group, "route": route}
+            "group": group, "route": route,
+            "lean_assets": route in {"core:index", "core:pricing", "core:gallery_demo"}}

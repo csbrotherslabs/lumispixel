@@ -54,16 +54,24 @@ class PricingMarketingSynchronizationTests(TestCase):
         self.assertNotContains(response, "Start Studio Free")
         self.assertNotIn('data-pricing-plan="pro"', content.split("Start Free", 1)[0])
 
-    def test_homepage_catalog_payload_comes_from_same_billing_records(self):
+    def test_homepage_catalog_is_server_rendered_without_duplicate_json(self):
         response = self.client.get(reverse("core:index"))
-
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="marketing-pricing-data"')
-        self.assertContains(response, '"code": "free"')
-        self.assertContains(response, '"code": "pro"')
-        self.assertContains(response, '"monthly": "$20 / month"')
-        self.assertContains(response, '"available": false')
+        self.assertNotContains(response, 'id="marketing-pricing-data"')
+        self.assertContains(response, 'data-pricing-plan="free"')
+        self.assertContains(response, 'data-pricing-plan="pro"')
+        self.assertContains(response, 'data-monthly-copy="$20 / month"')
+        self.assertContains(response, "Paid upgrades are coming after AI launch readiness")
 
+    def test_gallery_demo_pricing_context_uses_no_billing_queries(self):
+        from types import SimpleNamespace
+        from apps.core.context_processors import marketing_pricing
+
+        request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="core:gallery_demo"))
+        with self.assertNumQueries(0):
+            self.assertEqual(marketing_pricing(request), {
+                "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
+            })
 
     def test_shared_pricing_is_server_rendered_and_updates_both_pages(self):
         pro = Plan.objects.get(code="pro")

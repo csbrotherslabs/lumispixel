@@ -29,31 +29,39 @@
     <title>{% block title %}LumisPixel | Photography Made Discoverable{% endblock %}</title>
 
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    {% if not premium_nav.lean_assets %}
     <link rel="stylesheet" href="{% static 'css/navbar_refine.css' %}">
     <link rel="stylesheet" href="{% static 'css/swiper_arrow_override.css' %}">
     <link rel="stylesheet" href="{% static 'css/ai_panel_prism_image.css' %}">
+    {% endif %}
     {% block extra_css %}{% endblock %}
+    {% if not premium_nav.lean_assets %}
     <link rel="stylesheet" href="{% static 'css/homepage_hero_render_fix.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_hero_gap_fix.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_hero_heading_contrast.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_workflow_controls.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_pricing_scroll.css' %}">
+    {% endif %}
+    {% if request.user.is_authenticated or not premium_nav.lean_assets %}
 <link rel="stylesheet" href="{% static 'css/notification_drawer.css' %}">
   <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+    {% endif %}
     {% if premium_nav.enabled %}
     <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_footer.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_accessibility.css' %}">
+    {% if premium_nav.lean_assets %}<link rel="stylesheet" href="{% static 'css/public_lean_shell.css' %}">{% endif %}
     {% endif %}
     <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
 </head>
 <body class="theme-style--light {% block body_class %}page-inner{% endblock %}"{% if premium_nav.enabled %} data-lpp-public-shell{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    {% if not premium_nav.lean_assets %}
     {% include "partials/preloader.html" %}
-
     <div class="pointer bnz-pointer" id="bnz-pointer" aria-hidden="true"></div>
+    {% endif %}
 
     {% block public_navigation %}
     {% if premium_nav.enabled %}
@@ -72,10 +80,11 @@
 
     {% block footer %}{% if premium_nav.enabled %}{% include "partials/premium_public_footer.html" %}{% else %}{% include "partials/footer.html" %}{% endif %}{% endblock %}
 
-    <div class="totop">
+    <div class="totop"{% if premium_nav.lean_assets %} data-lpp-back-to-top hidden{% endif %}>
         <a href="#" aria-label="Back to top"><i class="bi bi-chevron-up" aria-hidden="true"></i></a>
     </div>
 
+    {% if not premium_nav.lean_assets %}
     {{ marketing_pricing_plans|json_script:"marketing-pricing-data" }}
     <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
     <script src="{% static 'js/bootstrap.min.js' %}"></script>
@@ -94,12 +103,17 @@
     <script src="{% static 'plugins/cursor-effect/cursor-effect.js' %}"></script>
     <script src="{% static 'js/theme.js' %}"></script>
     <script src="{% static 'js/homepage_pricing.js' %}"></script>
+    {% else %}
+    <script src="{% static 'js/public_lean_shell.js' %}" defer></script>
+    {% endif %}
     {% if premium_nav.enabled %}<script src="{% static 'js/public_premium_navigation.js' %}" defer></script>{% endif %}
     {% block extra_js %}{% endblock %}
-<script src="{% static 'js/app_alerts.js' %}"></script>
-<script src="{% static 'js/password_visibility.js' %}"></script>
+<script src="{% static 'js/app_alerts.js' %}"{% if premium_nav.lean_assets %} defer{% endif %}></script>
+{% if not premium_nav.lean_assets %}<script src="{% static 'js/password_visibility.js' %}"></script>{% endif %}
 {% include "notifications/_drawer.html" %}
-<script src="{% static 'js/notification_drawer.js' %}"></script>
-<script src="{% static 'js/workspace_switcher.js' %}"></script>
+{% if request.user.is_authenticated or not premium_nav.lean_assets %}
+<script src="{% static 'js/notification_drawer.js' %}"{% if premium_nav.lean_assets %} defer{% endif %}></script>
+<script src="{% static 'js/workspace_switcher.js' %}"{% if premium_nav.lean_assets %} defer{% endif %}></script>
+{% endif %}
 </body>
 </html>

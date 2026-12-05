@@ -526,3 +526,35 @@ class MarketingBehaviorTests(TestCase):
         demo = self.client.get(reverse("core:gallery_demo", args=["standard"]))
         self.assertContains(demo, 'data-showroom-viewer-status role="status"', count=1)
         self.assertContains(home, 'data-pricing-announcement role="status"', count=1)
+
+
+    def test_modern_public_routes_exclude_legacy_assets(self):
+        from pathlib import Path
+        from django.contrib.staticfiles import finders
+
+        legacy_scripts = (
+            "js/jquery-3.6.0.min.js", "js/bootstrap.min.js", "plugins/wow/wow.min.js",
+            "plugins/swiper/swiper-bundle.min.js", "plugins/swiper/swiper-gl.min.js",
+            "plugins/odometer/appear.js", "plugins/odometer/odometer.js",
+            "plugins/isotope/isotope.pkgd.min.js", "plugins/isotope/imagesloaded.pkgd.min.js",
+            "plugins/isotope/tilt.jquery.js", "plugins/isotope/isotope-init.js",
+            "plugins/fancybox/jquery.fancybox.min.js", "plugins/flatpickr/flatpickr.min.js",
+            "plugins/nice-select/jquery.nice-select.min.js", "plugins/cursor-effect/cursor-effect.js",
+            "js/theme.js", "js/homepage_pricing.js",
+        )
+        for route, args in (("core:index", []), ("core:pricing", []),
+                            ("core:gallery_demo", ["standard"])):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route, args=args))
+                self.assertContains(response, "js/public_lean_shell.js", count=1)
+                self.assertContains(response, "css/public_lean_shell.css", count=1)
+                self.assertNotContains(response, 'id="preloader"')
+                self.assertNotContains(response, 'id="marketing-pricing-data"')
+                for asset in legacy_scripts:
+                    self.assertNotContains(response, asset)
+        # Legacy pages still have their original theme and plugin dependencies.
+        legacy = self.client.get(reverse("core:products"))
+        self.assertContains(legacy, "js/theme.js", count=1)
+        self.assertContains(legacy, "plugins/swiper/swiper-bundle.min.js", count=1)
+        self.assertNotContains(legacy, "js/public_lean_shell.js")
+        self.assertGreater(sum(Path(finders.find(asset)).stat().st_size for asset in legacy_scripts), 500_000)

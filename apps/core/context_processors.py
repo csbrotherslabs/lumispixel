@@ -157,6 +157,9 @@ def pricing_catalog(*, include_comparison=False):
 
 def marketing_pricing(request):
     route = getattr(getattr(request, "resolver_match", None), "view_name", "")
+    # Standalone demos use only sample photos and have no pricing UI.
+    if route == "core:gallery_demo":
+        return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     include_comparison = route in {"core:index", "core:pricing"}
     try:
         catalog = pricing_catalog(include_comparison=include_comparison)
