@@ -9,7 +9,6 @@
       <article class="lp-card lp-pro-metric"><span class="lp-pro-metric-icon"><i class="bi bi-envelope" aria-hidden="true"></i></span><div><span>Pending invitations</span><strong>{{ invitation_count }}</strong><small>Awaiting response</small></div></article>
       <article class="lp-card lp-pro-metric"><span class="lp-pro-metric-icon"><i class="bi bi-pencil-square" aria-hidden="true"></i></span><div><span>Editing blocks</span><strong>{{ editing_count }}</strong><small>Next 30 days</small></div></article>
     </section>
-    <div class="lp-pro-section-heading"><div><h2>Your work at a glance</h2><p>Personal assignments, studio connections and updates.</p></div></div>
 {% if studios %}{% url 'accounts:professional-schedule' as schedule_url %}{% endif %}
 <div class="lp-pro-grid lp-pro-overview-grid"><div class="lp-pro-stack"><section class="lp-pro-card lp-pro-shoots" aria-labelledby="shoots-title">
         <header class="lp-pro-card-heading"><span class="lp-pro-symbol"><i class="bi bi-camera" aria-hidden="true"></i></span><div><h2 id="shoots-title">Upcoming shoots</h2><p>Your own assignments over the next 30 days.</p></div>{% if studios %}<a class="lp-pro-text-link" href="{% url 'accounts:professional-schedule' %}">View schedule <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}</header>

@@ -164,3 +164,12 @@ class ProfessionalDashboardTests(TestCase):
         self.assertContains(response, 'href="' + self.url + '" aria-current="page"')
         self.assertContains(response, reverse("accounts:professional-schedule"))
         self.assertContains(response, reverse("accounts:professional-assignments"))
+
+    def test_professional_overview_has_clean_card_spacing_and_shared_wordmark(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="lumis-company-logo" alt="LumisPixel"')
+        self.assertNotContains(response, "Your work at a glance")
+        self.assertNotContains(response, "Personal assignments, studio connections and updates.")
+        self.assertContains(response, "Upcoming shoots")
+        self.assertContains(response, "Quick actions")

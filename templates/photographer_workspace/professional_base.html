@@ -17,7 +17,7 @@
   {% unread_notifications as nav_unread_count %}
   <a class="lp-pro-skip" href="#professional-main">Skip to main content</a>
   <header class="lp-pro-header">
-    <a href="{% url 'core:index' %}" class="lp-pro-brand"><img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel"></a>
+    <a href="{% url 'core:index' %}" class="lp-pro-brand"><img src="{% static 'img/lumis_logo_v1.png' %}" class="lumis-company-logo" alt="LumisPixel"></a>
     <div class="lp-pro-header-tools">
       {% include "partials/workspace_switcher.html" with switcher_variant="professional" %}
       <nav aria-label="Personal account">
