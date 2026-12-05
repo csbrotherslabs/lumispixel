@@ -1,10 +1,132 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}Photography Solutions for Every Specialty | LumisPixel{% endblock %}{% block meta_description %}Explore connected LumisPixel workflows for wedding, portrait, sports, school, corporate, event, real estate, commercial, studio, and destination photography.{% endblock %}
-{% block body_class %}marketing-page solutions-overview{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/solutions_concise.css' %}">{% endblock %}
-{% block content %}<div class="sol-overview">
-<section class="sol-overview__hero" aria-labelledby="solutions-title"><div class="sol-overview__field" aria-hidden="true"></div><div class="container"><span class="sol-kicker">Photography Solutions</span><h1 id="solutions-title">Different shoots.<br><em>One connected foundation.</em></h1><p>Find tools for your photography specialty.</p><a class="sol-overview__jump" href="#solution-specialties">Explore specialties <i class="bi bi-arrow-down"></i></a><div class="sol-overview__signal"><span><small>PEOPLE</small><strong>Wedding · Portrait · School</strong></span><b></b><span><small>MOMENT</small><strong>Sports · Event · Destination</strong></span><b></b><span><small>BUSINESS</small><strong>Corporate · Real Estate · Commercial · Studio</strong></span></div></div></section>
-<section class="sol-overview__specialties" id="solution-specialties" aria-labelledby="specialties-title"><div class="container"><header><span class="sol-kicker">Ten specialties</span><h2 id="specialties-title">Find your way of working.</h2><p>Each solution focuses LumisPixel around the pace, people, and delivery needs of the assignment.</p></header><div class="sol-overview__grid">
-<a href="{% url 'core:solution_wedding_photography' %}"><span>01</span><i class="bi bi-gem"></i><strong>Wedding</strong><small>Every person. Every memory.</small></a><a href="{% url 'core:solution_portrait_photography' %}"><span>02</span><i class="bi bi-person-square"></i><strong>Portrait</strong><small>Personal work, polished delivery.</small></a><a href="{% url 'core:solution_sports_photography' %}"><span>03</span><i class="bi bi-trophy"></i><strong>Sports</strong><small>Fast action, easy discovery.</small></a><a href="{% url 'core:solution_school_photography' %}"><span>04</span><i class="bi bi-mortarboard"></i><strong>School</strong><small>High volume without the chaos.</small></a><a href="{% url 'core:solution_corporate_photography' %}"><span>05</span><i class="bi bi-building"></i><strong>Corporate</strong><small>Professional from brief to delivery.</small></a><a href="{% url 'core:solution_event_photography' %}"><span>06</span><i class="bi bi-calendar-event"></i><strong>Event</strong><small>One gathering, countless stories.</small></a><a href="{% url 'core:solution_real_estate_photography' %}"><span>07</span><i class="bi bi-house"></i><strong>Real Estate</strong><small>Present every space at its best.</small></a><a href="{% url 'core:solution_commercial_photography' %}"><span>08</span><i class="bi bi-briefcase"></i><strong>Commercial</strong><small>Campaign work kept in motion.</small></a><a href="{% url 'core:solution_studio_photography' %}"><span>09</span><i class="bi bi-camera-reels"></i><strong>Studio</strong><small>A calm center for every session.</small></a><a href="{% url 'core:solution_destination_photography' %}"><span>10</span><i class="bi bi-airplane"></i><strong>Destination</strong><small>Your workflow, wherever the story goes.</small></a>
-</div></div></section>
-<section class="sol-overview__finish"><div class="container"><span class="sol-kicker">The foundation stays connected</span><h2>Plan. Photograph. Deliver. Grow.</h2><div><p>Specialized for the assignment without fragmenting your business across separate tools.</p><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a></div></div></section>
-</div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Photography Solutions for Every Specialty | LumisPixel{% endblock %}
+{% block meta_description %}Explore connected LumisPixel workflows for wedding, portrait, sports, school, corporate, event, real estate, commercial, studio, and destination photography.{% endblock %}
+{% block body_class %}page-solutions-overview lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_solutions_overview.css' %}">{% endblock %}
+
+{% block content %}
+<div class="lpp-products lpp-solutions" data-lpp-solutions>
+  <section class="lpp-products__intro" data-lpp-theme="light" data-marketing-hero="solutions" aria-labelledby="solutions-title">
+    <div class="lpp-container lpp-products__hero-grid">
+      <div class="lpp-products__hero-copy">
+        <p class="lpp-kicker">Photography specialties</p>
+        <h1 class="lpp-heading" id="solutions-title">Solutions</h1>
+        <p class="lpp-copy">Different shoots. One connected platform for the way you work.</p>
+      </div>
+      <div class="lpp-products__platform" aria-labelledby="solutions-overview-title">
+        <div class="lpp-products__platform-intro">
+          <img class="lpp-products__platform-camera" src="{% static 'img/marketing/products-hero-camera.webp' %}" alt="" width="225" height="180" decoding="async" fetchpriority="high">
+          <div class="lpp-products__platform-copy">
+            <h2 id="solutions-overview-title">10 specialties</h2>
+            <p>From weddings and portraits to sports, studios and commercial work.</p>
+          </div>
+        </div>
+        <div class="lpp-products__platform-tools">
+          <a href="{% url 'core:solution_wedding_photography' %}" data-solution-specialty="wedding"><i class="bi bi-gem" aria-hidden="true"></i><span>Wedding</span></a>
+          <a href="{% url 'core:solution_portrait_photography' %}" data-solution-specialty="portrait"><i class="bi bi-person-square" aria-hidden="true"></i><span>Portrait</span></a>
+          <a href="{% url 'core:solution_sports_photography' %}" data-solution-specialty="sports"><i class="bi bi-trophy" aria-hidden="true"></i><span>Sports</span></a>
+          <a href="{% url 'core:solution_school_photography' %}" data-solution-specialty="school"><i class="bi bi-mortarboard" aria-hidden="true"></i><span>School</span></a>
+          <a href="{% url 'core:solution_corporate_photography' %}" data-solution-specialty="corporate"><i class="bi bi-building" aria-hidden="true"></i><span>Corporate</span></a>
+          <a href="{% url 'core:solution_event_photography' %}" data-solution-specialty="event"><i class="bi bi-calendar-event" aria-hidden="true"></i><span>Event</span></a>
+          <a href="{% url 'core:solution_real_estate_photography' %}" data-solution-specialty="real-estate"><i class="bi bi-house" aria-hidden="true"></i><span>Real Estate</span></a>
+          <a href="{% url 'core:solution_commercial_photography' %}" data-solution-specialty="commercial"><i class="bi bi-briefcase" aria-hidden="true"></i><span>Commercial</span></a>
+          <a href="{% url 'core:solution_studio_photography' %}" data-solution-specialty="studio"><i class="bi bi-camera-reels" aria-hidden="true"></i><span>Studio</span></a>
+          <a href="{% url 'core:solution_destination_photography' %}" data-solution-specialty="destination"><i class="bi bi-airplane" aria-hidden="true"></i><span>Destination</span></a>
+        </div>
+        <p class="lpp-products__platform-note">People, moments and businesses. One connected foundation.</p>
+      </div>
+      <div class="lpp-actions lpp-products__hero-actions">
+        {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="lpp-products__catalog" id="solution-specialties" aria-labelledby="specialties-title">
+    <div class="lpp-container">
+      <header class="lpp-products__catalog-heading">
+        <h2 id="specialties-title"><span class="lpp-marketing-desktop-copy">Find your way of working.</span><span class="lpp-marketing-mobile-copy">Explore specialties</span></h2>
+        <p>Choose a specialty to explore workflows for your assignments.</p>
+      </header>
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-products__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="specialties-title">
+        <a class="lpp-products__card" data-solution-card="wedding" href="{% url 'core:solution_wedding_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">01</span>
+          <span class="lpp-products__icon"><i class="bi bi-gem" aria-hidden="true"></i></span>
+          <h3>Wedding Photography</h3><p>Every person. Every memory.</p>
+          <span class="lpp-products__card-action">Explore wedding <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="portrait" href="{% url 'core:solution_portrait_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">02</span>
+          <span class="lpp-products__icon"><i class="bi bi-person-square" aria-hidden="true"></i></span>
+          <h3>Portrait Photography</h3><p>Personal work, polished delivery.</p>
+          <span class="lpp-products__card-action">Explore portrait <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="sports" href="{% url 'core:solution_sports_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">03</span>
+          <span class="lpp-products__icon"><i class="bi bi-trophy" aria-hidden="true"></i></span>
+          <h3>Sports Photography</h3><p>Fast action, easy discovery.</p>
+          <span class="lpp-products__card-action">Explore sports <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="school" href="{% url 'core:solution_school_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">04</span>
+          <span class="lpp-products__icon"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
+          <h3>School Photography</h3><p>High volume without the chaos.</p>
+          <span class="lpp-products__card-action">Explore school <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="corporate" href="{% url 'core:solution_corporate_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">05</span>
+          <span class="lpp-products__icon"><i class="bi bi-building" aria-hidden="true"></i></span>
+          <h3>Corporate Photography</h3><p>Professional from brief to delivery.</p>
+          <span class="lpp-products__card-action">Explore corporate <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="event" href="{% url 'core:solution_event_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">06</span>
+          <span class="lpp-products__icon"><i class="bi bi-calendar-event" aria-hidden="true"></i></span>
+          <h3>Event Photography</h3><p>One gathering, countless stories.</p>
+          <span class="lpp-products__card-action">Explore event <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="real-estate" href="{% url 'core:solution_real_estate_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">07</span>
+          <span class="lpp-products__icon"><i class="bi bi-house" aria-hidden="true"></i></span>
+          <h3>Real Estate Photography</h3><p>Present every space at its best.</p>
+          <span class="lpp-products__card-action">Explore real estate <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="commercial" href="{% url 'core:solution_commercial_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">08</span>
+          <span class="lpp-products__icon"><i class="bi bi-briefcase" aria-hidden="true"></i></span>
+          <h3>Commercial Photography</h3><p>Campaign work kept in motion.</p>
+          <span class="lpp-products__card-action">Explore commercial <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="studio" href="{% url 'core:solution_studio_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">09</span>
+          <span class="lpp-products__icon"><i class="bi bi-camera-reels" aria-hidden="true"></i></span>
+          <h3>Studio Photography</h3><p>A calm center for every session.</p>
+          <span class="lpp-products__card-action">Explore studio <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-solution-card="destination" href="{% url 'core:solution_destination_photography' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">10</span>
+          <span class="lpp-products__icon"><i class="bi bi-airplane" aria-hidden="true"></i></span>
+          <h3>Destination Photography</h3><p>Your workflow, wherever the story goes.</p>
+          <span class="lpp-products__card-action">Explore destination <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="lpp-products__closing" aria-labelledby="solutions-next-title">
+    <div class="lpp-container">
+      <div class="lpp-products__closing-inner">
+        <div><h2 id="solutions-next-title">Plan. Photograph. Deliver. Grow.</h2><p>Specialized for the assignment without fragmenting your business across separate tools.</p></div>
+        <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">Compare plans</a><a class="lpp-text-link" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a></div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
