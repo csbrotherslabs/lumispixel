@@ -112,7 +112,7 @@
 
 
 /* MP7.3 — editorial mobile heroes + two complementary card treatments.
-   All art is decorative, self-contained SVG; desktop layouts are retained. */
+   Dimensional WebP concept art; desktop layouts are retained. */
 :is(.lpp-products,.lpp-detail) :is(.lpp-marketing-hero-art,.lpp-marketing-product-art,.lpp-marketing-feature-number) { display:none; }
 @media(max-width:767px) {
     [data-marketing-hero="products"] { --mp-hero:#eee5d9; --mp-accent:#795c43; }
@@ -224,4 +224,27 @@
 }
 @media(forced-colors:active) {
     .lpp-products .lpp-products__card, .lpp-detail .lpp-detail__feature { border:1px solid CanvasText; }
+}
+
+/* MP7.4: reuse the same dimensional artwork on cards and heroes.
+   The only remaining SVG is the actively used contour motif. */
+@media(max-width:767px) {
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-hero-art {
+        align-items:center; min-height:78px;
+        background-size:auto 85%;
+    }
+    .lpp-marketing-hero-art > img {
+        display:block; width:clamp(90px,35%,145px); aspect-ratio:1;
+        height:auto; object-fit:cover; border-radius:12px;
+        box-shadow:0 5px 16px #211d1a18; flex:none;
+    }
+    .lpp-products .lpp-products__card > .lpp-marketing-product-art {
+        display:block; width:100%; height:auto; aspect-ratio:1;
+        object-fit:cover; border-radius:10px;
+    }
+    .lpp-products .lpp-marketing-rail.lpp-products__grid {
+        grid-auto-columns:clamp(200px,76%,290px);
+    }
+    /* Product images and sample dashboard concepts are decorative;
+       the written product descriptions remain the source of truth. */
 }

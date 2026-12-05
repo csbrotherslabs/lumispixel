@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static marketing_artwork %}
 {% block title %}Find a Photographer | LumisPixel{% endblock %}
 {% block meta_description %}Explore the planned LumisPixel marketplace and illustrative photography styles.{% endblock %}
 {% block body_class %}page-marketplace-marketing lpp-public{% endblock %}
@@ -8,7 +8,7 @@
 <div class="lpp-detail lpp-collection" data-lpp-marketplace-marketing>
   <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="marketplace" aria-labelledby="marketing-title"><div class="lpp-container">
     <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
-    <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER MARKETPLACE</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Discovery</span><img src="{% static 'img/marketing/heroes/marketplace.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
+    <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER MARKETPLACE</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Discovery</span><img src="{% marketing_artwork 'marketplace' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="marketing-title"><span class="lpp-marketing-desktop-copy">Find the right photographer <em class="lpp-editorial">for your next occasion.</em></span><span class="lpp-marketing-mobile-copy">Find a Photographer</span></h1><p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Explore photography styles and the future experience for connecting clients with photographers.</span><span class="lpp-marketing-mobile-copy">Explore photography styles and planned discovery.</span></p><p class="lpp-collection__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> <span class="lpp-marketing-desktop-copy">Marketplace preview. Live directory search, marketplace contact and availability are planned.</span><span class="lpp-marketing-mobile-copy">Marketplace preview. Live search, contact and availability are planned.</span></p>
     <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="#marketplace-styles"><span class="lpp-marketing-desktop-copy">Explore photography styles</span><span class="lpp-marketing-mobile-copy">Photography styles</span> <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="{% url 'photographers:websites' %}"><span class="lpp-marketing-desktop-copy">Explore photographer websites</span><span class="lpp-marketing-mobile-copy">Website themes</span> <span aria-hidden="true">↗</span></a></div>
   </div></section>

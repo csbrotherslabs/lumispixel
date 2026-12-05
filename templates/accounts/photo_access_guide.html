@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static marketing_artwork %}
 {% block title %}Find My Photos | LumisPixel{% endblock %}
 {% block meta_description %}Learn how to open your photographer's gallery or sign in to your client account.{% endblock %}
 {% block body_class %}page-photo-access-marketing lpp-public{% endblock %}
@@ -8,7 +8,7 @@
 <div class="lpp-detail lpp-collection" data-lpp-photo-access-marketing>
   <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="client-experience" aria-labelledby="marketing-title"><div class="lpp-container">
     <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
-    <p class="lpp-kicker">PRODUCTS / PHOTO ACCESS</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Gallery access</span><img src="{% static 'img/marketing/heroes/client-experience.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
+    <p class="lpp-kicker">PRODUCTS / PHOTO ACCESS</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Gallery access</span><img src="{% marketing_artwork 'client-experience' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="marketing-title"><span class="lpp-marketing-desktop-copy">Access your <em class="lpp-editorial">photographs.</em></span><span class="lpp-marketing-mobile-copy">Find My Photos</span></h1><p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Use the private gallery invitation or QR code shared by your photographer. Public AI photo discovery is still in development.</span><span class="lpp-marketing-mobile-copy">Use your invitation or QR code. Public AI discovery is in development.</span></p>
     <div class="lpp-actions">{% if request.user.is_authenticated and request.user.has_client_profile %}<a class="lpp-button lpp-button--primary" href="{% url 'clients:dashboard' %}">Open client dashboard <span aria-hidden="true">↗</span></a>{% elif not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:login' %}">Sign in <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}<a class="lpp-button lpp-button--outline" href="{% url 'clients:for_clients' %}">Client experience <span aria-hidden="true">↗</span></a></div>
   </div></section>

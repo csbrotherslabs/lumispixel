@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static marketing_artwork %}
 {% block title %}Photographer Websites | LumisPixel{% endblock %}
 {% block meta_description %}Choose a photography website theme, personalize your portfolio and connect with clients.{% endblock %}
 {% block body_class %}page-websites-marketing lpp-public{% endblock %}
@@ -8,7 +8,7 @@
 <div class="lpp-detail lpp-collection" data-lpp-websites-marketing>
   <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="photographer-websites" aria-labelledby="marketing-title"><div class="lpp-container">
     <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
-    <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WEBSITES</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Online presence</span><img src="{% static 'img/marketing/heroes/photographer-websites.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
+    <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WEBSITES</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Online presence</span><img src="{% marketing_artwork 'photographer-websites' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="marketing-title"><span class="lpp-marketing-desktop-copy">Build a website that <em class="lpp-editorial">showcases your work.</em></span><span class="lpp-marketing-mobile-copy">Photographer Websites</span></h1><p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Choose a photography-first theme, add your portfolio and business information, and publish a website when your account and content are ready.</span><span class="lpp-marketing-mobile-copy">Build a portfolio website with your own branding.</span></p>
     <div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-button lpp-button--outline" href="#website-themes">Explore themes</a></div>
   </div></section>

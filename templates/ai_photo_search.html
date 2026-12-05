@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static marketing_artwork %}
 {% block body_class %}page-ai-marketing lpp-public{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}"><link rel="stylesheet" href="{% static 'css/public_ai_marketing.css' %}">{% endblock %}
 {% block title %}AI Photo Tools | LumisPixel{% endblock %}
@@ -10,7 +10,7 @@
     <div class="lpp-container">
       <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
       <p class="lpp-kicker">PRODUCTS / AI PHOTO TOOLS</p>
-      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Photo intelligence</span><img src="{% static 'img/marketing/heroes/ai-photo-tools.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
+      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Photo intelligence</span><img src="{% marketing_artwork 'ai-photo-tools' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Find, select and refine <em class="lpp-editorial">your photographs.</em></span><span class="lpp-marketing-mobile-copy">AI Photo Tools</span></h1>
       <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Explore the intelligent tools we are developing to help clients find photographs and photographers review and prepare their collections.</span><span class="lpp-marketing-mobile-copy">Explore developing search and planned editing tools.</span></p>
       <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> <span class="lpp-marketing-desktop-copy">Development preview. These examples do not run AI. Public release is pending.</span><span class="lpp-marketing-mobile-copy">Development preview only. No live AI yet.</span></p>

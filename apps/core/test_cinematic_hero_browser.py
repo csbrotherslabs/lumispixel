@@ -990,8 +990,10 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             expect(hero).to_have_css("background-color", color)
                             expect(hero.locator("h1")).to_have_css("color", "rgb(33, 29, 26)")
                             expect(art).to_be_visible()
+                            art.scroll_into_view_if_needed()
                             expect(art).to_have_js_property("complete", True)
                             self.assertGreater(art.evaluate("(img) => img.naturalWidth"), 0)
+                            self.assertIn(".webp", art.get_attribute("src"))
                         else:
                             expect(hero).to_have_css("background-color", "rgb(20, 19, 19)")
                             expect(art).to_be_hidden()

@@ -69,34 +69,56 @@ class HomepageImageAssetTests(SimpleTestCase):
                         self.assertGreater(image.height, 0)
 
 
-    def test_marketing_svg_library_is_self_contained_and_small(self):
+    def test_marketing_artwork_and_retained_pattern(self):
         from xml.etree import ElementTree
+        from apps.core.templatetags.marketing_artwork import FALLBACKS
 
         root = Path(settings.BASE_DIR) / "static" / "img" / "marketing"
-        expected = {
-            "products": {"photographer-workspace", "client-galleries", "ai-photo-tools",
-                         "photographer-websites", "client-experience", "marketplace"},
-            "heroes": {"products", "photographer-workspace", "client-galleries",
-                       "ai-photo-tools", "photographer-websites", "client-experience", "marketplace"},
-            "patterns": {"editorial-contours"},
-        }
-        total = 0
-        for folder, names in expected.items():
-            for name in names:
-                asset = f"img/marketing/{folder}/{name}.svg"
-                with self.subTest(asset=asset):
-                    path = root / folder / f"{name}.svg"
-                    self.assertIsNotNone(finders.find(asset))
-                    size = path.stat().st_size
-                    self.assertLess(size, 20_000)
-                    total += size
-                    tree = ElementTree.parse(path)
-                    self.assertEqual(tree.getroot().tag, "{http://www.w3.org/2000/svg}svg")
-                    self.assertIn("viewBox", tree.getroot().attrib)
-                    for node in tree.iter():
-                        self.assertNotIn(node.tag.split("}")[-1], {"script", "foreignObject", "image"})
-                        for attribute, value in node.attrib.items():
-                            self.assertFalse(attribute.lower().startswith("on"))
-                            self.assertNotIn("url(", value.lower())
-                            self.assertNotIn(attribute.split("}")[-1], {"href", "src"})
-        self.assertLess(total, 40_000)
+        self.assertFalse(list((root / "heroes").glob("*.svg")))
+        self.assertFalse(list((root / "products").glob("*.svg")))
+        pattern = root / "patterns" / "editorial-contours.svg"
+        self.assertIsNotNone(finders.find("img/marketing/patterns/editorial-contours.svg"))
+        self.assertLess(pattern.stat().st_size, 20_000)
+        tree = ElementTree.parse(pattern)
+        self.assertEqual(tree.getroot().tag, "{http://www.w3.org/2000/svg}svg")
+        for node in tree.iter():
+            self.assertNotIn(node.tag.split("}")[-1], {"script", "foreignObject", "image"})
+            for attribute, value in node.attrib.items():
+                self.assertFalse(attribute.lower().startswith("on"))
+                self.assertNotIn("url(", value.lower())
+                self.assertNotIn(attribute.split("}")[-1], {"href", "src"})
+        installed = []
+        for slug, fallback in FALLBACKS.items():
+            with self.subTest(slug=slug):
+                path = finders.find(fallback)
+                self.assertIsNotNone(path)
+                with Image.open(path) as image:
+                    image.verify()
+                artwork = finders.find(f"img/marketing/products/{slug}.webp")
+                if artwork:
+                    installed.append(slug)
+                    self.assertLess(Path(artwork).stat().st_size, 60_000)
+                    with Image.open(artwork) as image:
+                        self.assertEqual(image.format, "WEBP")
+                        self.assertEqual(image.size, (512, 512))
+                        image.verify()
+        self.assertIn(len(installed), (0, len(FALLBACKS)), "Install all six artwork files together")
+
+    def test_marketing_artwork_resolves_installed_file_or_existing_fallback(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from apps.core.templatetags import marketing_artwork as art
+
+        slug = "client-galleries"
+        preferred = f"img/marketing/products/{slug}.webp"
+        fallback = art.FALLBACKS[slug]
+        with patch.object(art, "staticfiles_storage", SimpleNamespace()):
+            with patch.object(art.finders, "find", return_value=None):
+                self.assertEqual(art.artwork_path(slug), fallback)
+            with patch.object(art.finders, "find", return_value="installed.webp"):
+                self.assertEqual(art.artwork_path(slug), preferred)
+        with self.settings(DEBUG=False):
+            with patch.object(art, "staticfiles_storage", SimpleNamespace(hashed_files={})):
+                self.assertEqual(art.artwork_path(slug), fallback)
+            with patch.object(art, "staticfiles_storage", SimpleNamespace(hashed_files={preferred: "hashed.webp"})):
+                self.assertEqual(art.artwork_path(slug), preferred)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static marketing_artwork %}
 {% block title %}Photographer Workspace | LumisPixel{% endblock %}
 {% block meta_description %}Manage leads, clients, bookings, contracts, invoices, galleries and team workflows in your LumisPixel photographer workspace.{% endblock %}
 {% block og_title %}Photographer Workspace | LumisPixel{% endblock %}
@@ -16,7 +16,7 @@
       <div class="lpp-detail__hero-grid">
         <div class="lpp-detail__hero-copy">
           <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WORKSPACE</p>
-          <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Business tools</span><img src="{% static 'img/marketing/heroes/photographer-workspace.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
+          <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Business tools</span><img src="{% marketing_artwork 'photographer-workspace' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="photographers-title"><span class="lpp-marketing-desktop-copy">Manage your photography business <em class="lpp-editorial">in one place.</em></span><span class="lpp-marketing-mobile-copy">Photographer Workspace</span></h1>
           <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Keep your clients, bookings, agreements, invoices and photo galleries connected, from the first inquiry to the final delivery.</span><span class="lpp-marketing-mobile-copy">Manage clients, bookings, contracts and invoices.</span></p>
           <div class="lpp-actions">
