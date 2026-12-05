@@ -116,3 +116,20 @@ class GalleryCoverPositionTests(TestCase):
         html = render_to_string("photographer_workspace/galleries/components/cover_display.html", {"form": form})
         self.assertIn('name="cover_height" value="compact" checked', html)
         self.assertIn('name="cover_fit" value="contain" checked', html)
+
+    def test_sqlite_cover_migration_preserves_assignment_recovery_triggers(self):
+        from django.db import connection
+        if connection.vendor != "sqlite":
+            self.skipTest("SQLite table-rebuild regression")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' "
+                "AND name IN (%s, %s, %s)",
+                ["lp_assignment_dirty_gallery_insert",
+                 "lp_assignment_dirty_gallery_update",
+                 "lp_assignment_dirty_gallery_delete"],
+            )
+            triggers = dict(cursor.fetchall())
+        self.assertEqual(len(triggers), 3)
+        for definition in triggers.values():
+            self.assertIn(Gallery._meta.db_table, definition)
