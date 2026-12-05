@@ -398,3 +398,16 @@ class ProfessionalAssignmentTests(TestCase):
         self.assertContains(response, 'name="action" value="save_preferences"')
         self.assertContains(response, 'name="in_app"')
         self.assertContains(response, 'name="email"')
+
+    def test_assignment_table_search_status_and_pagination_are_scoped(self):
+        self.booking.assigned_members.add(self.member)
+        response = self.client.get(self.url, {"q": "private wedding", "kind": "bookings"})
+        self.assertContains(response, "Private wedding")
+        self.assertEqual(response.context["result_count"], 1)
+        self.assertContains(response, "Quick view")
+        self.assertContains(response, 'data-pro-preview')
+        response = self.client.get(self.url, {"q": "not a match"})
+        self.assertEqual(response.context["result_count"], 0)
+        response = self.client.get(self.url, {"status": "not a status"})
+        self.assertEqual(response.context["result_count"], 0)
+        self.assertEqual(self.client.get(self.url, {"page": "bad"}).status_code, 200)

@@ -3,18 +3,19 @@
 {% block title %}My Schedule{% endblock %}
 {% block hero %}{% include "photographer_workspace/components/professional_hero.html" with current_label="Schedule" hero_icon="bi-calendar3" heading="Schedule & availability" description="Your assignments and personal time, across all your studios." %}{% endblock %}
 {% block content %}
-{% if error %}<p class="lp-cal-error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}<p class="lp-cal-error" role="alert" data-pro-error>{{ error }}</p>{% endif %}
     {% for message in messages %}<p class="lp-cal-notice" role="status">{{ message }}</p>{% endfor %}
     <section class="lp-pro-card lp-cal-card" aria-labelledby="calendar-title">
       <div class="lp-cal-toolbar">
-        <div class="lp-cal-date-heading"><span class="lp-pro-eyebrow">Weekly calendar</span><h2 id="calendar-title">{{ monday|date:"M j" }} – {{ sunday|date:"M j, Y" }}</h2><p>{{ event_count }} events · {{ zone }}</p></div>
-        <nav class="lp-cal-nav" aria-label="Calendar week">
-          <a href="?date={{ previous }}&amp;studio={{ selected }}" aria-label="Previous week"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-          <a href="?date={{ today }}&amp;studio={{ selected }}">Today</a>
-          <a href="?date={{ next }}&amp;studio={{ selected }}" aria-label="Next week"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <div class="lp-cal-date-heading"><span class="lp-pro-eyebrow">My calendar</span><h2 id="calendar-title">{% if view == "month" %}{{ month|date:"F Y" }}{% else %}{{ monday|date:"M j" }} – {{ sunday|date:"M j, Y" }}{% endif %}</h2><p>{{ event_count }} events · {{ zone }}</p></div>
+        <nav class="lp-cal-nav" aria-label="Calendar period">
+          <a href="?date={{ previous }}&amp;studio={{ selected }}&amp;view={{ view }}" aria-label="Previous period"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+          <a href="?date={{ today }}&amp;studio={{ selected }}&amp;view={{ view }}">Today</a>
+          <a href="?date={{ next }}&amp;studio={{ selected }}&amp;view={{ view }}" aria-label="Next period"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
         </nav>
-        <form method="get" class="lp-cal-filter">
-          <input type="hidden" name="date" value="{{ monday|date:'Y-m-d' }}">
+        <nav class="lp-cal-views" aria-label="Calendar view"><a href="?view=month&amp;date={{ selected_date }}&amp;studio={{ selected }}"{% if view == "month" %} aria-current="page"{% endif %}>Month</a><a href="?view=week&amp;date={{ selected_date }}&amp;studio={{ selected }}"{% if view == "week" %} aria-current="page"{% endif %}>Week</a><a href="?view=list&amp;date={{ selected_date }}&amp;studio={{ selected }}"{% if view == "list" %} aria-current="page"{% endif %}>List</a></nav>
+        <form method="get" class="lp-cal-filter"><input type="hidden" name="view" value="{{ view }}">
+          <input type="hidden" name="date" value="{{ selected_date }}">
           <label for="calendar-studio">Studio</label><select id="calendar-studio" name="studio">
             <option value="all"{% if selected == "all" %} selected{% endif %}>All studios &amp; personal</option>
             <option value="personal"{% if selected == "personal" %} selected{% endif %}>Personal time</option>
@@ -23,49 +24,49 @@
         </form>
       </div>
       <div class="lp-cal-legend"><span><i data-color="personal"></i> Personal</span>{% for studio in studios %}<span><i data-color="{{ studio.color }}"></i> {{ studio.name }}</span>{% endfor %}</div>
-      <div class="lp-cal-week" role="group" aria-label="Weekly schedule">
+      <div class="lp-cal-week lp-cal-view-{{ view }}" role="group" aria-label="{% if view == "week" %}Weekly schedule{% elif view == "month" %}Monthly schedule{% else %}Schedule list{% endif %}">
         {% for day in days %}
-        <section class="lp-cal-day{% if day.today %} is-today{% endif %}">
-          <h3{% if day.today %} aria-current="date"{% endif %}><span>{{ day.date|date:"D" }}</span><strong>{{ day.date|date:"j" }}</strong>{% if day.today %}<small>Today</small>{% endif %}</h3>
+        {% if view != "list" or day.events %}<section class="lp-cal-day{% if day.today %} is-today{% endif %}{% if view == "month" and not day.in_month %} is-outside{% endif %}">
+          <h3{% if day.today %} aria-current="date"{% endif %}><span>{{ day.date|date:"D" }}</span><a class="lp-cal-date-link" href="?view={{ view }}&amp;date={{ selected_date }}&amp;studio={{ selected }}&amp;new={{ day.date|date:'Y-m-d' }}#block-form" aria-label="Block personal time on {{ day.date|date:'F j, Y' }}"><strong>{{ day.date|date:"j" }}</strong></a>{% if day.today %}<small>Today</small>{% endif %}</h3>
           {% for event in day.events %}
           <article class="lp-cal-event" data-color="{{ event.color }}">
             {% localtime off %}<small>{{ event.local_start|date:"g:i A" }} – {{ event.local_end|date:"g:i A" }}</small>{% endlocaltime %}
             {% if event.url %}<a href="{{ event.url }}"><strong>{{ event.title }}</strong></a>{% else %}<strong>{{ event.title }}</strong>{% endif %}
             <small>{{ event.studio }} · {{ event.kind }}{% if event.continues %} · Continues{% endif %}</small>
-            {% if event.block %}<a class="lp-cal-edit" href="?date={{ monday|date:'Y-m-d' }}&amp;studio={{ selected }}&amp;edit={{ event.block }}#block-form">Edit</a>{% endif %}
+            {% if event.block %}<a class="lp-cal-edit" href="?date={{ selected_date }}&amp;studio={{ selected }}&amp;view={{ view }}&amp;edit={{ event.block }}#block-form">Edit</a>{% endif %}
           </article>
-          {% empty %}<p class="lp-cal-empty">No events</p>{% endfor %}
-        </section>
+          {% empty %}{% if view != "month" %}<p class="lp-cal-empty">No events</p>{% endif %}{% endfor %}
+        </section>{% endif %}
         {% endfor %}
+        {% if view == "list" and not event_count %}<p class="lp-cal-list-empty">No events for this week.</p>{% endif %}
       </div>
     </section>
-    <div class="lp-pro-section-heading" id="availability"><div><h2>Availability settings</h2><p>Control your working hours and private personal time.</p></div></div>
-    <div class="lp-pro-grid lp-pro-availability">
-      <section class="lp-pro-card" aria-labelledby="hours-title">
+    <div class="lp-pro-drawer-fallback" data-pro-default-drawer="{{ drawer }}">
+      <section class="lp-pro-card" id="availability" data-pro-drawer aria-labelledby="hours-title">
         <header class="lp-pro-card-heading"><span class="lp-pro-symbol"><i class="bi bi-clock" aria-hidden="true"></i></span><div><h2 id="hours-title">Personal working hours</h2><p>Applies to future scheduling across all studios. Studio-specific restrictions still apply.</p></div></header>
         <form method="post" class="lp-cal-form">
           {% csrf_token %}<input type="hidden" name="action" value="save_hours">
-          <label>Timezone <input type="text" name="timezone_name" maxlength="64" required value="{{ zone }}" placeholder="America/Chicago"></label>
-          <fieldset><legend>Working days <small>(none selected = any day)</small></legend><div class="lp-cal-days">{% for value, label in weekdays %}<label><input type="checkbox" name="working_days" value="{{ value }}"{% if value in settings.working_days %} checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>
-          <div class="lp-cal-form-row"><label>From <input type="time" name="working_hours_start" value="{{ settings.working_hours_start|time:'H:i' }}"></label><label>Until <input type="time" name="working_hours_end" value="{{ settings.working_hours_end|time:'H:i' }}"></label></div>
+          <label>Timezone <input type="text" name="timezone_name" maxlength="64" required value="{{ hours.timezone }}" placeholder="America/Chicago"></label>
+          <fieldset><legend>Working days <small>(none selected = any day)</small></legend><div class="lp-cal-days">{% for value, label in weekdays %}<label><input type="checkbox" name="working_days" value="{{ value }}"{% if value in hours.days %} checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>
+          <div class="lp-cal-form-row"><label>From <input type="time" name="working_hours_start" value="{{ hours.start }}"></label><label>Until <input type="time" name="working_hours_end" value="{{ hours.end }}"></label></div>
           <p class="lp-pro-foot">Leave both times empty for no hour restriction. Existing bookings are not changed.</p>
           <button class="lp-button lp-button--primary lp-button--md" type="submit">Save working hours</button>
         </form>
       </section>
-      <section class="lp-pro-card" id="block-form" aria-labelledby="block-title">
-        <header class="lp-pro-card-heading"><span class="lp-pro-symbol"><i class="bi bi-calendar-x" aria-hidden="true"></i></span><div><h2 id="block-title">{% if edit %}Edit personal time{% else %}Block personal time{% endif %}</h2><p>Only you can see the title and details. Studios see unavailable, not the reason.</p></div></header>
+      <section class="lp-pro-card" id="block-form" data-pro-drawer aria-labelledby="block-title">
+        <header class="lp-pro-card-heading"><span class="lp-pro-symbol"><i class="bi bi-calendar-x" aria-hidden="true"></i></span><div><h2 id="block-title">{% if edit.pk %}Edit personal time{% else %}Block personal time{% endif %}</h2><p>Only you can see the title and details. Studios see unavailable, not the reason.</p></div></header>
         <form method="post" class="lp-cal-form">
-          {% csrf_token %}<input type="hidden" name="action" value="{% if edit %}edit_block{% else %}create_block{% endif %}">
-          {% if edit %}<input type="hidden" name="block_id" value="{{ edit.pk }}">{% endif %}
+          {% csrf_token %}<input type="hidden" name="action" value="{% if edit.pk %}edit_block{% else %}create_block{% endif %}">
+          {% if edit.pk %}<input type="hidden" name="block_id" value="{{ edit.pk }}">{% endif %}
           <label>Type <select name="kind">{% for value, label in kinds %}<option value="{{ value }}"{% if edit.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
           <label>Private title <input type="text" name="title" maxlength="180" required value="{{ edit.title|default:'' }}" placeholder="Time off"></label>
           <label>Starts ({{ zone }}) <input type="datetime-local" name="starts_at" required value="{{ edit.start|default:'' }}"></label>
           <label>Ends ({{ zone }}) <input type="datetime-local" name="ends_at" required value="{{ edit.end|default:'' }}"></label>
           <label class="lp-cal-check"><input type="checkbox" name="blocks_booking"{% if edit.blocking %} checked{% endif %}> Editing time also prevents bookings</label>
           <p class="lp-pro-foot">Blocked time and vacation always prevent new conflicting bookings.</p>
-          <button class="lp-button lp-button--primary lp-button--md" type="submit">{% if edit %}Save changes{% else %}Add personal time{% endif %}</button>
+          <button class="lp-button lp-button--primary lp-button--md" type="submit">{% if edit.pk %}Save changes{% else %}Add personal time{% endif %}</button>
         </form>
-        {% if edit %}<form method="post" class="lp-cal-delete">{% csrf_token %}<input type="hidden" name="action" value="delete_block"><input type="hidden" name="block_id" value="{{ edit.pk }}"><button type="submit">Delete personal time</button> <a href="?date={{ monday|date:'Y-m-d' }}&amp;studio={{ selected }}#block-form">Cancel</a></form>{% endif %}
+        {% if edit.pk %}<form method="post" class="lp-cal-delete">{% csrf_token %}<input type="hidden" name="action" value="delete_block"><input type="hidden" name="block_id" value="{{ edit.pk }}"><button type="submit">Delete personal time</button> <a href="?date={{ selected_date }}&amp;studio={{ selected }}&amp;view={{ view }}">Cancel</a></form>{% endif %}
       </section>
     </div>
 {% endblock %}

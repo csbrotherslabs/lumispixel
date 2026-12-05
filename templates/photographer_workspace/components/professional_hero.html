@@ -7,7 +7,7 @@
       <i class="bi bi-chevron-right" aria-hidden="true"></i>
       <span aria-current="page">{{ current_label }}</span>
     </nav>
-    {% if current_label != "Overview" %}<a class="lp-button lp-button--outline lp-button--md lp-hero-back" href="{% url 'accounts:professional-dashboard' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to overview</a>{% else %}<span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>{% endif %}
+    <span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>
   </div>
   <div class="lp-pro-hero-main">
     <div class="lp-pro-hero-heading">
@@ -17,14 +17,19 @@
     <div class="lp-pro-hero-actions">
       {% if current_label == "Overview" %}
         {% if studios %}<a class="lp-button lp-button--primary lp-button--md" href="{% url 'accounts:professional-schedule' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> My schedule</a>{% endif %}
-        <a class="lp-button lp-button--outline lp-button--md" href="{% url 'accounts:professional-assignments' %}"><i class="bi bi-list-task" aria-hidden="true"></i> My assignments</a>
+        {% if not studios %}<a class="lp-button lp-button--primary lp-button--md" href="{% url 'accounts:professional-assignments' %}">My assignments</a>{% endif %}
       {% elif current_label == "Schedule" %}
-        <a class="lp-button lp-button--outline lp-button--md" href="#availability"><i class="bi bi-calendar-check" aria-hidden="true"></i> Manage availability</a>
-        <a class="lp-button lp-button--primary lp-button--md" href="#block-form"><i class="bi bi-plus-lg" aria-hidden="true"></i> Block personal time</a>
+        <a class="lp-button lp-button--outline lp-button--md" href="#availability" data-pro-open="availability"><i class="bi bi-calendar-check" aria-hidden="true"></i> Manage availability</a>
+        <a class="lp-button lp-button--primary lp-button--md" href="#block-form" data-pro-open="block-form"><i class="bi bi-plus-lg" aria-hidden="true"></i> Block personal time</a>
       {% else %}
-        <a class="lp-button lp-button--outline lp-button--md" href="#assignment-preferences"><i class="bi bi-sliders" aria-hidden="true"></i> Notification preferences</a>
+        <a class="lp-button lp-button--outline lp-button--md" href="#assignment-preferences" data-pro-open="assignment-preferences"><i class="bi bi-sliders" aria-hidden="true"></i> Notification preferences</a>
         <a class="lp-button lp-button--primary lp-button--md" href="{% url 'notifications:index' %}"><i class="bi bi-bell" aria-hidden="true"></i> Notification inbox</a>
       {% endif %}
     </div>
   </div>
+    <nav class="lp-pro-nav" aria-label="Professional Space navigation">
+      <a href="{% url 'accounts:professional-dashboard' %}"{% if request.resolver_match.view_name == 'accounts:professional-dashboard' %} aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i><span>Overview</span></a>
+      {% if studios %}<a href="{% url 'accounts:professional-schedule' %}"{% if request.resolver_match.view_name == 'accounts:professional-schedule' %} aria-current="page"{% endif %}><i class="bi bi-calendar3" aria-hidden="true"></i><span>Schedule &amp; availability</span></a>{% endif %}
+      <a href="{% url 'accounts:professional-assignments' %}"{% if request.resolver_match.view_name == 'accounts:professional-assignments' %} aria-current="page"{% endif %}><i class="bi bi-list-task" aria-hidden="true"></i><span>Assignments</span></a>
+    </nav>
 </section>

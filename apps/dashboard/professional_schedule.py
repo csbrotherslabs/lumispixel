@@ -1,4 +1,6 @@
-"""Personal weekly calendar and availability; never binds an active studio."""
+"""Personal calendar and availability; never binds an active studio."""
+from calendar import monthrange
+from urllib.parse import urlencode
 from datetime import date, datetime, time, timedelta, timezone as utc
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -133,6 +135,13 @@ def professional_schedule(request):
     settings = PersonalAvailability.objects.filter(user=user).first()
     zone = personal_zone(settings)
     error = ""
+    action = ""
+    view = request.GET.get("view", "week")
+    if view not in {"month", "week", "list"}:
+        raise Http404
+    selected = request.GET.get("studio", "all")
+    if selected not in {"all", "personal", *(str(a.studio.pk) for a in accesses)}:
+        raise Http404
     if request.method == "POST":
         try:
             with transaction.atomic():
@@ -159,7 +168,9 @@ def professional_schedule(request):
                 else:
                     raise ValueError("Choose a supported action.")
             messages.success(request, "Your personal availability was updated.")
-            return redirect("accounts:professional-schedule")
+            query = {key: request.GET[key] for key in ("date", "studio", "view") if key in request.GET}
+            destination = reverse("accounts:professional-schedule")
+            return redirect(destination + ("?" + urlencode(query) if query else ""))
         except (ValueError, OverflowError) as exc:
             error = str(exc) or "Enter valid availability details."
     today = timezone.localdate(timezone.now(), zone)
@@ -171,15 +182,22 @@ def professional_schedule(request):
         selected_date = today
     monday = selected_date - timedelta(days=selected_date.weekday())
     next_week = monday + timedelta(days=7)
-    start = datetime.combine(monday, time.min, tzinfo=zone).astimezone(utc.utc)
-    end = datetime.combine(next_week, time.min, tzinfo=zone).astimezone(utc.utc)
-    selected = request.GET.get("studio", "all")
-    if selected not in {"all", "personal", *(str(a.studio.pk) for a in accesses)}:
-        raise Http404
+    first_month = selected_date.replace(day=1)
+    last_month = selected_date.replace(day=monthrange(selected_date.year, selected_date.month)[1])
+    if view == "month":
+        range_start = first_month - timedelta(days=first_month.weekday())
+        range_end = last_month + timedelta(days=7 - last_month.weekday())
+        previous = (first_month - timedelta(days=1)).replace(day=1)
+        following = last_month + timedelta(days=1)
+    else:
+        range_start, range_end = monday, next_week
+        previous, following = monday - timedelta(days=7), next_week
+    start = datetime.combine(range_start, time.min, tzinfo=zone).astimezone(utc.utc)
+    end = datetime.combine(range_end, time.min, tzinfo=zone).astimezone(utc.utc)
     events = calendar_events(user, accesses, start, end, selected)
     days = []
-    for i in range(7):
-        day = monday + timedelta(days=i)
+    for i in range((range_end - range_start).days):
+        day = range_start + timedelta(days=i)
         a = datetime.combine(day, time.min, tzinfo=zone).astimezone(utc.utc)
         b = datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone).astimezone(utc.utc)
         items = []
@@ -188,7 +206,7 @@ def professional_schedule(request):
                 items.append(dict(item, local_start=max(item["start"], a).astimezone(zone),
                     local_end=min(item["end"], b).astimezone(zone),
                     continues=item["start"] < a or item["end"] > b))
-        days.append({"date": day, "today": day == today, "events": items})
+        days.append({"date": day, "today": day == today, "in_month": day.month == selected_date.month, "events": items})
     edit = None
     if request.GET.get("edit"):
         try:
@@ -201,9 +219,36 @@ def professional_schedule(request):
         edit = {"pk": item.pk, "title": item.title, "kind": item.kind, "blocking": item.blocks_booking,
                 "start": item.starts_at.astimezone(zone).strftime("%Y-%m-%dT%H:%M"),
                 "end": item.ends_at.astimezone(zone).strftime("%Y-%m-%dT%H:%M")}
+    # Drawer forms use the same validated mutation paths; retain user input on errors.
+    drawer = ""
+    hours = {"timezone": str(zone), "days": settings.working_days if settings else [],
+             "start": settings.working_hours_start.strftime("%H:%M") if settings and settings.working_hours_start else "",
+             "end": settings.working_hours_end.strftime("%H:%M") if settings and settings.working_hours_end else ""}
+    if error and action == "save_hours":
+        hours = {"timezone": request.POST.get("timezone_name", ""), "days": request.POST.getlist("working_days"),
+                 "start": request.POST.get("working_hours_start", ""), "end": request.POST.get("working_hours_end", "")}
+        drawer = "availability"
+    if error and action in {"create_block", "edit_block"}:
+        edit = {"pk": block.pk if action == "edit_block" else None, "title": request.POST.get("title", ""),
+                "kind": request.POST.get("kind", ""), "start": request.POST.get("starts_at", ""),
+                "end": request.POST.get("ends_at", ""), "blocking": request.POST.get("blocks_booking") == "on"}
+        drawer = "block-form"
+    elif edit:
+        drawer = "block-form"
+    elif request.GET.get("new"):
+        try:
+            new_date = date.fromisoformat(request.GET["new"])
+            if not range_start <= new_date < range_end:
+                raise ValueError
+        except ValueError:
+            raise Http404 from None
+        edit = {"start": new_date.isoformat() + "T09:00", "end": new_date.isoformat() + "T10:00"}
+        drawer = "block-form"
     return render(request, "photographer_workspace/professional_schedule.html", {
         "days": days, "monday": monday, "sunday": next_week - timedelta(days=1),
-        "previous": (monday - timedelta(days=7)).isoformat(), "next": next_week.isoformat(),
+        "previous": previous.isoformat(), "next": following.isoformat(),
+        "view": view, "selected_date": selected_date.isoformat(), "month": first_month,
+        "hours": hours, "drawer": drawer,
         "today": today.isoformat(), "zone": str(zone), "selected": selected,
         "studios": [{"id": str(a.studio.pk), "name": _studio_name(a.studio), "color": PALETTE[i % len(PALETTE)]}
                     for i, a in enumerate(accesses)],

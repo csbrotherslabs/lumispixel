@@ -262,3 +262,23 @@ class ProfessionalScheduleTests(TestCase):
         self.assertContains(response, 'name="action" value="save_hours"')
         self.assertContains(response, 'name="action" value="create_block"')
         self.assertContains(response, 'aria-label="Weekly schedule"')
+
+    def test_calendar_month_and_list_keep_personal_scope(self):
+        self.booking(self.a, "Month assigned", self.a_member)
+        self.booking(self.a, "Month private unrelated")
+        response = self.client.get(self.url, {"view": "month", "date": "2030-06-03"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["days"]) % 7, 0)
+        self.assertContains(response, "Month assigned")
+        self.assertNotContains(response, "Month private unrelated")
+        self.assertEqual(response.context["view"], "month")
+        response = self.client.get(self.url, {"view": "list", "date": "2030-06-03"})
+        self.assertContains(response, "Month assigned")
+        self.assertContains(response, 'aria-label="Schedule list"')
+        self.assertEqual(self.client.get(self.url, {"view": "invalid"}).status_code, 404)
+
+    def test_calendar_date_prefills_new_personal_block(self):
+        response = self.client.get(self.url, {"view": "month", "date": "2030-06-03", "new": "2030-06-05"})
+        self.assertEqual(response.context["drawer"], "block-form")
+        self.assertEqual(response.context["edit"]["start"], "2030-06-05T09:00")
+        self.assertContains(response, 'name="action" value="create_block"')
