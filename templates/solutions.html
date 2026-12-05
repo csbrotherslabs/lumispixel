@@ -4,7 +4,7 @@
 {% block title %}Photography Solutions for Every Specialty | LumisPixel{% endblock %}
 {% block meta_description %}Explore connected LumisPixel workflows for wedding, portrait, sports, school, corporate, event, real estate, commercial, studio, and destination photography.{% endblock %}
 {% block body_class %}page-solutions-overview lpp-public{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_solutions_overview.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_solutions_overview.css' %}"><link rel="stylesheet" href="{% static 'css/public_marketing_disclosure.css' %}">{% endblock %}
 
 {% block content %}
 <div class="lpp-products lpp-solutions" data-lpp-solutions>
@@ -23,17 +23,18 @@
             <p>From weddings and portraits to sports, studios and commercial work.</p>
           </div>
         </div>
-        <div class="lpp-products__platform-tools">
+        <div class="lpp-products__platform-tools" data-marketing-disclosure>
           <a href="{% url 'core:solution_wedding_photography' %}" data-solution-specialty="wedding"><i class="bi bi-gem" aria-hidden="true"></i><span>Wedding</span></a>
           <a href="{% url 'core:solution_portrait_photography' %}" data-solution-specialty="portrait"><i class="bi bi-person-square" aria-hidden="true"></i><span>Portrait</span></a>
           <a href="{% url 'core:solution_sports_photography' %}" data-solution-specialty="sports"><i class="bi bi-trophy" aria-hidden="true"></i><span>Sports</span></a>
-          <a href="{% url 'core:solution_school_photography' %}" data-solution-specialty="school"><i class="bi bi-mortarboard" aria-hidden="true"></i><span>School</span></a>
-          <a href="{% url 'core:solution_corporate_photography' %}" data-solution-specialty="corporate"><i class="bi bi-building" aria-hidden="true"></i><span>Corporate</span></a>
-          <a href="{% url 'core:solution_event_photography' %}" data-solution-specialty="event"><i class="bi bi-calendar-event" aria-hidden="true"></i><span>Event</span></a>
-          <a href="{% url 'core:solution_real_estate_photography' %}" data-solution-specialty="real-estate"><i class="bi bi-house" aria-hidden="true"></i><span>Real Estate</span></a>
-          <a href="{% url 'core:solution_commercial_photography' %}" data-solution-specialty="commercial"><i class="bi bi-briefcase" aria-hidden="true"></i><span>Commercial</span></a>
-          <a href="{% url 'core:solution_studio_photography' %}" data-solution-specialty="studio"><i class="bi bi-camera-reels" aria-hidden="true"></i><span>Studio</span></a>
-          <a href="{% url 'core:solution_destination_photography' %}" data-solution-specialty="destination"><i class="bi bi-airplane" aria-hidden="true"></i><span>Destination</span></a>
+          <button type="button" class="lpp-marketing-disclosure-toggle" data-marketing-toggle aria-expanded="false" aria-controls="specialty-tool-school specialty-tool-corporate specialty-tool-event specialty-tool-real-estate specialty-tool-commercial specialty-tool-studio specialty-tool-destination"><i class="bi bi-chevron-down" aria-hidden="true"></i><span data-marketing-toggle-label>View 7 more</span></button>
+          <a href="{% url 'core:solution_school_photography' %}" data-solution-specialty="school" id="specialty-tool-school" data-marketing-extra><i class="bi bi-mortarboard" aria-hidden="true"></i><span>School</span></a>
+          <a href="{% url 'core:solution_corporate_photography' %}" data-solution-specialty="corporate" id="specialty-tool-corporate" data-marketing-extra><i class="bi bi-building" aria-hidden="true"></i><span>Corporate</span></a>
+          <a href="{% url 'core:solution_event_photography' %}" data-solution-specialty="event" id="specialty-tool-event" data-marketing-extra><i class="bi bi-calendar-event" aria-hidden="true"></i><span>Event</span></a>
+          <a href="{% url 'core:solution_real_estate_photography' %}" data-solution-specialty="real-estate" id="specialty-tool-real-estate" data-marketing-extra><i class="bi bi-house" aria-hidden="true"></i><span>Real Estate</span></a>
+          <a href="{% url 'core:solution_commercial_photography' %}" data-solution-specialty="commercial" id="specialty-tool-commercial" data-marketing-extra><i class="bi bi-briefcase" aria-hidden="true"></i><span>Commercial</span></a>
+          <a href="{% url 'core:solution_studio_photography' %}" data-solution-specialty="studio" id="specialty-tool-studio" data-marketing-extra><i class="bi bi-camera-reels" aria-hidden="true"></i><span>Studio</span></a>
+          <a href="{% url 'core:solution_destination_photography' %}" data-solution-specialty="destination" id="specialty-tool-destination" data-marketing-extra><i class="bi bi-airplane" aria-hidden="true"></i><span>Destination</span></a>
         </div>
         <p class="lpp-products__platform-note">People, moments and businesses. One connected foundation.</p>
       </div>
@@ -130,3 +131,5 @@
   </section>
 </div>
 {% endblock %}
+
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/public_marketing_disclosure.js' %}" defer></script>{% endblock %}

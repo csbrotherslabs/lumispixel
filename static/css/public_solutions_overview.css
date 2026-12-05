@@ -186,11 +186,11 @@
 .page-solutions-overview .lpp-solutions .lpp-products__platform-tools { grid-template-columns:repeat(5,minmax(0,1fr)); gap:.4rem; }
 .page-solutions-overview .lpp-solutions .lpp-products__platform-tools a { flex-direction:column; justify-content:center; text-align:center; gap:.3rem; padding:.45rem .15rem; font-size:.72rem; min-height:66px; }
 .page-solutions-overview .lpp-solutions .lpp-products__platform-tools a i { width:28px; height:28px; }
-.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-child(6n+2) { --tile:#f7dfc7; --tile-ink:#85461d; }
-.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-child(6n+3) { --tile:#e9ddf6; --tile-ink:#5b3791; }
-.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-child(6n+4) { --tile:#dce8f7; --tile-ink:#275e9b; }
-.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-child(6n+5) { --tile:#f8dfe1; --tile-ink:#9a2944; }
-.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-child(6n+6) { --tile:#d8eee7; --tile-ink:#276a5e; }
+.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-of-type(6n+2) { --tile:#f7dfc7; --tile-ink:#85461d; }
+.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-of-type(6n+3) { --tile:#e9ddf6; --tile-ink:#5b3791; }
+.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-of-type(6n+4) { --tile:#dce8f7; --tile-ink:#275e9b; }
+.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-of-type(6n+5) { --tile:#f8dfe1; --tile-ink:#9a2944; }
+.page-solutions-overview .lpp-solutions .lpp-products__platform-tools a:nth-of-type(6n+6) { --tile:#d8eee7; --tile-ink:#276a5e; }
 .page-solutions-overview .lpp-solutions .lpp-marketing-mobile-copy,
 .page-solutions-overview .lpp-solutions .lpp-marketing-rail-hint,
 .page-solutions-overview .lpp-solutions .lpp-marketing-feature-number { display:none; }

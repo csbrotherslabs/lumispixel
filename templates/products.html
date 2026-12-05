@@ -8,7 +8,7 @@
 {% block twitter_title %}Products | LumisPixel{% endblock %}
 {% block twitter_description %}Explore the tools for managing a photography business and delivering photographs.{% endblock %}
 {% block body_class %}page-products-overview lpp-public{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_products_overview.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_products_overview.css' %}"><link rel="stylesheet" href="{% static 'css/public_marketing_disclosure.css' %}">{% endblock %}
 
 {% block content %}
 <div class="lpp-products" data-lpp-products>
@@ -27,13 +27,14 @@
             <p>Business, galleries, AI, websites, client experience and more.</p>
           </div>
         </div>
-        <div class="lpp-products__platform-tools">
+        <div class="lpp-products__platform-tools" data-marketing-disclosure>
           <a href="{% url 'core:for_photographers' %}" data-platform-tool="workspace"><i class="bi bi-command" aria-hidden="true"></i><span>Workspace</span></a>
           <a href="{% url 'galleries:client_galleries' %}" data-platform-tool="galleries"><i class="bi bi-images" aria-hidden="true"></i><span>Galleries</span></a>
           <a href="{% url 'ai_engine:photo_search' %}" data-platform-tool="ai"><i class="bi bi-stars" aria-hidden="true"></i><span>AI Tools</span></a>
-          <a href="{% url 'photographers:websites' %}" data-platform-tool="websites"><i class="bi bi-window" aria-hidden="true"></i><span>Websites</span></a>
-          <a href="{% url 'clients:for_clients' %}" data-platform-tool="clients"><i class="bi bi-person-heart" aria-hidden="true"></i><span>Client Experience</span></a>
-          <a href="{% url 'marketplace:find_photographer' %}" data-platform-tool="marketplace"><i class="bi bi-compass" aria-hidden="true"></i><span>Marketplace</span></a>
+          <button type="button" class="lpp-marketing-disclosure-toggle" data-marketing-toggle aria-expanded="false" aria-controls="product-tool-websites product-tool-clients product-tool-marketplace"><i class="bi bi-chevron-down" aria-hidden="true"></i><span data-marketing-toggle-label>View 3 more</span></button>
+          <a href="{% url 'photographers:websites' %}" data-platform-tool="websites" id="product-tool-websites" data-marketing-extra><i class="bi bi-window" aria-hidden="true"></i><span>Websites</span></a>
+          <a href="{% url 'clients:for_clients' %}" data-platform-tool="clients" id="product-tool-clients" data-marketing-extra><i class="bi bi-person-heart" aria-hidden="true"></i><span>Client Experience</span></a>
+          <a href="{% url 'marketplace:find_photographer' %}" data-platform-tool="marketplace" id="product-tool-marketplace" data-marketing-extra><i class="bi bi-compass" aria-hidden="true"></i><span>Marketplace</span></a>
         </div>
         <p class="lpp-products__platform-note">AI tools in development · Marketplace preview</p>
       </div>
@@ -106,3 +107,5 @@
   </section>
 </div>
 {% endblock %}
+
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/public_marketing_disclosure.js' %}" defer></script>{% endblock %}

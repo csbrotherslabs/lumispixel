@@ -4,7 +4,7 @@
 {% block title %}Photography Business Hub | LumisPixel{% endblock %}
 {% block meta_description %}Run clients, bookings, contracts, payments, automation, analytics, marketing, and team operations from one connected photography business hub.{% endblock %}
 {% block body_class %}page-business-hub-overview lpp-public{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_business_hub_overview.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_business_hub_overview.css' %}"><link rel="stylesheet" href="{% static 'css/public_marketing_disclosure.css' %}">{% endblock %}
 
 {% block content %}
 <div class="lpp-products lpp-business-hub" data-lpp-business-hub>
@@ -23,18 +23,18 @@
             <p>From your first inquiry to your next opportunity.</p>
           </div>
         </div>
-        <div class="lpp-products__platform-tools">
+        <div class="lpp-products__platform-tools" data-marketing-disclosure>
           <a href="{% url 'core:business_hub_dashboard' %}" data-business-tool="dashboard"><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Dashboard</span></a>
           <a href="{% url 'core:business_hub_client_crm' %}" data-business-tool="client-crm"><i class="bi bi-person-lines-fill" aria-hidden="true"></i><span>Client CRM</span></a>
           <a href="{% url 'core:business_hub_booking_calendar' %}" data-business-tool="booking-calendar"><i class="bi bi-calendar-week" aria-hidden="true"></i><span>Bookings</span></a>
-          <button type="button" class="lpp-hub-tools-toggle" data-hub-tools-toggle aria-expanded="false" aria-controls="hub-tool-ai-business-assistant hub-tool-contracts hub-tool-invoices-payments hub-tool-workflow-automation hub-tool-analytics-reports hub-tool-marketing-growth hub-tool-team-operations"><i class="bi bi-chevron-down" aria-hidden="true"></i><span data-hub-toggle-label>View 7 more</span></button>
-          <a href="{% url 'core:business_hub_ai_business_assistant' %}" data-business-tool="ai-business-assistant" id="hub-tool-ai-business-assistant" data-hub-extra><i class="bi bi-stars" aria-hidden="true"></i><span>AI Assistant</span></a>
-          <a href="{% url 'core:business_hub_contracts' %}" data-business-tool="contracts" id="hub-tool-contracts" data-hub-extra><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Contracts</span></a>
-          <a href="{% url 'core:business_hub_invoices_payments' %}" data-business-tool="invoices-payments" id="hub-tool-invoices-payments" data-hub-extra><i class="bi bi-receipt" aria-hidden="true"></i><span>Payments</span></a>
-          <a href="{% url 'core:business_hub_workflow_automation' %}" data-business-tool="workflow-automation" id="hub-tool-workflow-automation" data-hub-extra><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Automation</span></a>
-          <a href="{% url 'core:business_hub_analytics_reports' %}" data-business-tool="analytics-reports" id="hub-tool-analytics-reports" data-hub-extra><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Analytics</span></a>
-          <a href="{% url 'core:business_hub_marketing_growth' %}" data-business-tool="marketing-growth" id="hub-tool-marketing-growth" data-hub-extra><i class="bi bi-megaphone" aria-hidden="true"></i><span>Marketing</span></a>
-          <a href="{% url 'core:business_hub_team_operations' %}" data-business-tool="team-operations" id="hub-tool-team-operations" data-hub-extra><i class="bi bi-people" aria-hidden="true"></i><span>Team</span></a>
+          <button type="button" class="lpp-marketing-disclosure-toggle" data-marketing-toggle aria-expanded="false" aria-controls="hub-tool-ai-business-assistant hub-tool-contracts hub-tool-invoices-payments hub-tool-workflow-automation hub-tool-analytics-reports hub-tool-marketing-growth hub-tool-team-operations"><i class="bi bi-chevron-down" aria-hidden="true"></i><span data-marketing-toggle-label>View 7 more</span></button>
+          <a href="{% url 'core:business_hub_ai_business_assistant' %}" data-business-tool="ai-business-assistant" id="hub-tool-ai-business-assistant" data-marketing-extra><i class="bi bi-stars" aria-hidden="true"></i><span>AI Assistant</span></a>
+          <a href="{% url 'core:business_hub_contracts' %}" data-business-tool="contracts" id="hub-tool-contracts" data-marketing-extra><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Contracts</span></a>
+          <a href="{% url 'core:business_hub_invoices_payments' %}" data-business-tool="invoices-payments" id="hub-tool-invoices-payments" data-marketing-extra><i class="bi bi-receipt" aria-hidden="true"></i><span>Payments</span></a>
+          <a href="{% url 'core:business_hub_workflow_automation' %}" data-business-tool="workflow-automation" id="hub-tool-workflow-automation" data-marketing-extra><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Automation</span></a>
+          <a href="{% url 'core:business_hub_analytics_reports' %}" data-business-tool="analytics-reports" id="hub-tool-analytics-reports" data-marketing-extra><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Analytics</span></a>
+          <a href="{% url 'core:business_hub_marketing_growth' %}" data-business-tool="marketing-growth" id="hub-tool-marketing-growth" data-marketing-extra><i class="bi bi-megaphone" aria-hidden="true"></i><span>Marketing</span></a>
+          <a href="{% url 'core:business_hub_team_operations' %}" data-business-tool="team-operations" id="hub-tool-team-operations" data-marketing-extra><i class="bi bi-people" aria-hidden="true"></i><span>Team</span></a>
         </div>
         <p class="lpp-products__platform-note">One client view. One connected workspace.</p>
       </div>
@@ -132,4 +132,4 @@
 </div>
 {% endblock %}
 
-{% block extra_js %}{{ block.super }}<script src="{% static 'js/public_business_hub_overview.js' %}" defer></script>{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/public_marketing_disclosure.js' %}" defer></script>{% endblock %}
