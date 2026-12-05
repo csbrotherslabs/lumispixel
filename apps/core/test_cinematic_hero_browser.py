@@ -507,3 +507,108 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(page.locator("[data-lpp-footer]")).to_be_visible()
         finally:
             context.close()
+
+
+    def test_public_responsive_accessibility_matrix(self):
+        from playwright.sync_api import expect
+        # Cover the mobile/desktop navigation breakpoint as well as tablets
+        # and short landscape viewports, in addition to earlier phone tests.
+        for width, height in ((320, 720), (667, 375), (768, 1024),
+                              (1024, 768), (1279, 800), (1280, 800), (1440, 900)):
+            with self.subTest(width=width, height=height):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    for route in ("core:index", "core:pricing"):
+                        page.goto(self.live_server_url + reverse(route))
+                        nav = page.locator("[data-lpp-navigation]")
+                        expect(nav).to_have_attribute("data-lpp-enhanced", "")
+                        expect(page.locator("#preloader")).to_be_hidden()
+                        expect(page.locator("[data-lpp-footer]")).to_be_visible()
+                        expect(page.locator("main h1")).to_have_count(1)
+                        self.assertTrue(page.evaluate("""() =>
+                            document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"""),
+                            f"Document overflows at {width}x{height} on {route}")
+                        roots = page.locator("#main-content > section:visible, [data-lpp-footer]")
+                        for root in roots.all():
+                            self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"),
+                                            f"Section overflows at {width}x{height} on {route}")
+                        toggle = nav.locator(".lpp-nav__toggle")
+                        if width <= 1279:
+                            expect(toggle).to_be_visible()
+                            toggle.click()
+                            expect(toggle).to_have_attribute("aria-expanded", "true")
+                        else:
+                            expect(toggle).to_be_hidden()
+                        products = nav.locator('summary[aria-controls="lpp-nav-products"]')
+                        products.focus()
+                        products.press("Enter")
+                        expect(nav.locator("#lpp-nav-products")).to_be_visible()
+                        self.assertTrue(nav.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        products.press("Escape")
+                        expect(nav.locator("#lpp-nav-products")).to_be_hidden()
+                        expect(products).to_be_focused()
+                        if width <= 1279:
+                            products.press("Escape")
+                            expect(toggle).to_be_focused()
+                            expect(toggle).to_have_attribute("aria-expanded", "false")
+                finally:
+                    context.close()
+
+    def test_keyboard_skip_link_and_fixed_header_focus(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 390, "height": 844},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
+            page.keyboard.press("Tab")
+            skip = page.get_by_role("link", name="Skip to main content")
+            expect(skip).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(page.locator("#main-content")).to_be_focused()
+            link = page.locator("[data-lpp-ending]").get_by_role("link", name="Start free", exact=True)
+            # Put the control beneath the fixed header, then focus normally.
+            link.evaluate("""el => {
+                const header = document.querySelector('[data-lpp-navigation]');
+                window.scrollBy(0, el.getBoundingClientRect().top - header.getBoundingClientRect().bottom + 10);
+            }""")
+            link.focus()
+            expect(link).to_be_focused()
+            self.assertTrue(link.evaluate("""el => el.getBoundingClientRect().top >=
+                document.querySelector('[data-lpp-navigation]').getBoundingClientRect().bottom"""))
+        finally:
+            context.close()
+
+    def test_viewer_keyboard_boundaries_and_pricing_announcements(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 390, "height": 844},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            showroom = page.locator("[data-lpp-showroom]")
+            showroom.locator('[data-showroom-filter="ceremony"]').click()
+            opener = showroom.locator("[data-showroom-photo]:visible [data-showroom-open]").first
+            opener.click()
+            viewer = showroom.locator("[data-showroom-viewer]")
+            close = viewer.locator("[data-showroom-close]")
+            next_photo = viewer.locator("[data-showroom-next]")
+            expect(close).to_be_focused()
+            next_photo.focus()
+            next_photo.press("ArrowRight")
+            expect(next_photo).to_be_disabled()
+            expect(close).to_be_focused()
+            expect(viewer.locator("[data-showroom-viewer-status]")).to_contain_text("photo 2 of 2")
+            page.keyboard.press("Escape")
+            expect(viewer).to_be_hidden()
+            expect(opener).to_be_focused()
+            pricing = page.locator("[data-lpp-pricing]")
+            annual = pricing.locator('[data-billing-option="annual"]')
+            annual.focus()
+            annual.press("Enter")
+            expect(pricing.locator("[data-pricing-announcement]")).to_contain_text("Pro: $16 / month")
+        finally:
+            context.close()

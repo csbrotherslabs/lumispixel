@@ -68,6 +68,7 @@
   const prev = viewer.querySelector('[data-showroom-prev]');
   const next = viewer.querySelector('[data-showroom-next]');
   const close = viewer.querySelector('[data-showroom-close]');
+  const viewerStatus = viewer.querySelector('[data-showroom-viewer-status]');
   let visible = [], active = 0, opener = null;
   function show(index) {
     active = Math.max(0, Math.min(visible.length - 1, index));
@@ -78,6 +79,10 @@
     position.textContent = (active + 1) + ' / ' + visible.length;
     prev.disabled = active === 0;
     next.disabled = active === visible.length - 1;
+    if (viewerStatus) viewerStatus.textContent = image.alt + ', photo ' + (active + 1) + ' of ' + visible.length;
+    // Arrow-key navigation can disable the focused previous/next control.
+    if ((prev.disabled && document.activeElement === prev) ||
+        (next.disabled && document.activeElement === next)) close.focus();
   }
   photos.forEach(photo => {
     const link = photo.querySelector('[data-showroom-open]');

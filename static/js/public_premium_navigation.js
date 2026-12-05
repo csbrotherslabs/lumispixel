@@ -40,6 +40,22 @@
     }
     if (!mobile.matches && wasToggle) root.querySelector('.lpp-nav__top-link').focus();
   }
+  // Browser focus scrolling can leave a link beneath the fixed header.
+  // Only adjust public main/footer controls, never top-layer dialogs or
+  // the navigation's own independently scrolling menu.
+  document.addEventListener('focusin', event => {
+    const target = event.target;
+    if (!target.matches('a,button,summary,input,select,textarea,[tabindex]') ||
+        target.id === 'main-content' || root.contains(target) ||
+        target.closest('dialog,[role="dialog"]') ||
+        !target.closest('#main-content,[data-lpp-footer]')) return;
+    const bounds = target.getBoundingClientRect();
+    const headerBottom = root.getBoundingClientRect().bottom;
+    if (bounds.top < headerBottom + 8 && bounds.bottom > 0 &&
+        headerBottom + 8 < window.innerHeight) {
+      window.scrollBy({top: bounds.top - headerBottom - 8, behavior: 'instant'});
+    }
+  });
   root.setAttribute('data-lpp-enhanced', '');
   syncLayout();
   mobile.addEventListener('change', syncLayout);

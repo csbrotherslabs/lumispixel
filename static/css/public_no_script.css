@@ -3,3 +3,9 @@
 #preloader {
     display: none !important;
 }
+
+/* Legacy reveal effects should not hide public content without scripts. */
+[data-lpp-public-shell] .wow {
+    visibility: visible !important;
+    animation: none !important;
+}

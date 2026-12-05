@@ -502,3 +502,16 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, 'aria-labelledby="lumis-audiences-title"')
         self.assertNotContains(response, "homepage_final_cta.css")
         self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_closing_experience.html")
+
+
+    def test_public_accessibility_hooks_and_semantics(self):
+        for route in ("core:index", "core:pricing", "core:products"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "css/public_accessibility.css", count=1)
+                self.assertContains(response, 'href="#main-content">Skip to main content', count=1)
+                self.assertContains(response, 'id="main-content" tabindex="-1"', count=1)
+                self.assertContains(response, 'aria-label="Back to top"', count=1)
+        home = self.client.get(reverse("core:index"))
+        self.assertContains(home, 'data-showroom-viewer-status role="status"', count=1)
+        self.assertContains(home, 'data-pricing-announcement role="status"', count=1)

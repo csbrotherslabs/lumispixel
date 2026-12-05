@@ -15,7 +15,8 @@
         <button type="button" data-billing-option="monthly" aria-pressed="true">Monthly</button>
         <button type="button" data-billing-option="annual" aria-pressed="false">Annual</button>
       </div>
-      <p data-pricing-status role="status" aria-live="polite">Monthly pricing shown · USD</p>
+      <p data-pricing-status>Monthly pricing shown · USD</p>
+      <p class="lpp-a11y-sr" data-pricing-announcement role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
     <div class="lpp-pricing__plans" aria-label="Pricing plans">
       {% for plan in marketing_pricing_plans %}

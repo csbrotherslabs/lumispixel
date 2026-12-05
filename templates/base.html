@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_footer.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_accessibility.css' %}">
     {% endif %}
     <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
 </head>
@@ -52,7 +53,7 @@
     <a class="skip-link" href="#main-content">Skip to main content</a>
     {% include "partials/preloader.html" %}
 
-    <div class="pointer bnz-pointer" id="bnz-pointer"></div>
+    <div class="pointer bnz-pointer" id="bnz-pointer" aria-hidden="true"></div>
 
     {% block public_navigation %}
     {% if premium_nav.enabled %}
@@ -72,7 +73,7 @@
     {% block footer %}{% if premium_nav.enabled %}{% include "partials/premium_public_footer.html" %}{% else %}{% include "partials/footer.html" %}{% endif %}{% endblock %}
 
     <div class="totop">
-        <a href="#"><i class="bi bi-chevron-up"></i></a>
+        <a href="#" aria-label="Back to top"><i class="bi bi-chevron-up" aria-hidden="true"></i></a>
     </div>
 
     {{ marketing_pricing_plans|json_script:"marketing-pricing-data" }}
