@@ -87,6 +87,7 @@
     .page-solution-detail.lpp-public:has(.lpp-nav[data-lpp-enhanced]) .lpp-solution-detail .lpp-solution-detail__hero { padding-top:calc(var(--lpp-nav-height) + .75rem); }
     .page-solution-detail .lpp-solution-detail__hero-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"back" "copy" "overview" "actions"; gap:.85rem; }
     .page-solution-detail .lpp-solution-detail__back { margin-bottom:-.45rem; }
+    .page-solution-detail.lpp-public .lpp-solution-detail .lpp-solution-detail__hero .lpp-kicker { display:none; }
     .page-solution-detail.lpp-public .lpp-solution-detail .lpp-solution-detail__hero .lpp-heading { font-size:clamp(2.1rem,8.2vw,3.1rem); margin:0 0 .45rem; }
     .page-solution-detail .lpp-solution-detail__tagline { font-size:1.18rem; margin:0 0 .45rem; }
     .page-solution-detail.lpp-public .lpp-solution-detail .lpp-solution-detail__hero .lpp-copy { display:none; }
