@@ -4,16 +4,6 @@
 {% block meta_description %}Choose your LumisPixel experience: photography workspace, personal photo space, or photographer discovery.{% endblock %}
 {% block body_class %}get-started-page lpp-public{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_get_started.css' %}">{% endblock %}
-{% block public_navigation %}
-<header class="lpp-entry-nav" data-lpp-theme="dark">
-  <div class="lpp-entry-nav__inner">
-    <a class="lpp-entry-nav__brand" href="{% url 'core:index' %}" aria-label="LumisPixel home"><img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel" width="250" height="72"></a>
-    <div class="lpp-entry-nav__actions">
-      {% if user.is_authenticated %}<a class="lpp-entry-nav__button" href="{% url 'accounts:account-settings' %}">Account <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}<span>Already have an account?</span><a class="lpp-entry-nav__button" href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
-    </div>
-  </div>
-</header>
-{% endblock %}
 {% block content %}
 <section class="lpp-entry" data-lpp-theme="light" aria-labelledby="get-started-title">
   <div class="lpp-entry__inner">
@@ -94,7 +84,13 @@
     {% if not user.is_authenticated %}<p class="lpp-entry__mobile-signin">Already have an account? <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a></p>{% endif %}
   </div>
 </section>
-{% endblock %}
-{% block footer %}
-<footer class="lpp-entry-footer"><div class="lpp-entry-footer__inner"><small>© LumisPixel</small><nav aria-label="Support and policies"><a href="{% url 'core:privacy_policy' %}">Privacy</a><a href="{% url 'core:terms_of_service' %}">Terms</a><a href="{% url 'core:resources_help_center' %}">Help Center</a></nav></div></footer>
+<section class="lumis-get-started__closing" aria-label="LumisPixel community statement">
+    <img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}" alt="Mountain landscape at sunset" loading="lazy">
+    <div class="lumis-get-started__closing-shade" aria-hidden="true"></div>
+    <div class="lumis-get-started__closing-copy">
+      <blockquote>“Photography brings people together. <br>LumisPixel helps make it last.”</blockquote>
+      <span class="lumis-get-started__closing-line" aria-hidden="true"></span>
+      <p><i aria-hidden="true"></i> PHOTOS&nbsp;&nbsp;&nbsp; PEOPLE&nbsp;&nbsp;&nbsp; POSSIBILITIES <i aria-hidden="true"></i></p>
+    </div>
+  </section>
 {% endblock %}
