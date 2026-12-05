@@ -1,11 +1,12 @@
-{% load static social_preview %}
+{% load static social_preview premium_navigation %}
 {% social_preview as social %}
+{% premium_navigation request as premium_nav %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="{% block viewport_content %}width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0{% endblock %}">
+    <meta name="viewport" content="{% block viewport_content %}width=device-width, initial-scale=1{% if not premium_nav.enabled %}, maximum-scale=1, user-scalable=0{% endif %}{% endblock %}">
     <meta name="description" content="{% block meta_description %}{{ social.description }}{% endblock %}">
     <meta name="author" content="LumisPixel">
     <meta property="og:url" content="{{ social.url }}">
@@ -39,6 +40,10 @@
     <link rel="stylesheet" href="{% static 'css/homepage_pricing_scroll.css' %}">
 <link rel="stylesheet" href="{% static 'css/notification_drawer.css' %}">
   <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+    {% if premium_nav.enabled %}
+    <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
+    {% endif %}
 </head>
 <body class="theme-style--light {% block body_class %}page-inner{% endblock %}">
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -47,10 +52,14 @@
     <div class="pointer bnz-pointer" id="bnz-pointer"></div>
 
     {% block public_navigation %}
-    {% include "partials/navbar.html" %}
-    {% include "partials/sidebar.html" %}
-    {% include "partials/searchbar.html" %}
-    {% include "partials/mobile_responsive.html" %}
+    {% if premium_nav.enabled %}
+        {% include "partials/premium_home_navigation.html" %}
+    {% else %}
+        {% include "partials/navbar.html" %}
+        {% include "partials/sidebar.html" %}
+        {% include "partials/searchbar.html" %}
+        {% include "partials/mobile_responsive.html" %}
+    {% endif %}
     {% endblock %}
 
     <main id="main-content" tabindex="-1">
@@ -83,6 +92,7 @@
     <script src="{% static 'js/homepage_hero_images_v2.js' %}"></script>
     <script src="{% static 'js/homepage_gallery_mapping.js' %}"></script>
     <script src="{% static 'js/homepage_pricing.js' %}"></script>
+    {% if premium_nav.enabled %}<script src="{% static 'js/public_premium_navigation.js' %}" defer></script>{% endif %}
     {% block extra_js %}{% endblock %}
 <script src="{% static 'js/app_alerts.js' %}"></script>
 <script src="{% static 'js/password_visibility.js' %}"></script>

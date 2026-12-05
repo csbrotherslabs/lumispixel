@@ -1,124 +1,119 @@
-{% load static %}
+{% load static notification_tags %}
 {# HP2: one responsive navigation tree, native disclosures, no legacy menu cloning. #}
-<header class="header lpp-nav" data-lpp-navigation data-lpp-theme="dark">
+<header class="header lpp-nav lpp-public" data-lpp-navigation data-lpp-theme="dark">
     <div class="lpp-nav__bar">
         <a class="lpp-nav__brand" href="{% url 'core:index' %}"><img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel"></a>
         <button type="button" class="lpp-nav__toggle" aria-controls="lpp-nav-content" aria-expanded="false" hidden><span aria-hidden="true" class="lpp-nav__hamburger"></span><span data-lpp-toggle-label>Menu</span></button>
         <div class="lpp-nav__content" id="lpp-nav-content">
             <nav aria-label="Primary navigation">
                 <ul class="lpp-nav__list">
-                    <li class="lpp-nav__group active current"><a class="lpp-nav__top-link" href="{% url 'core:index' %}" aria-current="page">Home</a></li>
-            <li class="lpp-nav__group">
-                <a class="lpp-nav__top-link" href="{% url 'core:products' %}">Products</a>
+                    <li class="lpp-nav__group{% if premium_nav.group == 'home' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:index' %}"{% if premium_nav.route == 'core:index' %} aria-current="page"{% endif %}>Home</a></li>
+            <li class="lpp-nav__group{% if premium_nav.group == 'products' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:products' %}"{% if premium_nav.route == 'core:products' %} aria-current="page"{% endif %}>Products</a>
                 <details class="lpp-nav__disclosure" data-lpp-disclosure>
                     <summary aria-label="Explore Products" aria-controls="lpp-nav-products"><span aria-hidden="true" class="lpp-nav__chevron"></span></summary>
                     <div class="lpp-nav__panel" id="lpp-nav-products">
                         <div class="lpp-nav__intro"><span class="lpp-kicker">Products</span><p class="lpp-nav__headline">One connected platform.</p><p>From your first inquiry to the final photograph.</p></div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Create &amp; deliver</p>
-                            <a href="{% url 'core:for_photographers' %}"><strong>Photographer workspace</strong><small>Manage your photography business.</small></a>
-                            <a href="{% url 'galleries:client_galleries' %}"><strong>Client galleries</strong><small>Deliver and share beautiful galleries.</small></a>
-                            <a href="{% url 'ai_engine:photo_search' %}"><strong>AI photo tools</strong><small>Explore photo discovery and planned tools.</small></a>
+                            <a href="{% url 'core:for_photographers' %}"{% if premium_nav.route == 'core:for_photographers' %} aria-current="page"{% endif %}><strong>Photographer workspace</strong><small>Manage your photography business.</small></a>
+                            <a href="{% url 'galleries:client_galleries' %}"{% if premium_nav.route == 'galleries:client_galleries' %} aria-current="page"{% endif %}><strong>Client galleries</strong><small>Deliver and share beautiful galleries.</small></a>
+                            <a href="{% url 'ai_engine:photo_search' %}"{% if premium_nav.route == 'ai_engine:photo_search' %} aria-current="page"{% endif %}><strong>AI photo tools</strong><small>Explore photo discovery and planned tools.</small></a>
                         </div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Connect &amp; grow</p>
-                            <a href="{% url 'photographers:websites' %}"><strong>Photographer websites</strong><small>Explore your online presence.</small></a>
-                            <a href="{% url 'clients:for_clients' %}"><strong>Client experience</strong><small>Make every delivery personal.</small></a>
-                            <a href="{% url 'marketplace:find_photographer' %}"><strong>Marketplace</strong><small>Discover photographers.</small></a>
+                            <a href="{% url 'photographers:websites' %}"{% if premium_nav.route == 'photographers:websites' %} aria-current="page"{% endif %}><strong>Photographer websites</strong><small>Explore your online presence.</small></a>
+                            <a href="{% url 'clients:for_clients' %}"{% if premium_nav.route == 'clients:for_clients' %} aria-current="page"{% endif %}><strong>Client experience</strong><small>Make every delivery personal.</small></a>
+                            <a href="{% url 'marketplace:find_photographer' %}"{% if premium_nav.route == 'marketplace:find_photographer' %} aria-current="page"{% endif %}><strong>Marketplace</strong><small>Discover photographers.</small></a>
                         </div>
                         <div class="lpp-nav__feature" data-lpp-theme="dark"><span class="lpp-kicker">FOR EVERY MOMENT</span><p class="lpp-nav__headline">Your photos, closer.</p><p>Find photos from participating galleries.</p><a class="lpp-text-link" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a></div>
                     </div>
                 </details>
             </li>
-            <li class="lpp-nav__group">
-                <a class="lpp-nav__top-link" href="{% url 'core:solutions' %}">Solutions</a>
+            <li class="lpp-nav__group{% if premium_nav.group == 'solutions' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:solutions' %}"{% if premium_nav.route == 'core:solutions' %} aria-current="page"{% endif %}>Solutions</a>
                 <details class="lpp-nav__disclosure" data-lpp-disclosure>
                     <summary aria-label="Explore Solutions" aria-controls="lpp-nav-solutions"><span aria-hidden="true" class="lpp-nav__chevron"></span></summary>
                     <div class="lpp-nav__panel" id="lpp-nav-solutions">
                         <div class="lpp-nav__intro"><span class="lpp-kicker">Solutions</span><p class="lpp-nav__headline">Built for your kind of photography.</p><p>Explore workflows for different shoots and studios.</p></div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">People &amp; celebrations</p>
-                            <a href="{% url 'core:solution_wedding_photography' %}"><strong>Wedding photography</strong></a>
-                            <a href="{% url 'core:solution_portrait_photography' %}"><strong>Portrait photography</strong></a>
-                            <a href="{% url 'core:solution_event_photography' %}"><strong>Event photography</strong></a>
-                            <a href="{% url 'core:solution_destination_photography' %}"><strong>Destination photography</strong></a>
-                            <a href="{% url 'core:solution_studio_photography' %}"><strong>Studio photography</strong></a>
+                            <a href="{% url 'core:solution_wedding_photography' %}"{% if premium_nav.route == 'core:solution_wedding_photography' %} aria-current="page"{% endif %}><strong>Wedding photography</strong></a>
+                            <a href="{% url 'core:solution_portrait_photography' %}"{% if premium_nav.route == 'core:solution_portrait_photography' %} aria-current="page"{% endif %}><strong>Portrait photography</strong></a>
+                            <a href="{% url 'core:solution_event_photography' %}"{% if premium_nav.route == 'core:solution_event_photography' %} aria-current="page"{% endif %}><strong>Event photography</strong></a>
+                            <a href="{% url 'core:solution_destination_photography' %}"{% if premium_nav.route == 'core:solution_destination_photography' %} aria-current="page"{% endif %}><strong>Destination photography</strong></a>
+                            <a href="{% url 'core:solution_studio_photography' %}"{% if premium_nav.route == 'core:solution_studio_photography' %} aria-current="page"{% endif %}><strong>Studio photography</strong></a>
                         </div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Organizations &amp; brands</p>
-                            <a href="{% url 'core:solution_sports_photography' %}"><strong>Sports photography</strong></a>
-                            <a href="{% url 'core:solution_school_photography' %}"><strong>School photography</strong></a>
-                            <a href="{% url 'core:solution_corporate_photography' %}"><strong>Corporate photography</strong></a>
-                            <a href="{% url 'core:solution_real_estate_photography' %}"><strong>Real estate photography</strong></a>
-                            <a href="{% url 'core:solution_commercial_photography' %}"><strong>Commercial photography</strong></a>
+                            <a href="{% url 'core:solution_sports_photography' %}"{% if premium_nav.route == 'core:solution_sports_photography' %} aria-current="page"{% endif %}><strong>Sports photography</strong></a>
+                            <a href="{% url 'core:solution_school_photography' %}"{% if premium_nav.route == 'core:solution_school_photography' %} aria-current="page"{% endif %}><strong>School photography</strong></a>
+                            <a href="{% url 'core:solution_corporate_photography' %}"{% if premium_nav.route == 'core:solution_corporate_photography' %} aria-current="page"{% endif %}><strong>Corporate photography</strong></a>
+                            <a href="{% url 'core:solution_real_estate_photography' %}"{% if premium_nav.route == 'core:solution_real_estate_photography' %} aria-current="page"{% endif %}><strong>Real estate photography</strong></a>
+                            <a href="{% url 'core:solution_commercial_photography' %}"{% if premium_nav.route == 'core:solution_commercial_photography' %} aria-current="page"{% endif %}><strong>Commercial photography</strong></a>
                         </div>
                         <div class="lpp-nav__feature" data-lpp-theme="dark"><span class="lpp-kicker">FOR PHOTOGRAPHERS</span><p class="lpp-nav__headline">Make room for creativity.</p><p>Explore tools for your next shoot.</p><a class="lpp-text-link" href="{% url 'core:for_photographers' %}">For photographers <span aria-hidden="true">↗</span></a></div>
                     </div>
                 </details>
             </li>
-            <li class="lpp-nav__group">
-                <a class="lpp-nav__top-link" href="{% url 'core:business_hub' %}">Business Hub</a>
+            <li class="lpp-nav__group{% if premium_nav.group == 'business' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:business_hub' %}"{% if premium_nav.route == 'core:business_hub' %} aria-current="page"{% endif %}>Business Hub</a>
                 <details class="lpp-nav__disclosure" data-lpp-disclosure>
                     <summary aria-label="Explore Business Hub" aria-controls="lpp-nav-business"><span aria-hidden="true" class="lpp-nav__chevron"></span></summary>
                     <div class="lpp-nav__panel" id="lpp-nav-business">
                         <div class="lpp-nav__intro"><span class="lpp-kicker">Business Hub</span><p class="lpp-nav__headline">Run the business behind the lens.</p><p>Keep clients, bookings, and business operations connected.</p></div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Manage your studio</p>
-                            <a href="{% url 'core:business_hub_dashboard' %}"><strong>Dashboard</strong></a>
-                            <a href="{% url 'core:business_hub_client_crm' %}"><strong>Client CRM</strong></a>
-                            <a href="{% url 'core:business_hub_booking_calendar' %}"><strong>Booking &amp; calendar</strong></a>
-                            <a href="{% url 'core:business_hub_contracts' %}"><strong>Contracts</strong></a>
-                            <a href="{% url 'core:business_hub_invoices_payments' %}"><strong>Invoices &amp; payments</strong></a>
+                            <a href="{% url 'core:business_hub_dashboard' %}"{% if premium_nav.route == 'core:business_hub_dashboard' %} aria-current="page"{% endif %}><strong>Dashboard</strong></a>
+                            <a href="{% url 'core:business_hub_client_crm' %}"{% if premium_nav.route == 'core:business_hub_client_crm' %} aria-current="page"{% endif %}><strong>Client CRM</strong></a>
+                            <a href="{% url 'core:business_hub_booking_calendar' %}"{% if premium_nav.route == 'core:business_hub_booking_calendar' %} aria-current="page"{% endif %}><strong>Booking &amp; calendar</strong></a>
+                            <a href="{% url 'core:business_hub_contracts' %}"{% if premium_nav.route == 'core:business_hub_contracts' %} aria-current="page"{% endif %}><strong>Contracts</strong></a>
+                            <a href="{% url 'core:business_hub_invoices_payments' %}"{% if premium_nav.route == 'core:business_hub_invoices_payments' %} aria-current="page"{% endif %}><strong>Invoices &amp; payments</strong></a>
                         </div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Work smarter</p>
-                            <a href="{% url 'core:business_hub_workflow_automation' %}"><strong>Workflow automation</strong></a>
-                            <a href="{% url 'core:business_hub_team_operations' %}"><strong>Team operations</strong></a>
-                            <a href="{% url 'core:business_hub_analytics_reports' %}"><strong>Analytics &amp; reports</strong></a>
-                            <a href="{% url 'core:business_hub_marketing_growth' %}"><strong>Marketing &amp; growth</strong></a>
-                            <a href="{% url 'core:business_hub_ai_business_assistant' %}"><strong>AI business assistant</strong><small>Explore the planned assistant.</small></a>
+                            <a href="{% url 'core:business_hub_workflow_automation' %}"{% if premium_nav.route == 'core:business_hub_workflow_automation' %} aria-current="page"{% endif %}><strong>Workflow automation</strong></a>
+                            <a href="{% url 'core:business_hub_team_operations' %}"{% if premium_nav.route == 'core:business_hub_team_operations' %} aria-current="page"{% endif %}><strong>Team operations</strong></a>
+                            <a href="{% url 'core:business_hub_analytics_reports' %}"{% if premium_nav.route == 'core:business_hub_analytics_reports' %} aria-current="page"{% endif %}><strong>Analytics &amp; reports</strong></a>
+                            <a href="{% url 'core:business_hub_marketing_growth' %}"{% if premium_nav.route == 'core:business_hub_marketing_growth' %} aria-current="page"{% endif %}><strong>Marketing &amp; growth</strong></a>
+                            <a href="{% url 'core:business_hub_ai_business_assistant' %}"{% if premium_nav.route == 'core:business_hub_ai_business_assistant' %} aria-current="page"{% endif %}><strong>AI business assistant</strong><small>Explore the planned assistant.</small></a>
                         </div>
                         <div class="lpp-nav__feature" data-lpp-theme="dark"><span class="lpp-kicker">YOUR NEXT CHAPTER</span><p class="lpp-nav__headline">Less admin. More artistry.</p><p>Start building your connected workspace.</p><a class="lpp-text-link" href="{% url 'accounts:get-started' %}">Get started <span aria-hidden="true">↗</span></a></div>
                     </div>
                 </details>
             </li>
-                    <li class="lpp-nav__group"><a class="lpp-nav__top-link" href="{% url 'core:pricing' %}">Pricing</a></li>
-            <li class="lpp-nav__group">
-                <a class="lpp-nav__top-link" href="{% url 'core:resources' %}">Resources</a>
+                    <li class="lpp-nav__group{% if premium_nav.group == 'pricing' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:pricing' %}"{% if premium_nav.route == 'core:pricing' %} aria-current="page"{% endif %}>Pricing</a></li>
+            <li class="lpp-nav__group{% if premium_nav.group == 'resources' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:resources' %}"{% if premium_nav.route == 'core:resources' %} aria-current="page"{% endif %}>Resources</a>
                 <details class="lpp-nav__disclosure" data-lpp-disclosure>
                     <summary aria-label="Explore Resources" aria-controls="lpp-nav-resources"><span aria-hidden="true" class="lpp-nav__chevron"></span></summary>
                     <div class="lpp-nav__panel" id="lpp-nav-resources">
                         <div class="lpp-nav__intro"><span class="lpp-kicker">Resources</span><p class="lpp-nav__headline">Keep learning. Keep creating.</p><p>Guidance for photographers and their clients.</p></div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Learn &amp; explore</p>
-                            <a href="{% url 'core:resources_learning_hub' %}"><strong>Learning hub</strong></a>
-                            <a href="{% url 'core:resources_photography_guides' %}"><strong>Photography guides</strong></a>
-                            <a href="{% url 'core:resources_business_guides' %}"><strong>Business guides</strong></a>
-                            <a href="{% url 'core:resources_ai_learning_center' %}"><strong>AI learning center</strong></a>
-                            <a href="{% url 'core:resources_blog' %}"><strong>Blog</strong></a>
+                            <a href="{% url 'core:resources_learning_hub' %}"{% if premium_nav.route == 'core:resources_learning_hub' %} aria-current="page"{% endif %}><strong>Learning hub</strong></a>
+                            <a href="{% url 'core:resources_photography_guides' %}"{% if premium_nav.route == 'core:resources_photography_guides' %} aria-current="page"{% endif %}><strong>Photography guides</strong></a>
+                            <a href="{% url 'core:resources_business_guides' %}"{% if premium_nav.route == 'core:resources_business_guides' %} aria-current="page"{% endif %}><strong>Business guides</strong></a>
+                            <a href="{% url 'core:resources_ai_learning_center' %}"{% if premium_nav.route == 'core:resources_ai_learning_center' %} aria-current="page"{% endif %}><strong>AI learning center</strong></a>
+                            <a href="{% url 'core:resources_blog' %}"{% if premium_nav.route == 'core:resources_blog' %} aria-current="page"{% endif %}><strong>Blog</strong></a>
                         </div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Support &amp; updates</p>
-                            <a href="{% url 'core:resources_help_center' %}"><strong>Help center</strong></a>
-                            <a href="{% url 'core:resources_video_tutorials' %}"><strong>Video tutorials</strong></a>
-                            <a href="{% url 'core:resources_templates' %}"><strong>Templates</strong></a>
-                            <a href="{% url 'core:resources_release_notes' %}"><strong>Release notes</strong></a>
-                            <a href="{% url 'core:resources_webinars_events' %}"><strong>Webinars &amp; events</strong></a>
+                            <a href="{% url 'core:resources_help_center' %}"{% if premium_nav.route == 'core:resources_help_center' %} aria-current="page"{% endif %}><strong>Help center</strong></a>
+                            <a href="{% url 'core:resources_video_tutorials' %}"{% if premium_nav.route == 'core:resources_video_tutorials' %} aria-current="page"{% endif %}><strong>Video tutorials</strong></a>
+                            <a href="{% url 'core:resources_templates' %}"{% if premium_nav.route == 'core:resources_templates' %} aria-current="page"{% endif %}><strong>Templates</strong></a>
+                            <a href="{% url 'core:resources_release_notes' %}"{% if premium_nav.route == 'core:resources_release_notes' %} aria-current="page"{% endif %}><strong>Release notes</strong></a>
+                            <a href="{% url 'core:resources_webinars_events' %}"{% if premium_nav.route == 'core:resources_webinars_events' %} aria-current="page"{% endif %}><strong>Webinars &amp; events</strong></a>
                         </div>
                         <div class="lpp-nav__feature" data-lpp-theme="dark"><span class="lpp-kicker">HERE TO HELP</span><p class="lpp-nav__headline">Find your way forward.</p><p>Get answers and explore the help center.</p><a class="lpp-text-link" href="{% url 'core:faq' %}">Frequently asked questions <span aria-hidden="true">↗</span></a></div>
                     </div>
                 </details>
             </li>
-            <li class="lpp-nav__group">
-                <a class="lpp-nav__top-link" href="{% url 'core:company' %}">Company</a>
+            <li class="lpp-nav__group{% if premium_nav.group == 'company' %} active current{% endif %}"><a class="lpp-nav__top-link" href="{% url 'core:company' %}"{% if premium_nav.route == 'core:company' %} aria-current="page"{% endif %}>Company</a>
                 <details class="lpp-nav__disclosure" data-lpp-disclosure>
                     <summary aria-label="Explore Company" aria-controls="lpp-nav-company"><span aria-hidden="true" class="lpp-nav__chevron"></span></summary>
                     <div class="lpp-nav__panel" id="lpp-nav-company">
                         <div class="lpp-nav__intro"><span class="lpp-kicker">Company</span><p class="lpp-nav__headline">Photography, connected.</p><p>Meet the people and purpose behind LumisPixel.</p></div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Discover LumisPixel</p>
-                            <a href="{% url 'core:about' %}"><strong>About us</strong></a>
-                            <a href="{% url 'core:our_story' %}"><strong>Our story</strong></a>
-                            <a href="{% url 'core:careers' %}"><strong>Careers</strong></a>
-                            <a href="{% url 'core:partners' %}"><strong>Partners</strong></a>
-                            <a href="{% url 'core:contact' %}"><strong>Contact</strong></a>
+                            <a href="{% url 'core:about' %}"{% if premium_nav.route == 'core:about' %} aria-current="page"{% endif %}><strong>About us</strong></a>
+                            <a href="{% url 'core:our_story' %}"{% if premium_nav.route == 'core:our_story' %} aria-current="page"{% endif %}><strong>Our story</strong></a>
+                            <a href="{% url 'core:careers' %}"{% if premium_nav.route == 'core:careers' %} aria-current="page"{% endif %}><strong>Careers</strong></a>
+                            <a href="{% url 'core:partners' %}"{% if premium_nav.route == 'core:partners' %} aria-current="page"{% endif %}><strong>Partners</strong></a>
+                            <a href="{% url 'core:contact' %}"{% if premium_nav.route == 'core:contact' %} aria-current="page"{% endif %}><strong>Contact</strong></a>
                         </div>
                         <div class="lpp-nav__column"><p class="lpp-nav__column-title">Trust &amp; transparency</p>
-                            <a href="{% url 'core:privacy_policy' %}"><strong>Privacy policy</strong></a>
-                            <a href="{% url 'core:terms_of_service' %}"><strong>Terms of service</strong></a>
-                            <a href="{% url 'core:cookie_policy' %}"><strong>Cookie policy</strong></a>
-                            <a href="{% url 'core:accessibility' %}"><strong>Accessibility</strong></a>
+                            <a href="{% url 'core:privacy_policy' %}"{% if premium_nav.route == 'core:privacy_policy' %} aria-current="page"{% endif %}><strong>Privacy policy</strong></a>
+                            <a href="{% url 'core:terms_of_service' %}"{% if premium_nav.route == 'core:terms_of_service' %} aria-current="page"{% endif %}><strong>Terms of service</strong></a>
+                            <a href="{% url 'core:cookie_policy' %}"{% if premium_nav.route == 'core:cookie_policy' %} aria-current="page"{% endif %}><strong>Cookie policy</strong></a>
+                            <a href="{% url 'core:accessibility' %}"{% if premium_nav.route == 'core:accessibility' %} aria-current="page"{% endif %}><strong>Accessibility</strong></a>
                         </div>
                         <div class="lpp-nav__feature" data-lpp-theme="dark"><span class="lpp-kicker">LET'S CONNECT</span><p class="lpp-nav__headline">Good things begin together.</p><p>Have a question about the platform?</p><a class="lpp-text-link" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a></div>
                     </div>
@@ -127,8 +122,30 @@
                 </ul>
             </nav>
             <div class="lpp-nav__actions">
-                <a class="lpp-nav__signin" href="{% url 'accounts:login' %}">Sign In</a>
-                <a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Get Started <span aria-hidden="true">↗</span></a>
+                {% if request.user.is_authenticated %}
+                    {% unread_notifications as nav_unread_count %}
+                    <a class="nav-notification-link lpp-nav__notification" href="{% url 'notifications:index' %}" data-notification-open aria-haspopup="dialog" aria-controls="notification-drawer" aria-expanded="false" aria-label="Notifications{% if nav_unread_count %}, {{ nav_unread_count }} unread{% endif %}"><i class="bi bi-bell" aria-hidden="true"></i>{% if nav_unread_count %}<span>{% if nav_unread_count > 10 %}10+{% else %}{{ nav_unread_count }}{% endif %}</span>{% endif %}</a>
+                    <details class="lpp-nav__account" data-lpp-disclosure>
+                        <summary aria-label="Your account" aria-controls="lpp-nav-account">
+                            <img src="{% if request.user.has_client_profile and request.user.client_profile.profile_photo %}{{ request.user.client_profile.profile_photo.url }}{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %}{{ request.user.photographer_profile.profile_photo.url }}{% else %}{% static 'img/default-avatar.svg' %}{% endif %}" alt="" class="lpp-nav__avatar">
+                            <span>{{ request.user.first_name|default:request.user.get_username }}</span><span class="lpp-nav__chevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="lpp-nav__account-panel" id="lpp-nav-account">
+                            <p class="lpp-nav__account-name">{{ request.user.get_full_name|default:request.user.get_username }}</p>
+                            {% include "partials/workspace_switcher.html" with switcher_variant="inline" %}
+                            {% if can_access_internal_workspace %}<a href="{% url 'internal_ops:dashboard' %}">LumisPixel Internal</a>{% endif %}
+                            {% if studio_nav_access %}<a href="{{ studio_nav_profile_url }}">My Profile</a>{% endif %}
+                            <a href="{% url 'accounts:account-settings' %}">Account Settings</a>
+                            {% if studio_nav_settings %}<a href="{{ studio_nav_settings_url }}">Workspace Settings</a>{% endif %}
+                            <a href="{% url 'notifications:index' %}">Notifications{% if nav_unread_count %} ({{ nav_unread_count }}){% endif %}</a>
+                            <a href="{% url 'core:help_center' %}">Help Center</a>
+                            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sign Out</button></form>
+                        </div>
+                    </details>
+                {% else %}
+                    <a class="lpp-nav__signin" href="{% url 'accounts:login' %}">Sign In</a>
+                    <a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Get Started <span aria-hidden="true">↗</span></a>
+                {% endif %}
             </div>
         </div>
     </div>

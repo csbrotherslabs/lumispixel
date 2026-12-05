@@ -8,8 +8,13 @@
   const label = toggle.querySelector('[data-lpp-toggle-label]');
   const disclosures = Array.from(root.querySelectorAll('[data-lpp-disclosure]'));
   const mobile = window.matchMedia('(max-width: 1279px)');
+  const drawer = document.getElementById('notification-drawer');
   function closePanels(except = null) {
-    disclosures.forEach(panel => { if (panel !== except) panel.open = false; });
+    disclosures.forEach(panel => {
+      if (panel === except) return;
+      panel.querySelectorAll('details[open]').forEach(child => { child.open = false; });
+      panel.open = false;
+    });
   }
   function setMobileOpen(open, restore = false) {
     if (open && !mobile.matches) return;
@@ -27,7 +32,12 @@
     const wasToggle = focused === toggle;
     toggle.hidden = !mobile.matches;
     if (mobile.matches && wasInside) setMobileOpen(true);
-    else setMobileOpen(false);
+    else if (mobile.matches) setMobileOpen(false);
+    else {
+      content.hidden = false;
+      toggle.setAttribute('aria-expanded', 'false');
+      label.textContent = 'Menu';
+    }
     if (!mobile.matches && wasToggle) root.querySelector('.lpp-nav__top-link').focus();
   }
   root.setAttribute('data-lpp-enhanced', '');
@@ -43,33 +53,37 @@
     });
   });
   document.addEventListener('click', event => {
+    if (drawer?.open || drawer?.contains(event.target)) return;
     if (!root.contains(event.target)) {
       if (mobile.matches && !content.hidden) setMobileOpen(false, content.contains(document.activeElement));
       else closePanels();
     }
   });
   root.addEventListener('focusout', event => {
+    if (drawer?.open || (event.relatedTarget && drawer?.contains(event.relatedTarget))) return;
     if (event.relatedTarget && !root.contains(event.relatedTarget)) {
       if (mobile.matches) setMobileOpen(false);
       else closePanels();
     }
   });
   root.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || drawer?.open) return;
+    const workspace = event.target.closest('[data-workspace-switcher][open]');
+    if (workspace) {
+      workspace.open = false;
+      workspace.querySelector('summary').focus();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const open = disclosures.find(panel => panel.open);
     if (open) {
-      open.open = false;
+      closePanels();
       open.querySelector('summary').focus();
       event.preventDefault();
     } else if (mobile.matches && !content.hidden) {
       setMobileOpen(false, true);
       event.preventDefault();
-    }
-  });
-  root.addEventListener('click', event => {
-    if (event.target.closest('a')) {
-      // Real navigation remains native; do not intercept links or their modifiers.
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) closePanels();
     }
   });
 })();

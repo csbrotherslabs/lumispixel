@@ -177,7 +177,7 @@ Description: Kimono - Photography Agency
         });
 
         // Sticky Header
-        var header = $("header");
+        var header = $("header").not("[data-lpp-navigation]");
         var body = $("body");
         var usesTransparentHeroNav = body.hasClass("page-home");
         function setNavbarState() {
@@ -1580,18 +1580,18 @@ let lastScroll = 800;
 window.addEventListener("scroll", () => {
     const currentScroll = window.pageYOffset;
     if (currentScroll <= 800) {
-        nav.classList.remove(scrollUp);
+        if (nav && !nav.hasAttribute("data-lpp-navigation")) nav.classList.remove(scrollUp);
         $('.totop').removeClass('show');
         return;
     }
     
     if (currentScroll > lastScroll) {
         // down
-        nav.classList.add(scrollUp);
+        if (nav && !nav.hasAttribute("data-lpp-navigation")) nav.classList.add(scrollUp);
         $('.totop').addClass('show');
     } else if (currentScroll < lastScroll) {
         // up
-        nav.classList.remove(scrollUp);
+        if (nav && !nav.hasAttribute("data-lpp-navigation")) nav.classList.remove(scrollUp);
         $('.totop').removeClass('show');
     }
     lastScroll = currentScroll;

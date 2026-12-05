@@ -202,11 +202,12 @@ class MarketingBehaviorTests(TestCase):
         for route in ("core:pricing", "core:products"):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
-                self.assertNotContains(response, "css/public_premium_design.css")
-                self.assertNotContains(response, "lpp-public")
+                self.assertContains(response, "css/public_premium_design.css", count=1)
+                self.assertContains(response, 'class="header lpp-nav lpp-public"')
+                self.assertNotContains(response, 'class="theme-style--light lpp-public')
 
 
-    def test_premium_navigation_is_homepage_only_and_uses_real_routes(self):
+    def test_premium_navigation_uses_real_routes(self):
         home = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(home, "partials/premium_home_navigation.html")
         self.assertNotContains(home, 'class="mr_menu"')
@@ -225,13 +226,24 @@ class MarketingBehaviorTests(TestCase):
         ):
             with self.subTest(route=route):
                 self.assertContains(home, f'href="{reverse(route)}"')
-        for route in ("core:products", "core:pricing"):
-            response = self.client.get(reverse(route))
-            self.assertTemplateNotUsed(response, "partials/premium_home_navigation.html")
-            self.assertNotContains(response, "public_premium_navigation.")
+        routes = self.top_level_routes + self.company_routes + self.resource_routes + self.business_hub_routes + (
+            "core:for_photographers", "core:solution_wedding_photography",
+            "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling",
+            "photographers:websites", "clients:for_clients", "marketplace:find_photographer",
+            "marketplace:marketplace",
+        )
+        for route in routes:
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
+                self.assertContains(response, "css/public_premium_navigation.css", count=1)
+                self.assertContains(response, "js/public_premium_navigation.js", count=1)
+                self.assertNotContains(response, 'class="mr_menu"')
+                self.assertContains(response, 'id="lpp-nav-content"', count=1)
 
     def test_signed_in_home_retains_account_navigation(self):
-        from apps.accounts.models import User
+        from apps.accounts.models import PhotographerProfile, User
 
         user = User.objects.create_user(
             email="premium-navigation@example.com", password="TestPass123!",
@@ -240,10 +252,41 @@ class MarketingBehaviorTests(TestCase):
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
             last_active_workspace=User.Workspace.PHOTOGRAPHER,
         )
+        PhotographerProfile.objects.create(user=user, business_name="North & Pine", onboarding_completed=True)
         self.client.force_login(user)
-        home = self.client.get(reverse("core:index"))
-        self.assertTemplateUsed(home, "partials/navbar.html")
-        self.assertTemplateUsed(home, "partials/mobile_responsive.html")
-        self.assertTemplateNotUsed(home, "partials/premium_home_navigation.html")
-        self.assertContains(home, reverse("accounts:account-settings"))
-        self.assertContains(home, reverse("notifications:index"))
+        for route in ("core:index", "core:pricing", "core:products"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
+                self.assertTemplateNotUsed(response, "partials/navbar.html")
+                self.assertContains(response, reverse("accounts:account-settings"))
+                self.assertContains(response, reverse("notifications:index"))
+                self.assertContains(response, 'data-notification-open')
+                self.assertContains(response, 'data-workspace-switcher')
+                self.assertContains(response, f'action="{reverse("accounts:logout")}"', count=1)
+                self.assertNotContains(response, 'class="lpp-nav__signin"')
+
+    def test_premium_navigation_does_not_select_private_routes(self):
+        from types import SimpleNamespace
+        from .templatetags.premium_navigation import premium_navigation
+
+        for route in ("accounts:login", "accounts:account-settings",
+                      "photographer_workspace:dashboard", "clients:dashboard",
+                      "galleries:stable_gallery_access", "photographers:website-builder",
+                      "core:robots_txt", "internal_ops:dashboard", ""):
+            with self.subTest(route=route):
+                request = SimpleNamespace(resolver_match=SimpleNamespace(view_name=route))
+                self.assertFalse(premium_navigation(request)["enabled"])
+        self.assertFalse(premium_navigation(None)["enabled"])
+
+    def test_premium_navigation_parent_states(self):
+        for route, parent in (
+            ("core:for_photographers", "core:products"),
+            ("core:solution_wedding_photography", "core:solutions"),
+            ("core:business_hub_dashboard", "core:business_hub"),
+            ("core:resources_learning_hub", "core:resources"),
+        ):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertIn("active", self.nav_item(response, parent)["classes"])
+                self.assertIsNone(self.nav_item(response, parent)["aria_current"])
