@@ -389,3 +389,43 @@ class ProfessionalAssignmentTests(TestCase):
         self.assertEqual(report["pending_links"], 0)
         self.assertIsNotNone(report["last_success_at"])
         self.assertEqual(report["last_error_type"], "")
+
+    def test_assignments_uses_shared_shell_and_preserves_preferences(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "photographer_workspace/professional_base.html")
+        self.assertContains(response, 'href="' + self.url + '" aria-current="page"')
+        self.assertContains(response, 'name="action" value="save_preferences"')
+        self.assertContains(response, 'name="in_app"')
+        self.assertContains(response, 'name="email"')
+
+    def test_assignment_table_search_status_and_pagination_are_scoped(self):
+        self.booking.assigned_members.add(self.member)
+        response = self.client.get(self.url, {"q": "private wedding", "kind": "bookings"})
+        self.assertContains(response, "Private wedding")
+        self.assertEqual(response.context["result_count"], 1)
+        self.assertContains(response, "Quick view")
+        self.assertContains(response, 'data-pro-preview')
+        response = self.client.get(self.url, {"q": "not a match"})
+        self.assertEqual(response.context["result_count"], 0)
+        response = self.client.get(self.url, {"status": "not a status"})
+        self.assertEqual(response.context["result_count"], 0)
+        self.assertEqual(self.client.get(self.url, {"page": "bad"}).status_code, 200)
+
+    def test_assignment_pagination_preserves_filters(self):
+        self.booking.assigned_members.add(self.member)
+        for index in range(16):
+            booking = ClientSession.objects.create(
+                photographer=self.studio, client=self.record, session_type="Portrait",
+                event_title=f"Portfolio assignment {index}",
+                starts_at=timezone.now() + timedelta(days=index + 5),
+            )
+            booking.assigned_members.add(self.member)
+        response = self.client.get(self.url, {"q": "Portfolio assignment", "studio": str(self.studio.pk)})
+        self.assertEqual(response.context["result_count"], 16)
+        self.assertEqual(len(response.context["rows"]), 15)
+        self.assertTrue(response.context["page"].has_next())
+        response = self.client.get(self.url, {"q": "Portfolio assignment", "studio": str(self.studio.pk), "page": 2})
+        self.assertEqual(response.context["result_count"], 16)
+        self.assertEqual(len(response.context["rows"]), 1)
+        self.assertContains(response, "Page 2 of 2")

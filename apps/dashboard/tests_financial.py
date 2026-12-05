@@ -289,3 +289,68 @@ class FinancialDatabaseSelectorTests(TestCase):
         self.assertContains(response, 'role="dialog"')
         self.assertContains(response, 'aria-modal="true"')
         self.assertContains(response, "financial_record_drawer.js")
+
+    def test_full_payment_record_redesign_preserves_amount_status_and_links(self):
+        profile = self.profile("payment-detail-refresh")
+        invoice = self.invoice(profile)
+        payment = InvoicePayment.objects.create(
+            photographer=profile, invoice=invoice, amount=Decimal("1000.00"),
+            processor_fee=Decimal("0.00"), status=InvoicePayment.Status.CANCELED,
+            method=InvoicePayment.Method.CASH,
+        )
+        self.client.force_login(profile.user)
+        url = reverse("photographer_workspace:financial_record_detail", args=["payment", payment.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "photographer_workspace/financial/record_page.html")
+        self.assertContains(response, 'id="workspace-page-title"')
+        self.assertContains(response, "Recorded payment amount")
+        self.assertContains(response, "not counted as a completed payment")
+        self.assertContains(response, "$1,000.00")
+        self.assertContains(response, "Financial summary")
+        self.assertContains(response, "Back to transactions")
+        self.assertContains(response, "invoice_detail_refresh.css")
+        self.assertContains(response, "inv-hero")
+        self.assertContains(response, 'aria-label="Payment sections"')
+        self.assertContains(response, "Net recorded amount")
+        self.assertContains(response, "Manage invoice payments")
+        self.assertNotContains(response, "lp-financial-detail__hero")
+        self.assertContains(self.client.get(url + "?tab=related"), 'href="?tab=related" aria-current="page"')
+        self.assertContains(self.client.get(url + "?tab=notes"), 'href="?tab=notes" aria-current="page"')
+        self.assertContains(self.client.get(url + "?tab=unknown"), 'href="?tab=payment" aria-current="page"')
+        self.assertContains(response, reverse("photographer_workspace:invoice_view", args=[invoice.pk]))
+        self.assertContains(response, "not a payment-only audit log")
+        self.assertNotContains(response, "lpw-preview-hero")
+        preview = self.client.get(url, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn("lpw-preview-hero", preview.json()["html"])
+        self.assertNotIn("lp-financial-detail__hero", preview.json()["html"])
+
+    def test_full_refund_and_credit_records_use_shared_detail_layout(self):
+        profile = self.profile("other-record-refresh")
+        invoice = self.invoice(profile)
+        payment = InvoicePayment.objects.create(
+            photographer=profile, invoice=invoice, amount=Decimal("100.00"),
+        )
+        refund = PaymentRefund.objects.create(
+            photographer=profile, payment=payment, amount=Decimal("15.00"),
+            status=PaymentRefund.Status.PENDING,
+        )
+        credit = InvoiceCredit.objects.create(
+            photographer=profile, invoice=invoice, amount=Decimal("25.00"),
+        )
+        self.client.force_login(profile.user)
+        for kind, record, message in (
+            ("refund", refund, "not counted as a completed refund"),
+            ("credit", credit, "non-cash adjustment"),
+        ):
+            with self.subTest(kind=kind):
+                response = self.client.get(reverse("photographer_workspace:financial_record_detail", args=[kind, record.pk]))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, message)
+                self.assertContains(response, "financial_record_page.css")
+        self.assertRedirects(
+            self.client.get(reverse("photographer_workspace:financial_record_detail", args=["invoice", invoice.pk])),
+            reverse("photographer_workspace:invoice_view", args=[invoice.pk]),
+            fetch_redirect_response=False,
+        )

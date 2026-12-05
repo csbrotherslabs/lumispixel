@@ -33,3 +33,45 @@
 .lp-switcher-recovery__icon { font-size:28px; color:#a41c2c; }
 @media(max-width:900px){.lpw-topbar:has(.lp-switcher--topbar){grid-template-columns:minmax(140px,1fr) minmax(100px,1fr) max-content;gap:8px}.lp-switcher--topbar .lp-switcher__trigger{padding:5px;gap:6px}.lp-switcher--topbar .lp-switcher__avatar{width:30px;height:30px;flex-basis:30px}}
 @media(max-width:620px){.lpw-topbar:has(.lp-switcher--topbar){grid-template-columns:minmax(0,1fr) 40px max-content;gap:6px}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search{min-width:0;padding:8px;grid-template-columns:1fr}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search input{width:1px;opacity:0;position:absolute}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search:focus-within{position:absolute;left:10px;right:10px;z-index:160;width:auto;grid-template-columns:24px 1fr}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search:focus-within input{position:static;opacity:1;width:100%}.lp-switcher--topbar .lp-switcher__panel{position:fixed;left:12px;right:12px;top:76px;width:auto;max-width:none}.lp-switcher--topbar .lp-switcher__copy strong{font-size:12px}.lp-switcher--topbar .lp-switcher__copy small{font-size:10px}}
+
+/* Premium shared selector. The trigger follows its host; the menu stays light. */
+.lp-switcher{--switch-gold:#d6b77c;--switch-brand:#8d092a;--switch-ink:#262322;--switch-muted:#6b625d;--switch-border:#ded5d1;--switch-surface:#fdfbfa}
+.lp-switcher__trigger{gap:10px;padding:6px 10px;border-radius:12px}
+.lp-switcher__trigger-copy{gap:2px}
+.lp-switcher__trigger-copy small{font-size:9px;font-weight:650;letter-spacing:.055em;text-transform:uppercase;line-height:1.2}
+.lp-switcher__trigger-copy strong{font-size:13px;line-height:1.3}
+.lp-switcher__avatar{background:#f2e5dc;color:#805e37;font-size:15px}
+.lp-switcher__chevron{font-size:13px}
+.lp-switcher--public{width:236px;flex:0 0 236px}
+.lp-switcher--public .lp-switcher__trigger,.lp-switcher--inline .lp-switcher__trigger{background:#292827;border-color:#514b43;color:#fff;min-height:48px}
+.lp-switcher--public .lp-switcher__trigger:hover,.lp-switcher--public[open] .lp-switcher__trigger,.lp-switcher--inline .lp-switcher__trigger:hover,.lp-switcher--inline[open] .lp-switcher__trigger{background:#34312e;border-color:#a38a5e}
+.lp-switcher--public .lp-switcher__trigger .lp-switcher__avatar,.lp-switcher--inline .lp-switcher__trigger .lp-switcher__avatar{background:var(--switch-gold);color:#26211b}
+.lp-switcher--public .lp-switcher__trigger-copy strong,.lp-switcher--inline .lp-switcher__trigger-copy strong{color:#fff}
+.lp-switcher--public .lp-switcher__trigger-copy small,.lp-switcher--inline .lp-switcher__trigger-copy small{color:#c6beb3}
+.lp-switcher--public .lp-switcher__trigger>.lp-switcher__chevron,.lp-switcher--inline .lp-switcher__trigger>.lp-switcher__chevron{color:var(--switch-gold)}
+.lp-switcher--public .lp-switcher__trigger:focus-visible,.lp-switcher--inline .lp-switcher__trigger:focus-visible{outline-color:var(--switch-gold)}
+.lp-switcher--topbar{max-width:260px}
+.lp-switcher--topbar .lp-switcher__trigger{background:var(--lp-color-surface,#fff);border-color:var(--lp-color-border,#ded5d1)}
+.lp-switcher--topbar .lp-switcher__trigger-copy strong{color:var(--lp-text-primary,#262322)}
+.lp-switcher--topbar .lp-switcher__trigger-copy small{color:var(--lp-text-muted,#6b625d)}
+.lp-switcher--topbar .lp-switcher__trigger>.lp-switcher__chevron{color:var(--lp-text-muted,#6b625d)}
+.lp-switcher__panel{width:360px;color:var(--switch-ink);background:var(--switch-surface);border-color:var(--switch-border);padding:10px;border-radius:16px}
+.lp-switcher__heading{padding:10px 10px 14px;border-color:var(--switch-border)}
+.lp-switcher__heading strong{font-size:16px;color:var(--switch-ink)}
+.lp-switcher__heading small{font-size:12px;color:var(--switch-muted)}
+.lp-switcher__group-label{margin:10px 10px 2px;color:var(--switch-muted);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.lp-switcher__option{min-height:62px;padding:9px;gap:12px}
+.lp-switcher__option .lp-switcher__avatar{width:42px;height:42px;flex-basis:42px;border-radius:10px}
+.lp-switcher__option .lp-switcher__copy strong,.lp-switcher__option .lp-switcher__copy small{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.lp-switcher__option .lp-switcher__copy strong{color:var(--switch-ink);font-size:13px;line-height:1.35}
+.lp-switcher__option .lp-switcher__copy small{color:var(--switch-muted);font-size:12px;line-height:1.35}
+.lp-switcher__option:hover{background:#f3ede9}
+.lp-switcher__option.is-current{background:#f8e6e8}
+.lp-switcher__option.is-current .lp-switcher__avatar{background:#ead3d9;color:var(--switch-brand)}
+.lp-switcher__option.is-current strong,.lp-switcher__check{color:var(--switch-brand)}
+.lp-switcher__footer{display:flex;align-items:flex-start;gap:8px;color:var(--switch-muted);border-color:var(--switch-border);font-size:11px}
+.lp-switcher__footer small{display:block;margin-top:3px;font-size:10px}
+.lp-switcher__footer>i{font-size:13px}
+.lp-switcher--inline .lp-switcher__trigger-copy strong,.lp-switcher--recovery .lp-switcher__trigger-copy strong{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:1400px) and (max-width:1599px){.lp-switcher--public{width:218px;flex-basis:218px}}
+@media(max-width:620px){.lp-switcher--topbar .lp-switcher__trigger-copy small{font-size:8px}.lp-switcher--topbar .lp-switcher__trigger-copy strong{font-size:12px}.lp-switcher--topbar .lp-switcher__trigger{gap:6px}}

@@ -1,0 +1,39 @@
+{% load static notification_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}My Professional Space{% endblock %} | LumisPixel</title>
+  <link rel="icon" href="{% static 'img/lumis_favicon_v1.png' %}">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}">
+  <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+  <link rel="stylesheet" href="{% static 'css/professional_dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/professional_schedule.css' %}">
+</head>
+<body class="lp-professional">
+  {% unread_notifications as nav_unread_count %}
+  <a class="lp-pro-skip" href="#professional-main">Skip to main content</a>
+  <header class="lp-pro-header">
+    <a href="{% url 'core:index' %}" class="lp-pro-brand"><img src="{% static 'img/lumis_logo_v1.png' %}" class="lumis-company-logo" alt="LumisPixel"></a>
+    <div class="lp-pro-header-tools">
+      {% include "partials/workspace_switcher.html" with switcher_variant="professional" %}
+      <nav aria-label="Personal account">
+        <a class="lp-pro-notification" href="{% url 'notifications:index' %}" aria-label="Notifications{% if nav_unread_count %}, {{ nav_unread_count }} unread{% endif %}" title="Notifications"><i class="bi bi-bell" aria-hidden="true"></i>{% if nav_unread_count %}<span class="lp-pro-unread" aria-hidden="true">{{ nav_unread_count }}</span>{% endif %}</a>
+        <details class="lp-pro-account-menu" data-pro-account>
+          <summary aria-label="Account menu"><span class="lp-pro-account-avatar">{% if request.user.has_client_profile and request.user.client_profile.profile_photo %}<img src="{{ request.user.client_profile.profile_photo.url }}" alt="">{% else %}<i class="bi bi-person" aria-hidden="true"></i>{% endif %}</span><span class="lp-pro-account-name">{{ request.user.first_name|default:"My account" }}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+          <div class="lp-pro-account-panel"><strong>{{ request.user.display_name }}</strong><small>Personal account</small><a href="{% url 'accounts:account-settings' %}"><i class="bi bi-gear" aria-hidden="true"></i> Account settings</a><form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button></form></div>
+        </details>
+      </nav>
+    </div>
+  </header>
+  <main class="lp-pro-main lp-container lp-container--wide" id="professional-main">
+    {% block hero %}{% endblock %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'js/workspace_switcher.js' %}"></script>
+  <script src="{% static 'js/professional_space.js' %}"></script>
+</body>
+</html>

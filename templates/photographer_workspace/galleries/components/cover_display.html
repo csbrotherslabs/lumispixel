@@ -1,0 +1,20 @@
+<fieldset class="lp-cover-display" data-cover-display>
+  <legend>Cover display</legend>
+  <p>Choose how much of the screen your cover occupies. Preview the framing before saving.</p>
+  <div class="lp-cover-display__choices">
+    {% for value,label in form.cover_height.field.choices %}
+      <label class="lp-cover-display__choice">
+        <input type="radio" name="{{ form.cover_height.html_name }}" value="{{ value }}"{% if form.cover_height.value == value %} checked{% endif %}>
+        <span class="lp-cover-display__illustration" data-height="{{ value }}" aria-hidden="true"><span></span><span></span><span></span></span>
+        <strong>{{ label }}</strong><small>{% if value == "compact" %}45% of screen{% elif value == "immersive" %}80% of screen{% else %}100% of screen{% endif %}</small>
+      </label>
+    {% endfor %}
+  </div>
+  {{ form.cover_height.errors }}
+  <fieldset class="lp-cover-display__fit"><legend>Image fit</legend>
+    {% for value,label in form.cover_fit.field.choices %}<label><input type="radio" name="{{ form.cover_fit.html_name }}" value="{{ value }}"{% if form.cover_fit.value == value %} checked{% endif %}> <span><strong>{{ label }}</strong><small>{% if value == "cover" %}Fill the available space using your zoom and focal point.{% else %}Keep the entire photo visible, with dark margins if needed. Zoom is paused.{% endif %}</small></span></label>{% endfor %}
+    {{ form.cover_fit.errors }}
+  </fieldset>
+  <p data-cover-cinematic-note{% if form.design_template.value != "cinematic" %} hidden{% endif %}>Cinematic always uses a full-screen, fill-style cover. Your choices are retained for other gallery designs.</p>
+  <p class="lp-cover-display__note">The preview uses a representative desktop screen ratio. Actual framing adapts to each client’s screen.</p>
+</fieldset>

@@ -54,6 +54,15 @@ class Gallery(models.Model):
         KIMONO_MASONRY = "kimono_masonry", "Masonry"
         CINEMATIC = "cinematic", "Cinematic"
 
+    class CoverHeight(models.TextChoices):
+        COMPACT = "compact", "Compact"
+        IMMERSIVE = "immersive", "Immersive"
+        FULLSCREEN = "fullscreen", "Full screen"
+
+    class CoverFit(models.TextChoices):
+        COVER = "cover", "Fill the hero"
+        CONTAIN = "contain", "Show entire image"
+
     class ArchiveReason(models.TextChoices):
         COMPLETED = "completed", "Project Completed"
         EXPIRED = "expired", "Gallery Expired"
@@ -83,6 +92,8 @@ class Gallery(models.Model):
     description = models.TextField(blank=True)
     event_date = models.DateField(blank=True, null=True)
     cover_image = models.ImageField(upload_to="galleries/covers/%Y/%m/", blank=True)
+    cover_height = models.CharField(max_length=12, choices=CoverHeight.choices, default=CoverHeight.IMMERSIVE)
+    cover_fit = models.CharField(max_length=8, choices=CoverFit.choices, default=CoverFit.COVER)
     cover_zoom = models.PositiveSmallIntegerField(default=100, validators=[MinValueValidator(100), MaxValueValidator(300)])
     cover_position_x = models.PositiveSmallIntegerField(default=50, validators=[MinValueValidator(0), MaxValueValidator(100)])
     cover_position_y = models.PositiveSmallIntegerField(default=50, validators=[MinValueValidator(0), MaxValueValidator(100)])

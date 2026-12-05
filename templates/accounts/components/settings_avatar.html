@@ -1,0 +1,4 @@
+<div class="as-avatar as-avatar--{{ avatar_size }}" data-as-avatar>
+  <span data-as-initials{% if account_photo_url %} hidden{% endif %} aria-hidden="true">{{ account_initials }}</span>
+  <img {% if account_photo_url %}src="{{ account_photo_url }}"{% else %}hidden{% endif %} alt="" data-as-avatar-image>
+</div>

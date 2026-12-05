@@ -38,3 +38,13 @@
 .header.header .nav-start-free, .mobile-auth-actions a.nav-start-free, .sidebar-auth-actions a.nav-start-free {background:#d70006;border-color:#d70006;color:#fff!important}
 .header.header .nav-start-free:is(:hover,:focus), .mobile-auth-actions a.nav-start-free:is(:hover,:focus), .sidebar-auth-actions a.nav-start-free:is(:hover,:focus) {background:#b90808;border-color:#b90808;color:#fff!important}
 .header.header .nav-start-free:active, .mobile-auth-actions a.nav-start-free:active, .sidebar-auth-actions a.nav-start-free:active {background:#930606;border-color:#930606;color:#fff!important}
+
+/* Give the authenticated selector enough room without crowding the menu. */
+.header .nav-account:has(.lp-switcher--public){flex-shrink:0}
+.header .header_right_part:has(.lp-switcher--public){flex-shrink:0}
+.header .nav-account:has(.lp-switcher--public) .nav-notification-link{flex:none}
+@media(min-width:1400px) and (max-width:1599px){
+  .header:has(.lp-switcher--public) .mainnav ul.main-menu>li+li{margin-left:12px}
+  .header:has(.lp-switcher--public) .mainnav ul.main-menu>li>a{letter-spacing:.01em}
+  .header:has(.lp-switcher--public) .nav-account{gap:8px;margin-right:10px}
+}

@@ -1,5 +1,7 @@
 """Account-level current assignments, sourced from each authorized studio."""
 from django.contrib import messages
+from django.core.paginator import Paginator
+from urllib.parse import urlencode
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q
@@ -85,10 +87,23 @@ def professional_assignments(request):
     selected, kind = request.GET.get("studio", "all"), request.GET.get("kind", "all")
     if selected not in {"all", *(str(a.studio.pk) for a in accesses)} or kind not in FILTERS:
         raise Http404
+    # Search the authorized, bounded recent-work collection, not studio-wide data.
     rows = assignment_rows(user, accesses, selected, kind)
+    search = request.GET.get("q", "").strip()[:180]
+    status = request.GET.get("status", "")[:120]
+    statuses = sorted({row["status"] for row in rows})
+    if search:
+        term = search.casefold()
+        rows = [row for row in rows if term in (row["title"] or "").casefold()
+                or term in row["studio"].casefold()]
+    if status:
+        rows = [row for row in rows if row["status"] == status]
+    page = Paginator(rows, 15).get_page(request.GET.get("page", 1))
+    filters = urlencode({"studio": selected, "kind": kind, "q": search, "status": status})
     in_app, email = preferences(user)
     return render(request, "photographer_workspace/professional_assignments.html", {
-        "rows": rows[:100], "truncated": len(rows) > 100,
+        "rows": page.object_list, "page": page, "result_count": len(rows),
+        "search": search, "status": status, "statuses": statuses, "filter_query": filters,
         "studios": [{"id": str(a.studio.pk), "name": _studio_name(a.studio)} for a in accesses],
         "selected": selected, "kind": kind, "in_app": in_app, "email": email,
     })

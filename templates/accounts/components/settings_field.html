@@ -1,0 +1,6 @@
+<div class="as-field client-profile-form__field{% if full %} as-field--full{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ label }}{% if optional %} <span class="as-optional">· Optional</span>{% endif %}{% if region %} <b class="as-required" data-required-marker{% if not field.field.required %} hidden{% endif %}><span aria-hidden="true">*</span><span class="lp-sr-only"> required</span></b>{% elif field.field.required %} <b class="as-required"><span aria-hidden="true">*</span><span class="lp-sr-only"> required</span></b>{% endif %}</label>
+  {{ field }}
+  {% if hint %}<small>{{ hint }}</small>{% endif %}
+  {% if field.errors %}<div class="as-field-error">{{ field.errors }}</div>{% endif %}
+</div>

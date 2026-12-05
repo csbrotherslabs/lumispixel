@@ -5090,7 +5090,9 @@ def financial_record_detail_view(request, record_type, pk):
         if record_type == "invoice":
             return redirect(detail["invoice_url"])
         context = _dashboard_context(request, "financial", detail["reference"])
-        context.update({"record": detail, "record_page": True})
+        tab = request.GET.get("tab", "payment")
+        context.update({"record": detail, "record_page": True,
+                        "record_tab": tab if tab in {"payment", "related", "notes"} else "payment"})
         return render(request, "photographer_workspace/financial/record_page.html", context)
     html = render_to_string("photographer_workspace/financial/_record_detail.html", {"record": detail}, request=request)
     return JsonResponse({"html": html, "reference": detail["reference"]})

@@ -96,3 +96,12 @@ class WorkspaceSelectionTests(TestCase):
         self.assertEqual(self.choose("client").status_code, 403)
         response = self.client.get(studio_url(self.studio, "photographer_workspace:dashboard"))
         self.assertNotIn("client", {choice["value"] for choice in response.context["workspace_choices"]})
+
+    def test_shared_account_switcher_marks_current_preferred_context(self):
+        self.choose("client")
+        response = self.client.get(reverse("accounts:account-settings"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["workspace_current"]["value"], "client")
+        self.assertContains(response, "Current workspace")
+        self.assertContains(response, 'value="client" class="lp-switcher__option is-current"')
+        self.assertNotContains(response, "Hidden Studio")
