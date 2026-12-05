@@ -4,6 +4,7 @@
 {% block body_class %}page-home lpp-public{% endblock %}
 {% block viewport_content %}width=device-width, initial-scale=1{% endblock %}
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/public_pricing_experience.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_gallery_showroom.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_workflow_story.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_intelligence.css' %}">
@@ -32,6 +33,7 @@
     {% include "components/premium_workflow_story.html" %}
     {% include "components/premium_gallery_showroom.html" %}
     {% include "components/premium_marketplace_experience.html" %}
+    {% include "components/premium_pricing_experience.html" with pricing_full=False %}
 
     {% include 'components/homepage_mobile_editorial.html' %}
 
@@ -133,53 +135,6 @@
 
     <div class="divider-line-hr"></div>
 
-    <!-- LumisPixel Pricing Preview -->
-    <section class="lumis-pricing-section" aria-labelledby="lumis-pricing-title" data-lumis-pricing>
-        <div class="container">
-            <div class="lumis-pricing-shell">
-                <div class="lumis-pricing-visual wow fadeInLeft">
-                    <div class="lumis-pricing-visual__accent" aria-hidden="true"></div>
-                    <figure class="lumis-pricing-visual__primary">
-                        <img loading="lazy" decoding="async" src="{% static 'img/landing/gallery/executive-portrait.webp' %}" alt="Photographer reviewing a client gallery workflow">
-                    </figure>
-                    <figure class="lumis-pricing-visual__secondary">
-                        <img loading="lazy" decoding="async" src="{% static 'img/landing/gallery/creative-rainbow-portrait.webp' %}" alt="Client photo gallery preview on a photography workstation">
-                    </figure>
-                    <div class="lumis-pricing-visual__callout">
-                        <span>More time behind the camera.</span>
-                        <strong>Less time managing the workflow.</strong>
-                    </div>
-                </div>
+    {% endblock %}
 
-                <div class="lumis-pricing-content wow fadeInRight">
-                    <p class="lumis-pricing-content__eyebrow">SIMPLE PRICING</p>
-                    <h2 class="lumis-pricing-content__title" id="lumis-pricing-title">Start Free. Grow When You’re Ready.</h2>
-                    <p class="lumis-pricing-content__intro">Begin with the essentials, then upgrade as your galleries, clients, and photography business grow.</p>
-
-                    <div class="lumis-pricing-toggle" role="group" aria-label="Billing frequency">
-                        <button class="lumis-pricing-toggle__option is-active" type="button" aria-pressed="true" data-billing-option="monthly">Monthly</button>
-                        <button class="lumis-pricing-toggle__option" type="button" aria-pressed="false" data-billing-option="annual">Annual <span>Save with annual billing</span></button>
-                    </div>
-
-                    <div class="lumis-pricing-plans" aria-label="Pricing plan previews">
-                        {% include "components/pricing_card.html" with plan_name="Free" audience="For photographers getting started." price="$0" monthly_price="$0" annual_price="$0" feature_1="3 active galleries" feature_2="5 GB storage" feature_3="25 CRM contacts" feature_4="100 AI image actions / month" feature_5="Photographer profile & marketplace access" cta_label="Start Free" cta_url=homepage_get_started_url show_cta=request.user.is_anonymous %}
-
-                        {% include "components/pricing_card.html" with plan_name="Pro" audience="For active professional photographers." price="$20 / month" monthly_price="$20 / month" annual_price="$16 / month · billed annually at $192" feature_1="Everything in Free" feature_2="1 TB storage" feature_3="Unlimited galleries & CRM contacts" feature_4="AI culling, editing & photo search" feature_5="Bookings, contracts, invoices & payments" feature_6="Custom domain, branding & gallery sales" cta_label="View Pro" cta_url=homepage_pricing_url highlighted=True badge_text="Most Popular" %}
-
-                        {% include "components/pricing_card.html" with plan_name="Studio" audience="For teams and growing photography businesses." price="$38 / month" monthly_price="$38 / month" annual_price="$30 / month · billed annually at $360" feature_1="Everything in Pro" feature_2="4 TB storage" feature_3="3 included team members" feature_4="Advanced workflow automation" feature_5="Advanced analytics & reporting" feature_6="Team roles, shared calendar & priority support" cta_label="View Studio" cta_url=homepage_pricing_url %}
-                    </div>
-
-                    <!-- Pricing must become database- or configuration-driven before launch. These provisional marketing examples must not be treated as live billing values. -->
-                    <p class="lumis-pricing-note">Pro and Studio pricing is published for launch planning. Paid upgrades are coming soon.</p>
-                    <!-- Future named URL: pricing:compare -->
-                    <a class="lumis-pricing-compare" href="{{ homepage_pricing_url }}">Compare All Features <span aria-hidden="true">→</span></a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-
-
-{% endblock %}
-
-{% block extra_js %}<script src="{% static 'js/public_marketplace_experience.js' %}" defer></script><script src="{% static 'js/public_gallery_showroom.js' %}" defer></script><script src="{% static 'js/public_workflow_story.js' %}" defer></script><script src="{% static 'js/public_intelligence.js' %}" defer></script><script src="{% static 'js/public_platform_showcase.js' %}" defer></script><script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/public_pricing_experience.js' %}" defer></script><script src="{% static 'js/public_marketplace_experience.js' %}" defer></script><script src="{% static 'js/public_gallery_showroom.js' %}" defer></script><script src="{% static 'js/public_workflow_story.js' %}" defer></script><script src="{% static 'js/public_intelligence.js' %}" defer></script><script src="{% static 'js/public_platform_showcase.js' %}" defer></script><script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script>{% endblock %}

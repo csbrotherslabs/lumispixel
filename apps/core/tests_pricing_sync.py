@@ -63,3 +63,45 @@ class PricingMarketingSynchronizationTests(TestCase):
         self.assertContains(response, '"code": "pro"')
         self.assertContains(response, '"monthly": "$20 / month"')
         self.assertContains(response, '"available": false')
+
+
+    def test_shared_pricing_is_server_rendered_and_updates_both_pages(self):
+        pro = Plan.objects.get(code="pro")
+        price = PlanPrice.objects.get(plan=pro, billing_interval=PlanPrice.BillingInterval.MONTHLY, currency="USD")
+        price.amount_cents = 2150
+        price.save(update_fields=["amount_cents", "updated_at"])
+        for route in ("core:index", "core:pricing"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertTemplateUsed(response, "components/premium_pricing_experience.html")
+                self.assertContains(response, 'data-lpp-pricing', count=1)
+                self.assertContains(response, 'data-monthly-copy="$21.50 / month"')
+                self.assertContains(response, "Save $66 per year")
+                self.assertContains(response, 'data-annual-copy="$0"')
+                self.assertContains(response, 'id="pricing-comparison"', count=1)
+                self.assertNotContains(response, 'data-lumis-pricing')
+                self.assertNotContains(response, 'aria-labelledby="lpm-pricing-title"')
+
+    def test_catalog_uses_public_active_usd_plans_and_exact_annual_charge(self):
+        pro = Plan.objects.get(code="pro")
+        PlanPrice.objects.create(plan=pro, billing_interval="monthly", currency="EUR", amount_cents=9900)
+        annual = PlanPrice.objects.get(plan=pro, billing_interval="annual", currency="USD")
+        annual.amount_cents = 19201
+        annual.save(update_fields=["amount_cents", "updated_at"])
+        Plan.objects.filter(code="studio").update(is_public=False)
+        for route in ("core:index", "core:pricing"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "Approx. $16 / month · billed annually at $192.01")
+                self.assertContains(response, 'data-monthly-copy="$20 / month"')
+                self.assertNotContains(response, 'data-pricing-plan="studio"')
+                self.assertNotContains(response, "$99 / month")
+
+    def test_missing_catalog_does_not_publish_hardcoded_prices(self):
+        Plan.objects.update(is_public=False)
+        for route in ("core:index", "core:pricing"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "Pricing is temporarily unavailable")
+                self.assertNotContains(response, 'data-pricing-plan="pro"')
+                self.assertNotContains(response, "$20 / month")

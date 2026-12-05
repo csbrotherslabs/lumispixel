@@ -6,13 +6,13 @@
     --lp-mobile-body: 14px;
     --lp-mobile-red: #c91425;
   }
-  .page-home #main-content > section:not(.wptb-slider):not(.lpp-hero):not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey):not(.lpp-showroom):not(.lpp-market) {
+  .page-home #main-content > section:not(.wptb-slider):not(.lpp-hero):not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey):not(.lpp-showroom):not(.lpp-market):not(.lpp-pricing) {
     position: relative;
     isolation: isolate;
     padding-block: 64px;
     border-top: 1px solid rgba(24, 25, 29, .12);
   }
-  .page-home #main-content > section:not(.wptb-slider):not(.lpp-hero):not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey):not(.lpp-showroom):not(.lpp-market)::before {
+  .page-home #main-content > section:not(.wptb-slider):not(.lpp-hero):not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey):not(.lpp-showroom):not(.lpp-market):not(.lpp-pricing)::before {
     content: "";
     position: absolute;
     inset: 0 auto auto 0;
@@ -104,7 +104,7 @@
   }
 }
 @media (max-width: 390px) {
-  .page-home #main-content > section:not(.wptb-slider):not(.lpp-hero):not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey):not(.lpp-showroom):not(.lpp-market) { padding-block: 52px; }
+  .page-home #main-content > section:not(.wptb-slider):not(.lpp-hero):not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey):not(.lpp-showroom):not(.lpp-market):not(.lpp-pricing) { padding-block: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-home .lumis-pricing-plans,

@@ -49,53 +49,124 @@ def _format_allowance(allowance):
     return f"{allowance.value or 0:,} {label}"
 
 
-def _monthly_text(price):
+def _usd(cents):
+    whole, fraction = divmod(cents, 100)
+    return f"${whole:,}" + (f".{fraction:02d}" if fraction else "")
+
+
+def _monthly_text(price, *, custom=False):
     if price is None or price.amount_cents is None:
-        return "Custom"
+        return "Custom" if custom else "Not published"
     if price.amount_cents == 0:
         return "$0"
-    return f"${price.amount_cents / 100:,.0f} / month"
+    return f"{_usd(price.amount_cents)} / month"
 
 
-def _annual_text(price):
+def _annual_text(price, *, free=False, custom=False):
     if price is None or price.amount_cents is None:
-        return "Custom"
+        return "$0" if free else ("Custom" if custom else "Not published")
     if price.amount_cents == 0:
         return "$0"
-    monthly_equivalent = price.amount_cents / 12 / 100
-    return f"${monthly_equivalent:,.0f} / month · billed annually at ${price.amount_cents / 100:,.0f}"
+    # Round only the monthly equivalent to the nearest cent; the annual
+    # charge remains exact. Mark non-integral cent equivalents as approximate.
+    cents, remainder = divmod(price.amount_cents, 12)
+    equivalent = cents + int(remainder >= 6)
+    prefix = "Approx. " if remainder else ""
+    return f"{prefix}{_usd(equivalent)} / month · billed annually at {_usd(price.amount_cents)}"
 
 
-def pricing_catalog():
+def _annual_savings(monthly, annual):
+    if monthly is None or annual is None:
+        return ""
+    if monthly.amount_cents is None or annual.amount_cents is None:
+        return ""
+    savings = monthly.amount_cents * 12 - annual.amount_cents
+    return _usd(savings) if savings > 0 else ""
+
+
+# Display only selected, meaningful commercial entitlements. These records
+# describe configured plan scope, not independent feature-release readiness.
+COMPARISON_ENTITLEMENTS = (
+    ("basic_photographer_profile", "Photographer profile"),
+    ("full_photographer_website", "Full photographer website"),
+    ("custom_domain", "Custom domain"),
+    ("client_favorites", "Client favorites"),
+    ("booking_calendar", "Booking and calendar tools"),
+    ("contracts", "Contracts"),
+    ("invoices", "Invoices"),
+    ("basic_workflow_automation", "Workflow automation"),
+    ("advanced_workflow_automation", "Advanced automation"),
+    ("team_roles_permissions", "Team roles and permissions"),
+    ("ai_photo_search", "AI photo search (planned)"),
+    ("face_matching", "Face matching (planned)"),
+    ("ai_culling", "AI culling (planned)"),
+    ("ai_editing", "AI editing (planned)"),
+)
+
+COMPARISON_ALLOWANCES = (
+    ("storage_bytes", "Photo storage"),
+    ("active_galleries", "Active galleries"),
+    ("crm_contacts", "CRM contacts"),
+    ("team_members", "Team members"),
+    ("ai_monthly_actions", "AI image actions / month (planned)"),
+)
+
+
+def pricing_catalog(*, include_comparison=False):
     plans = (
         Plan.objects.filter(is_active=True, is_public=True)
         .prefetch_related("prices", "allowances")
         .order_by("sort_order", "pk")
     )
+    if include_comparison:
+        plans = plans.prefetch_related("entitlements")
     catalog = []
     for plan in plans:
-        prices = {item.billing_interval: item for item in plan.prices.all() if item.is_active}
+        # The public catalog is USD. Do not silently display another
+        # currency as dollars or choose an arbitrary multi-currency price.
+        prices = {item.billing_interval: item for item in plan.prices.all()
+                  if item.is_active and item.currency == "USD"}
         allowances = {item.key: item for item in plan.allowances.all()}
-        catalog.append({
+        monthly = prices.get(PlanPrice.BillingInterval.MONTHLY)
+        annual = prices.get(PlanPrice.BillingInterval.ANNUAL)
+        custom = PlanPrice.BillingInterval.CUSTOM in prices
+        free = plan.code == "free" and monthly is not None and monthly.amount_cents == 0
+        item = {
             "code": plan.code,
             "name": plan.name,
             "audience": AUDIENCE.get(plan.code, plan.description),
-            "monthly": _monthly_text(prices.get(PlanPrice.BillingInterval.MONTHLY)),
-            "annual": _annual_text(prices.get(PlanPrice.BillingInterval.ANNUAL)),
+            "monthly": _monthly_text(monthly, custom=custom),
+            "annual": _annual_text(annual, free=free, custom=custom),
+            "annual_savings": _annual_savings(monthly, annual),
             "features": [_format_allowance(allowances[key]) for key in ALLOWANCE_ORDER if key in allowances],
             "available": plan.customer_selectable,
             "featured": plan.code == "pro",
-            "badge": "Most Popular" if plan.code == "pro" else "",
-        })
+            "badge": "For professionals" if plan.code == "pro" else "",
+        }
+        if include_comparison:
+            entitlements = {entry.code: entry.enabled for entry in plan.entitlements.all()}
+            item["comparison"] = {
+                **{key: _format_allowance(allowances[key]) if key in allowances else "Not specified"
+                   for key, _ in COMPARISON_ALLOWANCES},
+                **{key: "Configured" if entitlements.get(key) else "Not configured"
+                   for key, _ in COMPARISON_ENTITLEMENTS},
+            }
+        catalog.append(item)
     return catalog
 
 
 def marketing_pricing(request):
+    route = getattr(getattr(request, "resolver_match", None), "view_name", "")
+    include_comparison = route in {"core:index", "core:pricing"}
     try:
-        catalog = pricing_catalog()
+        catalog = pricing_catalog(include_comparison=include_comparison)
     except DatabaseError:
         catalog = []
-    return {"marketing_pricing_plans": catalog}
+    rows = []
+    if include_comparison and catalog:
+        for key, label in (*COMPARISON_ALLOWANCES, *COMPARISON_ENTITLEMENTS):
+            rows.append({"label": label, "values": [plan["comparison"][key] for plan in catalog]})
+    return {"marketing_pricing_plans": catalog, "marketing_pricing_comparison": rows}
 
 
 def studio_navigation(request):

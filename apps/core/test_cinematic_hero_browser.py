@@ -361,3 +361,58 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 "href", reverse("marketplace:find_photographer"))
         finally:
             context.close()
+
+
+    def test_shared_pricing_toggle_comparison_and_responsive_layout(self):
+        from playwright.sync_api import expect
+        for route in ("core:index", "core:pricing"):
+            for width in (1440, 390, 320):
+                with self.subTest(route=route, width=width):
+                    context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                       reduced_motion="reduce")
+                    try:
+                        page = context.new_page()
+                        page.goto(self.live_server_url + reverse(route))
+                        root = page.locator("[data-lpp-pricing]")
+                        expect(root).to_be_visible()
+                        expect(root.locator("[data-pricing-plan]")).to_have_count(4)
+                        pro = root.locator('[data-pricing-plan="pro"]')
+                        expect(pro.locator("[data-plan-price]")).to_have_text("$20 / month")
+                        annual = root.locator('[data-billing-option="annual"]')
+                        annual.click()
+                        expect(annual).to_have_attribute("aria-pressed", "true")
+                        expect(pro.locator("[data-plan-price]")).to_have_text("$16 / month · billed annually at $192")
+                        expect(pro.locator("[data-plan-savings]")).to_have_text("Save $48 per year")
+                        expect(pro.locator("[data-plan-savings]")).to_be_visible()
+                        expect(pro.get_by_text("Coming soon", exact=True)).to_be_visible()
+                        expect(pro.get_by_role("link")).to_have_count(0)
+                        annual.press("ArrowLeft")
+                        monthly = root.locator('[data-billing-option="monthly"]')
+                        expect(monthly).to_be_focused()
+                        expect(monthly).to_have_attribute("aria-pressed", "true")
+                        expect(pro.locator("[data-plan-savings]")).to_be_hidden()
+                        comparison = root.locator("#pricing-comparison")
+                        comparison.locator("summary").click()
+                        expect(comparison.locator("table")).to_be_visible()
+                        self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        free = root.locator('[data-pricing-plan="free"]').get_by_role("link", name="Start Free")
+                        expect(free).to_have_attribute("href", reverse("accounts:get-started"))
+                        expect(free).to_have_css("background-color", "rgb(208, 0, 0)")
+                    finally:
+                        context.close()
+
+    def test_shared_pricing_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            for route in ("core:index", "core:pricing"):
+                page.goto(self.live_server_url + reverse(route))
+                root = page.locator("[data-lpp-pricing]")
+                expect(root.locator("[data-pricing-toggle]")).to_be_hidden()
+                expect(root.locator('[data-pricing-plan="pro"] [data-plan-price]')).to_have_text("$20 / month")
+                root.locator("#pricing-comparison summary").click()
+                expect(root.locator("#pricing-comparison table")).to_be_visible()
+                expect(root.locator("#pricing-comparison table")).to_contain_text("$16 / month · billed annually at $192")
+        finally:
+            context.close()
