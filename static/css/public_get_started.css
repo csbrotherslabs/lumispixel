@@ -35,7 +35,17 @@
  .get-started-page .lpp-entry__heading { text-align:left; margin:0 0 1.1rem; }
  .get-started-page .lpp-entry__heading h1 { font-size:clamp(2rem,8vw,3.1rem); margin:0 0 .35rem; }
  .get-started-page .lpp-entry__heading p { font-size:.9rem; }
- .get-started-page .lpp-entry__cards { grid-template-columns:minmax(0,1fr); gap:.7rem; }
+ .get-started-page .lpp-entry__cards {
+    grid-template-columns:none; grid-template-rows:auto; grid-auto-flow:column;
+    grid-auto-columns:min(88%,360px); align-items:stretch; gap:.7rem;
+    width:100%; max-width:100%; min-width:0;
+    overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+    scroll-snap-type:x proximity; scroll-padding-inline:4px;
+    padding:4px 4px .85rem; scrollbar-width:thin; scrollbar-color:#a69b90 #e8ddd4;
+ }
+ .get-started-page .lpp-entry__cards > li { scroll-snap-align:start; }
+ .get-started-page .lpp-entry__cards > li .lpp-entry-card { grid-template-rows:1fr auto; }
+
  .get-started-page .lpp-entry-card { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem; padding:.8rem; border-radius:13px; overflow:visible; }
  .get-started-page .lpp-entry-card__media { width:56px; height:56px; min-width:0; border-radius:10px; }
  .get-started-page .lpp-entry-card__illustration,.get-started-page .lpp-entry-card__features { display:none; }
@@ -87,4 +97,14 @@ body.get-started-page.lpp-public .lpp-entry :is(.lpp-entry-card--photos,.lpp-ent
 }
 body.get-started-page.lpp-public .lpp-entry :is(.lpp-entry-card--photos,.lpp-entry-card--hire) .lpp-entry-card__action i {
   color:inherit !important;
+}
+
+/* MP7.11.3 — Mobile swipe rail for the existing compact onboarding cards. */
+.get-started-page .lpp-entry__rail-hint { display:none; }
+.get-started-page .lpp-entry__cards:focus-visible { outline:2px solid #921333; outline-offset:2px; border-radius:10px; }
+@media(max-width:767px) {
+  .get-started-page .lpp-entry__rail-hint { display:flex; justify-content:flex-end; align-items:center; gap:.35rem; color:#625951; font-size:.75rem; margin:0 0 .35rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .get-started-page .lpp-entry__cards { scroll-behavior:auto; }
 }
