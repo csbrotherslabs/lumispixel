@@ -14,6 +14,18 @@ FAILURE_EVENTS = ("hard_bounce", "blocked", "invalid_email", "error")
 FILTERS = ("all", "accepted", "delivered", "partial_delivery", "deferred", "provider_failure", "complaint", "pending", "sending", "retry", "uncertain", "dead", "cancelled", "expired")
 
 
+class RecipientArrayLength(Func):
+    """Count JSON array elements on both supported test/database engines."""
+    function = "jsonb_array_length"
+    output_field = IntegerField()
+    arity = 1
+
+    def as_sqlite(self, compiler, connection, **extra_context):
+        return super().as_sql(
+            compiler, connection, function="json_array_length", **extra_context
+        )
+
+
 def delivery_rows(days, now=None):
     now = now or timezone.now()
     # Only evidence belonging to the current Brevo attempt is eligible.
@@ -26,7 +38,7 @@ def delivery_rows(days, now=None):
     delivered = events.filter(event="delivered").order_by().values("delivery_id").annotate(
         n=Count("recipient_hash", distinct=True)).values("n")
     return rows.annotate(
-        recipient_count=Func("recipients", function="jsonb_array_length", output_field=IntegerField()),
+        recipient_count=RecipientArrayLength("recipients"),
         delivered_count=Coalesce(Subquery(delivered, output_field=IntegerField()), Value(0)),
         has_deferred=Exists(events.filter(event__in=("deferred", "soft_bounce"))),
         has_failure=Exists(events.filter(event__in=FAILURE_EVENTS)),
