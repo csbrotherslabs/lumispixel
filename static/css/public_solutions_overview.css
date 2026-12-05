@@ -168,7 +168,8 @@
     .page-solutions-overview .lpp-products__platform-camera { width:45%; right:-.65rem; }
     .page-solutions-overview .lpp-products__platform-copy { width:66%; }
     .page-solutions-overview.lpp-public .lpp-products__platform h2 { font-size:1.55rem; }
-    .page-solutions-overview .lpp-products__platform-copy p { font-size:.77rem; }
+    .page-solutions-overview .lpp-products__platform-copy p { display:none; }
+    .page-solutions-overview .lpp-products__platform-copy h2 { margin:0; }
     .page-solutions-overview .lpp-products__platform-tools { gap:.35rem; }
     .page-solutions-overview .lpp-products__platform-tools a { gap:.28rem; padding:.32rem; font-size:.64rem; min-height:44px; }
     .page-solutions-overview .lpp-products__platform-tools a i { width:24px; height:24px; font-size:.86rem; }
