@@ -187,3 +187,20 @@ class MarketingBehaviorTests(TestCase):
         with self.assertRaises(NoReverseMatch):
             reverse("photographers:for_photographers")
         self.assertEqual(self.client.get("/photographer/for-photographers/").status_code, 404)
+
+    def test_premium_homepage_design_is_opt_in_and_preserves_cta_routes(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertContains(home, "page-home lpp-public")
+        self.assertContains(home, "css/public_premium_design.css")
+        self.assertContains(home, 'content="width=device-width, initial-scale=1"')
+        self.assertContains(home, 'class="lumis-final-cta lpp-close"')
+        self.assertContains(home, 'class="lpm-section lpm-close lpp-close lpp-close--mobile"')
+        self.assertContains(home, "lpp-button--primary")
+        self.assertContains(home, reverse("accounts:get-started"))
+        self.assertContains(home, reverse("accounts:find-photos-placeholder"))
+        self.assertContains(home, reverse("marketplace:find_photographer"))
+        for route in ("core:pricing", "core:products"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertNotContains(response, "css/public_premium_design.css")
+                self.assertNotContains(response, "lpp-public")
