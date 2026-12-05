@@ -90,7 +90,7 @@ def professional_assignments(request):
     # Search the authorized, bounded recent-work collection, not studio-wide data.
     rows = assignment_rows(user, accesses, selected, kind)
     search = request.GET.get("q", "").strip()[:180]
-    status = request.GET.get("status", "")
+    status = request.GET.get("status", "")[:120]
     statuses = sorted({row["status"] for row in rows})
     if search:
         term = search.casefold()

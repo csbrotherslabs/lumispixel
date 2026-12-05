@@ -8,10 +8,10 @@
     <section class="lp-pro-card lp-cal-card" aria-labelledby="calendar-title">
       <div class="lp-cal-toolbar">
         <div class="lp-cal-date-heading"><span class="lp-pro-eyebrow">My calendar</span><h2 id="calendar-title">{% if view == "month" %}{{ month|date:"F Y" }}{% else %}{{ monday|date:"M j" }} – {{ sunday|date:"M j, Y" }}{% endif %}</h2><p>{{ event_count }} events · {{ zone }}</p></div>
-        <nav class="lp-cal-nav" aria-label="Calendar period">
-          <a href="?date={{ previous }}&amp;studio={{ selected }}&amp;view={{ view }}" aria-label="Previous period"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <nav class="lp-cal-nav" aria-label="{% if view == 'month' %}Calendar month{% else %}Calendar week{% endif %}">
+          <a href="?date={{ previous }}&amp;studio={{ selected }}&amp;view={{ view }}" aria-label="{% if view == 'month' %}Previous month{% else %}Previous week{% endif %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
           <a href="?date={{ today }}&amp;studio={{ selected }}&amp;view={{ view }}">Today</a>
-          <a href="?date={{ next }}&amp;studio={{ selected }}&amp;view={{ view }}" aria-label="Next period"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+          <a href="?date={{ next }}&amp;studio={{ selected }}&amp;view={{ view }}" aria-label="{% if view == 'month' %}Next month{% else %}Next week{% endif %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
         </nav>
         <nav class="lp-cal-views" aria-label="Calendar view"><a href="?view=month&amp;date={{ selected_date }}&amp;studio={{ selected }}"{% if view == "month" %} aria-current="page"{% endif %}>Month</a><a href="?view=week&amp;date={{ selected_date }}&amp;studio={{ selected }}"{% if view == "week" %} aria-current="page"{% endif %}>Week</a><a href="?view=list&amp;date={{ selected_date }}&amp;studio={{ selected }}"{% if view == "list" %} aria-current="page"{% endif %}>List</a></nav>
         <form method="get" class="lp-cal-filter"><input type="hidden" name="view" value="{{ view }}">
@@ -66,7 +66,7 @@
           <p class="lp-pro-foot">Blocked time and vacation always prevent new conflicting bookings.</p>
           <button class="lp-button lp-button--primary lp-button--md" type="submit">{% if edit.pk %}Save changes{% else %}Add personal time{% endif %}</button>
         </form>
-        {% if edit.pk %}<form method="post" class="lp-cal-delete">{% csrf_token %}<input type="hidden" name="action" value="delete_block"><input type="hidden" name="block_id" value="{{ edit.pk }}"><button type="submit">Delete personal time</button> <a href="?date={{ selected_date }}&amp;studio={{ selected }}&amp;view={{ view }}">Cancel</a></form>{% endif %}
+        {% if edit.pk %}<form method="post" class="lp-cal-delete">{% csrf_token %}<input type="hidden" name="action" value="delete_block"><input type="hidden" name="block_id" value="{{ edit.pk }}"><button type="submit" data-pro-confirm-delete>Delete personal time</button> <a href="?date={{ selected_date }}&amp;studio={{ selected }}&amp;view={{ view }}">Cancel</a></form>{% endif %}
       </section>
     </div>
 {% endblock %}

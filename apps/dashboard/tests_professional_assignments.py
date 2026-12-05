@@ -411,3 +411,21 @@ class ProfessionalAssignmentTests(TestCase):
         response = self.client.get(self.url, {"status": "not a status"})
         self.assertEqual(response.context["result_count"], 0)
         self.assertEqual(self.client.get(self.url, {"page": "bad"}).status_code, 200)
+
+    def test_assignment_pagination_preserves_filters(self):
+        self.booking.assigned_members.add(self.member)
+        for index in range(16):
+            booking = ClientSession.objects.create(
+                photographer=self.studio, client=self.record, session_type="Portrait",
+                event_title=f"Portfolio assignment {index}",
+                starts_at=timezone.now() + timedelta(days=index + 5),
+            )
+            booking.assigned_members.add(self.member)
+        response = self.client.get(self.url, {"q": "Portfolio assignment", "studio": str(self.studio.pk)})
+        self.assertEqual(response.context["result_count"], 16)
+        self.assertEqual(len(response.context["rows"]), 15)
+        self.assertTrue(response.context["page"].has_next())
+        response = self.client.get(self.url, {"q": "Portfolio assignment", "studio": str(self.studio.pk), "page": 2})
+        self.assertEqual(response.context["result_count"], 16)
+        self.assertEqual(len(response.context["rows"]), 1)
+        self.assertContains(response, "Page 2 of 2")

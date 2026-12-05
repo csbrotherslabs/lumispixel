@@ -282,3 +282,13 @@ class ProfessionalScheduleTests(TestCase):
         self.assertEqual(response.context["drawer"], "block-form")
         self.assertEqual(response.context["edit"]["start"], "2030-06-05T09:00")
         self.assertContains(response, 'name="action" value="create_block"')
+
+    def test_invalid_personal_time_keeps_drawer_and_submitted_values(self):
+        response = self.client.post(self.url + "?view=month&date=2030-06-03", {
+            "action": "create_block", "kind": "blocked", "title": "Keep my title",
+            "starts_at": "2030-06-03T10:00", "ends_at": "2030-06-03T09:00",
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.context["drawer"], "block-form")
+        self.assertEqual(response.context["view"], "month")
+        self.assertContains(response, "Keep my title", status_code=400)

@@ -164,3 +164,10 @@ a.lp-pro-row:hover{background:var(--lp-color-page);color:var(--lp-text-brand);bo
 .lp-professional .lp-cal-form label,.lp-professional .lp-cal-form legend{letter-spacing:normal;text-transform:none}
 @media(max-width:800px){.lp-pro-overview-grid{grid-template-columns:1fr}.lp-pro-account-name{display:none}.lp-pro-hero .lp-pro-nav{padding:0 var(--lp-space-3);gap:var(--lp-space-2)}.lp-pro-text-link{white-space:normal}}
 @media(max-width:540px){.lp-professional .lp-pro-header{position:relative;min-height:0}.lp-pro-brand img{width:118px;height:36px}.lp-pro-header-tools{flex-wrap:nowrap}.lp-pro-hero .lp-pro-nav a{flex:0 1 auto;font-size:var(--lp-type-caption)}.lp-pro-metrics .lp-pro-metric{padding:var(--lp-space-3)}.lp-pro-drawer{padding:var(--lp-space-4)}}
+
+.lp-pro-header .lp-switcher__trigger-copy strong{white-space:normal;overflow-wrap:anywhere}
+.lp-pro-header .lp-switcher--professional .lp-switcher__trigger{min-height:48px}
+.lp-pro-hero .lp-pro-nav a:focus-visible{outline-offset:-3px}
+.lp-pro-table-wrap:focus-visible{outline:2px solid var(--lp-color-brand);outline-offset:2px}
+.lp-pro-drawer .lp-cal-form input:not([type=checkbox]),.lp-pro-drawer .lp-cal-form select{width:100%}
+@media(prefers-reduced-motion:reduce){.lp-professional *, .lp-professional *::before,.lp-professional *::after{scroll-behavior:auto;transition:none;animation:none}}

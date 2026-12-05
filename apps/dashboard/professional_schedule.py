@@ -233,9 +233,9 @@ def professional_schedule(request):
                 "kind": request.POST.get("kind", ""), "start": request.POST.get("starts_at", ""),
                 "end": request.POST.get("ends_at", ""), "blocking": request.POST.get("blocks_booking") == "on"}
         drawer = "block-form"
-    elif edit:
+    elif not drawer and edit:
         drawer = "block-form"
-    elif request.GET.get("new"):
+    elif not drawer and request.GET.get("new"):
         try:
             new_date = date.fromisoformat(request.GET["new"])
             if not range_start <= new_date < range_end:

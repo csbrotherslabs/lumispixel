@@ -103,3 +103,6 @@
 .lp-cal-date-link:hover{background:var(--lp-color-brand-subtle)}
 @media(min-width:951px){.lp-cal-view-month{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media(max-width:950px){.lp-cal-view-month .lp-cal-day{min-height:0}.lp-cal-view-month .lp-cal-day h3{justify-content:flex-start}}
+
+.lp-cal-date-link{min-width:44px;min-height:44px}
+.lp-cal-view-month .lp-cal-day:last-child,.lp-cal-view-list .lp-cal-day:last-child{border-bottom:0}

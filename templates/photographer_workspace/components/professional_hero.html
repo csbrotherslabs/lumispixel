@@ -20,7 +20,7 @@
         {% if not studios %}<a class="lp-button lp-button--primary lp-button--md" href="{% url 'accounts:professional-assignments' %}">My assignments</a>{% endif %}
       {% elif current_label == "Schedule" %}
         <a class="lp-button lp-button--outline lp-button--md" href="#availability" data-pro-open="availability"><i class="bi bi-calendar-check" aria-hidden="true"></i> Manage availability</a>
-        <a class="lp-button lp-button--primary lp-button--md" href="#block-form" data-pro-open="block-form"><i class="bi bi-plus-lg" aria-hidden="true"></i> Block personal time</a>
+        <a class="lp-button lp-button--primary lp-button--md" {% if edit.pk %}href="?view={{ view }}&amp;date={{ selected_date }}&amp;studio={{ selected }}&amp;new={{ selected_date }}#block-form"{% else %}href="#block-form" data-pro-open="block-form"{% endif %}><i class="bi bi-plus-lg" aria-hidden="true"></i> Block personal time</a>
       {% else %}
         <a class="lp-button lp-button--outline lp-button--md" href="#assignment-preferences" data-pro-open="assignment-preferences"><i class="bi bi-sliders" aria-hidden="true"></i> Notification preferences</a>
         <a class="lp-button lp-button--primary lp-button--md" href="{% url 'notifications:index' %}"><i class="bi bi-bell" aria-hidden="true"></i> Notification inbox</a>
