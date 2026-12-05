@@ -12,11 +12,12 @@
 
 {% block content %}
 <div class="lpp-products" data-lpp-products>
-  <section class="lpp-products__intro" data-lpp-theme="dark" aria-labelledby="products-title">
+  <section class="lpp-products__intro" data-lpp-theme="dark" data-marketing-hero="products" aria-labelledby="products-title">
     <div class="lpp-container">
       <p class="lpp-kicker">LUMISPIXEL / PRODUCTS</p>
+      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Platform</span><img src="{% static 'img/marketing/heroes/products.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="products-title"><span class="lpp-marketing-desktop-copy">Tools for your <em class="lpp-editorial">photography business.</em></span><span class="lpp-marketing-mobile-copy">Products</span></h1>
-      <p class="lpp-copy">Manage your business, deliver client galleries and build your online presence. Explore the tools for every stage of your work.</p>
+      <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Manage your business, deliver client galleries and build your online presence. Explore the tools for every stage of your work.</span><span class="lpp-marketing-mobile-copy">Manage your photography business in one place.</span></p>
       <div class="lpp-actions">
         {% if request.user.is_authenticated %}
           {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
@@ -31,37 +32,43 @@
   <section class="lpp-products__catalog" id="platform" aria-labelledby="platform-title">
     <div class="lpp-container">
       <header class="lpp-products__catalog-heading">
-        <h2 id="platform-title"><span class="lpp-marketing-desktop-copy">Explore our products</span><span class="lpp-marketing-mobile-copy">Products</span></h2>
+        <h2 id="platform-title"><span class="lpp-marketing-desktop-copy">Explore our products</span><span class="lpp-marketing-mobile-copy">Explore tools</span></h2>
         <p>Choose a product to learn more.</p>
       </header>
       <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
       <div class="lpp-products__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="platform-title">
         <a class="lpp-products__card" data-product-card="workspace" href="{% url 'core:for_photographers' %}">
+          <img class="lpp-marketing-product-art" src="{% static 'img/marketing/products/photographer-workspace.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async">
           <span class="lpp-products__icon"><i class="bi bi-command" aria-hidden="true"></i></span>
           <h3>Photographer Workspace</h3><p><span class="lpp-marketing-desktop-copy">Manage clients, bookings, contracts, invoices and everyday workflows in one place.</span><span class="lpp-marketing-mobile-copy">Manage clients, bookings, contracts and invoices.</span></p>
           <span class="lpp-products__card-action">Explore workspace <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
         <a class="lpp-products__card" data-product-card="galleries" href="{% url 'galleries:client_galleries' %}">
+          <img class="lpp-marketing-product-art" src="{% static 'img/marketing/products/client-galleries.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async">
           <span class="lpp-products__icon"><i class="bi bi-images" aria-hidden="true"></i></span>
           <h3>Client Galleries</h3><p><span class="lpp-marketing-desktop-copy">Deliver, share and organize photographs in beautiful, personalized online galleries.</span><span class="lpp-marketing-mobile-copy">Organize and deliver client photos.</span></p>
           <span class="lpp-products__card-action">Explore galleries <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
         <a class="lpp-products__card" data-product-card="ai" href="{% url 'ai_engine:photo_search' %}">
+          <img class="lpp-marketing-product-art" src="{% static 'img/marketing/products/ai-photo-tools.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async">
           <span class="lpp-products__card-top"><span class="lpp-products__icon"><i class="bi bi-stars" aria-hidden="true"></i></span><span class="lpp-products__status">In development</span></span>
           <h3>AI Photo Tools</h3><p><span class="lpp-marketing-desktop-copy">Explore planned intelligent photo search, face matching, culling and editing workflows.</span><span class="lpp-marketing-mobile-copy">AI search, face matching, culling and editing in development or planned.</span></p>
           <span class="lpp-products__card-action">Explore AI tools <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
         <a class="lpp-products__card" data-product-card="websites" href="{% url 'photographers:websites' %}">
+          <img class="lpp-marketing-product-art" src="{% static 'img/marketing/products/photographer-websites.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async">
           <span class="lpp-products__icon"><i class="bi bi-window" aria-hidden="true"></i></span>
           <h3>Photographer Websites</h3><p><span class="lpp-marketing-desktop-copy">Showcase your portfolio, present your services and give potential clients a way to contact you.</span><span class="lpp-marketing-mobile-copy">Show your work, services and contact details.</span></p>
           <span class="lpp-products__card-action">Explore websites <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
         <a class="lpp-products__card" data-product-card="clients" href="{% url 'clients:for_clients' %}">
+          <img class="lpp-marketing-product-art" src="{% static 'img/marketing/products/client-experience.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async">
           <span class="lpp-products__icon"><i class="bi bi-person-heart" aria-hidden="true"></i></span>
           <h3>Client Experience</h3><p><span class="lpp-marketing-desktop-copy">Give clients a dedicated place to revisit their photographs and interact with their photographer.</span><span class="lpp-marketing-mobile-copy">Help clients access and revisit their photos.</span></p>
           <span class="lpp-products__card-action"><span class="lpp-marketing-desktop-copy">Explore client experience</span><span class="lpp-marketing-mobile-copy">Client experience</span> <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
         </a>
         <a class="lpp-products__card" data-product-card="marketplace" href="{% url 'marketplace:find_photographer' %}">
+          <img class="lpp-marketing-product-art" src="{% static 'img/marketing/products/marketplace.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async">
           <span class="lpp-products__card-top"><span class="lpp-products__icon"><i class="bi bi-compass" aria-hidden="true"></i></span><span class="lpp-products__status">Preview</span></span>
           <h3>Marketplace</h3><p><span class="lpp-marketing-desktop-copy">Explore the planned experience for connecting photographers with people looking for their next shoot.</span><span class="lpp-marketing-mobile-copy">Planned photographer discovery and connections.</span></p>
           <span class="lpp-products__card-action">Explore marketplace <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
@@ -73,7 +80,7 @@
   <section class="lpp-products__closing" aria-labelledby="products-next-title">
     <div class="lpp-container">
       <div class="lpp-products__closing-inner">
-        <div><h2 id="products-next-title">Find the right tools for your work.</h2><p>Compare plans or get in touch with our team.</p></div>
+        <div><h2 id="products-next-title"><span class="lpp-marketing-desktop-copy">Find the right tools for your work.</span><span class="lpp-marketing-mobile-copy">Plans &amp; support</span></h2><p>Compare plans or get in touch with our team.</p></div>
         <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">Compare plans</a><a class="lpp-text-link" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a></div>
       </div>
     </div>

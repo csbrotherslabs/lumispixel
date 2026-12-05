@@ -109,3 +109,119 @@
     .lpp-detail .lpp-gallery-marketing__design-copy p > .lpp-marketing-desktop-copy { display:none; }
     .lpp-detail .lpp-gallery-marketing__design-copy p > .lpp-marketing-mobile-copy { display:inline; }
 }
+
+
+/* MP7.3 — editorial mobile heroes + two complementary card treatments.
+   All art is decorative, self-contained SVG; desktop layouts are retained. */
+:is(.lpp-products,.lpp-detail) :is(.lpp-marketing-hero-art,.lpp-marketing-product-art,.lpp-marketing-feature-number) { display:none; }
+@media(max-width:767px) {
+    [data-marketing-hero="products"] { --mp-hero:#eee5d9; --mp-accent:#795c43; }
+    [data-marketing-hero="photographer-workspace"] { --mp-hero:#e8ebe3; --mp-accent:#52674f; }
+    [data-marketing-hero="client-galleries"] { --mp-hero:#eee2d6; --mp-accent:#805d44; }
+    [data-marketing-hero="ai-photo-tools"] { --mp-hero:#eae5f1; --mp-accent:#67527d; }
+    [data-marketing-hero="photographer-websites"] { --mp-hero:#e3e9ee; --mp-accent:#4d667e; }
+    [data-marketing-hero="client-experience"] { --mp-hero:#f1e2e1; --mp-accent:#86545e; }
+    [data-marketing-hero="marketplace"] { --mp-hero:#e1ebe5; --mp-accent:#416b58; }
+
+    /* Override dark-theme tokens on the mobile hero only. The shared
+       navigation stays dark, and the surrounding page remains ivory. */
+    .lpp-public :is(.lpp-products,.lpp-detail) [data-marketing-hero][data-lpp-theme="dark"] {
+        --lpp-bg:var(--mp-hero,#eee5d9); --lpp-fg:#211d1a;
+        --lpp-muted:#514943; --lpp-border:#a89c92;
+        --lpp-accent:#921333; --lpp-focus:#921333;
+        color:var(--lpp-fg); background:var(--lpp-bg);
+        padding-bottom:1.45rem; border-bottom:1px solid #211d1a18;
+    }
+    :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-heading {
+        color:#211d1a; font-size:clamp(1.95rem,7.7vw,2.65rem);
+        line-height:1.12; margin:0 0 .55rem; text-wrap:balance;
+    }
+    :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-copy {
+        display:block; color:#514943; max-width:43ch;
+        font-size:.86rem; line-height:1.55; margin:0 0 1rem;
+    }
+    .lpp-detail [data-marketing-hero] .lpp-detail__back { color:#514943; min-height:44px; margin:0 0 .1rem; }
+    .lpp-detail [data-marketing-hero] .lpp-detail__back:hover { color:#211d1a; }
+    :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-button--outline {
+        color:#211d1a; background:#ffffff66; border-color:#a89c92;
+    }
+    :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-button--outline:hover { background:#ffffffb3; border-color:#921333; }
+    :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-button--primary { background:#d00000; border-color:#d00000; color:#fff; }
+    :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-button--primary:hover { background:#b90000; border-color:#b90000; }
+    .lpp-detail [data-marketing-hero] :is(.lpp-ai-marketing__notice,.lpp-collection__notice) {
+        color:#514943; font-size:.77rem; margin:0 0 .85rem; line-height:1.45;
+    }
+    .lpp-detail [data-marketing-hero] :is(.lpp-ai-marketing__notice,.lpp-collection__notice) i { color:#921333; }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-hero-art {
+        display:flex; align-items:flex-end; justify-content:space-between;
+        gap:.5rem; min-width:0; margin:0 0 .5rem;
+        background:url("../img/marketing/patterns/editorial-contours.svg") right center/auto 100% no-repeat;
+    }
+    .lpp-marketing-hero-art > span {
+        flex:1; min-width:0; color:var(--mp-accent,#795c43);
+        font:600 .66rem/1.4 var(--lpp-font-body); text-transform:uppercase; letter-spacing:.12em;
+    }
+    .lpp-marketing-hero-art > img { display:block; width:clamp(100px,36%,155px); height:auto; flex:none; }
+    .lpp-detail [data-marketing-hero] .lpp-detail__hero-grid { gap:1rem; }
+    .lpp-detail [data-marketing-hero] .lpp-detail__visual { border-color:#a89c92; background:#fff; }
+    .lpp-detail [data-marketing-hero] .lpp-detail__visual figcaption { color:#514943; border-color:#ddd3c8; }
+
+    /* Option A — six illustration-led discovery cards. The existing
+       native rail still exposes a partial next card and all card links. */
+    .lpp-products .lpp-marketing-rail.lpp-products__grid {
+        grid-auto-columns:clamp(200px,76%,310px); grid-auto-rows:auto;
+        align-content:start; gap:.75rem; padding-bottom:.55rem;
+    }
+    .lpp-products .lpp-marketing-rail .lpp-products__card {
+        padding:.65rem; border-radius:14px; min-height:0;
+        box-shadow:0 3px 12px #211d1a08;
+    }
+    .lpp-products .lpp-products__card > .lpp-marketing-product-art {
+        display:block; width:100%; height:auto; aspect-ratio:240/126; border-radius:9px;
+    }
+    .lpp-products .lpp-products__card .lpp-products__icon { display:none; }
+    .lpp-products .lpp-products__card-top { margin:.35rem 0 0; justify-content:flex-start; }
+    .lpp-products .lpp-products__card-top .lpp-products__status { color:#514943; font-weight:600; }
+    .lpp-products .lpp-products__card h3 { font-size:1rem; margin:.65rem 0 .3rem; }
+    .lpp-products .lpp-products__card p { margin:0 0 .65rem; }
+    .lpp-products .lpp-products__card-action { min-height:44px; padding-top:.45rem; align-items:center; }
+    .lpp-products .lpp-products__catalog { min-height:0; margin:0; padding-block:1.05rem .7rem; }
+    .lpp-products .lpp-products__closing { min-height:0; margin:0; padding-top:0; }
+    .lpp-products .lpp-products__closing-inner { margin:0; }
+
+    /* Option B — light editorial capability cards, with numbered accents.
+       Use the same pattern asset; no repeated illustration downloads. */
+    .lpp-detail .lpp-marketing-rail.lpp-detail__feature-grid {
+        grid-auto-columns:clamp(175px,68%,280px); grid-auto-rows:auto; align-content:start;
+    }
+    .lpp-detail .lpp-marketing-rail .lpp-detail__feature {
+        --mp-card:#e8ebe3; --mp-card-accent:#4f654e;
+        position:relative; padding:.8rem; min-height:0; border-color:#211d1a19;
+        border-radius:13px; background:var(--mp-card) url("../img/marketing/patterns/editorial-contours.svg") right top/112px 51px no-repeat;
+    }
+    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+2) { --mp-card:#eee2d6; --mp-card-accent:#79563e; }
+    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+3) { --mp-card:#eae5f1; --mp-card-accent:#67527d; }
+    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+4) { --mp-card:#e1ebe5; --mp-card-accent:#416b58; }
+    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+5) { --mp-card:#e3e9ee; --mp-card-accent:#4d667e; }
+    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+6) { --mp-card:#f1e2e1; --mp-card-accent:#86545e; }
+    .lpp-detail .lpp-detail__feature .lpp-marketing-feature-number {
+        display:block; position:absolute; top:.8rem; right:.85rem; color:var(--mp-card-accent);
+        font:500 1.3rem/1.3 var(--lpp-font-display); font-variant-numeric:tabular-nums;
+    }
+    .lpp-detail .lpp-detail__feature .lpp-detail__icon {
+        background:#fff; border-color:#211d1a16; color:var(--mp-card-accent); width:40px; height:40px;
+    }
+    .lpp-detail .lpp-detail__feature h3 { margin:.65rem 0 .3rem; }
+    .lpp-detail .lpp-detail__feature p { color:#514943; margin-bottom:.45rem; }
+    .lpp-detail .lpp-detail__feature > a { width:100%; border-top:1px solid #211d1a24; }
+    .lpp-detail .lpp-detail__feature-links { width:100%; border-top:1px solid #211d1a24; }
+    .lpp-detail .lpp-detail__feature a { color:#211d1a; }
+
+    /* Fix nested responsive spans where component-specific span rules
+       previously overrode the hidden variant. */
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-desktop-copy { display:none; }
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-mobile-copy { display:inline; }
+}
+@media(forced-colors:active) {
+    .lpp-products .lpp-products__card, .lpp-detail .lpp-detail__feature { border:1px solid CanvasText; }
+}

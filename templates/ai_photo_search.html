@@ -6,12 +6,13 @@
 {% block meta_description %}Explore LumisPixel's developing face discovery and semantic search, and planned AI culling and editing assistance.{% endblock %}
 {% block content %}
 <div class="lpp-detail lpp-ai-marketing" data-lpp-ai-marketing="overview">
-  <section class="lpp-detail__hero" data-lpp-theme="dark" aria-labelledby="ai-marketing-title">
+  <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="ai-photo-tools" aria-labelledby="ai-marketing-title">
     <div class="lpp-container">
       <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
       <p class="lpp-kicker">PRODUCTS / AI PHOTO TOOLS</p>
+      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Photo intelligence</span><img src="{% static 'img/marketing/heroes/ai-photo-tools.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Find, select and refine <em class="lpp-editorial">your photographs.</em></span><span class="lpp-marketing-mobile-copy">AI Photo Tools</span></h1>
-      <p class="lpp-copy">Explore the intelligent tools we are developing to help clients find photographs and photographers review and prepare their collections.</p>
+      <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Explore the intelligent tools we are developing to help clients find photographs and photographers review and prepare their collections.</span><span class="lpp-marketing-mobile-copy">Explore developing search and planned editing tools.</span></p>
       <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> <span class="lpp-marketing-desktop-copy">Development preview. These examples do not run AI. Public release is pending.</span><span class="lpp-marketing-mobile-copy">Development preview only. No live AI yet.</span></p>
       <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="#ai-capabilities">Explore AI tools</a></div>
     </div>

@@ -923,10 +923,9 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             footer_phrase = page.locator(".lpp-footer__brand > p")
                             if mobile:
                                 expect(footer_phrase).to_be_hidden()
-                                if route == "accounts:find-photos-placeholder":
-                                    expect(root.locator(".lpp-detail__hero .lpp-copy")).to_be_visible()
-                                else:
-                                    expect(root.locator(".lpp-copy").first).to_be_hidden()
+                                expect(root.locator(".lpp-copy").first).to_be_visible()
+                                expect(root.locator(".lpp-copy").first.locator(".lpp-marketing-mobile-copy")).to_be_visible()
+                                expect(root.locator(".lpp-copy").first.locator(".lpp-marketing-desktop-copy")).to_be_hidden()
                                 if route.startswith("ai_engine:"):
                                     expect(root.locator(".lpp-ai-marketing__notice")).to_be_visible()
                                 if route.startswith("marketplace:"):
@@ -958,5 +957,63 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                         else:
                             expect(long).to_be_visible()
                             expect(short).to_be_hidden()
+            finally:
+                context.close()
+
+
+    def test_editorial_mobile_heroes_and_illustrated_cards(self):
+        from playwright.sync_api import expect
+
+        routes = (
+            ("core:products", "products", "rgb(238, 229, 217)"),
+            ("core:for_photographers", "photographer-workspace", "rgb(232, 235, 227)"),
+            ("galleries:client_galleries", "client-galleries", "rgb(238, 226, 214)"),
+            ("ai_engine:photo_search", "ai-photo-tools", "rgb(234, 229, 241)"),
+            ("ai_engine:editing_culling", "ai-photo-tools", "rgb(234, 229, 241)"),
+            ("photographers:websites", "photographer-websites", "rgb(227, 233, 238)"),
+            ("clients:for_clients", "client-experience", "rgb(241, 226, 225)"),
+            ("marketplace:find_photographer", "marketplace", "rgb(225, 235, 229)"),
+            ("accounts:find-photos-placeholder", "client-experience", "rgb(241, 226, 225)"),
+        )
+        for width, scripts in ((320, False), (390, True), (1440, True)):
+            context = self.browser.new_context(viewport={"width": width, "height": 844},
+                                               reduced_motion="reduce", java_script_enabled=scripts)
+            try:
+                page = context.new_page()
+                for route, theme, color in routes:
+                    with self.subTest(width=width, route=route):
+                        page.goto(self.live_server_url + reverse(route))
+                        hero = page.locator(f'[data-marketing-hero="{theme}"]')
+                        art = hero.locator(".lpp-marketing-hero-art img")
+                        expect(hero).to_have_count(1)
+                        if width < 768:
+                            expect(hero).to_have_css("background-color", color)
+                            expect(hero.locator("h1")).to_have_css("color", "rgb(33, 29, 26)")
+                            expect(art).to_be_visible()
+                            expect(art).to_have_js_property("complete", True)
+                            self.assertGreater(art.evaluate("(img) => img.naturalWidth"), 0)
+                        else:
+                            expect(hero).to_have_css("background-color", "rgb(20, 19, 19)")
+                            expect(art).to_be_hidden()
+                        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                        if route == "core:products":
+                            cards = page.locator("[data-product-card]")
+                            expect(cards).to_have_count(6)
+                            for image in cards.locator(".lpp-marketing-product-art").all():
+                                if width < 768:
+                                    image.scroll_into_view_if_needed()
+                                    expect(image).to_have_js_property("complete", True)
+                                    self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0)
+                                else:
+                                    expect(image).to_be_hidden()
+                        features = page.locator(".lpp-marketing-rail .lpp-detail__feature")
+                        if features.count():
+                            number = features.first.locator(".lpp-marketing-feature-number")
+                            if width < 768:
+                                expect(number).to_be_visible()
+                                expect(features.first).to_have_css("background-color", "rgb(232, 235, 227)")
+                            else:
+                                expect(number).to_be_hidden()
+                                expect(features.first).to_have_css("background-color", "rgb(255, 255, 255)")
             finally:
                 context.close()

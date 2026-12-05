@@ -6,12 +6,13 @@
 {% block meta_description %}Preview planned photographer-controlled AI culling and editing assistance from LumisPixel.{% endblock %}
 {% block content %}
 <div class="lpp-detail lpp-ai-marketing" data-lpp-ai-marketing="production">
-  <section class="lpp-detail__hero" data-lpp-theme="dark" aria-labelledby="ai-marketing-title">
+  <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="ai-photo-tools" aria-labelledby="ai-marketing-title">
     <div class="lpp-container">
       <a class="lpp-detail__back" href="{% url 'ai_engine:photo_search' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All AI photo tools</a>
       <p class="lpp-kicker">PRODUCTS / AI EDITING &amp; CULLING</p>
+      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Production tools</span><img src="{% static 'img/marketing/heroes/ai-photo-tools.svg' %}" alt="" width="240" height="126" loading="lazy" decoding="async"></div>
       <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Review and edit <em class="lpp-editorial">with your style in control.</em></span><span class="lpp-marketing-mobile-copy">AI Editing &amp; Culling</span></h1>
-      <p class="lpp-copy">Planned tools to help photographers compare similar images, review quality and consider editing adjustments before delivery.</p>
+      <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Planned tools to help photographers compare similar images, review quality and consider editing adjustments before delivery.</span><span class="lpp-marketing-mobile-copy">Planned assistance for reviewing and editing photos.</span></p>
       <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> <span class="lpp-marketing-desktop-copy">Planned capabilities. These examples do not run AI. Public release is pending.</span><span class="lpp-marketing-mobile-copy">Planned tools. No live AI yet.</span></p>
       <div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-button lpp-button--outline" href="#ai-capabilities"><span class="lpp-marketing-desktop-copy">Explore planned tools</span><span class="lpp-marketing-mobile-copy">Planned tools</span></a></div>
     </div>

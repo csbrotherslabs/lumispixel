@@ -13,6 +13,7 @@ class HomepageImageAssetTests(SimpleTestCase):
 
     templates = (
         "index.html",
+        "products.html",
         "for_photographers.html",
         "client_galleries.html",
         "ai_photo_search.html",
@@ -66,3 +67,36 @@ class HomepageImageAssetTests(SimpleTestCase):
                         image.load()
                         self.assertGreater(image.width, 0)
                         self.assertGreater(image.height, 0)
+
+
+    def test_marketing_svg_library_is_self_contained_and_small(self):
+        from xml.etree import ElementTree
+
+        root = Path(settings.BASE_DIR) / "static" / "img" / "marketing"
+        expected = {
+            "products": {"photographer-workspace", "client-galleries", "ai-photo-tools",
+                         "photographer-websites", "client-experience", "marketplace"},
+            "heroes": {"products", "photographer-workspace", "client-galleries",
+                       "ai-photo-tools", "photographer-websites", "client-experience", "marketplace"},
+            "patterns": {"editorial-contours"},
+        }
+        total = 0
+        for folder, names in expected.items():
+            for name in names:
+                asset = f"img/marketing/{folder}/{name}.svg"
+                with self.subTest(asset=asset):
+                    path = root / folder / f"{name}.svg"
+                    self.assertIsNotNone(finders.find(asset))
+                    size = path.stat().st_size
+                    self.assertLess(size, 20_000)
+                    total += size
+                    tree = ElementTree.parse(path)
+                    self.assertEqual(tree.getroot().tag, "{http://www.w3.org/2000/svg}svg")
+                    self.assertIn("viewBox", tree.getroot().attrib)
+                    for node in tree.iter():
+                        self.assertNotIn(node.tag.split("}")[-1], {"script", "foreignObject", "image"})
+                        for attribute, value in node.attrib.items():
+                            self.assertFalse(attribute.lower().startswith("on"))
+                            self.assertNotIn("url(", value.lower())
+                            self.assertNotIn(attribute.split("}")[-1], {"href", "src"})
+        self.assertLess(total, 40_000)
