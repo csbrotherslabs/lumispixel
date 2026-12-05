@@ -3,7 +3,7 @@
 @media (max-width:767px) {
  .page-home .lp-mobile-home { display:block; font-family:inherit; background:#fff; }
  .page-home .lp-mobile-home *, .page-home .lp-mobile-home *::before, .page-home .lp-mobile-home *::after { box-sizing:border-box; }
- .page-home .lpp-hero ~ section:not(.lpp-showcase):not(.lpp-intel), .page-home .lpp-hero ~ .divider-line-hr { display:none!important; }
+ .page-home .lpp-hero ~ section:not(.lpp-showcase):not(.lpp-intel):not(.lpp-journey), .page-home .lpp-hero ~ .divider-line-hr { display:none!important; }
  .page-home .lp-mobile-home .lpm-section { display:block!important; position:relative; padding:70px 0 76px; overflow:hidden; }
  .page-home .lp-mobile-home .lpm-section + .lpm-section { border-top:1px solid rgba(16,18,23,.1); }
  .page-home .lp-mobile-home .lpm-wrap { width:min(calc(100% - 40px),460px); margin-inline:auto; }

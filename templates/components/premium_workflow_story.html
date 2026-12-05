@@ -1,0 +1,166 @@
+{% load static %}
+<section class="lpp-journey lpp-section" id="lumis-workflow" data-lpp-journey aria-labelledby="lumis-how-it-works-title">
+  <div class="lpp-container">
+    <header class="lpp-journey__intro">
+      <div><p class="lpp-kicker">03 / THE PHOTOGRAPHY JOURNEY</p><h2 class="lpp-heading" id="lumis-how-it-works-title">From the first hello.<br><em class="lpp-editorial">To the final photograph.</em></h2></div>
+      <div><p class="lpp-copy">Follow one illustrative wedding project through the connected LumisPixel workflow.</p><span class="lpp-journey__sample"><i class="bi bi-info-circle" aria-hidden="true"></i> Example project · not live client data</span></div>
+    </header>
+    <ol class="lpp-journey__steps" data-journey-controls hidden aria-label="Choose a workflow chapter">
+      <li><button type="button" data-journey-step="inquiry" aria-controls="lpp-journey-inquiry" aria-pressed="true"><span class="lpp-journey__step-num">01 <i class="bi bi-chat-dots" aria-hidden="true"></i></span><strong>Inquiry</strong></button></li>
+      <li><button type="button" data-journey-step="booking" aria-controls="lpp-journey-booking" aria-pressed="false"><span class="lpp-journey__step-num">02 <i class="bi bi-calendar-check" aria-hidden="true"></i></span><strong>Booking</strong></button></li>
+      <li><button type="button" data-journey-step="contracts" aria-controls="lpp-journey-contracts" aria-pressed="false"><span class="lpp-journey__step-num">03 <i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><strong>Contracts</strong></button></li>
+      <li><button type="button" data-journey-step="capture" aria-controls="lpp-journey-capture" aria-pressed="false"><span class="lpp-journey__step-num">04 <i class="bi bi-camera" aria-hidden="true"></i></span><strong>Capture</strong></button></li>
+      <li><button type="button" data-journey-step="refine" aria-controls="lpp-journey-refine" aria-pressed="false"><span class="lpp-journey__step-num">05 <i class="bi bi-sliders" aria-hidden="true"></i></span><strong>Refine</strong></button></li>
+      <li><button type="button" data-journey-step="delivery" aria-controls="lpp-journey-delivery" aria-pressed="false"><span class="lpp-journey__step-num">06 <i class="bi bi-images" aria-hidden="true"></i></span><strong>Deliver</strong></button></li>
+      <li><button type="button" data-journey-step="payment" aria-controls="lpp-journey-payment" aria-pressed="false"><span class="lpp-journey__step-num">07 <i class="bi bi-receipt" aria-hidden="true"></i></span><strong>Payments</strong></button></li>
+    </ol>
+    <div class="lpp-journey__panels">
+      <article class="lpp-journey__panel" id="lpp-journey-inquiry" data-journey-panel="inquiry" aria-labelledby="lpp-journey-title-inquiry">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-invitation-rings-flatlay.webp' %}" alt="Wedding invitations and rings arranged together" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 01 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-chat-dots" aria-hidden="true"></i><strong>Client inquiry</strong><span>New lead</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Service</dt><dd>Wedding photography</dd></div><div><dt>Next action</dt><dd>Arrange consultation</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">01 / The first conversation</p>
+          <h3 id="lpp-journey-title-inquiry">Every great shoot starts with a connection.</h3>
+          <p>A couple reaches out about their wedding. Keep their contact details, preferences and inquiry together so the next conversation starts with context.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Create a lead and client record</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Keep the event details together</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Follow up and plan the next step</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'core:business_hub_client_crm' %}">Explore client management <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>NEXT CHAPTER</span><a href="#lpp-journey-booking" data-journey-next-link="booking">Booking <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+      <article class="lpp-journey__panel" id="lpp-journey-booking" data-journey-panel="booking" aria-labelledby="lpp-journey-title-booking">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-lakeside-reception-tablescape.webp' %}" alt="Wedding reception tables set beside a lake" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 02 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-calendar-check" aria-hidden="true"></i><strong>Wedding booking</strong><span>Confirmed</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Session</dt><dd>Wedding coverage</dd></div><div><dt>Team</dt><dd>Lead photographer &amp; second shooter</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">02 / Make the date official</p>
+          <h3 id="lpp-journey-title-booking">A date on the calendar. A plan in motion.</h3>
+          <p>Turn the inquiry into a booking, coordinate session details and assign the right people. Keep the event and its related records connected.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Create and schedule a booking</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Coordinate photographer availability</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Assign the team and review details</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'core:business_hub_booking_calendar' %}">Explore bookings <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>NEXT CHAPTER</span><a href="#lpp-journey-contracts" data-journey-next-link="contracts">Contracts <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+      <article class="lpp-journey__panel" id="lpp-journey-contracts" data-journey-panel="contracts" aria-labelledby="lpp-journey-title-contracts">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-rings-floral-detail.webp' %}" alt="Wedding rings resting among floral details" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 03 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><strong>Wedding agreement</strong><span>Signed</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Document</dt><dd>Photography agreement</dd></div><div><dt>Next action</dt><dd>Review deposit invoice</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">03 / Agree on the details</p>
+          <h3 id="lpp-journey-title-contracts">Clear expectations, before the first frame.</h3>
+          <p>Prepare the agreement, share it with the client and track its status alongside the booking. Keep the related invoice and payment terms in view.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Prepare the booking agreement</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Track signing and contract status</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Link the financial records</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'core:business_hub_contracts' %}">Explore contracts <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>NEXT CHAPTER</span><a href="#lpp-journey-capture" data-journey-next-link="capture">Capture <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+      <article class="lpp-journey__panel" id="lpp-journey-capture" data-journey-panel="capture" aria-labelledby="lpp-journey-title-capture">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-couple-lakeside-ceremony-kiss.webp' %}" alt="Couple kissing during a lakeside wedding ceremony" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 04 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-camera" aria-hidden="true"></i><strong>Wedding session</strong><span>Captured</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Collection</dt><dd>Wedding photographs</dd></div><div><dt>Next action</dt><dd>Upload and organize</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">04 / The creative moment</p>
+          <h3 id="lpp-journey-title-capture">Be present. Make something beautiful.</h3>
+          <p>With the booking and assignments organized, focus on the photography. After the shoot, bring the collection into the related gallery for review and delivery.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Review shoot and team assignments</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Capture the wedding with your camera</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Upload the collection to a gallery</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'galleries:client_galleries' %}">Explore gallery management <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>NEXT CHAPTER</span><a href="#lpp-journey-refine" data-journey-next-link="refine">Refine <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+      <article class="lpp-journey__panel" id="lpp-journey-refine" data-journey-panel="refine" aria-labelledby="lpp-journey-title-refine">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-couple-black-and-white-portrait.webp' %}" alt="Black-and-white wedding couple portrait" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 05 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-sliders" aria-hidden="true"></i><strong>Gallery preparation</strong><span>In review</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Collection</dt><dd>Wedding story</dd></div><div><dt>Next action</dt><dd>Approve final selection</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">05 / Shape the final collection</p>
+          <h3 id="lpp-journey-title-refine">Your eye makes the difference.</h3>
+          <p>Organize the collection, review the images and prepare the final selection. Planned AI culling and editing assistance will help with repetitive review; the photographer remains in control.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Organize photos into albums</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Review and prepare the final images</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>AI culling and editing assistance — planned</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'ai_engine:editing_culling' %}">Explore planned AI tools <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>NEXT CHAPTER</span><a href="#lpp-journey-delivery" data-journey-next-link="delivery">Deliver <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+      <article class="lpp-journey__panel" id="lpp-journey-delivery" data-journey-panel="delivery" aria-labelledby="lpp-journey-title-delivery">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-couple-sunset-lake-overlook.webp' %}" alt="Wedding couple overlooking a lake at sunset" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 06 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-images" aria-hidden="true"></i><strong>Client gallery</strong><span>Published</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Collection</dt><dd>Wedding story</dd></div><div><dt>Sharing</dt><dd>Photographer-controlled access</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">06 / Share the story</p>
+          <h3 id="lpp-journey-title-delivery">A gallery worthy of the moment.</h3>
+          <p>Publish a branded gallery, choose the access and download settings, then share it with the couple. Give clients a place to revisit their photographs and favorite the moments they love.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Publish a branded client gallery</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Set permissions and sharing preferences</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Enable the client experience</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'galleries:client_galleries' %}">Explore client galleries <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>NEXT CHAPTER</span><a href="#lpp-journey-payment" data-journey-next-link="payment">Payments <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+      <article class="lpp-journey__panel" id="lpp-journey-payment" data-journey-panel="payment" aria-labelledby="lpp-journey-title-payment">
+        <div class="lpp-journey__visual">
+          <img src="{% static 'img/photographers/gallery/wedding-couple-sparkler-exit.webp' %}" alt="Wedding couple celebrating a sparkler exit" loading="lazy" decoding="async">
+          <div class="lpp-journey__visual-shade" aria-hidden="true"></div>
+          <span class="lpp-journey__chapter">CHAPTER 07 / 07</span>
+          <div class="lpp-journey__record">
+            <div class="lpp-journey__record-head"><i class="bi bi-receipt" aria-hidden="true"></i><strong>Wedding invoice</strong><span>Paid (example)</span></div>
+            <dl><div><dt>Project</dt><dd>Lakeside wedding</dd></div><div><dt>Document</dt><dd>Final balance invoice</dd></div><div><dt>Record</dt><dd>Payment recorded</dd></div></dl>
+            <p>Illustrative record</p>
+          </div>
+        </div>
+        <div class="lpp-journey__copy">
+          <p class="lpp-kicker">07 / Close the business loop</p>
+          <h3 id="lpp-journey-title-payment">Finish with clarity, not paperwork.</h3>
+          <p>Keep invoices, deposits, balances and recorded payments connected to the client and booking. Review outstanding amounts and follow up when needed.</p>
+          <ul><li><i class="bi bi-check2" aria-hidden="true"></i><span>Create and send related invoices</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Track deposits and remaining balances</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Review financial records and follow-up</span></li></ul>
+          <a class="lpp-text-link" href="{% url 'core:business_hub_invoices_payments' %}">Explore financial tools <span aria-hidden="true">↗</span></a>
+          <div class="lpp-journey__handoff"><span>THE NEXT PROJECT</span><a href="#lpp-journey-inquiry" data-journey-next-link="inquiry">Start another journey <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        </div>
+      </article>
+    </div>
+    <div class="lpp-journey__navigation" data-journey-controls hidden>
+      <div><span class="lpp-journey__counter" data-journey-counter>01 / 07</span><div class="lpp-journey__progress" role="progressbar" aria-label="Chapter position" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1"><span data-journey-progress></span></div></div>
+      <div class="lpp-journey__arrows"><button type="button" data-journey-prev aria-label="Previous chapter" disabled><i class="bi bi-arrow-left" aria-hidden="true"></i></button><button type="button" data-journey-next aria-label="Next chapter"><i class="bi bi-arrow-right" aria-hidden="true"></i></button></div>
+    </div>
+    <footer class="lpp-journey__footer"><div><p>Seven chapters. One connected workspace.</p><small>Every project is different. Contracts, invoices, deposits and payments can occur at several points in the journey.</small></div><div class="lpp-actions">{% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>{% endif %}<a class="lpp-button lpp-button--outline" href="{{ homepage_workspace_url }}">Explore Business Hub <span aria-hidden="true">↗</span></a></div></footer>
+    <p class="lpp-journey__sr" data-journey-status role="status" aria-live="polite" aria-atomic="true"></p>
+  </div>
+</section>

@@ -158,3 +158,50 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(root.locator("[data-intel-fallback] a")).to_have_count(2)
         finally:
             context.close()
+
+
+    def test_workflow_journey_navigation_and_responsive_layout(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-journey]")
+                    expect(root).to_be_visible()
+                    expect(root.locator("[data-journey-panel]:visible")).to_have_count(1)
+                    expect(root.locator("[data-journey-prev]")).to_be_disabled()
+                    for index, key in enumerate(("inquiry", "booking", "contracts", "capture",
+                                                "refine", "delivery", "payment"), 1):
+                        button = root.locator(f'[data-journey-step="{key}"]')
+                        button.click()
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(root.locator(f'[data-journey-panel="{key}"]')).to_be_visible()
+                        expect(root.locator("[data-journey-panel]:visible")).to_have_count(1)
+                        expect(root.locator("[data-journey-counter]")).to_have_text(f"{index:02d} / 07")
+                        expect(root.get_by_role("progressbar")).to_have_attribute("aria-valuenow", str(index))
+                    expect(root.locator("[data-journey-next]")).to_be_disabled()
+                    root.locator('[data-journey-step="payment"]').press("Home")
+                    expect(root.locator('[data-journey-panel="inquiry"]')).to_be_visible()
+                    root.locator('[data-journey-panel="inquiry"] [data-journey-next-link]').click()
+                    expect(root.locator('[data-journey-panel="booking"]')).to_be_visible()
+                    root.locator("[data-journey-prev]").click()
+                    expect(root.locator('[data-journey-panel="inquiry"]')).to_be_visible()
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+    def test_workflow_journey_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-journey]")
+            expect(root.locator("[data-journey-panel]:visible")).to_have_count(7)
+            expect(root.locator("[data-journey-controls]").first).to_be_hidden()
+            expect(root.locator('[data-journey-next-link="booking"]')).to_have_attribute("href", "#lpp-journey-booking")
+        finally:
+            context.close()

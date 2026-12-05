@@ -400,3 +400,31 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, "homepage_mobile_ai_demo.js")
         self.assertNotContains(response, "From the first inquiry to the final photograph, keep the creative and business sides of photography connected in LumisPixel.")
         self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_intelligence.html")
+
+
+    def test_workflow_journey_has_seven_connected_chapters(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_workflow_story.html")
+        self.assertContains(response, "css/public_workflow_story.css", count=1)
+        self.assertContains(response, "js/public_workflow_story.js", count=1)
+        for key, route in (
+            ("inquiry", "core:business_hub_client_crm"),
+            ("booking", "core:business_hub_booking_calendar"),
+            ("contracts", "core:business_hub_contracts"),
+            ("capture", "galleries:client_galleries"),
+            ("refine", "ai_engine:editing_culling"),
+            ("delivery", "galleries:client_galleries"),
+            ("payment", "core:business_hub_invoices_payments"),
+        ):
+            with self.subTest(key=key):
+                self.assertContains(response, f'data-journey-step="{key}"', count=1)
+                self.assertContains(response, f'data-journey-panel="{key}"', count=1)
+                self.assertContains(response, f'href="{reverse(route)}"')
+        self.assertContains(response, "AI culling and editing assistance — planned")
+        self.assertContains(response, "deposits and payments can occur at several points")
+        self.assertContains(response, "Illustrative record", count=7)
+        self.assertNotContains(response, 'data-lp-flow')
+        self.assertNotContains(response, 'aria-labelledby="lpm-workflow-title"')
+        self.assertNotContains(response, 'lumis-photographer-workflow__carousel')
+        self.assertNotContains(response, "homepage_workflow_preview.js")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_workflow_story.html")
