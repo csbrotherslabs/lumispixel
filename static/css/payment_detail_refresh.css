@@ -1,0 +1,29 @@
+/* Payment detail shares invoice workspace components; only payment-specific rules here. */
+.lp-payment-detail .lp-payment-identity{min-width:0;overflow-wrap:anywhere}
+.lp-payment-detail .inv-hero nav{display:flex;align-items:center;flex-wrap:wrap;gap:var(--lp-space-2)}
+.lp-payment-detail .inv-hero nav i{font-size:var(--lp-type-micro)}
+.lp-payment-detail .inv-hero p a{color:#f2a8b6;text-decoration:underline;text-underline-offset:2px}
+.lp-payment-detail .inv-hero .inv-status{font-size:var(--lp-type-label);font-weight:600}
+.lp-payment-detail .inv-hero .lp-payment-status--completed{background:#195941;color:#fff}
+.lp-payment-detail .inv-hero .lp-payment-status--pending{background:#785019;color:#fff}
+.lp-payment-detail .inv-kpis .lp-payment-kpi:nth-child(2) i,.lp-payment-detail .inv-kpis .lp-payment-kpi--neutral i{background:#f0edf0;color:#626978}
+.lp-payment-detail .inv-kpis .lp-payment-kpi:nth-child(3):not(.lp-payment-kpi--neutral) i{background:#e4f5eb;color:#16794c}
+.lp-payment-detail .inv-failed{background:#f9e8eb;color:#8e263c}
+.lp-payment-detail .lp-payment-notice{display:flex;align-items:flex-start;gap:var(--lp-space-3);border:1px solid var(--inv-border);border-radius:var(--lp-radius-md);background:var(--lp-color-surface);padding:var(--lp-space-3) var(--lp-space-4);margin-bottom:var(--lp-space-4);color:var(--lp-text-secondary);font-size:var(--lp-type-body-small)}
+.lp-payment-detail .lp-payment-notice p{margin:0;color:inherit}
+.lp-payment-detail .inv-billing a{color:var(--inv-accent);overflow-wrap:anywhere}
+.lp-payment-detail .inv-billing dd{min-width:0;overflow-wrap:anywhere}
+.lp-payment-detail .lp-payment-booking{margin-top:var(--lp-space-4)}
+.lp-payment-detail .lp-payment-totals{margin-top:0}
+.lp-payment-detail .lp-payment-amount-neutral{background:#f4f4f7;color:#454b57}
+.lp-payment-detail .lp-payment-action-help{margin:var(--lp-space-3) 0}
+.lp-payment-detail .lp-payment-more{border-top:1px solid var(--inv-border);margin-top:var(--lp-space-4)}
+.lp-payment-detail .lp-payment-more summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--inv-accent);font-weight:600;cursor:pointer;list-style:none}
+.lp-payment-detail .lp-payment-more summary::-webkit-details-marker{display:none}
+.lp-payment-detail .lp-payment-more[open] summary i{transform:rotate(180deg)}
+.lp-payment-detail .lp-payment-more[open] .inv-timeline{padding-top:var(--lp-space-3)}
+.lp-payment-detail .inv-timeline li>div{min-width:0;overflow-wrap:anywhere}
+.lp-payment-detail .inv-card .inv-link{display:inline-flex;align-items:center;gap:var(--lp-space-1);min-height:44px}
+.lp-payment-detail .inv-card .inv-note{overflow-wrap:anywhere}
+.lp-payment-detail .inv-card .inv-tabs a{min-height:44px}
+@media(max-width:650px){.lp-payment-detail .inv-kpis article{align-items:flex-start}.lp-payment-detail .inv-kpis article>div{min-width:0}.lp-payment-detail .inv-billing dl div{flex-wrap:wrap}.lp-payment-detail .inv-billing dd{text-align:left}.lp-payment-detail .inv-card-heading{flex-wrap:wrap}}

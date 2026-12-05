@@ -64,6 +64,8 @@ def financial_record_detail(profile, kind, pk, currency="USD"):
     return {"kind": kind, "type_label": kind.title(), "reference": f"{PREFIXES[kind]}-{item.pk:06d}",
             "detail_url": reverse("photographer_workspace:financial_record_detail", args=[kind, item.pk]),
             "status": item.status, "status_label": item.get_status_display(), "amount": format_currency(amount, currency),
+            "payment_method": item.get_method_display() if kind == "payment" else "",
+            "invoice_number": invoice.invoice_number or f"INV-{invoice.pk:06d}",
             "summary": summary, "details": details, "client": client, "client_url": reverse("photographer_workspace:client_detail", args=[client.pk]),
             "booking": booking, "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
             "invoice_reference": f"INV-{invoice.pk:06d}", "invoice_url": reverse("photographer_workspace:invoice_view", args=[invoice.pk]),

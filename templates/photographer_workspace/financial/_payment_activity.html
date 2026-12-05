@@ -1,0 +1,1 @@
+<li><i class="bi bi-clock" aria-hidden="true"></i><div><strong>{{ event.label }}</strong>{% if event.detail %}<p class="inv-help">{{ event.detail }}</p>{% endif %}<small><time datetime="{{ event.at|date:'c' }}">{{ event.at|date:"M j, Y · g:i A" }}</time></small></div></li>
