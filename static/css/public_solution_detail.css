@@ -89,7 +89,7 @@
     .page-solution-detail .lpp-solution-detail__back { margin-bottom:-.45rem; }
     .page-solution-detail.lpp-public .lpp-solution-detail .lpp-solution-detail__hero .lpp-heading { font-size:clamp(2.1rem,8.2vw,3.1rem); margin:0 0 .45rem; }
     .page-solution-detail .lpp-solution-detail__tagline { font-size:1.18rem; margin:0 0 .45rem; }
-    .page-solution-detail.lpp-public .lpp-solution-detail .lpp-solution-detail__hero .lpp-copy { font-size:.88rem; line-height:1.48; }
+    .page-solution-detail.lpp-public .lpp-solution-detail .lpp-solution-detail__hero .lpp-copy { display:none; }
     .page-solution-detail .lpp-solution-detail__overview { padding:.7rem; border-radius:14px; }
     .page-solution-detail .lpp-solution-detail__overview-head { margin-bottom:.6rem; gap:.65rem; }
     .page-solution-detail .lpp-solution-detail__overview h2 { font-size:1.5rem; }
@@ -102,7 +102,7 @@
     .page-solution-detail .lpp-solution-detail__fit { padding-block:1.15rem; }
     .page-solution-detail .lpp-solution-detail__section-head { display:block; margin-bottom:.45rem; }
     .page-solution-detail .lpp-solution-detail__section-head h2,.page-solution-detail .lpp-solution-detail__closing h2 { font-size:clamp(1.3rem,5.5vw,1.65rem); }
-    .page-solution-detail .lpp-solution-detail__section-head > p { font-size:.8rem; margin:.35rem 0 0; }
+    .page-solution-detail .lpp-solution-detail__section-head > p { display:none; }
     .page-solution-detail .lpp-solution-detail__rail-hint { display:flex; align-items:center; justify-content:flex-end; gap:.35rem; color:#625951; font-size:.7rem; margin:0 0 .2rem; }
     .page-solution-detail .lpp-solution-detail__rail { grid-template-columns:none; grid-template-rows:auto; grid-auto-flow:column; grid-auto-columns:clamp(175px,72%,280px); gap:.65rem; padding:5px 5px .55rem; width:100%; min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; scroll-padding-inline:5px; scrollbar-width:thin; scrollbar-color:#a69b90 #e8ddd4; }
     .page-solution-detail .lpp-solution-detail__outcomes article { scroll-snap-align:start; background:var(--outcome-bg); border-color:#211d1a20; padding:.8rem; }
