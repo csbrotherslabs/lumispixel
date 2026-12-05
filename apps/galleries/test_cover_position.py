@@ -109,3 +109,10 @@ class GalleryCoverPositionTests(TestCase):
                 else:
                     self.assertIn(f'data-cover-height="{height}"', html)
                     self.assertIn('data-cover-fit="contain"', html)
+
+    def test_cover_display_picker_uses_bound_form_values(self):
+        form = GalleryForm(dict(self.data, cover_height="compact", cover_fit="contain"), photographer=self.owner)
+        self.assertTrue(form.is_valid(), form.errors)
+        html = render_to_string("photographer_workspace/galleries/components/cover_display.html", {"form": form})
+        self.assertIn('name="cover_height" value="compact" checked', html)
+        self.assertIn('name="cover_fit" value="contain" checked', html)

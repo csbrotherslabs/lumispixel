@@ -78,8 +78,10 @@ class GalleryForm(forms.ModelForm):
             field.required = False
             field.widget = forms.HiddenInput()
         self.fields["cover_height"].required = False
+        self.fields["cover_height"].choices = Gallery.CoverHeight.choices
         self.fields["cover_height"].widget = forms.RadioSelect(choices=Gallery.CoverHeight.choices)
         self.fields["cover_fit"].required = False
+        self.fields["cover_fit"].choices = Gallery.CoverFit.choices
         self.fields["cover_fit"].widget = forms.RadioSelect(choices=Gallery.CoverFit.choices)
         self.fields['cover_zoom'].required = False
         self.fields['cover_zoom'].widget = forms.NumberInput(attrs={'type': 'range', 'min': 100, 'max': 300, 'step': 1})

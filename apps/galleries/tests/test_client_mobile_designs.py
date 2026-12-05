@@ -369,3 +369,31 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                     event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
                 ).exists()
             )
+
+    def test_cover_height_presets_on_desktop_and_mobile(self):
+        for design, gallery_id, photo_id, invitation_id, token in self.gallery_cases:
+            if design == Gallery.DesignTemplate.CINEMATIC:
+                continue
+            context = self.browser.new_context(viewport={"width": 1440, "height": 900})
+            try:
+                context.add_cookies([{"name": "sessionid", "value": self.client_cookie, "url": self.live_server_url}])
+                page = context.new_page()
+                url = self.live_server_url + reverse("galleries:client_gallery_access", args=[token])
+                for viewport, ratios in (
+                    ({"width": 1440, "height": 900}, (0.45, 0.80, 1.0)),
+                    ({"width": 390, "height": 844}, (0.45, 0.72, 1.0)),
+                ):
+                    page.set_viewport_size(viewport)
+                    for preset, ratio in zip(("compact", "immersive", "fullscreen"), ratios):
+                        with self.subTest(design=design, viewport=viewport, preset=preset):
+                            Gallery.objects.filter(pk=gallery_id).update(cover_height=preset, cover_fit="contain")
+                            response = page.goto(url)
+                            self.assertEqual(response.status, 200)
+                            hero = page.locator(".lp-editorial-hero")
+                            expect(hero).to_have_attribute("data-cover-height", preset)
+                            expect(hero).to_have_css("background-size", "contain")
+                            height = hero.bounding_box()["height"]
+                            self.assertAlmostEqual(height, viewport["height"] * ratio, delta=8)
+                            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), viewport["width"] + 2)
+            finally:
+                context.close()

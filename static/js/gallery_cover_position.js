@@ -8,6 +8,10 @@
     const y = controls.querySelector('[name="cover_position_y"]');
     const zoom = controls.querySelector('[name="cover_zoom"]');
     const crop = image.parentElement;
+    // Preserve a newly selected zoom if the fit mode temporarily disables the slider.
+    const savedZoom = document.createElement('input');
+    savedZoom.type = 'hidden'; savedZoom.name = zoom.name; savedZoom.disabled = true;
+    zoom.after(savedZoom);
     const display = document.querySelector('[data-cover-display]');
     const readDisplay = () => {
       const cinematic = document.querySelector('[name="design_template"]:checked')?.value === 'cinematic';
@@ -40,6 +44,7 @@
       controls.querySelector('[data-cover-zoom-value]').textContent = `${zoom.value}%`;
       const available = !!image.getAttribute('src') && !image.hidden;
       controls.querySelectorAll('input,button').forEach(el => { el.disabled = !available; });
+      savedZoom.disabled = true;
       image.classList.toggle('is-repositioning', available && fit === 'cover');
       if (available && image.naturalWidth && fit === 'cover') {
         const g = geometry();
@@ -51,7 +56,10 @@
       controls.querySelectorAll('[data-cover-zoom-step]').forEach(button => {
         button.disabled = !available || (Number(button.dataset.coverZoomStep) < 0 ? +zoom.value <= 100 : +zoom.value >= 300);
       });
-      if (fit === 'contain') controls.querySelectorAll('button, input[type=range]').forEach(el => { el.disabled = true; });
+      if (fit === 'contain') {
+        controls.querySelectorAll('button, input[type=range]').forEach(el => { el.disabled = true; });
+        if (available) { savedZoom.value = zoom.value; savedZoom.disabled = false; }
+      }
     }
     display?.addEventListener('change', sync);
     document.querySelector('[data-gallery-design-picker]')?.addEventListener('change', sync);
