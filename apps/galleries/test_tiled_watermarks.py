@@ -362,6 +362,8 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.page.goto('https://gallery.example.test/')
                 preview = self.page.locator('[data-gallery-preview-cover]')
                 thumbnail = preview.locator('img')
+                crop = self.page.locator('[data-cover-drop]')
+                crop_image = crop.locator('[data-cover-preview]')
                 expect(thumbnail).to_have_css('position', 'absolute')
                 bounds = preview.bounding_box()
                 expect(preview).to_have_attribute('data-cover-height', 'immersive')
@@ -379,12 +381,18 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(thumbnail).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 self.assertNotEqual(initial, preview.screenshot())
                 self.page.locator('[name=cover_fit][value=contain]').check()
-                expect(thumbnail).to_have_css('object-fit', 'contain')
-                expect(thumbnail).to_have_css('transform', 'none')
+                for container, image in [(preview, thumbnail), (crop, crop_image)]:
+                    expect(container).to_have_attribute('data-cover-fit', 'contain')
+                    expect(image).to_have_css('object-fit', 'contain')
+                    expect(image).to_have_css('object-position', '50% 50%')
+                    expect(image).to_have_css('transform', 'none')
                 expect(self.page.get_by_role('slider', name='Zoom', exact=True)).to_be_disabled()
                 self.page.locator('[name=cover_fit][value=cover]').check()
-                expect(thumbnail).to_have_css('object-fit', 'cover')
-                expect(thumbnail).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
+                for container, image in [(preview, thumbnail), (crop, crop_image)]:
+                    expect(container).to_have_attribute('data-cover-fit', 'cover')
+                    expect(image).to_have_css('object-fit', 'cover')
+                    expect(image).to_have_css('object-position', '50% 52%')
+                    expect(image).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 expect(self.page.get_by_role('slider', name='Zoom', exact=True)).to_be_enabled()
                 self.page.evaluate("""source => {
                     document.querySelector('[data-gallery-preview-cover]').replaceChildren();

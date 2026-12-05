@@ -91,5 +91,8 @@
 [data-cover-height=immersive]{--lp-cover-preview-ratio:20/9}
 [data-cover-height=fullscreen]{--lp-cover-preview-ratio:16/9}
 .lp-gallery-client-experience.lp-cover-editor .lp-gallery-create__cover[data-cover-fit=contain],.lp-gallery-create-modern .lp-gallery-create__preview-cover[data-cover-fit=contain]{background:#171717}
-.lp-cover-editor .lp-gallery-create__cover[data-cover-fit=contain]>img[data-cover-preview],.lp-gallery-create-modern .lp-gallery-create__preview-cover[data-cover-fit=contain]>img{object-fit:contain;transform:none!important;object-position:center!important;cursor:default}
+/* Explicit contain mode must outrank the later-loaded live-preview default
+   and edit-page image rules, regardless of stylesheet load order. */
+.lp-gallery-client-experience.lp-cover-editor .lp-gallery-create__cover[data-cover-fit=contain]>img[data-cover-preview]:not([hidden]),
+.lp-gallery-create-modern .lp-gallery-live-preview .lp-gallery-create__preview-cover[data-cover-fit=contain]>img{object-fit:contain;transform:none!important;object-position:center!important;cursor:default}
 @media(max-width:540px){.lp-cover-display__choice{padding:var(--lp-space-2)}.lp-cover-display__choice strong{font-size:var(--lp-type-caption)}}
