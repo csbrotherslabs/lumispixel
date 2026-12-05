@@ -44,17 +44,15 @@
     padding:4px 4px .85rem; scrollbar-width:thin; scrollbar-color:#a69b90 #e8ddd4;
  }
  .get-started-page .lpp-entry__cards > li { scroll-snap-align:start; }
- .get-started-page .lpp-entry__cards > li .lpp-entry-card { grid-template-rows:1fr auto; }
-
- .get-started-page .lpp-entry-card { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.65rem; padding:.8rem; border-radius:13px; overflow:visible; }
- .get-started-page .lpp-entry-card__media { width:56px; height:56px; min-width:0; border-radius:10px; }
- .get-started-page .lpp-entry-card__illustration,.get-started-page .lpp-entry-card__features { display:none; }
- .get-started-page .lpp-entry-card__mobile-icon { display:block; font-size:1.75rem; line-height:1; }
- .get-started-page .lpp-entry-card__body { padding:0; }
- .get-started-page .lpp-entry-card__body h2 { font-size:clamp(1.15rem,5vw,1.5rem); margin:0 0 .2rem; }
- .get-started-page .lpp-entry-card__mobile-copy { display:block; color:#625951; font-size:.77rem; line-height:1.45; margin:0; }
- .get-started-page .lpp-entry-card__action-wrap { grid-column:1/-1; padding:0; }
- .get-started-page .lpp-entry-card__action { min-height:44px; padding:.55rem .7rem; font-size:.82rem; background:#f8f5ee; }
+ /* Use the desktop card structure, scaled to the mobile rail. */
+ .get-started-page .lpp-entry-card { border-radius:13px; }
+ .get-started-page .lpp-entry-card__media { height:clamp(140px,42vw,175px); flex:none; }
+ .get-started-page .lpp-entry-card__body { padding:1rem; }
+ .get-started-page .lpp-entry-card__body h2 { font-size:clamp(1.25rem,5.2vw,1.65rem); }
+ .get-started-page .lpp-entry-card__features { gap:.6rem; margin:.75rem 0 0; padding:.75rem 0 0; }
+ .get-started-page .lpp-entry-card__features li { font-size:.8rem; }
+ .get-started-page .lpp-entry-card__action-wrap { padding:0 1rem 1rem; }
+ .get-started-page .lpp-entry-card__action { min-height:44px; padding:.65rem .75rem; font-size:.82rem; }
  .get-started-page .lpp-entry__mobile-signin { display:block; text-align:center; color:#625951; font-size:.8rem; margin:1rem 0 0; }
  .get-started-page .lpp-entry__mobile-signin a { color:#211d1a; font-weight:600; text-decoration:underline; }
 }
@@ -99,7 +97,7 @@ body.get-started-page.lpp-public .lpp-entry :is(.lpp-entry-card--photos,.lpp-ent
   color:inherit !important;
 }
 
-/* MP7.11.3 — Mobile swipe rail for the existing compact onboarding cards. */
+/* MP7.11.3 — Mobile swipe rail for desktop-style onboarding cards. */
 .get-started-page .lpp-entry__rail-hint { display:none; }
 .get-started-page .lpp-entry__cards:focus-visible { outline:2px solid #921333; outline-offset:2px; border-radius:10px; }
 @media(max-width:767px) {
