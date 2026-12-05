@@ -77,12 +77,13 @@
     large.alt = image.alt;
     title.textContent = image.alt;
     position.textContent = (active + 1) + ' / ' + visible.length;
+    // Move focus before disabling its current control: some browsers
+    // otherwise blur the button immediately and lose the focus reference.
+    if ((active === 0 && document.activeElement === prev) ||
+        (active === visible.length - 1 && document.activeElement === next)) close.focus();
     prev.disabled = active === 0;
     next.disabled = active === visible.length - 1;
     if (viewerStatus) viewerStatus.textContent = image.alt + ', photo ' + (active + 1) + ' of ' + visible.length;
-    // Arrow-key navigation can disable the focused previous/next control.
-    if ((prev.disabled && document.activeElement === prev) ||
-        (next.disabled && document.activeElement === next)) close.focus();
   }
   photos.forEach(photo => {
     const link = photo.querySelector('[data-showroom-open]');
