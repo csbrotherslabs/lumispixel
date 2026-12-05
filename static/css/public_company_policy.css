@@ -1,0 +1,44 @@
+/* MP7.9.3 — Reading-first policy pages. Original policy text and anchors remain intact. */
+.page-company-policy.lpp-public { background:#f8f5ee; color:#211d1a; font-family:var(--lpp-font-body); }
+.page-company-policy.lpp-public .container { max-width:1180px; }
+.page-company-policy.lpp-public :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) { min-height:0; padding:clamp(1.75rem,4vw,3.25rem) 0!important; background:radial-gradient(ellipse at 95% 0%,#eed8d8,transparent 65%),linear-gradient(120deg,#fcf7ef,#f4e9e3)!important; color:#211d1a; text-align:left; }
+.page-company-policy.lpp-public:has(.lpp-nav[data-lpp-enhanced]) :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) { padding-top:calc(var(--lpp-nav-height) + clamp(1.25rem,3vw,2.75rem))!important; }
+.page-company-policy.lpp-public :is(.privacy-hero__inner,.terms-hero__inner,.cookie-hero__inner) { align-items:flex-start; }
+.page-company-policy.lpp-public :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) h1 { color:#211d1a!important; font:600 clamp(2.5rem,4.8vw,4.5rem)/1.08 var(--lpp-font-display)!important; letter-spacing:-.035em; margin:.5rem 0 .65rem; }
+.page-company-policy.lpp-public :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) p { color:#403a35!important; font-size:1rem; line-height:1.65; }
+.page-company-policy.lpp-public .company-back { display:flex; width:max-content; color:#514943; text-transform:none; font-size:.8rem; letter-spacing:0; border:0; padding:.25rem 0; min-height:44px; margin:0 0 .5rem; opacity:1; }
+.page-company-policy.lpp-public :is(.privacy-eyebrow,.terms-eyebrow,.cookie-eyebrow,.accessibility-eyebrow) { color:#86545e; font-size:.7rem; }
+.page-company-policy.lpp-public :is(.privacy-toc,.terms-toc,.cookie-toc,.accessibility-toc) { position:relative; top:auto; z-index:1; background:#fcfaf6; border-color:#ddd3c8; }
+.page-company-policy.lpp-public :is(.privacy-toc,.terms-toc,.cookie-toc,.accessibility-toc) .container { display:block; max-height:none; overflow:visible; padding-block:.85rem; }
+.page-company-policy.lpp-public :is(.privacy-toc,.terms-toc,.cookie-toc,.accessibility-toc) ol { display:flex!important; flex-wrap:wrap!important; gap:.4rem!important; overflow:visible; margin:.4rem 0 0!important; padding:0; }
+.page-company-policy.lpp-public :is(.privacy-toc,.terms-toc,.cookie-toc,.accessibility-toc) a { min-height:36px; align-items:center; padding:.35rem .65rem; color:#514943; font-size:.78rem; border-radius:8px; background:#fff; border:1px solid #ddd3c8; }
+.page-company-policy.lpp-public :is(.privacy-content,.terms-content,.cookie-content,.accessibility-content) { padding:clamp(1.25rem,3vw,2.25rem) 0!important; }
+.page-company-policy.lpp-public :is(.privacy-layout,.terms-layout,.cookie-layout,.accessibility-layout) { max-width:900px!important; }
+.page-company-policy.lpp-public :is(.privacy-sections,.terms-sections,.cookie-sections,.accessibility-content .accessibility-layout) { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+.page-company-policy.lpp-public .accessibility-section#features { grid-column:auto; }
+.page-company-policy.lpp-public :is(.privacy-sections section,.terms-sections section,.cookie-sections section,.accessibility-section) { border:1px solid #ddd3c8!important; border-radius:12px!important; padding:clamp(.95rem,2.5vw,1.5rem)!important; min-width:0; scroll-margin-top:calc(var(--lpp-nav-height,72px) + 1rem); }
+.page-company-policy.lpp-public :is(.privacy-sections section,.terms-sections section,.cookie-sections section,.accessibility-section) h2 { font:500 clamp(1.2rem,2.3vw,1.65rem)/1.35 var(--lpp-font-display)!important; color:#211d1a; margin:.35rem 0 .65rem; }
+.page-company-policy.lpp-public :is(.privacy-sections section,.terms-sections section,.cookie-sections section,.accessibility-section) p { font-size:.95rem; line-height:1.75; color:#403a35; max-width:76ch; }
+.page-company-policy.lpp-public :is(.privacy-callout,.terms-callout,.cookie-notice__card,.commitment-card) { background:#fcf7ef; border:1px solid #ddd3c8; color:#211d1a; padding:1rem; margin-bottom:1rem; }
+.page-company-policy.lpp-public .commitment-card { margin:0; }.page-company-policy.lpp-public .commitment-card:before { display:none; }
+.page-company-policy.lpp-public .commitment-card h2 { color:#211d1a; }
+.page-company-policy.lpp-public .accessibility-hero__inner { gap:1.5rem; }
+.page-company-policy.lpp-public .cookie-notice { padding:1rem 0 0; background:#f8f5ee; }
+.page-company-policy.lpp-public :is(.feature-grid,.cookie-type-grid,.help-grid) { gap:.65rem; }
+.page-company-policy.lpp-public :is(.feature-grid,.cookie-type-grid,.help-grid) article { padding:1rem; border-radius:10px; min-height:0; }
+.page-company-policy.lpp-public :is(.privacy-cta,.terms-cta,.cookie-cta,.accessibility-cta,.help-section) { background:#f8f5ee; padding:0 0 1.5rem!important; }
+.page-company-policy.lpp-public :is(.privacy-cta__card,.terms-cta__card,.cookie-cta__card,.accessibility-cta__card) { padding:1.2rem; border:1px solid #ddd3c8; border-radius:12px; background:#fcf7ef; gap:1rem; }
+.page-company-policy.lpp-public :is(.privacy-cta,.terms-cta,.cookie-cta,.accessibility-cta) :is(h2,p,div>span) { color:#211d1a; }
+.page-company-policy.lpp-public :is(.privacy-cta,.terms-cta,.cookie-cta,.accessibility-cta) h2 { font:500 clamp(1.3rem,2.5vw,1.9rem)/1.3 var(--lpp-font-display); }
+.page-company-policy.lpp-public :is(.privacy-button,.terms-button,.cookie-button,.accessibility-button) { border-radius:9px; background:#d00000; color:#fff; min-height:46px; font-size:.85rem; padding:.65rem 1rem; }
+.page-company-policy.lpp-public :is(.privacy-button,.terms-button,.cookie-button,.accessibility-button):hover { background:#b90000; color:#fff; }
+.page-company-policy.lpp-public a:focus-visible { outline:3px solid #921333; outline-offset:3px; }
+@media(max-width:767px) {
+ .page-company-policy.lpp-public :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) { padding:.75rem 0 1.2rem!important; }
+ .page-company-policy.lpp-public:has(.lpp-nav[data-lpp-enhanced]) :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) { padding-top:calc(var(--lpp-nav-height) + .75rem)!important; }
+ .page-company-policy.lpp-public :is(.privacy-hero,.terms-hero,.cookie-hero,.accessibility-hero) h1 { font-size:clamp(2.1rem,8vw,3.1rem)!important; }
+ .page-company-policy.lpp-public :is(.privacy-eyebrow,.terms-eyebrow,.cookie-eyebrow,.accessibility-eyebrow) { display:none; }
+ .page-company-policy.lpp-public :is(.privacy-toc,.terms-toc,.cookie-toc,.accessibility-toc) ol { flex-wrap:nowrap!important; overflow-x:auto; padding-bottom:.4rem; }
+ .page-company-policy.lpp-public :is(.privacy-toc,.terms-toc,.cookie-toc,.accessibility-toc) a { min-height:44px; white-space:nowrap; }
+ .page-company-policy.lpp-public :is(.feature-grid,.cookie-type-grid,.help-grid) { grid-template-columns:minmax(0,1fr)!important; }
+}
