@@ -1,10 +1,132 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}Photography Business Hub | LumisPixel{% endblock %}{% block meta_description %}Run clients, bookings, contracts, payments, automation, analytics, marketing, and team operations from one connected photography business hub.{% endblock %}
-{% block body_class %}marketing-page business-hub-overview{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/business_hub_concise.css' %}">{% endblock %}
-{% block content %}<div class="bho">
-<section class="bho-hero" aria-labelledby="bho-title"><div class="bho-grid" aria-hidden="true"></div><div class="container"><span class="bhc-kicker">Business Hub</span><h1 id="bho-title">The business moves.<br><em>You stay in control.</em></h1><p>Manage clients, bookings, payments, and growth in one place.</p><a class="bho-jump" href="#hub-tools">Explore the hub <i class="bi bi-arrow-down"></i></a><div class="bho-status"><span><i></i>10 tools</span><span>One client view</span><span>One workspace</span></div></div></section>
-<section class="bho-tools" id="hub-tools" aria-labelledby="hub-tools-title"><div class="container"><header><span class="bhc-kicker">The complete business layer</span><h2 id="hub-tools-title">From first inquiry<br>to next opportunity.</h2><p>Choose a tool to see how it simplifies one essential part of the studio.</p></header><div class="bho-tool-grid">
-<a href="{% url 'core:business_hub_dashboard' %}"><span>01</span><i class="bi bi-speedometer2"></i><strong>Dashboard</strong><small>See what needs attention now.</small></a><a href="{% url 'core:business_hub_client_crm' %}"><span>02</span><i class="bi bi-person-lines-fill"></i><strong>Client CRM</strong><small>Keep every relationship connected.</small></a><a href="{% url 'core:business_hub_booking_calendar' %}"><span>03</span><i class="bi bi-calendar-week"></i><strong>Booking & Calendar</strong><small>Turn availability into organized work.</small></a><a href="{% url 'core:business_hub_ai_business_assistant' %}"><span>04</span><i class="bi bi-stars"></i><strong>AI Assistant</strong><small>Move decisions and tasks forward.</small></a><a href="{% url 'core:business_hub_contracts' %}"><span>05</span><i class="bi bi-file-earmark-text"></i><strong>Contracts</strong><small>Make every agreement clear.</small></a><a href="{% url 'core:business_hub_invoices_payments' %}"><span>06</span><i class="bi bi-receipt"></i><strong>Invoices & Payments</strong><small>Know what is paid and what is next.</small></a><a href="{% url 'core:business_hub_workflow_automation' %}"><span>07</span><i class="bi bi-arrow-repeat"></i><strong>Automation</strong><small>Let repeatable work run itself.</small></a><a href="{% url 'core:business_hub_analytics_reports' %}"><span>08</span><i class="bi bi-graph-up-arrow"></i><strong>Analytics</strong><small>Turn activity into direction.</small></a><a href="{% url 'core:business_hub_marketing_growth' %}"><span>09</span><i class="bi bi-megaphone"></i><strong>Marketing & Growth</strong><small>Stay visible and generate demand.</small></a><a href="{% url 'core:business_hub_team_operations' %}"><span>10</span><i class="bi bi-people"></i><strong>Team & Operations</strong><small>Keep people, roles, and work aligned.</small></a>
-</div></div></section>
-<section class="bho-finish"><div class="container"><span class="bhc-kicker">Less administration. More momentum.</span><h2>One business.<br><em>One source of truth.</em></h2><div><p>Connect the daily work without stitching together another collection of disconnected apps.</p><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a></div></div></section>
-</div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Photography Business Hub | LumisPixel{% endblock %}
+{% block meta_description %}Run clients, bookings, contracts, payments, automation, analytics, marketing, and team operations from one connected photography business hub.{% endblock %}
+{% block body_class %}page-business-hub-overview lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_business_hub_overview.css' %}">{% endblock %}
+
+{% block content %}
+<div class="lpp-products lpp-business-hub" data-lpp-business-hub>
+  <section class="lpp-products__intro" data-lpp-theme="light" data-marketing-hero="business-hub" aria-labelledby="business-hub-title">
+    <div class="lpp-container lpp-products__hero-grid">
+      <div class="lpp-products__hero-copy">
+        <p class="lpp-kicker">Business management</p>
+        <h1 class="lpp-heading" id="business-hub-title">Business Hub</h1>
+        <p class="lpp-copy">Manage clients, bookings, payments, and growth in one place.</p>
+      </div>
+      <div class="lpp-products__platform" aria-labelledby="business-hub-overview-title">
+        <div class="lpp-products__platform-intro">
+          <div class="lpp-hub-emblem" aria-hidden="true"><i class="bi bi-speedometer2"></i><span class="lpp-hub-emblem__lines"><b></b><b></b><b></b></span><span class="lpp-hub-emblem__chart"><b></b><b></b><b></b><b></b></span></div>
+          <div class="lpp-products__platform-copy">
+            <h2 id="business-hub-overview-title">10 business tools</h2>
+            <p>From your first inquiry to your next opportunity.</p>
+          </div>
+        </div>
+        <div class="lpp-products__platform-tools">
+          <a href="{% url 'core:business_hub_dashboard' %}" data-business-tool="dashboard"><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Dashboard</span></a>
+          <a href="{% url 'core:business_hub_client_crm' %}" data-business-tool="client-crm"><i class="bi bi-person-lines-fill" aria-hidden="true"></i><span>Client CRM</span></a>
+          <a href="{% url 'core:business_hub_booking_calendar' %}" data-business-tool="booking-calendar"><i class="bi bi-calendar-week" aria-hidden="true"></i><span>Bookings</span></a>
+          <a href="{% url 'core:business_hub_ai_business_assistant' %}" data-business-tool="ai-business-assistant"><i class="bi bi-stars" aria-hidden="true"></i><span>AI Assistant</span></a>
+          <a href="{% url 'core:business_hub_contracts' %}" data-business-tool="contracts"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Contracts</span></a>
+          <a href="{% url 'core:business_hub_invoices_payments' %}" data-business-tool="invoices-payments"><i class="bi bi-receipt" aria-hidden="true"></i><span>Payments</span></a>
+          <a href="{% url 'core:business_hub_workflow_automation' %}" data-business-tool="workflow-automation"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Automation</span></a>
+          <a href="{% url 'core:business_hub_analytics_reports' %}" data-business-tool="analytics-reports"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Analytics</span></a>
+          <a href="{% url 'core:business_hub_marketing_growth' %}" data-business-tool="marketing-growth"><i class="bi bi-megaphone" aria-hidden="true"></i><span>Marketing</span></a>
+          <a href="{% url 'core:business_hub_team_operations' %}" data-business-tool="team-operations"><i class="bi bi-people" aria-hidden="true"></i><span>Team</span></a>
+        </div>
+        <p class="lpp-products__platform-note">One client view. One connected workspace.</p>
+      </div>
+      <div class="lpp-actions lpp-products__hero-actions">
+        {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="lpp-products__catalog" id="hub-tools" aria-labelledby="hub-tools-title">
+    <div class="lpp-container">
+      <header class="lpp-products__catalog-heading">
+        <h2 id="hub-tools-title"><span class="lpp-marketing-desktop-copy">From first inquiry to next opportunity.</span><span class="lpp-marketing-mobile-copy">Explore tools</span></h2>
+        <p>Choose a tool to explore how it supports your photography business.</p>
+      </header>
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-products__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="hub-tools-title">
+        <a class="lpp-products__card" data-business-card="dashboard" href="{% url 'core:business_hub_dashboard' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">01</span>
+          <span class="lpp-products__icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></span>
+          <h3>Dashboard</h3><p>See what needs attention now.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="client-crm" href="{% url 'core:business_hub_client_crm' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">02</span>
+          <span class="lpp-products__icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+          <h3>Client CRM</h3><p>Keep every relationship connected.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="booking-calendar" href="{% url 'core:business_hub_booking_calendar' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">03</span>
+          <span class="lpp-products__icon"><i class="bi bi-calendar-week" aria-hidden="true"></i></span>
+          <h3>Booking &amp; Calendar</h3><p>Turn availability into organized work.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="ai-business-assistant" href="{% url 'core:business_hub_ai_business_assistant' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">04</span>
+          <span class="lpp-products__icon"><i class="bi bi-stars" aria-hidden="true"></i></span>
+          <h3>AI Assistant</h3><p>Move decisions and tasks forward.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="contracts" href="{% url 'core:business_hub_contracts' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">05</span>
+          <span class="lpp-products__icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+          <h3>Contracts</h3><p>Make every agreement clear.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="invoices-payments" href="{% url 'core:business_hub_invoices_payments' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">06</span>
+          <span class="lpp-products__icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+          <h3>Invoices &amp; Payments</h3><p>Know what is paid and what is next.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="workflow-automation" href="{% url 'core:business_hub_workflow_automation' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">07</span>
+          <span class="lpp-products__icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
+          <h3>Automation</h3><p>Let repeatable work run itself.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="analytics-reports" href="{% url 'core:business_hub_analytics_reports' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">08</span>
+          <span class="lpp-products__icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+          <h3>Analytics</h3><p>Turn activity into direction.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="marketing-growth" href="{% url 'core:business_hub_marketing_growth' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">09</span>
+          <span class="lpp-products__icon"><i class="bi bi-megaphone" aria-hidden="true"></i></span>
+          <h3>Marketing &amp; Growth</h3><p>Stay visible and generate demand.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-business-card="team-operations" href="{% url 'core:business_hub_team_operations' %}">
+          <span class="lpp-marketing-feature-number" aria-hidden="true">10</span>
+          <span class="lpp-products__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+          <h3>Team &amp; Operations</h3><p>Keep people, roles, and work aligned.</p>
+          <span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="lpp-products__closing" aria-labelledby="business-hub-next-title">
+    <div class="lpp-container">
+      <div class="lpp-products__closing-inner">
+        <div><h2 id="business-hub-next-title">One business. One source of truth.</h2><p>Connect your daily work without stitching together disconnected apps.</p></div>
+        <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">Compare plans</a><a class="lpp-text-link" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a></div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
