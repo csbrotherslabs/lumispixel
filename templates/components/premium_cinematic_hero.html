@@ -14,7 +14,7 @@
                 <div class="lpp-hero__copy">
                     <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>THE INTELLIGENT PHOTOGRAPHY PLATFORM</p>
                     <h2 class="lpp-hero__heading" id="lpp-hero-heading-platform">Create. Deliver.<em>Grow.</em></h2>
-                    <p class="lpp-hero__description">Beautiful client galleries. A connected photography business. Everything you need, from the first inquiry to the final photograph.</p>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Beautiful client galleries. A connected photography business. Everything you need, from the first inquiry to the final photograph.</span><span class="lpp-hero__mobile-copy">Beautiful client galleries. A connected photography business.</span></p>
                     <div class="lpp-hero__actions">
                         {% if not request.user.is_authenticated %}
                         <a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>
@@ -37,7 +37,7 @@
                 <div class="lpp-hero__copy">
                     <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>FOR THE MOMENTS THAT MATTER</p>
                     <h2 class="lpp-hero__heading" id="lpp-hero-heading-clients">Your memories.<em>Beautifully delivered.</em></h2>
-                    <p class="lpp-hero__description">Open your gallery, save the photographs you love and share the moments worth keeping.</p>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Open your gallery, save the photographs you love and share the moments worth keeping.</span><span class="lpp-hero__mobile-copy">Find, save and share the photographs you love.</span></p>
                     <div class="lpp-hero__actions">
                         <a class="lpp-button lpp-button--primary" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
                         <a class="lpp-button lpp-button--outline" href="{{ clients_url }}">Explore client experience <span aria-hidden="true">↗</span></a>
@@ -58,7 +58,7 @@
                 <div class="lpp-hero__copy">
                     <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>FOR THE BUSINESS BEHIND THE LENS</p>
                     <h2 class="lpp-hero__heading" id="lpp-hero-heading-photographers">More time.<em>For your craft.</em></h2>
-                    <p class="lpp-hero__description">Bring clients, bookings, contracts, invoices and galleries together. Spend less time managing tools and more time behind the camera.</p>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Bring clients, bookings, contracts, invoices and galleries together. Spend less time managing tools and more time behind the camera.</span><span class="lpp-hero__mobile-copy">Your clients, bookings and galleries in one workspace.</span></p>
                     <div class="lpp-hero__actions">
                         {% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="{{ homepage_workspace_url }}">Explore workspace <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{{ homepage_workspace_url }}">Explore workspace <span aria-hidden="true">↗</span></a>{% endif %}
                     </div>
@@ -78,7 +78,7 @@
                 <div class="lpp-hero__copy">
                     <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>FIND YOUR CREATIVE CONNECTION</p>
                     <h2 class="lpp-hero__heading" id="lpp-hero-heading-marketplace">The right photographer.<em>For your moment.</em></h2>
-                    <p class="lpp-hero__description">Explore photographers by specialty and location. Discover a style you love and connect for your next shoot.</p>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Explore photographers by specialty and location. Discover a style you love and connect for your next shoot.</span><span class="lpp-hero__mobile-copy">Discover a photographer who fits your style and occasion.</span></p>
                     <div class="lpp-hero__actions">
                         <a class="lpp-button lpp-button--primary" href="{{ find_photographer_url }}">Find a photographer <span aria-hidden="true">↗</span></a>
                         <a class="lpp-button lpp-button--outline" href="{{ photographer_url }}">For photographers <span aria-hidden="true">↗</span></a>

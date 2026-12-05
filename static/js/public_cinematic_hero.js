@@ -43,6 +43,29 @@
   });
   prev.addEventListener('click', () => show(active - 1));
   next.addEventListener('click', () => show(active + 1));
+  // Native touch gestures on the mobile hero only; vertical page scroll remains available.
+  const mobile = window.matchMedia('(max-width: 767px)');
+  const stage = root.querySelector('.lpp-hero__stage');
+  let gesture = null;
+  if (stage) {
+    stage.addEventListener('touchstart', event => {
+      gesture = null;
+      if (!mobile.matches || event.touches.length !== 1 || event.target.closest('a,button,input,select,textarea')) return;
+      const touch = event.touches[0];
+      gesture = {x: touch.clientX, y: touch.clientY, id: touch.identifier};
+    }, {passive: true});
+    stage.addEventListener('touchcancel', () => { gesture = null; }, {passive: true});
+    stage.addEventListener('touchend', event => {
+      if (!gesture || !mobile.matches) { gesture = null; return; }
+      const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.id);
+      if (touch) {
+        const dx = touch.clientX - gesture.x;
+        const dy = touch.clientY - gesture.y;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) show(active + (dx < 0 ? 1 : -1));
+      }
+      gesture = null;
+    }, {passive: true});
+  }
   root.querySelectorAll('[data-lpp-hero-controls]').forEach(el => { el.hidden = false; });
   root.querySelector('[data-lpp-hero-fallback]').hidden = true;
 })();

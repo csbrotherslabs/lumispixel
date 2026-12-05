@@ -1,17 +1,5 @@
 {% load static %}
 <div class="lp-mobile-home lpm-simple-home" aria-label="Discover LumisPixel">
-  <section class="lpm-simple-hero lpm-simple-dark" data-lpp-theme="dark" aria-labelledby="lpm-simple-title">
-    <div class="lpm-simple-hero-image"><img src="{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}" alt="" loading="eager" decoding="async"></div>
-    <div class="lpm-simple-wrap">
-      <p class="lpm-simple-kicker">THE INTELLIGENT PHOTOGRAPHY PLATFORM</p>
-      <h1 id="lpm-simple-title">Create. Deliver. <em>Grow.</em></h1>
-      <p class="lpm-simple-copy">Beautiful client galleries. A connected photography business.</p>
-      <div class="lpm-simple-actions">
-        {% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Get started <span aria-hidden="true">↗</span></a>{% endif %}
-        <a class="lpm-simple-outline" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
-      </div>
-    </div>
-  </section>
   <section class="lpm-simple-section lpm-simple-light" aria-labelledby="lpm-simple-workspace-title">
     <div class="lpm-simple-wrap">
       <h2 id="lpm-simple-workspace-title">One workspace.<br><em>Your entire business.</em></h2>
