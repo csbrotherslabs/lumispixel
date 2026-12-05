@@ -10,6 +10,12 @@ from django.urls import reverse
                      "Opt-in homepage Chromium acceptance tests")
 class CinematicHeroBrowserTests(StaticLiveServerTestCase):
     def setUp(self):
+        super().setUp()
+        # Seed the public catalog in the synchronous Django test context.
+        # Playwright's sync API runs an event loop on this thread, so ORM
+        # fixture creation must finish before starting Playwright.
+        self._seed_browser_pricing_catalog()
+
         from playwright.sync_api import sync_playwright
         self.playwright = sync_playwright().start()
         self.addCleanup(self.playwright.stop)
@@ -393,7 +399,6 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
 
     def test_shared_pricing_toggle_comparison_and_responsive_layout(self):
         from playwright.sync_api import expect
-        self._seed_browser_pricing_catalog()
         for route in ("core:index", "core:pricing"):
             for width in (1440, 390, 320):
                 with self.subTest(route=route, width=width):
@@ -432,7 +437,6 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
 
     def test_shared_pricing_without_javascript(self):
         from playwright.sync_api import expect
-        self._seed_browser_pricing_catalog()
         context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
         try:
             page = context.new_page()
