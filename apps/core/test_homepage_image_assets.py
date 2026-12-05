@@ -14,6 +14,7 @@ class HomepageImageAssetTests(SimpleTestCase):
     templates = (
         "index.html",
         "for_photographers.html",
+        "client_galleries.html",
         "base.html",
         "components/premium_cinematic_hero.html",
         "components/premium_platform_showcase.html",

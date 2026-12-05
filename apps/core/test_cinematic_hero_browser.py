@@ -715,3 +715,48 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(page).to_have_url(self.live_server_url + reverse("core:business_hub_booking_calendar"))
                 finally:
                     context.close()
+
+
+    def test_client_galleries_marketing_responsive_demo_navigation(self):
+        from playwright.sync_api import expect
+
+        for width, height, scripts in ((1440, 900, True), (768, 1024, True),
+                                       (390, 844, True), (320, 720, False)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    url = self.live_server_url + reverse("galleries:client_galleries")
+                    page.goto(url)
+                    root = page.locator("[data-lpp-gallery-marketing]")
+                    expect(root.locator("h1")).to_have_count(1)
+                    expect(root.locator("[data-gallery-design]")).to_have_count(4)
+                    expect(root.locator("[data-gallery-feature]")).to_have_count(6)
+                    expect(page.locator("#preloader")).to_have_count(0)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                    find = root.get_by_role("link", name="Find my photos", exact=True)
+                    expect(find).to_have_css("background-color", "rgb(208, 0, 0)")
+                    expect(find).to_have_attribute("href", reverse("accounts:find-photos-placeholder"))
+                    for key in ("standard", "story", "masonry", "cinematic"):
+                        card = root.locator(f'[data-gallery-design="{key}"]')
+                        image = card.locator("img")
+                        image.scroll_into_view_if_needed()
+                        expect(image).to_have_js_property("complete", True)
+                        self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0)
+                    card = root.locator('[data-gallery-design="story"]')
+                    if scripts:
+                        card.focus()
+                        expect(card).to_be_focused()
+                        card.press("Enter")
+                    else:
+                        card.click()
+                    expect(page).to_have_url(self.live_server_url + reverse("core:gallery_demo", args=["story"]) + "?from=client-galleries")
+                    page.get_by_role("navigation", name="Explore other gallery designs").get_by_role("link", name="Cinematic", exact=True).click()
+                    expect(page).to_have_url(self.live_server_url + reverse("core:gallery_demo", args=["cinematic"]) + "?from=client-galleries")
+                    page.get_by_role("link", name="Back to gallery designs").click()
+                    expect(page).to_have_url(url + "#gallery-designs")
+                    expect(root.locator("[data-gallery-design]")).to_have_count(4)
+                finally:
+                    context.close()

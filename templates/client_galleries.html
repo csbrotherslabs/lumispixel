@@ -1,8 +1,65 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}Client Galleries | LumisPixel{% endblock %}{% block meta_description %}Deliver elegant, private client galleries for viewing, favoriting, sharing, downloading, and purchasing photographs.{% endblock %}
-{% block body_class %}marketing-page dpp dpp-gallery{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/product_deep_diverse.css' %}">{% endblock %}
-{% block content %}<div class="dpp-page">
-<section class="dpg-hero" aria-labelledby="dpg-title"><div class="container"><a class="dpp-back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left"></i> All products</a><div class="dpg-hero__copy"><span class="dpp-kicker">Client galleries / Curated delivery</span><h1 id="dpg-title">Turn a finished shoot into <em>an experience.</em></h1><p>Present every story in a private, polished gallery clients can enjoy, revisit, and share.</p><div class="dpp-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a><a class="dpp-link" href="#gallery-details">Explore galleries <i class="bi bi-arrow-down"></i></a></div></div><div class="dpg-frames" aria-hidden="true"><span class="dpg-frame dpg-frame--left"><b>01</b><i></i><small>THE ARRIVAL</small></span><span class="dpg-frame dpg-frame--main"><b>LUMIS / GALLERY</b><i></i><small>A STORY, BEAUTIFULLY HELD</small></span><span class="dpg-frame dpg-frame--right"><b>24</b><i></i><small>THE MOMENT</small></span></div></div></section>
-<section class="dpg-details" id="gallery-details" aria-labelledby="dpg-details-title"><div class="container"><header class="dpp-heading"><span class="dpp-kicker">Everything clients need</span><h2 id="dpg-details-title">Simple to enter.<br><em>Hard to leave.</em></h2></header><div class="dpg-mosaic"><article class="wide"><span>01</span><h3>Beautiful delivery</h3><p>Branded presentation keeps the attention on the photographs.</p></article><article><span>02</span><h3>Favorites</h3><p>Clients collect the moments they love.</p></article><article><span>03</span><h3>Private access</h3><p>Control visibility, downloads, and sharing.</p></article><article><span>04</span><h3>Sales ready</h3><p>Offer downloads and keepsakes when enabled.</p></article><article class="wide"><span>05</span><h3>Made for every screen</h3><p>The same considered experience travels from desktop to phone.</p></article></div></div></section>
-<section class="dpg-flow" aria-labelledby="dpg-flow-title"><div class="container"><div class="dpg-flow__intro"><span class="dpp-kicker">A gallery with a beginning</span><h2 id="dpg-flow-title">Upload to unforgettable.</h2><p>One clean path carries the work from your studio to their hands.</p></div><ol><li><span>01</span><strong>Upload</strong></li><li><span>02</span><strong>Curate</strong></li><li><span>03</span><strong>Brand</strong></li><li><span>04</span><strong>Invite</strong></li><li><span>05</span><strong>Remember</strong></li></ol><div class="dpp-final"><p>Deliver the work with the same care used to create it.</p><a class="btn-one" href="{% url 'accounts:get-started' %}">Create a Gallery</a></div></div></section>
-</div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Client Galleries | LumisPixel{% endblock %}
+{% block meta_description %}Create personalized online photo galleries, manage client access and downloads, and explore four LumisPixel gallery designs.{% endblock %}
+{% block body_class %}page-client-galleries-marketing lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}"><link rel="stylesheet" href="{% static 'css/public_gallery_marketing.css' %}">{% endblock %}
+{% block content %}
+<div class="lpp-detail lpp-gallery-marketing" data-lpp-gallery-marketing>
+  <section class="lpp-detail__hero" data-lpp-theme="dark" aria-labelledby="gallery-marketing-title">
+    <div class="lpp-container">
+      <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
+      <p class="lpp-kicker">PRODUCTS / CLIENT GALLERIES</p>
+      <h1 class="lpp-heading" id="gallery-marketing-title">Deliver beautiful <em class="lpp-editorial">client galleries.</em></h1>
+      <p class="lpp-copy">Create personalized online galleries where clients can view, favorite, share and download their photographs, with access and permissions you control.</p>
+      <div class="lpp-actions">
+        {% include "components/public_photographer_action.html" %}
+        <a class="lpp-button lpp-button--outline" href="#gallery-designs">Explore gallery designs</a>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-gallery-marketing__designs" id="gallery-designs" aria-labelledby="gallery-designs-title">
+    <div class="lpp-container">
+      <header class="lpp-detail__section-head"><h2 id="gallery-designs-title">Four gallery designs</h2><p>Choose a layout and open an interactive sample gallery.</p></header>
+      <div class="lpp-gallery-marketing__design-grid">
+        <a class="lpp-gallery-marketing__design" data-gallery-design="standard" href="{% url 'core:gallery_demo' 'standard' %}?from=client-galleries">
+          <img src="{% static 'img/photographers/gallery/lumispixel-gallery-standard-filterable-preview.webp' %}" alt="" loading="lazy" decoding="async">
+          <div class="lpp-gallery-marketing__design-copy"><h3>Standard Filterable</h3><p>A clean photo grid with easy album navigation.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        </a>
+        <a class="lpp-gallery-marketing__design" data-gallery-design="story" href="{% url 'core:gallery_demo' 'story' %}?from=client-galleries">
+          <img src="{% static 'img/photographers/gallery/lumispixel-gallery-story-preview.webp' %}" alt="" loading="lazy" decoding="async">
+          <div class="lpp-gallery-marketing__design-copy"><h3>Story</h3><p>An editorial presentation that follows the moments of a shoot.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        </a>
+        <a class="lpp-gallery-marketing__design" data-gallery-design="masonry" href="{% url 'core:gallery_demo' 'masonry' %}?from=client-galleries">
+          <img src="{% static 'img/photographers/gallery/lumispixel-gallery-masonry-preview.webp' %}" alt="" loading="lazy" decoding="async">
+          <div class="lpp-gallery-marketing__design-copy"><h3>Masonry</h3><p>A flexible arrangement of portrait and landscape photographs.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        </a>
+        <a class="lpp-gallery-marketing__design" data-gallery-design="cinematic" href="{% url 'core:gallery_demo' 'cinematic' %}?from=client-galleries">
+          <img src="{% static 'img/photographers/gallery/lumispixel-gallery-cinematic-preview.webp' %}" alt="" loading="lazy" decoding="async">
+          <div class="lpp-gallery-marketing__design-copy"><h3>Cinematic</h3><p>An immersive dark presentation with expansive photography.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        </a>
+      </div>
+      <p class="lpp-gallery-marketing__note">Sample photographs and layouts only. No real client data or private galleries are exposed.</p>
+    </div>
+  </section>
+  <section class="lpp-detail__features" id="gallery-details" aria-labelledby="gallery-details-title">
+    <div class="lpp-container">
+      <header class="lpp-detail__section-head"><h2 id="gallery-details-title">Everything you need for delivery</h2><p>Choose the settings that fit each client and collection.</p></header>
+      <div class="lpp-detail__feature-grid">
+        <article class="lpp-detail__feature" data-gallery-feature="branding"><span class="lpp-detail__icon"><i class="bi bi-palette" aria-hidden="true"></i></span><h3>Personalized presentation</h3><p>Choose a design, cover image and branding for your gallery.</p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="organization"><span class="lpp-detail__icon"><i class="bi bi-images" aria-hidden="true"></i></span><h3>Photos &amp; albums</h3><p>Organize photographs into albums and let clients browse across devices.</p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="access"><span class="lpp-detail__icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span><h3>Access &amp; privacy</h3><p>Manage private access, passwords, sharing and gallery expiration.</p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="favorites"><span class="lpp-detail__icon"><i class="bi bi-heart" aria-hidden="true"></i></span><h3>Client favorites</h3><p>Let clients save their favorite photographs when you enable selections.</p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="downloads"><span class="lpp-detail__icon"><i class="bi bi-download" aria-hidden="true"></i></span><h3>Downloads &amp; watermarks</h3><p>Choose download permissions, original-image access and watermark settings.</p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="products"><span class="lpp-detail__icon"><i class="bi bi-bag" aria-hidden="true"></i></span><h3>Prints &amp; digital products</h3><p>Offer eligible products where your gallery and store settings support them.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-detail__closing" aria-labelledby="gallery-next-title">
+    <div class="lpp-container"><div class="lpp-detail__closing-inner">
+      <div><h2 id="gallery-next-title">Looking for your photographs?</h2><p>Use the gallery invitation or access details provided by your photographer.</p></div>
+      <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-text-link" href="{% url 'clients:for_clients' %}">Explore client experience <span aria-hidden="true">↗</span></a></div>
+    </div></div>
+  </section>
+</div>
+{% endblock %}

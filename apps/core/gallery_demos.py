@@ -14,4 +14,9 @@ def gallery_demo(request, design):
     demo = next((item for item in DESIGNS if item["key"] == design), None)
     if demo is None:
         raise Http404("Unknown gallery design")
-    return render(request, "gallery_demo.html", {"demo": demo, "designs": DESIGNS})
+    # Fixed origin choices only; never accept a caller-supplied return URL.
+    from_client_galleries = request.GET.get("from") == "client-galleries"
+    return render(request, "gallery_demo.html", {
+        "demo": demo, "designs": DESIGNS,
+        "from_client_galleries": from_client_galleries,
+    })

@@ -5,13 +5,13 @@
 {% block content %}
 <section class="lpp-showroom lpp-section lpp-showroom--demo" data-lpp-showroom id="gallery-demo" data-lpp-theme="dark" aria-labelledby="gallery-demo-title">
   <div class="lpp-container">
-    <a class="lpp-text-link" href="{% url 'core:index' %}#gallery-showroom"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to gallery designs</a>
+    <a class="lpp-text-link" href="{% if from_client_galleries %}{% url 'galleries:client_galleries' %}#gallery-designs{% else %}{% url 'core:index' %}#gallery-showroom{% endif %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to gallery designs</a>
     <header class="lpp-showroom__intro lpp-showroom__demo-intro">
       <div><p class="lpp-kicker">LUMISPIXEL / GALLERY DEMO</p><h1 class="lpp-heading" id="gallery-demo-title">{{ demo.name }}</h1></div>
       <div><p class="lpp-copy">{{ demo.description }}</p><p class="lpp-showroom__notice">Interactive sample gallery · no real client data</p></div>
     </header>
     <nav class="lpp-showroom__demo-nav" aria-label="Explore other gallery designs">
-      {% for design in designs %}<a href="{% url 'core:gallery_demo' design.key %}"{% if design.key == demo.key %} aria-current="page"{% endif %}>{{ design.name }}</a>{% endfor %}
+      {% for design in designs %}<a href="{% url 'core:gallery_demo' design.key %}{% if from_client_galleries %}?from=client-galleries{% endif %}"{% if design.key == demo.key %} aria-current="page"{% endif %}>{{ design.name }}</a>{% endfor %}
     </nav>
     {% include "components/public_gallery_demo.html" %}
     <div class="lpp-showroom__footer"><p>Give your photographs the presentation they deserve.</p><div class="lpp-actions">{% if not request.user.is_authenticated %}<a href="{% url 'accounts:get-started' %}" class="lpp-button lpp-button--primary">Start free <span aria-hidden="true">↗</span></a>{% endif %}<a href="{% url 'galleries:client_galleries' %}" class="lpp-button lpp-button--outline">Explore client galleries <span aria-hidden="true">↗</span></a></div></div>

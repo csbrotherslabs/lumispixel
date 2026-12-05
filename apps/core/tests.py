@@ -551,7 +551,7 @@ class MarketingBehaviorTests(TestCase):
         )
         for route, args in (("core:index", []), ("core:pricing", []),
                             ("core:gallery_demo", ["standard"]), ("core:products", []),
-                            ("core:for_photographers", [])):
+                            ("core:for_photographers", []), ("galleries:client_galleries", [])):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
@@ -615,6 +615,42 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, "lp-phe-lens")
         self.assertNotContains(response, "css/for_photographers.css")
         request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="core:for_photographers"))
+        with self.assertNumQueries(0):
+            self.assertEqual(marketing_pricing(request), {
+                "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
+            })
+
+
+    def test_client_galleries_marketing_links_to_four_standalone_demos(self):
+        from types import SimpleNamespace
+        from apps.core.context_processors import marketing_pricing
+
+        url = reverse("galleries:client_galleries")
+        response = self.client.get(url)
+        self.assertTemplateUsed(response, "client_galleries.html")
+        self.assertTemplateUsed(response, "components/public_photographer_action.html")
+        self.assertContains(response, "data-lpp-gallery-marketing", count=1)
+        self.assertContains(response, "data-gallery-design=", count=4)
+        self.assertContains(response, "data-gallery-feature=", count=6)
+        self.assertContains(response, "css/public_product_detail.css", count=1)
+        self.assertContains(response, "css/public_gallery_marketing.css", count=1)
+        self.assertNotContains(response, "css/product_deep_diverse.css")
+        self.assertNotContains(response, "data-showroom-photo=")
+        self.assertNotContains(response, "js/public_gallery_showroom.js")
+        self.assertContains(response, f'href="{reverse("accounts:find-photos-placeholder")}"')
+        for key in ("standard", "story", "masonry", "cinematic"):
+            with self.subTest(key=key):
+                demo_url = reverse("core:gallery_demo", args=[key])
+                self.assertContains(response, f'data-gallery-design="{key}" href="{demo_url}?from=client-galleries"', count=1)
+                demo = self.client.get(demo_url, {"from": "client-galleries"})
+                self.assertContains(demo, f'href="{url}#gallery-designs"', count=1)
+                self.assertContains(demo, f'data-layout="{key}"', count=1)
+                for other in ("standard", "story", "masonry", "cinematic"):
+                    self.assertContains(demo, f'href="{reverse("core:gallery_demo", args=[other])}?from=client-galleries"', count=1)
+                unknown = self.client.get(demo_url, {"from": "https://example.invalid/"})
+                self.assertContains(unknown, f'href="{reverse("core:index")}#gallery-showroom"')
+                self.assertNotContains(unknown, "https://example.invalid/")
+        request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="galleries:client_galleries"))
         with self.assertNumQueries(0):
             self.assertEqual(marketing_pricing(request), {
                 "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
