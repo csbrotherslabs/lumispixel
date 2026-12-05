@@ -1,13 +1,90 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}Photography Resources | LumisPixel{% endblock %}{% block meta_description %}Find practical photography guides, business education, AI learning, templates, tutorials, events, product updates, and help from LumisPixel.{% endblock %}
-{% block body_class %}marketing-page resources-overview{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/resources_concise.css' %}">{% endblock %}
-{% block content %}<div class="ro">
-<section class="ro-hero" aria-labelledby="resources-title"><div class="ro-orbit" aria-hidden="true"><i></i><i></i><b>LEARN<br>BUILD<br>GROW</b></div><div class="container"><span class="ro-kicker">Resources</span><h1 id="resources-title">Learn what matters.<br><em>Use it right away.</em></h1><p>Guides, tutorials, and tools to help you grow.</p><a href="#resource-library">Explore the library <i class="bi bi-arrow-down"></i></a><div class="ro-signals"><span>12 focused destinations</span><span>Creative + business education</span><span>Product help + updates</span></div></div></section>
-<section class="ro-library" id="resource-library" aria-labelledby="library-title"><div class="container"><header><span class="ro-kicker">Choose your next step</span><h2 id="library-title">One library.<br><em>Four ways forward.</em></h2><p>Browse by the kind of progress you want to make today.</p></header><div class="ro-groups">
-<section><div><span>01 / Learn</span><h3>Build your knowledge.</h3></div><nav aria-label="Learning resources"><a href="{% url 'core:resources_blog' %}"><i class="bi bi-journal-richtext"></i><b>Blog & Articles</b><small>Ideas, practices, and perspective.</small></a><a href="{% url 'core:resources_photography_guides' %}"><i class="bi bi-camera"></i><b>Photography Guides</b><small>Improve craft and workflow.</small></a><a href="{% url 'core:resources_business_guides' %}"><i class="bi bi-briefcase"></i><b>Business Guides</b><small>Learn pricing, marketing, finance, workflows, and studio operations.</small></a></nav></section>
-<section><div><span>02 / Apply</span><h3>Put knowledge to work.</h3></div><nav aria-label="Practical resources"><a href="{% url 'core:resources_ai_learning_center' %}"><i class="bi bi-cpu"></i><b>AI Learning Center</b><small>Understand useful AI.</small></a><a href="{% url 'core:resources_templates' %}"><i class="bi bi-file-earmark-text"></i><b>Templates</b><small>Start from a stronger base.</small></a><a href="{% url 'core:resources_free_downloads' %}"><i class="bi bi-download"></i><b>Free Downloads</b><small>Tools ready to use.</small></a></nav></section>
-<section><div><span>03 / Watch</span><h3>Learn alongside experts.</h3></div><nav aria-label="Event resources"><a href="{% url 'core:resources_video_tutorials' %}"><i class="bi bi-play-btn"></i><b>Video Tutorials</b><small>Follow the workflow visually.</small></a><a href="{% url 'core:resources_webinars_events' %}"><i class="bi bi-broadcast"></i><b>Webinars & Events</b><small>Join live learning.</small></a><a href="{% url 'core:resources_success_stories' %}"><i class="bi bi-graph-up-arrow"></i><b>Success Stories</b><small>See practical examples.</small></a></nav></section>
-<section><div><span>04 / Support</span><h3>Keep moving with clarity.</h3></div><nav aria-label="Support resources"><a href="{% url 'core:resources_help_center' %}"><i class="bi bi-life-preserver"></i><b>Help Center</b><small>Find direct product guidance.</small></a><a href="{% url 'core:resources_release_notes' %}"><i class="bi bi-lightning"></i><b>Product Updates</b><small>See what changed.</small></a><a href="{% url 'core:resources_learning_hub' %}"><i class="bi bi-envelope-paper"></i><b>Learning Hub</b><small>Keep useful ideas coming.</small></a></nav></section>
-</div></div></section>
-<section class="ro-final"><div class="container"><span class="ro-kicker">Knowledge should create momentum</span><h2>Find the answer.<br><em>Return to the work.</em></h2><div><p>Start with the topic that helps you make the next useful move.</p><a class="btn-one" href="{% url 'core:resources_learning_hub' %}">Explore Learning Hub</a></div></div></section>
-</div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Photography Resources | LumisPixel{% endblock %}
+{% block meta_description %}Find practical photography guides, business education, AI learning, templates, tutorials, events, product updates, and help from LumisPixel.{% endblock %}
+{% block body_class %}page-resources-overview lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_resources_overview.css' %}"><link rel="stylesheet" href="{% static 'css/public_marketing_disclosure.css' %}">{% endblock %}
+{% block content %}
+<div class="lpp-products lpp-resources" data-lpp-resources>
+  <section class="lpp-products__intro" data-lpp-theme="light" data-marketing-hero="resources" aria-labelledby="resources-title">
+    <div class="lpp-container lpp-products__hero-grid">
+      <div class="lpp-products__hero-copy">
+        <p class="lpp-kicker">Learn · Build · Grow</p>
+        <h1 class="lpp-heading" id="resources-title">Resources</h1>
+        <p class="lpp-copy">Guides, tutorials, and tools to help you grow.</p>
+      </div>
+      <div class="lpp-products__platform" aria-labelledby="resources-overview-title">
+        <div class="lpp-products__platform-intro">
+          <div class="lpp-hub-emblem lpp-resource-emblem" aria-hidden="true"><i class="bi bi-book"></i><i class="bi bi-mortarboard"></i></div>
+          <div class="lpp-products__platform-copy"><h2 id="resources-overview-title">12 resources</h2><p>Creative education, business guidance, and product support.</p></div>
+        </div>
+        <div class="lpp-products__platform-tools" data-marketing-disclosure>
+          <a href="{% url 'core:resources_blog' %}" data-resource-tool="blog-articles"><i class="bi bi-journal-richtext" aria-hidden="true"></i><span>Blog &amp; Articles</span></a>
+          <a href="{% url 'core:resources_photography_guides' %}" data-resource-tool="photography-guides"><i class="bi bi-camera" aria-hidden="true"></i><span>Photo Guides</span></a>
+          <a href="{% url 'core:resources_business_guides' %}" data-resource-tool="business-guides"><i class="bi bi-briefcase" aria-hidden="true"></i><span>Business Guides</span></a>
+          <button type="button" class="lpp-marketing-disclosure-toggle" data-marketing-toggle aria-expanded="false" aria-controls="resource-tile-ai-learning-center resource-tile-templates resource-tile-free-downloads resource-tile-video-tutorials resource-tile-webinars-events resource-tile-success-stories resource-tile-help-center resource-tile-product-updates resource-tile-learning-hub"><i class="bi bi-chevron-down" aria-hidden="true"></i><span data-marketing-toggle-label>View 9 more</span></button>
+          <a href="{% url 'core:resources_ai_learning_center' %}" data-resource-tool="ai-learning-center" id="resource-tile-ai-learning-center" data-marketing-extra><i class="bi bi-cpu" aria-hidden="true"></i><span>AI Learning</span></a>
+          <a href="{% url 'core:resources_templates' %}" data-resource-tool="templates" id="resource-tile-templates" data-marketing-extra><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Templates</span></a>
+          <a href="{% url 'core:resources_free_downloads' %}" data-resource-tool="free-downloads" id="resource-tile-free-downloads" data-marketing-extra><i class="bi bi-download" aria-hidden="true"></i><span>Downloads</span></a>
+          <a href="{% url 'core:resources_video_tutorials' %}" data-resource-tool="video-tutorials" id="resource-tile-video-tutorials" data-marketing-extra><i class="bi bi-play-btn" aria-hidden="true"></i><span>Video Tutorials</span></a>
+          <a href="{% url 'core:resources_webinars_events' %}" data-resource-tool="webinars-events" id="resource-tile-webinars-events" data-marketing-extra><i class="bi bi-broadcast" aria-hidden="true"></i><span>Events</span></a>
+          <a href="{% url 'core:resources_success_stories' %}" data-resource-tool="success-stories" id="resource-tile-success-stories" data-marketing-extra><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Success Stories</span></a>
+          <a href="{% url 'core:resources_help_center' %}" data-resource-tool="help-center" id="resource-tile-help-center" data-marketing-extra><i class="bi bi-life-preserver" aria-hidden="true"></i><span>Help Center</span></a>
+          <a href="{% url 'core:resources_release_notes' %}" data-resource-tool="product-updates" id="resource-tile-product-updates" data-marketing-extra><i class="bi bi-lightning" aria-hidden="true"></i><span>Product Updates</span></a>
+          <a href="{% url 'core:resources_learning_hub' %}" data-resource-tool="learning-hub" id="resource-tile-learning-hub" data-marketing-extra><i class="bi bi-envelope-paper" aria-hidden="true"></i><span>Learning Hub</span></a>
+        </div>
+        <p class="lpp-products__platform-note">Learn. Apply. Watch. Get support.</p>
+      </div>
+      <div class="lpp-actions lpp-products__hero-actions">
+        <a class="lpp-button lpp-button--primary" href="{% url 'core:resources_learning_hub' %}">Explore Learning Hub <span aria-hidden="true">↗</span></a>
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:resources_help_center' %}">Help Center</a>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-products__catalog" id="resource-library" aria-labelledby="library-title">
+    <div class="lpp-container">
+      <header class="lpp-products__catalog-heading"><h2 id="library-title">One library. Four ways forward.</h2><p>Browse by the kind of progress you want to make today.</p></header>
+      <div class="lpp-resource-groups">
+        <section class="lpp-resource-group" aria-labelledby="resource-group-1">
+          <header><p class="lpp-kicker">01 / Learn</p><h3 id="resource-group-1">Build your knowledge.</h3></header>
+          <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+          <nav class="lpp-products__grid lpp-marketing-rail" tabindex="0" aria-label="Learning resources">
+            <a class="lpp-products__card" href="{% url 'core:resources_blog' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">01</span><span class="lpp-products__icon"><i class="bi bi-journal-richtext" aria-hidden="true"></i></span><h3>Blog &amp; Articles</h3><p>Ideas, practices, and perspective.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_photography_guides' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">02</span><span class="lpp-products__icon"><i class="bi bi-camera" aria-hidden="true"></i></span><h3>Photography Guides</h3><p>Improve craft and workflow.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_business_guides' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">03</span><span class="lpp-products__icon"><i class="bi bi-briefcase" aria-hidden="true"></i></span><h3>Business Guides</h3><p>Learn pricing, marketing, finance, workflows, and studio operations.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+          </nav>
+        </section>
+        <section class="lpp-resource-group" aria-labelledby="resource-group-2">
+          <header><p class="lpp-kicker">02 / Apply</p><h3 id="resource-group-2">Put knowledge to work.</h3></header>
+          <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+          <nav class="lpp-products__grid lpp-marketing-rail" tabindex="0" aria-label="Practical resources">
+            <a class="lpp-products__card" href="{% url 'core:resources_ai_learning_center' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">04</span><span class="lpp-products__icon"><i class="bi bi-cpu" aria-hidden="true"></i></span><h3>AI Learning Center</h3><p>Understand useful AI.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_templates' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">05</span><span class="lpp-products__icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><h3>Templates</h3><p>Start from a stronger base.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_free_downloads' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">06</span><span class="lpp-products__icon"><i class="bi bi-download" aria-hidden="true"></i></span><h3>Free Downloads</h3><p>Tools ready to use.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+          </nav>
+        </section>
+        <section class="lpp-resource-group" aria-labelledby="resource-group-3">
+          <header><p class="lpp-kicker">03 / Watch</p><h3 id="resource-group-3">Learn alongside experts.</h3></header>
+          <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+          <nav class="lpp-products__grid lpp-marketing-rail" tabindex="0" aria-label="Event resources">
+            <a class="lpp-products__card" href="{% url 'core:resources_video_tutorials' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">07</span><span class="lpp-products__icon"><i class="bi bi-play-btn" aria-hidden="true"></i></span><h3>Video Tutorials</h3><p>Follow the workflow visually.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_webinars_events' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">08</span><span class="lpp-products__icon"><i class="bi bi-broadcast" aria-hidden="true"></i></span><h3>Webinars &amp; Events</h3><p>Join live learning.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_success_stories' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">09</span><span class="lpp-products__icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span><h3>Success Stories</h3><p>See practical examples.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+          </nav>
+        </section>
+        <section class="lpp-resource-group" aria-labelledby="resource-group-4">
+          <header><p class="lpp-kicker">04 / Support</p><h3 id="resource-group-4">Keep moving with clarity.</h3></header>
+          <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+          <nav class="lpp-products__grid lpp-marketing-rail" tabindex="0" aria-label="Support resources">
+            <a class="lpp-products__card" href="{% url 'core:resources_help_center' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">10</span><span class="lpp-products__icon"><i class="bi bi-life-preserver" aria-hidden="true"></i></span><h3>Help Center</h3><p>Find direct product guidance.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_release_notes' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">11</span><span class="lpp-products__icon"><i class="bi bi-lightning" aria-hidden="true"></i></span><h3>Product Updates</h3><p>See what changed.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+            <a class="lpp-products__card" href="{% url 'core:resources_learning_hub' %}"><span class="lpp-marketing-feature-number" aria-hidden="true">12</span><span class="lpp-products__icon"><i class="bi bi-envelope-paper" aria-hidden="true"></i></span><h3>Learning Hub</h3><p>Keep useful ideas coming.</p><span class="lpp-products__card-action">Explore <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></a>
+          </nav>
+        </section>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-products__closing" aria-labelledby="resources-next-title"><div class="lpp-container"><div class="lpp-products__closing-inner"><div><h2 id="resources-next-title">Find the answer. Return to the work.</h2><p>Start with the topic that helps you make the next useful move.</p></div><div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:resources_learning_hub' %}">Explore Learning Hub</a><a class="lpp-text-link" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a></div></div></div></section>
+</div>
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/public_marketing_disclosure.js' %}" defer></script>{% endblock %}
