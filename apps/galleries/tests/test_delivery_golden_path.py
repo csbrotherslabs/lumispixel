@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.db import close_old_connections, connections
-from django.test import LiveServerTestCase, override_settings
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
@@ -28,7 +29,7 @@ from apps.galleries.models import (
     B2_MULTIPART_MIN_PART_BYTES=5 * 1024 * 1024,
     MEDIA_SIGNING_SECRET="p3-e2e-media-signing-secret-not-production",
 )
-class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
+class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
     """Browser-level smoke test for the revenue-critical gallery delivery lifecycle."""
 
     serialized_rollback = True
@@ -264,6 +265,14 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         client_cookie = self._db(sign_in_recipient)
         client_context = self.browser.new_context(accept_downloads=True)
         client_page = client_context.new_page()
+        client_errors = []
+        viewer_assets = []
+        client_page.on("pageerror", lambda exc: client_errors.append(str(exc)))
+        client_page.on(
+            "response",
+            lambda response: viewer_assets.append((response.status, response.url))
+            if "/static/js/client_photo_viewer.js" in response.url else None,
+        )
         client_page.goto(client_url)
         self.assertIn('/login/', client_page.url)
         client_context.add_cookies([{'name': 'sessionid', 'value': client_cookie, 'url': self.live_server_url}])
@@ -277,9 +286,20 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         comment_toggle = photo.locator("[data-comment-toggle]")
         comment_panel = photo.locator("[data-comment-panel]")
         expect(comment_panel).to_be_hidden()
+        # StaticLiveServerTestCase serves the checkout's assets, rather than
+        # relying on a potentially stale local collectstatic directory.
+        self.assertTrue(
+            any(status == 200 for status, _ in viewer_assets),
+            f"Photo viewer script not served: {viewer_assets!r}; errors={client_errors!r}",
+        )
         comment_toggle.click()
         viewer = client_page.get_by_role("dialog", name="Photo viewer", exact=True)
-        expect(viewer).to_be_visible()
+        try:
+            expect(viewer).to_be_visible()
+        except AssertionError as exc:
+            self.fail(f"Comment control did not open the shared viewer; "
+                      f"client page errors={client_errors!r}; "
+                      f"viewer assets={viewer_assets!r}; {exc}")
         comment_panel = viewer.locator("[data-comment-panel]")
         expect(comment_panel).to_be_visible()
         expect(viewer.locator("[data-viewer-comments]")).to_have_attribute("aria-expanded", "true")
@@ -289,7 +309,12 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         expect(comment_panel.locator("[data-comment-thread]")).to_contain_text("This one is perfect.")
         expect(viewer.locator("[data-viewer-comment-count]")).to_have_text("1")
 
-        download_size = viewer.locator('select:has(option[value="medium"])')
+        # The native size selector is inside a collapsed details element.
+        # Open the same download menu a client uses before selecting a size.
+        download_menu = viewer.locator(".lp-viewer-download-menu")
+        download_menu.locator("summary").click()
+        expect(download_menu).to_have_attribute("open", "")
+        download_size = viewer.get_by_label("Download size", exact=True)
         expect(download_size).to_be_visible()
         download_size.select_option("medium")
         expect(download_size).to_have_value("medium")
