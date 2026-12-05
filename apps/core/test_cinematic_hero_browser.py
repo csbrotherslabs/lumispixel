@@ -205,3 +205,40 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(root.locator('[data-journey-next-link="booking"]')).to_have_attribute("href", "#lpp-journey-booking")
         finally:
             context.close()
+
+
+    def test_all_homepage_story_images_load_at_desktop_and_mobile_sizes(self):
+        from playwright.sync_api import expect
+        for width, height in ((1440, 900), (390, 844)):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    def check_images(scope):
+                        for image in scope.locator("img:visible").all():
+                            image.scroll_into_view_if_needed()
+                            expect(image).to_have_js_property("complete", True, timeout=15000)
+                            self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0,
+                                               image.evaluate("(img) => img.currentSrc || img.src"))
+                    # Check header, footer and initial visible body images.
+                    check_images(page.locator("body"))
+                    for controls, panels, keys in (
+                        ("data-lpp-select", "data-lpp-story", ("platform", "clients", "photographers", "marketplace")),
+                        ("data-lpp-module", "data-lpp-module-panel", ("overview", "clients", "bookings", "galleries", "financials", "automation")),
+                        ("data-intel-tab", "data-intel-panel", ("face", "semantic", "culling", "editing")),
+                        ("data-journey-step", "data-journey-panel", ("inquiry", "booking", "contracts", "capture", "refine", "delivery", "payment")),
+                    ):
+                        for key in keys:
+                            with self.subTest(section=controls, chapter=key):
+                                page.locator(f'[{controls}="{key}"]').click()
+                                panel = page.locator(f'[{panels}="{key}"]')
+                                expect(panel).to_be_visible()
+                                check_images(panel)
+                    page.locator('[data-intel-tab="semantic"]').click()
+                    for query in ("wedding", "sunset", "details"):
+                        page.locator(f'[data-intel-query="{query}"]').click()
+                        check_images(page.locator(f'[data-intel-results="{query}"]'))
+                finally:
+                    context.close()
