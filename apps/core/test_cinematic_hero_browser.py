@@ -208,7 +208,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
 
 
     def test_all_homepage_story_images_load_at_desktop_and_mobile_sizes(self):
-        from playwright.sync_api import expect
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
         for width, height in ((1440, 900), (390, 844)):
             with self.subTest(width=width):
                 context = self.browser.new_context(viewport={"width": width, "height": height},
@@ -217,11 +217,22 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     page = context.new_page()
                     page.goto(self.live_server_url + reverse("core:index"))
                     def check_images(scope):
-                        for image in scope.locator("img:visible").all():
-                            image.scroll_into_view_if_needed()
-                            expect(image).to_have_js_property("complete", True, timeout=15000)
+                        # Freeze the visible cohort: nth-based :visible locators
+                        # can be reindexed when mobile chrome reacts to scrolling.
+                        # Keep the original DOM nodes even if their visibility changes.
+                        for image in scope.locator("img:visible").element_handles():
+                            source = image.evaluate("(img) => img.currentSrc || img.src")
+                            # Native scrolling triggers lazy loading without waiting
+                            # for a temporarily hidden image to become actionable.
+                            image.evaluate(
+                                "(img) => img.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})"
+                            )
+                            try:
+                                page.wait_for_function("(img) => img.complete", arg=image, timeout=15000)
+                            except PlaywrightTimeoutError as exc:
+                                self.fail(f"Homepage image did not finish loading: {source}: {exc}")
                             self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0,
-                                               image.evaluate("(img) => img.currentSrc || img.src"))
+                                               image.evaluate("(img) => img.currentSrc || img.src") or source)
                     # Check header, footer and initial visible body images.
                     check_images(page.locator("body"))
                     for controls, panels, keys in (
