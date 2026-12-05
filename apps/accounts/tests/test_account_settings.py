@@ -101,3 +101,50 @@ class SharedAccountSettingsTests(TestCase):
         self.assertContains(response, 'href="#id_country_record"')
         self.assertContains(response, 'href="#id_city"')
         self.assertContains(response, "select your photo again")
+
+    def test_redesign_uses_shared_identity_and_hides_storage_filename(self):
+        user = self.make_user()
+        ClientProfile.objects.create(user=user, profile_photo="client-profiles/private-name.png")
+        self.client.force_login(user)
+        response = self.client.get(reverse("accounts:account-settings"))
+        self.assertContains(response, "Amara Reed")
+        self.assertContains(response, "Verified account")
+        self.assertContains(response, "Profile photo")
+        self.assertContains(response, "Location &amp; time zone")
+        self.assertContains(response, 'name="profile_photo-clear"')
+        self.assertNotContains(response, "Currently:")
+        self.assertContains(response, "account_settings_redesign.js")
+
+    def test_profile_photo_can_be_removed(self):
+        from apps.accounts.models import Country
+        user = self.make_user()
+        profile = ClientProfile.objects.create(user=user, profile_photo="client-profiles/old.png")
+        country = Country.objects.create(name="Testland", iso2="TT", iso3="TTT", source_id=99001)
+        self.client.force_login(user)
+        response = self.client.post(reverse("accounts:account-settings"), {
+            "first_name": "Amara", "last_name": "Reed", "country_record": country.pk,
+            "city": "Test City", "timezone": "UTC", "profile_photo-clear": "on",
+            "marketing_emails": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        profile.refresh_from_db()
+        self.assertFalse(profile.profile_photo)
+        self.assertTrue(profile.marketing_emails)
+
+    def test_disallowed_image_format_is_rejected(self):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.accounts.models import Country
+        user = self.make_user()
+        country = Country.objects.create(name="Testland", iso2="TT", iso3="TTT", source_id=99001)
+        self.client.force_login(user)
+        image = io.BytesIO()
+        Image.new("RGB", (2, 2), "red").save(image, format="GIF")
+        response = self.client.post(reverse("accounts:account-settings"), {
+            "first_name": "Amara", "last_name": "Reed", "country_record": country.pk,
+            "city": "Test City", "timezone": "UTC",
+            "profile_photo": SimpleUploadedFile("avatar.gif", image.getvalue(), content_type="image/gif"),
+        })
+        self.assertContains(response, "Choose a JPG, PNG or WebP image.")
+        self.assertFalse(ClientProfile.objects.get(user=user).profile_photo)

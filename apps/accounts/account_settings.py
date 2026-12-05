@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -7,6 +8,19 @@ from django.views.decorators.http import require_http_methods
 from apps.clients.forms import ClientOnboardingProfileForm
 
 from .models import ClientProfile
+
+ 
+class AccountSettingsForm(ClientOnboardingProfileForm):
+    """Account-only upload constraints; keep onboarding behavior unchanged."""
+
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get("profile_photo")
+        if self.files.get(self.add_prefix("profile_photo")) and photo:
+            if photo.size > 5 * 1024 * 1024:
+                raise forms.ValidationError("Choose an image no larger than 5 MB.")
+            if getattr(getattr(photo, "image", None), "format", None) not in {"JPEG", "PNG", "WEBP"}:
+                raise forms.ValidationError("Choose a JPG, PNG or WebP image.")
+        return photo
 
 
 @login_required
@@ -21,8 +35,11 @@ def account_settings(request):
     # Reuse it as a compatibility store even for photographer-only accounts while
     # User remains authoritative for the person's name and sign-in identity.
     profile, _ = ClientProfile.objects.get_or_create(user=user)
-    form = ClientOnboardingProfileForm(
-        request.POST or None,
+    account_photo_url = profile.profile_photo.url if profile.profile_photo else ""
+    account_name = user.full_name or user.email
+    account_initials = "".join(part[0].upper() for part in (user.first_name, user.last_name) if part) or user.email[:1].upper()
+    form = AccountSettingsForm(
+        request.POST if request.method == "POST" else None,
         request.FILES or None,
         instance=profile,
         user=user,
@@ -34,6 +51,9 @@ def account_settings(request):
     return render(request, "accounts/account_settings.html", {
         "form": form,
         "profile": profile,
+        "account_photo_url": account_photo_url,
+        "account_name": account_name,
+        "account_initials": account_initials,
         "saved": request.GET.get("saved") == "1",
         "back_url": reverse("accounts:post-login-redirect"),
         "workspace_settings_url": workspace_settings_destination(user),

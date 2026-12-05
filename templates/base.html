@@ -55,7 +55,7 @@
         {% block content %}{% endblock %}
     </main>
 
-    {% include "partials/footer.html" %}
+    {% block footer %}{% include "partials/footer.html" %}{% endblock %}
 
     <div class="totop">
         <a href="#"><i class="bi bi-chevron-up"></i></a>
