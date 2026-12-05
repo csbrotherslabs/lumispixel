@@ -256,7 +256,7 @@ class MarketingBehaviorTests(TestCase):
         )
         PhotographerProfile.objects.create(user=user, business_name="North & Pine", onboarding_completed=True)
         self.client.force_login(user)
-        for route in ("core:index", "core:pricing", "core:products"):
+        for route in ("core:index", "core:pricing", "core:products", "core:for_photographers"):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
                 self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
@@ -272,6 +272,9 @@ class MarketingBehaviorTests(TestCase):
                 self.assertContains(response, f'action="{reverse("accounts:logout")}"', count=1)
                 self.assertNotContains(response, 'class="lpp-nav__signin"')
                 self.assertTemplateUsed(response, "partials/premium_public_footer.html")
+                if route == "core:for_photographers":
+                    self.assertContains(response, "Open your workspace")
+                    self.assertNotContains(response, f'data-photographer-action href="{reverse("accounts:get-started")}"')
                 if route == "core:index":
                     self.assertContains(response, "Open your workspace")
                     self.assertNotContains(response, "Start with the essentials. Grow when")
@@ -547,7 +550,8 @@ class MarketingBehaviorTests(TestCase):
             "js/theme.js", "js/homepage_pricing.js",
         )
         for route, args in (("core:index", []), ("core:pricing", []),
-                            ("core:gallery_demo", ["standard"]), ("core:products", [])):
+                            ("core:gallery_demo", ["standard"]), ("core:products", []),
+                            ("core:for_photographers", [])):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
@@ -585,6 +589,32 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, "lp-products-flow")
         self.assertNotContains(response, "css/products.css")
         request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="core:products"))
+        with self.assertNumQueries(0):
+            self.assertEqual(marketing_pricing(request), {
+                "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
+            })
+
+
+    def test_photographer_workspace_marketing_is_concise_and_linked(self):
+        from types import SimpleNamespace
+        from apps.core.context_processors import marketing_pricing
+
+        response = self.client.get(reverse("core:for_photographers"))
+        self.assertTemplateUsed(response, "for_photographers.html")
+        self.assertTemplateUsed(response, "components/public_photographer_action.html")
+        self.assertContains(response, "data-lpp-workspace-marketing", count=1)
+        self.assertContains(response, "data-workspace-feature=", count=6)
+        self.assertContains(response, "css/public_product_detail.css", count=1)
+        self.assertContains(response, "Illustrative workspace preview")
+        self.assertContains(response, f'data-photographer-action href="{reverse("accounts:get-started")}"', count=1)
+        for target in ("core:business_hub_client_crm", "core:business_hub_booking_calendar",
+                       "core:business_hub_contracts", "core:business_hub_invoices_payments",
+                       "galleries:client_galleries", "core:business_hub_team_operations",
+                       "core:business_hub_workflow_automation"):
+            self.assertContains(response, f'href="{reverse(target)}"')
+        self.assertNotContains(response, "lp-phe-lens")
+        self.assertNotContains(response, "css/for_photographers.css")
+        request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="core:for_photographers"))
         with self.assertNumQueries(0):
             self.assertEqual(marketing_pricing(request), {
                 "marketing_pricing_plans": [], "marketing_pricing_comparison": [],

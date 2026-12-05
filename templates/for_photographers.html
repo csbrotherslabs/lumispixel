@@ -1,54 +1,77 @@
 {% extends "base.html" %}
 {% load static %}
-
-{% block title %}LumisPixel for Photographers | Run Your Studio in One Place{% endblock %}
-{% block meta_description %}Manage clients, bookings, galleries, AI-assisted photo work, payments, and studio growth from one connected LumisPixel workspace.{% endblock %}
-{% block og_title %}LumisPixel for Photographers{% endblock %}
-{% block og_description %}Run your studio from first inquiry to final delivery with one connected photography platform.{% endblock %}
-{% block twitter_title %}LumisPixel for Photographers{% endblock %}
-{% block twitter_description %}Manage the business, accelerate photo work, and give every client a polished experience.{% endblock %}
-{% block body_class %}marketing-page page-for-photographers page-photographers-editorial{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/for_photographers.css' %}">{% endblock %}
-
+{% block title %}Photographer Workspace | LumisPixel{% endblock %}
+{% block meta_description %}Manage leads, clients, bookings, contracts, invoices, galleries and team workflows in your LumisPixel photographer workspace.{% endblock %}
+{% block og_title %}Photographer Workspace | LumisPixel{% endblock %}
+{% block og_description %}Keep your photography business organized, from the first inquiry to gallery delivery and payment records.{% endblock %}
+{% block twitter_title %}Photographer Workspace | LumisPixel{% endblock %}
+{% block twitter_description %}Manage the business behind your photography in one connected workspace.{% endblock %}
+{% block body_class %}page-for-photographers lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}">{% endblock %}
 {% block content %}
-<div class="lp-phe">
-  <section class="lp-phe-hero" aria-labelledby="photographers-title">
-    <div class="lp-phe-grain" aria-hidden="true"></div>
-    <div class="container lp-phe-hero__inner">
-      <div class="lp-phe-hero__copy">
-        <a class="lp-phe-back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
-        <span class="lp-phe-kicker">For Photographers</span>
-        <h1 id="photographers-title">The studio runs.<br><em>You keep creating.</em></h1>
-        <p>Manage your clients, bookings, and galleries in one place.</p>
-        <div class="lp-phe-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a><a class="lp-phe-link" href="#photographer-outcomes">Explore features <i class="bi bi-arrow-down" aria-hidden="true"></i></a></div>
-      </div>
-      <div class="lp-phe-lens" aria-hidden="true">
-        <span class="lp-phe-lens__orbit lp-phe-lens__orbit--one"></span><span class="lp-phe-lens__orbit lp-phe-lens__orbit--two"></span><span class="lp-phe-lens__orbit lp-phe-lens__orbit--three"></span>
-        <span class="lp-phe-lens__core"><small>CREATE</small><strong>∞</strong><small>DELIVER</small></span>
-        <span class="lp-phe-lens__note lp-phe-lens__note--top">FOCUS / 01</span><span class="lp-phe-lens__note lp-phe-lens__note--bottom">MOMENT / 05</span>
-      </div>
-    </div>
-    <div class="container lp-phe-signal" aria-label="Platform highlights"><span>Business in order</span><span>Photos moving faster</span><span>Clients beautifully served</span></div>
-  </section>
-
-  <section class="lp-phe-outcomes" id="photographer-outcomes" aria-labelledby="outcomes-title">
-    <div class="container">
-      <header class="lp-phe-heading"><span class="lp-phe-kicker">The work behind the work</span><h2 id="outcomes-title">Four jobs.<br><em>One rhythm.</em></h2><p>LumisPixel connects the operational work around every photograph, so each project moves forward with less friction.</p></header>
-      <div class="lp-phe-list">
-        <article><span class="lp-phe-list__number">01</span><div><h3>Run the business</h3><p>Keep leads, bookings, contracts, invoices, and client details together.</p></div><small>CRM / Calendar / Contracts / Payments</small><i class="bi bi-arrow-down-right" aria-hidden="true"></i></article>
-        <article><span class="lp-phe-list__number">02</span><div><h3>Move through photos faster</h3><p>Use AI assistance to organize, search, and review large collections.</p></div><small>Culling / Quality signals / Smart search</small><i class="bi bi-arrow-down-right" aria-hidden="true"></i></article>
-        <article><span class="lp-phe-list__number">03</span><div><h3>Deliver beautifully</h3><p>Give clients a polished place to view, favorite, share, and download.</p></div><small>Galleries / Proofing / Downloads / Sales</small><i class="bi bi-arrow-down-right" aria-hidden="true"></i></article>
-        <article><span class="lp-phe-list__number">04</span><div><h3>Grow with clarity</h3><p>See the activity, revenue, and client signals shaping your studio.</p></div><small>Website / Marketplace / Analytics</small><i class="bi bi-arrow-down-right" aria-hidden="true"></i></article>
+<div class="lpp-detail" data-lpp-workspace-marketing>
+  <section class="lpp-detail__hero" data-lpp-theme="dark" aria-labelledby="photographers-title">
+    <div class="lpp-container">
+      <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
+      <div class="lpp-detail__hero-grid">
+        <div class="lpp-detail__hero-copy">
+          <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WORKSPACE</p>
+          <h1 class="lpp-heading" id="photographers-title">Manage your photography business <em class="lpp-editorial">in one place.</em></h1>
+          <p class="lpp-copy">Keep your clients, bookings, agreements, invoices and photo galleries connected, from the first inquiry to the final delivery.</p>
+          <div class="lpp-actions">
+            {% include "components/public_photographer_action.html" %}
+            <a class="lpp-button lpp-button--outline" href="#photographer-outcomes">Explore features</a>
+          </div>
+        </div>
+        <figure class="lpp-detail__visual">
+          <img src="{% static 'img/landing/gallery/workflow-business-dashboard.webp' %}" alt="Illustration of a photography business dashboard" loading="eager" fetchpriority="high" decoding="async">
+          <figcaption>Illustrative workspace preview</figcaption>
+        </figure>
       </div>
     </div>
   </section>
-
-  <section class="lp-phe-day" aria-labelledby="photographer-flow-title">
-    <div class="container">
-      <div class="lp-phe-day__top"><div><span class="lp-phe-kicker">A better day, end to end</span><h2 id="photographer-flow-title">One client journey.<br><em>Nothing lost between tools.</em></h2></div><p>Every stage carries the right context forward—from the first message to the next referral.</p></div>
-      <ol class="lp-phe-journey"><li><span>01</span><strong>Inquire</strong><small>Capture the opportunity</small></li><li><span>02</span><strong>Book</strong><small>Confirm every detail</small></li><li><span>03</span><strong>Shoot</strong><small>Stay present</small></li><li><span>04</span><strong>Deliver</strong><small>Make it memorable</small></li><li><span>05</span><strong>Grow</strong><small>Learn what works</small></li></ol>
-      <div class="lp-phe-cta"><p>Your photography deserves a business experience just as considered.</p><div class="lp-phe-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a><a class="lp-phe-link" href="{% url 'core:contact' %}">Talk to LumisPixel <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></div>
+  <section class="lpp-detail__features" id="photographer-outcomes" aria-labelledby="outcomes-title">
+    <div class="lpp-container">
+      <header class="lpp-detail__section-head"><h2 id="outcomes-title">What you can do</h2><p>Six connected areas for your day-to-day work.</p></header>
+      <div class="lpp-detail__feature-grid">
+        <article class="lpp-detail__feature" data-workspace-feature="clients">
+          <span class="lpp-detail__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+          <h3>Clients &amp; leads</h3><p>Organize inquiries, client information and related bookings.</p>
+          <a href="{% url 'core:business_hub_client_crm' %}">Explore client management <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </article>
+        <article class="lpp-detail__feature" data-workspace-feature="bookings">
+          <span class="lpp-detail__icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
+          <h3>Bookings &amp; scheduling</h3><p>Schedule sessions, coordinate availability and review upcoming work.</p>
+          <a href="{% url 'core:business_hub_booking_calendar' %}">Explore bookings <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </article>
+        <article class="lpp-detail__feature" data-workspace-feature="contracts">
+          <span class="lpp-detail__icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+          <h3>Contracts</h3><p>Prepare agreements, share them with clients and track signing status.</p>
+          <a href="{% url 'core:business_hub_contracts' %}">Explore contracts <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </article>
+        <article class="lpp-detail__feature" data-workspace-feature="financials">
+          <span class="lpp-detail__icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+          <h3>Invoices &amp; financials</h3><p>Create invoices, track balances and keep payment records organized.</p>
+          <a href="{% url 'core:business_hub_invoices_payments' %}">Explore financial tools <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </article>
+        <article class="lpp-detail__feature" data-workspace-feature="galleries">
+          <span class="lpp-detail__icon"><i class="bi bi-images" aria-hidden="true"></i></span>
+          <h3>Client galleries</h3><p>Organize photos, manage gallery access and deliver collections to clients.</p>
+          <a href="{% url 'galleries:client_galleries' %}">Explore galleries <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </article>
+        <article class="lpp-detail__feature" data-workspace-feature="team">
+          <span class="lpp-detail__icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+          <h3>Team &amp; automation</h3><p>Coordinate assignments, manage team access and organize recurring workflow actions.</p>
+          <div class="lpp-detail__feature-links"><a href="{% url 'core:business_hub_team_operations' %}">Explore team tools <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a><a href="{% url 'core:business_hub_workflow_automation' %}">Explore automation <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+        </article>
+      </div>
     </div>
+  </section>
+  <section class="lpp-detail__closing" aria-labelledby="workspace-next-title">
+    <div class="lpp-container"><div class="lpp-detail__closing-inner">
+      <div><h2 id="workspace-next-title">Keep your business organized.</h2><p>Explore the complete Business Hub or compare plans for your studio.</p></div>
+      <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:business_hub' %}">Explore Business Hub</a><a class="lpp-text-link" href="{% url 'core:pricing' %}">View pricing <span aria-hidden="true">↗</span></a></div>
+    </div></div>
   </section>
 </div>
 {% endblock %}

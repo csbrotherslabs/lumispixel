@@ -1,0 +1,12 @@
+{# Prefer a real photographer workspace, never send a client-only visitor into a studio. #}
+{% if request.user.is_authenticated %}
+  {% if studio_nav_dashboard_url %}
+    <a class="lpp-button lpp-button--primary lpp-detail__primary" data-photographer-action href="{{ studio_nav_dashboard_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+  {% elif professional_url %}
+    <a class="lpp-button lpp-button--primary lpp-detail__primary" data-photographer-action href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+  {% else %}
+    <a class="lpp-button lpp-button--primary lpp-detail__primary" data-photographer-action href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>
+  {% endif %}
+{% else %}
+  <a class="lpp-button lpp-button--primary lpp-detail__primary" data-photographer-action href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>
+{% endif %}

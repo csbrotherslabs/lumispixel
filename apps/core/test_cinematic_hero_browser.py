@@ -681,3 +681,37 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(page).to_have_url(self.live_server_url + reverse("galleries:client_galleries"))
                 finally:
                     context.close()
+
+
+    def test_photographer_workspace_marketing_responsive_and_no_script(self):
+        from playwright.sync_api import expect
+        for width, height, scripts in ((1440, 900, True), (768, 1024, True),
+                                       (390, 844, True), (320, 720, False)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:for_photographers"))
+                    root = page.locator("[data-lpp-workspace-marketing]")
+                    expect(root.locator("h1")).to_have_count(1)
+                    expect(root.locator("[data-workspace-feature]")).to_have_count(6)
+                    expect(page.locator("#preloader")).to_have_count(0)
+                    image = root.locator(".lpp-detail__visual img")
+                    expect(image).to_have_js_property("complete", True)
+                    self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                    start = root.locator("[data-photographer-action]")
+                    expect(start).to_have_attribute("href", reverse("accounts:get-started"))
+                    expect(start).to_have_css("background-color", "rgb(208, 0, 0)")
+                    link = root.locator('[data-workspace-feature="bookings"]').get_by_role("link")
+                    if scripts:
+                        link.focus()
+                        expect(link).to_be_focused()
+                        link.press("Enter")
+                    else:
+                        link.click()
+                    expect(page).to_have_url(self.live_server_url + reverse("core:business_hub_booking_calendar"))
+                finally:
+                    context.close()
