@@ -111,6 +111,8 @@ def queue_transactional_email(*, event_key, subject, plain_body, html_body="", r
     pointer = None
     if scope:
         pointer, _ = EmailSupersession.objects.select_for_update().get_or_create(scope=scope)
+    from .email_formatting import branded_html
+    html_body = branded_html(event_key=event_key, subject=subject, plain_body=plain_body, html_body=html_body)
     encrypted = encrypt_payload(key, subject, plain_body, html_body) if sensitive else ''
     delivery, created = EmailDelivery.objects.get_or_create(
         idempotency_key=key,

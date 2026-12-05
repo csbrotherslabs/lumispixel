@@ -1,0 +1,10 @@
+{% extends "email/client_base.html" %}
+{% block email_title %}{{ title }}{% endblock %}
+{% block preheader %}An update from LumisPixel Support.{% endblock %}
+{% block category %}LumisPixel Support{% endblock %}
+{% block content %}
+<tr><td class="lp-email-pad" style="padding:32px 24px;word-wrap:break-word;">
+  <h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">{{ title }}</h1><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">{{ intro }}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;"><tr><td style="padding:16px;background:#faf8f6;border:1px solid #e7e0da;border-radius:10px;"><p style="margin:0;color:#625b56;font-size:13px;line-height:1.7;"><strong>{{ reference }}</strong><br>{{ ticket_subject }}</p></td></tr></table>{% if message_text %}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;"><tr><td style="padding:16px;background:#faf8f6;border:1px solid #e7e0da;border-radius:10px;"><p style="margin:0;color:#625b56;font-size:13px;line-height:1.7;">{{ message_text|linebreaksbr }}</p></td></tr></table>{% endif %}{% include "email/client_action.html" with action_url=cta_url action_label=cta_label %}{% include "email/client_fallback_link.html" with action_url=cta_url %}
+</td></tr>
+{% endblock %}
+{% block footer %}This is an automated LumisPixel support notification.{% endblock %}

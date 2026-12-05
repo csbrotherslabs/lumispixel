@@ -1,0 +1,10 @@
+{% extends "email/client_base.html" %}
+{% block email_title %}You've been added to LumisPixel Internal{% endblock %}
+{% block preheader %}Your employee access invitation.{% endblock %}
+{% block category %}Employee access{% endblock %}
+{% block content %}
+<tr><td class="lp-email-pad" style="padding:32px 24px;word-wrap:break-word;">
+  <h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Welcome to LumisPixel Internal</h1><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">Hi {{ first_name }},</p><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">You've been added to <strong>LumisPixel Internal</strong> as {{ employee_title }}.</p><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">{{ guidance }}</p>{% include "email/client_action.html" with action_url=action_url action_label=action_label %}<p style="margin:0;color:#625b56;font-size:13px;line-height:1.7;">If you were not expecting this invitation, contact a LumisPixel administrator.</p>{% include "email/client_fallback_link.html" with action_url=action_url %}
+</td></tr>
+{% endblock %}
+{% block footer %}Delivered securely with LumisPixel.{% endblock %}
