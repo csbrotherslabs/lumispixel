@@ -97,3 +97,15 @@
 @media (prefers-reduced-motion:reduce) {
     :is(.lpp-products,.lpp-detail) .lpp-marketing-rail { scroll-behavior:auto; }
 }
+
+/* Responsive copy inside gallery card descriptions and example labels must
+   remain inline; the card's action styles are not inherited by copy spans. */
+.lpp-detail .lpp-gallery-marketing__design-copy p > :is(.lpp-marketing-desktop-copy,.lpp-marketing-mobile-copy) {
+    padding:0; border:0; margin:0; color:inherit; font:inherit;
+}
+.lpp-detail .lpp-gallery-marketing__design-copy p > .lpp-marketing-desktop-copy { display:inline; }
+.lpp-detail .lpp-gallery-marketing__design-copy p > .lpp-marketing-mobile-copy { display:none; }
+@media(max-width:767px) {
+    .lpp-detail .lpp-gallery-marketing__design-copy p > .lpp-marketing-desktop-copy { display:none; }
+    .lpp-detail .lpp-gallery-marketing__design-copy p > .lpp-marketing-mobile-copy { display:inline; }
+}

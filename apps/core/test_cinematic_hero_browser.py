@@ -935,3 +935,28 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                 expect(footer_phrase).to_be_visible()
                 finally:
                     context.close()
+
+    def test_mobile_marketing_card_copy_is_shorter_and_desktop_copy_is_preserved(self):
+        from playwright.sync_api import expect
+        for width in (390, 1440):
+            context = self.browser.new_context(viewport={"width": width, "height": 844},
+                                               reduced_motion="reduce")
+            try:
+                page = context.new_page()
+                for route in ("core:products", "core:for_photographers", "galleries:client_galleries",
+                              "ai_engine:photo_search", "ai_engine:editing_culling", "photographers:websites",
+                              "clients:for_clients", "marketplace:find_photographer", "accounts:find-photos-placeholder"):
+                    with self.subTest(width=width, route=route):
+                        page.goto(self.live_server_url + reverse(route))
+                        copy = page.locator(".lpp-marketing-rail p:has(> .lpp-marketing-mobile-copy)").first
+                        short = copy.locator(".lpp-marketing-mobile-copy")
+                        long = copy.locator(".lpp-marketing-desktop-copy")
+                        self.assertLess(len(short.text_content()), len(long.text_content()))
+                        if width < 768:
+                            expect(short).to_be_visible()
+                            expect(long).to_be_hidden()
+                        else:
+                            expect(long).to_be_visible()
+                            expect(short).to_be_hidden()
+            finally:
+                context.close()

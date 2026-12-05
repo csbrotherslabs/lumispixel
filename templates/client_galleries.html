@@ -14,7 +14,7 @@
       <p class="lpp-copy">Create personalized online galleries where clients can view, favorite, share and download their photographs, with access and permissions you control.</p>
       <div class="lpp-actions">
         {% include "components/public_photographer_action.html" %}
-        <a class="lpp-button lpp-button--outline" href="#gallery-designs">Explore gallery designs</a>
+        <a class="lpp-button lpp-button--outline" href="#gallery-designs"><span class="lpp-marketing-desktop-copy">Explore gallery designs</span><span class="lpp-marketing-mobile-copy">Gallery designs</span></a>
       </div>
     </div>
   </section>
@@ -25,22 +25,22 @@
       <div class="lpp-gallery-marketing__design-grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="gallery-designs-title">
         <a class="lpp-gallery-marketing__design" data-gallery-design="standard" href="{% url 'core:gallery_demo' 'standard' %}?from=client-galleries">
           <img src="{% static 'img/photographers/gallery/lumispixel-gallery-standard-filterable-preview.webp' %}" alt="" loading="lazy" decoding="async">
-          <div class="lpp-gallery-marketing__design-copy"><h3>Standard Filterable</h3><p>A clean photo grid with easy album navigation.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+          <div class="lpp-gallery-marketing__design-copy"><h3>Standard Filterable</h3><p><span class="lpp-marketing-desktop-copy">A clean photo grid with easy album navigation.</span><span class="lpp-marketing-mobile-copy">Photo grid with album filters.</span></p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
         </a>
         <a class="lpp-gallery-marketing__design" data-gallery-design="story" href="{% url 'core:gallery_demo' 'story' %}?from=client-galleries">
           <img src="{% static 'img/photographers/gallery/lumispixel-gallery-story-preview.webp' %}" alt="" loading="lazy" decoding="async">
-          <div class="lpp-gallery-marketing__design-copy"><h3>Story</h3><p>An editorial presentation that follows the moments of a shoot.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+          <div class="lpp-gallery-marketing__design-copy"><h3>Story</h3><p><span class="lpp-marketing-desktop-copy">An editorial presentation that follows the moments of a shoot.</span><span class="lpp-marketing-mobile-copy">Editorial, story-led layout.</span></p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
         </a>
         <a class="lpp-gallery-marketing__design" data-gallery-design="masonry" href="{% url 'core:gallery_demo' 'masonry' %}?from=client-galleries">
           <img src="{% static 'img/photographers/gallery/lumispixel-gallery-masonry-preview.webp' %}" alt="" loading="lazy" decoding="async">
-          <div class="lpp-gallery-marketing__design-copy"><h3>Masonry</h3><p>A flexible arrangement of portrait and landscape photographs.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+          <div class="lpp-gallery-marketing__design-copy"><h3>Masonry</h3><p><span class="lpp-marketing-desktop-copy">A flexible arrangement of portrait and landscape photographs.</span><span class="lpp-marketing-mobile-copy">Mixed portrait and landscape grid.</span></p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
         </a>
         <a class="lpp-gallery-marketing__design" data-gallery-design="cinematic" href="{% url 'core:gallery_demo' 'cinematic' %}?from=client-galleries">
           <img src="{% static 'img/photographers/gallery/lumispixel-gallery-cinematic-preview.webp' %}" alt="" loading="lazy" decoding="async">
-          <div class="lpp-gallery-marketing__design-copy"><h3>Cinematic</h3><p>An immersive dark presentation with expansive photography.</p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+          <div class="lpp-gallery-marketing__design-copy"><h3>Cinematic</h3><p><span class="lpp-marketing-desktop-copy">An immersive dark presentation with expansive photography.</span><span class="lpp-marketing-mobile-copy">Dark, expansive photo layout.</span></p><span>View demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
         </a>
       </div>
-      <p class="lpp-gallery-marketing__note">Sample photographs and layouts only. No real client data or private galleries are exposed.</p>
+      <p class="lpp-gallery-marketing__note"><span class="lpp-marketing-desktop-copy">Sample photographs and layouts only. No real client data or private galleries are exposed.</span><span class="lpp-marketing-mobile-copy">Sample galleries only. No private client data.</span></p>
     </div>
   </section>
   <section class="lpp-detail__features" id="gallery-details" aria-labelledby="gallery-details-title">
@@ -48,19 +48,19 @@
       <header class="lpp-detail__section-head"><h2 id="gallery-details-title"><span class="lpp-marketing-desktop-copy">Everything you need for delivery</span><span class="lpp-marketing-mobile-copy">Gallery features</span></h2><p>Choose the settings that fit each client and collection.</p></header>
       <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
       <div class="lpp-detail__feature-grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="gallery-details-title">
-        <article class="lpp-detail__feature" data-gallery-feature="branding"><span class="lpp-detail__icon"><i class="bi bi-palette" aria-hidden="true"></i></span><h3>Personalized presentation</h3><p>Choose a design, cover image and branding for your gallery.</p></article>
-        <article class="lpp-detail__feature" data-gallery-feature="organization"><span class="lpp-detail__icon"><i class="bi bi-images" aria-hidden="true"></i></span><h3>Photos &amp; albums</h3><p>Organize photographs into albums and let clients browse across devices.</p></article>
-        <article class="lpp-detail__feature" data-gallery-feature="access"><span class="lpp-detail__icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span><h3>Access &amp; privacy</h3><p>Manage private access, passwords, sharing and gallery expiration.</p></article>
-        <article class="lpp-detail__feature" data-gallery-feature="favorites"><span class="lpp-detail__icon"><i class="bi bi-heart" aria-hidden="true"></i></span><h3>Client favorites</h3><p>Let clients save their favorite photographs when you enable selections.</p></article>
-        <article class="lpp-detail__feature" data-gallery-feature="downloads"><span class="lpp-detail__icon"><i class="bi bi-download" aria-hidden="true"></i></span><h3>Downloads &amp; watermarks</h3><p>Choose download permissions, original-image access and watermark settings.</p></article>
-        <article class="lpp-detail__feature" data-gallery-feature="products"><span class="lpp-detail__icon"><i class="bi bi-bag" aria-hidden="true"></i></span><h3>Prints &amp; digital products</h3><p>Offer eligible products where your gallery and store settings support them.</p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="branding"><span class="lpp-detail__icon"><i class="bi bi-palette" aria-hidden="true"></i></span><h3>Personalized presentation</h3><p><span class="lpp-marketing-desktop-copy">Choose a design, cover image and branding for your gallery.</span><span class="lpp-marketing-mobile-copy">Customize designs, covers and branding.</span></p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="organization"><span class="lpp-detail__icon"><i class="bi bi-images" aria-hidden="true"></i></span><h3>Photos &amp; albums</h3><p><span class="lpp-marketing-desktop-copy">Organize photographs into albums and let clients browse across devices.</span><span class="lpp-marketing-mobile-copy">Organize albums for any device.</span></p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="access"><span class="lpp-detail__icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span><h3>Access &amp; privacy</h3><p><span class="lpp-marketing-desktop-copy">Manage private access, passwords, sharing and gallery expiration.</span><span class="lpp-marketing-mobile-copy">Control access, passwords, sharing and expiration.</span></p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="favorites"><span class="lpp-detail__icon"><i class="bi bi-heart" aria-hidden="true"></i></span><h3>Client favorites</h3><p><span class="lpp-marketing-desktop-copy">Let clients save their favorite photographs when you enable selections.</span><span class="lpp-marketing-mobile-copy">Enable client favorites.</span></p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="downloads"><span class="lpp-detail__icon"><i class="bi bi-download" aria-hidden="true"></i></span><h3>Downloads &amp; watermarks</h3><p><span class="lpp-marketing-desktop-copy">Choose download permissions, original-image access and watermark settings.</span><span class="lpp-marketing-mobile-copy">Control downloads, originals and watermarks.</span></p></article>
+        <article class="lpp-detail__feature" data-gallery-feature="products"><span class="lpp-detail__icon"><i class="bi bi-bag" aria-hidden="true"></i></span><h3>Prints &amp; digital products</h3><p><span class="lpp-marketing-desktop-copy">Offer eligible products where your gallery and store settings support them.</span><span class="lpp-marketing-mobile-copy">Offer prints and products when enabled.</span></p></article>
       </div>
     </div>
   </section>
   <section class="lpp-detail__closing" aria-labelledby="gallery-next-title">
     <div class="lpp-container"><div class="lpp-detail__closing-inner">
       <div><h2 id="gallery-next-title"><span class="lpp-marketing-desktop-copy">Looking for your photographs?</span><span class="lpp-marketing-mobile-copy">Find your photos</span></h2><p>Use the gallery invitation or access details provided by your photographer.</p></div>
-      <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-text-link" href="{% url 'clients:for_clients' %}">Explore client experience <span aria-hidden="true">↗</span></a></div>
+      <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-text-link" href="{% url 'clients:for_clients' %}"><span class="lpp-marketing-desktop-copy">Explore client experience</span><span class="lpp-marketing-mobile-copy">Client experience</span> <span aria-hidden="true">↗</span></a></div>
     </div></div>
   </section>
 </div>

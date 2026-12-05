@@ -775,3 +775,21 @@ class MarketingBehaviorTests(TestCase):
                 self.assertContains(response, f'class="lpp-marketing-mobile-copy">{title}</span>')
                 self.assertContains(response, 'lpp-marketing-rail" tabindex="0" role="region" aria-labelledby=', count=rails)
                 self.assertContains(response, 'class="lpp-marketing-rail-hint"', count=rails)
+
+    def test_marketing_mobile_copy_preserves_desktop_and_essential_notices(self):
+        cases = (
+            ("core:products", "Manage clients, bookings, contracts and invoices."),
+            ("core:for_photographers", "Send contracts and track signatures."),
+            ("galleries:client_galleries", "Control downloads, originals and watermarks."),
+            ("ai_engine:photo_search", "Private gallery permissions stay in place."),
+            ("ai_engine:editing_culling", "Planned tools. No live AI yet."),
+            ("photographers:websites", "Fictional sample websites, not real listings."),
+            ("clients:for_clients", "Browse albums and save favorites when enabled."),
+            ("marketplace:find_photographer", "Marketplace preview. Live search, contact and availability are planned."),
+            ("accounts:find-photos-placeholder", "Use your invitation or QR code. Public AI discovery is in development."),
+        )
+        for route, copy in cases:
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, f'class="lpp-marketing-mobile-copy">{copy}</span>')
+                self.assertContains(response, 'class="lpp-marketing-desktop-copy"')
