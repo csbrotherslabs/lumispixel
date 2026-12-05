@@ -155,3 +155,12 @@ class ProfessionalDashboardTests(TestCase):
         response = self.client.get(studio_url(self.own, "photographer_workspace:dashboard"))
         self.assertContains(response, self.url)
         self.assertContains(response, "My Professional Space")
+
+    def test_professional_overview_uses_shared_shell_and_navigation(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "photographer_workspace/professional_base.html")
+        self.assertContains(response, 'aria-label="Professional Space navigation"')
+        self.assertContains(response, 'href="' + self.url + '" aria-current="page"')
+        self.assertContains(response, reverse("accounts:professional-schedule"))
+        self.assertContains(response, reverse("accounts:professional-assignments"))

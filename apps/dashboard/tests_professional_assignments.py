@@ -389,3 +389,12 @@ class ProfessionalAssignmentTests(TestCase):
         self.assertEqual(report["pending_links"], 0)
         self.assertIsNotNone(report["last_success_at"])
         self.assertEqual(report["last_error_type"], "")
+
+    def test_assignments_uses_shared_shell_and_preserves_preferences(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "photographer_workspace/professional_base.html")
+        self.assertContains(response, 'href="' + self.url + '" aria-current="page"')
+        self.assertContains(response, 'name="action" value="save_preferences"')
+        self.assertContains(response, 'name="in_app"')
+        self.assertContains(response, 'name="email"')

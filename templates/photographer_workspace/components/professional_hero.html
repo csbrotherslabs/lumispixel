@@ -1,0 +1,30 @@
+<section class="lp-pro-hero lp-card" aria-labelledby="professional-title">
+  <div class="lp-hero-navigation">
+    <nav class="lp-hero-breadcrumb" aria-label="Breadcrumb">
+      <a class="lp-hero-breadcrumb__home" href="{% url 'accounts:professional-dashboard' %}" aria-label="Professional overview"><i class="bi bi-house-door" aria-hidden="true"></i></a>
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      <a href="{% url 'accounts:professional-dashboard' %}">My Professional Space</a>
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      <span aria-current="page">{{ current_label }}</span>
+    </nav>
+    {% if current_label != "Overview" %}<a class="lp-button lp-button--outline lp-button--md lp-hero-back" href="{% url 'accounts:professional-dashboard' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to overview</a>{% else %}<span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>{% endif %}
+  </div>
+  <div class="lp-pro-hero-main">
+    <div class="lp-pro-hero-heading">
+      <span class="lp-pro-hero-icon"><i class="bi {{ hero_icon }}" aria-hidden="true"></i></span>
+      <div><p class="lp-pro-eyebrow">My Professional Space</p><h1 id="professional-title">{{ heading }}</h1><p>{{ description }}</p></div>
+    </div>
+    <div class="lp-pro-hero-actions">
+      {% if current_label == "Overview" %}
+        {% if studios %}<a class="lp-button lp-button--primary lp-button--md" href="{% url 'accounts:professional-schedule' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> My schedule</a>{% endif %}
+        <a class="lp-button lp-button--outline lp-button--md" href="{% url 'accounts:professional-assignments' %}"><i class="bi bi-list-task" aria-hidden="true"></i> My assignments</a>
+      {% elif current_label == "Schedule" %}
+        <a class="lp-button lp-button--outline lp-button--md" href="#availability"><i class="bi bi-calendar-check" aria-hidden="true"></i> Manage availability</a>
+        <a class="lp-button lp-button--primary lp-button--md" href="#block-form"><i class="bi bi-plus-lg" aria-hidden="true"></i> Block personal time</a>
+      {% else %}
+        <a class="lp-button lp-button--outline lp-button--md" href="#assignment-preferences"><i class="bi bi-sliders" aria-hidden="true"></i> Notification preferences</a>
+        <a class="lp-button lp-button--primary lp-button--md" href="{% url 'notifications:index' %}"><i class="bi bi-bell" aria-hidden="true"></i> Notification inbox</a>
+      {% endif %}
+    </div>
+  </div>
+</section>

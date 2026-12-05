@@ -253,3 +253,12 @@ class ProfessionalScheduleTests(TestCase):
         self.assertNotContains(response, "Private Studio A")
         self.assertNotContains(response, "Secret client")
         self.assertIn("Unavailable during this time", response.content.decode())
+
+    def test_schedule_uses_shared_shell_and_preserves_controls(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "photographer_workspace/professional_base.html")
+        self.assertContains(response, 'href="' + self.url + '" aria-current="page"')
+        self.assertContains(response, 'name="action" value="save_hours"')
+        self.assertContains(response, 'name="action" value="create_block"')
+        self.assertContains(response, 'aria-label="Weekly schedule"')
