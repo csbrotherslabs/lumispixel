@@ -57,9 +57,12 @@
 .page-products-overview .lpp-products__intro::after { top:-5%; right:-27%; }
 .page-products-overview .lpp-products__hero-grid {
     display:grid; grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
-    align-items:center; gap:clamp(1.5rem,5vw,4rem); position:relative;
+    grid-template-areas:"copy platform" "actions platform";
+    align-items:center; column-gap:clamp(1.5rem,5vw,4rem); row-gap:0; position:relative;
 }
-.page-products-overview .lpp-products__hero-copy { min-width:0; }
+.page-products-overview .lpp-products__hero-copy { grid-area:copy; min-width:0; align-self:end; }
+.page-products-overview .lpp-products__hero-actions { grid-area:actions; min-width:0; align-self:start; }
+.page-products-overview .lpp-products__hero-grid > .lpp-products__platform { grid-area:platform; }
 .page-products-overview.lpp-public .lpp-products .lpp-products__intro .lpp-kicker {
     display:flex; align-items:center; gap:.65rem; color:#92501f;
     font-size:.74rem; font-weight:600; letter-spacing:.14em; margin:0 0 .55rem;
@@ -148,12 +151,14 @@
     .page-products-overview.lpp-public:has(.lpp-nav[data-lpp-enhanced]) .lpp-products .lpp-products__intro {
         padding-top:calc(var(--lpp-nav-height) + 1.2rem);
     }
-    .page-products-overview .lpp-products__hero-grid { grid-template-columns:minmax(0,1fr); gap:1.1rem; }
+    .page-products-overview .lpp-products__hero-grid {
+        grid-template-columns:minmax(0,1fr); grid-template-areas:"copy" "platform" "actions"; gap:1.1rem;
+    }
     .page-products-overview.lpp-public .lpp-products .lpp-products__intro .lpp-heading {
         font-size:clamp(2.55rem,10.5vw,3.6rem); margin-bottom:.5rem;
     }
     .page-products-overview.lpp-public .lpp-products .lpp-products__intro .lpp-copy {
-        font-size:.94rem; line-height:1.48; margin-bottom:1rem;
+        font-size:.94rem; line-height:1.48; margin-bottom:0;
     }
     .page-products-overview.lpp-public .lpp-products .lpp-products__intro .lpp-actions > .lpp-button {
         flex:1 1 0; min-height:46px; font-size:.8rem; padding:.55rem .45rem;

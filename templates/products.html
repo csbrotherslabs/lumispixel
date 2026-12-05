@@ -18,14 +18,6 @@
         <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">Platform</span><span class="lpp-marketing-mobile-copy">Platform</span></p>
         <h1 class="lpp-heading" id="products-title"><span class="lpp-marketing-desktop-copy">Products</span><span class="lpp-marketing-mobile-copy">Products</span></h1>
         <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Explore the tools that power your photography business, client delivery, and online presence.</span><span class="lpp-marketing-mobile-copy">Run your photography business, delivery, and growth in one platform.</span></p>
-      <div class="lpp-actions">
-        {% if request.user.is_authenticated %}
-          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
-          {% elif professional_url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
-          {% else %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
-        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
-        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
-      </div>
       </div>
       <div class="lpp-products__platform" aria-labelledby="platform-overview-title">
         <div class="lpp-products__platform-intro">
@@ -44,6 +36,14 @@
           <a href="{% url 'marketplace:find_photographer' %}" data-platform-tool="marketplace"><i class="bi bi-compass" aria-hidden="true"></i><span>Marketplace</span></a>
         </div>
         <p class="lpp-products__platform-note">AI tools in development · Marketplace preview</p>
+      </div>
+      <div class="lpp-actions lpp-products__hero-actions">
+        {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
       </div>
     </div>
   </section>
