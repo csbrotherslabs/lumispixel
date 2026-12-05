@@ -1,61 +1,79 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Photography Business Platform | LumisPixel Products{% endblock %}
-{% block meta_description %}Run your photography business, deliver client galleries, find photos with AI, and grow from one connected LumisPixel platform.{% endblock %}
-{% block og_title %}One Connected Photography Platform | LumisPixel{% endblock %}
-{% block og_description %}Discover the LumisPixel workspace, client galleries, AI photo tools, websites, client experience, and marketplace in one view.{% endblock %}
-{% block twitter_title %}One Connected Photography Platform | LumisPixel{% endblock %}
-{% block twitter_description %}Book, manage, deliver, and grow with one connected photography platform.{% endblock %}
-{% block body_class %}marketing-page page-products-overview{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/products.css' %}">{% endblock %}
+{% block title %}Products | LumisPixel Photography Platform{% endblock %}
+{% block meta_description %}Explore LumisPixel's photographer workspace, client galleries, websites, client experience, and planned AI photo tools and marketplace.{% endblock %}
+{% block og_title %}Products | LumisPixel{% endblock %}
+{% block og_description %}Explore six product areas for photographers and their clients.{% endblock %}
+{% block twitter_title %}Products | LumisPixel{% endblock %}
+{% block twitter_description %}Explore the tools for managing a photography business and delivering photographs.{% endblock %}
+{% block body_class %}page-products-overview lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_products_overview.css' %}">{% endblock %}
 
 {% block content %}
-<div class="lp-products">
-  <section class="lp-products-hero" aria-labelledby="products-title">
-    <div class="lp-products-hero__grid-map" aria-hidden="true"></div>
-    <div class="container">
-      <div class="lp-products-hero__copy">
-        <span class="lp-products-kicker"><i class="bi bi-stars" aria-hidden="true"></i> LumisPixel Products</span>
-        <h1 id="products-title">Your photography tools.<br><span>One platform.</span></h1>
-        <p>Manage your business, galleries, and clients together.</p>
+<div class="lpp-products" data-lpp-products>
+  <section class="lpp-products__intro" data-lpp-theme="dark" aria-labelledby="products-title">
+    <div class="lpp-container">
+      <p class="lpp-kicker">LUMISPIXEL / PRODUCTS</p>
+      <h1 class="lpp-heading" id="products-title">Tools for your <em class="lpp-editorial">photography business.</em></h1>
+      <p class="lpp-copy">Manage your business, deliver client galleries and build your online presence. Explore the tools for every stage of your work.</p>
+      <div class="lpp-actions">
+        {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
       </div>
-      <div class="lp-products-command" aria-label="LumisPixel platform overview">
-        <i class="bi bi-command" aria-hidden="true"></i><span><small>FOR THE BUSINESS</small><strong>Workspace + Website</strong></span><b></b><span><small>FOR THE PHOTOGRAPHS</small><strong>AI Tools + Galleries</strong></span><b></b><span><small>FOR THE CONNECTION</small><strong>Clients + Marketplace</strong></span><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a>
-      </div>
-      <a class="lp-products-hero__jump" href="#platform">Explore all six capabilities <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
     </div>
   </section>
 
-  <section class="lp-products-platform" id="platform" aria-labelledby="platform-title">
-    <div class="container">
-      <header class="lp-products-heading">
-        <div><span class="lp-products-kicker">The complete platform</span><h2 id="platform-title">Six capabilities.<br>One seamless experience.</h2></div>
-        <p>Everything works together, so your clients and your business never feel disconnected.</p>
+  <section class="lpp-products__catalog" id="platform" aria-labelledby="platform-title">
+    <div class="lpp-container">
+      <header class="lpp-products__catalog-heading">
+        <h2 id="platform-title">Explore our products</h2>
+        <p>Choose a product to learn more.</p>
       </header>
-      <div class="lp-products-grid">
-        <a class="lp-product-card lp-product-card--featured" href="{% url 'core:for_photographers' %}"><span class="lp-product-card__icon"><i class="bi bi-command"></i></span><span class="lp-product-card__copy"><small>01</small><strong>Photographer Workspace</strong><span>Manage bookings, clients, contracts, invoices, and daily workflows.</span></span><i class="bi bi-arrow-up-right lp-product-card__arrow" aria-hidden="true"></i></a>
-        <a class="lp-product-card" href="{% url 'galleries:client_galleries' %}"><span class="lp-product-card__icon"><i class="bi bi-images"></i></span><span class="lp-product-card__copy"><small>02</small><strong>Client Galleries</strong><span>Deliver, proof, share, download, and sell photographs beautifully.</span></span><i class="bi bi-arrow-up-right lp-product-card__arrow" aria-hidden="true"></i></a>
-        <a class="lp-product-card" href="{% url 'ai_engine:photo_search' %}"><span class="lp-product-card__icon"><i class="bi bi-stars"></i></span><span class="lp-product-card__copy"><small>03</small><strong>AI Photo Tools</strong><span>Cull faster, surface quality issues, and help people find their photos.</span></span><i class="bi bi-arrow-up-right lp-product-card__arrow" aria-hidden="true"></i></a>
-        <a class="lp-product-card" href="{% url 'photographers:websites' %}"><span class="lp-product-card__icon"><i class="bi bi-window"></i></span><span class="lp-product-card__copy"><small>04</small><strong>Photographer Websites</strong><span>Showcase your brand and turn the right visitors into clients.</span></span><i class="bi bi-arrow-up-right lp-product-card__arrow" aria-hidden="true"></i></a>
-        <a class="lp-product-card" href="{% url 'clients:for_clients' %}"><span class="lp-product-card__icon"><i class="bi bi-person-heart"></i></span><span class="lp-product-card__copy"><small>05</small><strong>Client Experience</strong><span>Give clients one place to view, approve, sign, pay, and download.</span></span><i class="bi bi-arrow-up-right lp-product-card__arrow" aria-hidden="true"></i></a>
-        <a class="lp-product-card" href="{% url 'marketplace:find_photographer' %}"><span class="lp-product-card__icon"><i class="bi bi-globe2"></i></span><span class="lp-product-card__copy"><small>06</small><strong>Marketplace</strong><span>Connect photographers, clients, and creative professionals.</span></span><i class="bi bi-arrow-up-right lp-product-card__arrow" aria-hidden="true"></i></a>
+      <div class="lpp-products__grid">
+        <a class="lpp-products__card" data-product-card="workspace" href="{% url 'core:for_photographers' %}">
+          <span class="lpp-products__icon"><i class="bi bi-command" aria-hidden="true"></i></span>
+          <h3>Photographer Workspace</h3><p>Manage clients, bookings, contracts, invoices and everyday workflows in one place.</p>
+          <span class="lpp-products__card-action">Explore workspace <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-product-card="galleries" href="{% url 'galleries:client_galleries' %}">
+          <span class="lpp-products__icon"><i class="bi bi-images" aria-hidden="true"></i></span>
+          <h3>Client Galleries</h3><p>Deliver, share and organize photographs in beautiful, personalized online galleries.</p>
+          <span class="lpp-products__card-action">Explore galleries <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-product-card="ai" href="{% url 'ai_engine:photo_search' %}">
+          <span class="lpp-products__card-top"><span class="lpp-products__icon"><i class="bi bi-stars" aria-hidden="true"></i></span><span class="lpp-products__status">In development</span></span>
+          <h3>AI Photo Tools</h3><p>Explore planned intelligent photo search, face matching, culling and editing workflows.</p>
+          <span class="lpp-products__card-action">Explore AI tools <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-product-card="websites" href="{% url 'photographers:websites' %}">
+          <span class="lpp-products__icon"><i class="bi bi-window" aria-hidden="true"></i></span>
+          <h3>Photographer Websites</h3><p>Showcase your portfolio, present your services and give potential clients a way to contact you.</p>
+          <span class="lpp-products__card-action">Explore websites <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-product-card="clients" href="{% url 'clients:for_clients' %}">
+          <span class="lpp-products__icon"><i class="bi bi-person-heart" aria-hidden="true"></i></span>
+          <h3>Client Experience</h3><p>Give clients a dedicated place to revisit their photographs and interact with their photographer.</p>
+          <span class="lpp-products__card-action">Explore client experience <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
+        <a class="lpp-products__card" data-product-card="marketplace" href="{% url 'marketplace:find_photographer' %}">
+          <span class="lpp-products__card-top"><span class="lpp-products__icon"><i class="bi bi-compass" aria-hidden="true"></i></span><span class="lpp-products__status">Preview</span></span>
+          <h3>Marketplace</h3><p>Explore the planned experience for connecting photographers with people looking for their next shoot.</p>
+          <span class="lpp-products__card-action">Explore marketplace <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
+        </a>
       </div>
     </div>
   </section>
 
-  <section class="lp-products-flow" aria-labelledby="flow-title">
-    <div class="container">
-      <div class="lp-products-flow__panel">
-        <span class="lp-products-kicker">One connected journey</span>
-        <h2 id="flow-title">From discovery to payment.<br><span>Nothing falls between tools.</span></h2>
-        <ol class="lp-products-journey">
-          <li><span>01</span><strong>Get discovered</strong></li><li><span>02</span><strong>Book</strong></li><li><span>03</span><strong>Manage</strong></li><li><span>04</span><strong>Deliver</strong></li><li><span>05</span><strong>Get paid</strong></li>
-        </ol>
-        <div class="lp-products-final">
-          <p>Spend less time connecting software. Spend more time creating work people value.</p>
-          <div class="lp-products-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a><a class="lp-products-text-link" href="{% url 'core:contact' %}">Talk to LumisPixel <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
-        </div>
+  <section class="lpp-products__closing" aria-labelledby="products-next-title">
+    <div class="lpp-container">
+      <div class="lpp-products__closing-inner">
+        <div><h2 id="products-next-title">Find the right tools for your work.</h2><p>Compare plans or get in touch with our team.</p></div>
+        <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">Compare plans</a><a class="lpp-text-link" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a></div>
       </div>
     </div>
   </section>

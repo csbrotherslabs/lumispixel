@@ -1,0 +1,34 @@
+/* MP1 — concise product directory; no page-specific script or legacy animation. */
+.page-products-overview.lpp-public .lpp-products { font-family:var(--lpp-font-body); color:var(--lpp-ink); background:var(--lpp-ivory); }
+.page-products-overview.lpp-public .lpp-products *, .page-products-overview.lpp-public .lpp-products *::before, .page-products-overview.lpp-public .lpp-products *::after { box-sizing:border-box; }
+.lpp-products .lpp-container { max-width:1180px; }
+.lpp-products .lpp-products__intro { padding:clamp(2.5rem,5vw,4rem) 0 clamp(2rem,4vw,3rem); background:var(--lpp-obsidian); color:var(--lpp-ivory); }
+.page-products-overview:has(.lpp-nav[data-lpp-enhanced]) .lpp-products__intro { padding-top:calc(var(--lpp-nav-height) + clamp(2.5rem,5vw,4rem)); }
+.lpp-products .lpp-products__intro .lpp-heading { max-width:27ch; font-size:clamp(2.1rem,3.7vw,3.4rem); text-wrap:balance; }
+.lpp-products .lpp-products__intro .lpp-copy { max-width:72ch; font-size:clamp(.9rem,1.1vw,1rem); margin:.85rem 0 1.25rem; }
+.lpp-products .lpp-products__primary { background:#d00000; border-color:#d00000; color:white; }
+.lpp-products .lpp-products__primary:hover { background:#b90000; border-color:#b90000; color:white; }
+.lpp-products .lpp-products__catalog { padding-block:clamp(1.75rem,3.5vw,3rem); background:var(--lpp-ivory); }
+.lpp-products .lpp-products__catalog-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.5rem 1rem; margin-bottom:1rem; }
+.lpp-products .lpp-products__catalog-heading h2,.lpp-products .lpp-products__closing h2 { color:var(--lpp-ink); font:500 clamp(1.45rem,2.1vw,1.9rem)/1.3 var(--lpp-font-display); margin:0; }
+.lpp-products .lpp-products__catalog-heading p,.lpp-products .lpp-products__closing p { color:var(--lpp-muted-light); font-size:.85rem; line-height:1.6; margin:0; }
+.lpp-products .lpp-products__grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.85rem; }
+.lpp-products .lpp-products__card { display:flex; flex-direction:column; align-items:flex-start; min-width:0; padding:clamp(1rem,1.65vw,1.35rem); border:1px solid #ddd3c8; border-radius:12px; background:#fff; text-decoration:none; color:var(--lpp-ink); }
+.lpp-products .lpp-products__card:hover { color:var(--lpp-ink); border-color:#921333; box-shadow:0 5px 18px #211d1a0d; }
+.lpp-products .lpp-products__card:focus-visible { outline:3px solid #921333; outline-offset:3px; }
+.lpp-products .lpp-products__card-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; width:100%; }
+.lpp-products .lpp-products__icon { display:grid; place-items:center; width:38px; height:38px; border:1px solid #e8ddd4; border-radius:8px; background:#f5f0e9; color:#921333; flex-shrink:0; font-size:1.1rem; }
+.lpp-products .lpp-products__status { color:#625951; font-size:.68rem; line-height:1.4; }
+.lpp-products .lpp-products__card h3 { color:var(--lpp-ink); font:600 1rem/1.4 var(--lpp-font-body); margin:.85rem 0 .4rem; overflow-wrap:anywhere; }
+.lpp-products .lpp-products__card p { color:var(--lpp-muted-light); font:400 .84rem/1.65 var(--lpp-font-body); margin:0 0 .85rem; }
+.lpp-products .lpp-products__card-action { display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; margin-top:auto; border-top:1px solid #e8ddd4; padding-top:.75rem; color:#921333; font:600 .78rem/1.5 var(--lpp-font-body); }
+.lpp-products .lpp-products__card-action i { flex-shrink:0; }
+.lpp-products .lpp-products__closing { padding-bottom:clamp(1.75rem,3.5vw,3rem); background:var(--lpp-ivory); }
+.lpp-products .lpp-products__closing-inner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; border-top:1px solid #ddd3c8; padding-top:1.5rem; }
+.lpp-products .lpp-products__closing p { margin-top:.35rem; }
+@media(max-width:900px) { .lpp-products .lpp-products__grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) {
+    .lpp-products .lpp-products__grid { grid-template-columns:minmax(0,1fr); }
+    .lpp-products .lpp-products__intro .lpp-heading { font-size:clamp(2rem,7.6vw,2.65rem); }
+    .lpp-products .lpp-products__card h3 { margin-top:.65rem; }
+}

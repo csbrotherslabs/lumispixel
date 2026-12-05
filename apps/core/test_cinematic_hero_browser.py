@@ -651,3 +651,33 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(errors, [])
         finally:
             context.close()
+
+
+    def test_products_overview_responsive_navigation_and_no_script(self):
+        from playwright.sync_api import expect
+        cases = ((1440, 900, True), (768, 1024, True), (390, 844, True), (320, 720, False))
+        for width, height, scripts in cases:
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:products"))
+                    root = page.locator("[data-lpp-products]")
+                    expect(root.locator("h1")).to_have_count(1)
+                    expect(root.locator("[data-product-card]")).to_have_count(6)
+                    expect(page.locator("#preloader")).to_have_count(0)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                    start = root.get_by_role("link", name="Start free", exact=True)
+                    expect(start).to_have_css("background-color", "rgb(208, 0, 0)")
+                    card = root.locator('[data-product-card="galleries"]')
+                    if scripts:
+                        card.focus()
+                        expect(card).to_be_focused()
+                        card.press("Enter")
+                    else:
+                        card.click()
+                    expect(page).to_have_url(self.live_server_url + reverse("galleries:client_galleries"))
+                finally:
+                    context.close()

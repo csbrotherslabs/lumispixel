@@ -547,7 +547,7 @@ class MarketingBehaviorTests(TestCase):
             "js/theme.js", "js/homepage_pricing.js",
         )
         for route, args in (("core:index", []), ("core:pricing", []),
-                            ("core:gallery_demo", ["standard"])):
+                            ("core:gallery_demo", ["standard"]), ("core:products", [])):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
@@ -557,8 +557,35 @@ class MarketingBehaviorTests(TestCase):
                 for asset in legacy_scripts:
                     self.assertNotContains(response, asset)
         # Legacy pages still have their original theme and plugin dependencies.
-        legacy = self.client.get(reverse("core:products"))
+        legacy = self.client.get(reverse("core:solutions"))
         self.assertContains(legacy, "js/theme.js", count=1)
         self.assertContains(legacy, "plugins/swiper/swiper-bundle.min.js", count=1)
         self.assertNotContains(legacy, "js/public_lean_shell.js")
         self.assertGreater(sum(Path(finders.find(asset)).stat().st_size for asset in legacy_scripts), 500_000)
+
+
+    def test_products_overview_is_a_compact_public_directory(self):
+        from types import SimpleNamespace
+        from apps.core.context_processors import marketing_pricing
+
+        response = self.client.get(reverse("core:products"))
+        self.assertTemplateUsed(response, "products.html")
+        self.assertContains(response, "css/public_products_overview.css", count=1)
+        self.assertContains(response, "data-product-card=", count=6)
+        for key, target in (
+            ("workspace", "core:for_photographers"), ("galleries", "galleries:client_galleries"),
+            ("ai", "ai_engine:photo_search"), ("websites", "photographers:websites"),
+            ("clients", "clients:for_clients"), ("marketplace", "marketplace:find_photographer"),
+        ):
+            with self.subTest(key=key):
+                self.assertContains(response, f'data-product-card="{key}" href="{reverse(target)}"', count=1)
+        self.assertContains(response, "In development")
+        self.assertContains(response, 'class="lpp-products__status">Preview')
+        self.assertNotContains(response, "lp-products-command")
+        self.assertNotContains(response, "lp-products-flow")
+        self.assertNotContains(response, "css/products.css")
+        request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="core:products"))
+        with self.assertNumQueries(0):
+            self.assertEqual(marketing_pricing(request), {
+                "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
+            })
