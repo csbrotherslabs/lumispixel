@@ -1,19 +1,20 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}LumisPixel | Photography Made Discoverable{% endblock %}
-{% block body_class %}page-home{% endblock %}
+{% block body_class %}page-home lpp-public{% endblock %}
+{% block viewport_content %}width=device-width, initial-scale=1{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/homepage_workflow_preview.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_ai_preview.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_gallery_showroom.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_workflow_story.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_intelligence.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_platform_showcase.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_cinematic_hero.css' %}">
 <link rel="stylesheet" href="{% static 'css/home_responsive.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_create_deliver_grow.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_photo_discovery.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_marketplace_preview.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_final_cta.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_editorial.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_mobile_discovery.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_premium.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_mobile_ai_demo.css' %}">
 <style>
     .page-home .lumis-photographer-marketplace__intro,
     .page-home .lumis-photographer-marketplace__reassurance,
@@ -34,442 +35,17 @@
     {% url 'ai_engine:editing_culling' as homepage_ai_tools_url %}
     {% url 'core:pricing' as homepage_pricing_url %}
     {% url 'core:business_hub' as homepage_workspace_url %}
-    <!-- Slider Section -->
-    <section class="wptb-slider style3">
-        <div class="swiper-container wptb-swiper-slider-three">    
-            <!-- swiper slides -->
-            <div class="swiper-wrapper">
-                <!-- Each slide supports separate desktop and portrait mobile sources. Replace only --mobile-image when the portrait asset is ready. -->
-                <!-- Slide Item -->
-                <div class="swiper-slide home-platform-slide">
-                    <div class="wptb-slider--item">
-                        <div class="wptb-slider--image" style='--desktop-image: url("{% static "img/landing/gallery/hero-ai-photography-platform.webp" %}"); --mobile-image: url("{% static "img/landing/gallery/hero-ai-photography-platform-mobile.webp" %}");'></div>
-
-                        <div class="wptb-slider--inner">
-                            <div class="wptb-item--inner">
-                                <div class="container">
-                                    <div class="row">
-                                        <div class="col-lg-9">
-                                            <div class="wptb-heading">
-                                                <h6 class="wptb-item--subtitle">FOR PHOTOGRAPHERS &amp; THEIR CLIENTS</h6>
-                                                <h1 class="wptb-item--title">Create. Deliver.<br>Grow.</h1>
-                                                <p class="wptb-item--description wptb-hero-subheadline">Deliver beautiful galleries, manage clients and bookings, and grow your photography business—from first inquiry to final delivery.</p>
-                                                <div class="wptb-hero-feature-pills" aria-label="LumisPixel feature highlights">
-                                                    <span><i class="bi bi-images" aria-hidden="true"></i> Gallery delivery</span>
-                                                    <span><i class="bi bi-people" aria-hidden="true"></i> Client management</span>
-                                                    <span><i class="bi bi-bar-chart" aria-hidden="true"></i> Business tools</span>
-                                                </div>
-                                                
-                                                <div class="wptb-item--button home-platform-actions">
-                                                    {% if not request.user.is_authenticated %}<a class="home-platform-button home-platform-button--primary" href="{{ homepage_get_started_url }}">Start Free <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
-                                                    <a class="home-platform-button home-platform-button--secondary" href="{{ find_photos_url }}">Find My Photos <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                                                </div>
-                                                {% include "components/text_link.html" with label="Find a photographer →" href=find_photographer_url class_name="wptb-hero-text-link" %}
-                                                <div class="home-platform-roadmap"><span class="home-platform-roadmap__badge">Coming next</span><p>AI photo editing <span aria-hidden="true">•</span> Selfie search <span aria-hidden="true">•</span> Semantic search</p></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-one">
-                            <img src="{% static 'img/slider/layer-4.png' %}" alt="">
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-two">
-                            <img src="{% static 'img/slider/layer-5.png' %}" alt="">
-                        </div>
-                    </div>
-                </div>
-                <!-- End Slide Item -->
-
-                <!-- Slide Item -->
-                <div class="swiper-slide home-platform-slide home-client-slide">
-                    <div class="wptb-slider--item">
-                        <div class="wptb-slider--image" style='--desktop-image: url("{% static "img/landing/gallery/hero-client-photo-discovery.webp" %}"); --mobile-image: url("{% static "img/landing/gallery/hero-client-photo-discovery-mobile.webp" %}");'></div>
-                        
-                        <div class="wptb-slider--inner">
-                            <div class="wptb-item--inner">
-                                <div class="container">
-                                    <div class="row">
-                                        <div class="col-lg-9">
-                                            <div class="wptb-heading">
-                                                <h6 class="wptb-item--subtitle">FOR CLIENTS</h6>
-                                                <h2 class="wptb-item--title">Your moments.<br>Found.</h2>
-                                                <p class="wptb-item--description wptb-hero-subheadline">Open your gallery, save your favorites, and relive the moments that matter.</p>
-                                                <div class="wptb-hero-feature-pills home-client-features" aria-label="Client gallery features">
-                                                    <span><i class="bi bi-image" aria-hidden="true"></i> Gallery access</span>
-                                                    <span><i class="bi bi-heart" aria-hidden="true"></i> Favorites</span>
-                                                    <span><i class="bi bi-box-arrow-up" aria-hidden="true"></i> Private sharing</span>
-                                                </div>
-                                                
-                                                <div class="wptb-item--button home-platform-actions">
-                                                    <a class="home-platform-button home-platform-button--primary" href="{{ find_photos_url }}">Find My Photos <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                                                    {% if not request.user.is_authenticated %}<a class="home-platform-button home-platform-button--secondary" href="{{ homepage_get_started_url }}">Create Free Account <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
-                                                </div>
-                                                {% include "components/text_link.html" with label="How it works →" href=find_photos_url class_name="wptb-hero-text-link" %}
-                                                <div class="home-platform-roadmap"><span class="home-platform-roadmap__badge">Coming next</span><p>Find your photos with a selfie.</p></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-one">
-                            <img src="{% static 'img/slider/layer-4.png' %}" alt="">
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-two">
-                            <img src="{% static 'img/slider/layer-5.png' %}" alt="">
-                        </div>
-                    </div>
-                </div>
-                <!-- End Slide Item -->
-
-                <!-- Slide Item -->
-                <div class="swiper-slide home-platform-slide home-photographer-slide">
-                    <div class="wptb-slider--item">
-                        <div class="wptb-slider--image" style='--desktop-image: url("{% static "img/landing/gallery/hero-photographer-workspace.webp" %}"); --mobile-image: url("{% static "img/landing/gallery/hero-photographer-workspace-mobile.webp" %}");'></div>
-                        
-                        <div class="wptb-slider--inner">
-                            <div class="wptb-item--inner">
-                                <div class="container">
-                                    <div class="row">
-                                        <div class="col-lg-9">
-                                            <div class="wptb-heading">
-                                                <h6 class="wptb-item--subtitle">FOR PHOTOGRAPHERS</h6>
-                                                <h2 class="wptb-item--title">Focus on<br>your craft.</h2>
-                                                <p class="wptb-item--description wptb-hero-subheadline">Keep clients, bookings, contracts, galleries, and invoices connected—so you can spend more time behind the camera.</p>
-                                                <div class="wptb-hero-feature-pills home-client-features" aria-label="Photographer workspace features">
-                                                    <span><i class="bi bi-people" aria-hidden="true"></i> Clients &amp; leads</span>
-                                                    <span><i class="bi bi-calendar3" aria-hidden="true"></i> Bookings &amp; contracts</span>
-                                                    <span><i class="bi bi-images" aria-hidden="true"></i> Galleries &amp; invoices</span>
-                                                </div>
-                                                
-                                                <div class="wptb-item--button home-platform-actions">
-                                                    {% if not request.user.is_authenticated %}<a class="home-platform-button home-platform-button--primary" href="{{ homepage_get_started_url }}">Start Free <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
-                                                    <a class="home-platform-button home-platform-button--secondary" href="{{ homepage_workspace_url }}">Explore Workspace <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                                                </div>
-                                                {% include "components/text_link.html" with label="See the photographer workflow →" href=homepage_workspace_url class_name="wptb-hero-text-link" %}
-                                                <div class="home-platform-roadmap"><span class="home-platform-roadmap__badge">Coming next</span><p>AI photo editing and culling.</p></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-one">
-                            <img src="{% static 'img/slider/layer-4.png' %}" alt="">
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-two">
-                            <img src="{% static 'img/slider/layer-5.png' %}" alt="">
-                        </div>
-                    </div>
-                </div>
-                <!-- End Slide Item -->
-
-                <!-- Slide Item -->
-                <div class="swiper-slide home-platform-slide home-marketplace-slide">
-                    <div class="wptb-slider--item">
-                        <div class="wptb-slider--image" style='--desktop-image: url("{% static "img/landing/gallery/hero-photographer-marketplace.webp" %}"); --mobile-image: url("{% static "img/landing/gallery/hero-photographer-marketplace-mobile.webp" %}");'></div>
-                        
-                        <div class="wptb-slider--inner">
-                            <div class="wptb-item--inner">
-                                <div class="container">
-                                    <div class="row">
-                                        <div class="col-lg-9">
-                                            <div class="wptb-heading">
-                                                <h6 class="wptb-item--subtitle">PHOTOGRAPHER MARKETPLACE</h6>
-                                                <h2 class="wptb-item--title">Find your<br>photographer.</h2>
-                                                <p class="wptb-item--description wptb-hero-subheadline">Explore photographers by specialty and location. Find a style you love and connect for your next shoot.</p>
-                                                <div class="wptb-hero-feature-pills home-marketplace-categories" aria-label="Photography specialties">
-                                                    <span><i class="bi bi-hearts" aria-hidden="true"></i> Weddings</span>
-                                                    <span><i class="bi bi-person" aria-hidden="true"></i> Portraits</span>
-                                                    <span><i class="bi bi-calendar3" aria-hidden="true"></i> Events</span>
-                                                    <span><i class="bi bi-briefcase" aria-hidden="true"></i> Commercial</span>
-                                                </div>
-                                                
-                                                <div class="wptb-item--button home-platform-actions">
-                                                    <a class="home-platform-button home-platform-button--primary" href="{{ find_photographer_url }}">Find a Photographer <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                                                    {% if not request.user.is_authenticated %}<a class="home-platform-button home-platform-button--secondary" href="{{ homepage_get_started_url }}">Join LumisPixel <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
-                                                </div>
-                                                <div class="home-marketplace-footer">{% include "components/text_link.html" with label="Photographers: Create your profile →" href=homepage_get_started_url class_name="wptb-hero-text-link" %}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-one">
-                            <img src="{% static 'img/slider/layer-4.png' %}" alt="">
-                        </div>
-        
-                        <!-- Layer Image -->
-                        <div class="wptb-item-layer wptb-item-layer-two">
-                            <img src="{% static 'img/slider/layer-5.png' %}" alt="">
-                        </div>
-                    </div>
-                </div>
-                <!-- End Slide Item -->
-            </div>
-        </div>
-
-        <!-- Bottom Pane -->
-        <div class="wptb-bottom-pane justify-content-center">
-            <!-- pagination dots -->
-            <div class="wptb-swiper-dots style2">
-                <div class="swiper-pagination"></div>
-            </div>
-
-            <!-- Swiper Navigation -->
-            {% include "components/carousel_controls.html" with style="style3" %}
-        </div>
-
-    </section>
+    {% include "components/premium_cinematic_hero.html" %}
+    {% include "components/premium_platform_showcase.html" %}
+    {% include "components/premium_intelligence.html" %}
+    {% include "components/premium_workflow_story.html" %}
+    {% include "components/premium_gallery_showroom.html" %}
 
     {% include 'components/homepage_mobile_editorial.html' %}
 
-    <!-- Photo Matching Preview -->
-    <section class="wptb-services-one lumis-photo-match" aria-labelledby="photo-match-title">
-        <div class="wptb-item-layer wptb-item-layer-one both-version" aria-hidden="true">
-            <img loading="lazy" decoding="async" src="{% static 'img/more/texture-2.png' %}" alt="">
-            <img loading="lazy" decoding="async" src="{% static 'img/more/texture-2-light.png' %}" alt="">
-        </div>
-        <div class="container">
-            <div class="row align-items-center g-4 g-xl-5">
-                <div class="col-xl-7 col-lg-7">
-                    <div class="lumis-photo-match__content wow fadeInLeft">
-                        {% include "components/section_heading.html" with wrapper_class="wptb-heading mb-0" section_number="01 //" eyebrow="FIND YOUR PHOTOS" title="Your Photos. <span>Found in Seconds.</span>" title_id="photo-match-title" copy="Upload a selfie and quickly find your photos from participating events and galleries." copy_class="lp-discovery-intro-copy" %}
 
-                        <ol id="photo-match-steps" tabindex="-1" class="lumis-photo-match__steps" aria-label="How photo matching works">
-                            <li>
-                                <span class="lumis-photo-match__step-number">01</span>
-                                <div>
-                                    <h3>Upload a Selfie</h3>
-                                    <p>Choose a clear photo from your device.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <span class="lumis-photo-match__step-number">02</span>
-                                <div>
-                                    <h3>AI Finds Your Matches</h3>
-                                    <p>LumisPixel searches the selected gallery.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <span class="lumis-photo-match__step-number">03</span>
-                                <div>
-                                    <h3>View Your Photos</h3>
-                                    <p>Review, favorite, purchase, or download.</p>
-                                </div>
-                            </li>
-                        </ol>
-                    </div>
-                </div>
 
-                <div class="col-xl-5 col-lg-5">
-                    <article class="lp-discovery-preview" aria-labelledby="discovery-preview-title">
-                        <div class="lp-discovery-preview__header">
-                            <span class="lp-discovery-preview__eyebrow">AI photo discovery</span>
-                            <span class="lp-discovery-preview__coming">Coming soon</span>
-                        </div>
-                        <h3 id="discovery-preview-title" class="lp-discovery-preview__title">Your photos. Found.</h3>
-                        <p class="lp-discovery-preview__intro">A selfie is all it takes.</p>
-                        <div class="lp-discovery-preview__upload" aria-label="Illustration of the upcoming selfie upload">
-                            <span class="lp-discovery-preview__avatar" aria-hidden="true"><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="" loading="lazy" decoding="async"></span>
-                            <i class="bi bi-cloud-arrow-up lp-discovery-preview__upload-icon" aria-hidden="true"></i>
-                            <div class="lp-discovery-preview__upload-copy"><strong>Upload a selfie</strong><span>JPG, PNG or HEIC</span></div>
-                            <button class="lp-discovery-preview__choose" type="button" disabled aria-label="Choose photo — coming soon">Choose photo</button>
-                        </div>
-                        <div class="lp-discovery-preview__results-heading">
-                            <h4><i class="bi bi-stars" aria-hidden="true"></i> Match preview</h4>
-                            <span>Sample results</span>
-                        </div>
-                        <div class="lp-discovery-preview__photos" aria-label="Sample photo matches, not live search results">
-                            <figure><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="Sample couple portrait on a cobblestone street" loading="lazy" decoding="async"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></figure>
-                            <figure><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="Sample couple portrait from another angle" loading="lazy" decoding="async"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></figure>
-                            <figure><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="Sample couple walking through the event location" loading="lazy" decoding="async"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></figure>
-                        </div>
-                        <p class="lp-discovery-preview__privacy"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Selfie used only for this gallery search.</span></p>
-                        <a class="lp-discovery-preview__cta" href="#photo-match-steps">See how it works <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-                    </article>
-                </div>
-            </div>
 
-        </div>
-    </section>
-
-    <!-- Photographer Workflow Features -->
-    <section class="wptb-album-one lumis-photographer-workflow" aria-labelledby="photographer-workflow-title">
-        <div class="container-full">
-            <div class="wptb-heading mb-0">
-                <div class="wptb-item--inner text-center">
-                    <h6 class="wptb-item--subtitle"><span>FOR</span> PHOTOGRAPHERS</h6>
-                    <h2 class="wptb-item--title lg" id="photographer-workflow-title">One Platform. <span>Your Entire</span> <br> Workflow.</h2>
-                    <p class="wptb-item--description lumis-photographer-workflow__intro">Cull faster, edit smarter, deliver beautifully, and grow your business from one connected workspace.</p>
-                </div>
-            </div>
-
-            <div class="swiper-container swiper-gallery-two has-radius lumis-photographer-workflow__carousel" aria-label="LumisPixel workflow feature carousel">
-                <div class="swiper-wrapper">                            
-                    <!-- Item -->
-                    <div class="swiper-slide">
-                        <div class="grid-item lumis-feature-card">
-                            <div class="wptb-item--inner">
-                                <div class="wptb-item--image">
-                                    <img loading="lazy" decoding="async" src="{% static 'img/projects/gallery/1.jpg' %}" alt="Photographer reviewing a curated image gallery">
-                                    <!-- Future named URL: photographer_ai_culling -->
-                                    <a class="wptb-item--link" href="{% url 'ai_engine:editing_culling' %}" aria-label="Learn more about AI Culling"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                                </div>
-
-                                <div class="wptb-item--holder">
-                                    <div class="wptb-item--meta">
-                                        <span class="lumis-feature-card__eyebrow">Workflow</span>
-                                        <h4><a href="{% url 'ai_engine:editing_culling' %}">AI Culling</a></h4><!-- Future named URL: photographer_ai_culling -->
-                                        <p>Quickly identify the strongest images and reduce repetitive review work.</p>
-                                        <a class="lumis-feature-card__link" href="{% url 'ai_engine:editing_culling' %}">Learn More <span aria-hidden="true">→</span></a><!-- Future named URL: photographer_ai_culling -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item -->
-                    <div class="swiper-slide">
-                        <div class="grid-item lumis-feature-card">
-                            <div class="wptb-item--inner">
-                                <div class="wptb-item--image">
-                                    <img loading="lazy" decoding="async" src="{% static 'img/projects/gallery/2.jpg' %}" alt="Edited portrait preview with consistent color treatment">
-                                    <!-- Future named URL: photographer_ai_editing -->
-                                    <a class="wptb-item--link" href="{% url 'ai_engine:editing_culling' %}" aria-label="Learn more about AI Editing Assistance"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                                </div>
-
-                                <div class="wptb-item--holder">
-                                    <div class="wptb-item--meta">
-                                        <span class="lumis-feature-card__eyebrow">Post-production</span>
-                                        <h4><a href="{% url 'ai_engine:editing_culling' %}">AI Editing Assistance</a></h4><!-- Future named URL: photographer_ai_editing -->
-                                        <p>Apply consistent adjustments and speed up post-production.</p>
-                                        <a class="lumis-feature-card__link" href="{% url 'ai_engine:editing_culling' %}">Learn More <span aria-hidden="true">→</span></a><!-- Future named URL: photographer_ai_editing -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item -->
-                    <div class="swiper-slide">
-                        <div class="grid-item lumis-feature-card">
-                            <div class="wptb-item--inner">
-                                <div class="wptb-item--image">
-                                    <img loading="lazy" decoding="async" src="{% static 'img/projects/gallery/3.jpg' %}" alt="Private client gallery displayed as polished image cards">
-                                    <!-- Future named URL: photographer_client_galleries -->
-                                    <a class="wptb-item--link" href="{% url 'galleries:client_galleries' %}" aria-label="Learn more about Smart Client Galleries"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                                </div>
-
-                                <div class="wptb-item--holder">
-                                    <div class="wptb-item--meta">
-                                        <span class="lumis-feature-card__eyebrow">Delivery</span>
-                                        <h4><a href="{% url 'galleries:client_galleries' %}">Smart Client Galleries</a></h4><!-- Future named URL: photographer_client_galleries -->
-                                        <p>Deliver polished, private galleries clients can easily browse and share.</p>
-                                        <a class="lumis-feature-card__link" href="{% url 'galleries:client_galleries' %}">Learn More <span aria-hidden="true">→</span></a><!-- Future named URL: photographer_client_galleries -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item -->
-                    <div class="swiper-slide">
-                        <div class="grid-item lumis-feature-card">
-                            <div class="wptb-item--inner">
-                                <div class="wptb-item--image">
-                                    <img loading="lazy" decoding="async" src="{% static 'img/projects/gallery/4.jpg' %}" alt="Event gallery organized for fast face-based photo discovery">
-                                    <!-- Future named URL: photographer_face_recognition -->
-                                    <a class="wptb-item--link" href="{% url 'ai_engine:photo_search' %}" aria-label="Learn more about Face Recognition"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                                </div>
-
-                                <div class="wptb-item--holder">
-                                    <div class="wptb-item--meta">
-                                        <span class="lumis-feature-card__eyebrow">Organization</span>
-                                        <h4><a href="{% url 'ai_engine:photo_search' %}">Face Recognition</a></h4><!-- Future named URL: photographer_face_recognition -->
-                                        <p>Organize large event galleries and help clients find their photos faster.</p>
-                                        <a class="lumis-feature-card__link" href="{% url 'ai_engine:photo_search' %}">Learn More <span aria-hidden="true">→</span></a><!-- Future named URL: photographer_face_recognition -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item -->
-                    <div class="swiper-slide">
-                        <div class="grid-item lumis-feature-card">
-                            <div class="wptb-item--inner">
-                                <div class="wptb-item--image">
-                                    <img loading="lazy" decoding="async" src="{% static 'img/projects/gallery/5.jpg' %}" alt="Gallery storefront for selling photo downloads and prints">
-                                    <!-- Future named URL: photographer_online_sales -->
-                                    <a class="wptb-item--link" href="{% url 'core:products' %}" aria-label="Learn more about Online Sales"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                                </div>
-
-                                <div class="wptb-item--holder">
-                                    <div class="wptb-item--meta">
-                                        <span class="lumis-feature-card__eyebrow">Commerce</span>
-                                        <h4><a href="{% url 'core:products' %}">Online Sales</a></h4><!-- Future named URL: photographer_online_sales -->
-                                        <p>Sell downloads, prints, and gallery products directly from the platform.</p>
-                                        <a class="lumis-feature-card__link" href="{% url 'core:products' %}">Learn More <span aria-hidden="true">→</span></a><!-- Future named URL: photographer_online_sales -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item -->
-                    <div class="swiper-slide">
-                        <div class="grid-item lumis-feature-card">
-                            <div class="wptb-item--inner">
-                                <div class="wptb-item--image">
-                                    <img loading="lazy" decoding="async" src="{% static 'img/projects/gallery/1.jpg' %}" alt="Business dashboard overview for galleries clients orders and performance">
-                                    <!-- Future named URL: photographer_business_dashboard -->
-                                    <a class="wptb-item--link" href="{% url 'core:business_hub' %}" aria-label="Learn more about Business Dashboard"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                                </div>
-
-                                <div class="wptb-item--holder">
-                                    <div class="wptb-item--meta">
-                                        <span class="lumis-feature-card__eyebrow">Operations</span>
-                                        <h4><a href="{% url 'core:business_hub' %}">Business Dashboard</a></h4><!-- Future named URL: photographer_business_dashboard -->
-                                        <p>Manage galleries, clients, orders, performance, and workflow in one place.</p>
-                                        <a class="lumis-feature-card__link" href="{% url 'core:business_hub' %}">Learn More <span aria-hidden="true">→</span></a><!-- Future named URL: photographer_business_dashboard -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Swiper Navigation -->
-                {% include "components/carousel_controls.html" with style="style2" previous_label="Show previous LumisPixel feature" next_label="Show next LumisPixel feature" %}
-
-                <div class="wptb-swiper-dots style2 lumis-photographer-workflow__dots">
-                    <div class="swiper-pagination" aria-label="LumisPixel feature slides"></div>
-                </div>
-            </div>
-
-            <div class="shadow-heading" aria-hidden="true">
-                <p class="wptb-item--title" aria-hidden="true">Workflow</p>
-            </div>
-        </div>
-    </section>
 
     <!-- Connected Platform Audiences -->
     <section class="wptb-about-two bg-transparent pt-0 lumis-audiences" aria-labelledby="lumis-audiences-title">
@@ -506,7 +82,7 @@
                             <span class="lumis-audience-card__kicker">View &amp; enjoy</span>
                             <h2>For Clients</h2>
                             <p>Explore your galleries and save the moments you love.</p>
-                            <a class="lumis-audience-card__link" href="{% url 'clients:for_clients' %}" aria-label="Find my photos on LumisPixel">View my photos <span aria-hidden="true">→</span></a>
+                            <a class="lumis-audience-card__link" data-lpp-discovery-action href="{% url 'clients:for_clients' %}" aria-label="Find my photos on LumisPixel">View my photos <span aria-hidden="true">→</span></a>
                         </div>
                     </article>
                 </div>
@@ -528,70 +104,34 @@
         </div>
     </section>
 
-    <!-- How It Works -->
-    <section class="lp-flow" data-lp-flow aria-labelledby="lumis-how-it-works-title">
- <div class="container">
-  <header class="lp-flow__header"><p>HOW IT WORKS</p><h2 id="lumis-how-it-works-title">From shoot to share.</h2><p>A simple flow for every gallery.</p></header>
-  <div class="lp-flow__layout">
-   <div class="lp-flow__steps" role="tablist" aria-label="Photographer workflow">
-    <button type="button" role="tab" id="lp-flow-tab-upload" aria-controls="lumis-workflow-upload" aria-selected="true" tabindex="0" data-flow-tab="upload"><i class="bi bi-cloud-upload" aria-hidden="true"></i><span class="lp-flow__number">01</span><span class="lp-flow__label">Upload<small>Add your photos. Keep every shoot together.</small></span></button>
-    <button type="button" role="tab" id="lp-flow-tab-organize" aria-controls="lumis-workflow-organize" aria-selected="false" tabindex="-1" data-flow-tab="organize"><i class="bi bi-folder" aria-hidden="true"></i><span class="lp-flow__number">02</span><span class="lp-flow__label">Organize<small>Keep each gallery easy to navigate.</small></span></button>
-    <button type="button" role="tab" id="lp-flow-tab-refine" aria-controls="lumis-workflow-refine" aria-selected="false" tabindex="-1" data-flow-tab="refine"><i class="bi bi-sliders" aria-hidden="true"></i><span class="lp-flow__number">03</span><span class="lp-flow__label">Refine<small>Choose the photos you want to deliver.</small></span></button>
-    <button type="button" role="tab" id="lp-flow-tab-deliver" aria-controls="lumis-workflow-deliver" aria-selected="false" tabindex="-1" data-flow-tab="deliver"><i class="bi bi-send" aria-hidden="true"></i><span class="lp-flow__number">04</span><span class="lp-flow__label">Deliver<small>Share a gallery made for your clients.</small></span></button>
-    <button type="button" role="tab" id="lp-flow-tab-sell-share" aria-controls="lumis-workflow-sell-share" aria-selected="false" tabindex="-1" data-flow-tab="sell-share"><i class="bi bi-cart3" aria-hidden="true"></i><span class="lp-flow__number">05</span><span class="lp-flow__label">Sell &amp; Share<small>Let your clients enjoy every moment.</small></span></button>
-   </div>
-   <div class="lp-flow__panels">
-    <div class="lp-flow__panel" role="tabpanel" id="lumis-workflow-upload" aria-labelledby="lp-flow-tab-upload"  tabindex="0">
-     <img src="{% static 'img/projects/gallery/1.jpg' %}" alt="Turquoise islands and clear blue water" loading="lazy" decoding="async">
-     <div class="lp-flow__caption"><i class="bi bi-cloud-upload" aria-hidden="true"></i><div><h3>Your gallery starts here.</h3><p>Upload your shoot and keep it organized in one place.</p></div></div>
-    </div>
-    <div class="lp-flow__panel" role="tabpanel" id="lumis-workflow-organize" aria-labelledby="lp-flow-tab-organize" hidden tabindex="0">
-     <img src="{% static 'img/slider/21.jpg' %}" alt="Landscape photography collection" loading="lazy" decoding="async">
-     <div class="lp-flow__caption"><i class="bi bi-folder" aria-hidden="true"></i><div><h3>Everything in its place.</h3><p>Arrange your photos into sets for a clear client experience.</p></div></div>
-    </div>
-    <div class="lp-flow__panel" role="tabpanel" id="lumis-workflow-refine" aria-labelledby="lp-flow-tab-refine" hidden tabindex="0">
-     <img src="{% static 'img/more/8.jpg' %}" alt="Photography selection preview" loading="lazy" decoding="async">
-     <div class="lp-flow__caption"><i class="bi bi-sliders" aria-hidden="true"></i><div><h3>Make your final selection.</h3><p>Review your images before delivery. AI culling and editing are coming soon.</p></div></div>
-    </div>
-    <div class="lp-flow__panel" role="tabpanel" id="lumis-workflow-deliver" aria-labelledby="lp-flow-tab-deliver" hidden tabindex="0">
-     <img src="{% static 'img/projects/gallery/5.jpg' %}" alt="Scenic photography ready for gallery delivery" loading="lazy" decoding="async">
-     <div class="lp-flow__caption"><i class="bi bi-send" aria-hidden="true"></i><div><h3>Ready for your clients.</h3><p>Deliver a branded gallery with the access settings you choose.</p></div></div>
-    </div>
-    <div class="lp-flow__panel" role="tabpanel" id="lumis-workflow-sell-share" aria-labelledby="lp-flow-tab-sell-share" hidden tabindex="0">
-     <img src="{% static 'img/more/10.jpg' %}" alt="Canyon landscape at sunset" loading="lazy" decoding="async">
-     <div class="lp-flow__caption"><i class="bi bi-cart3" aria-hidden="true"></i><div><h3>Make more of every gallery.</h3><p>Let clients favorite, purchase, download, and share their photos.</p></div></div>
-    </div></div>
-  <footer class="lp-flow__footer"><span>5 steps · 1 workspace</span><a href="{{ homepage_workspace_url }}">Explore the workflow <span aria-hidden="true">→</span></a></footer>
-  </div>
- </div>
-</section>
+
 
     <div class="divider-line-hr"></div>
 
     <!-- LumisPixel Final CTA -->
-    <section class="lumis-final-cta" aria-labelledby="lumis-final-cta-title">
+    <section class="lumis-final-cta lpp-close" data-lpp-theme="dark" aria-labelledby="lumis-final-cta-title">
         <div class="lumis-final-cta__media" aria-hidden="true">
             <img loading="lazy" decoding="async" src="{% static 'img/landing/gallery/professional-portrait-collection.webp' %}" alt="">
         <div class="lumis-final-cta__mobile-portraits" style="--cta-portraits:url('{% static 'img/landing/gallery/professional-portrait-collection.webp' %}')"><span></span><span></span><span></span><span></span></div></div>
         <div class="lumis-final-cta__overlay" aria-hidden="true"></div>
         <div class="container">
-            <div class="lumis-final-cta__panel">
-                <p class="lumis-final-cta__eyebrow">READY TO GET STARTED?</p>
-                <h2 class="lumis-final-cta__title" id="lumis-final-cta-title">Your photography, <span class="lumis-final-cta__title-line">connected.</span></h2>
-                <p class="lumis-final-cta__copy">Manage your business, enjoy your photos, or find your photographer.</p>
+            <div class="lumis-final-cta__panel lpp-close__panel">
+                <p class="lumis-final-cta__eyebrow lpp-kicker">READY TO GET STARTED?</p>
+                <h2 class="lumis-final-cta__title lpp-display" id="lumis-final-cta-title">Your photography, <span class="lumis-final-cta__title-line lpp-editorial">connected.</span></h2>
+                <p class="lumis-final-cta__copy lpp-copy">Manage your business, enjoy your photos, or find your photographer.</p>
 
                 <div class="lumis-final-cta__actions" aria-label="Get started with LumisPixel">
                     {% if request.user.is_authenticated %}
                         <!-- Future named URL: dashboard:index -->
-                        <a class="lumis-final-cta__button lumis-final-cta__button--primary" href="{% if request.user.is_client %}{% url 'clients:dashboard' %}{% else %}{% url 'photographer_workspace:dashboard' %}{% endif %}">Go to Dashboard</a>
+                        <a class="lumis-final-cta__button lumis-final-cta__button--primary lpp-button lpp-button--primary" href="{% if request.user.is_client %}{% url 'clients:dashboard' %}{% else %}{% url 'photographer_workspace:dashboard' %}{% endif %}">Go to Dashboard</a>
                     {% else %}
                         <!-- Future named URL: accounts:signup -->
-                        <a class="lumis-final-cta__button lumis-final-cta__button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">→</span></a>
+                        <a class="lumis-final-cta__button lumis-final-cta__button--primary lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">→</span></a>
                     {% endif %}
                     <!-- Future named URL: galleries:photo_search -->
-                    <a class="lumis-final-cta__button lumis-final-cta__button--secondary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos</a>
+                    <a class="lumis-final-cta__button lumis-final-cta__button--secondary lpp-button lpp-button--outline" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos</a>
                     <!-- Future named URL: marketplace:photographer_search -->
-                    <a class="lumis-final-cta__link" href="{{ find_photographer_url }}">Hire a photographer <span aria-hidden="true">→</span></a>
+                    <a class="lumis-final-cta__link lpp-text-link" href="{{ find_photographer_url }}">Hire a photographer <span aria-hidden="true">→</span></a>
                 </div>
 
                 <p class="lumis-final-cta__reassurance">Start free. Grow when you’re ready.</p>
@@ -632,10 +172,10 @@
                 <div class="lumis-pricing-visual wow fadeInLeft">
                     <div class="lumis-pricing-visual__accent" aria-hidden="true"></div>
                     <figure class="lumis-pricing-visual__primary">
-                        <img loading="lazy" decoding="async" src="{% static 'img/pricing/1.jpg' %}" alt="Photographer reviewing a client gallery workflow">
+                        <img loading="lazy" decoding="async" src="{% static 'img/landing/gallery/executive-portrait.webp' %}" alt="Photographer reviewing a client gallery workflow">
                     </figure>
                     <figure class="lumis-pricing-visual__secondary">
-                        <img loading="lazy" decoding="async" src="{% static 'img/more/9.jpg' %}" alt="Client photo gallery preview on a photography workstation">
+                        <img loading="lazy" decoding="async" src="{% static 'img/landing/gallery/creative-rainbow-portrait.webp' %}" alt="Client photo gallery preview on a photography workstation">
                     </figure>
                     <div class="lumis-pricing-visual__callout">
                         <span>More time behind the camera.</span>
@@ -670,8 +210,8 @@
         </div>
     </section>
 
-    <section class="lp-ai" data-lp-ai aria-labelledby="lumis-ai-features-title"><div class="container lp-ai__grid"><div class="lp-ai__content"><div class="lp-ai__eyebrow"><span>LUMIS AI</span><span>Coming soon</span></div><h2 id="lumis-ai-features-title">Less sorting.<br>More creating.</h2><p class="lp-ai__intro">A smarter way to select, refine, and find your best work.</p><div class="lp-ai__tabs" role="tablist" aria-label="Planned AI tools"><button type="button" role="tab" id="lp-ai-tab-culling" aria-controls="lp-ai-panel-culling" aria-selected="true" tabindex="0" data-lp-ai-tab="culling"><i class="bi bi-stars" aria-hidden="true"></i>AI Culling</button><button type="button" role="tab" id="lp-ai-tab-quality" aria-controls="lp-ai-panel-quality" aria-selected="false" tabindex="-1" data-lp-ai-tab="quality"><i class="bi bi-image" aria-hidden="true"></i>Quality Detection</button><button type="button" role="tab" id="lp-ai-tab-duplicates" aria-controls="lp-ai-panel-duplicates" aria-selected="false" tabindex="-1" data-lp-ai-tab="duplicates"><i class="bi bi-files" aria-hidden="true"></i>Duplicate Detection</button><button type="button" role="tab" id="lp-ai-tab-faces" aria-controls="lp-ai-panel-faces" aria-selected="false" tabindex="-1" data-lp-ai-tab="faces"><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Face Recognition</button><button type="button" role="tab" id="lp-ai-tab-search" aria-controls="lp-ai-panel-search" aria-selected="false" tabindex="-1" data-lp-ai-tab="search"><i class="bi bi-search" aria-hidden="true"></i>Semantic Search</button><button type="button" role="tab" id="lp-ai-tab-tags" aria-controls="lp-ai-panel-tags" aria-selected="false" tabindex="-1" data-lp-ai-tab="tags"><i class="bi bi-tag" aria-hidden="true"></i>Auto Tagging</button></div></div><div class="lp-ai__preview"><div class="lp-ai__toolbar"><strong><i class="bi bi-stars" aria-hidden="true"></i>Your next creative workflow</strong><span>Concept preview</span></div><div class="lp-ai__workspace"><figure class="lp-ai__main"><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait in natural window light" loading="lazy" decoding="async"><span><b aria-hidden="true">✓</b> Selected</span></figure><div class="lp-ai__thumbs" aria-label="Sample portrait variations"><figure><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait variation 1" loading="lazy" decoding="async"></figure><figure><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait variation 2" loading="lazy" decoding="async"></figure><figure><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait variation 3" loading="lazy" decoding="async"></figure></div></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-culling" aria-labelledby="lp-ai-tab-culling" ><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Keep the strongest moments</h3><p>Review suggested selections before making the final choice.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-quality" aria-labelledby="lp-ai-tab-quality" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Review image quality</h3><p>Review potential focus and quality issues.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-duplicates" aria-labelledby="lp-ai-tab-duplicates" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Compare similar moments</h3><p>Choose the version you prefer.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-faces" aria-labelledby="lp-ai-tab-faces" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Find familiar faces</h3><p>Explore planned gallery face matching.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-search" aria-labelledby="lp-ai-tab-search" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Find the moment you mean</h3><p>Explore searches using everyday descriptions.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-tags" aria-labelledby="lp-ai-tab-tags" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Organize with useful tags</h3><p>Review suggested labels for your work.</p></div><em>Illustration of planned AI tools.</em></div></div><a class="lp-ai__cta" href="{{ homepage_ai_tools_url }}">Explore AI tools <span aria-hidden="true">→</span></a></div></section>
+
 
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_ai_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script><script src="{% static 'js/homepage_mobile_ai_demo.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/public_gallery_showroom.js' %}" defer></script><script src="{% static 'js/public_workflow_story.js' %}" defer></script><script src="{% static 'js/public_intelligence.js' %}" defer></script><script src="{% static 'js/public_platform_showcase.js' %}" defer></script><script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script>{% endblock %}

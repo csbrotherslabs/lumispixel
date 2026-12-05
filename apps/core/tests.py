@@ -187,3 +187,263 @@ class MarketingBehaviorTests(TestCase):
         with self.assertRaises(NoReverseMatch):
             reverse("photographers:for_photographers")
         self.assertEqual(self.client.get("/photographer/for-photographers/").status_code, 404)
+
+    def test_premium_homepage_design_is_opt_in_and_preserves_cta_routes(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertContains(home, "page-home lpp-public")
+        self.assertContains(home, "css/public_premium_design.css")
+        self.assertContains(home, 'content="width=device-width, initial-scale=1"')
+        self.assertContains(home, 'class="lumis-final-cta lpp-close"')
+        self.assertContains(home, 'class="lpm-section lpm-close lpp-close lpp-close--mobile"')
+        self.assertContains(home, "lpp-button--primary")
+        self.assertContains(home, reverse("accounts:get-started"))
+        self.assertContains(home, reverse("accounts:find-photos-placeholder"))
+        self.assertContains(home, reverse("marketplace:find_photographer"))
+        for route in ("core:pricing", "core:products"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "css/public_premium_design.css", count=1)
+                self.assertContains(response, 'class="header lpp-nav lpp-public"')
+                self.assertNotContains(response, 'class="theme-style--light lpp-public')
+
+
+    def test_premium_navigation_uses_real_routes(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(home, "partials/premium_home_navigation.html")
+        self.assertNotContains(home, 'class="mr_menu"')
+        self.assertContains(home, "css/public_premium_navigation.css")
+        self.assertContains(home, "js/public_premium_navigation.js")
+        for key in ("products", "solutions", "business", "resources", "company"):
+            self.assertContains(home, f'id="lpp-nav-{key}"', count=1)
+            self.assertContains(home, f'aria-controls="lpp-nav-{key}"', count=1)
+        for route in (
+            "galleries:client_galleries", "ai_engine:photo_search",
+            "photographers:websites", "clients:for_clients",
+            "marketplace:find_photographer", "core:solution_wedding_photography",
+            "core:business_hub_booking_calendar", "core:business_hub_team_operations",
+            "core:resources_learning_hub", "core:contact", "accounts:login",
+            "accounts:get-started",
+        ):
+            with self.subTest(route=route):
+                self.assertContains(home, f'href="{reverse(route)}"')
+        routes = self.top_level_routes + self.company_routes + self.resource_routes + self.business_hub_routes + (
+            "core:for_photographers", "core:solution_wedding_photography",
+            "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling",
+            "photographers:websites", "clients:for_clients", "marketplace:find_photographer",
+            "marketplace:marketplace",
+        )
+        for route in routes:
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
+                self.assertContains(response, "css/public_premium_navigation.css", count=1)
+                self.assertContains(response, "js/public_premium_navigation.js", count=1)
+                self.assertNotContains(response, 'class="mr_menu"')
+                self.assertContains(response, 'id="lpp-nav-content"', count=1)
+
+    def test_signed_in_home_retains_account_navigation(self):
+        from apps.accounts.models import PhotographerProfile, User
+
+        user = User.objects.create_user(
+            email="premium-navigation@example.com", password="TestPass123!",
+            first_name="Alex", last_name="Example",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+            primary_role=User.PrimaryRole.PHOTOGRAPHER,
+            last_active_workspace=User.Workspace.PHOTOGRAPHER,
+        )
+        PhotographerProfile.objects.create(user=user, business_name="North & Pine", onboarding_completed=True)
+        self.client.force_login(user)
+        for route in ("core:index", "core:pricing", "core:products"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
+                self.assertTemplateNotUsed(response, "partials/navbar.html")
+                self.assertContains(response, reverse("accounts:account-settings"))
+                self.assertContains(response, reverse("notifications:index"))
+                self.assertContains(response, 'data-notification-open')
+                self.assertContains(response, 'data-workspace-switcher')
+                self.assertContains(response, f'action="{reverse("accounts:logout")}"', count=1)
+                self.assertNotContains(response, 'class="lpp-nav__signin"')
+
+    def test_premium_navigation_does_not_select_private_routes(self):
+        from types import SimpleNamespace
+        from .templatetags.premium_navigation import premium_navigation
+
+        for route in ("accounts:account-settings",
+                      "photographer_workspace:dashboard", "clients:dashboard",
+                      "galleries:stable_gallery_access", "photographers:website-builder",
+                      "core:robots_txt", "internal_ops:dashboard", ""):
+            with self.subTest(route=route):
+                request = SimpleNamespace(resolver_match=SimpleNamespace(view_name=route))
+                self.assertFalse(premium_navigation(request)["enabled"])
+        self.assertFalse(premium_navigation(None)["enabled"])
+
+    def test_premium_navigation_parent_states(self):
+        for route, parent in (
+            ("core:for_photographers", "core:products"),
+            ("core:solution_wedding_photography", "core:solutions"),
+            ("core:business_hub_dashboard", "core:business_hub"),
+            ("core:resources_learning_hub", "core:resources"),
+        ):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertIn("active", self.nav_item(response, parent)["classes"])
+                self.assertIsNone(self.nav_item(response, parent)["aria_current"])
+
+
+    def test_cinematic_hero_is_homepage_only_with_four_stories(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(home, "components/premium_cinematic_hero.html")
+        self.assertContains(home, "css/public_cinematic_hero.css", count=1)
+        self.assertContains(home, "js/public_cinematic_hero.js", count=1)
+        self.assertNotContains(home, "homepage_hero_images_v2.js")
+        self.assertNotContains(home, "wptb-swiper-slider-three")
+        for key in ("platform", "clients", "photographers", "marketplace"):
+            with self.subTest(key=key):
+                self.assertContains(home, f'data-lpp-story="{key}"', count=1)
+                self.assertContains(home, f'aria-controls="lpp-hero-{key}"', count=1)
+        self.assertContains(home, 'fetchpriority="high" loading="eager"', count=1)
+        self.assertContains(home, '<template data-lpp-picture>', count=3)
+        self.assertContains(home, 'data-lpp-hero-fallback')
+        self.assertContains(home, "Coming next")
+        self.assertContains(home, "AI photo culling and editing")
+        self.assertContains(home, reverse("accounts:get-started"))
+        self.assertContains(home, reverse("accounts:find-photos-placeholder"))
+        self.assertContains(home, reverse("marketplace:find_photographer"))
+        self.assertContains(home, reverse("core:business_hub"))
+        pricing = self.client.get(reverse("core:pricing"))
+        self.assertTemplateNotUsed(pricing, "components/premium_cinematic_hero.html")
+        self.assertNotContains(pricing, "public_cinematic_hero.")
+
+
+    def test_public_account_entry_uses_shared_navbar_and_signup_styles(self):
+        for route in ("accounts:get-started", "accounts:login",
+                      "accounts:client-signup", "accounts:photographer-signup",
+                      "accounts:password-reset", "accounts:password-reset-done",
+                      "accounts:password-reset-complete"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
+                self.assertContains(response, 'data-lpp-public-shell', count=1)
+                self.assertContains(response, 'id="lpp-nav-content"', count=1)
+                self.assertContains(response, "css/public_signup_action.css", count=1)
+                self.assertNotContains(response, 'class="mr_menu"')
+                self.assertNotContains(response, 'class="lumis-get-started__topbar"')
+
+    def test_shared_signup_styles_are_loaded_once_on_public_pages(self):
+        for route in self.top_level_routes + ("core:for_photographers",
+                                               "marketplace:find_photographer"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "css/public_signup_action.css", count=1)
+                self.assertContains(response, 'data-lpp-public-shell', count=1)
+                self.assertContains(response, f'href="{reverse("accounts:get-started")}"')
+
+    def test_public_shell_route_boundaries_for_account_and_client_workflows(self):
+        from types import SimpleNamespace
+        from .templatetags.premium_navigation import premium_navigation
+
+        for route in ("accounts:professional-dashboard", "accounts:account-settings",
+                      "accounts:client-dashboard", "clients:dashboard", "clients:contract-review",
+                      "photographer_workspace:dashboard", "photographers:setup-dashboard",
+                      "galleries:stable_gallery_access", "galleries:client_gallery_access",
+                      "internal_ops:dashboard", "support_ticket_detail",
+                      "public-photographer-website", "public-photographer-booking",
+                      "public-booking-verify", "notifications:index"):
+            with self.subTest(route=route):
+                request = SimpleNamespace(resolver_match=SimpleNamespace(view_name=route))
+                self.assertFalse(premium_navigation(request)["enabled"])
+
+
+    def test_platform_showcase_is_shared_and_has_real_destinations(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_platform_showcase.html")
+        self.assertContains(response, 'data-lpp-showcase ', count=1)
+        self.assertContains(response, "css/public_platform_showcase.css", count=1)
+        self.assertContains(response, "js/public_platform_showcase.js", count=1)
+        self.assertContains(response, "Illustrative preview")
+        for module, route in (
+            ("overview", "core:business_hub_dashboard"),
+            ("clients", "core:business_hub_client_crm"),
+            ("bookings", "core:business_hub_booking_calendar"),
+            ("galleries", "galleries:client_galleries"),
+            ("financials", "core:business_hub_invoices_payments"),
+            ("automation", "core:business_hub_workflow_automation"),
+        ):
+            with self.subTest(module=module):
+                self.assertContains(response, f'data-lpp-module="{module}"', count=1)
+                self.assertContains(response, f'data-lpp-module-panel="{module}"', count=1)
+                self.assertContains(response, f'href="{reverse(route)}"')
+        self.assertNotContains(response, 'aria-labelledby="lpm-intro-title"')
+        self.assertNotContains(response, 'aria-labelledby="lpm-business-title"')
+        pricing = self.client.get(reverse("core:pricing"))
+        self.assertTemplateNotUsed(pricing, "components/premium_platform_showcase.html")
+
+
+    def test_intelligence_has_one_shared_section_and_clear_release_labels(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_intelligence.html")
+        self.assertContains(response, "css/public_intelligence.css", count=1)
+        self.assertContains(response, "js/public_intelligence.js", count=1)
+        for key in ("face", "semantic", "culling", "editing"):
+            with self.subTest(key=key):
+                self.assertContains(response, f'data-intel-tab="{key}"', count=1)
+                self.assertContains(response, f'data-intel-panel="{key}"', count=1)
+        self.assertContains(response, "Interactive previews, not live AI. Public release is pending.")
+        self.assertContains(response, "Curated example results")
+        self.assertContains(response, "Concept preview")
+        self.assertContains(response, "data-intel-range")
+        self.assertNotContains(response, 'data-lpm-ai-demo')
+        self.assertNotContains(response, 'data-lp-ai=')
+        self.assertNotContains(response, "homepage_mobile_ai_demo.js")
+        self.assertNotContains(response, "From the first inquiry to the final photograph, keep the creative and business sides of photography connected in LumisPixel.")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_intelligence.html")
+
+
+    def test_workflow_journey_has_seven_connected_chapters(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_workflow_story.html")
+        self.assertContains(response, "css/public_workflow_story.css", count=1)
+        self.assertContains(response, "js/public_workflow_story.js", count=1)
+        for key, route in (
+            ("inquiry", "core:business_hub_client_crm"),
+            ("booking", "core:business_hub_booking_calendar"),
+            ("contracts", "core:business_hub_contracts"),
+            ("capture", "galleries:client_galleries"),
+            ("refine", "ai_engine:editing_culling"),
+            ("delivery", "galleries:client_galleries"),
+            ("payment", "core:business_hub_invoices_payments"),
+        ):
+            with self.subTest(key=key):
+                self.assertContains(response, f'data-journey-step="{key}"', count=1)
+                self.assertContains(response, f'data-journey-panel="{key}"', count=1)
+                self.assertContains(response, f'href="{reverse(route)}"')
+        self.assertContains(response, "AI culling and editing assistance — planned")
+        self.assertContains(response, "deposits and payments can occur at several points")
+        self.assertContains(response, "Illustrative record", count=7)
+        self.assertNotContains(response, 'data-lp-flow')
+        self.assertNotContains(response, 'aria-labelledby="lpm-workflow-title"')
+        self.assertNotContains(response, 'lumis-photographer-workflow__carousel')
+        self.assertNotContains(response, "homepage_workflow_preview.js")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_workflow_story.html")
+
+
+    def test_gallery_showroom_has_four_real_designs_and_sample_photos(self):
+        from apps.galleries.models import Gallery
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_gallery_showroom.html")
+        self.assertContains(response, "css/public_gallery_showroom.css", count=1)
+        self.assertContains(response, "js/public_gallery_showroom.js", count=1)
+        for key, value in (("standard", "kimono_standard_filterable"),
+                           ("story", "kimono_story"), ("masonry", "kimono_masonry"),
+                           ("cinematic", "cinematic")):
+            with self.subTest(key=key):
+                self.assertIn(value, dict(Gallery._meta.get_field("design_template").choices))
+                self.assertContains(response, f'data-showroom-design="{key}"', count=1)
+                self.assertContains(response, f'data-design-template="{value}"', count=1)
+        self.assertContains(response, 'data-showroom-photo="', count=8)
+        self.assertContains(response, "Interactive sample gallery")
+        self.assertContains(response, "never modify a real gallery")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_gallery_showroom.html")

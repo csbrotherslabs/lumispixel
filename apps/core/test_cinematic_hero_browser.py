@@ -1,0 +1,313 @@
+"""Opt-in Chromium acceptance tests for HP3."""
+import os
+import unittest
+
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.urls import reverse
+
+
+@unittest.skipUnless(os.environ.get("LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E") == "1",
+                     "Opt-in homepage Chromium acceptance tests")
+class CinematicHeroBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        from playwright.sync_api import sync_playwright
+        self.playwright = sync_playwright().start()
+        self.addCleanup(self.playwright.stop)
+        self.browser = self.playwright.chromium.launch(headless=True)
+        self.addCleanup(self.browser.close)
+
+    def test_story_selection_keyboard_wrap_and_mobile_visibility(self):
+        from playwright.sync_api import expect
+        for width, height in ((1440, 900), (390, 844), (320, 720)):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    hero = page.locator("[data-lpp-hero]")
+                    expect(hero.locator('[data-lpp-story="platform"]')).to_be_visible()
+                    expect(hero.locator("[data-lpp-story]:visible")).to_have_count(1)
+                    expect(hero.locator("template[data-lpp-picture]")).to_have_count(3)
+                    hero.locator('[data-lpp-select="clients"]').click()
+                    expect(hero.locator('[data-lpp-story="clients"]')).to_be_visible()
+                    expect(hero.locator("template[data-lpp-picture]")).to_have_count(2)
+                    expect(hero.locator('[data-lpp-story="platform"]')).to_be_hidden()
+                    hero.locator('[data-lpp-select="clients"]').press("End")
+                    expect(hero.locator('[data-lpp-story="marketplace"]')).to_be_visible()
+                    hero.locator("[data-lpp-next]").click()
+                    expect(hero.locator('[data-lpp-story="platform"]')).to_be_visible()
+                    expect(hero.locator("[data-lpp-counter]")).to_have_text("01 / 04")
+                    self.assertTrue(hero.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    if width < 768:
+                        expect(page.locator(".lp-mobile-home")).to_be_visible()
+                        expect(page.locator("#main-content > .lumis-photo-match")).to_be_hidden()
+                finally:
+                    context.close()
+
+    def test_no_javascript_has_initial_story_and_audience_links(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            hero = page.locator("[data-lpp-hero]")
+            expect(hero.locator('[data-lpp-story="platform"]')).to_be_visible()
+            expect(hero.locator("[data-lpp-hero-fallback] a")).to_have_count(4)
+            expect(hero.locator("[data-lpp-hero-controls]").first).to_be_hidden()
+        finally:
+            context.close()
+
+
+    def test_public_conversion_actions_share_explore_tools_red(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 1440, "height": 900},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            hero = page.locator("[data-lpp-hero]")
+            def assert_red(locator):
+                expect(locator).to_have_css("background-color", "rgb(208, 0, 0)")
+                expect(locator).to_have_css("color", "rgb(255, 255, 255)")
+            assert_red(page.locator(".lpp-nav__actions a.lpp-button"))
+            assert_red(hero.locator('[data-lpp-story="platform"] .lpp-button--primary').first)
+            hero.locator('[data-lpp-select="clients"]').click()
+            page.mouse.move(0, 0)
+            assert_red(hero.locator('[data-lpp-story="clients"] .lpp-button--primary'))
+            hero.locator('[data-lpp-select="marketplace"]').click()
+            page.mouse.move(0, 0)
+            assert_red(hero.locator('[data-lpp-story="marketplace"] .lpp-button--primary'))
+            assert_red(page.locator(".lp-ai__cta"))
+            page.goto(self.live_server_url + reverse("core:pricing"))
+            assert_red(page.locator(".lpp-nav__actions a.lpp-button"))
+        finally:
+            context.close()
+
+
+    def test_platform_showcase_and_hero_actions_on_desktop_and_phone(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    hero = page.locator('[data-lpp-story="platform"] .lpp-hero__actions')
+                    start = hero.get_by_role("link", name="Start free")
+                    find = hero.get_by_role("link", name="Find my photos")
+                    expect(start).to_be_visible()
+                    expect(find).to_be_visible()
+                    self.assertLess(abs(start.bounding_box()["y"] - find.bounding_box()["y"]), 2)
+                    showcase = page.locator("[data-lpp-showcase]")
+                    expect(showcase).to_be_visible()
+                    expect(showcase.locator("[data-lpp-module-panel]:visible")).to_have_count(1)
+                    for key in ("clients", "bookings", "galleries", "financials", "automation"):
+                        button = showcase.locator(f'[data-lpp-module="{key}"]')
+                        button.click()
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(showcase.locator(f'[data-lpp-module-panel="{key}"]')).to_be_visible()
+                        expect(showcase.locator("[data-lpp-module-panel]:visible")).to_have_count(1)
+                    showcase.locator('[data-lpp-module="automation"]').press("Home")
+                    expect(showcase.locator('[data-lpp-module-panel="overview"]')).to_be_visible()
+                    self.assertTrue(showcase.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+
+    def test_intelligence_demos_are_interactive_on_desktop_and_mobile(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-intelligence]")
+                    expect(root).to_be_visible()
+                    expect(root.locator("[data-intel-panel]:visible")).to_have_count(1)
+                    root.locator('[data-intel-tab="semantic"]').click()
+                    root.locator('[data-intel-query="sunset"]').click()
+                    expect(root.locator('[data-intel-results="sunset"]')).to_be_visible()
+                    expect(root.locator('[data-intel-results="wedding"]')).to_be_hidden()
+                    root.locator('[data-intel-tab="culling"]').click()
+                    expect(root.locator("[data-intel-count]")).to_have_text("3 of 6 selected")
+                    root.locator("[data-intel-keeper]").first.click()
+                    expect(root.locator("[data-intel-count]")).to_have_text("2 of 6 selected")
+                    root.locator('[data-intel-tab="editing"]').click()
+                    slider = root.locator("[data-intel-range]")
+                    slider.fill("75")
+                    expect(root.locator("[data-intel-compare]")).to_have_attribute("style", "--split: 75%;")
+                    root.locator('[data-intel-tab="editing"]').press("Home")
+                    expect(root.locator('[data-intel-panel="face"]')).to_be_visible()
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+    def test_intelligence_no_javascript_fallback(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-intelligence]")
+            expect(root.locator('[data-intel-panel="face"]')).to_be_visible()
+            expect(root.locator("[data-intel-tabs]")).to_be_hidden()
+            expect(root.locator("[data-intel-fallback] a")).to_have_count(2)
+        finally:
+            context.close()
+
+
+    def test_workflow_journey_navigation_and_responsive_layout(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-journey]")
+                    expect(root).to_be_visible()
+                    expect(root.locator("[data-journey-panel]:visible")).to_have_count(1)
+                    expect(root.locator("[data-journey-prev]")).to_be_disabled()
+                    for index, key in enumerate(("inquiry", "booking", "contracts", "capture",
+                                                "refine", "delivery", "payment"), 1):
+                        button = root.locator(f'[data-journey-step="{key}"]')
+                        button.click()
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(root.locator(f'[data-journey-panel="{key}"]')).to_be_visible()
+                        expect(root.locator("[data-journey-panel]:visible")).to_have_count(1)
+                        expect(root.locator("[data-journey-counter]")).to_have_text(f"{index:02d} / 07")
+                        expect(root.get_by_role("progressbar")).to_have_attribute("aria-valuenow", str(index))
+                    expect(root.locator("[data-journey-next]")).to_be_disabled()
+                    root.locator('[data-journey-step="payment"]').press("Home")
+                    expect(root.locator('[data-journey-panel="inquiry"]')).to_be_visible()
+                    root.locator('[data-journey-panel="inquiry"] [data-journey-next-link]').click()
+                    expect(root.locator('[data-journey-panel="booking"]')).to_be_visible()
+                    root.locator("[data-journey-prev]").click()
+                    expect(root.locator('[data-journey-panel="inquiry"]')).to_be_visible()
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+    def test_workflow_journey_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-journey]")
+            expect(root.locator("[data-journey-panel]:visible")).to_have_count(7)
+            expect(root.locator("[data-journey-controls]").first).to_be_hidden()
+            expect(root.locator('[data-journey-next-link="booking"]')).to_have_attribute("href", "#lpp-journey-booking")
+        finally:
+            context.close()
+
+
+    def test_all_homepage_story_images_load_at_desktop_and_mobile_sizes(self):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
+        for width, height in ((1440, 900), (390, 844)):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    def check_images(scope):
+                        # Freeze the visible cohort: nth-based :visible locators
+                        # can be reindexed when mobile chrome reacts to scrolling.
+                        # Keep the original DOM nodes even if their visibility changes.
+                        for image in scope.locator("img:visible").element_handles():
+                            source = image.evaluate("(img) => img.currentSrc || img.src")
+                            # Native scrolling triggers lazy loading without waiting
+                            # for a temporarily hidden image to become actionable.
+                            image.evaluate(
+                                "(img) => img.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})"
+                            )
+                            try:
+                                page.wait_for_function("(img) => img.complete", arg=image, timeout=15000)
+                            except PlaywrightTimeoutError as exc:
+                                self.fail(f"Homepage image did not finish loading: {source}: {exc}")
+                            self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0,
+                                               image.evaluate("(img) => img.currentSrc || img.src") or source)
+                    # Check header, footer and initial visible body images.
+                    check_images(page.locator("body"))
+                    for controls, panels, keys in (
+                        ("data-lpp-select", "data-lpp-story", ("platform", "clients", "photographers", "marketplace")),
+                        ("data-lpp-module", "data-lpp-module-panel", ("overview", "clients", "bookings", "galleries", "financials", "automation")),
+                        ("data-intel-tab", "data-intel-panel", ("face", "semantic", "culling", "editing")),
+                        ("data-journey-step", "data-journey-panel", ("inquiry", "booking", "contracts", "capture", "refine", "delivery", "payment")),
+                    ):
+                        for key in keys:
+                            with self.subTest(section=controls, chapter=key):
+                                page.locator(f'[{controls}="{key}"]').click()
+                                panel = page.locator(f'[{panels}="{key}"]')
+                                expect(panel).to_be_visible()
+                                check_images(panel)
+                    page.locator('[data-intel-tab="semantic"]').click()
+                    for query in ("wedding", "sunset", "details"):
+                        page.locator(f'[data-intel-query="{query}"]').click()
+                        check_images(page.locator(f'[data-intel-results="{query}"]'))
+                finally:
+                    context.close()
+
+
+    def test_gallery_showroom_layout_filter_favorites_and_viewer(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-showroom]")
+                    expect(root).to_be_visible()
+                    frame = root.locator("[data-showroom-gallery]")
+                    for key in ("standard", "story", "masonry", "cinematic"):
+                        button = root.locator(f'[data-showroom-design="{key}"]')
+                        button.click()
+                        expect(frame).to_have_attribute("data-layout", key)
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
+                    root.locator('[data-showroom-design="cinematic"]').press("Home")
+                    expect(frame).to_have_attribute("data-layout", "standard")
+                    root.locator('[data-showroom-filter="ceremony"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(2)
+                    root.locator("[data-showroom-photo]:visible [data-showroom-favorite]").first.click()
+                    expect(root.locator("[data-showroom-favorite-count]")).to_have_text("1")
+                    root.locator('[data-showroom-filter="favorites"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(1)
+                    root.locator('[data-showroom-design="story"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(1)
+                    root.locator("[data-showroom-photo]:visible [data-showroom-open]").click()
+                    viewer = root.locator("[data-showroom-viewer]")
+                    expect(viewer).to_be_visible()
+                    expect(viewer.locator("[data-showroom-large]")).to_have_js_property("complete", True)
+                    self.assertGreater(viewer.locator("[data-showroom-large]").evaluate("(img) => img.naturalWidth"), 0)
+                    expect(viewer.locator("[data-showroom-viewer-count]")).to_have_text("1 / 1")
+                    page.keyboard.press("Escape")
+                    expect(viewer).to_be_hidden()
+                    root.locator("[data-showroom-photo]:visible [data-showroom-favorite]").click()
+                    expect(root.locator("[data-showroom-empty]")).to_be_visible()
+                    root.locator('[data-showroom-filter="all"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+    def test_gallery_showroom_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-showroom]")
+            expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
+            expect(root.locator("[data-showroom-design]").first).to_be_disabled()
+            expect(root.locator("[data-showroom-interactive]")).to_be_hidden()
+        finally:
+            context.close()

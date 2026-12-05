@@ -1,0 +1,95 @@
+/* HP1 — opt-in public premium system. Never redefine workspace or legacy tokens. */
+.lpp-public {
+  --lpp-obsidian: #141313;
+  --lpp-ivory: #f5f0e9;
+  --lpp-white: #fff;
+  --lpp-burgundy: #921333;
+  --lpp-burgundy-hover: #76102a;
+  --lpp-champagne: #d6b77c;
+  --lpp-ink: #211d1a;
+  --lpp-muted-light: #625951;
+  --lpp-muted-dark: #c5bdb2;
+  --lpp-border-light: #ddd3c8;
+  --lpp-border-dark: #61574c;
+  --lpp-bg: var(--lpp-ivory);
+  --lpp-fg: var(--lpp-ink);
+  --lpp-muted: var(--lpp-muted-light);
+  --lpp-border: var(--lpp-border-light);
+  --lpp-accent: var(--lpp-burgundy);
+  --lpp-focus: var(--lpp-burgundy);
+  --lpp-font-display: "Playfair Display", Georgia, serif;
+  --lpp-font-body: "Sora", "DM Sans", system-ui, sans-serif;
+  --lpp-type-display: clamp(2.5rem, 5.5vw, 5.5rem);
+  --lpp-type-section: clamp(2rem, 3.8vw, 3.75rem);
+  --lpp-type-body: clamp(.9375rem, 1.15vw, 1.0625rem);
+  --lpp-type-label: .75rem;
+  --lpp-space-1: .25rem;
+  --lpp-space-2: .5rem;
+  --lpp-space-3: .75rem;
+  --lpp-space-4: 1rem;
+  --lpp-space-6: 1.5rem;
+  --lpp-space-8: 2rem;
+  --lpp-space-12: 3rem;
+  --lpp-section-space: clamp(4rem, 8vw, 8rem);
+  --lpp-gutter: clamp(1rem, 4vw, 4rem);
+  --lpp-max-width: 1440px;
+  --lpp-radius-control: .5rem;
+  --lpp-radius-panel: 1rem;
+  --lpp-shadow-panel: 0 18px 56px rgb(33 29 26 / .12);
+  --lpp-motion-fast: 180ms;
+  --lpp-motion-standard: 260ms;
+  --lpp-ease: cubic-bezier(.2,.65,.3,1);
+}
+.lpp-public [data-lpp-theme="dark"] {
+  --lpp-bg: var(--lpp-obsidian);
+  --lpp-fg: var(--lpp-ivory);
+  --lpp-muted: var(--lpp-muted-dark);
+  --lpp-border: var(--lpp-border-dark);
+  --lpp-accent: var(--lpp-champagne);
+  --lpp-focus: var(--lpp-champagne);
+}
+.lpp-public .lpp-section { padding-block: var(--lpp-section-space); background: var(--lpp-bg); color: var(--lpp-fg); }
+.lpp-public .lpp-container { width: min(calc(100% - 2 * var(--lpp-gutter)), var(--lpp-max-width)); margin-inline: auto; min-width: 0; }
+.lpp-public .lpp-stack { display: grid; gap: var(--lpp-space-6); min-width: 0; }
+.lpp-public .lpp-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 18rem),1fr)); gap: var(--lpp-space-6); align-items: start; }
+.lpp-public .lpp-panel { min-width: 0; padding: clamp(1rem,3vw,2rem); background: var(--lpp-bg); border: 1px solid var(--lpp-border); border-radius: var(--lpp-radius-panel); color: var(--lpp-fg); }
+.lpp-public .lpp-display { font-family: var(--lpp-font-display); font-size: var(--lpp-type-display); font-weight: 500; line-height: 1.1; letter-spacing: -.035em; color: var(--lpp-fg); margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.lpp-public .lpp-heading { font-family: var(--lpp-font-display); font-size: var(--lpp-type-section); line-height: 1.15; font-weight: 500; letter-spacing: -.025em; color: var(--lpp-fg); margin: 0; }
+.lpp-public .lpp-editorial { color: var(--lpp-accent); font-family: var(--lpp-font-display); font-style: italic; font-weight: 400; }
+.lpp-public .lpp-kicker { display: block; color: var(--lpp-accent); font-family: var(--lpp-font-body); font-size: var(--lpp-type-label); font-weight: 600; line-height: 1.6; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 var(--lpp-space-3); }
+.lpp-public .lpp-copy { color: var(--lpp-muted); font: 400 var(--lpp-type-body)/1.7 var(--lpp-font-body); max-width: 62ch; margin: 0; }
+.lpp-public .lpp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lpp-space-3); }
+.lpp-public .lpp-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--lpp-space-3); min-height: 48px; max-width: 100%; padding: .75rem 1.25rem; border: 1px solid transparent; border-radius: var(--lpp-radius-control); font: 600 .875rem/1.5 var(--lpp-font-body); text-align: center; text-transform: none; letter-spacing: normal; white-space: normal; overflow-wrap: anywhere; text-decoration: none; box-shadow: none; transition: background-color var(--lpp-motion-fast) var(--lpp-ease), border-color var(--lpp-motion-fast) var(--lpp-ease), color var(--lpp-motion-fast) var(--lpp-ease); }
+.lpp-public .lpp-button--primary { background: var(--lpp-burgundy); border-color: var(--lpp-burgundy); color: var(--lpp-white); }
+.lpp-public .lpp-button--primary:hover { background: var(--lpp-burgundy-hover); border-color: var(--lpp-burgundy-hover); color: var(--lpp-white); }
+.lpp-public .lpp-button--outline { background: transparent; border-color: var(--lpp-border); color: var(--lpp-fg); }
+.lpp-public .lpp-button--outline:hover { border-color: var(--lpp-accent); color: var(--lpp-accent); }
+.lpp-public .lpp-text-link { display: inline-flex; align-items: center; gap: var(--lpp-space-2); min-height: 44px; color: var(--lpp-accent); font: 600 .875rem/1.5 var(--lpp-font-body); text-decoration: underline; text-underline-offset: .25em; }
+.lpp-public .lpp-text-link:hover { color: var(--lpp-fg); }
+.lpp-public :is(.lpp-button,.lpp-text-link):focus-visible { outline: 3px solid var(--lpp-focus); outline-offset: 4px; }
+.lpp-public .lpp-button:is(:disabled,[aria-disabled="true"]) { opacity: .55; cursor: not-allowed; }
+
+/* First adoption: retain the existing closing CTA media and navigation. */
+.page-home.lpp-public .lpp-close .lpp-close__panel { background: var(--lpp-bg); border-color: var(--lpp-border); border-radius: var(--lpp-radius-panel); padding: clamp(1.5rem,3.5vw,3rem); box-shadow: var(--lpp-shadow-panel); backdrop-filter: none; }
+.page-home.lpp-public .lpp-close .lpp-display { font-family: var(--lpp-font-display); font-size: clamp(2.25rem,4vw,3.5rem); font-weight: 500; line-height: 1.12; letter-spacing: -.035em; color: var(--lpp-fg); }
+.page-home.lpp-public .lpp-close .lpp-kicker { color: var(--lpp-accent); font-size: var(--lpp-type-label); font-weight: 600; }
+.page-home.lpp-public .lpp-close .lpp-copy { color: var(--lpp-muted); opacity: 1; font-family: var(--lpp-font-body); font-size: var(--lpp-type-body); line-height: 1.7; }
+.page-home.lpp-public .lpp-close .lpp-button { min-height: 48px; padding: .75rem 1.25rem; border-radius: var(--lpp-radius-control); font: 600 .875rem/1.5 var(--lpp-font-body); transform: none; }
+.page-home.lpp-public .lpp-close .lpp-button--primary { background: var(--lpp-burgundy); border-color: var(--lpp-burgundy); color: var(--lpp-white); }
+.page-home.lpp-public .lpp-close .lpp-button--primary:hover { background: var(--lpp-burgundy-hover); border-color: var(--lpp-burgundy-hover); }
+.page-home.lpp-public .lpp-close .lpp-button--outline { color: var(--lpp-fg); border-color: var(--lpp-border); background: transparent; }
+.page-home.lpp-public .lpp-close .lpp-button--outline:hover { border-color: var(--lpp-accent); color: var(--lpp-accent); }
+.page-home.lpp-public .lpp-close .lpp-text-link { color: var(--lpp-accent); }
+.page-home.lpp-public .lpp-close :is(.lpp-button,.lpp-text-link):focus-visible { outline: 3px solid var(--lpp-focus); outline-offset: 4px; }
+.page-home.lpp-public .lp-mobile-home .lpp-close--mobile { background: var(--lpp-bg); color: var(--lpp-fg); }
+.page-home.lpp-public .lp-mobile-home .lpp-close--mobile .lpp-copy { margin-top: var(--lpp-space-4); }
+.page-home.lpp-public .lp-mobile-home .lpp-close--mobile .lpp-button { margin-top: var(--lpp-space-6); }
+@media (max-width: 767px) {
+  .lpp-public .lpp-actions > .lpp-button { flex: 1 1 100%; }
+  /* The old mobile stylesheet marks its generic h2 size important; this
+     opt-in closing heading intentionally overrides only that legacy rule. */
+  .page-home.lpp-public .lp-mobile-home .lpp-close--mobile h2.lpp-display { font-size: clamp(1.9rem, 7vw, 2.75rem) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lpp-public :is(.lpp-button,.lpp-text-link,.lpp-panel) { transition: none; animation: none; }
+}
