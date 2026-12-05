@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static marketing_artwork %}
+{% load static %}
 {% block title %}Photographer Workspace | LumisPixel{% endblock %}
 {% block meta_description %}Manage leads, clients, bookings, contracts, invoices, galleries and team workflows in your LumisPixel photographer workspace.{% endblock %}
 {% block og_title %}Photographer Workspace | LumisPixel{% endblock %}
@@ -15,19 +15,15 @@
       <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
       <div class="lpp-detail__hero-grid">
         <div class="lpp-detail__hero-copy">
-          <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WORKSPACE</p>
-          <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Business tools</span><img src="{% marketing_artwork 'photographer-workspace' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
-      <h1 class="lpp-heading" id="photographers-title"><span class="lpp-marketing-desktop-copy">Manage your photography business <em class="lpp-editorial">in one place.</em></span><span class="lpp-marketing-mobile-copy">Photographer Workspace</span></h1>
-          <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Keep your clients, bookings, agreements, invoices and photo galleries connected, from the first inquiry to the final delivery.</span><span class="lpp-marketing-mobile-copy">Manage clients, bookings, contracts and invoices.</span></p>
+          <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">PRODUCTS / PHOTOGRAPHER WORKSPACE</span><span class="lpp-marketing-mobile-copy">Business tools</span></p>
+          <h1 class="lpp-heading" id="photographers-title"><span class="lpp-marketing-desktop-copy">Manage your photography business <em class="lpp-editorial">in one place.</em></span><span class="lpp-marketing-mobile-copy">Photographer Workspace.</span></h1>
+          <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Keep your clients, bookings, agreements, invoices and photo galleries connected, from the first inquiry to the final delivery.</span><span class="lpp-marketing-mobile-copy">Your entire photography business, organized in one place.</span></p>
           <div class="lpp-actions">
             {% include "components/public_photographer_action.html" %}
             <a class="lpp-button lpp-button--outline" href="#photographer-outcomes">Explore features</a>
           </div>
         </div>
-        <figure class="lpp-detail__visual">
-          <img src="{% static 'img/landing/gallery/workflow-business-dashboard.webp' %}" alt="Illustration of a photography business dashboard" loading="eager" fetchpriority="high" decoding="async">
-          <figcaption>Illustrative workspace preview</figcaption>
-        </figure>
+        {% include "components/public_workspace_dashboard_preview.html" %}
       </div>
     </div>
   </section>
@@ -38,12 +34,12 @@
       <div class="lpp-detail__feature-grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="outcomes-title">
         <article class="lpp-detail__feature" data-workspace-feature="clients"><span class="lpp-marketing-feature-number" aria-hidden="true">01</span>
           <span class="lpp-detail__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
-          <h3>Clients &amp; leads</h3><p><span class="lpp-marketing-desktop-copy">Organize inquiries, client information and related bookings.</span><span class="lpp-marketing-mobile-copy">Track inquiries, clients and bookings.</span></p>
+          <h3>Clients &amp; leads</h3><p><span class="lpp-marketing-desktop-copy">Organize inquiries, client information and related bookings.</span><span class="lpp-marketing-mobile-copy">Track inquiries and manage clients.</span></p>
           <a href="{% url 'core:business_hub_client_crm' %}"><span class="lpp-marketing-desktop-copy">Explore client management</span><span class="lpp-marketing-mobile-copy">Client management</span> <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
         </article>
         <article class="lpp-detail__feature" data-workspace-feature="bookings"><span class="lpp-marketing-feature-number" aria-hidden="true">02</span>
           <span class="lpp-detail__icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
-          <h3>Bookings &amp; scheduling</h3><p><span class="lpp-marketing-desktop-copy">Schedule sessions, coordinate availability and review upcoming work.</span><span class="lpp-marketing-mobile-copy">Schedule shoots and manage availability.</span></p>
+          <h3><span class="lpp-marketing-desktop-copy">Bookings &amp; scheduling</span><span class="lpp-marketing-mobile-copy">Bookings</span></h3><p><span class="lpp-marketing-desktop-copy">Schedule sessions, coordinate availability and review upcoming work.</span><span class="lpp-marketing-mobile-copy">Manage shoots and schedules.</span></p>
           <a href="{% url 'core:business_hub_booking_calendar' %}">Explore bookings <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
         </article>
         <article class="lpp-detail__feature" data-workspace-feature="contracts"><span class="lpp-marketing-feature-number" aria-hidden="true">03</span>

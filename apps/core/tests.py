@@ -609,7 +609,11 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(response, "data-lpp-workspace-marketing", count=1)
         self.assertContains(response, "data-workspace-feature=", count=6)
         self.assertContains(response, "css/public_product_detail.css", count=1)
-        self.assertContains(response, "Illustrative workspace preview")
+        self.assertTemplateUsed(response, "components/public_workspace_dashboard_preview.html")
+        self.assertContains(response, "data-workspace-dashboard-preview", count=1)
+        self.assertContains(response, "Illustrative sample data")
+        self.assertNotContains(response, "lpp-marketing-hero-art")
+        self.assertNotContains(response, "workflow-business-dashboard.webp")
         self.assertContains(response, f'data-photographer-action href="{reverse("accounts:get-started")}"', count=1)
         for target in ("core:business_hub_client_crm", "core:business_hub_booking_calendar",
                        "core:business_hub_contracts", "core:business_hub_invoices_payments",

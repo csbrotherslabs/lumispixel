@@ -20,3 +20,16 @@ marketplace release notices remain unchanged.
 Run the homepage image-asset tests and opt-in browser regression suite to
 verify the editorial cards, icon visibility, numbering, status notices,
 responsive colors, hero artwork and horizontal scrolling before release.
+
+## MP7.6 — Photographer Workspace reference layout
+
+The workspace page replaces the disconnected hero illustration and mismatched
+photo with a single responsive HTML/CSS dashboard concept. Its figures and
+booking names are fixed illustrative sample data, not a real screenshot or
+live workspace data. No private workspace queries or extra images are used.
+The Products overview still uses the photographer-workspace WebP in its hero.
+
+The workspace mobile layout restores the Business tools kicker, preserves the
+red CTA and existing routes, keeps Option B cards in a native swipe rail and
+uses content-sized card heights and compact spacing before Business Hub.
+The new rules are scoped to this page for visual review before rollout.
