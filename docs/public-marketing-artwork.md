@@ -1,20 +1,22 @@
-# MP7.4 — dimensional product artwork
+# MP7.5 — Option B editorial cards and retained hero artwork
 
-The former thirteen flat product/hero SVGs are removed. The actively used
-editorial contour SVG remains. Six WebP concept illustrations are shared by
-the Products cards and mobile heroes; no separate hero binaries are required.
+The Products directory and product capability cards share the mobile editorial
+treatment: complementary muted backgrounds, the decorative contour motif,
+numbered accents, visible icons, concise copy and native horizontal scrolling.
+The six Products cards do not contain image elements. Desktop layouts,
+functional photo examples and photographic showcases remain unchanged.
 
-## Asset installation (required before MP7.4 visual acceptance)
-The generated asset bundle contains six 512×512 WebP files in
-`static/img/marketing/products/`. Extract the archive at the repository root,
-then stage and commit all six files together. Until installed, the templates
-use existing repository-owned photographic/illustrative assets so the branch
-remains runnable. No production deployment is implied by the code commit.
+The six MP7.4 WebP concept illustrations are still used by the mobile marketing
+heroes, independently of the card treatment; they are not unused assets.
+The former thirteen flat product/hero SVGs remain removed. The actively used
+editorial contour SVG remains.
 
-In production, the preferred assets are selected from the collected static
-manifest. Run collectstatic using the deployment settings after installation.
-Check that every image on the Products page and mobile heroes loads the
-new `img/marketing/products/*.webp` artwork, not a fallback.
+Production resolves the hero artwork through the collected static manifest;
+existing repository-owned images are the fallback when an asset is absent.
+Run collectstatic with deployment settings and verify the mobile hero images.
+The concept mockups are illustrative rather than verified screenshots. AI and
+marketplace release notices remain unchanged.
 
-The mockups are illustrative product concepts, not verified screenshots;
-AI and marketplace release notices and the rest of the existing copy remain.
+Run the homepage image-asset tests and opt-in browser regression suite to
+verify the editorial cards, icon visibility, numbering, status notices,
+responsive colors, hero artwork and horizontal scrolling before release.

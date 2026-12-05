@@ -111,9 +111,9 @@
 }
 
 
-/* MP7.3 — editorial mobile heroes + two complementary card treatments.
-   Dimensional WebP concept art; desktop layouts are retained. */
-:is(.lpp-products,.lpp-detail) :is(.lpp-marketing-hero-art,.lpp-marketing-product-art,.lpp-marketing-feature-number) { display:none; }
+/* MP7.5 — editorial mobile heroes and Option B editorial cards only.
+   Hero artwork is retained independently; desktop layouts are unchanged. */
+:is(.lpp-products,.lpp-detail) :is(.lpp-marketing-hero-art,.lpp-marketing-feature-number) { display:none; }
 @media(max-width:767px) {
     [data-marketing-hero="products"] { --mp-hero:#eee5d9; --mp-accent:#795c43; }
     [data-marketing-hero="photographer-workspace"] { --mp-hero:#e8ebe3; --mp-accent:#52674f; }
@@ -166,53 +166,54 @@
     .lpp-detail [data-marketing-hero] .lpp-detail__visual { border-color:#a89c92; background:#fff; }
     .lpp-detail [data-marketing-hero] .lpp-detail__visual figcaption { color:#514943; border-color:#ddd3c8; }
 
-    /* Option A — six illustration-led discovery cards. The existing
-       native rail still exposes a partial next card and all card links. */
+    /* Product cards use the same compact editorial treatment as capabilities.
+       Keep native scrolling and visible icons, without product illustrations. */
     .lpp-products .lpp-marketing-rail.lpp-products__grid {
-        grid-auto-columns:clamp(200px,76%,310px); grid-auto-rows:auto;
-        align-content:start; gap:.75rem; padding-bottom:.55rem;
+        grid-auto-columns:clamp(175px,68%,280px); grid-auto-rows:auto;
+        align-content:start; gap:.65rem; padding-bottom:.55rem;
     }
     .lpp-products .lpp-marketing-rail .lpp-products__card {
-        padding:.65rem; border-radius:14px; min-height:0;
-        box-shadow:0 3px 12px #211d1a08;
+        padding:.8rem; min-height:0; box-shadow:0 3px 12px #211d1a08;
     }
-    .lpp-products .lpp-products__card > .lpp-marketing-product-art {
-        display:block; width:100%; height:auto; aspect-ratio:240/126; border-radius:9px;
+    .lpp-products .lpp-products__card-top {
+        padding-right:2rem; justify-content:flex-start; gap:.35rem;
     }
-    .lpp-products .lpp-products__card .lpp-products__icon { display:none; }
-    .lpp-products .lpp-products__card-top { margin:.35rem 0 0; justify-content:flex-start; }
-    .lpp-products .lpp-products__card-top .lpp-products__status { color:#514943; font-weight:600; }
+    .lpp-products .lpp-products__card-top .lpp-products__status {
+        color:#514943; font-weight:600;
+    }
     .lpp-products .lpp-products__card h3 { font-size:1rem; margin:.65rem 0 .3rem; }
     .lpp-products .lpp-products__card p { margin:0 0 .65rem; }
-    .lpp-products .lpp-products__card-action { min-height:44px; padding-top:.45rem; align-items:center; }
+    .lpp-products .lpp-products__card-action {
+        min-height:44px; padding-top:.45rem; align-items:center;
+        color:#211d1a; border-color:#211d1a24;
+    }
     .lpp-products .lpp-products__catalog { min-height:0; margin:0; padding-block:1.05rem .7rem; }
     .lpp-products .lpp-products__closing { min-height:0; margin:0; padding-top:0; }
     .lpp-products .lpp-products__closing-inner { margin:0; }
 
-    /* Option B — light editorial capability cards, with numbered accents.
-       Use the same pattern asset; no repeated illustration downloads. */
+    /* Option B — one shared editorial treatment for both text-led card types. */
     .lpp-detail .lpp-marketing-rail.lpp-detail__feature-grid {
         grid-auto-columns:clamp(175px,68%,280px); grid-auto-rows:auto; align-content:start;
     }
-    .lpp-detail .lpp-marketing-rail .lpp-detail__feature {
+    :is(.lpp-detail,.lpp-products) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card) {
         --mp-card:#e8ebe3; --mp-card-accent:#4f654e;
         position:relative; padding:.8rem; min-height:0; border-color:#211d1a19;
         border-radius:13px; background:var(--mp-card) url("../img/marketing/patterns/editorial-contours.svg") right top/112px 51px no-repeat;
     }
-    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+2) { --mp-card:#eee2d6; --mp-card-accent:#79563e; }
-    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+3) { --mp-card:#eae5f1; --mp-card-accent:#67527d; }
-    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+4) { --mp-card:#e1ebe5; --mp-card-accent:#416b58; }
-    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+5) { --mp-card:#e3e9ee; --mp-card-accent:#4d667e; }
-    .lpp-detail .lpp-marketing-rail .lpp-detail__feature:nth-child(6n+6) { --mp-card:#f1e2e1; --mp-card-accent:#86545e; }
-    .lpp-detail .lpp-detail__feature .lpp-marketing-feature-number {
+    :is(.lpp-detail,.lpp-products) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card):nth-child(6n+2) { --mp-card:#eee2d6; --mp-card-accent:#79563e; }
+    :is(.lpp-detail,.lpp-products) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card):nth-child(6n+3) { --mp-card:#eae5f1; --mp-card-accent:#67527d; }
+    :is(.lpp-detail,.lpp-products) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card):nth-child(6n+4) { --mp-card:#e1ebe5; --mp-card-accent:#416b58; }
+    :is(.lpp-detail,.lpp-products) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card):nth-child(6n+5) { --mp-card:#e3e9ee; --mp-card-accent:#4d667e; }
+    :is(.lpp-detail,.lpp-products) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card):nth-child(6n+6) { --mp-card:#f1e2e1; --mp-card-accent:#86545e; }
+    :is(.lpp-detail,.lpp-products) :is(.lpp-detail__feature,.lpp-products__card) .lpp-marketing-feature-number {
         display:block; position:absolute; top:.8rem; right:.85rem; color:var(--mp-card-accent);
         font:500 1.3rem/1.3 var(--lpp-font-display); font-variant-numeric:tabular-nums;
     }
-    .lpp-detail .lpp-detail__feature .lpp-detail__icon {
+    :is(.lpp-detail,.lpp-products) :is(.lpp-detail__feature,.lpp-products__card) :is(.lpp-detail__icon,.lpp-products__icon) {
         background:#fff; border-color:#211d1a16; color:var(--mp-card-accent); width:40px; height:40px;
     }
     .lpp-detail .lpp-detail__feature h3 { margin:.65rem 0 .3rem; }
-    .lpp-detail .lpp-detail__feature p { color:#514943; margin-bottom:.45rem; }
+    :is(.lpp-detail,.lpp-products) :is(.lpp-detail__feature,.lpp-products__card) p { color:#514943; margin-bottom:.45rem; }
     .lpp-detail .lpp-detail__feature > a { width:100%; border-top:1px solid #211d1a24; }
     .lpp-detail .lpp-detail__feature-links { width:100%; border-top:1px solid #211d1a24; }
     .lpp-detail .lpp-detail__feature a { color:#211d1a; }
@@ -226,8 +227,7 @@
     .lpp-products .lpp-products__card, .lpp-detail .lpp-detail__feature { border:1px solid CanvasText; }
 }
 
-/* MP7.4: reuse the same dimensional artwork on cards and heroes.
-   The only remaining SVG is the actively used contour motif. */
+/* MP7.4 hero artwork remains separate from the editorial cards. */
 @media(max-width:767px) {
     :is(.lpp-products,.lpp-detail) .lpp-marketing-hero-art {
         align-items:center; min-height:78px;
@@ -238,13 +238,4 @@
         height:auto; object-fit:cover; border-radius:12px;
         box-shadow:0 5px 16px #211d1a18; flex:none;
     }
-    .lpp-products .lpp-products__card > .lpp-marketing-product-art {
-        display:block; width:100%; height:auto; aspect-ratio:1;
-        object-fit:cover; border-radius:10px;
-    }
-    .lpp-products .lpp-marketing-rail.lpp-products__grid {
-        grid-auto-columns:clamp(200px,76%,290px);
-    }
-    /* Product images and sample dashboard concepts are decorative;
-       the written product descriptions remain the source of truth. */
 }

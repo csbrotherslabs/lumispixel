@@ -1,7 +1,7 @@
 """Select installed dimensional marketing artwork, with existing image fallbacks.
 
-The same six assets serve mobile heroes and product cards. Before adding the
-generated asset bundle, every route remains usable with repository-owned images.
+The six assets serve mobile marketing heroes only. If an asset is absent,
+every route remains usable with repository-owned images.
 """
 from django import template
 from django.conf import settings

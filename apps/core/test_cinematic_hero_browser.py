@@ -961,7 +961,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 context.close()
 
 
-    def test_editorial_mobile_heroes_and_illustrated_cards(self):
+    def test_editorial_mobile_heroes_and_option_b_cards(self):
         from playwright.sync_api import expect
 
         routes = (
@@ -1001,13 +1001,28 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                         if route == "core:products":
                             cards = page.locator("[data-product-card]")
                             expect(cards).to_have_count(6)
-                            for image in cards.locator(".lpp-marketing-product-art").all():
+                            expect(cards.locator("img")).to_have_count(0)
+                            colors = (
+                                "rgb(232, 235, 227)", "rgb(238, 226, 214)",
+                                "rgb(234, 229, 241)", "rgb(225, 235, 229)",
+                                "rgb(227, 233, 238)", "rgb(241, 226, 225)",
+                            )
+                            for index, card in enumerate(cards.all()):
+                                number = card.locator(".lpp-marketing-feature-number")
+                                expect(number).to_have_text(f"{index + 1:02d}")
+                                expect(card.locator(".lpp-products__icon")).to_be_visible()
                                 if width < 768:
-                                    image.scroll_into_view_if_needed()
-                                    expect(image).to_have_js_property("complete", True)
-                                    self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0)
+                                    expect(number).to_be_visible()
+                                    expect(card).to_have_css("background-color", colors[index])
+                                    self.assertIn("editorial-contours", card.evaluate(
+                                        "(el) => getComputedStyle(el).backgroundImage"
+                                    ))
                                 else:
-                                    expect(image).to_be_hidden()
+                                    expect(number).to_be_hidden()
+                                    expect(card).to_have_css("background-color", "rgb(255, 255, 255)")
+                            expect(cards.locator(".lpp-products__status")).to_have_text(
+                                ["In development", "Preview"]
+                            )
                         features = page.locator(".lpp-marketing-rail .lpp-detail__feature")
                         if features.count():
                             number = features.first.locator(".lpp-marketing-feature-number")
