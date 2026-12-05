@@ -14,7 +14,15 @@ from .semantic import semantic_enabled
 logger = logging.getLogger(__name__)
 
 def _owned(request, gallery_id):
-    return Gallery.objects.filter(pk=gallery_id, photographer__user=request.user, deleted_at__isnull=True).first()
+    if not request.user.is_authenticated or not request.user.can_login:
+        return None
+    galleries = Gallery.objects.filter(pk=gallery_id, photographer__user=request.user, deleted_at__isnull=True)
+    access = getattr(request, "studio_access", None)
+    if access is not None:
+        if access.membership is not None:
+            return None
+        galleries = galleries.filter(photographer=access.studio)
+    return galleries.first()
 
 @login_required
 @require_http_methods(["GET","POST"])
@@ -42,7 +50,9 @@ def discovery_settings(request, gallery_id):
     if enabled and not (semantic_enabled() and getattr(settings,"VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED",False)):
         return JsonResponse({"error":"semantic_unavailable"},status=403)
     with transaction.atomic():
-        gallery=Gallery.objects.select_for_update().get(pk=gallery.pk)
+        gallery=Gallery.objects.select_for_update().filter(pk=gallery.pk, photographer_id=gallery.photographer_id, deleted_at__isnull=True).first()
+        if gallery is None:
+            return JsonResponse({"error":"not_found"},status=404)
         policy,_=GallerySemanticSearchPolicy.objects.get_or_create(gallery=gallery)
         policy.processing_authorized=enabled
         policy.save()
@@ -80,8 +90,12 @@ def semantic_search(request, gallery_id):
             rows=conn.execute("""SELECT photo_id FROM visual_search.app_semantic_embeddings
               WHERE gallery_id=%s AND model_version=%s ORDER BY embedding <=> %s LIMIT 100""",
               (gallery.pk,getattr(settings,"VISUAL_SEARCH_SEMANTIC_MODEL_VERSION","clip-v1"),vector)).fetchall()
+        if _owned(request, gallery.pk) is None:
+            return JsonResponse({"error":"not_found"},status=404)
+        if not GallerySemanticSearchPolicy.objects.filter(gallery=gallery,processing_authorized=True).exists():
+            return JsonResponse({"error":"disabled"},status=403)
         ids=[r[0] for r in rows]
-        allowed=set(GalleryPhoto.objects.filter(pk__in=ids,gallery=gallery,status=GalleryPhoto.Status.COMPLETED).values_list("pk",flat=True))
+        allowed=set(GalleryPhoto.objects.filter(pk__in=ids,gallery=gallery,photographer_id=gallery.photographer_id,status=GalleryPhoto.Status.COMPLETED).values_list("pk",flat=True))
         return JsonResponse({"photo_ids":[i for i in ids if i in allowed]})
     except Exception:
         logger.exception("Semantic search unavailable")
@@ -101,7 +115,7 @@ def _semantic_results(gallery, query):
             (gallery.pk,getattr(settings,"VISUAL_SEARCH_SEMANTIC_MODEL_VERSION","clip-v1"),vector)).fetchall()
     ids=[r[0] for r in rows]
     allowed=set(GalleryPhoto.objects.filter(
-        pk__in=ids,gallery=gallery,status=GalleryPhoto.Status.COMPLETED,is_visible=True
+        pk__in=ids,gallery=gallery,photographer_id=gallery.photographer_id,status=GalleryPhoto.Status.COMPLETED,is_visible=True
     ).values_list("pk",flat=True))
     return [i for i in ids if i in allowed][:100]
 
@@ -127,7 +141,7 @@ def _client_semantic(request, gallery):
         # Recheck authorization after the vector read.
         if not GallerySemanticSearchPolicy.objects.filter(gallery=gallery,processing_authorized=True).exists():
             return JsonResponse({"error":"disabled"},status=403)
-        photos={p.pk:p for p in GalleryPhoto.objects.filter(pk__in=ids,gallery=gallery,is_visible=True,status=GalleryPhoto.Status.COMPLETED)}
+        photos={p.pk:p for p in GalleryPhoto.objects.filter(pk__in=ids,gallery=gallery,photographer_id=gallery.photographer_id,is_visible=True,status=GalleryPhoto.Status.COMPLETED)}
         return JsonResponse({"results":[{"photo_id":i,"thumbnail_url":photos[i].thumbnail_url} for i in ids if i in photos]})
     except Exception:
         logger.exception("Client semantic search unavailable")

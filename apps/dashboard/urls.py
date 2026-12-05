@@ -3,6 +3,7 @@ from django.urls import path
 from apps.workflows.views import automation_dashboard
 
 from . import views
+from .role_views import roles
 from .private_gallery_request_views import private_gallery_request_inbox_page
 from .billing_views import billing_account
 from .help_views import workspace_help
@@ -130,11 +131,13 @@ urlpatterns = [
     path("referrals/", views.module_placeholder, {"module_key": "referrals"}, name="referrals"),
     path("workflows/", automation_dashboard, name="workflows"),
     path("ai-assistant/", views.module_placeholder, {"module_key": "ai_assistant"}, name="ai_assistant"),
+    path("team/roles/", roles, name="team_roles"),
     path("team/", views.team_placeholder, {"page_key": "team_overview"}, name="team_overview"),
     path("team/members/", views.team_placeholder, {"page_key": "team_members"}, name="team_members"),
     path("team/members/owner/", views.team_owner_detail, name="team_owner_detail"),
     path("team/members/invite/", views.invite_member, name="invite_member"),
     path("team/members/<int:pk>/", views.team_member_detail, name="team_member_detail"),
+    path("team/members/<int:pk>/manage/", views.team_member_detail, {"manage": True}, name="team_member_manage"),
     path("team/invitations/<int:pk>/<str:action>/", views.invitation_action, name="invitation_action"),
     path("team/invitations/accept/<str:token>/", views.invitation_accept, name="invitation_accept"),
     path("team/performance/", views.team_placeholder, {"page_key": "team_performance"}, name="team_performance"),

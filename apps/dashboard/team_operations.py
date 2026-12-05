@@ -58,12 +58,13 @@ def working_windows(member, studio, bounds):
 def snapshot(studio, day_start, day_end, horizon_end, now):
     bounds = (day_start.astimezone(utc.utc), day_end.astimezone(utc.utc))
     members = list(StudioMembership.objects.filter(studio=studio, status=StudioMembership.Status.ACTIVE,
-                        user__isnull=False).select_related("user"))
+                        user__isnull=False).select_related("user", "access_role"))
     owner = studio.user
     owner_name = owner.full_name or studio.display_name or owner.email
     active = {m.pk: m for m in members if m.user.can_login}
     names = {pk: m.user.full_name or m.user.email for pk, m in active.items()}
-    names[None] = owner_name
+    if owner.can_login:
+        names[None] = owner_name
     sessions = list(ClientSession.objects.for_photographer(studio).exclude(
         status=ClientSession.Status.CANCELLED).filter(starts_at__lt=horizon_end)
         .select_related("client").prefetch_related("assigned_members__user"))
@@ -111,6 +112,10 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         configured = next((m for m in active.values() if m.user_id == owner.pk), None) if key is None else member
         windows = working_windows(configured, studio, bounds)
         blocked = [(c.starts_at, c.ends_at) for c, ids in blocks if c.entire_team or keys & ids]
+        from .personal_availability import capacity_inputs, external_busy
+        person_id = member.user_id if member else owner.pk
+        windows, private_blocks = capacity_inputs(person_id, *bounds, studio_id=studio.pk, windows=windows)
+        blocked += private_blocks
         available = None if windows is None else sum((b-a).total_seconds()/60 - minutes_union(blocked,(a,b)) for a,b in windows)
         if configured and configured.availability == StudioMembership.Availability.AWAY:
             available = 0
@@ -118,19 +123,22 @@ def snapshot(studio, day_start, day_end, horizon_end, now):
         remaining = None if available is None else max(0, available - (used or 0))
         conflict_count = sum(s.pk in conflicts for s in events) + sum(m.pk in mini_conflicts for m in mini_events)
         busy = any(a <= now < b and s.status != ClientSession.Status.COMPLETED for s,(a,b) in zip(events,intervals)) or any(interval(m)[0] <= now < interval(m)[1] for m in mini_events)
-        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability not in (StudioMembership.Availability.AWAY, StudioMembership.Availability.LIMITED) and not busy and not conflict_count)
+        # Check the same account-level free/busy policy as the booking writer.
+        # Only the derived boolean is returned to the studio.
+        private_busy = external_busy({person_id}, now, now + timedelta(minutes=1), studio_id=studio.pk)
+        ready = bool(remaining and (key is not None or owner.can_login) and configured and configured.availability == StudioMembership.Availability.AVAILABLE and not busy and not private_busy and not conflict_count)
         upcoming = sorted((s for s in sessions if assigned[s.pk] & keys and s.status != ClientSession.Status.COMPLETED and interval(s)[1] > now), key=lambda s: s.starts_at)
         current = next((s for s in upcoming if interval(s)[0] <= now < interval(s)[1]), None)
         next_booking = current or (upcoming[0] if upcoming else None)
-        name = names[key]
+        name = owner_name if key is None else names[key]
         rows.append(dict(id=key, name=name, initials="".join(p[0] for p in name.split()[:2]).upper(),
-            role=member.get_role_display() if member else "Owner", assignment=next_booking.display_title if next_booking else "No upcoming booking",
+            role=(member.access_role.name if member.access_role_id else member.get_role_display()) if member else "Owner", assignment=next_booking.display_title if next_booking else "No upcoming booking",
             assignment_id=next_booking.pk if next_booking else None, assignment_current=bool(current),
             assignment_at=next_booking.starts_at if next_booking else None,
             assigned_shoots=sum(s.event_kind == ClientSession.EventKind.BOOKING for s in events) + len(mini_events),
             scheduled_hours=round(scheduled/60,2), available_hours=None if available is None else round(available/60,2),
             utilization=round(100*scheduled/available) if available else None, overlaps=conflict_count,
-            status="Conflict" if conflict_count else "On assignment" if busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
+            status="Conflict" if conflict_count else "On assignment" if busy else "Unavailable" if private_busy else "Not configured" if available is None else "Available" if ready else "Unavailable",
             tone="danger" if conflict_count else "success" if ready else "neutral", ready=ready, busy=busy))
     return dict(rows=rows, names=names, assigned=assigned, conflicts=conflicts, mini_conflicts=mini_conflicts,
                 active_count=int(owner.can_login)+sum(m.user_id != owner.pk for m in active.values()))
@@ -151,7 +159,7 @@ def directory_row_metrics(row):
     if row is None:
         return {"assignment": "Not applicable", "capacity_label": "Not applicable",
                 "operational_status": "Not active", "assignment_id": None}
-    return {**row, "capacity_label": (
+    return {**{key: row[key] for key in ("assignment", "assignment_id", "assignment_current", "assignment_at", "available_hours", "scheduled_hours", "utilization", "assigned_shoots", "overlaps") if key in row}, "capacity_label": (
         f'{row["utilization"]}%' if row["utilization"] is not None else
         "No working capacity" if row["available_hours"] == 0 else "Not configured"),
         "operational_status": row["status"]}

@@ -2,6 +2,10 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from . import views
+from apps.dashboard.workspace_selection import select_workspace
+from apps.dashboard.professional import professional_dashboard
+from apps.dashboard.professional_schedule import professional_schedule
+from apps.dashboard.professional_assignments import professional_assignments
 from .account_settings import account_settings
 from .recovery import RateLimitedPasswordResetView
 
@@ -14,6 +18,10 @@ urlpatterns = [
     path("accounts/login/", views.login_view, name="login"),
     path("accounts/logout/", views.logout_view, name="logout"),
     path("account/settings/", account_settings, name="account-settings"),
+    path("account/workspace/select/", select_workspace, name="workspace-select"),
+    path("account/professional/", professional_dashboard, name="professional-dashboard"),
+    path("account/professional/schedule/", professional_schedule, name="professional-schedule"),
+    path("account/professional/assignments/", professional_assignments, name="professional-assignments"),
 
     path(
         "accounts/password-reset/",

@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from apps.dashboard.workspace_selection import workspace_settings_destination
 from django.views.decorators.http import require_http_methods
 
 from apps.clients.forms import ClientOnboardingProfileForm
@@ -35,5 +36,5 @@ def account_settings(request):
         "profile": profile,
         "saved": request.GET.get("saved") == "1",
         "back_url": reverse("accounts:post-login-redirect"),
-        "workspace_settings_url": reverse("photographer_workspace:settings") if user.can_use_photographer_workspace else "",
+        "workspace_settings_url": workspace_settings_destination(user),
     })

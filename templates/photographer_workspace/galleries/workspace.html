@@ -11,7 +11,7 @@
   <a class="{% if active_tab == 'albums' %}is-active{% endif %}" href="?tab=albums"{% if active_tab == 'albums' %} aria-current="page"{% endif %}><i class="bi bi-folder2"></i><span><strong>Albums</strong><small>Organize</small></span></a>
   <a class="{% if active_tab == 'ai-tools' %}is-active{% endif %}" href="?tab=ai-tools"{% if active_tab == 'ai-tools' %} aria-current="page"{% endif %}><i class="bi bi-stars"></i><span><strong>AI Tools</strong><small>Enhance</small></span></a>
   <a class="{% if active_tab == 'client-access' %}is-active{% endif %}" href="?tab=client-access"{% if active_tab == 'client-access' %} aria-current="page"{% endif %}><i class="bi bi-people"></i><span><strong>Client Access</strong><small>Share</small></span></a>
-  <a class="{% if active_tab == 'store' %}is-active{% endif %}" href="?tab=store"{% if active_tab == 'store' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i><span><strong>Store</strong><small>Sell</small></span></a>
+{% if can_view_commerce %}  <a class="{% if active_tab == 'store' %}is-active{% endif %}" href="?tab=store"{% if active_tab == 'store' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i><span><strong>Store</strong><small>Sell</small></span></a>{% endif %}
   <a class="{% if active_tab == 'downloads' %}is-active{% endif %}" href="?tab=downloads"{% if active_tab == 'downloads' %} aria-current="page"{% endif %}><i class="bi bi-cloud-arrow-down"></i><span><strong>Downloads</strong><small>Export</small></span></a>
   <a href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}"><i class="bi bi-bar-chart"></i><span><strong>Analytics</strong><small>Insights</small></span></a>
   <a class="{% if active_tab == 'activity' %}is-active{% endif %}" href="?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}><i class="bi bi-activity"></i><span><strong>Activity</strong><small>History</small></span></a>
@@ -19,6 +19,14 @@
 </nav>
 <div class="lp-gw-content">
 {% if active_tab == 'overview' %}
+{% if can_assign_gallery %}
+<section class="lpw-card" style="padding:18px;margin-bottom:16px">
+  <h2 style="font-size:16px;margin:0 0 6px">Assigned team</h2><p>Assign active studio members who have gallery access.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="save_team_assignments">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">{% for member in gallery_team_choices %}<label><input type="checkbox" name="assigned_members" value="{{ member.id }}"{% if member.selected %} checked{% endif %}> {{ member.name }}</label>{% empty %}<p>No eligible team members.</p>{% endfor %}</div>
+  <button type="submit" class="lpw-btn lpw-btn-primary">Save assignments</button></form>
+</section>
+{% endif %}
 <div class="lp-gw-overview">
   <section class="lp-gw-overview-card lp-gw-overview-summary">
     <header><h2>Gallery summary</h2><a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Edit details</a></header>

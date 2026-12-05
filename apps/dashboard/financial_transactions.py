@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import ClientInvoice, ClientSession, InvoiceCredit, InvoicePayment, PaymentRefund

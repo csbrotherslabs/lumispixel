@@ -50,9 +50,10 @@ MIDDLEWARE = [
     "apps.core.observability.RequestIDMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware", "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.dashboard.studio_middleware.StudioLegacyMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
-TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [BASE_DIR / "templates"], "APP_DIRS": True, "OPTIONS": {"context_processors": ["django.template.context_processors.request", "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages", "apps.core.context_processors.marketing_pricing", "apps.core.context_processors.studio_navigation", "apps.internal_ops.context_processors.internal_workspace"], "libraries": {"notification_tags": "apps.notifications.templatetags.notification_tags", "theme_preview_media": "apps.photographers.templatetags.theme_preview_media"}}}]
+TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [BASE_DIR / "templates"], "APP_DIRS": True, "OPTIONS": {"builtins": ["apps.dashboard.workspace_url_tags"], "context_processors": ["django.template.context_processors.request", "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages", "apps.core.context_processors.marketing_pricing", "apps.core.context_processors.studio_navigation", "apps.internal_ops.context_processors.internal_workspace"], "libraries": {"notification_tags": "apps.notifications.templatetags.notification_tags", "theme_preview_media": "apps.photographers.templatetags.theme_preview_media"}}}]
 WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -242,6 +243,7 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_BEAT_SCHEDULE = {
     "reconcile-transactional-email-outbox": {"task": "apps.notifications.tasks.reconcile_pending_transactional_emails", "schedule": 60.0},
+    "reconcile-professional-assignments": {"task": "apps.notifications.tasks.reconcile_professional_assignment_events", "schedule": 300.0},
     "reconcile-platform-automation-jobs": {"task": "apps.automation.tasks.reconcile_jobs", "schedule": 300.0},
     "scan-platform-automation-jobs": {"task": "apps.automation.tasks.scan_due_jobs", "schedule": 60.0},
     "reconcile-vector-purges": {"task": "apps.visual_search.tasks.reconcile_vector_purges", "schedule": 300.0},
@@ -285,6 +287,16 @@ EMAIL_PAYLOAD_KEYS = os.getenv('EMAIL_PAYLOAD_KEYS', '')
 
 # Enable business email reconciliation only after verified outbox cutover.
 EMAIL_RECONCILIATION_START = os.getenv("EMAIL_RECONCILIATION_START", "")
+ASSIGNMENT_RECONCILIATION_ENABLED = env_bool("ASSIGNMENT_RECONCILIATION_ENABLED", False)
+ASSIGNMENT_RECONCILIATION_START = os.getenv("ASSIGNMENT_RECONCILIATION_START", "")
+if ASSIGNMENT_RECONCILIATION_ENABLED:
+    from datetime import datetime as _datetime, timezone as _utc
+    try:
+        _assignment_cutover = _datetime.fromisoformat(ASSIGNMENT_RECONCILIATION_START)
+    except ValueError:
+        raise RuntimeError("Enabled assignment reconciliation requires an aware cutover timestamp.") from None
+    if _assignment_cutover.tzinfo is None or _assignment_cutover > _datetime.now(_utc.utc):
+        raise RuntimeError("Assignment reconciliation cutover must be timezone-aware and not in the future.")
 
 # Opt-in after legal/operational retention approval; zero disables general payload purge.
 EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS = int(os.getenv("EMAIL_TERMINAL_PAYLOAD_RETENTION_DAYS", "0"))
@@ -294,7 +306,6 @@ EMAIL_DEV_LIVE_ENABLED = env_bool("EMAIL_DEV_LIVE_ENABLED", False)
 EMAIL_DEV_RECIPIENT_ALLOWLIST = tuple(v.strip().casefold() for v in os.getenv("EMAIL_DEV_RECIPIENT_ALLOWLIST", "").split(",") if v.strip())
 # Explicit production opt-in is required for unrestricted Brevo delivery.
 EMAIL_BREVO_PRODUCTION_ENABLED = env_bool("EMAIL_BREVO_PRODUCTION_ENABLED", False)
-
 
 # Fail closed before serving production traffic or starting background workers.
 # Tests and local development remain isolated by their own settings module.

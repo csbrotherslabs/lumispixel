@@ -117,6 +117,15 @@ def _client_destination_url(request, user, fallback_route="clients:dashboard"):
 
 
 def _photographer_destination_url(request, user, fallback_route="photographer_workspace:dashboard"):
+    from apps.dashboard.workspace_selection import preferred_access, studio_destination
+    from apps.dashboard.access import available_studio_accesses
+    if fallback_route == "photographer_workspace:dashboard" and user.preferred_studio_id:
+        accesses = available_studio_accesses(user)
+        selected = preferred_access(user, accesses) or (accesses[0] if accesses else None)
+        if selected is not None:
+            return studio_destination(selected)
+        # A stale selection is not authorization and must not create a studio.
+        return None
     # Repair legacy photographer accounts whose profile was not provisioned.
     if not user.has_photographer_profile and _is_photographer_account(user):
         create_photographer_workspace(user)
@@ -156,6 +165,8 @@ def _authenticated_destination_url(request, user):
         User.Workspace.OPERATIONS: "accounts:operations-dashboard",
     }
     route = workspace_routes.get(user.last_active_workspace)
+    if user.preferred_studio_id and route == "photographer_workspace:dashboard":
+        return reverse("accounts:account-settings")
     if route:
         return reverse(route)
     return reverse("accounts:post-login-redirect")
@@ -361,8 +372,12 @@ def photographer_onboarding_entry(request):
 @require_POST
 def enable_photographer_workspace(request):
     profile, _ = create_photographer_workspace(request.user)
+    from apps.dashboard.access import access_for
+    from apps.dashboard.workspace_selection import remember_workspace, studio_destination
+    access = access_for(request.user, studio=profile)
+    remember_workspace(request.user, access=access)
     if profile.onboarding_completed:
-        return redirect("photographer_workspace:dashboard")
+        return redirect(studio_destination(access))
     return redirect("photographers:setup-dashboard")
 
 

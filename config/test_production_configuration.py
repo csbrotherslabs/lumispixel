@@ -109,6 +109,18 @@ class ProductionConfigurationContractTests(SimpleTestCase):
         })
         self.assertEqual(result.returncode, 0, result.stderr)
 
+
+    def test_assignment_reconciliation_requires_verified_past_cutover(self):
+        for value in ("", "2026-01-01", "2999-01-01T00:00:00+00:00"):
+            with self.subTest(value=value):
+                result = self._check({"ASSIGNMENT_RECONCILIATION_ENABLED": "1",
+                    "ASSIGNMENT_RECONCILIATION_START": value})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("cutover", result.stderr.lower())
+        result = self._check({"ASSIGNMENT_RECONCILIATION_ENABLED": "1",
+            "ASSIGNMENT_RECONCILIATION_START": "2020-01-01T00:00:00+00:00"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_production_requires_valid_email_keyring(self):
         for value in ("", "not-a-key"):
             with self.subTest(value=value):

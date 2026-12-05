@@ -48,3 +48,23 @@ class ClientGalleryQueryEfficiencyTests(TestCase):
             page.paginator.count
         self.assertLessEqual(len(queries), 2)
         self.assertEqual(len(photos), CLIENT_GALLERY_PAGE_SIZE)
+
+    @override_settings(MEDIA_SIGNING_SECRET="test-query-efficiency-secret")
+    def test_paginated_photo_signing_needs_no_additional_queries(self):
+        _, photos = _paginate_client_gallery_photos(self.factory.get("/gallery/"), self.gallery)
+        self.assertEqual(len(photos), CLIENT_GALLERY_PAGE_SIZE)
+        with self.assertNumQueries(0):
+            urls = [photo.thumbnail_url for photo in photos]
+        self.assertTrue(all(urls))
+
+    def test_pagination_excludes_photo_with_inconsistent_studio_ownership(self):
+        other_user = User.objects.create_user(email="other-query-efficiency@example.com", password="testpass")
+        other = PhotographerProfile.objects.create(user=other_user, slug="other-query-efficiency")
+        inconsistent = GalleryPhoto.objects.bulk_create([
+            GalleryPhoto(gallery=self.gallery, photographer=other,
+                file=f"galleries/{other.pk}/{self.gallery.pk}/originals/foreign.jpg",
+                original_name="foreign.jpg", status=GalleryPhoto.Status.COMPLETED)
+        ])[0]
+        page, photos = _paginate_client_gallery_photos(self.factory.get("/gallery/"), self.gallery)
+        self.assertEqual(page.paginator.count, CLIENT_GALLERY_PAGE_SIZE)
+        self.assertNotIn(inconsistent.pk, {photo.pk for photo in photos})

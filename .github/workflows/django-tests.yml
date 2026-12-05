@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - dev
+      - feat/photographer-website-publishing
   push:
     branches:
       - dev
@@ -17,6 +18,7 @@ concurrency:
 
 jobs:
   postgres-tests:
+    # Preserve the required check context until branch protection is migrated.
     name: PostgreSQL 16 first-class test suite
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -102,19 +104,25 @@ jobs:
           set -o pipefail
           python manage.py test apps.visual_search.test_django_concurrency --verbosity 2 2>&1 | tee visual-search-concurrency.log
           python scripts/report_test_skips.py visual-search-concurrency.log --no-skips
+      - name: Preserve visual search concurrency evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-search-concurrency
+          path: visual-search-concurrency.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run full Django suite on PostgreSQL
         run: |
           set -o pipefail
           python manage.py test --verbosity 2 2>&1 | tee postgres-regression.log
           python scripts/report_test_skips.py postgres-regression.log --require-postgres
-      - name: Preserve PostgreSQL acceptance evidence
+      - name: Preserve PostgreSQL regression and skip evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: postgres-acceptance
-          path: |
-            postgres-regression.log
-            visual-search-concurrency.log
+          name: postgres-regression
+          path: postgres-regression.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -203,6 +211,21 @@ jobs:
           set -o pipefail
           python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2 2>&1 | tee inbox-browser.log
           python scripts/report_test_skips.py inbox-browser.log --no-skips
+      - name: Run studio role and workspace browser acceptance
+        env:
+          LUMISPIXEL_RUN_STUDIO_BROWSER_E2E: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.dashboard.test_studio_release_browser --verbosity 2 2>&1 | tee studio-browser.log
+          python scripts/report_test_skips.py studio-browser.log --no-skips
+      - name: Preserve studio browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-browser
+          path: studio-browser.log
+          if-no-files-found: warn
+          retention-days: 14
 
   django-tests:
     name: Django tests (fast SQLite feedback)
@@ -220,7 +243,7 @@ jobs:
           --health-retries 5
     env:
       DJANGO_SETTINGS_MODULE: "config.settings_test"
-      LUMISPIXEL_TEST_SQLITE: "1"
+      LUMISPIXEL_TEST_SQLITE: "true"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: "ci-only-secret-key"
       CELERY_BROKER_URL: "redis://127.0.0.1:6379/0"
@@ -256,4 +279,15 @@ jobs:
       - name: Audit brittle test contracts
         run: python scripts/audit_test_contracts.py
       - name: Run Django test suite
-        run: python manage.py test --verbosity 2
+        run: |
+          set -o pipefail
+          python manage.py test --verbosity 2 2>&1 | tee sqlite-regression.log
+          python scripts/report_test_skips.py sqlite-regression.log
+      - name: Preserve SQLite regression and skip evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-regression
+          path: sqlite-regression.log
+          if-no-files-found: warn
+          retention-days: 14

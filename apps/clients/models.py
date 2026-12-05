@@ -11,10 +11,12 @@ class PhotographerOwnedQuerySet(models.QuerySet):
     """Query helpers that make workspace scoping explicit and reusable."""
 
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
     def for_user(self, user):
-        return self.filter(photographer__user=user)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer__user=user))
 
 
 class PhotographerOwnedModel(models.Model):

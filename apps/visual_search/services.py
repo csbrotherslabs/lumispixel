@@ -23,7 +23,7 @@ def schedule_face_indexing(photo_id):
     photo = GalleryPhoto.objects.select_related("gallery").filter(pk=photo_id).first()
     if not photo or photo.status != GalleryPhoto.Status.COMPLETED or not photo.file:
         return None
-    if photo.gallery.deleted_at or photo.gallery.archived_at:
+    if photo.photographer_id != photo.gallery.photographer_id or photo.gallery.deleted_at or photo.gallery.archived_at:
         return None
     if not GalleryFaceSearchPolicy.objects.filter(
         gallery_id=photo.gallery_id, processing_authorized=True

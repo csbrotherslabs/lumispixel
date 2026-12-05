@@ -111,11 +111,17 @@ CLIENT_GALLERY_PAGE_SIZE = 60
 def _paginate_client_gallery_photos(request, gallery):
     queryset = GalleryPhoto.objects.filter(
         gallery=gallery,
+        photographer_id=gallery.photographer_id,
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     ).order_by("created_at", "pk")
     page = Paginator(queryset, CLIENT_GALLERY_PAGE_SIZE).get_page(request.GET.get("page"))
-    return page, list(page.object_list)
+    photos = list(page.object_list)
+    # Both gallery and photographer IDs are constrained by the query above.
+    # Cache the already loaded gallery relation for media ownership validation.
+    for photo in photos:
+        photo.gallery = gallery
+    return page, photos
 
 
 def _semantic_photo_page(request, gallery):
@@ -130,9 +136,12 @@ def _semantic_photo_page(request, gallery):
         }, status=response.status_code)
     ids = [item["photo_id"] for item in json.loads(response.content)["results"]][:100]
     allowed = {photo.pk: photo for photo in GalleryPhoto.objects.filter(
-        pk__in=ids, gallery=gallery, is_visible=True, status=GalleryPhoto.Status.COMPLETED,
+        pk__in=ids, gallery=gallery, photographer_id=gallery.photographer_id,
+        is_visible=True, status=GalleryPhoto.Status.COMPLETED,
     )}
     photos = [allowed[photo_id] for photo_id in dict.fromkeys(ids) if photo_id in allowed]
+    for photo in photos:
+        photo.gallery = gallery
     page = Paginator(photos, 100).get_page(1)
     return page, photos, None
 
@@ -188,7 +197,7 @@ def _client_thumbnail_refresh(request, gallery):
             raise ValueError
     except (ValueError, TypeError):
         return JsonResponse({"error": "Invalid photo IDs."}, status=400)
-    photos = GalleryPhoto.objects.filter(
+    photos = GalleryPhoto.objects.for_photographer(gallery.photographer).filter(
         gallery=gallery, pk__in=ids, is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
@@ -200,7 +209,8 @@ def _client_thumbnail_refresh(request, gallery):
 
 
 def stable_gallery_access(request, public_id, search_results=False):
-    gallery = get_object_or_404(Gallery.objects.select_related("photographer"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
+    from apps.dashboard.tenant_integrity import consistent
+    gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
     now = timezone.now()
     permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
     if gallery.expires_at and gallery.expires_at <= now:
@@ -509,7 +519,7 @@ def client_gallery_photo_media(request, token, photo_id):
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
-    return FileResponse(photo.file.open("rb"), as_attachment=False, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=False, filename=photo.original_name)
 
 
 @require_POST
@@ -724,7 +734,7 @@ def client_gallery_download(request, token, photo_id):
     )
     if resized is not None:
         return FileResponse(resized, as_attachment=True, filename=f"photo-{photo.pk}-{requested_size}.jpg", content_type="image/jpeg")
-    return FileResponse(photo.file.open("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)
 
 
 @require_GET
@@ -774,7 +784,7 @@ def client_gallery_download_original(request, token, photo_id):
         related_object=photo,
         metadata={"original": True},
     )
-    return FileResponse(photo.file.open("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)
 
 
 @require_GET
@@ -816,7 +826,7 @@ def client_gallery_download_all(request, token):
                 name = f"{stem or base_name}-{suffix}{dot}{ext}" if dot else f"{base_name}-{suffix}"
                 suffix += 1
             used_names.add(name)
-            with photo.file.open("rb") as source, bundle.open(name, "w", force_zip64=True) as destination:
+            with photo.open_owned_file("rb") as source, bundle.open(name, "w", force_zip64=True) as destination:
                 while True:
                     chunk = source.read(1024 * 1024)
                     if not chunk:
@@ -1043,4 +1053,4 @@ def owner_gallery_download(request, public_id, photo_id, original=False):
             return HttpResponseBadRequest("Choose small, medium, or large.")
         from .photo_downloads import resized_download
         return FileResponse(resized_download(photo, size), as_attachment=True, filename=f"photo-{photo.pk}-{size}.jpg", content_type="image/jpeg")
-    return FileResponse(photo.file.open("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)

@@ -80,3 +80,22 @@ def reconcile_pending_transactional_emails(limit=100):
 def scan_notification_reminders():
     from .reminders import scan_reminders
     scan_reminders()
+
+
+@shared_task
+def reconcile_professional_assignment_events(limit=100):
+    from django.conf import settings
+    from django.utils.dateparse import parse_datetime
+    from apps.dashboard.assignment_reconciliation import run_scheduled_reconciliation
+    if not getattr(settings, "ASSIGNMENT_RECONCILIATION_ENABLED", False):
+        return {"enabled": False}
+    since = parse_datetime(getattr(settings, "ASSIGNMENT_RECONCILIATION_START", ""))
+    if not since or timezone.is_naive(since):
+        raise ValueError("Assignment recovery requires a verified aware cutover timestamp.")
+    try:
+        result = run_scheduled_reconciliation(since=since, limit=limit)
+    except Exception as exc:
+        logger.error("Assignment reconciliation failed", extra={"error_type": type(exc).__name__})
+        raise RuntimeError("Assignment reconciliation failed; inspect recovery status.") from None
+    logger.info("Assignment reconciliation completed: %s", result)
+    return result

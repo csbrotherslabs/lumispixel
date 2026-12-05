@@ -38,6 +38,9 @@ def missing_email_queries():
             for kind, qs in (("invoice_issue", invoices), ("contract_signed", signed), ("contract_review", review), ("booking_acknowledgment", bookings), ("studio_invitation", studio))}
     results["account_verification"] = users.annotate(has_email=Exists(
         EmailDelivery.objects.filter(event_key__startswith=OuterRef("expected_prefix")))).filter(has_email=False)
+    from apps.dashboard.models import ProfessionalAssignmentEvent
+    assignments = ProfessionalAssignmentEvent.objects.filter(email_expected=True, created_at__gte=cutoff, created_at__lte=grace).annotate(expected_key=Concat(Value("professional.assignment:"), Cast("pk", CharField())))
+    results["professional_assignment"] = assignments.annotate(has_email=Exists(EmailDelivery.objects.filter(event_key=OuterRef("expected_key")))).filter(has_email=False)
     return results
 
 def snapshot():

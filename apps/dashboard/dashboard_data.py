@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value
 from django.db.models.functions import Coalesce, TruncMonth
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import Client, ClientActivity, ClientInvoice, ClientSession, InvoicePayment, Lead
@@ -45,7 +45,7 @@ def build_dashboard(access, *, now=None):
     now = now or timezone.now()
     today = timezone.localtime(now).date()
     month_start, previous_start, previous_end = _month_bounds(today)
-    financial = access.allows("financials")
+    financial = access.allows_view("financials")
     sessions = _sessions(access)
     galleries = _galleries(access)
 
@@ -59,13 +59,13 @@ def build_dashboard(access, *, now=None):
     outstanding = None
     overdue_invoices = 0
     if financial:
-        payments = InvoicePayment.objects.filter(photographer=access.studio, status=InvoicePayment.Status.COMPLETED)
+        payments = InvoicePayment.objects.for_photographer(access.studio).filter( status=InvoicePayment.Status.COMPLETED)
         revenue = payments.filter(paid_at__date__gte=month_start).aggregate(
             value=Coalesce(Sum("amount"), Value(Decimal("0")), output_field=MONEY))["value"]
         previous_revenue = payments.filter(paid_at__date__range=(previous_start, previous_end)).aggregate(
             value=Coalesce(Sum("amount"), Value(Decimal("0")), output_field=MONEY))["value"]
         balance = ExpressionWrapper(F("total") - F("amount_paid"), output_field=MONEY)
-        open_invoices = ClientInvoice.objects.filter(photographer=access.studio).exclude(
+        open_invoices = ClientInvoice.objects.for_photographer(access.studio).exclude(
             status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID, ClientInvoice.Status.DRAFT]).annotate(balance=balance)
         outstanding = open_invoices.aggregate(value=Coalesce(Sum("balance"), Value(Decimal("0")), output_field=MONEY))["value"]
         overdue_invoices = open_invoices.filter(due_date__lt=today, balance__gt=0).count()
@@ -107,7 +107,7 @@ def build_dashboard(access, *, now=None):
     failed_galleries = galleries.filter(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING]).filter(updated_at__lt=now-timedelta(days=1)).count()
     if failed_galleries:
         attentions.append({"icon": "bi-cloud-exclamation", "title": f"{failed_galleries} upload or processing job{'s' if failed_galleries != 1 else ''} may need review", "url": reverse("photographer_workspace:gallery_upload_queue")})
-    if access.role != "photographer":
+    if access.allows_view("clients") and access.scope("clients") == "all":
         unanswered = Lead.objects.for_photographer(access.studio).filter(status=Lead.Status.NEW, last_contacted_at__isnull=True).count()
         if unanswered:
             attentions.append({"icon": "bi-reply", "title": f"{unanswered} new lead{'s' if unanswered != 1 else ''} awaiting a response", "url": reverse("photographer_workspace:leads")})
@@ -122,12 +122,16 @@ def build_dashboard(access, *, now=None):
                      for item in queue.order_by("updated_at")[:5]]
 
     activity = []
-    client_events = ClientActivity.objects.filter(photographer=access.studio).select_related("client", "lead")
-    gallery_events = GalleryActivity.objects.filter(photographer=access.studio).select_related("gallery")
-    if access.role == "photographer":
+    client_events = ClientActivity.objects.for_photographer(access.studio).select_related("client", "lead")
+    gallery_events = GalleryActivity.objects.for_photographer(access.studio).select_related("gallery")
+    if not access.allows_view("clients"):
+        client_events = client_events.none()
+    if not access.allows_view("galleries"):
+        gallery_events = gallery_events.none()
+    if access.scope("clients") != "all":
         assigned_client_ids = scope_assigned(Client.objects.all(), access).values("pk")
         client_events = client_events.filter(client_id__in=assigned_client_ids)
-        gallery_events = gallery_events.filter(gallery_id__in=galleries.values("pk"))
+    gallery_events = gallery_events.filter(gallery_id__in=galleries.values("pk"))
     client_events = client_events.order_by("-occurred_at")[:6]
     gallery_events = gallery_events.order_by("-created_at")[:6]
     for event in client_events:

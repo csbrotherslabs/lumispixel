@@ -1,7 +1,7 @@
 """Owner-scoped presentation data for the shared financial record drawer."""
 from decimal import Decimal
 
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 
 from apps.clients.models import ClientActivity, ClientInvoice, ClientSession, InvoiceCredit, InvoicePayment, PaymentRefund
 from apps.dashboard.financial import format_currency

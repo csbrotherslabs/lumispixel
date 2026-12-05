@@ -5,7 +5,8 @@
     {% if not hide_workspace_sidebar %}<button class="lpw-menu-button" type="button" data-workspace-open aria-controls="workspace-sidebar" aria-label="Toggle navigation">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
     </button>{% endif %}
-    {% if not hide_topbar_heading %}<div class="lpw-page-heading"><p class="lpw-breadcrumb"><span>Photographer Workspace</span><i class="bi bi-chevron-right" aria-hidden="true"></i>{{ page_title }}</p><p class="lp-workspace-topbar-title">{{ page_title }}</p></div>{% endif %}
+    {% include "partials/workspace_switcher.html" with switcher_variant="topbar" %}
+    {% if not hide_topbar_heading %}<div class="lpw-page-heading"><p class="lpw-breadcrumb"><span>{{ studio_nav_name|default:"Photographer Workspace" }}</span><i class="bi bi-chevron-right" aria-hidden="true"></i>{{ page_title }}</p><p class="lp-workspace-topbar-title">{{ page_title }}</p></div>{% endif %}
   </div>
   <form class="lpw-global-search" role="search" data-workspace-search>
     <i class="bi bi-search" aria-hidden="true"></i>
@@ -23,7 +24,7 @@
       </button>
       <div class="lpw-profile-dropdown" role="menu" data-profile-dropdown hidden>
         <div class="lpw-dropdown-identity"><strong>{{ identity.name }}</strong><small>{{ studio_nav_role|default:'Photographer' }}</small></div>
-        {% if studio_nav_owner %}<a role="menuitem" href="{% url 'photographer_workspace:profile' %}"><i class="bi bi-person"></i>My Profile</a>{% endif %}<a role="menuitem" href="{% url 'accounts:account-settings' %}"><i class="bi bi-person"></i>Account Settings</a>
+        {% if studio_nav_access %}<a role="menuitem" href="{{ studio_nav_profile_url }}"><i class="bi bi-person"></i>My Profile</a>{% endif %}<a role="menuitem" href="{% url 'accounts:account-settings' %}"><i class="bi bi-person"></i>Account Settings</a>
         {% if studio_nav_settings %}<a role="menuitem" href="{% url 'photographer_workspace:settings' %}"><i class="bi bi-building-gear"></i>Business Settings</a>{% endif %}
         <a role="menuitem" href="{% url 'notifications:index' %}"><i class="bi bi-bell"></i>Notifications</a>
         {% if studio_nav_billing %}<a role="menuitem" href="{% url 'photographer_workspace:billing' %}"><i class="bi bi-credit-card"></i>Billing</a>{% endif %}

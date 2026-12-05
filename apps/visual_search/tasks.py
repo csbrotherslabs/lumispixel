@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 def _eligible(job):
     photo = job.photo
     return (
-        not FaceDeletionReview.objects.filter(photo_id=photo.pk).exists()
+        photo.photographer_id == photo.gallery.photographer_id
+        and not FaceDeletionReview.objects.filter(photo_id=photo.pk).exists()
         and settings.VISUAL_SEARCH_FACE_INDEXING_ENABLED
         and photo.status == GalleryPhoto.Status.COMPLETED
         and photo.gallery.deleted_at is None
@@ -56,7 +57,7 @@ def process_face_index_job(self, job_id):
 
         # The photo and gallery are already loaded; reconnect for the final locked write.
         release_inference_connection(job._state.db or "default")
-        with job.photo.file.open("rb") as stream:
+        with job.photo.open_owned_file("rb") as stream:
             vectors = extract_face_embeddings(stream)
 
         with transaction.atomic():

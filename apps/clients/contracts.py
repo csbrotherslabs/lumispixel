@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django import forms
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from apps.notifications.email_delivery import public_url, queue_transactional_email
 from django.core.validators import validate_email
@@ -163,7 +163,12 @@ def _token_digest(raw_token):
 @transaction.atomic
 def send_contract_for_review(*, contract, actor, build_absolute_uri):
     """Deliver a rotating opaque review link, then atomically record success."""
-    contract = Contract.objects.select_for_update().select_related(
+    # The signing/issuing actor must be the actual studio owner, not merely
+    # a member with permission to edit a booking.
+    if actor is None or actor.pk != contract.photographer.user_id:
+        raise PermissionDenied("Only the studio owner may execute an agreement.")
+    from apps.dashboard.tenant_integrity import consistent
+    contract = consistent(Contract.objects.all()).select_for_update(of=("self",)).select_related(
         "client", "booking", "photographer", "photographer__user"
     ).get(pk=contract.pk, photographer=contract.photographer)
     if not ContractPhotographerSignature.objects.filter(contract=contract).exists():
@@ -241,7 +246,8 @@ def open_contract_review(raw_token):
     """Resolve one unexpired token and record only its first successful view."""
     if not raw_token:
         return None
-    contract = Contract.objects.select_for_update().select_related(
+    from apps.dashboard.tenant_integrity import consistent
+    contract = consistent(Contract.objects.all()).select_for_update(of=("self",)).select_related(
         "client", "booking", "photographer", "photographer__user"
     ).filter(Q(review_token_digest=_token_digest(raw_token)) | Q(previous_review_digest=_token_digest(raw_token)), review_token_revoked_at__isnull=True).first()
     if not _valid_review_token(contract, raw_token):
@@ -270,6 +276,10 @@ def _content_hash(content):
 def sign_contract_as_photographer(*, contract, actor, signer_name, signature_value,
                                   consent_accepted, ip_address=None, user_agent="", expected_content_hash=None):
     """Countersign and lock the exact workspace-side contract snapshot."""
+    # The signing/issuing actor must be the actual studio owner, not merely
+    # a member with permission to edit a booking.
+    if actor is None or actor.pk != contract.photographer.user_id:
+        raise PermissionDenied("Only the studio owner may execute an agreement.")
     contract = Contract.objects.select_for_update().select_related(
         "booking", "client", "photographer"
     ).get(pk=contract.pk, photographer=contract.photographer)
@@ -316,7 +326,14 @@ def sign_contract(*, raw_token, signer_name, signature_value, consent_accepted, 
     if not raw_token:
         raise ValidationError("This contract review link is invalid.")
     with transaction.atomic():
-        contract = Contract.objects.select_for_update(of=("self",)).select_related(
+        from apps.dashboard.tenant_integrity import consistent
+        from apps.dashboard.schedule_mutations import lock_studio, confirm_reserved_session
+        token_filter = Q(review_token_digest=_token_digest(raw_token)) | Q(previous_review_digest=_token_digest(raw_token))
+        candidate = consistent(Contract.objects.all()).filter(token_filter, review_token_revoked_at__isnull=True).select_related("photographer").first()
+        if candidate is None:
+            raise ValidationError("This contract review link is invalid or has expired.")
+        lock_studio(candidate.photographer)
+        contract = consistent(Contract.objects.all()).select_for_update(of=("self",)).select_related(
             "client", "booking", "photographer", "photographer__user", "photographer_signature"
         ).filter(Q(review_token_digest=_token_digest(raw_token)) | Q(previous_review_digest=_token_digest(raw_token)), review_token_revoked_at__isnull=True).first()
         now = timezone.now()
@@ -373,12 +390,13 @@ def sign_contract(*, raw_token, signer_name, signature_value, consent_accepted, 
         if ContractPhotographerSignature.objects.filter(contract=contract, content_hash=digest).exists():
             from apps.marketplace.models import PlatformBooking
             unacknowledged = PlatformBooking.objects.filter(session_id=contract.booking_id, acknowledged_at__isnull=True).exists()
-            updated = 0 if unacknowledged else ClientSession.objects.filter(
+            session = None if unacknowledged else ClientSession.objects.for_photographer(contract.photographer).select_for_update(of=("self",)).filter(
                 pk=contract.booking_id, photographer_id=contract.photographer_id,
                 client_id=contract.client_id, status=ClientSession.Status.TENTATIVE,
                 event_kind=ClientSession.EventKind.BOOKING,
-            ).update(status=ClientSession.Status.CONFIRMED, confirmed_at=now, updated_at=now)
-            if updated:
+            ).first()
+            if session is not None:
+                confirm_reserved_session(session)
                 ClientActivity.objects.create(
                     photographer_id=contract.photographer_id, client_id=contract.client_id,
                     booking_id=contract.booking_id, event_type=ClientActivity.EventType.BOOKING_UPDATED,

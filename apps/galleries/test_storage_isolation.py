@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.core.exceptions import SuspiciousFileOperation
-from django.test import SimpleTestCase, override_settings
+from django.test import TestCase, override_settings
 
 from . import multipart_uploads as multipart
 from .media_delivery import signed_media_url
@@ -11,7 +11,7 @@ from .object_keys import validate_gallery_object_key
 @override_settings(GALLERY_STORAGE_ENVIRONMENT="dev", GALLERY_STORAGE_BACKEND="b2",
                    MEDIA_SIGNING_SECRET="synthetic-test-secret",
                    MEDIA_DELIVERY_BASE_URL="https://media.example")
-class GalleryStorageIsolationTests(SimpleTestCase):
+class GalleryStorageIsolationTests(TestCase):
     def test_valid_keys(self):
         for suffix in ("originals/photo.jpg", "variants/preview/photo.webp",
                        "variants/thumbnail/photo.webp"):
@@ -68,21 +68,31 @@ class GalleryStorageIsolationTests(SimpleTestCase):
             self.assertIn("/private/dev/" + name + "?", signed_media_url(name))
 
     def test_cleanup_blocks_foreign_keys(self):
-        from types import SimpleNamespace
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.accounts.models import User, PhotographerProfile
+        from .models import Gallery, GalleryMultipartUpload, GalleryStorageDeletion
         from . import storage_cleanup, tasks
-        key = "private/prod/galleries/1/2/originals/photo.jpg"
-        deletion = SimpleNamespace(storage_backend="b2", object_key=key,
-                                   attempts=0, save=lambda **kwargs: None)
-        with patch.object(storage_cleanup.GalleryStorageDeletion, "objects") as manager, \
-                patch.object(storage_cleanup, "delete_b2_object") as delete:
-            manager.filter.return_value.order_by.return_value.__getitem__.return_value = [deletion]
-            manager.filter.return_value.count.return_value = 0
+        user = User.objects.create_user(email="storage-isolation@example.test")
+        studio = PhotographerProfile.objects.create(user=user)
+        gallery = Gallery.objects.create(photographer=studio, name="Isolation")
+        key = f"private/prod/galleries/{studio.pk}/{gallery.pk}/originals/photo.jpg"
+        deletion = GalleryStorageDeletion.objects.create(storage_backend="b2", object_key=key,
+            photographer_id=studio.pk, gallery_id=gallery.pk)
+        with patch.object(storage_cleanup, "delete_b2_object") as delete:
             self.assertEqual(storage_cleanup.process_storage_deletions()["failed"], 1)
             delete.assert_not_called()
-        session = SimpleNamespace(pk=1, object_key=key, upload_id="test")
-        with patch.object(tasks.GalleryMultipartUpload, "objects") as manager, \
-                patch.object(tasks, "abort_multipart") as abort:
-            manager.filter.return_value.order_by.return_value.iterator.return_value = iter([session])
+        deletion.refresh_from_db()
+        self.assertEqual(deletion.last_error, "SuspiciousFileOperation")
+        self.assertIsNone(deletion.completed_at)
+        session = GalleryMultipartUpload.objects.create(gallery=gallery, photographer=studio,
+            object_key=key, upload_id="test", original_name="photo.jpg",
+            content_type="image/jpeg", file_size=100)
+        GalleryMultipartUpload.objects.filter(pk=session.pk).update(
+            created_at=timezone.now() - timedelta(days=30))
+        with patch.object(tasks, "abort_multipart") as abort:
             self.assertEqual(tasks.cleanup_stale_multipart_uploads(),
                              {"aborted": 0, "failed": 1})
             abort.assert_not_called()
+        session.refresh_from_db()
+        self.assertIsNone(session.aborted_at)

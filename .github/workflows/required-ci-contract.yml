@@ -2,7 +2,7 @@ name: Production Readiness
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, feat/photographer-website-publishing]
   push:
     branches: [dev]
 
@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: required-ci-contract-${{ github.ref }}
-  cancel-in-progress: false
+  # A superseded PR candidate cannot certify the current head/base.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   required-ci-contract:
@@ -54,15 +55,18 @@ jobs:
             const started = Date.now();
 
             while (Date.now() - started < timeoutMs) {
+              // Require checks on this integrated PR candidate, not an old
+              // success on the same feature SHA against a different base.
               const pr = context.payload.pull_request;
               const params = {owner: context.repo.owner, repo: context.repo.repo, per_page: 100};
               const mergeRuns = await github.paginate(github.rest.checks.listForRef, {...params, ref: context.sha});
               const headRuns = await github.paginate(github.rest.checks.listForRef, {...params, ref: pr.head.sha});
-              const runs = [...mergeRuns, ...headRuns.filter(run =>
+              const eligible = [...mergeRuns, ...headRuns.filter(run =>
                 (run.pull_requests || []).some(link => link.number === pr.number &&
                   link.base.sha === pr.base.sha && link.head.sha === pr.head.sha))];
               const states = new Map();
-              for (const run of runs.sort((a, b) => a.id - b.id)) {
+              // Latest attempt wins; do not let an earlier green rerun mask failure.
+              for (const run of eligible.sort((a, b) => a.id - b.id)) {
                 if (run.name === ownCheck) continue;
                 states.set(run.name, {status: run.status, conclusion: run.conclusion});
               }
@@ -81,7 +85,7 @@ jobs:
                 return state && state.status !== 'completed';
               });
               if (!missing.length && !pending.length) {
-                core.info('All mandatory PR-to-dev gates passed.');
+                core.info('All mandatory integration gates passed.');
                 return;
               }
               core.info(`Waiting for mandatory gates. Missing: ${missing.join(', ') || 'none'}; pending: ${pending.join(', ') || 'none'}`);

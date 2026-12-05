@@ -25,7 +25,10 @@ def main():
     contract = read(".github/workflows/required-ci-contract.yml")
 
     require(django, [
-        "pull_request:", "- dev",
+        "pull_request:", "- dev", "- feat/photographer-website-publishing",
+        'LUMISPIXEL_TEST_SQLITE: "true"', "report_test_skips.py", "--require-postgres",
+        "apps.dashboard.test_studio_release_browser", "--no-skips",
+        "apps.visual_search.test_django_concurrency", 'VISUAL_SEARCH_DJANGO_CONCURRENCY_TESTS: "1"',
         "Run Django system checks", "python manage.py check",
         "makemigrations --check --dry-run",
         "Run Django test suite", "python manage.py test --verbosity 2",
@@ -33,7 +36,6 @@ def main():
         "Run critical customer workflows on PostgreSQL",
         "apps.galleries.test_critical_workflows",
         "Run full Django suite on PostgreSQL",
-        "apps.visual_search.test_django_concurrency", "--no-skips", "--require-postgres",
         "P3 Playwright Chromium golden paths",
         "python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py",
         "python manage.py test apps/galleries/tests --pattern=test_client_mobile_designs.py",
@@ -41,7 +43,8 @@ def main():
     ], "Django CI")
 
     require(operations, [
-        "pull_request:", "branches: [dev]",
+        "pull_request:", "branches: [dev, feat/photographer-website-publishing]", "branches: [dev]",
+        'LUMISPIXEL_TEST_SQLITE: "true"', "pg_dump", "pg_restore",
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
         "postgres:18", "deployment_preflight", "verify_database_restore",
@@ -49,8 +52,8 @@ def main():
 
     require(contract, [
         "name: Production Readiness",
-        "pull_request:", "branches: [dev]",
-        "name: Required CI Contract",
+        "pull_request:", "branches: [dev, feat/photographer-website-publishing]", "branches: [dev]",
+        "name: Required CI Contract", "context.sha",
         "Verify required CI definition",
         "python scripts/verify_required_ci_contract.py",
         "Django tests (fast SQLite feedback)",

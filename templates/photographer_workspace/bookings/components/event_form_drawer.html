@@ -39,8 +39,9 @@
         </section>
 
         <section class="lpw-event-form-section" data-type-fields="booking" aria-labelledby="booking-pricing-section">
-          <h3 id="booking-pricing-section">Pricing &amp; Status</h3>
+          <h3 id="booking-pricing-section">{% if can_view_financials %}Pricing &amp; Status{% else %}Status{% endif %}</h3>
           <div class="lpw-event-form-grid">
+            {% if not can_view_financials %}<fieldset hidden disabled>{% endif %}
             <label><span>Agreed booking value</span><input type="number" name="price" min="0" step="0.01" placeholder="0.00"><small>Agreed fee, not the client's estimated budget.</small></label><label><span>Currency</span><select name="payment_currency"><option>USD</option><option>CAD</option><option>GBP</option><option>EUR</option><option>AUD</option><option>NZD</option><option>CHF</option><option>GHS</option><option>NGN</option><option>ZAR</option><option>INR</option><option>AED</option></select></label>
             <label class="lpw-pricing-toggle"><span>Complimentary session</span><input type="checkbox" role="switch" name="complimentary"></label>
             <label class="lpw-pricing-toggle"><span>Require a down payment</span><input type="checkbox" role="switch" name="deposit_required"></label>
@@ -49,10 +50,11 @@
             <label data-deposit-field><span>Down payment due date</span><input type="date" name="deposit_due_date"></label>
             <label><span>Remaining balance due date</span><input type="date" name="balance_due_date"></label>
             <p class="is-wide" data-payment-summary aria-live="polite"></p>
+            {% if not can_view_financials %}</fieldset>{% endif %}
             
             <label><span>Status</span><select name="booking_status"><option value="tentative">Tentative</option><option value="confirmed">Confirmed</option></select></label>
             <label><span>Package</span><select name="package"><option value="">No package</option></select></label>
-            <label><span>Payment status</span><select name="payment_status"><option>Not invoiced</option></select></label>
+            {% if not can_view_financials %}<fieldset hidden disabled>{% endif %}<label><span>Payment status</span><select name="payment_status"><option>Not invoiced</option></select></label>{% if not can_view_financials %}</fieldset>{% endif %}
           </div>
         </section>
 

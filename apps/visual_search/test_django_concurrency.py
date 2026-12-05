@@ -53,12 +53,12 @@ class DjangoModelConcurrencyTests(TransactionTestCase):
             status=GalleryPhoto.Status.COMPLETED,
         )
         self.photo.refresh_from_db()
-        # Validate the actual upstream GalleryPhoto model contract, not a
-        # downstream-only ownership helper. The synthetic file is never opened
-        # against real storage; the race tests mock only the I/O boundary.
+        # Validate persisted tenant ownership and the studio namespace guard
+        # before starting workers; only inference and storage I/O are mocked.
         self.photo.clean()
         self.assertEqual(self.photo.photographer_id, self.photo.gallery.photographer_id)
         self.assertEqual(self.photo.file.name, source_key)
+        self.assertEqual(self.photo.owned_file_name(), source_key)
         self.policy = GalleryFaceSearchPolicy.objects.create(
             gallery=self.gallery, processing_authorized=True,
         )

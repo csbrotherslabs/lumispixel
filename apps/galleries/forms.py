@@ -70,7 +70,7 @@ class GalleryForm(forms.ModelForm):
             "cover_image": forms.FileInput(attrs={"accept": "image/*", "data-cover-input": ""}),
         }
 
-    def __init__(self, *args, photographer, **kwargs):
+    def __init__(self, *args, photographer, access=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.photographer = photographer
         for axis in ['x', 'y']:
@@ -90,6 +90,10 @@ class GalleryForm(forms.ModelForm):
         self.fields["booking"].queryset = ClientSession.objects.for_photographer(photographer).filter(
             event_kind=ClientSession.EventKind.BOOKING
         ).select_related("client").order_by("-starts_at", "-pk")
+        if access is not None:
+            from apps.dashboard.access import scope_assigned
+            for field_name in ("client", "booking"):
+                self.fields[field_name].queryset = scope_assigned(self.fields[field_name].queryset, access)
         self.fields["booking"].required = False
         self.fields["booking"].label = "Booking / shoot"
         self.fields["booking"].empty_label = "No booking linked"

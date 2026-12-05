@@ -41,6 +41,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=150, blank=True)
     primary_role = models.CharField(max_length=20, choices=PrimaryRole.choices, default=PrimaryRole.CLIENT)
     last_active_workspace = models.CharField(max_length=20, choices=Workspace.choices, default=Workspace.CLIENT)
+    preferred_studio = models.ForeignKey("PhotographerProfile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     account_status = models.CharField(
         max_length=40,
         choices=AccountStatus.choices,

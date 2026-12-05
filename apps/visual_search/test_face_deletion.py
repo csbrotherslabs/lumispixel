@@ -12,6 +12,7 @@ class FaceDeletionSafetyTests(TestCase):
         self.user = get_user_model().objects.create_user(
             email="face-erasure-safety@example.test", password="test-password",
         )
+        self.user.mark_email_verified()
         self.client.force_login(self.user)
         self.request = ClientBiometricDeletionRequest.objects.create(user=self.user)
 

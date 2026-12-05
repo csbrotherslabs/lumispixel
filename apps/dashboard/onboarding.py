@@ -1,5 +1,5 @@
 """Persisted, studio-scoped setup progress for workspace owners."""
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 
 from apps.clients.models import Client, ClientSession
 from apps.galleries.models import GalleryActivity, GalleryPhoto

@@ -35,3 +35,19 @@ def validate_gallery_object_key(key):
         raise SuspiciousFileOperation("Gallery object outside current environment.")
     validate_relative_gallery_name(key[len(prefix):])
     return key
+
+
+def validate_gallery_record_name(name, *, photographer_id, gallery_id):
+    """Validate identity as well as syntax before operating on an object."""
+    name = validate_relative_gallery_name(name)
+    parts = name.split("/")
+    if parts[1] != str(photographer_id) or parts[2] != str(gallery_id):
+        raise SuspiciousFileOperation("Gallery object does not match its record.")
+    return name
+
+
+def validate_gallery_record_key(key, *, photographer_id, gallery_id):
+    key = validate_gallery_object_key(key)
+    prefix = f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/"
+    validate_gallery_record_name(key[len(prefix):], photographer_id=photographer_id, gallery_id=gallery_id)
+    return key

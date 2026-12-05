@@ -6,6 +6,10 @@ from pathlib import Path
 
 POSTGRES_REQUIRED = (
     "test_draft_request_serializes_with_unpublish",
+    "test_same_studio_empty_slot_serializes",
+    "test_two_studios_cannot_double_book_shared_person",
+    "test_only_one_reservation_can_consume_remaining_capacity",
+    "test_disabled_postgresql_assignment_trigger_is_rejected",
     "test_database_reports_supported_postgresql_version",
 )
 TEST_LINE = re.compile(r"^(test_[^ ]+)\s+\(([^)]+)\)\s+\.\.\.(.*)$")

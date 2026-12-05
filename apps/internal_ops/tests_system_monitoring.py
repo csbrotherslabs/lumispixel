@@ -1,8 +1,9 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -18,6 +19,9 @@ User = get_user_model()
 
 class SystemMonitoringTests(TestCase):
     def setUp(self):
+        broker = patch('apps.internal_ops.system_monitoring.Redis.from_url')
+        self.redis = broker.start()
+        self.addCleanup(broker.stop)
         self.support_department, _ = Department.objects.get_or_create(name="Customer Support", code="customer-support")
         self.engineering_department, _ = Department.objects.get_or_create(name="Engineering", code="engineering")
         self.executive_department, _ = Department.objects.get_or_create(name="Executive", code="executive")
@@ -65,6 +69,17 @@ class SystemMonitoringTests(TestCase):
         run_system_monitoring()
         self.assertEqual(SystemAlert.objects.filter(key="support.urgent_unassigned").count(), 1)
         self.assertEqual(Notification.objects.filter(recipient=self.staff_user).count(), first_notification_count)
+
+    @override_settings(CELERY_BROKER_URL='redis://localhost:6379/0')
+    def test_broker_failure_and_recovery(self):
+        self.redis.return_value.ping.side_effect = OSError('test broker outage')
+        results = run_system_monitoring()
+        self.assertTrue(any(r['key'] == 'platform.celery_broker' and not r['healthy'] for r in results))
+        self.assertTrue(SystemAlert.objects.filter(key='platform.celery_broker', status=SystemAlert.Status.OPEN).exists())
+        self.redis.return_value.ping.side_effect = None
+        results = run_system_monitoring()
+        self.assertTrue(any(r['key'] == 'platform.celery_broker' and r['healthy'] for r in results))
+        self.assertTrue(SystemAlert.objects.filter(key='platform.celery_broker', status=SystemAlert.Status.RESOLVED).exists())
 
     def test_monitor_auto_resolves_recovered_condition(self):
         ticket = self._urgent_ticket()

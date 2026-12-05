@@ -14,7 +14,7 @@
   const defaultConfirmAction=`${window.location.pathname}${window.location.search}`;
   let lastTrigger=null;
 
-  const galleryMatch=window.location.pathname.match(/\/photographer\/workspace\/galleries\/(\d+)\//);
+  const galleryMatch=window.location.pathname.match(/\/photographer\/workspace\/(?:studios\/\d+\/)?galleries\/(\d+)\//);
   const galleryId=galleryMatch?.[1];
   const csrf=confirmForm?.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
   if(galleryId&&csrf){
@@ -24,7 +24,8 @@
       if(!panel||!invitationId||panel.querySelector('[data-gallery-share-link]'))return;
       const form=document.createElement('form');
       form.method='post';
-      form.action=`/galleries/share-link/${galleryId}/${invitationId}/`;
+      const studioRoot=window.location.pathname.match(/^(.*\/photographer\/workspace\/studios\/\d+\/)/)?.[1];
+      form.action=studioRoot?`${studioRoot}external/galleries/share-link/${galleryId}/${invitationId}/`:`/galleries/share-link/${galleryId}/${invitationId}/`;
       form.dataset.galleryShareLink='true';
       form.style.display='inline-flex';
       const token=document.createElement('input');

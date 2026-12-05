@@ -1,0 +1,46 @@
+.lp-cal-back{display:inline-flex;gap:7px;align-items:center;font-size:12px;color:#66717d!important;margin-bottom:15px}
+.lp-cal-card{margin:20px 0}
+.lp-cal-toolbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.lp-cal-toolbar>div:first-child{margin-right:auto}
+.lp-cal-toolbar p{margin:2px 0;color:#68717c;font-size:12px}
+.lp-cal-nav,.lp-cal-filter{display:flex;gap:6px;align-items:center}
+.lp-cal-nav a,.lp-cal-filter button,.lp-cal-filter select,.lp-cal-form input:not([type=checkbox]),.lp-cal-form select{background:white;border:1px solid #dfe3e8;border-radius:8px;padding:8px 10px;font-size:12px;min-width:0;color:#262c36}
+.lp-cal-nav a:hover,.lp-cal-filter button:hover{background:#f4f6f8}
+.lp-cal-filter label{font-size:12px;color:#69717c}
+.lp-cal-filter select{max-width:220px}
+.lp-cal-legend{display:flex;flex-wrap:wrap;gap:12px;padding:15px 0 10px;font-size:11px;color:#5b6470}
+.lp-cal-legend span{display:flex;align-items:center;gap:5px}
+.lp-cal-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--event-ink)}
+[data-color=blue]{--event-ink:#2259a6;--event-bg:#eef4ff}
+[data-color=violet]{--event-ink:#7446a8;--event-bg:#f5effb}
+[data-color=teal]{--event-ink:#247c72;--event-bg:#eaf7f4}
+[data-color=amber]{--event-ink:#986014;--event-bg:#fff6e4}
+[data-color=rose]{--event-ink:#a53962;--event-bg:#fbecf2}
+[data-color=slate]{--event-ink:#526078;--event-bg:#eef1f7}
+[data-color=personal]{--event-ink:#6c5060;--event-bg:#f2edf1}
+.lp-cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid #e8ebef;border-radius:12px;overflow:hidden}
+.lp-cal-day{min-width:0;min-height:230px;border-right:1px solid #edf0f2;padding:8px}
+.lp-cal-day:last-child{border-right:0}
+.lp-cal-day h3{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:0 0 12px;font-size:12px;font-weight:500;color:#646d78}
+.lp-cal-day h3 strong{display:grid;place-items:center;width:28px;height:28px;font-size:15px;color:#252a32}
+.lp-cal-day.is-today h3 strong{border-radius:50%;background:#a51c30;color:white}
+.lp-cal-event{background:var(--event-bg);color:var(--event-ink);border-left:3px solid var(--event-ink);border-radius:5px;padding:7px 6px;margin:6px 0;display:grid;gap:3px;overflow-wrap:anywhere}
+.lp-cal-event strong{font-size:12px;line-height:1.35}
+.lp-cal-event small{font-size:10px;line-height:1.4}
+.lp-cal-edit{font-size:11px;text-decoration:underline!important}
+.lp-cal-empty{font-size:11px;color:#939ba5;margin:12px 0}
+.lp-cal-form{display:grid;gap:13px;padding-top:16px}
+.lp-cal-form>label,.lp-cal-form-row label{display:grid;gap:5px;font-size:12px;font-weight:600}
+.lp-cal-form fieldset{border:0;padding:0;margin:0;min-width:0}
+.lp-cal-form legend{font-size:12px;font-weight:600}
+.lp-cal-form legend small{font-weight:400;color:#68717c}
+.lp-cal-days{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.lp-cal-days label,.lp-cal-form .lp-cal-check{display:flex;align-items:center;gap:5px;font-size:12px}
+.lp-cal-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lp-cal-primary{background:#252c38;color:white;border:0;border-radius:8px;padding:10px 14px;justify-self:start;font-size:12px;font-weight:600}
+.lp-cal-delete{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:12px}
+.lp-cal-delete button{background:transparent;color:#a51c30;border:1px solid #e1b8be;border-radius:8px;padding:7px}
+.lp-cal-error,.lp-cal-notice{padding:10px 14px;border:1px solid #e4d1d4;border-radius:8px;background:white;color:#9a2131;margin:15px 0}
+.lp-cal-notice{color:#277153;border-color:#c5e1d3}
+@media(max-width:950px){.lp-cal-week{grid-template-columns:1fr}.lp-cal-day{min-height:0;border-right:0;border-bottom:1px solid #edf0f2;padding:12px}.lp-cal-day h3{justify-content:flex-start;margin-bottom:4px}.lp-cal-event{padding:8px 10px}.lp-cal-day:last-child{border-bottom:0}}
+@media(max-width:480px){.lp-cal-toolbar{gap:10px}.lp-cal-filter{width:100%;flex-wrap:wrap}.lp-cal-filter select{max-width:none;flex:1}.lp-cal-form-row{grid-template-columns:1fr}}

@@ -14,6 +14,7 @@ class BillingAccountWorkspaceTests(TestCase):
             password="strong-test-password",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.user.mark_email_verified()
         self.photographer = PhotographerProfile.objects.create(
             user=self.user,
             display_name="Billing Account Studio",

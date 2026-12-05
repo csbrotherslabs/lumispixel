@@ -1,0 +1,81 @@
+{% load static tz %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>My Professional Space | LumisPixel</title>
+  <link rel="icon" href="{% static 'img/lumis_favicon_v1.png' %}">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+  <link rel="stylesheet" href="{% static 'css/professional_dashboard.css' %}">
+</head>
+<body class="lp-professional">
+  <a class="lp-pro-skip" href="#professional-main">Skip to main content</a>
+  <header class="lp-pro-header">
+    <a href="{% url 'core:index' %}" class="lp-pro-brand"><img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel"></a>
+    {% include "partials/workspace_switcher.html" with switcher_variant="professional" %}
+    <nav aria-label="Personal account">
+      <a href="{% url 'notifications:index' %}" aria-label="Notifications"><i class="bi bi-bell" aria-hidden="true"></i><span>Notifications</span></a>
+      <a href="{% url 'accounts:account-settings' %}"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Account settings</span></a>
+    </nav>
+  </header>
+  <main class="lp-pro-main" id="professional-main">
+    <section class="lp-pro-hero">
+      <div><p class="lp-pro-eyebrow">MY PROFESSIONAL SPACE</p><h1>Hello, {{ first_name }}.</h1><p>Your photography work, across all your studios. One personal overview.</p></div>
+      {% if studios %}<a class="lp-pro-private" href="{% url 'accounts:professional-schedule' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> My schedule &amp; availability</a>{% else %}<span class="lp-pro-private"><i class="bi bi-shield-check" aria-hidden="true"></i> Personal workspace</span>{% endif %}
+    </section>
+    <div class="lp-pro-card" style="margin-top:16px"><a class="lp-pro-row" href="{% url 'accounts:professional-assignments' %}"><span class="lp-pro-symbol"><i class="bi bi-list-task" aria-hidden="true"></i></span><span class="lp-pro-row-copy"><strong>My assignments</strong><small>Bookings, galleries, editing work and notification preferences</small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></div>
+    <section class="lp-pro-metrics" aria-label="Your professional overview">
+      <article><i class="bi bi-buildings" aria-hidden="true"></i><span>Active studios</span><strong>{{ studios|length }}</strong></article>
+      <article><i class="bi bi-camera" aria-hidden="true"></i><span>Upcoming shoots · 30 days</span><strong>{{ shoot_count }}</strong></article>
+      <article><i class="bi bi-envelope" aria-hidden="true"></i><span>Pending invitations</span><strong>{{ invitation_count }}</strong></article>
+      <article><i class="bi bi-pencil-square" aria-hidden="true"></i><span>Editing blocks · 30 days</span><strong>{{ editing_count }}</strong></article>
+    </section>
+    <div class="lp-pro-grid">
+      <section class="lp-pro-card" aria-labelledby="shoots-title">
+        <header><div><h2 id="shoots-title">Upcoming shoots</h2><p>Your own assignments over the next 30 days.</p></div></header>
+        {% for shoot in shoots %}
+        <a class="lp-pro-row" href="{{ shoot.url }}">
+          <span class="lp-pro-date">{% localtime off %}<small>{{ shoot.local_start|date:"M" }}</small><strong>{{ shoot.local_start|date:"d" }}</strong>{% endlocaltime %}</span>
+          <span class="lp-pro-row-copy"><strong>{{ shoot.title }}</strong><small>{{ shoot.studio }} · {% localtime off %}{{ shoot.local_start|date:"g:i A" }}{% endlocaltime %} ({{ shoot.zone }})</small>{% if shoot.location %}<small>{{ shoot.location }}</small>{% endif %}</span>
+          <span class="lp-pro-status">{{ shoot.status }}</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% empty %}<p class="lp-pro-empty">No upcoming personal shoots in the next 30 days.</p>{% endfor %}
+        {% if shoot_count > 8 %}<p class="lp-pro-foot">Showing the next 8 of {{ shoot_count }} shoots. Open the relevant studio for its schedule.</p>{% endif %}
+      </section>
+      <section class="lp-pro-card" aria-labelledby="studios-title">
+        <header><div><h2 id="studios-title">My studios</h2><p>Open the business workspace you need.</p></div></header>
+        {% for studio in studios %}
+        <a class="lp-pro-row" href="{{ studio.url }}"><span class="lp-pro-symbol"><i class="bi bi-building" aria-hidden="true"></i></span><span class="lp-pro-row-copy"><strong>{{ studio.name }}</strong><small>{{ studio.role }}</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        {% empty %}<p class="lp-pro-empty">No active studio affiliations yet.</p>{% endfor %}
+      </section>
+      <section class="lp-pro-card" aria-labelledby="editing-title">
+        <header><div><h2 id="editing-title">Editing time</h2><p>Personal editing blocks across your studios.</p></div></header>
+        {% for task in editing %}
+        <div class="lp-pro-row"><span class="lp-pro-symbol"><i class="bi bi-pencil-square" aria-hidden="true"></i></span><span class="lp-pro-row-copy"><strong>{{ task.title }}</strong><small>{{ task.studio }} · {% localtime off %}{{ task.local_start|date:"M j, g:i A" }}{% endlocaltime %} ({{ task.zone }})</small></span></div>
+        {% empty %}<p class="lp-pro-empty">No personal editing blocks scheduled.</p>{% endfor %}
+        {% if editing_count > 8 %}<p class="lp-pro-foot">Showing the next 8 of {{ editing_count }} editing blocks.</p>{% endif %}
+      </section>
+      <section class="lp-pro-card" aria-labelledby="invitations-title">
+        <header><div><h2 id="invitations-title">Invitations</h2><p>Pending invitations sent to your verified email.</p></div></header>
+        {% for invite in invitations %}
+        <div class="lp-pro-row"><span class="lp-pro-symbol"><i class="bi bi-envelope" aria-hidden="true"></i></span><span class="lp-pro-row-copy"><strong>{{ invite.studio }}</strong><small>{{ invite.role }} · Awaiting response</small></span></div>
+        {% empty %}<p class="lp-pro-empty">You have no pending invitations.</p>{% endfor %}
+        {% if invitation_count %}<p class="lp-pro-foot">Use the secure invitation link in your email to respond.{% if invitation_count > 8 %} Showing 8 of {{ invitation_count }}.{% endif %}</p>{% endif %}
+      </section>
+      <section class="lp-pro-card" aria-labelledby="availability-title">
+        <header><div><h2 id="availability-title">My availability</h2><p>Current studio-specific availability settings.</p></div></header>
+        {% for studio in studios %}<div class="lp-pro-row"><span class="lp-pro-row-copy"><strong>{{ studio.name }}</strong><small>{{ studio.role }}</small></span><span class="lp-pro-status">{{ studio.availability }}</span></div>{% empty %}<p class="lp-pro-empty">No studio availability settings yet.</p>{% endfor %}
+        <p class="lp-pro-foot">{% if studios %}<a href="{% url 'accounts:professional-schedule' %}#availability">Manage personal availability <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% else %}Join a studio to manage your professional schedule.{% endif %}</p>
+      </section>
+      <section class="lp-pro-card" aria-labelledby="notifications-title">
+        <header><div><h2 id="notifications-title">Notifications</h2><p>Updates for your LumisPixel account.</p></div></header>
+        <a class="lp-pro-row" href="{% url 'notifications:index' %}"><span class="lp-pro-symbol"><i class="bi bi-bell" aria-hidden="true"></i></span><span class="lp-pro-row-copy"><strong>{{ unread_count }} unread</strong><small>Open your personal notification inbox</small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      </section>
+    </div>
+  </main>
+  <script src="{% static 'js/workspace_switcher.js' %}"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@ name: P2 Operations Reliability Gate
 
 on:
   pull_request:
-    branches: [dev]
+    branches: [dev, feat/photographer-website-publishing]
   push:
     branches: [dev]
 
@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     env:
       DJANGO_SETTINGS_MODULE: config.settings_test
-      LUMISPIXEL_TEST_SQLITE: "1"
+      LUMISPIXEL_TEST_SQLITE: "true"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: ci-only-secret-key
       GALLERY_STORAGE_BACKEND: local
@@ -74,6 +74,7 @@ jobs:
           --health-retries 5
     env:
       DJANGO_SETTINGS_MODULE: config.settings_test
+      LUMISPIXEL_TEST_SQLITE: "0"
       DJANGO_DEBUG: "1"
       DJANGO_SECRET_KEY: ci-only-secret-key
       DATABASE_URL: postgresql://lumispixel:lumispixel_ops_ci_password@127.0.0.1:5432/lumispixel_ops_ci
@@ -95,12 +96,21 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: Require clean deployment preflight
         run: python manage.py deployment_preflight
-      - name: Backup and restore into a separate disposable database
+      - name: Rehearse reversible assignment recovery migrations (disposable CI database)
+        run: |
+          python manage.py migrate dashboard 0015 --noinput
+          python manage.py migrate --noinput
+          python manage.py deployment_preflight
+          python manage.py audit_tenant_integrity
+      - name: Prove restored database integrity contract
+        run: python manage.py verify_database_restore
+      - name: Dump and restore disposable PostgreSQL database
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          set -euo pipefail
-          docker exec "$PG_CONTAINER" pg_dump -U lumispixel -Fc lumispixel_ops_ci > "$RUNNER_TEMP/ops.dump"
-          docker exec "$PG_CONTAINER" createdb -U lumispixel lumispixel_ops_restore_ci
-          docker exec -i "$PG_CONTAINER" pg_restore -U lumispixel --exit-on-error --no-owner -d lumispixel_ops_restore_ci < "$RUNNER_TEMP/ops.dump"
-          DATABASE_URL=postgresql://lumispixel:lumispixel_ops_ci_password@127.0.0.1:5432/lumispixel_ops_restore_ci python manage.py verify_database_restore
+          set -o pipefail
+          docker exec "$PG_CONTAINER" pg_dump -U lumispixel -Fc lumispixel_ops_ci > release-drill.dump
+          docker exec "$PG_CONTAINER" createdb -U lumispixel lumispixel_restore_drill
+          docker exec -i "$PG_CONTAINER" pg_restore -U lumispixel --exit-on-error --no-owner --no-acl -d lumispixel_restore_drill < release-drill.dump
+          DATABASE_URL=postgresql://lumispixel:lumispixel_ops_ci_password@127.0.0.1:5432/lumispixel_restore_drill python manage.py verify_database_restore
+          rm -f release-drill.dump

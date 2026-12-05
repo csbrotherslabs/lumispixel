@@ -4,6 +4,9 @@ import secrets
 from apps.notifications.email_delivery import queue_transactional_email, public_url
 from django.template.loader import render_to_string
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from apps.dashboard.scheduling import studio_timezone
+from apps.dashboard.schedule_mutations import lock_studio, require_available
 from django.db.models import Q
 
 from django import forms
@@ -91,9 +94,11 @@ def eligible_bookings(user, photographer):
 
 
 def review_context(request, photographer, draft_preview=False):
+    from apps.dashboard.tenant_integrity import consistent
     # A verified review must remain attributable to the same studio and client.
     # Do not expose a review from an inconsistent legacy booking relationship.
     reviews = BookingReview.objects.filter(
+        booking__in=consistent(PlatformBooking.objects.filter(photographer=photographer)),
         booking__photographer=photographer,
         booking__session__photographer=photographer,
         booking__session__client__photographer=photographer,
@@ -137,14 +142,17 @@ def request_booking(request, slug):
     form = BookingRequestForm(request.POST if request.method == "POST" else None,
         specialties=published.get("specialties", []), verified_email=user.email if direct else None,
         initial={"first_name": user.first_name, "last_name": user.last_name} if direct else {})
+    zone = studio_timezone(photographer)
     context = {"form": form, "slug": slug, "brand": published.get("brand") or photographer.display_name,
-               "assisted": assisted, "direct": direct, "booking_timezone": timezone.get_current_timezone_name()}
+               "assisted": assisted, "direct": direct, "booking_timezone": str(zone)}
     context["booking_cover"] = website.hero_image.storage.url(published["hero_image"]) if published.get("hero_image") else ""
     context["booking_portrait"] = photographer.profile_photo.storage.url(published["portrait"]) if published.get("portrait") else ""
     if request.method == "GET" and request.session.pop("booking_sent_" + slug, False):
         context["success"] = True
         context["pending"] = not direct
-    if request.method == "POST" and form.is_valid():
+    with timezone.override(zone):
+        valid = request.method == "POST" and form.is_valid()
+    if valid:
         data = form.cleaned_data
         email = data["email"].strip().lower()
         if email == photographer.user.email.lower():
@@ -157,6 +165,11 @@ def request_booking(request, slug):
                     return render(request, "marketplace/booking_request.html", context)
             token = secrets.token_urlsafe(32)
             with transaction.atomic():
+                try:
+                    require_available(photographer, data["starts_at"], data["duration_minutes"])
+                except ValidationError:
+                    form.add_error("starts_at", "That time is unavailable. Choose another time.")
+                    return render(request, "marketplace/booking_request.html", context, status=409)
                 client = Client.objects.filter(photographer=photographer, user=user).first() if direct else None
                 if client is None:
                     client = Client.objects.create(photographer=photographer, user=user if direct else None,
@@ -209,6 +222,7 @@ def verify_booking(request, slug, token):
     if not customer_allowed(request.user, photographer):
         return HttpResponseForbidden("Sign in with your own verified client account to acknowledge this request.")
     with transaction.atomic():
+        lock_studio(photographer)
         booking = get_object_or_404(PlatformBooking.objects.select_for_update(), photographer=photographer,
             verification_digest=digest(token), verification_expires_at__gt=timezone.now(),
             acknowledged_at__isnull=True, customer__isnull=True, client_email__iexact=request.user.email)
@@ -231,7 +245,11 @@ def verify_booking(request, slug, token):
             session.save(update_fields=["notes"])
             if booking.origin == "photographer":
                 from .booking_approval import confirm_booking
-                confirm_booking(session, actor=request.user, client_acknowledgment=True)
+                try:
+                    confirm_booking(session, actor=request.user, client_acknowledgment=True)
+                except ValidationError:
+                    transaction.set_rollback(True)
+                    return HttpResponseForbidden("This reservation needs studio review before confirmation.")
             else:
                 from .booking_approval import notify_photographer
                 transaction.on_commit(lambda: notify_photographer(session.pk, "A verified client booking is awaiting your approval."))
@@ -249,6 +267,7 @@ def submit_review(request, slug, booking_id):
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             # Lock both provenance and session; recheck eligibility after locking.
+            lock_studio(photographer)
             PlatformBooking.objects.select_for_update().get(pk=booking.pk)
             session = ClientSession.objects.select_for_update().get(pk=booking.session_id)
             booking = get_object_or_404(eligible_bookings(request.user, photographer), pk=booking.pk)

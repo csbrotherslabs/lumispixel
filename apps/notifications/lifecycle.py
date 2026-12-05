@@ -15,6 +15,9 @@ def eligible(delivery):
     """Explicit allowlist of domain checks; unknown kinds fail closed."""
     if not delivery.lifecycle_kind:
         return not delivery.sensitive
+    if delivery.lifecycle_kind == "professional.assignment":
+        from apps.dashboard.assignment_events import delivery_eligible
+        return delivery_eligible(delivery)
     if delivery.lifecycle_kind == "booking.notice":
         from apps.clients.models import ClientSession
         from apps.marketplace.models import PlatformBooking

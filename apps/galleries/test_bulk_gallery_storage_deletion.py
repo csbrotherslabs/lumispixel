@@ -13,6 +13,7 @@ class BulkGalleryDeletionStorageTests(TestCase):
     def setUp(self):
         User = get_user_model()
         self.user = User.objects.create_user(email="bulk-delete@example.com", password="test-pass-123")
+        self.user.mark_email_verified()
         self.photographer = PhotographerProfile.objects.create(user=self.user, onboarding_completed=True)
         self.gallery = Gallery.objects.create(photographer=self.photographer, name="Delete Me", slug="delete-me")
         self.photo = GalleryPhoto.objects.create(
