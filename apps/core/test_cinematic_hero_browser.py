@@ -803,3 +803,76 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             expect(page).to_have_url(self.live_server_url + reverse("ai_engine:photo_search"))
                 finally:
                     context.close()
+
+
+    def test_website_marketing_theme_navigation(self):
+        from playwright.sync_api import expect
+        for width, scripts in ((1440, True), (390, True), (320, False)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": 844},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    url = self.live_server_url + reverse("photographers:websites")
+                    page.goto(url)
+                    root = page.locator("[data-lpp-websites-marketing]")
+                    expect(root.locator("h1")).to_have_count(1)
+                    expect(root.locator("[data-website-theme]")).to_have_count(6)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    card = root.locator('[data-website-theme="frame"]')
+                    image = card.locator("img")
+                    image.scroll_into_view_if_needed()
+                    expect(image).to_have_js_property("complete", True)
+                    self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0)
+                    if scripts:
+                        card.focus()
+                        card.press("Enter")
+                    else:
+                        card.click()
+                    expect(page).to_have_url(self.live_server_url + reverse("photographers:public-theme-demo", args=["frame"]))
+                    expect(page.locator("[data-public-theme-demo]")).to_be_visible()
+                    expect(page.locator('input[name="website_theme"]')).to_have_count(0)
+                    page.get_by_role("link", name="Back to website themes").click()
+                    expect(page).to_have_url(url + "#website-themes")
+                finally:
+                    context.close()
+
+    def test_client_marketing_and_access_guide_responsive(self):
+        from playwright.sync_api import expect
+        for width, scripts in ((1440, True), (390, True), (320, False)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": 844},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("clients:for_clients"))
+                    root = page.locator("[data-lpp-client-marketing]")
+                    expect(root.locator("[data-client-step]")).to_have_count(3)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    action = root.get_by_role("link", name="Find my photos", exact=True).first
+                    expect(action).to_have_css("background-color", "rgb(208, 0, 0)")
+                    action.click()
+                    expect(page).to_have_url(self.live_server_url + reverse("accounts:find-photos-placeholder"))
+                    expect(page.locator("[data-lpp-photo-access-marketing]")).to_be_visible()
+                    expect(page.locator("#preloader")).to_have_count(0)
+                finally:
+                    context.close()
+
+    def test_marketplace_marketing_responsive_preview(self):
+        from playwright.sync_api import expect
+        for width, scripts in ((1440, True), (390, True), (320, False)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": 844},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("marketplace:find_photographer"))
+                    root = page.locator("[data-lpp-marketplace-marketing]")
+                    expect(root.locator("[data-marketplace-style]")).to_have_count(3)
+                    expect(root.locator(".lpp-collection__notice")).to_contain_text("Marketplace preview")
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    expect(root.get_by_role("button")).to_have_count(0)
+                    root.get_by_role("link", name="Explore photographer tools").click()
+                    expect(page).to_have_url(self.live_server_url + reverse("core:for_photographers"))
+                finally:
+                    context.close()

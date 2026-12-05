@@ -1,8 +1,33 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}Photographer Websites | LumisPixel{% endblock %}{% block meta_description %}Build a photography website that presents your portfolio, services, brand, galleries, and inquiry path as one experience.{% endblock %}
-{% block body_class %}marketing-page dpp dpp-websites{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/product_deep_diverse.css' %}">{% endblock %}
-{% block content %}<div class="dpp-page">
-<section class="dpw-hero" aria-labelledby="dpw-title"><div class="container"><a class="dpp-back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left"></i> All products</a><div class="dpw-hero__grid"><div><span class="dpp-kicker">Photographer Websites</span><h1 id="dpw-title">A website that looks like <em>your work feels.</em></h1><p>Showcase your portfolio and connect with clients.</p><div class="dpp-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Building</a><a class="dpp-link" href="#website-system">See the system <i class="bi bi-arrow-down"></i></a></div></div><div class="dpw-canvas" aria-label="Photography website layout preview"><div class="dpw-browser"><span></span><span></span><span></span><small>YOURSTUDIO.COM</small></div><div class="dpw-nav"><b>YOUR / NAME</b><small>WORK&nbsp;&nbsp; ABOUT&nbsp;&nbsp; CONTACT</small></div><div class="dpw-cover"><small>STORIES IN LIGHT</small><strong>MAKE IT<br>MEMORABLE.</strong><i></i></div></div></div></div></section>
-<section class="dpw-system" id="website-system" aria-labelledby="dpw-system-title"><div class="container"><header class="dpp-heading"><span class="dpp-kicker">Designed as one system</span><h2 id="dpw-system-title">Not another template.<br><em>Your digital studio.</em></h2></header><div class="dpw-columns"><article><span>01 / EXPRESS</span><h3>Lead with the work</h3><p>Portfolio-first layouts give your photographs space to speak.</p></article><article><span>02 / CONVERT</span><h3>Make the next step clear</h3><p>Guide the right visitor from discovery to inquiry.</p></article><article><span>03 / CONNECT</span><h3>Keep it in LumisPixel</h3><p>Link your public brand with galleries and studio workflows.</p></article></div></div></section>
-<section class="dpw-launch" aria-labelledby="dpw-launch-title"><div class="container"><span class="dpp-kicker">From blank canvas to live</span><h2 id="dpw-launch-title">Choose. Shape. Publish.</h2><ol><li><span>01</span><strong>Select a foundation</strong></li><li><span>02</span><strong>Apply your brand</strong></li><li><span>03</span><strong>Curate the portfolio</strong></li><li><span>04</span><strong>Open the door</strong></li></ol><div class="dpp-final"><p>Build a home for the work—and a path to the next client.</p><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Building</a></div></div></section>
-</div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Photographer Websites | LumisPixel{% endblock %}
+{% block meta_description %}Choose a photography website theme, personalize your portfolio and connect with clients.{% endblock %}
+{% block body_class %}page-websites-marketing lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}"><link rel="stylesheet" href="{% static 'css/public_marketing_collection.css' %}">{% endblock %}
+{% block content %}
+<div class="lpp-detail lpp-collection" data-lpp-websites-marketing>
+  <section class="lpp-detail__hero" data-lpp-theme="dark" aria-labelledby="marketing-title"><div class="lpp-container">
+    <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
+    <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WEBSITES</p><h1 class="lpp-heading" id="marketing-title">Build a website that <em class="lpp-editorial">showcases your work.</em></h1><p class="lpp-copy">Choose a photography-first theme, add your portfolio and business information, and publish a website when your account and content are ready.</p>
+    <div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-button lpp-button--outline" href="#website-themes">Explore themes</a></div>
+  </div></section>
+  <section class="lpp-collection__showcase" id="website-themes" aria-labelledby="website-themes-title"><div class="lpp-container">
+    <header class="lpp-detail__section-head"><h2 id="website-themes-title">Six website themes</h2><p>Open a full sample website to explore its layout.</p></header>
+    <div class="lpp-collection__grid">{% for theme in themes %}
+      <a class="lpp-collection__card" data-website-theme="{{ theme.slug }}" href="{% url 'photographers:public-theme-demo' theme.slug %}">
+        <div class="lpp-collection__theme-art" style="--theme-accent:{{ theme.accent }}"><span class="lpp-collection__theme-browser"><i></i><i></i><i></i><small>Sample website</small></span><img src="{% static theme.marketing_image %}" alt="" loading="lazy" decoding="async"><span class="lpp-collection__theme-name">{{ theme.name }}</span></div>
+        <div class="lpp-collection__copy"><h3>{{ theme.name }}</h3><p>{{ theme.best_for }}</p><span class="lpp-collection__action">View theme demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+      </a>{% endfor %}</div><p class="lpp-collection__note">Sample websites use fictional studio details and illustrative content. They are not live photographer listings.</p>
+  </div></section>
+  <section class="lpp-detail__features" id="website-system" aria-labelledby="website-system-title"><div class="lpp-container">
+    <header class="lpp-detail__section-head"><h2 id="website-system-title">Make it your own</h2><p>Choose the sections and information that suit your business.</p></header>
+    <div class="lpp-detail__feature-grid"><article class="lpp-detail__feature" data-marketing-feature="portfolio"><span class="lpp-detail__icon"><i class="bi bi-images" aria-hidden="true"></i></span><h3>Portfolio</h3><p>Present selected work and photography specialties.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="branding"><span class="lpp-detail__icon"><i class="bi bi-palette" aria-hidden="true"></i></span><h3>Brand & layout</h3><p>Choose a theme, organize sections and personalize your business details.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="services"><span class="lpp-detail__icon"><i class="bi bi-card-list" aria-hidden="true"></i></span><h3>Services & about</h3><p>Explain your offerings and introduce your studio.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="contact"><span class="lpp-detail__icon"><i class="bi bi-chat-dots" aria-hidden="true"></i></span><h3>Client inquiries</h3><p>Give visitors a contact path using your configured website information.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="mobile"><span class="lpp-detail__icon"><i class="bi bi-phone" aria-hidden="true"></i></span><h3>Responsive presentation</h3><p>Show your work on desktop, tablet and mobile.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="publishing"><span class="lpp-detail__icon"><i class="bi bi-globe" aria-hidden="true"></i></span><h3>Publish your website</h3><p>Prepare and publish your site when account and publication requirements are met.</p></article></div>
+  </div></section>
+  <section class="lpp-detail__closing" aria-labelledby="marketing-next-title"><div class="lpp-container"><div class="lpp-detail__closing-inner"><div><h2 id="marketing-next-title">Ready to build your website?</h2><p>Explore your workspace or compare the available plans.</p></div><div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing <span aria-hidden="true">↗</span></a></div></div></div></section>
+</div>
+{% endblock %}

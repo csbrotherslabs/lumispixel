@@ -400,4 +400,6 @@ def client_dashboard(request):
 
 @login_required
 def placeholder_view(request, title):
+    if title == "Find My Photos":
+        return render(request, "accounts/photo_access_guide.html")
     return render(request, "accounts/placeholder.html", {"title": title})

@@ -552,7 +552,10 @@ class MarketingBehaviorTests(TestCase):
         for route, args in (("core:index", []), ("core:pricing", []),
                             ("core:gallery_demo", ["standard"]), ("core:products", []),
                             ("core:for_photographers", []), ("galleries:client_galleries", []),
-                            ("ai_engine:photo_search", []), ("ai_engine:editing_culling", [])):
+                            ("ai_engine:photo_search", []), ("ai_engine:editing_culling", []),
+                            ("photographers:websites", []), ("clients:for_clients", []),
+                            ("marketplace:find_photographer", []), ("marketplace:marketplace", []),
+                            ("accounts:find-photos-placeholder", [])):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
@@ -692,3 +695,62 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(overview, f'href="{reverse("accounts:find-photos-placeholder")}"')
         production = self.client.get(reverse("ai_engine:editing_culling"))
         self.assertContains(production, f'href="{reverse("ai_engine:photo_search")}"')
+
+
+    def test_website_marketing_and_public_theme_demos(self):
+        from apps.accounts.models import PhotographerWebsiteProfile
+        from apps.photographers.themes import theme_options
+        from apps.photographers.templatetags.theme_preview_media import THEME_PREVIEW_MEDIA
+        from django.contrib.staticfiles import finders
+        from PIL import Image
+
+        url = reverse("photographers:websites")
+        response = self.client.get(url)
+        self.assertContains(response, "data-website-theme=", count=6)
+        self.assertContains(response, "data-marketing-feature=", count=6)
+        before = PhotographerWebsiteProfile.objects.count()
+        for theme in theme_options():
+            with self.subTest(theme=theme["slug"]):
+                demo_url = reverse("photographers:public-theme-demo", args=[theme["slug"]])
+                self.assertContains(response, f'data-website-theme="{theme["slug"]}" href="{demo_url}"', count=1)
+                image = finders.find(THEME_PREVIEW_MEDIA[theme["slug"]]["hero"][0])
+                self.assertIsNotNone(image)
+                with Image.open(image) as asset:
+                    asset.verify()
+                demo = self.client.get(demo_url)
+                self.assertEqual(demo.status_code, 200)
+                self.assertTemplateUsed(demo, theme["preview_template"])
+                self.assertContains(demo, "data-public-theme-demo")
+                self.assertContains(demo, "Fictional studio and example content")
+                self.assertContains(demo, f'href="{url}#website-themes"')
+                self.assertNotContains(demo, 'name="website_theme"')
+                self.assertNotContains(demo, "verified reviews")
+                self.assertNotContains(demo, "mailto:hello@example.com")
+                self.assertEqual(self.client.post(demo_url).status_code, 405)
+        self.assertEqual(PhotographerWebsiteProfile.objects.count(), before)
+        self.assertEqual(self.client.get(reverse("photographers:public-theme-demo", args=["unknown"])).status_code, 404)
+
+    def test_client_marketing_and_photo_access_guide(self):
+        response = self.client.get(reverse("clients:for_clients"))
+        self.assertContains(response, "data-client-step=", count=3)
+        self.assertContains(response, "data-marketing-feature=", count=3)
+        self.assertContains(response, "AI discovery — in development")
+        self.assertContains(response, f'href="{reverse("accounts:find-photos-placeholder")}"')
+        guide = self.client.get(reverse("accounts:find-photos-placeholder"))
+        self.assertTemplateUsed(guide, "accounts/photo_access_guide.html")
+        self.assertContains(guide, "Public AI photo discovery is still in development.")
+        self.assertContains(guide, f'href="{reverse("accounts:login")}"')
+        self.assertNotContains(guide, 'type="file"')
+
+    def test_marketplace_marketing_is_an_honest_preview(self):
+        for route in ("marketplace:find_photographer", "marketplace:marketplace"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertTemplateUsed(response, "marketplace/find_photographer.html")
+                self.assertContains(response, "data-marketplace-style=", count=3)
+                self.assertContains(response, "data-marketing-feature=", count=3)
+                self.assertContains(response, "Marketplace preview.")
+                self.assertContains(response, "not live photographer listings")
+                self.assertNotContains(response, "dpm-search")
+                self.assertNotContains(response, "css/product_deep_diverse.css")
+                self.assertContains(response, f'href="{reverse("core:for_photographers")}"')

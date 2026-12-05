@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Find My Photos | LumisPixel{% endblock %}
+{% block meta_description %}Learn how to open your photographer's gallery or sign in to your client account.{% endblock %}
+{% block body_class %}page-photo-access-marketing lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}"><link rel="stylesheet" href="{% static 'css/public_marketing_collection.css' %}">{% endblock %}
+{% block content %}
+<div class="lpp-detail lpp-collection" data-lpp-photo-access-marketing>
+  <section class="lpp-detail__hero" data-lpp-theme="dark" aria-labelledby="marketing-title"><div class="lpp-container">
+    <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
+    <p class="lpp-kicker">PRODUCTS / PHOTO ACCESS</p><h1 class="lpp-heading" id="marketing-title">Access your <em class="lpp-editorial">photographs.</em></h1><p class="lpp-copy">Use the private gallery invitation or QR code shared by your photographer. Public AI photo discovery is still in development.</p>
+    <div class="lpp-actions">{% if request.user.is_authenticated and request.user.has_client_profile %}<a class="lpp-button lpp-button--primary" href="{% url 'clients:dashboard' %}">Open client dashboard <span aria-hidden="true">↗</span></a>{% elif not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:login' %}">Sign in <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}<a class="lpp-button lpp-button--outline" href="{% url 'clients:for_clients' %}">Client experience <span aria-hidden="true">↗</span></a></div>
+  </div></section>
+  <section class="lpp-detail__features" id="photo-access-options" aria-labelledby="photo-access-options-title"><div class="lpp-container">
+    <header class="lpp-detail__section-head"><h2 id="photo-access-options-title">How to open your gallery</h2><p>A gallery invitation is the best place to start.</p></header>
+    <div class="lpp-detail__feature-grid"><article class="lpp-detail__feature" data-marketing-feature="invitation"><span class="lpp-detail__icon"><i class="bi bi-envelope" aria-hidden="true"></i></span><h3>Check your invitation</h3><p>Open the link sent by your photographer and follow the access instructions.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="account"><span class="lpp-detail__icon"><i class="bi bi-person-circle" aria-hidden="true"></i></span><h3>Check your client account</h3><p>Sign in to view galleries associated with your client account, if available.</p></article>
+<article class="lpp-detail__feature" data-marketing-feature="help"><span class="lpp-detail__icon"><i class="bi bi-chat-dots" aria-hidden="true"></i></span><h3>Ask your photographer</h3><p>If the link is missing, expired or access is denied, contact your photographer for help.</p></article></div>
+  </div></section>
+  <section class="lpp-detail__closing" aria-labelledby="marketing-next-title"><div class="lpp-container"><div class="lpp-detail__closing-inner"><div><h2 id="marketing-next-title">Explore the gallery experience</h2><p>See sample gallery designs without using your personal photographs.</p></div><div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'galleries:client_galleries' %}">Explore gallery designs <span aria-hidden="true">↗</span></a></div></div></div></section>
+</div>
+{% endblock %}
