@@ -33,3 +33,23 @@ Sign in and verify workspace switching, notification drawer focus restoration,
 account settings and sign-out. Confirm actual workspace and private-gallery
 navigation is unchanged. Browser and Django runtime validation must be run
 locally or in CI.
+
+
+## HP3.2 — Shared public signup action and navigation coverage
+
+The same premium navbar now also covers public sign-in, Get Started,
+account creation and account recovery/verification routes. The account-choice
+page no longer includes its dormant second header. Public product and
+client-facing marketing pages remain part of the shared shell, while actual
+client portals, private galleries, studio/professional workspaces, account
+settings, onboarding, internal operations, private tickets, and separately
+branded photographer sites and booking flows remain isolated. Error templates
+without a resolved public route retain their safe legacy fallback.
+
+A public-shell marker loads one signup stylesheet after page-specific styles.
+It uses champagne #d6b77c with dark ink #211d1a and distinct hover/active states
+for links to Get Started and account signup, including legacy buttons, the
+premium hero/navbar, mobile and pricing actions. The dynamic homepage Free
+plan marker also uses the shared style without changing its destination.
+Other button actions and semantic status colors remain unchanged. If account
+entry URLs change, update the shared selectors and associated tests.

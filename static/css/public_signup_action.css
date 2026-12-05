@@ -1,0 +1,79 @@
+/* Shared public signup action. Route-based selectors cover server-rendered
+   legacy buttons, the premium navbar/hero, and dynamic pricing cards.
+   Only the public shell opts in; workspace, client delivery and admin
+   controls keep their own semantic colors. */
+[data-lpp-public-shell] {
+  --lp-signup-bg: #d6b77c;
+  --lp-signup-hover: #e8ce98;
+  --lp-signup-active: #c4a167;
+  --lp-signup-ink: #211d1a;
+  --lp-signup-focus: #921333;
+}
+
+/* Public signup URLs are stable named routes in apps/accounts/urls.py.
+   Match exact paths and query/fragment variants, not arbitrary substrings.
+   The explicit marker covers pricing cards whose CTA currently leads to pricing. */
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"],
+  [data-lpp-signup-action]
+) {
+  background: var(--lp-signup-bg) !important;
+  border-color: var(--lp-signup-bg) !important;
+  color: var(--lp-signup-ink) !important;
+  text-decoration: none;
+}
+/* Legacy animated .btn wrappers have their own paint and text rules. */
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action]
+) :is(.btn-wrap, .text-first, .text-second, i, span) { color: var(--lp-signup-ink) !important; }
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action]
+):is(.btn, .btn-one, .btn-two)::before,
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action]
+):is(.btn, .btn-one, .btn-two)::after { background: transparent !important; }
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action]
+):is(:hover, :focus-visible) {
+  background: var(--lp-signup-hover) !important;
+  border-color: var(--lp-signup-hover) !important;
+  color: var(--lp-signup-ink) !important;
+}
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action]
+):active {
+  background: var(--lp-signup-active) !important;
+  border-color: var(--lp-signup-active) !important;
+}
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action]
+):focus-visible {
+  outline: 2px solid var(--lp-signup-focus) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px #fff !important;
+}
+/* Former text-style signup actions get a compact, deliberate button surface. */
+body[data-lpp-public-shell] a:is(.lpp-text-link, .lpm-link, .lpm-text-link, .lp-marketplace__join)[href="/get-started/"] {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: .5rem; min-height: 44px; padding: .5rem .875rem;
+  border-radius: .5rem; text-align: center;
+}
+/* The account-choice hero previously had a hidden bespoke topbar and no
+   fixed-header clearance. Reserve exactly the shared navbar height. */
+body.get-started-page[data-lpp-public-shell]:has(.lpp-nav[data-lpp-enhanced]) #main-content {
+  padding-top: calc(var(--lpp-nav-height) + 1px);
+}

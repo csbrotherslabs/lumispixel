@@ -22,8 +22,9 @@
             return "<li>" + escapeHtml(feature) + "</li>";
         }).join("");
         var ctaLabel = plan.available ? (plan.code === "free" ? "Start Free" : "Choose " + plan.name) : "View " + plan.name;
+        var signupMarker = plan.available && plan.code === "free" ? " data-lpp-signup-action" : "";
         var cta = pricingUrl
-            ? '<a class="lumis-pricing-card__cta' + primaryClass + '" href="' + escapeHtml(pricingUrl) + '">' + escapeHtml(ctaLabel) + "</a>"
+            ? '<a class="lumis-pricing-card__cta' + primaryClass + '"' + signupMarker + ' href="' + escapeHtml(pricingUrl) + '">' + escapeHtml(ctaLabel) + "</a>"
             : "";
 
         return '<article class="lumis-pricing-card' + featuredClass + '" data-home-plan="' + escapeHtml(plan.code) + '">' +

@@ -270,7 +270,7 @@ class MarketingBehaviorTests(TestCase):
         from types import SimpleNamespace
         from .templatetags.premium_navigation import premium_navigation
 
-        for route in ("accounts:login", "accounts:account-settings",
+        for route in ("accounts:account-settings",
                       "photographer_workspace:dashboard", "clients:dashboard",
                       "galleries:stable_gallery_access", "photographers:website-builder",
                       "core:robots_txt", "internal_ops:dashboard", ""):
@@ -315,3 +315,43 @@ class MarketingBehaviorTests(TestCase):
         pricing = self.client.get(reverse("core:pricing"))
         self.assertTemplateNotUsed(pricing, "components/premium_cinematic_hero.html")
         self.assertNotContains(pricing, "public_cinematic_hero.")
+
+
+    def test_public_account_entry_uses_shared_navbar_and_signup_styles(self):
+        for route in ("accounts:get-started", "accounts:login",
+                      "accounts:client-signup", "accounts:photographer-signup",
+                      "accounts:password-reset", "accounts:password-reset-done",
+                      "accounts:password-reset-complete"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
+                self.assertContains(response, 'data-lpp-public-shell', count=1)
+                self.assertContains(response, 'id="lpp-nav-content"', count=1)
+                self.assertContains(response, "css/public_signup_action.css", count=1)
+                self.assertNotContains(response, 'class="mr_menu"')
+                self.assertNotContains(response, 'class="lumis-get-started__topbar"')
+
+    def test_shared_signup_styles_are_loaded_once_on_public_pages(self):
+        for route in self.top_level_routes + ("core:for_photographers",
+                                               "marketplace:find_photographer"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "css/public_signup_action.css", count=1)
+                self.assertContains(response, 'data-lpp-public-shell', count=1)
+                self.assertContains(response, f'href="{reverse("accounts:get-started")}"')
+
+    def test_public_shell_route_boundaries_for_account_and_client_workflows(self):
+        from types import SimpleNamespace
+        from .templatetags.premium_navigation import premium_navigation
+
+        for route in ("accounts:professional-dashboard", "accounts:account-settings",
+                      "accounts:client-dashboard", "clients:dashboard", "clients:contract-review",
+                      "photographer_workspace:dashboard", "photographers:setup-dashboard",
+                      "galleries:stable_gallery_access", "galleries:client_gallery_access",
+                      "internal_ops:dashboard", "support_ticket_detail",
+                      "public-photographer-website", "public-photographer-booking",
+                      "public-booking-verify", "notifications:index"):
+            with self.subTest(route=route):
+                request = SimpleNamespace(resolver_match=SimpleNamespace(view_name=route))
+                self.assertFalse(premium_navigation(request)["enabled"])

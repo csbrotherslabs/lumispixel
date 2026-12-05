@@ -1,5 +1,5 @@
 /* HP2 refinement — shared marketing navigation, tokens scoped to its own root. */
-.lpp-public { --lpp-nav-height: 76px; }
+.lpp-public, [data-lpp-public-shell] { --lpp-nav-height: 76px; }
 .header.lpp-nav.lpp-public {
   --lpp-bg: var(--lpp-obsidian); --lpp-fg: var(--lpp-ivory);
   --lpp-muted: var(--lpp-muted-dark); --lpp-border: var(--lpp-border-dark);
@@ -50,7 +50,7 @@
 .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__list { flex-wrap: wrap; justify-content: flex-start; }
 .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__group:has(details[open]) { display: block; flex-basis: 100%; }
 @media (max-width: 1279px) {
-  .lpp-public { --lpp-nav-height: 68px; }
+  .lpp-public, [data-lpp-public-shell] { --lpp-nav-height: 68px; }
   .lpp-nav.lpp-public .lpp-nav__bar { min-height: var(--lpp-nav-height); flex-wrap: wrap; row-gap: 0; }
   .lpp-nav.lpp-public[data-lpp-enhanced] .lpp-nav__toggle { display: inline-flex; }
   .lpp-nav.lpp-public .lpp-nav__content { flex: 0 0 100%; display: block; padding: 0 0 1rem; min-width: 0; }
