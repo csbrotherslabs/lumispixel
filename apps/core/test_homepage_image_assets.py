@@ -69,13 +69,13 @@ class HomepageImageAssetTests(SimpleTestCase):
                         self.assertGreater(image.height, 0)
 
 
-    def test_marketing_artwork_and_retained_pattern(self):
+    def test_retired_marketing_artwork_and_retained_pattern(self):
         from xml.etree import ElementTree
-        from apps.core.templatetags.marketing_artwork import FALLBACKS
 
         root = Path(settings.BASE_DIR) / "static" / "img" / "marketing"
         self.assertFalse(list((root / "heroes").glob("*.svg")))
         self.assertFalse(list((root / "products").glob("*.svg")))
+        self.assertFalse(list((root / "products").glob("*.webp")))
         pattern = root / "patterns" / "editorial-contours.svg"
         self.assertIsNotNone(finders.find("img/marketing/patterns/editorial-contours.svg"))
         self.assertLess(pattern.stat().st_size, 20_000)
@@ -87,38 +87,16 @@ class HomepageImageAssetTests(SimpleTestCase):
                 self.assertFalse(attribute.lower().startswith("on"))
                 self.assertNotIn("url(", value.lower())
                 self.assertNotIn(attribute.split("}")[-1], {"href", "src"})
-        installed = []
-        for slug, fallback in FALLBACKS.items():
-            with self.subTest(slug=slug):
-                path = finders.find(fallback)
-                self.assertIsNotNone(path)
-                with Image.open(path) as image:
-                    image.verify()
-                artwork = finders.find(f"img/marketing/products/{slug}.webp")
-                if artwork:
-                    installed.append(slug)
-                    self.assertLess(Path(artwork).stat().st_size, 60_000)
-                    with Image.open(artwork) as image:
-                        self.assertEqual(image.format, "WEBP")
-                        self.assertEqual(image.size, (512, 512))
-                        image.verify()
-        self.assertIn(len(installed), (0, len(FALLBACKS)), "Install all six artwork files together")
 
-    def test_marketing_artwork_resolves_installed_file_or_existing_fallback(self):
-        from unittest.mock import patch
-        from types import SimpleNamespace
-        from apps.core.templatetags import marketing_artwork as art
-
-        slug = "client-galleries"
-        preferred = f"img/marketing/products/{slug}.webp"
-        fallback = art.FALLBACKS[slug]
-        with patch.object(art, "staticfiles_storage", SimpleNamespace()):
-            with patch.object(art.finders, "find", return_value=None):
-                self.assertEqual(art.artwork_path(slug), fallback)
-            with patch.object(art.finders, "find", return_value="installed.webp"):
-                self.assertEqual(art.artwork_path(slug), preferred)
-        with self.settings(DEBUG=False):
-            with patch.object(art, "staticfiles_storage", SimpleNamespace(hashed_files={})):
-                self.assertEqual(art.artwork_path(slug), fallback)
-            with patch.object(art, "staticfiles_storage", SimpleNamespace(hashed_files={preferred: "hashed.webp"})):
-                self.assertEqual(art.artwork_path(slug), preferred)
+    def test_product_marketing_templates_have_no_retired_hero_art(self):
+        paths = (
+            "products.html", "for_photographers.html", "client_galleries.html",
+            "ai_photo_search.html", "ai_editing_culling.html", "photographer_websites.html",
+            "for_clients.html", "marketplace/find_photographer.html", "accounts/photo_access_guide.html",
+        )
+        for name in paths:
+            with self.subTest(template=name):
+                source = (Path(settings.BASE_DIR) / "templates" / name).read_text(encoding="utf-8")
+                self.assertNotIn("lpp-marketing-hero-art", source)
+                self.assertNotIn("marketing_artwork", source)
+                self.assertNotIn("img/marketing/products/", source)

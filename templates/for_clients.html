@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static marketing_artwork %}
+{% load static %}
 {% block title %}Client Experience | LumisPixel{% endblock %}
 {% block meta_description %}Access your photographer's galleries, save favorites and download or share images when permitted.{% endblock %}
 {% block body_class %}page-client-marketing lpp-public{% endblock %}
@@ -8,7 +8,7 @@
 <div class="lpp-detail lpp-collection" data-lpp-client-marketing>
   <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="client-experience" aria-labelledby="marketing-title"><div class="lpp-container">
     <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
-    <p class="lpp-kicker">PRODUCTS / CLIENT EXPERIENCE</p><div class="lpp-marketing-hero-art" aria-hidden="true"><span>Your photographs</span><img src="{% marketing_artwork 'client-experience' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
+    <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">PRODUCTS / CLIENT EXPERIENCE</span><span class="lpp-marketing-mobile-copy">Your photographs</span></p>
       <h1 class="lpp-heading" id="marketing-title"><span class="lpp-marketing-desktop-copy">Find and enjoy <em class="lpp-editorial">your photographs.</em></span><span class="lpp-marketing-mobile-copy">Client Experience</span></h1><p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Open the gallery shared by your photographer, revisit your favorite moments and download or share images when permitted.</span><span class="lpp-marketing-mobile-copy">Open galleries, save favorites and download when allowed.</span></p>
     <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="#client-experience">How it works</a></div>
   </div></section>

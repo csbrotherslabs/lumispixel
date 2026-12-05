@@ -1003,23 +1003,33 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     with self.subTest(width=width, route=route):
                         page.goto(self.live_server_url + reverse(route))
                         hero = page.locator(f'[data-marketing-hero="{theme}"]')
-                        art = hero.locator(".lpp-marketing-hero-art img")
                         expect(hero).to_have_count(1)
+                        expect(hero.locator(".lpp-marketing-hero-art")).to_have_count(0)
                         if width < 768:
                             expect(hero).to_have_css("background-color", color)
                             expect(hero.locator("h1")).to_have_css("color", "rgb(33, 29, 26)")
-                            if route == "core:for_photographers":
-                                expect(art).to_have_count(0)
-                                expect(hero.locator("[data-workspace-dashboard-preview]")).to_be_visible()
-                            else:
-                                expect(art).to_be_visible()
-                                art.scroll_into_view_if_needed()
-                                expect(art).to_have_js_property("complete", True)
-                                self.assertGreater(art.evaluate("(img) => img.naturalWidth"), 0)
-                                self.assertIn(".webp", art.get_attribute("src"))
+                            expect(hero.locator(".lpp-kicker")).to_be_visible()
+                            expect(hero.locator(".lpp-kicker .lpp-marketing-mobile-copy")).to_be_visible()
+                            expect(hero.locator(".lpp-kicker .lpp-marketing-desktop-copy")).to_be_hidden()
+                            root = page.locator(".lpp-products, .lpp-detail")
+                            for rail in root.locator(".lpp-marketing-rail").all():
+                                expect(rail).to_have_css("align-items", "start")
+                                expect(rail).to_have_css("overflow-x", "auto")
+                            for card in root.locator(".lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card)").all():
+                                expect(card).to_have_css("align-self", "start")
+                                actions = card.locator(":scope > a, :scope > .lpp-detail__feature-links, :scope > .lpp-products__card-action")
+                                if actions.count():
+                                    description = card.locator("p").bounding_box()
+                                    action = actions.first.bounding_box()
+                                    self.assertLessEqual(action["y"] - description["y"] - description["height"], 24)
+                            closing = root.locator(".lpp-detail__closing, .lpp-products__closing")
+                            expect(closing).to_have_css("padding-top", "0px")
                         else:
                             expect(hero).to_have_css("background-color", "rgb(20, 19, 19)")
-                            expect(art).to_be_hidden()
+                            expect(hero.locator(".lpp-kicker .lpp-marketing-desktop-copy")).to_be_visible()
+                            expect(hero.locator(".lpp-kicker .lpp-marketing-mobile-copy")).to_be_hidden()
+                        if route == "core:for_photographers":
+                            expect(hero.locator("[data-workspace-dashboard-preview]")).to_be_visible()
                         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
                         if route == "core:products":
                             cards = page.locator("[data-product-card]")

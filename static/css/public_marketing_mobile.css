@@ -111,9 +111,9 @@
 }
 
 
-/* MP7.5 — editorial mobile heroes and Option B editorial cards only.
-   Hero artwork is retained independently; desktop layouts are unchanged. */
-:is(.lpp-products,.lpp-detail) :is(.lpp-marketing-hero-art,.lpp-marketing-feature-number) { display:none; }
+/* MP7.6.1 — cohesive editorial mobile heroes and Option B cards.
+   Product showcases remain separate from the hero copy; desktop layouts are retained. */
+:is(.lpp-products,.lpp-detail) .lpp-marketing-feature-number { display:none; }
 @media(max-width:767px) {
     [data-marketing-hero="products"] { --mp-hero:#eee5d9; --mp-accent:#795c43; }
     [data-marketing-hero="photographer-workspace"] { --mp-hero:#e8ebe3; --mp-accent:#52674f; }
@@ -152,16 +152,6 @@
         color:#514943; font-size:.77rem; margin:0 0 .85rem; line-height:1.45;
     }
     .lpp-detail [data-marketing-hero] :is(.lpp-ai-marketing__notice,.lpp-collection__notice) i { color:#921333; }
-    :is(.lpp-products,.lpp-detail) .lpp-marketing-hero-art {
-        display:flex; align-items:flex-end; justify-content:space-between;
-        gap:.5rem; min-width:0; margin:0 0 .5rem;
-        background:url("../img/marketing/patterns/editorial-contours.svg") right center/auto 100% no-repeat;
-    }
-    .lpp-marketing-hero-art > span {
-        flex:1; min-width:0; color:var(--mp-accent,#795c43);
-        font:600 .66rem/1.4 var(--lpp-font-body); text-transform:uppercase; letter-spacing:.12em;
-    }
-    .lpp-marketing-hero-art > img { display:block; width:clamp(100px,36%,155px); height:auto; flex:none; }
     .lpp-detail [data-marketing-hero] .lpp-detail__hero-grid { gap:1rem; }
     .lpp-detail [data-marketing-hero] .lpp-detail__visual { border-color:#a89c92; background:#fff; }
     .lpp-detail [data-marketing-hero] .lpp-detail__visual figcaption { color:#514943; border-color:#ddd3c8; }
@@ -227,19 +217,6 @@
     .lpp-products .lpp-products__card, .lpp-detail .lpp-detail__feature { border:1px solid CanvasText; }
 }
 
-/* MP7.4 hero artwork remains separate from the editorial cards. */
-@media(max-width:767px) {
-    :is(.lpp-products,.lpp-detail) .lpp-marketing-hero-art {
-        align-items:center; min-height:78px;
-        background-size:auto 85%;
-    }
-    .lpp-marketing-hero-art > img {
-        display:block; width:clamp(90px,35%,145px); aspect-ratio:1;
-        height:auto; object-fit:cover; border-radius:12px;
-        box-shadow:0 5px 16px #211d1a18; flex:none;
-    }
-}
-
 /* MP7.6 — approved Photographer Workspace marketing composition.
    A self-contained HTML/CSS dashboard concept; no image download or private data. */
 .lpp-public [data-lpp-workspace-marketing] .lpp-workspace-preview {
@@ -301,7 +278,39 @@
     text-align:center; background:#fff; color:#514943; border-color:#dce3db; padding:.5rem .6rem;
 }
 @media(max-width:767px) {
-    .lpp-public [data-lpp-workspace-marketing] > section { min-height:0; margin-block:0; }
+    /* Neutralize legacy section sizing only inside the redesigned public product pages. */
+    .lpp-public :is(.lpp-products,.lpp-detail) > section { min-height:0; height:auto; margin-block:0; }
+    .lpp-public :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-kicker {
+        display:block; margin:0 0 .35rem; color:var(--mp-accent,#795c43);
+        font-size:.67rem; line-height:1.4;
+    }
+    .lpp-public :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-heading {
+        font-size:clamp(2rem,8.5vw,2.65rem); line-height:1.12;
+        margin:0 0 .55rem; text-wrap:balance;
+    }
+    .lpp-public :is(.lpp-products,.lpp-detail) [data-marketing-hero] .lpp-copy { margin:0 0 .85rem; }
+    .lpp-public :is(.lpp-products,.lpp-detail) :is(.lpp-detail__features,.lpp-products__catalog,.lpp-gallery-marketing__designs,.lpp-collection__showcase) {
+        padding-block:1rem .5rem; scroll-margin-top:calc(var(--lpp-nav-height,64px) + .5rem);
+    }
+    .lpp-public .lpp-detail .lpp-ai-marketing__boundaries { padding:0 0 .85rem; }
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-rail {
+        align-items:start; align-content:start; height:auto; min-height:0; margin:0; padding:4px 4px .65rem;
+    }
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-rail:is(.lpp-detail__feature-grid,.lpp-products__grid) {
+        grid-template-columns:none; grid-template-rows:auto; grid-auto-flow:column;
+        grid-auto-columns:clamp(180px,72%,255px);
+    }
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card) {
+        height:auto; min-height:0; align-self:start; padding:.8rem;
+        background-size:150px 68px; background-position:right top;
+    }
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card) h3 { margin:.65rem 0 .3rem; }
+    .lpp-public :is(.lpp-products,.lpp-detail) .lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card) p { margin:0 0 .65rem; }
+    .lpp-public :is(.lpp-products,.lpp-detail) :is(.lpp-detail__feature > a,.lpp-detail__feature-links,.lpp-products__card-action,.lpp-ai-marketing__example,.lpp-collection__action,.lpp-gallery-marketing__design-copy > span) { margin-top:0; }
+    .lpp-public :is(.lpp-products,.lpp-detail) :is(.lpp-detail__closing,.lpp-products__closing) { padding:0 0 1.25rem; }
+    .lpp-public :is(.lpp-products,.lpp-detail) :is(.lpp-detail__closing-inner,.lpp-products__closing-inner) { margin:0; padding-top:.85rem; }
+    .lpp-public :is(.lpp-products,.lpp-detail) :is(.lpp-detail__closing-inner,.lpp-products__closing-inner) > div:first-child { width:100%; }
+    .lpp-public :is(.lpp-products,.lpp-detail) :is(.lpp-detail__closing,.lpp-products__closing) .lpp-text-link { text-decoration:none; }
     .lpp-public [data-lpp-workspace-marketing] .lpp-detail__hero-grid { gap:1rem; align-items:start; }
     .lpp-public [data-lpp-workspace-marketing] .lpp-detail__hero .lpp-kicker {
         display:block; margin:0 0 .35rem; color:#52674f; font-size:.67rem; line-height:1.4;
@@ -311,27 +320,7 @@
         max-width:13ch; text-wrap:wrap; overflow-wrap:normal;
     }
     .lpp-public [data-lpp-workspace-marketing] .lpp-detail__hero .lpp-copy { margin:0 0 .85rem; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__features {
-        padding-block:1rem .5rem; scroll-margin-top:calc(var(--lpp-nav-height,64px) + .5rem);
-    }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature-grid {
-        grid-template-columns:none; grid-template-rows:auto; grid-auto-flow:column;
-        grid-auto-columns:clamp(180px,72%,255px); align-items:start; align-content:start;
-        height:auto; min-height:0; margin:0; padding:4px 4px .65rem;
-    }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature {
-        height:auto; min-height:0; align-self:start; padding:.8rem;
-        background-size:150px 68px; background-position:right top;
-    }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature h3 { margin:.65rem 0 .3rem; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature p { margin:0 0 .65rem; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature > a,
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature-links { margin-top:0; }
     .lpp-public [data-lpp-workspace-marketing] .lpp-detail__feature > a { justify-content:space-between; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__closing { padding:0 0 1.25rem; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__closing-inner { margin:0; padding-top:.85rem; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__closing-inner > div:first-child { width:100%; }
-    .lpp-public [data-lpp-workspace-marketing] .lpp-detail__closing .lpp-text-link { text-decoration:none; }
 }
 @media(max-width:360px) {
     .lpp-workspace-preview__sidebar i { display:none; }

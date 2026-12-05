@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static marketing_artwork %}
+{% load static %}
 {% block body_class %}page-ai-marketing lpp-public{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}"><link rel="stylesheet" href="{% static 'css/public_ai_marketing.css' %}">{% endblock %}
 {% block title %}AI Editing &amp; Culling | LumisPixel{% endblock %}
@@ -9,8 +9,7 @@
   <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="ai-photo-tools" aria-labelledby="ai-marketing-title">
     <div class="lpp-container">
       <a class="lpp-detail__back" href="{% url 'ai_engine:photo_search' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All AI photo tools</a>
-      <p class="lpp-kicker">PRODUCTS / AI EDITING &amp; CULLING</p>
-      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Production tools</span><img src="{% marketing_artwork 'ai-photo-tools' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
+      <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">PRODUCTS / AI EDITING &amp; CULLING</span><span class="lpp-marketing-mobile-copy">Production tools</span></p>
       <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Review and edit <em class="lpp-editorial">with your style in control.</em></span><span class="lpp-marketing-mobile-copy">AI Editing &amp; Culling</span></h1>
       <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Planned tools to help photographers compare similar images, review quality and consider editing adjustments before delivery.</span><span class="lpp-marketing-mobile-copy">Planned assistance for reviewing and editing photos.</span></p>
       <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> <span class="lpp-marketing-desktop-copy">Planned capabilities. These examples do not run AI. Public release is pending.</span><span class="lpp-marketing-mobile-copy">Planned tools. No live AI yet.</span></p>

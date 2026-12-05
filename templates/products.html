@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static marketing_artwork %}
+{% load static %}
 
 {% block title %}Products | LumisPixel Photography Platform{% endblock %}
 {% block meta_description %}Explore LumisPixel's photographer workspace, client galleries, websites, client experience, and planned AI photo tools and marketplace.{% endblock %}
@@ -14,8 +14,7 @@
 <div class="lpp-products" data-lpp-products>
   <section class="lpp-products__intro" data-lpp-theme="dark" data-marketing-hero="products" aria-labelledby="products-title">
     <div class="lpp-container">
-      <p class="lpp-kicker">LUMISPIXEL / PRODUCTS</p>
-      <div class="lpp-marketing-hero-art" aria-hidden="true"><span>Platform</span><img src="{% marketing_artwork 'photographer-workspace' %}" alt="" width="512" height="512" loading="lazy" decoding="async"></div>
+      <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">LUMISPIXEL / PRODUCTS</span><span class="lpp-marketing-mobile-copy">Platform</span></p>
       <h1 class="lpp-heading" id="products-title"><span class="lpp-marketing-desktop-copy">Tools for your <em class="lpp-editorial">photography business.</em></span><span class="lpp-marketing-mobile-copy">Products</span></h1>
       <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Manage your business, deliver client galleries and build your online presence. Explore the tools for every stage of your work.</span><span class="lpp-marketing-mobile-copy">Manage your photography business in one place.</span></p>
       <div class="lpp-actions">

@@ -1,35 +1,25 @@
-# MP7.5 — Option B editorial cards and retained hero artwork
+# MP7.6.1 — Editorial product marketing rollout
 
-The Products directory and product capability cards share the mobile editorial
-treatment: complementary muted backgrounds, the decorative contour motif,
-numbered accents, visible icons, concise copy and native horizontal scrolling.
-The six Products cards do not contain image elements. Desktop layouts,
-functional photo examples and photographic showcases remain unchanged.
+The Photographer Workspace reference design is now shared by the Products
+directory, Client Galleries, AI Photo Tools, AI Editing & Culling,
+Photographer Websites, Client Experience, Marketplace and Photo Access Guide.
 
-The six MP7.4 WebP concept illustrations are still used by the mobile marketing
-heroes, independently of the card treatment; they are not unused assets.
-The former thirteen flat product/hero SVGs remain removed. The actively used
-editorial contour SVG remains.
+Mobile heroes use a compact category label, editorial title, concise copy,
+existing primary/secondary CTAs and product-specific muted background.
+Text-led Option B cards retain icons, numbering, contour patterns and native
+horizontal scrolling, with content-sized heights and tighter section spacing.
+The workspace dashboard preview is an HTML/CSS concept with illustrative
+sample data; it is not a real screenshot or live workspace data.
 
-Production resolves the hero artwork through the collected static manifest;
-existing repository-owned images are the fallback when an asset is absent.
-Run collectstatic with deployment settings and verify the mobile hero images.
-The concept mockups are illustrative rather than verified screenshots. AI and
-marketplace release notices remain unchanged.
+The existing gallery demos, theme previews, photography examples, AI sample
+images, release notices and access instructions remain. Desktop layouts and
+routes are preserved except for the already approved workspace preview.
 
-Run the homepage image-asset tests and opt-in browser regression suite to
-verify the editorial cards, icon visibility, numbering, status notices,
-responsive colors, hero artwork and horizontal scrolling before release.
+The six redundant MP7.4 WebP hero illustrations and their template tag have
+been retired along with the earlier flat SVGs. The contour SVG remains.
+Existing homepage imagery is not removed.
 
-## MP7.6 — Photographer Workspace reference layout
-
-The workspace page replaces the disconnected hero illustration and mismatched
-photo with a single responsive HTML/CSS dashboard concept. Its figures and
-booking names are fixed illustrative sample data, not a real screenshot or
-live workspace data. No private workspace queries or extra images are used.
-The Products overview still uses the photographer-workspace WebP in its hero.
-
-The workspace mobile layout restores the Business tools kicker, preserves the
-red CTA and existing routes, keeps Option B cards in a native swipe rail and
-uses content-sized card heights and compact spacing before Business Hub.
-The new rules are scoped to this page for visual review before rollout.
+Acceptance: run the image asset suite, core route tests and opt-in responsive
+browser tests. Inspect all nine routes at 320, 390, 768 and 1440px, including
+the no-script path, notice visibility, swipe rails and section spacing.
+Visual acceptance and production deployment are separate from source changes.
