@@ -8,7 +8,7 @@ pages, workspace pages, private gallery links, onboarding and private support
 tickets retain their existing layouts. Premium navigation tokens are scoped
 to the navbar on inner marketing pages; HP1 homepage sections remain opt-in.
 
-The desktop bar targets 64 CSS px, and the compact mobile bar 60 CSS px. The
+The desktop bar targets 76 CSS px, and the compact mobile bar 68 CSS px. The
 existing logo asset uses a bounded 44px height and the legacy cropped logo
 ratio rather than its natural canvas height. The shared header never uses the
 legacy scroll-to-hide behavior. Overview links remain ordinary links, with
