@@ -53,3 +53,14 @@ premium hero/navbar, mobile and pricing actions. The dynamic homepage Free
 plan marker also uses the shared style without changing its destination.
 Other button actions and semantic status colors remain unchanged. If account
 entry URLs change, update the shared selectors and associated tests.
+
+## HP3.3 — Red public conversion actions
+
+The shared public action palette now matches the existing desktop Explore AI
+ tools button: red #d00000, white text, #b90000 hover and #a60000 pressed.
+Get Started/Start Free and signup actions retain their shared styling, and
+Find My Photos and Find a Photographer button variants use the same palette.
+Discovery selectors are restricted to CTA classes or an explicit marker;
+ordinary mega-menu destinations, fallback navigation and sample profile
+links keep their existing treatment. The public shell boundary, navbar
+layout and private workspace styles are unchanged.
