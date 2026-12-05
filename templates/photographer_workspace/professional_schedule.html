@@ -23,7 +23,7 @@
         </form>
       </div>
       <div class="lp-cal-legend"><span><i data-color="personal"></i> Personal</span>{% for studio in studios %}<span><i data-color="{{ studio.color }}"></i> {{ studio.name }}</span>{% endfor %}</div>
-      <div class="lp-cal-week" aria-label="Weekly schedule">
+      <div class="lp-cal-week" role="group" aria-label="Weekly schedule">
         {% for day in days %}
         <section class="lp-cal-day{% if day.today %} is-today{% endif %}">
           <h3{% if day.today %} aria-current="date"{% endif %}><span>{{ day.date|date:"D" }}</span><strong>{{ day.date|date:"j" }}</strong>{% if day.today %}<small>Today</small>{% endif %}</h3>
@@ -63,7 +63,7 @@
           <label>Ends ({{ zone }}) <input type="datetime-local" name="ends_at" required value="{{ edit.end|default:'' }}"></label>
           <label class="lp-cal-check"><input type="checkbox" name="blocks_booking"{% if edit.blocking %} checked{% endif %}> Editing time also prevents bookings</label>
           <p class="lp-pro-foot">Blocked time and vacation always prevent new conflicting bookings.</p>
-          <button class="lp-cal-primary" type="submit">{% if edit %}Save changes{% else %}Add personal time{% endif %}</button>
+          <button class="lp-button lp-button--primary lp-button--md" type="submit">{% if edit %}Save changes{% else %}Add personal time{% endif %}</button>
         </form>
         {% if edit %}<form method="post" class="lp-cal-delete">{% csrf_token %}<input type="hidden" name="action" value="delete_block"><input type="hidden" name="block_id" value="{{ edit.pk }}"><button type="submit">Delete personal time</button> <a href="?date={{ monday|date:'Y-m-d' }}&amp;studio={{ selected }}#block-form">Cancel</a></form>{% endif %}
       </section>

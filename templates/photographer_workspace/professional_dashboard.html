@@ -19,7 +19,7 @@
           <span class="lp-pro-row-copy"><strong>{{ shoot.title }}</strong><small>{{ shoot.studio }} · {% localtime off %}{{ shoot.local_start|date:"g:i A" }}{% endlocaltime %} ({{ shoot.zone }})</small>{% if shoot.location %}<small>{{ shoot.location }}</small>{% endif %}</span>
           <span class="lp-pro-status">{{ shoot.status }}</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
         </a>
-        {% empty %}{% include "photographer_workspace/components/professional_empty.html" with icon="bi-calendar3" title="You&#39;re all caught up" description="No upcoming personal shoots in the next 30 days." %}{% endfor %}
+        {% empty %}{% include "photographer_workspace/components/professional_empty.html" with icon="bi-calendar3" title="No upcoming shoots" description="No upcoming personal shoots in the next 30 days." %}{% endfor %}
         {% if shoot_count > 8 %}<p class="lp-pro-foot">Showing the next 8 of {{ shoot_count }} shoots. Open the relevant studio for its schedule.</p>{% endif %}
       </section>
       <section class="lp-pro-card" aria-labelledby="studios-title">

@@ -36,7 +36,6 @@
 .lp-cal-days{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .lp-cal-days label,.lp-cal-form .lp-cal-check{display:flex;align-items:center;gap:5px;font-size:12px}
 .lp-cal-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.lp-cal-primary{background:#252c38;color:white;border:0;border-radius:8px;padding:10px 14px;justify-self:start;font-size:12px;font-weight:600}
 .lp-cal-delete{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:12px}
 .lp-cal-delete button{background:transparent;color:#a51c30;border:1px solid #e1b8be;border-radius:8px;padding:7px}
 .lp-cal-error,.lp-cal-notice{padding:10px 14px;border:1px solid #e4d1d4;border-radius:8px;background:white;color:#9a2131;margin:15px 0}
@@ -83,3 +82,7 @@
 @media(max-width:950px){.lp-cal-day{min-height:0;padding:var(--lp-space-3)}.lp-cal-day h3{justify-content:flex-start}.lp-cal-event{padding:var(--lp-space-3)}}
 @media(max-width:800px){.lp-pro-availability{grid-template-columns:1fr}}
 @media(max-width:540px){.lp-cal-filter{flex-wrap:wrap;width:100%}.lp-cal-filter select{flex:1;max-width:none}.lp-cal-form-row{grid-template-columns:1fr}}
+
+.lp-cal-form>label.lp-pro-toggle{display:flex;gap:var(--lp-space-3);font-weight:400}
+.lp-cal-form>label.lp-pro-toggle strong{font-weight:650}
+.lp-cal-day h3{flex-wrap:wrap}
