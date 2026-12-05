@@ -12,11 +12,12 @@
 
 {% block content %}
 <div class="lpp-products" data-lpp-products>
-  <section class="lpp-products__intro" data-lpp-theme="dark" data-marketing-hero="products" aria-labelledby="products-title">
-    <div class="lpp-container">
-      <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">LUMISPIXEL / PRODUCTS</span><span class="lpp-marketing-mobile-copy">Platform</span></p>
-      <h1 class="lpp-heading" id="products-title"><span class="lpp-marketing-desktop-copy">Tools for your <em class="lpp-editorial">photography business.</em></span><span class="lpp-marketing-mobile-copy">Products</span></h1>
-      <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Manage your business, deliver client galleries and build your online presence. Explore the tools for every stage of your work.</span><span class="lpp-marketing-mobile-copy">Manage your photography business in one place.</span></p>
+  <section class="lpp-products__intro" data-lpp-theme="light" data-marketing-hero="products" aria-labelledby="products-title">
+    <div class="lpp-container lpp-products__hero-grid">
+      <div class="lpp-products__hero-copy">
+        <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">Platform</span><span class="lpp-marketing-mobile-copy">Platform</span></p>
+        <h1 class="lpp-heading" id="products-title"><span class="lpp-marketing-desktop-copy">Products</span><span class="lpp-marketing-mobile-copy">Products</span></h1>
+        <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Explore the tools that power your photography business, client delivery, and online presence.</span><span class="lpp-marketing-mobile-copy">Run your photography business, delivery, and growth in one platform.</span></p>
       <div class="lpp-actions">
         {% if request.user.is_authenticated %}
           {% if workspace_current.url %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
@@ -24,6 +25,25 @@
           {% else %}<a class="lpp-button lpp-button--primary lpp-products__primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
         {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
         <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+      </div>
+      </div>
+      <div class="lpp-products__platform" aria-labelledby="platform-overview-title">
+        <div class="lpp-products__platform-intro">
+          <img class="lpp-products__platform-camera" src="{% static 'img/marketing/products-hero-camera.webp' %}" alt="" width="225" height="180" decoding="async" fetchpriority="high">
+          <div class="lpp-products__platform-copy">
+            <h2 id="platform-overview-title">6 core tools</h2>
+            <p>Business, galleries, AI, websites, client experience and more.</p>
+          </div>
+        </div>
+        <div class="lpp-products__platform-tools">
+          <a href="{% url 'core:for_photographers' %}" data-platform-tool="workspace"><i class="bi bi-command" aria-hidden="true"></i><span>Workspace</span></a>
+          <a href="{% url 'galleries:client_galleries' %}" data-platform-tool="galleries"><i class="bi bi-images" aria-hidden="true"></i><span>Galleries</span></a>
+          <a href="{% url 'ai_engine:photo_search' %}" data-platform-tool="ai"><i class="bi bi-stars" aria-hidden="true"></i><span>AI Tools</span></a>
+          <a href="{% url 'photographers:websites' %}" data-platform-tool="websites"><i class="bi bi-window" aria-hidden="true"></i><span>Websites</span></a>
+          <a href="{% url 'clients:for_clients' %}" data-platform-tool="clients"><i class="bi bi-person-heart" aria-hidden="true"></i><span>Client Experience</span></a>
+          <a href="{% url 'marketplace:find_photographer' %}" data-platform-tool="marketplace"><i class="bi bi-compass" aria-hidden="true"></i><span>Marketplace</span></a>
+        </div>
+        <p class="lpp-products__platform-note">AI tools in development · Marketplace preview</p>
       </div>
     </div>
   </section>
