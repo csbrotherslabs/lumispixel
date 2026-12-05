@@ -9,7 +9,7 @@ from apps.clients.forms import ClientOnboardingProfileForm
 
 from .models import ClientProfile
 
- 
+
 class AccountSettingsForm(ClientOnboardingProfileForm):
     """Account-only upload constraints; keep onboarding behavior unchanged."""
 
@@ -46,12 +46,14 @@ def account_settings(request):
     )
     if request.method == "POST" and form.is_valid():
         form.save()
-        return redirect(f"{reverse('accounts:account-settings')}?saved=1")
+        section = "#preferences" if request.POST.get("settings_section") == "preferences" else ""
+        return redirect(f"{reverse('accounts:account-settings')}?saved=1{section}")
 
     return render(request, "accounts/account_settings.html", {
         "form": form,
         "profile": profile,
         "account_photo_url": account_photo_url,
+        "photo_clear_requested": bool(request.POST.get("profile_photo-clear")) and not request.FILES.get("profile_photo"),
         "account_name": account_name,
         "account_initials": account_initials,
         "saved": request.GET.get("saved") == "1",

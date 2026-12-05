@@ -11,12 +11,19 @@
   const errorSummary = root.querySelector("[data-as-errors]");
   const images = [...root.querySelectorAll("[data-as-avatar-image]")];
   const original = images[0].getAttribute("src");
-  const originalData = new URLSearchParams(new FormData(form)).toString();
+  const snapshot = () => {
+    const data = new FormData(form);
+    data.delete("settings_section");
+    data.delete("csrfmiddlewaretoken");
+    return new URLSearchParams(data).toString();
+  };
+  const originalData = snapshot();
   let objectURL = null, submitting = false, active = "profile";
   root.classList.add("as-enhanced");
   const selectSection = (name) => {
     if (!sections.some(section => section.dataset.asSection === name)) name = "profile";
     active = name;
+    root.querySelector("[data-as-active-section]").value = name;
     sections.forEach(section => { section.hidden = section.dataset.asSection !== name; });
     links.forEach(link => {
       if (link.dataset.asNav === name) link.setAttribute("aria-current", "location");
@@ -26,7 +33,7 @@
     root.querySelector("[data-as-save-text]").textContent = name === "preferences" ? "Save preferences" : "Save changes";
     updateStatus();
   };
-  const dirty = () => input.files.length > 0 || Boolean(clear?.checked) || new URLSearchParams(new FormData(form)).toString() !== originalData;
+  const dirty = () => input.files.length > 0 || Boolean(clear?.checked) || snapshot() !== originalData;
   function updateStatus() {
     const changed = dirty(), unsaved = changed || Boolean(errorSummary);
     root.querySelector("[data-as-change-status]").textContent = changed ? "Unsaved changes" : errorSummary ? "Changes not saved" : "No unsaved changes";
@@ -78,7 +85,7 @@
   form.addEventListener("change", updateStatus);
   form.addEventListener("submit", () => { submitting = true; });
   window.addEventListener("beforeunload", event => {
-    if (submitting || !dirty()) return;
+    if (submitting || (!dirty() && !errorSummary)) return;
     event.preventDefault(); event.returnValue = "";
   });
   const navigate = name => { if (window.location.hash !== "#" + name) history.replaceState(null, "", "#" + name); selectSection(name); };
@@ -96,6 +103,7 @@
     const firstError = root.querySelector(".as-field-error, #preferences .errorlist");
     selectSection(firstError?.closest("[data-as-section]")?.dataset.asSection || "profile");
   } else selectSection(window.location.hash.slice(1));
+  if (clear?.checked) refreshPhoto();
   const restoreNativeTimezone = () => {
     const timezone = root.querySelector("#id_timezone");
     if (timezone && window.jQuery?.fn?.niceSelect) window.jQuery(timezone).niceSelect("destroy");

@@ -148,3 +148,16 @@ class SharedAccountSettingsTests(TestCase):
         })
         self.assertContains(response, "Choose a JPG, PNG or WebP image.")
         self.assertFalse(ClientProfile.objects.get(user=user).profile_photo)
+
+    def test_preferences_save_retains_selected_section(self):
+        from apps.accounts.models import Country
+        user = self.make_user()
+        country = Country.objects.create(name="Testland", iso2="TT", iso3="TTT", source_id=99001)
+        self.client.force_login(user)
+        response = self.client.post(reverse("accounts:account-settings"), {
+            "first_name": "Amara", "last_name": "Reed", "country_record": country.pk,
+            "city": "Test City", "timezone": "UTC", "marketing_emails": "on",
+            "settings_section": "preferences",
+        })
+        self.assertRedirects(response, reverse("accounts:account-settings") + "?saved=1#preferences", fetch_redirect_response=False)
+        self.assertTrue(ClientProfile.objects.get(user=user).marketing_emails)
