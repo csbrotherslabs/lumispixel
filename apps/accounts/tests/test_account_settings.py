@@ -161,3 +161,17 @@ class SharedAccountSettingsTests(TestCase):
         })
         self.assertRedirects(response, reverse("accounts:account-settings") + "?saved=1#preferences", fetch_redirect_response=False)
         self.assertTrue(ClientProfile.objects.get(user=user).marketing_emails)
+
+    def test_account_navigation_is_inside_hero_and_uses_dashboard_route(self):
+        user = self.make_user()
+        self.client.force_login(user)
+        response = self.client.get(reverse("accounts:account-settings"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "partials/hero_navigation.html")
+        html = response.content.decode()
+        hero = html.split('<header class="as-hero lp-card">', 1)[1].split("</header>", 1)[0]
+        self.assertIn('aria-label="Breadcrumb"', hero)
+        self.assertIn('aria-current="page">Settings</span>', hero)
+        self.assertIn('lp-hero-back" href="' + reverse("accounts:post-login-redirect") + '"', hero)
+        self.assertIn("Back to dashboard", hero)
+        self.assertNotContains(response, "Return to your workspace")

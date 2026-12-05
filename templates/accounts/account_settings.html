@@ -9,11 +9,9 @@
 {% block footer %}{% endblock %}
 {% block content %}
 <section class="account-settings lp-container lp-container--wide" aria-labelledby="account-settings-title" data-account-settings>
-  <div class="as-topline">
-    <nav aria-label="Breadcrumb"><a href="{{ back_url }}"><i class="bi bi-house-door" aria-hidden="true"></i> My account</a><span aria-hidden="true">/</span><span aria-current="page">Settings</span></nav>
-    <a class="lp-button lp-button--outline lp-button--md" href="{{ back_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to dashboard</a>
-  </div>
   <header class="as-hero lp-card">
+    {% include "partials/hero_navigation.html" with current_label="Settings" %}
+    <div class="as-hero-main">
     <div class="as-hero-heading">
       <span class="as-hero-icon"><i class="bi bi-gear" aria-hidden="true"></i></span>
       <div><p class="as-eyebrow">Personal account</p><h1 id="account-settings-title">Account settings</h1><p>Manage your identity, preferences and account security.</p></div>
@@ -24,6 +22,7 @@
         {% if request.user.email_verified %}<span class="as-verification is-verified"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Verified account</span>{% else %}<span class="as-verification"><i class="bi bi-clock" aria-hidden="true"></i> Verification pending</span>{% endif %}
       </div>
       <a class="lp-button lp-button--outline lp-button--md" href="#profile" data-as-view-profile>View profile <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+    </div>
     </div>
   </header>
   {% if saved %}<div class="as-success" role="status"><i class="bi bi-check2-circle" aria-hidden="true"></i><div><strong>Changes saved</strong><p>Your personal account settings are up to date.</p></div></div>{% endif %}
