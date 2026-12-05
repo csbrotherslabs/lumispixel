@@ -14,9 +14,10 @@ The pricing preview now references its intended images via Django static tags
 rather than rewriting src attributes to hardcoded /static/ paths. The legacy
 homepage_gallery_mapping.js include is removed; the file is retained.
 
-The direct rendered template inventory now has 43 distinct image paths:
-47 original audited paths minus two replaced filename aliases and two
-superseded pricing placeholders. Static finder and Pillow decoding tests check
+The corrected template inventory has 45 distinct image paths, all present
+and nonempty in the Git tree. The original inventory of 47 included two
+superseded pricing placeholders; correcting the two incorrect names preserves
+the number of referenced assets. Static finder and Pillow decoding tests check
 all literal image paths in the shared homepage templates, including hidden
 chapters and responsive sources. The opt-in browser test exercises every
 interactive chapter and semantic query at desktop and mobile widths, checks
