@@ -3,6 +3,9 @@
 {% block title %}LumisPixel | Photography Made Discoverable{% endblock %}
 {% block body_class %}page-home lpp-public{% endblock %}
 {% block viewport_content %}width=device-width, initial-scale=1{% endblock %}
+{% block public_navigation %}
+    {% if request.user.is_authenticated %}{{ block.super }}{% else %}{% include "partials/premium_home_navigation.html" %}{% endif %}
+{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/homepage_workflow_preview.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_ai_preview.css' %}">
@@ -16,6 +19,7 @@
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_premium.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_ai_demo.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
+{% if not request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">{% endif %}
 <style>
     .page-home .lumis-photographer-marketplace__intro,
     .page-home .lumis-photographer-marketplace__reassurance,
@@ -676,4 +680,4 @@
 
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_ai_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script><script src="{% static 'js/homepage_mobile_ai_demo.js' %}" defer></script>{% endblock %}
+{% block extra_js %}{% if not request.user.is_authenticated %}<script src="{% static 'js/public_premium_navigation.js' %}" defer></script>{% endif %}<script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_ai_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script><script src="{% static 'js/homepage_mobile_ai_demo.js' %}" defer></script>{% endblock %}

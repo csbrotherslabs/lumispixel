@@ -46,10 +46,12 @@
 
     <div class="pointer bnz-pointer" id="bnz-pointer"></div>
 
+    {% block public_navigation %}
     {% include "partials/navbar.html" %}
     {% include "partials/sidebar.html" %}
     {% include "partials/searchbar.html" %}
     {% include "partials/mobile_responsive.html" %}
+    {% endblock %}
 
     <main id="main-content" tabindex="-1">
         {% block content %}{% endblock %}

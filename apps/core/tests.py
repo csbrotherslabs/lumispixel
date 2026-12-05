@@ -204,3 +204,46 @@ class MarketingBehaviorTests(TestCase):
                 response = self.client.get(reverse(route))
                 self.assertNotContains(response, "css/public_premium_design.css")
                 self.assertNotContains(response, "lpp-public")
+
+
+    def test_premium_navigation_is_homepage_only_and_uses_real_routes(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(home, "partials/premium_home_navigation.html")
+        self.assertNotContains(home, 'class="mr_menu"')
+        self.assertContains(home, "css/public_premium_navigation.css")
+        self.assertContains(home, "js/public_premium_navigation.js")
+        for key in ("products", "solutions", "business", "resources", "company"):
+            self.assertContains(home, f'id="lpp-nav-{key}"', count=1)
+            self.assertContains(home, f'aria-controls="lpp-nav-{key}"', count=1)
+        for route in (
+            "galleries:client_galleries", "ai_engine:photo_search",
+            "photographers:websites", "clients:for_clients",
+            "marketplace:find_photographer", "core:solution_wedding_photography",
+            "core:business_hub_booking_calendar", "core:business_hub_team_operations",
+            "core:resources_learning_hub", "core:contact", "accounts:login",
+            "accounts:get-started",
+        ):
+            with self.subTest(route=route):
+                self.assertContains(home, f'href="{reverse(route)}"')
+        for route in ("core:products", "core:pricing"):
+            response = self.client.get(reverse(route))
+            self.assertTemplateNotUsed(response, "partials/premium_home_navigation.html")
+            self.assertNotContains(response, "public_premium_navigation.")
+
+    def test_signed_in_home_retains_account_navigation(self):
+        from apps.accounts.models import User
+
+        user = User.objects.create_user(
+            email="premium-navigation@example.com", password="TestPass123!",
+            first_name="Alex", last_name="Example",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+            primary_role=User.PrimaryRole.PHOTOGRAPHER,
+            last_active_workspace=User.Workspace.PHOTOGRAPHER,
+        )
+        self.client.force_login(user)
+        home = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(home, "partials/navbar.html")
+        self.assertTemplateUsed(home, "partials/mobile_responsive.html")
+        self.assertTemplateNotUsed(home, "partials/premium_home_navigation.html")
+        self.assertContains(home, reverse("accounts:account-settings"))
+        self.assertContains(home, reverse("notifications:index"))
