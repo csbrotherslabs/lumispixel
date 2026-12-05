@@ -31,3 +31,13 @@ Manually inspect the photographs/crops at 1920, 1440, 1024, 768, 390 and 320px,
 verify all four stories, CTA destinations, keyboard and no-JS behavior,
 and check the navbar and next section. Browser and Django runtime results
 are not implied by the Git commit.
+
+## HP3.1 — Softer photographic overlay
+
+The desktop/tablet veil now uses 78% opacity at the far left instead of 98%,
+with a softer falloff across the copy area and a lighter bottom fade (38%
+instead of 62%). Desktop/tablet copy receives a subtle text shadow to support
+legibility. The mobile portrait layout, photography, story controls and CTAs
+are unchanged. Visually check all four photographs at desktop/tablet widths,
+particularly the small roadmap text and champagne headings against bright
+image areas; adjust individual story contrast if necessary.

@@ -12,7 +12,17 @@
 .page-home.lpp-public .lpp-hero__story { position: relative; display: grid; align-items: center; isolation: isolate; min-height: clamp(640px, 87svh, 920px); padding-block: calc(var(--lpp-hero-offset) + 48px) 48px; margin: 0; }
 .page-home.lpp-public .lpp-hero__picture, .page-home.lpp-public .lpp-hero__veil { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .page-home.lpp-public .lpp-hero__picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-.page-home.lpp-public .lpp-hero__veil { background: linear-gradient(90deg, rgb(14 13 13 / .98) 0%, rgb(14 13 13 / .93) 22%, rgb(14 13 13 / .78) 40%, rgb(14 13 13 / .20) 68%, rgb(14 13 13 / .08) 100%), linear-gradient(0deg, rgb(14 13 13 / .62), transparent 22%); }
+/* HP3.1 — preserve the photograph beneath the copy rather than masking it. */
+.page-home.lpp-public .lpp-hero__veil {
+  background:
+    linear-gradient(90deg, rgb(14 13 13 / .78) 0%, rgb(14 13 13 / .66) 18%, rgb(14 13 13 / .48) 36%, rgb(14 13 13 / .18) 62%, rgb(14 13 13 / .06) 100%),
+    linear-gradient(0deg, rgb(14 13 13 / .38), transparent 26%);
+}
+@media (min-width: 768px) {
+  .page-home.lpp-public .lpp-hero :is(.lpp-hero__heading, .lpp-hero__description, .lpp-hero__eyebrow, .lpp-hero__capabilities, .lpp-hero__roadmap, .lpp-hero__link) {
+    text-shadow: 0 2px 18px rgb(0 0 0 / .28);
+  }
+}
 .page-home.lpp-public .lpp-hero__inner { width: min(calc(100% - 2 * var(--lpp-gutter)), var(--lpp-max-width)); margin-inline: auto; min-width: 0; }
 .page-home.lpp-public .lpp-hero__copy { width: min(50%, 650px); min-width: 0; }
 .page-home.lpp-public .lpp-hero__eyebrow { display: flex; align-items: center; gap: .75rem; color: var(--lpp-champagne); font: 650 .7rem/1.5 var(--lpp-font-body); letter-spacing: .16em; margin: 0 0 1.5rem; }
