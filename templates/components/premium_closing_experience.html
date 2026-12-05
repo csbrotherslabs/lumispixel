@@ -1,0 +1,42 @@
+{% load static %}
+<section class="lpp-ending lpp-section" id="your-next-chapter" data-lpp-ending data-lpp-theme="dark" aria-labelledby="lpp-ending-title">
+  <div class="lpp-container">
+    <div class="lpp-ending__hero">
+      <figure class="lpp-ending__image"><img src="{% static 'img/landing/gallery/professional-portrait-collection.webp' %}" alt="" loading="lazy" decoding="async"><figcaption>EVERY FRAME HAS A STORY.</figcaption></figure>
+      <div class="lpp-ending__copy">
+        <p class="lpp-kicker">07 / YOUR NEXT CHAPTER</p>
+        <h2 class="lpp-display" id="lpp-ending-title">Your photography.<br><em class="lpp-editorial">Beautifully connected.</em></h2>
+        <p class="lpp-copy">From the people behind the lens to the people in the frame, make more room for the moments that matter.</p>
+        <div class="lpp-ending__main-action">
+          {% if request.user.is_authenticated %}
+            {% if workspace_current.url %}<a class="lpp-button lpp-button--primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+            {% elif professional_url %}<a class="lpp-button lpp-button--primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+            {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+            <p>Pick up where you left off, or explore another part of LumisPixel.</p>
+          {% else %}
+            <a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>
+            <p>Start with the essentials. Grow when you're ready.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="lpp-ending__paths" aria-label="Choose your LumisPixel experience">
+      <article data-ending-path="photographers">
+        <div class="lpp-ending__path-top"><span>01 / CREATE</span><i class="bi bi-camera" aria-hidden="true"></i></div>
+        <h3>For photographers</h3><p>Build your presence, connect your workflow and deliver memorable galleries.</p>
+        <a class="lpp-button lpp-button--outline lpp-ending__explore" href="{% url 'core:for_photographers' %}">Explore tools <span aria-hidden="true">↗</span></a>
+      </article>
+      <article data-ending-path="clients">
+        <div class="lpp-ending__path-top"><span>02 / REMEMBER</span><i class="bi bi-images" aria-hidden="true"></i></div>
+        <h3>For clients</h3><p>Discover your photographs and revisit the moments you love.</p>
+        <a class="lpp-button lpp-button--primary" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
+        <a class="lpp-ending__detail" href="{% url 'clients:for_clients' %}">Explore the client experience</a>
+      </article>
+      <article data-ending-path="marketplace">
+        <div class="lpp-ending__path-top"><span>03 / CONNECT</span><i class="bi bi-compass" aria-hidden="true"></i></div>
+        <h3>For your next occasion</h3><p>Explore the marketplace vision and discover different photography styles.</p>
+        <a class="lpp-button lpp-button--primary" href="{{ find_photographer_url }}">Find a photographer <span aria-hidden="true">↗</span></a>
+      </article>
+    </div>
+  </div>
+</section>

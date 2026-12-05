@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="{% static 'css/home_responsive.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_create_deliver_grow.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_marketplace_experience.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_final_cta.css' %}">
+<link rel="stylesheet" href="{% static 'css/public_closing_experience.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_editorial.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_premium.css' %}">
 {% endblock %}
@@ -33,107 +33,14 @@
     {% include "components/premium_workflow_story.html" %}
     {% include "components/premium_gallery_showroom.html" %}
     {% include "components/premium_marketplace_experience.html" %}
+    {% include 'components/homepage_mobile_editorial.html' %}
     {% include "components/premium_pricing_experience.html" with pricing_full=False %}
 
-    {% include 'components/homepage_mobile_editorial.html' %}
 
 
 
 
-
-    <!-- Connected Platform Audiences -->
-    <section class="wptb-about-two bg-transparent pt-0 lumis-audiences" aria-labelledby="lumis-audiences-title">
-        <div class="container">
-            <div class="wptb-heading">
-                <div class="wptb-item--inner text-center">
-                    <h6 class="wptb-item--subtitle">ONE CONNECTED PLATFORM</h6>
-                    <h2 class="wptb-item--title" id="lumis-audiences-title">Made for your side of photography.</h2>
-                    <p class="wptb-item--description lumis-audiences__intro">Create, enjoy, and book—all in one place.</p>
-                </div>
-            </div>
-
-            <div class="row g-4 lumis-audiences__grid">
-                <div class="col-lg-4 col-md-6">
-                    <article class="lumis-audience-card wow fadeInUp">
-                        <div class="lumis-audience-card__image">
-                            <img loading="lazy" decoding="async" width="1536" height="512" src="{% static 'img/landing/gallery/audience-portraits-v2.webp' %}" alt="Photographer capturing a wedding couple on a sunlit street"><span class="lumis-audience-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="13" r="4"/></svg></span>
-                        </div>
-                        <div class="lumis-audience-card__body">
-                            <span class="lumis-audience-card__kicker">Create &amp; deliver</span>
-                            <h2>For Photographers</h2>
-                            <p>Manage clients, deliver galleries, and grow your business.</p>
-                            <a class="lumis-audience-card__link" href="{% url 'core:for_photographers' %}" aria-label="Explore LumisPixel photographer tools">Explore tools <span aria-hidden="true">→</span></a>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                    <article class="lumis-audience-card wow fadeInUp" data-wow-delay="0.1s">
-                        <div class="lumis-audience-card__image">
-                            <img loading="lazy" decoding="async" width="1536" height="512" src="{% static 'img/landing/gallery/audience-portraits-v2.webp' %}" alt="Family enjoying a photo album together at home"><span class="lumis-audience-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span>
-                        </div>
-                        <div class="lumis-audience-card__body">
-                            <span class="lumis-audience-card__kicker">View &amp; enjoy</span>
-                            <h2>For Clients</h2>
-                            <p>Explore your galleries and save the moments you love.</p>
-                            <a class="lumis-audience-card__link" data-lpp-discovery-action href="{% url 'clients:for_clients' %}" aria-label="Find my photos on LumisPixel">View my photos <span aria-hidden="true">→</span></a>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="col-lg-4 col-md-6 mx-md-auto mx-lg-0">
-                    <article class="lumis-audience-card wow fadeInUp" data-wow-delay="0.2s">
-                        <div class="lumis-audience-card__image">
-                            <img loading="lazy" decoding="async" width="1536" height="512" src="{% static 'img/landing/gallery/audience-portraits-v2.webp' %}" alt="Photographer capturing a studio portrait"><span class="lumis-audience-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span>
-                        </div>
-                        <div class="lumis-audience-card__body">
-                            <span class="lumis-audience-card__kicker">Discover &amp; book</span>
-                            <h2>Hire a Photographer</h2>
-                            <p>Find the right professional for your next moment.</p>
-                            <a class="lumis-audience-card__link" href="{{ find_photographer_url }}" aria-label="Find a photographer on LumisPixel">Find a photographer <span aria-hidden="true">→</span></a>
-                        </div>
-                    </article>
-                </div>
-            </div>
-        </div>
-    </section>
-
-
-
-    <div class="divider-line-hr"></div>
-
-    <!-- LumisPixel Final CTA -->
-    <section class="lumis-final-cta lpp-close" data-lpp-theme="dark" aria-labelledby="lumis-final-cta-title">
-        <div class="lumis-final-cta__media" aria-hidden="true">
-            <img loading="lazy" decoding="async" src="{% static 'img/landing/gallery/professional-portrait-collection.webp' %}" alt="">
-        <div class="lumis-final-cta__mobile-portraits" style="--cta-portraits:url('{% static 'img/landing/gallery/professional-portrait-collection.webp' %}')"><span></span><span></span><span></span><span></span></div></div>
-        <div class="lumis-final-cta__overlay" aria-hidden="true"></div>
-        <div class="container">
-            <div class="lumis-final-cta__panel lpp-close__panel">
-                <p class="lumis-final-cta__eyebrow lpp-kicker">READY TO GET STARTED?</p>
-                <h2 class="lumis-final-cta__title lpp-display" id="lumis-final-cta-title">Your photography, <span class="lumis-final-cta__title-line lpp-editorial">connected.</span></h2>
-                <p class="lumis-final-cta__copy lpp-copy">Manage your business, enjoy your photos, or find your photographer.</p>
-
-                <div class="lumis-final-cta__actions" aria-label="Get started with LumisPixel">
-                    {% if request.user.is_authenticated %}
-                        <!-- Future named URL: dashboard:index -->
-                        <a class="lumis-final-cta__button lumis-final-cta__button--primary lpp-button lpp-button--primary" href="{% if request.user.is_client %}{% url 'clients:dashboard' %}{% else %}{% url 'photographer_workspace:dashboard' %}{% endif %}">Go to Dashboard</a>
-                    {% else %}
-                        <!-- Future named URL: accounts:signup -->
-                        <a class="lumis-final-cta__button lumis-final-cta__button--primary lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">→</span></a>
-                    {% endif %}
-                    <!-- Future named URL: galleries:photo_search -->
-                    <a class="lumis-final-cta__button lumis-final-cta__button--secondary lpp-button lpp-button--outline" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos</a>
-                    <!-- Future named URL: marketplace:photographer_search -->
-                    <a class="lumis-final-cta__link lpp-text-link" href="{{ find_photographer_url }}">Hire a photographer <span aria-hidden="true">→</span></a>
-                </div>
-
-                <p class="lumis-final-cta__reassurance">Start free. Grow when you’re ready.</p>
-            </div>
-        </div>
-    </section>
-
-    <div class="divider-line-hr"></div>
+    {% include "components/premium_closing_experience.html" %}
 
     {% endblock %}
 

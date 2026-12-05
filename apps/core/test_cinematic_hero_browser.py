@@ -459,3 +459,51 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(faq.locator("p")).to_be_visible()
         finally:
             context.close()
+
+
+    def test_closing_and_footer_responsive_conversion_paths(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    ending = page.locator("[data-lpp-ending]")
+                    footer = page.locator("[data-lpp-footer]")
+                    expect(ending).to_be_visible()
+                    expect(footer).to_be_visible()
+                    expect(ending.locator("[data-ending-path]")).to_have_count(3)
+                    for label, route in (("Start free", "accounts:get-started"),
+                                         ("Find my photos", "accounts:find-photos-placeholder"),
+                                         ("Find a photographer", "marketplace:find_photographer"),
+                                         ("Explore tools", "core:for_photographers")):
+                        link = ending.get_by_role("link", name=label, exact=True)
+                        expect(link).to_have_attribute("href", reverse(route))
+                        expect(link).to_have_css("background-color", "rgb(208, 0, 0)")
+                    for root in (ending, footer):
+                        self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                    expect(footer.get_by_role("navigation", name="Footer navigation")).to_be_visible()
+                    expect(footer.get_by_role("navigation", name="Legal and accessibility")).to_be_visible()
+                    footer.get_by_role("link", name="Pricing", exact=True).click()
+                    expect(page).to_have_url(self.live_server_url + reverse("core:pricing"))
+                    expect(page.locator("[data-lpp-footer]")).to_be_visible()
+                    expect(page.locator("[data-lpp-ending]")).to_have_count(0)
+                finally:
+                    context.close()
+
+    def test_public_footer_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            expect(page.locator("#preloader")).to_be_hidden()
+            footer = page.locator("[data-lpp-footer]")
+            expect(footer).to_be_visible()
+            footer.get_by_role("link", name="Explore the Learning Hub").click()
+            expect(page).to_have_url(self.live_server_url + reverse("core:resources_learning_hub"))
+            expect(page.locator("[data-lpp-footer]")).to_be_visible()
+        finally:
+            context.close()

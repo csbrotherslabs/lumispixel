@@ -193,8 +193,10 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(home, "page-home lpp-public")
         self.assertContains(home, "css/public_premium_design.css")
         self.assertContains(home, 'content="width=device-width, initial-scale=1"')
-        self.assertContains(home, 'class="lumis-final-cta lpp-close"')
-        self.assertContains(home, 'class="lpm-section lpm-close lpp-close lpp-close--mobile"')
+        self.assertTemplateUsed(home, "components/premium_closing_experience.html")
+        self.assertContains(home, "data-lpp-ending", count=1)
+        self.assertNotContains(home, 'class="lumis-final-cta lpp-close"')
+        self.assertNotContains(home, 'class="lpm-section lpm-close lpp-close lpp-close--mobile"')
         self.assertContains(home, "lpp-button--primary")
         self.assertContains(home, reverse("accounts:get-started"))
         self.assertContains(home, reverse("accounts:find-photos-placeholder"))
@@ -265,6 +267,10 @@ class MarketingBehaviorTests(TestCase):
                 self.assertContains(response, 'data-workspace-switcher')
                 self.assertContains(response, f'action="{reverse("accounts:logout")}"', count=1)
                 self.assertNotContains(response, 'class="lpp-nav__signin"')
+                self.assertTemplateUsed(response, "partials/premium_public_footer.html")
+                if route == "core:index":
+                    self.assertContains(response, "Open your workspace")
+                    self.assertNotContains(response, "Start with the essentials. Grow when")
 
     def test_premium_navigation_does_not_select_private_routes(self):
         from types import SimpleNamespace
@@ -465,3 +471,34 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, 'aria-labelledby="lpm-market-title"')
         self.assertNotContains(response, "homepage_marketplace_preview.css")
         self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_marketplace_experience.html")
+
+
+    def test_premium_footer_shared_across_public_routes(self):
+        for route in ("core:index", "core:pricing", "core:products", "accounts:login"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "partials/premium_public_footer.html")
+                self.assertTemplateNotUsed(response, "partials/footer.html")
+                self.assertContains(response, "data-lpp-footer", count=1)
+                self.assertContains(response, "css/public_premium_footer.css", count=1)
+                self.assertContains(response, 'aria-label="Footer navigation"', count=1)
+                self.assertContains(response, 'aria-label="Legal and accessibility"', count=1)
+                self.assertNotContains(response, 'class="newsletter-form lumis-footer-newsletter"')
+                self.assertNotContains(response, 'href="https://www.instagram.com/"')
+                for target in ("core:resources_learning_hub", "core:privacy_policy",
+                               "core:terms_of_service", "core:cookie_policy", "core:accessibility"):
+                    self.assertContains(response, f'href="{reverse(target)}"')
+
+    def test_homepage_closing_is_unique_and_follows_pricing(self):
+        response = self.client.get(reverse("core:index"))
+        content = response.content.decode()
+        self.assertContains(response, "data-lpp-ending", count=1)
+        self.assertContains(response, "css/public_closing_experience.css", count=1)
+        for path in ("photographers", "clients", "marketplace"):
+            self.assertContains(response, f'data-ending-path="{path}"', count=1)
+        self.assertLess(content.index("data-lpp-pricing"), content.index("data-lpp-ending"))
+        self.assertLess(content.index("data-lpp-ending"), content.index("data-lpp-footer"))
+        self.assertNotContains(response, 'aria-labelledby="lumis-audiences-title"')
+        self.assertNotContains(response, "homepage_final_cta.css")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_closing_experience.html")

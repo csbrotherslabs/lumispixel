@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_premium_footer.css' %}">
     {% endif %}
     <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
 </head>
@@ -68,7 +69,7 @@
         {% block content %}{% endblock %}
     </main>
 
-    {% block footer %}{% include "partials/footer.html" %}{% endblock %}
+    {% block footer %}{% if premium_nav.enabled %}{% include "partials/premium_public_footer.html" %}{% else %}{% include "partials/footer.html" %}{% endif %}{% endblock %}
 
     <div class="totop">
         <a href="#"><i class="bi bi-chevron-up"></i></a>
