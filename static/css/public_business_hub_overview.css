@@ -186,11 +186,11 @@
 .page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools { grid-template-columns:repeat(5,minmax(0,1fr)); gap:.4rem; }
 .page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a { flex-direction:column; justify-content:center; text-align:center; gap:.3rem; padding:.45rem .15rem; font-size:.72rem; min-height:66px; }
 .page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a i { width:28px; height:28px; }
-.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-child(6n+2) { --tile:#f7dfc7; --tile-ink:#85461d; }
-.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-child(6n+3) { --tile:#e9ddf6; --tile-ink:#5b3791; }
-.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-child(6n+4) { --tile:#dce8f7; --tile-ink:#275e9b; }
-.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-child(6n+5) { --tile:#f8dfe1; --tile-ink:#9a2944; }
-.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-child(6n+6) { --tile:#d8eee7; --tile-ink:#276a5e; }
+.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-of-type(6n+2) { --tile:#f7dfc7; --tile-ink:#85461d; }
+.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-of-type(6n+3) { --tile:#e9ddf6; --tile-ink:#5b3791; }
+.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-of-type(6n+4) { --tile:#dce8f7; --tile-ink:#275e9b; }
+.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-of-type(6n+5) { --tile:#f8dfe1; --tile-ink:#9a2944; }
+.page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools a:nth-of-type(6n+6) { --tile:#d8eee7; --tile-ink:#276a5e; }
 .page-business-hub-overview .lpp-business-hub .lpp-marketing-mobile-copy,
 .page-business-hub-overview .lpp-business-hub .lpp-marketing-rail-hint,
 .page-business-hub-overview .lpp-business-hub .lpp-marketing-feature-number { display:none; }
@@ -279,3 +279,21 @@
     .page-business-hub-overview .lpp-business-hub .lpp-products__hero-actions > .lpp-button { min-width:0; }
 }
 @media(forced-colors:active) { .page-business-hub-overview .lpp-hub-emblem { border:1px solid CanvasText; } }
+
+/* Progressive mobile disclosure: without JS, all ten links stay visible. */
+.page-business-hub-overview .lpp-business-hub .lpp-hub-tools-toggle { display:none; }
+@media(max-width:767px) {
+    .page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools[data-hub-expanded="false"] > [data-hub-extra] { display:none; }
+    .page-business-hub-overview .lpp-business-hub .lpp-products__platform-tools[data-hub-expanded] > .lpp-hub-tools-toggle {
+        display:flex; align-items:center; justify-content:flex-start; gap:.4rem; min-width:0; min-height:44px;
+        padding:.35rem .45rem; border:1px solid #b7c3ae; border-radius:10px;
+        background:#e8eee1; color:#364d32; text-align:left; cursor:pointer;
+        font:600 .72rem/1.25 var(--lpp-font-body); box-shadow:0 2px 4px #4934220a;
+    }
+    .page-business-hub-overview .lpp-business-hub .lpp-hub-tools-toggle i {
+        display:grid; place-items:center; width:24px; height:24px; flex:none; border-radius:7px;
+        background:#d6e2cf; color:#364d32; font-size:.86rem;
+    }
+    .page-business-hub-overview .lpp-business-hub .lpp-hub-tools-toggle:hover { background:#dce5d6; border-color:#82967a; }
+    .page-business-hub-overview .lpp-business-hub .lpp-hub-tools-toggle:focus-visible { outline:3px solid #921333; outline-offset:2px; }
+}
