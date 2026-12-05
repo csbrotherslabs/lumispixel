@@ -1,0 +1,99 @@
+/* MP mobile refinement. Scoped to redesigned product marketing content;
+   homepage, pricing, gallery demos, published sites and private UI are unchanged. */
+:is(.lpp-products,.lpp-detail) .lpp-marketing-mobile-copy,
+:is(.lpp-products,.lpp-detail) .lpp-marketing-rail-hint { display:none; }
+
+@media (max-width:767px) {
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-desktop-copy { display:none; }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-mobile-copy { display:inline; }
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__intro,.lpp-detail__hero) .lpp-kicker,
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__intro,.lpp-detail__hero) .lpp-copy,
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__catalog-heading,.lpp-detail__section-head) > p,
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__closing-inner,.lpp-detail__closing-inner) > div:not(.lpp-actions) > p,
+    .lpp-detail .lpp-ai-marketing__boundary-panel .lpp-kicker { display:none; }
+    /* Access instructions are functional content, not marketing copy. */
+    .lpp-detail[data-lpp-photo-access-marketing] .lpp-detail__hero .lpp-copy { display:block; }
+    :is(.lpp-products,.lpp-detail) .lpp-heading {
+        font-size:clamp(1.85rem,7vw,2.5rem);
+        line-height:1.15; margin:0 0 .85rem; text-wrap:balance;
+    }
+    .lpp-detail .lpp-detail__back { min-height:44px; margin-bottom:.35rem; }
+    .lpp-detail .lpp-detail__hero,
+    .lpp-products .lpp-products__intro { padding-block:1.1rem 1.35rem; }
+    body.lpp-public:has(.lpp-nav[data-lpp-enhanced]) :is(.lpp-detail .lpp-detail__hero,.lpp-products .lpp-products__intro) {
+        padding-top:calc(var(--lpp-nav-height) + 1.1rem);
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-actions {
+        display:flex; flex-wrap:wrap; align-items:stretch; gap:.5rem; width:100%;
+    }
+    /* Override the shared mobile 100%-basis button rule only here.
+       Text may wrap inside a button; preserve minimum 44px target sizes. */
+    :is(.lpp-products,.lpp-detail) .lpp-actions > :is(.lpp-button,.lpp-text-link) {
+        flex:1 1 0; min-width:0; min-height:44px; max-width:100%;
+        display:inline-flex; align-items:center; justify-content:center;
+        padding:.55rem .55rem; gap:.3rem; font-size:.78rem;
+        line-height:1.35; text-align:center; white-space:normal; overflow-wrap:anywhere;
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-actions > :only-child { flex:0 1 auto; }
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__catalog,.lpp-detail__features,.lpp-gallery-marketing__designs,.lpp-collection__showcase) {
+        padding-block:1.1rem;
+    }
+    .lpp-collection__showcase + .lpp-detail__features,
+    .lpp-gallery-marketing .lpp-detail__features { padding-top:0; }
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__catalog-heading,.lpp-detail__section-head) {
+        margin-bottom:.35rem;
+    }
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__catalog-heading,.lpp-detail__section-head) h2 {
+        font-size:clamp(1.3rem,5vw,1.65rem);
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail-hint {
+        display:flex; justify-content:flex-end; align-items:center; gap:.35rem;
+        font-size:.7rem; line-height:1.4; color:#625951; margin:0 0 .3rem;
+    }
+    /* Native scroll, not a carousel. A partial next card and scrollbar
+       reveal more content; every item remains in DOM and reading order. */
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail {
+        display:grid; grid-template-columns:none; grid-template-rows:auto;
+        grid-auto-flow:column; grid-auto-columns:clamp(180px,76%,340px);
+        gap:.65rem; width:100%; min-width:0; max-width:100%;
+        overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+        scroll-snap-type:x proximity; scroll-padding-inline:5px;
+        padding:5px 5px .65rem; scrollbar-width:thin;
+        scrollbar-color:#a69b90 #e8ddd4;
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail > * {
+        scroll-snap-align:start; min-width:0; max-width:100%;
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail:focus-visible {
+        outline:3px solid #921333; outline-offset:2px;
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail:is(.lpp-products__grid,.lpp-detail__feature-grid) {
+        grid-auto-columns:clamp(170px,66%,270px);
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail.lpp-ai-marketing__grid {
+        grid-auto-columns:clamp(200px,86%,380px);
+    }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail :is(.lpp-products__card,.lpp-detail__feature,.lpp-ai-marketing__card,.lpp-collection__copy,.lpp-gallery-marketing__design-copy) { padding:.8rem; }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail :is(.lpp-collection__card,.lpp-gallery-marketing__design) img { aspect-ratio:16/10; }
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail :is(.lpp-products__card,.lpp-detail__feature,.lpp-collection__copy,.lpp-gallery-marketing__design-copy,.lpp-ai-marketing__card) p { font-size:.8rem; line-height:1.5; }
+    .lpp-detail .lpp-detail__visual { max-width:100%; }
+    .lpp-detail .lpp-detail__visual img { aspect-ratio:16/9; }
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__closing,.lpp-detail__closing) { padding-bottom:1.25rem; }
+    :is(.lpp-products,.lpp-detail) :is(.lpp-products__closing-inner,.lpp-detail__closing-inner) { gap:.65rem; padding-top:.9rem; }
+    .lpp-detail .lpp-ai-marketing__boundary-panel { padding:.85rem; gap:.5rem; }
+    .lpp-detail .lpp-ai-marketing__boundaries { padding-bottom:1.1rem; }
+
+    /* Shorten the footer only on product marketing pages. Preserve its
+       logo, Learning Hub action, navigation, and legal links. */
+    body:has(#main-content :is(.lpp-products,.lpp-detail)) .lpp-footer .lpp-footer__brand > :is(p,small),
+    body:has(#main-content :is(.lpp-products,.lpp-detail)) .lpp-footer .lpp-footer__learn > :is(p,h2) { display:none; }
+    body:has(#main-content :is(.lpp-products,.lpp-detail)) .lpp-footer .lpp-footer__inner { padding-block:1.25rem 1rem; }
+    body:has(#main-content :is(.lpp-products,.lpp-detail)) .lpp-footer .lpp-footer__lead { gap:.65rem; padding-bottom:1rem; }
+    body:has(#main-content :is(.lpp-products,.lpp-detail)) .lpp-footer .lpp-footer__links { padding-block:1rem; }
+}
+@media (max-width:280px) {
+    :is(.lpp-products,.lpp-detail) .lpp-actions > :is(.lpp-button,.lpp-text-link) { flex-basis:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+    :is(.lpp-products,.lpp-detail) .lpp-marketing-rail { scroll-behavior:auto; }
+}

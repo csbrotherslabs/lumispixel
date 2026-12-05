@@ -52,6 +52,7 @@
     <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_footer.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_accessibility.css' %}">
+    {% if premium_nav.lean_assets %}<link rel="stylesheet" href="{% static 'css/public_marketing_mobile.css' %}">{% endif %}
     {% if premium_nav.lean_assets %}<link rel="stylesheet" href="{% static 'css/public_lean_shell.css' %}">{% endif %}
     {% endif %}
     <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>

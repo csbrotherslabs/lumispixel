@@ -876,3 +876,62 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(page).to_have_url(self.live_server_url + reverse("core:for_photographers"))
                 finally:
                     context.close()
+
+
+    def test_product_marketing_mobile_swipe_rails_and_side_by_side_actions(self):
+        from playwright.sync_api import expect
+        routes = (
+            "core:products", "core:for_photographers", "galleries:client_galleries",
+            "ai_engine:photo_search", "ai_engine:editing_culling", "photographers:websites",
+            "clients:for_clients", "marketplace:find_photographer", "accounts:find-photos-placeholder",
+        )
+        for width, scripts in ((390, True), (320, False), (1440, True)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": 844},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    for route in routes:
+                        with self.subTest(route=route):
+                            page.goto(self.live_server_url + reverse(route))
+                            root = page.locator(".lpp-products, .lpp-detail")
+                            mobile = width < 768
+                            heading = root.locator("h1")
+                            expect(heading.locator(".lpp-marketing-mobile-copy")).to_be_visible() if mobile else expect(heading.locator(".lpp-marketing-mobile-copy")).to_be_hidden()
+                            expect(heading.locator(".lpp-marketing-desktop-copy")).to_be_hidden() if mobile else expect(heading.locator(".lpp-marketing-desktop-copy")).to_be_visible()
+                            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                            rails = root.locator(".lpp-marketing-rail")
+                            self.assertGreater(rails.count(), 0)
+                            for rail in rails.all():
+                                expect(rail).to_have_attribute("tabindex", "0")
+                                if mobile:
+                                    expect(rail).to_have_css("overflow-x", "auto")
+                                    self.assertTrue(rail.evaluate("(el) => el.scrollWidth > el.clientWidth"))
+                                    rail.focus()
+                                    expect(rail).to_be_focused()
+                                    rail.evaluate("(el) => { el.scrollLeft = el.scrollWidth; }")
+                                    self.assertGreater(rail.evaluate("(el) => el.scrollLeft"), 0)
+                                else:
+                                    self.assertTrue(rail.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                            actions = root.locator(".lpp-actions").first
+                            buttons = actions.locator("a:visible")
+                            if mobile and buttons.count() == 2:
+                                first, second = buttons.nth(0).bounding_box(), buttons.nth(1).bounding_box()
+                                self.assertAlmostEqual(first["y"], second["y"], delta=2)
+                                self.assertGreaterEqual(first["height"], 44)
+                                self.assertGreaterEqual(second["height"], 44)
+                            footer_phrase = page.locator(".lpp-footer__brand > p")
+                            if mobile:
+                                expect(footer_phrase).to_be_hidden()
+                                if route == "accounts:find-photos-placeholder":
+                                    expect(root.locator(".lpp-detail__hero .lpp-copy")).to_be_visible()
+                                else:
+                                    expect(root.locator(".lpp-copy").first).to_be_hidden()
+                                if route.startswith("ai_engine:"):
+                                    expect(root.locator(".lpp-ai-marketing__notice")).to_be_visible()
+                                if route.startswith("marketplace:"):
+                                    expect(root.locator(".lpp-collection__notice")).to_be_visible()
+                            else:
+                                expect(footer_phrase).to_be_visible()
+                finally:
+                    context.close()

@@ -10,7 +10,7 @@
     <div class="lpp-container">
       <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
       <p class="lpp-kicker">PRODUCTS / AI PHOTO TOOLS</p>
-      <h1 class="lpp-heading" id="ai-marketing-title">Find, select and refine <em class="lpp-editorial">your photographs.</em></h1>
+      <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Find, select and refine <em class="lpp-editorial">your photographs.</em></span><span class="lpp-marketing-mobile-copy">AI Photo Tools</span></h1>
       <p class="lpp-copy">Explore the intelligent tools we are developing to help clients find photographs and photographers review and prepare their collections.</p>
       <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> Development preview. These examples do not run AI. Public release is pending.</p>
       <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="#ai-capabilities">Explore AI tools</a></div>
@@ -18,8 +18,9 @@
   </section>
   <section class="lpp-detail__features" id="ai-capabilities" aria-labelledby="ai-capabilities-title">
     <div class="lpp-container">
-      <header class="lpp-detail__section-head"><h2 id="ai-capabilities-title">Four intelligent capabilities</h2><p>Discover what each tool is designed to do.</p></header>
-      <div class="lpp-ai-marketing__grid">
+      <header class="lpp-detail__section-head"><h2 id="ai-capabilities-title"><span class="lpp-marketing-desktop-copy">Four intelligent capabilities</span><span class="lpp-marketing-mobile-copy">AI capabilities</span></h2><p>Discover what each tool is designed to do.</p></header>
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-ai-marketing__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="ai-capabilities-title">
         {% include "components/public_ai_discovery_cards.html" %}
         {% include "components/public_ai_production_cards.html" %}
       </div>
@@ -29,7 +30,7 @@
   {% include "components/public_ai_boundaries.html" %}
   <section class="lpp-detail__closing" aria-labelledby="ai-next-title">
     <div class="lpp-container"><div class="lpp-detail__closing-inner">
-      <div><h2 id="ai-next-title">Start with your photography workflow.</h2><p>Explore the existing workspace while AI capabilities are being developed.</p></div>
+      <div><h2 id="ai-next-title"><span class="lpp-marketing-desktop-copy">Start with your photography workflow.</span><span class="lpp-marketing-mobile-copy">Photographer tools</span></h2><p>Explore the existing workspace while AI capabilities are being developed.</p></div>
       <div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-text-link" href="{% url 'core:for_photographers' %}">Explore workspace <span aria-hidden="true">↗</span></a></div>
     </div></div>
   </section>

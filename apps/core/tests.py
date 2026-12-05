@@ -754,3 +754,24 @@ class MarketingBehaviorTests(TestCase):
                 self.assertNotContains(response, "dpm-search")
                 self.assertNotContains(response, "css/product_deep_diverse.css")
                 self.assertContains(response, f'href="{reverse("core:for_photographers")}"')
+
+
+    def test_marketing_mobile_rails_and_compact_headings(self):
+        routes = (
+            ("core:products", "Products", 1),
+            ("core:for_photographers", "Photographer Workspace", 1),
+            ("galleries:client_galleries", "Client Galleries", 2),
+            ("ai_engine:photo_search", "AI Photo Tools", 1),
+            ("ai_engine:editing_culling", "AI Editing &amp; Culling", 1),
+            ("photographers:websites", "Photographer Websites", 2),
+            ("clients:for_clients", "Client Experience", 2),
+            ("marketplace:find_photographer", "Find a Photographer", 2),
+            ("accounts:find-photos-placeholder", "Find My Photos", 1),
+        )
+        for route, title, rails in routes:
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "css/public_marketing_mobile.css", count=1)
+                self.assertContains(response, f'class="lpp-marketing-mobile-copy">{title}</span>')
+                self.assertContains(response, 'lpp-marketing-rail" tabindex="0" role="region" aria-labelledby=', count=rails)
+                self.assertContains(response, 'class="lpp-marketing-rail-hint"', count=rails)

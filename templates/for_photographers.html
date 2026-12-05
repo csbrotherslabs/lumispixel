@@ -16,7 +16,7 @@
       <div class="lpp-detail__hero-grid">
         <div class="lpp-detail__hero-copy">
           <p class="lpp-kicker">PRODUCTS / PHOTOGRAPHER WORKSPACE</p>
-          <h1 class="lpp-heading" id="photographers-title">Manage your photography business <em class="lpp-editorial">in one place.</em></h1>
+          <h1 class="lpp-heading" id="photographers-title"><span class="lpp-marketing-desktop-copy">Manage your photography business <em class="lpp-editorial">in one place.</em></span><span class="lpp-marketing-mobile-copy">Photographer Workspace</span></h1>
           <p class="lpp-copy">Keep your clients, bookings, agreements, invoices and photo galleries connected, from the first inquiry to the final delivery.</p>
           <div class="lpp-actions">
             {% include "components/public_photographer_action.html" %}
@@ -32,8 +32,9 @@
   </section>
   <section class="lpp-detail__features" id="photographer-outcomes" aria-labelledby="outcomes-title">
     <div class="lpp-container">
-      <header class="lpp-detail__section-head"><h2 id="outcomes-title">What you can do</h2><p>Six connected areas for your day-to-day work.</p></header>
-      <div class="lpp-detail__feature-grid">
+      <header class="lpp-detail__section-head"><h2 id="outcomes-title"><span class="lpp-marketing-desktop-copy">What you can do</span><span class="lpp-marketing-mobile-copy">Workspace features</span></h2><p>Six connected areas for your day-to-day work.</p></header>
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-detail__feature-grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="outcomes-title">
         <article class="lpp-detail__feature" data-workspace-feature="clients">
           <span class="lpp-detail__icon"><i class="bi bi-people" aria-hidden="true"></i></span>
           <h3>Clients &amp; leads</h3><p>Organize inquiries, client information and related bookings.</p>
@@ -69,7 +70,7 @@
   </section>
   <section class="lpp-detail__closing" aria-labelledby="workspace-next-title">
     <div class="lpp-container"><div class="lpp-detail__closing-inner">
-      <div><h2 id="workspace-next-title">Keep your business organized.</h2><p>Explore the complete Business Hub or compare plans for your studio.</p></div>
+      <div><h2 id="workspace-next-title"><span class="lpp-marketing-desktop-copy">Keep your business organized.</span><span class="lpp-marketing-mobile-copy">Business Hub & pricing</span></h2><p>Explore the complete Business Hub or compare plans for your studio.</p></div>
       <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:business_hub' %}">Explore Business Hub</a><a class="lpp-text-link" href="{% url 'core:pricing' %}">View pricing <span aria-hidden="true">↗</span></a></div>
     </div></div>
   </section>

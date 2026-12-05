@@ -15,7 +15,7 @@
   <section class="lpp-products__intro" data-lpp-theme="dark" aria-labelledby="products-title">
     <div class="lpp-container">
       <p class="lpp-kicker">LUMISPIXEL / PRODUCTS</p>
-      <h1 class="lpp-heading" id="products-title">Tools for your <em class="lpp-editorial">photography business.</em></h1>
+      <h1 class="lpp-heading" id="products-title"><span class="lpp-marketing-desktop-copy">Tools for your <em class="lpp-editorial">photography business.</em></span><span class="lpp-marketing-mobile-copy">Products</span></h1>
       <p class="lpp-copy">Manage your business, deliver client galleries and build your online presence. Explore the tools for every stage of your work.</p>
       <div class="lpp-actions">
         {% if request.user.is_authenticated %}
@@ -31,10 +31,11 @@
   <section class="lpp-products__catalog" id="platform" aria-labelledby="platform-title">
     <div class="lpp-container">
       <header class="lpp-products__catalog-heading">
-        <h2 id="platform-title">Explore our products</h2>
+        <h2 id="platform-title"><span class="lpp-marketing-desktop-copy">Explore our products</span><span class="lpp-marketing-mobile-copy">Products</span></h2>
         <p>Choose a product to learn more.</p>
       </header>
-      <div class="lpp-products__grid">
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-products__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="platform-title">
         <a class="lpp-products__card" data-product-card="workspace" href="{% url 'core:for_photographers' %}">
           <span class="lpp-products__icon"><i class="bi bi-command" aria-hidden="true"></i></span>
           <h3>Photographer Workspace</h3><p>Manage clients, bookings, contracts, invoices and everyday workflows in one place.</p>

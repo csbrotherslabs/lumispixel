@@ -10,7 +10,7 @@
     <div class="lpp-container">
       <a class="lpp-detail__back" href="{% url 'ai_engine:photo_search' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All AI photo tools</a>
       <p class="lpp-kicker">PRODUCTS / AI EDITING &amp; CULLING</p>
-      <h1 class="lpp-heading" id="ai-marketing-title">Review and edit <em class="lpp-editorial">with your style in control.</em></h1>
+      <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Review and edit <em class="lpp-editorial">with your style in control.</em></span><span class="lpp-marketing-mobile-copy">AI Editing &amp; Culling</span></h1>
       <p class="lpp-copy">Planned tools to help photographers compare similar images, review quality and consider editing adjustments before delivery.</p>
       <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> Planned capabilities. These examples do not run AI. Public release is pending.</p>
       <div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-button lpp-button--outline" href="#ai-capabilities">Explore planned tools</a></div>
@@ -19,7 +19,8 @@
   <section class="lpp-detail__features" id="ai-capabilities" aria-labelledby="ai-capabilities-title">
     <div class="lpp-container">
       <header class="lpp-detail__section-head"><h2 id="ai-capabilities-title">Culling and editing</h2><p>Illustrative examples of the intended workflow.</p></header>
-      <div class="lpp-ai-marketing__grid">{% include "components/public_ai_production_cards.html" %}</div>
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-ai-marketing__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="ai-capabilities-title">{% include "components/public_ai_production_cards.html" %}</div>
       <h2 class="lpp-ai-marketing__steps-title">The intended workflow</h2>
       <ol class="lpp-ai-marketing__steps"><li><strong>1. Import</strong><span>Bring in a photo collection.</span></li><li><strong>2. Review suggestions</strong><span>Compare frames and proposed adjustments.</span></li><li><strong>3. Approve</strong><span>Choose the final selection and edits yourself.</span></li></ol>
     </div>
@@ -27,7 +28,7 @@
   {% include "components/public_ai_boundaries.html" %}
   <section class="lpp-detail__closing" aria-labelledby="ai-next-title">
     <div class="lpp-container"><div class="lpp-detail__closing-inner">
-      <div><h2 id="ai-next-title">Explore the rest of LumisPixel.</h2><p>See the workspace and gallery tools available for your photography business.</p></div>
+      <div><h2 id="ai-next-title"><span class="lpp-marketing-desktop-copy">Explore the rest of LumisPixel.</span><span class="lpp-marketing-mobile-copy">Explore more tools</span></h2><p>See the workspace and gallery tools available for your photography business.</p></div>
       <div class="lpp-actions"><a class="lpp-button lpp-button--outline" href="{% url 'core:for_photographers' %}">Explore workspace</a><a class="lpp-text-link" href="{% url 'galleries:client_galleries' %}">Explore galleries <span aria-hidden="true">↗</span></a></div>
     </div></div>
   </section>
