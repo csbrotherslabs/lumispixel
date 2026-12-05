@@ -760,3 +760,46 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(root.locator("[data-gallery-design]")).to_have_count(4)
                 finally:
                     context.close()
+
+
+    def test_ai_marketing_pages_responsive_static_examples(self):
+        from playwright.sync_api import expect
+
+        for width, height, scripts in ((1440, 900, True), (768, 1024, True),
+                                       (390, 844, True), (320, 720, False)):
+            with self.subTest(width=width, scripts=scripts):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce", java_script_enabled=scripts)
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("ai_engine:photo_search"))
+                    root = page.locator("[data-lpp-ai-marketing]")
+                    for count in (4, 2):
+                        expect(root.locator("h1")).to_have_count(1)
+                        expect(root.locator("[data-ai-capability]")).to_have_count(count)
+                        expect(root.locator("[data-ai-readiness]")).to_have_count(count)
+                        expect(page.locator("#preloader")).to_have_count(0)
+                        expect(root.locator('input[type="file"]')).to_have_count(0)
+                        self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                        for image in root.locator(".lpp-ai-marketing__example img").all():
+                            image.scroll_into_view_if_needed()
+                            expect(image).to_have_js_property("complete", True)
+                            self.assertGreater(image.evaluate("(img) => img.naturalWidth"), 0)
+                        if count == 4:
+                            find = root.get_by_role("link", name="Find my photos", exact=True)
+                            expect(find).to_have_css("background-color", "rgb(208, 0, 0)")
+                            expect(find).to_have_attribute("href", reverse("accounts:find-photos-placeholder"))
+                            link = root.get_by_role("link", name="Explore editing and culling workflows")
+                            if scripts:
+                                link.focus()
+                                expect(link).to_be_focused()
+                                link.press("Enter")
+                            else:
+                                link.click()
+                            expect(page).to_have_url(self.live_server_url + reverse("ai_engine:editing_culling"))
+                        else:
+                            root.get_by_role("link", name="All AI photo tools").click()
+                            expect(page).to_have_url(self.live_server_url + reverse("ai_engine:photo_search"))
+                finally:
+                    context.close()

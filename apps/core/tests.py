@@ -551,7 +551,8 @@ class MarketingBehaviorTests(TestCase):
         )
         for route, args in (("core:index", []), ("core:pricing", []),
                             ("core:gallery_demo", ["standard"]), ("core:products", []),
-                            ("core:for_photographers", []), ("galleries:client_galleries", [])):
+                            ("core:for_photographers", []), ("galleries:client_galleries", []),
+                            ("ai_engine:photo_search", []), ("ai_engine:editing_culling", [])):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
@@ -655,3 +656,39 @@ class MarketingBehaviorTests(TestCase):
             self.assertEqual(marketing_pricing(request), {
                 "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
             })
+
+
+    def test_ai_marketing_concepts_are_explicit_and_static(self):
+        from types import SimpleNamespace
+        from apps.core.context_processors import marketing_pricing
+
+        for route, keys in (
+            ("ai_engine:photo_search", ("face", "semantic", "culling", "editing")),
+            ("ai_engine:editing_culling", ("culling", "editing")),
+        ):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertContains(response, "data-ai-capability=", count=len(keys))
+                self.assertContains(response, "Public release is pending.")
+                self.assertContains(response, "These examples do not run AI.")
+                self.assertContains(response, "Privacy and creative control")
+                self.assertContains(response, "css/public_ai_marketing.css", count=1)
+                self.assertNotContains(response, "css/product_deep_diverse.css")
+                self.assertNotContains(response, "98%")
+                self.assertNotContains(response, "review score")
+                self.assertNotContains(response, 'type="file"')
+                self.assertNotContains(response, "js/public_intelligence.js")
+                for key in keys:
+                    self.assertContains(response, f'data-ai-capability="{key}"', count=1)
+                self.assertContains(response, "data-ai-readiness>Planned", count=2)
+                self.assertContains(response, "data-ai-readiness>In development", count=2 if len(keys) == 4 else 0)
+                request = SimpleNamespace(resolver_match=SimpleNamespace(view_name=route))
+                with self.assertNumQueries(0):
+                    self.assertEqual(marketing_pricing(request), {
+                        "marketing_pricing_plans": [], "marketing_pricing_comparison": [],
+                    })
+        overview = self.client.get(reverse("ai_engine:photo_search"))
+        self.assertContains(overview, f'href="{reverse("ai_engine:editing_culling")}"')
+        self.assertContains(overview, f'href="{reverse("accounts:find-photos-placeholder")}"')
+        production = self.client.get(reverse("ai_engine:editing_culling"))
+        self.assertContains(production, f'href="{reverse("ai_engine:photo_search")}"')

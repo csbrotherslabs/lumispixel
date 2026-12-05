@@ -53,4 +53,4 @@ def premium_navigation(request):
         group = "company"
     return {"enabled": bool(group) or route in ACCOUNT_ENTRY_ROUTES,
             "group": group, "route": route,
-            "lean_assets": route in {"core:index", "core:pricing", "core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries"}}
+            "lean_assets": route in {"core:index", "core:pricing", "core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling"}}

@@ -158,7 +158,7 @@ def pricing_catalog(*, include_comparison=False):
 def marketing_pricing(request):
     route = getattr(getattr(request, "resolver_match", None), "view_name", "")
     # These modern directory/demo pages have no pricing UI or JSON payload.
-    if route in {"core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries"}:
+    if route in {"core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling"}:
         return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     include_comparison = route in {"core:index", "core:pricing"}
     try:
