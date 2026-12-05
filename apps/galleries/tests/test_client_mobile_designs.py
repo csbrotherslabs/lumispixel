@@ -1,7 +1,9 @@
 import io
+from concurrent.futures import ThreadPoolExecutor
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import close_old_connections, connections
 from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
@@ -20,8 +22,12 @@ from apps.galleries.models import (
 )
 
 
+TEST_MEDIA_BASE_URL = "https://media-dev.lumispixel.test"
+
+
 @override_settings(
     GALLERY_STORAGE_BACKEND="local",
+    MEDIA_DELIVERY_BASE_URL=TEST_MEDIA_BASE_URL,
     MEDIA_SIGNING_SECRET="lumispixel-mobile-browser-test-signing-secret",
 )
 class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
@@ -60,6 +66,30 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
             self.browser.close()
         if hasattr(self, "_playwright"):
             self._playwright.stop()
+
+    def _db(self, operation):
+        """Keep synchronous ORM work outside Playwright's running event loop."""
+        def execute():
+            close_old_connections()
+            try:
+                return operation()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            return executor.submit(execute).result()
+
+    def _route_fixture_media(self, context, media_bytes):
+        # Both browser scenarios use a reserved test host, independent of
+        # developer .env settings and any running local media Worker.
+        context.route(
+            f"{TEST_MEDIA_BASE_URL}/**",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="image/jpeg",
+                body=media_bytes,
+            ),
+        )
 
     def _jpeg(self):
         buffer = io.BytesIO()
@@ -143,14 +173,7 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                 # Keep signed delivery URLs in the rendered HTML, but fulfill those
                 # image requests locally so failed external previews cannot change
                 # layout/hit-testing and turn action clicks into media-link navigation.
-                context.route(
-                    "https://media-dev.lumispixel.com/**",
-                    lambda route: route.fulfill(
-                        status=200,
-                        content_type="image/jpeg",
-                        body=media_bytes,
-                    ),
-                )
+                self._route_fixture_media(context, media_bytes)
                 try:
                     page = context.new_page()
                     response_failures = []
@@ -376,6 +399,7 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                 continue
             context = self.browser.new_context(viewport={"width": 1440, "height": 900})
             try:
+                self._route_fixture_media(context, self._jpeg())
                 context.add_cookies([{"name": "sessionid", "value": self.client_cookie, "url": self.live_server_url}])
                 page = context.new_page()
                 url = self.live_server_url + reverse("galleries:client_gallery_access", args=[token])
@@ -386,7 +410,12 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                     page.set_viewport_size(viewport)
                     for preset, ratio in zip(("compact", "immersive", "fullscreen"), ratios):
                         with self.subTest(design=design, viewport=viewport, preset=preset):
-                            Gallery.objects.filter(pk=gallery_id).update(cover_height=preset, cover_fit="contain")
+                            updated = self._db(
+                                lambda: Gallery.objects.filter(pk=gallery_id).update(
+                                    cover_height=preset, cover_fit="contain"
+                                )
+                            )
+                            self.assertEqual(updated, 1)
                             response = page.goto(url)
                             self.assertEqual(response.status, 200)
                             hero = page.locator(".lp-editorial-hero")
