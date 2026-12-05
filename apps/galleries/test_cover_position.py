@@ -76,3 +76,36 @@ class GalleryCoverPositionTests(TestCase):
             html = render_to_string(f'galleries/designs/{design}.html', context)
             self.assertIn('data-gallery-cover-zoom="175"', html)
             self.assertIn('gallery_cover_zoom.js', html)
+
+    def test_cover_display_persists_and_omitted_values_are_preserved(self):
+        form = GalleryForm(dict(self.data, cover_height="fullscreen", cover_fit="contain", cover_zoom=175), photographer=self.owner)
+        self.assertTrue(form.is_valid(), form.errors)
+        gallery = form.save()
+        gallery.refresh_from_db()
+        self.assertEqual((gallery.cover_height, gallery.cover_fit, gallery.cover_zoom), ("fullscreen", "contain", 175))
+        form = GalleryForm(self.data, instance=gallery, photographer=self.owner)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        gallery.refresh_from_db()
+        self.assertEqual((gallery.cover_height, gallery.cover_fit), ("fullscreen", "contain"))
+        self.assertEqual(Gallery(photographer=self.owner).cover_height, "immersive")
+
+    def test_invalid_cover_display_is_rejected(self):
+        for key, value in (("cover_height", "200vh"), ("cover_fit", "invalid")):
+            form = GalleryForm(dict(self.data, **{key: value}), photographer=self.owner)
+            self.assertFalse(form.is_valid())
+            self.assertIn(key, form.errors)
+
+    def test_editorial_designs_render_cover_display_with_or_without_cover(self):
+        from .test_tiled_watermarks import gallery_context, DESIGNS
+        for design in DESIGNS:
+            for height in ("compact", "immersive", "fullscreen"):
+                context = gallery_context()
+                context["gallery"].cover_height = height
+                context["gallery"].cover_fit = "contain"
+                html = render_to_string(f"galleries/designs/{design}.html", context)
+                if design == "cinematic":
+                    self.assertNotIn("data-cover-height=", html)
+                else:
+                    self.assertIn(f'data-cover-height="{height}"', html)
+                    self.assertIn('data-cover-fit="contain"', html)

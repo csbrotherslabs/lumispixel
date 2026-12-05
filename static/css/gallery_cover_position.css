@@ -65,3 +65,31 @@
 @media(max-width:1100px) {.lp-cover-toolbar__position {flex-direction:column;gap:var(--lp-space-1)}}
 @media(max-width:700px) {.lp-gallery-client-experience.lp-cover-editor .lp-gallery-create__cover {aspect-ratio:16 / 9}.lp-cover-toolbar {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:var(--lp-space-3);padding:var(--lp-space-3)}.lp-cover-toolbar>.lp-cover-position__axis {padding-left:var(--lp-space-3)}.lp-cover-toolbar__reset {grid-column:1 / -1;border:0;border-top:1px solid var(--lp-color-border);padding:var(--lp-space-2) 0 0;text-align:right}}
 @media(max-width:380px) {.lp-cover-toolbar {grid-template-columns:minmax(0,1fr)}.lp-cover-toolbar>.lp-cover-position__axis {border:0;border-top:1px solid var(--lp-color-border);padding:var(--lp-space-3) 0 0}.lp-cover-toolbar__position {flex-direction:row}}
+
+/* A real miniature crop viewport for the selected cover display. */
+.lp-cover-display{min-width:0;margin:0;padding:var(--lp-space-4);border:1px solid var(--lp-color-border);border-radius:var(--lp-radius-md);background:var(--lp-color-surface)}
+.lp-cover-display legend{font-size:var(--lp-type-card-title);font-weight:700;color:var(--lp-text-primary);text-transform:none;letter-spacing:normal;padding:0 var(--lp-space-2)}
+.lp-cover-display p,.lp-cover-display small{font-size:var(--lp-type-caption);color:var(--lp-text-secondary);margin:0}
+.lp-cover-display__choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--lp-space-2);margin:var(--lp-space-3) 0}
+.lp-cover-display__choice{position:relative;display:grid;gap:var(--lp-space-1);min-width:0;padding:var(--lp-space-3);border:1px solid var(--lp-color-border);border-radius:var(--lp-radius-md);cursor:pointer;text-transform:none;letter-spacing:normal}
+.lp-cover-display__choice:has(input:checked){border-color:var(--lp-color-brand);background:var(--lp-color-brand-subtle)}
+.lp-cover-display__choice input{accent-color:var(--lp-color-brand);margin:0;width:18px;height:18px}
+.lp-cover-display__choice:has(input:focus-visible){outline:2px solid var(--lp-color-brand);outline-offset:2px}
+.lp-cover-display__illustration{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:45% 1fr;gap:3px;aspect-ratio:16/9;overflow:hidden;padding:3px;background:#eee8e3;border-radius:var(--lp-radius-sm)}
+.lp-cover-display__illustration::before{content:"";grid-column:1/-1;background:#8e8279;border-radius:3px}
+.lp-cover-display__illustration>span{background:#d1c5ba;border-radius:2px}
+.lp-cover-display__illustration[data-height=immersive]{grid-template-rows:80% 1fr}
+.lp-cover-display__illustration[data-height=fullscreen]{grid-template-rows:100% 0}
+.lp-cover-display__fit{display:grid;gap:var(--lp-space-2);border:0;padding:var(--lp-space-2) 0;margin:0}
+.lp-cover-display__fit label{display:flex;align-items:flex-start;gap:var(--lp-space-2);min-height:44px;text-transform:none;letter-spacing:normal}
+.lp-cover-display__fit label span{display:grid;gap:var(--lp-space-1)}
+.lp-cover-display__fit input{accent-color:var(--lp-color-brand);margin-top:3px}
+.lp-cover-display [hidden]{display:none!important}
+.lp-cover-display__note{margin-top:var(--lp-space-2)!important}
+.lp-cover-editor .lp-gallery-create__cover[data-cover-height],.lp-gallery-create-modern .lp-gallery-create__preview .lp-gallery-create__preview-cover[data-cover-height]{height:auto;min-height:0;max-height:none;aspect-ratio:var(--lp-cover-preview-ratio,20/9)}
+[data-cover-height=compact]{--lp-cover-preview-ratio:160/40.5}
+[data-cover-height=immersive]{--lp-cover-preview-ratio:20/9}
+[data-cover-height=fullscreen]{--lp-cover-preview-ratio:16/9}
+.lp-cover-editor .lp-gallery-create__cover[data-cover-fit=contain],.lp-gallery-create-modern .lp-gallery-create__preview-cover[data-cover-fit=contain]{background:#171717}
+.lp-cover-editor .lp-gallery-create__cover[data-cover-fit=contain]>img[data-cover-preview],.lp-gallery-create-modern .lp-gallery-create__preview-cover[data-cover-fit=contain]>img{object-fit:contain;transform:none!important;object-position:center!important;cursor:default}
+@media(max-width:540px){.lp-cover-display__choice{padding:var(--lp-space-2)}.lp-cover-display__choice strong{font-size:var(--lp-type-caption)}}

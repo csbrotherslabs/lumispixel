@@ -111,3 +111,23 @@
 @media(max-width:767px){
  :is(.sf-actions,.story-tools,.ms-tools,.cp-nav nav,.cp-browser-actions) :is(button,a):has(>.lp-action-icon){gap:6px;align-items:center;justify-content:center}
 }
+
+/* Gallery entrance presets: the photograph owns the viewport, not a fixed banner. */
+.lp-editorial-hero[data-cover-height]{height:var(--gallery-hero-height);min-height:360px;max-height:none}
+.lp-editorial-hero[data-cover-height=compact]{--gallery-hero-height:45vh;--gallery-hero-height:45svh}
+.lp-editorial-hero[data-cover-height=immersive]{--gallery-hero-height:80vh;--gallery-hero-height:80svh}
+.lp-editorial-hero[data-cover-height=fullscreen]{--gallery-hero-height:100vh;--gallery-hero-height:100svh}
+.lp-editorial-hero[data-cover-fit=contain]{background-color:#161616;background-size:contain;background-position:center!important}
+.lp-editorial-hero[data-cover-height] :is(.sf-hero__shade,.ms-shade,.story-hero__shade){background:linear-gradient(0deg,rgba(12,13,17,.82),rgba(12,13,17,.16) 45%,transparent 70%),linear-gradient(90deg,rgba(12,13,17,.34),transparent 65%),linear-gradient(180deg,rgba(12,13,17,.35),transparent 22%)}
+.lp-editorial-hero[data-cover-height] :is(.sf-hero__copy,.ms-title){bottom:clamp(48px,9%,96px);text-shadow:0 2px 12px #0008}
+.lp-editorial-hero[data-cover-height] :is(.sf-hero__qr,.ms-qr){bottom:clamp(48px,9%,96px)}
+.story-hero.lp-editorial-hero[data-cover-height]{align-items:flex-end}
+.story-hero.lp-editorial-hero[data-cover-height] .story-hero__copy{text-shadow:0 2px 12px #0008}
+@media(max-width:767px){
+ .lp-editorial-hero[data-cover-height]{height:auto;min-height:max(340px,var(--gallery-hero-height));max-height:none;padding:92px 20px 34px}
+ .lp-editorial-hero[data-cover-height=immersive]{--gallery-hero-height:72vh;--gallery-hero-height:72svh}
+ .lp-editorial-hero[data-cover-height] :is(.sf-hero__copy,.ms-title,.story-hero__copy){bottom:auto}
+ .lp-editorial-hero[data-cover-height] :is(.sf-hero__qr,.ms-qr,.story-qr-card){bottom:auto}
+ .story-hero.lp-editorial-hero[data-cover-height]{align-items:stretch}
+ .lp-editorial-hero[data-cover-height] :is(.sf-hero__shade,.ms-shade,.story-hero__shade){background:linear-gradient(0deg,#10121ac9,transparent 70%),linear-gradient(180deg,#10121a66,transparent 30%)}
+}

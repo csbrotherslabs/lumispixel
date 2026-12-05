@@ -9,6 +9,10 @@
     let attempts = 0;
     const resize = () => {
       if (!source?.naturalWidth || !el.clientWidth || !el.clientHeight) return;
+      if (el.dataset.coverFit === 'contain') {
+        el.style.backgroundSize = 'contain';
+        return;
+      }
       const scale = Math.max(el.clientWidth / source.naturalWidth, el.clientHeight / source.naturalHeight) * zoom;
       el.style.backgroundSize = zoom === 1 ? 'cover' : `${source.naturalWidth * scale}px ${source.naturalHeight * scale}px`;
     };

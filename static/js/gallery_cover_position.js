@@ -8,6 +8,19 @@
     const y = controls.querySelector('[name="cover_position_y"]');
     const zoom = controls.querySelector('[name="cover_zoom"]');
     const crop = image.parentElement;
+    const display = document.querySelector('[data-cover-display]');
+    const readDisplay = () => {
+      const cinematic = document.querySelector('[name="design_template"]:checked')?.value === 'cinematic';
+      const height = cinematic ? 'fullscreen' : display?.querySelector('[name="cover_height"]:checked')?.value || 'immersive';
+      const fit = cinematic ? 'cover' : display?.querySelector('[name="cover_fit"]:checked')?.value || 'cover';
+      [crop, ...document.querySelectorAll('[data-gallery-preview-cover]')].forEach(el => {
+        el.dataset.coverHeight = height;
+        el.dataset.coverFit = fit;
+      });
+      const note = display?.querySelector('[data-cover-cinematic-note]');
+      if (note) note.hidden = !cinematic;
+      return fit;
+    };
     const clamp = (v, low=0, high=100) => Math.min(high, Math.max(low, Math.round(v)));
     let drag = null;
     function geometry() {
@@ -16,18 +29,19 @@
       return {overflowX: image.naturalWidth * scale - box.width, overflowY: image.naturalHeight * scale - box.height};
     }
     function sync() {
+      const fit = readDisplay();
       const position = `${x.value}% ${y.value}%`;
       const scale = Number(zoom.value) / 100;
       [image, ...document.querySelectorAll('[data-gallery-preview-cover] img')].forEach(el => {
         el.style.objectPosition = position;
         el.style.transformOrigin = position;
-        el.style.transform = `scale(${scale})`;
+        el.style.transform = fit === 'contain' ? 'none' : `scale(${scale})`;
       });
       controls.querySelector('[data-cover-zoom-value]').textContent = `${zoom.value}%`;
       const available = !!image.getAttribute('src') && !image.hidden;
       controls.querySelectorAll('input,button').forEach(el => { el.disabled = !available; });
-      image.classList.toggle('is-repositioning', available);
-      if (available && image.naturalWidth) {
+      image.classList.toggle('is-repositioning', available && fit === 'cover');
+      if (available && image.naturalWidth && fit === 'cover') {
         const g = geometry();
         controls.querySelectorAll('[data-cover-move]').forEach(button => {
           const direction = button.dataset.coverMove;
@@ -37,7 +51,10 @@
       controls.querySelectorAll('[data-cover-zoom-step]').forEach(button => {
         button.disabled = !available || (Number(button.dataset.coverZoomStep) < 0 ? +zoom.value <= 100 : +zoom.value >= 300);
       });
+      if (fit === 'contain') controls.querySelectorAll('button, input[type=range]').forEach(el => { el.disabled = true; });
     }
+    display?.addEventListener('change', sync);
+    document.querySelector('[data-gallery-design-picker]')?.addEventListener('change', sync);
     controls.querySelectorAll('[data-cover-move]').forEach(button => button.addEventListener('click', () => {
       const direction = button.dataset.coverMove;
       // Match dragging: moving pixels right reduces the crop's X percentage.
@@ -55,7 +72,7 @@
     zoom.addEventListener('input', sync);
     image.draggable = false;
     image.addEventListener('pointerdown', event => {
-      if (image.hidden || !image.naturalWidth || (event.button !== undefined && event.button !== 0)) return;
+      if (crop.dataset.coverFit === 'contain' || image.hidden || !image.naturalWidth || (event.button !== undefined && event.button !== 0)) return;
       event.preventDefault();
       drag = {id:event.pointerId, startX:event.clientX, startY:event.clientY, x:+x.value, y:+y.value, ...geometry()};
       image.setPointerCapture(event.pointerId);

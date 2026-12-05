@@ -60,7 +60,7 @@ class GalleryForm(forms.ModelForm):
 
     class Meta:
         model = Gallery
-        fields = ("name", "client", "booking", "event_date", "description", "design_template", "story_title", "story_description", "story_quote", "cover_image", "cover_zoom", "cover_position_x", "cover_position_y", "status", "visibility")
+        fields = ("name", "client", "booking", "event_date", "description", "design_template", "story_title", "story_description", "story_quote", "cover_image", "cover_height", "cover_fit", "cover_zoom", "cover_position_x", "cover_position_y", "status", "visibility")
         widgets = {
             "event_date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"rows": 5, "placeholder": "Add a short note for your team or client…"}),
@@ -77,6 +77,10 @@ class GalleryForm(forms.ModelForm):
             field = self.fields['cover_position_' + axis]
             field.required = False
             field.widget = forms.HiddenInput()
+        self.fields["cover_height"].required = False
+        self.fields["cover_height"].widget = forms.RadioSelect(choices=Gallery.CoverHeight.choices)
+        self.fields["cover_fit"].required = False
+        self.fields["cover_fit"].widget = forms.RadioSelect(choices=Gallery.CoverFit.choices)
         self.fields['cover_zoom'].required = False
         self.fields['cover_zoom'].widget = forms.NumberInput(attrs={'type': 'range', 'min': 100, 'max': 300, 'step': 1})
         self.instance.photographer = photographer
@@ -105,6 +109,12 @@ class GalleryForm(forms.ModelForm):
         for name, field in self.fields.items():
             field.widget.attrs.setdefault("class", "lpw-form-control")
             field.widget.attrs.setdefault("id", f"gallery-{name.replace('_', '-')}")
+
+    def clean_cover_height(self):
+        return self.cleaned_data.get("cover_height") or self.instance.cover_height
+
+    def clean_cover_fit(self):
+        return self.cleaned_data.get("cover_fit") or self.instance.cover_fit
 
     def clean_cover_zoom(self):
         value = self.cleaned_data.get('cover_zoom')
