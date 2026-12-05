@@ -380,3 +380,23 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, 'aria-labelledby="lpm-business-title"')
         pricing = self.client.get(reverse("core:pricing"))
         self.assertTemplateNotUsed(pricing, "components/premium_platform_showcase.html")
+
+
+    def test_intelligence_has_one_shared_section_and_clear_release_labels(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_intelligence.html")
+        self.assertContains(response, "css/public_intelligence.css", count=1)
+        self.assertContains(response, "js/public_intelligence.js", count=1)
+        for key in ("face", "semantic", "culling", "editing"):
+            with self.subTest(key=key):
+                self.assertContains(response, f'data-intel-tab="{key}"', count=1)
+                self.assertContains(response, f'data-intel-panel="{key}"', count=1)
+        self.assertContains(response, "Interactive previews, not live AI. Public release is pending.")
+        self.assertContains(response, "Curated example results")
+        self.assertContains(response, "Concept preview")
+        self.assertContains(response, "data-intel-range")
+        self.assertNotContains(response, 'data-lpm-ai-demo')
+        self.assertNotContains(response, 'data-lp-ai=')
+        self.assertNotContains(response, "homepage_mobile_ai_demo.js")
+        self.assertNotContains(response, "From the first inquiry to the final photograph, keep the creative and business sides of photography connected in LumisPixel.")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_intelligence.html")

@@ -4,19 +4,16 @@
 {% block body_class %}page-home lpp-public{% endblock %}
 {% block viewport_content %}width=device-width, initial-scale=1{% endblock %}
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/public_intelligence.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_platform_showcase.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_cinematic_hero.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_workflow_preview.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_ai_preview.css' %}">
 <link rel="stylesheet" href="{% static 'css/home_responsive.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_create_deliver_grow.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_photo_discovery.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_marketplace_preview.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_final_cta.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_editorial.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_mobile_discovery.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_premium.css' %}">
-<link rel="stylesheet" href="{% static 'css/homepage_mobile_ai_demo.css' %}">
 <style>
     .page-home .lumis-photographer-marketplace__intro,
     .page-home .lumis-photographer-marketplace__reassurance,
@@ -39,78 +36,12 @@
     {% url 'core:business_hub' as homepage_workspace_url %}
     {% include "components/premium_cinematic_hero.html" %}
     {% include "components/premium_platform_showcase.html" %}
+    {% include "components/premium_intelligence.html" %}
 
     {% include 'components/homepage_mobile_editorial.html' %}
 
     <!-- Photo Matching Preview -->
-    <section class="wptb-services-one lumis-photo-match" aria-labelledby="photo-match-title">
-        <div class="wptb-item-layer wptb-item-layer-one both-version" aria-hidden="true">
-            <img loading="lazy" decoding="async" src="{% static 'img/more/texture-2.png' %}" alt="">
-            <img loading="lazy" decoding="async" src="{% static 'img/more/texture-2-light.png' %}" alt="">
-        </div>
-        <div class="container">
-            <div class="row align-items-center g-4 g-xl-5">
-                <div class="col-xl-7 col-lg-7">
-                    <div class="lumis-photo-match__content wow fadeInLeft">
-                        {% include "components/section_heading.html" with wrapper_class="wptb-heading mb-0" section_number="01 //" eyebrow="FIND YOUR PHOTOS" title="Your Photos. <span>Found in Seconds.</span>" title_id="photo-match-title" copy="Upload a selfie and quickly find your photos from participating events and galleries." copy_class="lp-discovery-intro-copy" %}
 
-                        <ol id="photo-match-steps" tabindex="-1" class="lumis-photo-match__steps" aria-label="How photo matching works">
-                            <li>
-                                <span class="lumis-photo-match__step-number">01</span>
-                                <div>
-                                    <h3>Upload a Selfie</h3>
-                                    <p>Choose a clear photo from your device.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <span class="lumis-photo-match__step-number">02</span>
-                                <div>
-                                    <h3>AI Finds Your Matches</h3>
-                                    <p>LumisPixel searches the selected gallery.</p>
-                                </div>
-                            </li>
-                            <li>
-                                <span class="lumis-photo-match__step-number">03</span>
-                                <div>
-                                    <h3>View Your Photos</h3>
-                                    <p>Review, favorite, purchase, or download.</p>
-                                </div>
-                            </li>
-                        </ol>
-                    </div>
-                </div>
-
-                <div class="col-xl-5 col-lg-5">
-                    <article class="lp-discovery-preview" aria-labelledby="discovery-preview-title">
-                        <div class="lp-discovery-preview__header">
-                            <span class="lp-discovery-preview__eyebrow">AI photo discovery</span>
-                            <span class="lp-discovery-preview__coming">Coming soon</span>
-                        </div>
-                        <h3 id="discovery-preview-title" class="lp-discovery-preview__title">Your photos. Found.</h3>
-                        <p class="lp-discovery-preview__intro">A selfie is all it takes.</p>
-                        <div class="lp-discovery-preview__upload" aria-label="Illustration of the upcoming selfie upload">
-                            <span class="lp-discovery-preview__avatar" aria-hidden="true"><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="" loading="lazy" decoding="async"></span>
-                            <i class="bi bi-cloud-arrow-up lp-discovery-preview__upload-icon" aria-hidden="true"></i>
-                            <div class="lp-discovery-preview__upload-copy"><strong>Upload a selfie</strong><span>JPG, PNG or HEIC</span></div>
-                            <button class="lp-discovery-preview__choose" type="button" disabled aria-label="Choose photo — coming soon">Choose photo</button>
-                        </div>
-                        <div class="lp-discovery-preview__results-heading">
-                            <h4><i class="bi bi-stars" aria-hidden="true"></i> Match preview</h4>
-                            <span>Sample results</span>
-                        </div>
-                        <div class="lp-discovery-preview__photos" aria-label="Sample photo matches, not live search results">
-                            <figure><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="Sample couple portrait on a cobblestone street" loading="lazy" decoding="async"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></figure>
-                            <figure><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="Sample couple portrait from another angle" loading="lazy" decoding="async"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></figure>
-                            <figure><img src="{% static 'img/landing/gallery/photo-match-portrait-triptych.webp' %}" alt="Sample couple walking through the event location" loading="lazy" decoding="async"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></figure>
-                        </div>
-                        <p class="lp-discovery-preview__privacy"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Selfie used only for this gallery search.</span></p>
-                        <a class="lp-discovery-preview__cta" href="#photo-match-steps">See how it works <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-                    </article>
-                </div>
-            </div>
-
-        </div>
-    </section>
 
     <!-- Photographer Workflow Features -->
     <section class="wptb-album-one lumis-photographer-workflow" aria-labelledby="photographer-workflow-title">
@@ -471,8 +402,8 @@
         </div>
     </section>
 
-    <section class="lp-ai" data-lp-ai aria-labelledby="lumis-ai-features-title"><div class="container lp-ai__grid"><div class="lp-ai__content"><div class="lp-ai__eyebrow"><span>LUMIS AI</span><span>Coming soon</span></div><h2 id="lumis-ai-features-title">Less sorting.<br>More creating.</h2><p class="lp-ai__intro">A smarter way to select, refine, and find your best work.</p><div class="lp-ai__tabs" role="tablist" aria-label="Planned AI tools"><button type="button" role="tab" id="lp-ai-tab-culling" aria-controls="lp-ai-panel-culling" aria-selected="true" tabindex="0" data-lp-ai-tab="culling"><i class="bi bi-stars" aria-hidden="true"></i>AI Culling</button><button type="button" role="tab" id="lp-ai-tab-quality" aria-controls="lp-ai-panel-quality" aria-selected="false" tabindex="-1" data-lp-ai-tab="quality"><i class="bi bi-image" aria-hidden="true"></i>Quality Detection</button><button type="button" role="tab" id="lp-ai-tab-duplicates" aria-controls="lp-ai-panel-duplicates" aria-selected="false" tabindex="-1" data-lp-ai-tab="duplicates"><i class="bi bi-files" aria-hidden="true"></i>Duplicate Detection</button><button type="button" role="tab" id="lp-ai-tab-faces" aria-controls="lp-ai-panel-faces" aria-selected="false" tabindex="-1" data-lp-ai-tab="faces"><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Face Recognition</button><button type="button" role="tab" id="lp-ai-tab-search" aria-controls="lp-ai-panel-search" aria-selected="false" tabindex="-1" data-lp-ai-tab="search"><i class="bi bi-search" aria-hidden="true"></i>Semantic Search</button><button type="button" role="tab" id="lp-ai-tab-tags" aria-controls="lp-ai-panel-tags" aria-selected="false" tabindex="-1" data-lp-ai-tab="tags"><i class="bi bi-tag" aria-hidden="true"></i>Auto Tagging</button></div></div><div class="lp-ai__preview"><div class="lp-ai__toolbar"><strong><i class="bi bi-stars" aria-hidden="true"></i>Your next creative workflow</strong><span>Concept preview</span></div><div class="lp-ai__workspace"><figure class="lp-ai__main"><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait in natural window light" loading="lazy" decoding="async"><span><b aria-hidden="true">✓</b> Selected</span></figure><div class="lp-ai__thumbs" aria-label="Sample portrait variations"><figure><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait variation 1" loading="lazy" decoding="async"></figure><figure><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait variation 2" loading="lazy" decoding="async"></figure><figure><img src="{% static 'img/landing/gallery/ai-workflow-portraits.webp' %}" alt="Sample portrait variation 3" loading="lazy" decoding="async"></figure></div></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-culling" aria-labelledby="lp-ai-tab-culling" ><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Keep the strongest moments</h3><p>Review suggested selections before making the final choice.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-quality" aria-labelledby="lp-ai-tab-quality" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Review image quality</h3><p>Review potential focus and quality issues.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-duplicates" aria-labelledby="lp-ai-tab-duplicates" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Compare similar moments</h3><p>Choose the version you prefer.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-faces" aria-labelledby="lp-ai-tab-faces" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Find familiar faces</h3><p>Explore planned gallery face matching.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-search" aria-labelledby="lp-ai-tab-search" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Find the moment you mean</h3><p>Explore searches using everyday descriptions.</p></div><em>Illustration of planned AI tools.</em></div><div class="lp-ai__caption" role="tabpanel" id="lp-ai-panel-tags" aria-labelledby="lp-ai-tab-tags" hidden><span class="lp-ai__check" aria-hidden="true">✓</span><div><h3>Organize with useful tags</h3><p>Review suggested labels for your work.</p></div><em>Illustration of planned AI tools.</em></div></div><a class="lp-ai__cta" href="{{ homepage_ai_tools_url }}">Explore AI tools <span aria-hidden="true">→</span></a></div></section>
+
 
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/public_platform_showcase.js' %}" defer></script><script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_ai_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script><script src="{% static 'js/homepage_mobile_ai_demo.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/public_intelligence.js' %}" defer></script><script src="{% static 'js/public_platform_showcase.js' %}" defer></script><script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script>{% endblock %}

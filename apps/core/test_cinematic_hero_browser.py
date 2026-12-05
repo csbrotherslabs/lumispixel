@@ -114,3 +114,47 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     self.assertTrue(showcase.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
                 finally:
                     context.close()
+
+
+    def test_intelligence_demos_are_interactive_on_desktop_and_mobile(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-intelligence]")
+                    expect(root).to_be_visible()
+                    expect(root.locator("[data-intel-panel]:visible")).to_have_count(1)
+                    root.locator('[data-intel-tab="semantic"]').click()
+                    root.locator('[data-intel-query="sunset"]').click()
+                    expect(root.locator('[data-intel-results="sunset"]')).to_be_visible()
+                    expect(root.locator('[data-intel-results="wedding"]')).to_be_hidden()
+                    root.locator('[data-intel-tab="culling"]').click()
+                    expect(root.locator("[data-intel-count]")).to_have_text("3 of 6 selected")
+                    root.locator("[data-intel-keeper]").first.click()
+                    expect(root.locator("[data-intel-count]")).to_have_text("2 of 6 selected")
+                    root.locator('[data-intel-tab="editing"]').click()
+                    slider = root.locator("[data-intel-range]")
+                    slider.fill("75")
+                    expect(root.locator("[data-intel-compare]")).to_have_attribute("style", "--split: 75%;")
+                    root.locator('[data-intel-tab="editing"]').press("Home")
+                    expect(root.locator('[data-intel-panel="face"]')).to_be_visible()
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+    def test_intelligence_no_javascript_fallback(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-intelligence]")
+            expect(root.locator('[data-intel-panel="face"]')).to_be_visible()
+            expect(root.locator("[data-intel-tabs]")).to_be_hidden()
+            expect(root.locator("[data-intel-fallback] a")).to_have_count(2)
+        finally:
+            context.close()
