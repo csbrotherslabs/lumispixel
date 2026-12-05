@@ -4,7 +4,8 @@
 - Initial mobile hero: 1,173,368 bytes.
 - Client-discovery mobile hero: 1,656,234 bytes, already deferred until selected.
 - Shared logo: 1,384,427 bytes.
-- Legacy script chain: more than 500 KB, loaded on modern pages despite native interactions.
+- Legacy 17-script chain: 656,560 bytes, loaded on modern pages despite native interactions.
+- Anonymous homepage: 21 removed script references (665,275 bytes) and one 1,211-byte replacement; net 664,064 bytes. Eleven removed separately linked stylesheets (54,550 bytes) and one 479-byte replacement; net 54,071 bytes. Combined net reduction 718,135 source bytes and 30 direct resource references. Authenticated users retain account-specific assets, and shared main.css imports are unchanged. These numbers are not measured transfer sizes or timing results.
 - HP11.1 already moved full sample-gallery photos and scripts off homepage.
 
 ## Implemented
