@@ -18,8 +18,8 @@
       <p data-pricing-status>Monthly pricing shown · USD</p>
       <p class="lpp-a11y-sr" data-pricing-announcement role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
-    {% if pricing_full %}<p class="lpp-pricing__rail-hint" aria-hidden="true">Swipe to compare plans <i class="bi bi-arrow-right" aria-hidden="true"></i></p>{% endif %}
-    <div class="lpp-pricing__plans" aria-label="Pricing plans"{% if pricing_full %} tabindex="0" role="region"{% endif %}>
+    <p class="lpp-pricing__rail-hint" aria-hidden="true">Swipe to compare plans <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+    <div class="lpp-pricing__plans" aria-label="Pricing plans" tabindex="0" role="region">
       {% for plan in marketing_pricing_plans %}
       <article class="lpp-pricing__card{% if plan.featured %} lpp-pricing__card--featured{% endif %}" data-pricing-plan="{{ plan.code }}">
         <div class="lpp-pricing__card-top"><span class="lpp-pricing__index">0{{ forloop.counter }} / {{ plan.name|upper }}</span>{% if plan.badge %}<span class="lpp-pricing__emphasis">{{ plan.badge }}</span>{% endif %}</div>

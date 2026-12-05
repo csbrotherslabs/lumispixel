@@ -94,3 +94,9 @@
 @media(prefers-reduced-motion:reduce) {
   .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans { scroll-behavior:auto; }
 }
+
+/* Homepage mobile pricing uses the same catalog and swipe affordance. */
+.page-home.lpp-public .lpp-pricing__rail-hint { display:none; }
+@media(max-width:767px) {
+  .page-home.lpp-public .lpp-pricing .lpp-pricing__rail-hint { display:flex; justify-content:flex-end; align-items:center; gap:.35rem; color:#625951; font-size:.75rem; margin:0 0 .35rem; }
+}

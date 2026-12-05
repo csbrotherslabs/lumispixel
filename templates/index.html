@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="{% static 'css/public_closing_experience.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_editorial.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_mobile_premium.css' %}">
+<link rel="stylesheet" href="{% static 'css/homepage_mobile_simple.css' %}">
 {% endblock %}
 
 
@@ -40,6 +41,14 @@
 
 
     {% include "components/premium_closing_experience.html" %}
+    <div class="lpm-simple-closing" data-lpp-theme="dark">
+      <section class="lpm-simple-section lpm-simple-dark" aria-labelledby="lpm-simple-closing-title">
+        <div class="lpm-simple-wrap lpm-simple-center">
+          <h2 id="lpm-simple-closing-title">Your photography.<br><em>Beautifully connected.</em></h2>
+          {% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Get started <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        </div>
+      </section>
+    </div>
 
     {% endblock %}
 

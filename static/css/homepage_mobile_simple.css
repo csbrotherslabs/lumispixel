@@ -1,0 +1,99 @@
+/* MP7.12 — Dedicated mobile homepage. Desktop component markup and styles are retained. */
+.page-home .lpm-simple-home,.page-home .lpm-simple-closing { display:none; }
+@media(max-width:767px) {
+  .page-home.lpp-public #main-content { background:#eae3d9; }
+  .page-home.lpp-public #main-content > :is(.lpp-hero,.lpp-showcase,.lpp-intel,.lpp-journey,.lpp-showroom,.lpp-market,.lpp-ending) { display:none!important; }
+  .page-home.lpp-public #main-content > .lpm-simple-home { display:grid; gap:28px; background:#eae3d9; min-width:0; }
+  .page-home.lpp-public #main-content > .lpm-simple-closing { display:block; margin-top:28px; background:#141313; }
+  .page-home .lpm-simple-home *, .page-home .lpm-simple-closing * { box-sizing:border-box; }
+  .page-home .lpm-simple-home .lpm-simple-section,.page-home .lpm-simple-closing .lpm-simple-section { padding:28px 0; min-height:0; margin:0; border:0; }
+  .page-home .lpm-simple-wrap { display:grid; gap:18px; width:min(calc(100% - 36px),520px); margin-inline:auto; min-width:0; }
+  .page-home .lpm-simple-home h1,.page-home .lpm-simple-home h2,.page-home .lpm-simple-closing h2 {
+    margin:0; color:inherit; font:500 clamp(1.8rem,7vw,2.5rem)/1.14 var(--lpp-font-display,Georgia,serif); letter-spacing:-.035em; text-wrap:balance;
+  }
+  .page-home .lpm-simple-home h1 { font-size:clamp(2.25rem,9vw,3.1rem); }
+  .page-home .lpm-simple-home :is(h1,h2) em,.page-home .lpm-simple-closing h2 em { color:#79563e; font-style:italic; font-weight:400; }
+  .page-home .lpm-simple-dark { background:#141313; color:#f5f0e9; }
+  .page-home .lpm-simple-dark :is(h1,h2) em { color:#d6b77c; }
+  .page-home .lpm-simple-light { background:#f5f0e9; color:#211d1a; }
+  .page-home .lpm-simple-sites { background:#eadfd9; color:#211d1a; }
+  .page-home .lpm-simple-hero { padding:0 0 28px; }
+  .page-home:has(.lpp-nav[data-lpp-enhanced]) .lpm-simple-hero { padding-top:var(--lpp-nav-height,68px); }
+  .page-home .lpm-simple-hero-image { width:100%; height:clamp(200px,57vw,320px); position:relative; overflow:hidden; }
+  .page-home .lpm-simple-hero-image img { display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
+  .page-home .lpm-simple-hero-image::after { content:""; position:absolute; inset:60% 0 0; background:linear-gradient(transparent,#141313); pointer-events:none; }
+  .page-home .lpm-simple-hero .lpm-simple-wrap { gap:12px; }
+  .page-home .lpm-simple-home .lpm-simple-kicker { color:#d6b77c; font-size:.65rem; line-height:1.45; letter-spacing:.08em; font-weight:600; opacity:1; margin:0; }
+  .page-home .lpm-simple-home .lpm-simple-copy { color:#c5bdb2; opacity:1; font-size:.88rem; line-height:1.55; margin:0; }
+  .page-home .lpm-simple-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .page-home .lpm-simple-actions :is(.lpp-button,.lpm-simple-outline) { display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; min-width:0; padding:.65rem .5rem; font-size:.78rem; line-height:1.4; text-align:center; white-space:normal; }
+  .page-home .lpm-simple-outline { border:1px solid #746c65; border-radius:8px; background:transparent; color:#f5f0e9; text-decoration:none; }
+  .page-home .lpm-simple-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .page-home .lpm-simple-tile { display:flex; flex-direction:column; justify-content:space-between; gap:10px; padding:14px; min-height:92px; border-radius:12px; color:#394a38; background:#e3e8dc; text-decoration:none; }
+  .page-home .lpm-simple-tile:nth-child(2) { background:#eadfd2; color:#79563e; }
+  .page-home .lpm-simple-tile:nth-child(3) { background:#e5dfe9; color:#67527d; }
+  .page-home .lpm-simple-tile:nth-child(4) { background:#dfe5ed; color:#4d667e; }
+  .page-home .lpm-simple-tile i { font-size:1.3rem; line-height:1; }
+  .page-home .lpm-simple-tile strong { font-size:.82rem; line-height:1.35; font-weight:600; }
+  .page-home .lpm-simple-dashboard { display:grid; gap:10px; margin:0; padding:12px; border:1px solid #d5dcd2; border-radius:12px; background:#fffdf9; color:#394a38; }
+  .page-home .lpm-simple-dashboard-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px; font-size:.84rem; }
+  .page-home .lpm-simple-dashboard-head small { color:#625951; font-size:.65rem; }
+  .page-home .lpm-simple-dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .page-home .lpm-simple-dashboard-grid span { display:flex; align-items:center; gap:5px; padding:7px; border-radius:6px; background:#eef1eb; font-size:.65rem; line-height:1.4; }
+  .page-home .lpm-simple-dashboard-bars { height:38px; display:flex; align-items:end; gap:5px; padding:0 4px; border-bottom:1px solid #d5dcd2; }
+  .page-home .lpm-simple-dashboard-bars i { flex:1; height:55%; background:#a6b59f; border-radius:3px 3px 0 0; }
+  .page-home .lpm-simple-dashboard-bars i:nth-child(3n+1) { height:40%; }
+  .page-home .lpm-simple-dashboard-bars i:nth-child(3n+2) { height:80%; }
+  .page-home .lpm-simple-link { display:inline-flex; width:fit-content; gap:8px; align-items:center; min-height:44px; color:#921333; font-size:.85rem; font-weight:600; text-decoration:none; }
+  .page-home .lpm-simple-dark .lpm-simple-link { color:#d6b77c; }
+  .page-home .lpm-simple-home .lpm-simple-hint { display:flex; justify-content:flex-end; align-items:center; gap:5px; font-size:.7rem; color:#c5bdb2; opacity:1; margin:0 0 -10px; }
+  .page-home .lpm-simple-rail,.page-home.lpp-public .lpp-pricing .lpp-pricing__plans {
+    display:grid; grid-template-columns:none; grid-template-rows:auto; grid-auto-flow:column; align-items:stretch; gap:12px;
+    max-width:100%; min-width:0; width:100%; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+    scroll-snap-type:x proximity; scroll-padding-inline:4px; padding:4px 4px 12px; scrollbar-width:thin;
+  }
+  .page-home .lpm-simple-rail { scrollbar-color:#746c65 #28231f; }
+  .page-home .lpm-simple-rail > *,.page-home .lpp-pricing .lpp-pricing__card { min-width:0; scroll-snap-align:start; }
+  .page-home .lpm-simple-intel-rail { grid-auto-columns:min(56%,190px); }
+  .page-home .lpm-simple-intel-card { display:flex; flex-direction:column; gap:10px; min-height:132px; padding:14px; border:1px solid #61574c; border-radius:12px; background:#28231f; color:#f5f0e9; text-decoration:none; }
+  .page-home .lpm-simple-intel-card i { font-size:1.5rem; color:#d6b77c; }
+  .page-home .lpm-simple-intel-card strong { font-size:.88rem; line-height:1.35; }
+  .page-home .lpm-simple-intel-card small { margin-top:auto; font-size:.7rem; color:#c5bdb2; }
+  .page-home .lpm-simple-steps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; padding:0; margin:0; list-style:none; }
+  .page-home .lpm-simple-steps li { display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; min-width:0; font-size:.7rem; }
+  .page-home .lpm-simple-steps i { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:#e8dfd5; color:#79563e; font-size:1rem; }
+  .page-home .lpm-simple-gallery-rail { grid-auto-columns:min(78%,300px); }
+  .page-home .lpm-simple-gallery-card { display:flex; flex-direction:column; border:1px solid #61574c; border-radius:12px; overflow:hidden; background:#28231f; color:#f5f0e9; text-decoration:none; }
+  .page-home .lpm-simple-gallery-card img { display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:#e8dfd5; }
+  .page-home .lpm-simple-gallery-card span { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px; font-size:.84rem; }
+  .page-home .lpm-simple-photo { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:12px; }
+  .page-home .lpm-simple-wide { width:100%; }
+  .page-home .lpm-simple-site { margin:0; background:#fffdf9; border:1px solid #ddd3c8; border-radius:12px; overflow:hidden; }
+  .page-home .lpm-simple-site img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
+  .page-home .lpm-simple-site figcaption { display:grid; gap:5px; padding:12px; text-align:center; }
+  .page-home .lpm-simple-site strong { font:500 1.2rem/1.2 var(--lpp-font-display,Georgia,serif); }
+  .page-home .lpm-simple-site small { font-size:.6rem; letter-spacing:.08em; color:#625951; }
+  .page-home.lpp-public #main-content > .lpp-pricing { margin:28px 0 0; padding:28px 0; min-height:0; }
+  .page-home.lpp-public .lpp-pricing > .lpp-container { width:min(calc(100% - 36px),520px); min-width:0; }
+  .page-home.lpp-public .lpp-pricing__intro { display:block; margin:0 0 18px; }
+  .page-home.lpp-public .lpp-pricing__intro .lpp-kicker { display:none; }
+  .page-home.lpp-public .lpp-pricing__intro .lpp-heading { font-size:clamp(1.8rem,7vw,2.5rem); line-height:1.14; margin:0 0 12px; }
+  .page-home.lpp-public .lpp-pricing__intro .lpp-copy { font-size:.85rem; line-height:1.55; margin:0; }
+  .page-home.lpp-public .lpp-pricing .lpp-pricing__plans { grid-auto-columns:min(86%,340px); scrollbar-color:#a69b90 #e8ddd4; }
+  .page-home.lpp-public .lpp-pricing .lpp-pricing__card { padding:1rem; }
+  .page-home.lpp-public .lpp-pricing .lpp-pricing__price { min-height:0; margin:1rem 0 .6rem; }
+  .page-home.lpp-public .lpp-pricing .lpp-pricing__audience,.page-home.lpp-public .lpp-pricing .lpp-pricing__availability { min-height:0; }
+  .page-home.lpp-public .lpp-pricing__controls { margin:0 0 12px; }
+  .page-home.lpp-public .lpp-pricing__controls p:not(.lpp-a11y-sr) { font-size:.7rem; }
+  .page-home.lpp-public .lpp-pricing__comparison { margin-top:16px; }
+  .page-home .lpm-simple-center { text-align:center; justify-items:center; }
+  .page-home .lpm-simple-center .lpp-button { width:100%; }
+  .page-home .lpm-simple-rail:focus-visible,.page-home .lpp-pricing__plans:focus-visible { outline:2px solid #a98550; outline-offset:2px; }
+}
+@media(max-width:320px) {
+  .page-home .lpm-simple-wrap,.page-home.lpp-public .lpp-pricing > .lpp-container { width:calc(100% - 28px); }
+  .page-home .lpm-simple-steps li { font-size:.62rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .page-home .lpm-simple-rail,.page-home .lpp-pricing__plans { scroll-behavior:auto; }
+}
