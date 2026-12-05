@@ -1,0 +1,30 @@
+/* Login only: the sign-in action is primary; registration actions are outlined. */
+body.page-login[data-lpp-public-shell] .login-auth-card .lumis-auth-actions a.btn.lumis-auth-secondary,
+body.page-login[data-lpp-public-shell] .login-auth-card .lumis-auth-actions a.btn.lumis-auth-secondary:is(:hover,:focus-visible,:active) {
+  background:transparent !important;
+  border:1px solid #b7a89b !important;
+  color:#211d1a !important;
+  box-shadow:none !important;
+}
+body.page-login[data-lpp-public-shell] .login-auth-card .lumis-auth-actions a.btn.lumis-auth-secondary:is(:hover,:focus-visible,:active) {
+  border-color:#79563e !important;
+}
+body.page-login[data-lpp-public-shell] .login-auth-card .lumis-auth-actions a.btn.lumis-auth-secondary :is(.btn-wrap,.text-first,.text-second,i,span) {
+  color:inherit !important;
+  background:transparent !important;
+}
+body.page-login[data-lpp-public-shell] .login-auth-card .lumis-auth-actions a.btn.lumis-auth-secondary::before,
+body.page-login[data-lpp-public-shell] .login-auth-card .lumis-auth-actions a.btn.lumis-auth-secondary::after {
+  background:transparent !important;
+}
+body.page-login[data-lpp-public-shell] .login-auth-card .login-auth-submit button.lumis-auth-primary {
+  background:#d00000 !important; border-color:#d00000 !important; color:#fff !important;
+}
+body.page-login[data-lpp-public-shell] .login-auth-card .login-auth-submit button.lumis-auth-primary:hover {
+  background:#b90000 !important; border-color:#b90000 !important;
+}
+body.page-login[data-lpp-public-shell] .login-auth-card .login-auth-submit button.lumis-auth-primary :is(.btn-wrap,.text-first,.text-second) { color:inherit !important; }
+body.page-login .login-auth-card :is(a,button):focus-visible { outline:2px solid #921333 !important; outline-offset:3px; }
+@media(max-width:767px) {
+  body.page-login .login-feature-carousel-section { display:none !important; }
+}
