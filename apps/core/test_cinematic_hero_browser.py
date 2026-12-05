@@ -442,11 +442,20 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             page = context.new_page()
             for route in ("core:index", "core:pricing"):
                 page.goto(self.live_server_url + reverse(route))
+                expect(page.locator("#preloader")).to_be_hidden()
                 root = page.locator("[data-lpp-pricing]")
                 expect(root.locator("[data-pricing-toggle]")).to_be_hidden()
                 expect(root.locator('[data-pricing-plan="pro"] [data-plan-price]')).to_have_text("$20 / month")
-                root.locator("#pricing-comparison summary").click()
+                summary = root.locator("#pricing-comparison summary")
+                summary.click()
+                expect(root.locator("#pricing-comparison")).to_have_attribute("open", "")
                 expect(root.locator("#pricing-comparison table")).to_be_visible()
                 expect(root.locator("#pricing-comparison table")).to_contain_text("$16 / month · billed annually at $192")
+                summary.click()
+                expect(root.locator("#pricing-comparison table")).to_be_hidden()
+                if route == "core:pricing":
+                    faq = page.locator(".lpp-pricing-faq__items details").first
+                    faq.locator("summary").click()
+                    expect(faq.locator("p")).to_be_visible()
         finally:
             context.close()

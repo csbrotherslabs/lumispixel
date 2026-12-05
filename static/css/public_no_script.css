@@ -1,0 +1,5 @@
+/* A decorative loading overlay must never trap visitors without scripts.
+   Loaded only through the shared base template's noscript element. */
+#preloader {
+    display: none !important;
+}

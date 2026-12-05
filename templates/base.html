@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
     {% endif %}
+    <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
 </head>
 <body class="theme-style--light {% block body_class %}page-inner{% endblock %}"{% if premium_nav.enabled %} data-lpp-public-shell{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
