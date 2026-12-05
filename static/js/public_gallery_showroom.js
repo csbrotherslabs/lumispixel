@@ -4,16 +4,13 @@
   const root = document.querySelector('[data-lpp-showroom]');
   if (!root) return;
   const gallery = root.querySelector('[data-showroom-gallery]');
-  const designs = [...root.querySelectorAll('[data-showroom-design]')];
-  const descriptions = [...root.querySelectorAll('[data-showroom-description]')];
   const filters = [...root.querySelectorAll('[data-showroom-filter]')];
   const photos = [...root.querySelectorAll('[data-showroom-photo]')];
-  const label = root.querySelector('[data-showroom-layout-label]');
   const count = root.querySelector('[data-showroom-count]');
   const favoriteCount = root.querySelector('[data-showroom-favorite-count]');
   const empty = root.querySelector('[data-showroom-empty]');
   const status = root.querySelector('[data-showroom-status]');
-  if (!gallery || !designs.length || !filters.length || !photos.length || !label || !count || !favoriteCount || !empty || !status) return;
+  if (!gallery || !filters.length || !photos.length || !count || !favoriteCount || !empty || !status) return;
   let filter = 'all';
   const selected = photo => photo.dataset.favorite === 'true';
   function update(announce = true) {
@@ -25,26 +22,6 @@
     empty.hidden = visible !== 0;
     if (announce) status.textContent = count.textContent + ' shown; ' + favoriteCount.textContent + ' favorites';
   }
-  function selectDesign(index, focus = false) {
-    const button = designs[index];
-    gallery.dataset.layout = button.dataset.showroomDesign;
-    designs.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    descriptions.forEach(item => { item.hidden = item.dataset.showroomDescription !== button.dataset.showroomDesign; });
-    label.textContent = button.querySelector('strong').textContent;
-    status.textContent = label.textContent + ' layout selected';
-    if (focus) button.focus();
-  }
-  designs.forEach((button, index) => {
-    button.disabled = false;
-    button.addEventListener('click', () => selectDesign(index));
-    button.addEventListener('keydown', event => {
-      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-      event.preventDefault();
-      const target = event.key === 'Home' ? 0 : event.key === 'End' ? designs.length - 1 :
-        (index + (event.key === 'ArrowRight' ? 1 : -1) + designs.length) % designs.length;
-      selectDesign(target, true);
-    });
-  });
   filters.forEach(button => button.addEventListener('click', () => { filter = button.dataset.showroomFilter; update(); }));
   photos.forEach(photo => {
     const button = photo.querySelector('[data-showroom-favorite]');

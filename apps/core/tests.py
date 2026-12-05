@@ -441,17 +441,27 @@ class MarketingBehaviorTests(TestCase):
         response = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(response, "components/premium_gallery_showroom.html")
         self.assertContains(response, "css/public_gallery_showroom.css", count=1)
-        self.assertContains(response, "js/public_gallery_showroom.js", count=1)
+        self.assertNotContains(response, "js/public_gallery_showroom.js")
+        self.assertNotContains(response, 'data-showroom-photo="')
+        self.assertNotContains(response, 'data-showroom-viewer')
         for key, value in (("standard", "kimono_standard_filterable"),
                            ("story", "kimono_story"), ("masonry", "kimono_masonry"),
                            ("cinematic", "cinematic")):
             with self.subTest(key=key):
                 self.assertIn(value, dict(Gallery._meta.get_field("design_template").choices))
-                self.assertContains(response, f'data-showroom-design="{key}"', count=1)
-                self.assertContains(response, f'data-design-template="{value}"', count=1)
-        self.assertContains(response, 'data-showroom-photo="', count=8)
-        self.assertContains(response, "Interactive sample gallery")
-        self.assertContains(response, "never modify a real gallery")
+                url = reverse("core:gallery_demo", args=[key])
+                self.assertContains(response, f'href="{url}" data-showroom-design="{key}" data-design-template="{value}"', count=1)
+                demo = self.client.get(url)
+                self.assertTemplateUsed(demo, "gallery_demo.html")
+                self.assertTemplateUsed(demo, "components/public_gallery_demo.html")
+                self.assertTemplateUsed(demo, "partials/premium_public_footer.html")
+                self.assertContains(demo, f'data-layout="{key}"', count=1)
+                self.assertContains(demo, 'data-showroom-photo="', count=8)
+                self.assertContains(demo, "Interactive sample gallery")
+                self.assertContains(demo, "never modify a real gallery")
+                self.assertContains(demo, "js/public_gallery_showroom.js", count=1)
+                self.assertContains(demo, f'href="{reverse("core:index")}#gallery-showroom"')
+        self.assertEqual(self.client.get(reverse("core:gallery_demo", args=["unknown"])).status_code, 404)
         self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_gallery_showroom.html")
 
 
@@ -513,5 +523,6 @@ class MarketingBehaviorTests(TestCase):
                 self.assertContains(response, 'id="main-content" tabindex="-1"', count=1)
                 self.assertContains(response, 'aria-label="Back to top"', count=1)
         home = self.client.get(reverse("core:index"))
-        self.assertContains(home, 'data-showroom-viewer-status role="status"', count=1)
+        demo = self.client.get(reverse("core:gallery_demo", args=["standard"]))
+        self.assertContains(demo, 'data-showroom-viewer-status role="status"', count=1)
         self.assertContains(home, 'data-pricing-announcement role="status"', count=1)

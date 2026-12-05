@@ -3,77 +3,13 @@
   <div class="lpp-container">
     <header class="lpp-showroom__intro">
       <div><p class="lpp-kicker">04 / THE GALLERY EXPERIENCE</p><h2 class="lpp-heading" id="lpp-showroom-title">More than delivery.<br><em class="lpp-editorial">An experience to remember.</em></h2></div>
-      <div><p class="lpp-copy">One collection. Four distinct ways to tell the story. Explore how your clients could experience their photographs.</p><p class="lpp-showroom__notice">Interactive sample gallery · no real client data</p></div>
+      <div><p class="lpp-copy">One collection. Four distinct ways to tell the story. Explore how your clients could experience their photographs.</p><p class="lpp-showroom__notice">Four sample galleries · no real client data</p></div>
     </header>
-    <div class="lpp-showroom__designs" role="group" aria-label="Choose a gallery design">
-      <div class="lpp-showroom__design"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-standard-filterable-preview.webp' %}" alt="Standard Filterable gallery design preview" loading="lazy" decoding="async"><button type="button" data-showroom-design="standard" data-design-template="kimono_standard_filterable" aria-controls="lpp-showroom-gallery" aria-pressed="true" disabled><span>01</span><strong>Standard Filterable</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></div>
-      <div class="lpp-showroom__design"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-story-preview.webp' %}" alt="Story gallery design preview" loading="lazy" decoding="async"><button type="button" data-showroom-design="story" data-design-template="kimono_story" aria-controls="lpp-showroom-gallery" aria-pressed="false" disabled><span>02</span><strong>Story</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></div>
-      <div class="lpp-showroom__design"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-masonry-preview.webp' %}" alt="Masonry gallery design preview" loading="lazy" decoding="async"><button type="button" data-showroom-design="masonry" data-design-template="kimono_masonry" aria-controls="lpp-showroom-gallery" aria-pressed="false" disabled><span>03</span><strong>Masonry</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></div>
-      <div class="lpp-showroom__design"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-cinematic-preview.webp' %}" alt="Cinematic gallery design preview" loading="lazy" decoding="async"><button type="button" data-showroom-design="cinematic" data-design-template="cinematic" aria-controls="lpp-showroom-gallery" aria-pressed="false" disabled><span>04</span><strong>Cinematic</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></div>
-    </div>
-    <div class="lpp-showroom__explain">
-      <div data-showroom-description="standard"><h3>Clean, considered, easy to explore.</h3><p>A structured photo grid with album navigation. Ideal for clients who want to browse a complete collection.</p></div>
-      <div data-showroom-description="story" hidden><h3>Every photograph has its place in the story.</h3><p>An editorial sequence with generous image spacing, chapter-like captions and a narrative opening.</p></div>
-      <div data-showroom-description="masonry" hidden><h3>Let every composition breathe.</h3><p>An expressive arrangement of varied image proportions that balances portraits and wider scenes.</p></div>
-      <div data-showroom-description="cinematic" hidden><h3>An immersive, image-led experience.</h3><p>A darker presentation, expansive photographs and a dramatic gallery cover that put the focus on the work.</p></div>
-      <span>Live layout illustration</span>
-    </div>
-    <div class="lpp-showroom__frame" id="lpp-showroom-gallery" data-showroom-gallery data-layout="standard">
-      <div class="lpp-showroom__bar"><span><i class="bi bi-aperture" aria-hidden="true"></i> LUMISPIXEL / CLIENT GALLERY</span><span data-showroom-layout-label>Standard Filterable</span></div>
-      <header class="lpp-showroom__cover">
-        <img src="{% static 'img/photographers/gallery/wedding-sunset-lake-overlook.webp' %}" alt="Wedding couple overlooking a lake at sunset" loading="lazy" decoding="async">
-        <div class="lpp-showroom__cover-copy"><span>THE WEDDING COLLECTION</span><h3>A lakeside love story.</h3><p>A sample celebration, beautifully remembered.</p></div>
-      </header>
-      <div class="lpp-showroom__body">
-        <div class="lpp-showroom__story-intro"><span>THE STORY</span><h4>A day to remember.</h4><p>From the quiet beginning to the final celebration.</p></div>
-        <div class="lpp-showroom__toolbar" data-showroom-interactive hidden>
-          <div class="lpp-showroom__filters" role="group" aria-label="Filter sample photos">
-            <button type="button" data-showroom-filter="all" aria-controls="lpp-showroom-photos" aria-pressed="true">All photos</button>
-            <button type="button" data-showroom-filter="preparation" aria-controls="lpp-showroom-photos" aria-pressed="false">Preparation</button>
-            <button type="button" data-showroom-filter="ceremony" aria-controls="lpp-showroom-photos" aria-pressed="false">Ceremony</button>
-            <button type="button" data-showroom-filter="portraits" aria-controls="lpp-showroom-photos" aria-pressed="false">Portraits</button>
-            <button type="button" data-showroom-filter="reception" aria-controls="lpp-showroom-photos" aria-pressed="false">Reception</button>
-            <button type="button" data-showroom-filter="favorites" aria-controls="lpp-showroom-photos" aria-pressed="false">Favorites <span data-showroom-favorite-count>0</span></button>
-          </div>
-          <span data-showroom-count>8 photos</span>
-        </div>
-        <div id="lpp-showroom-photos" class="lpp-showroom__photos">
-          <figure data-showroom-photo="1" data-album="preparation" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-bride-getting-ready-lake.webp' %}" data-showroom-open aria-label="View getting ready"><img src="{% static 'img/photographers/gallery/wedding-bride-getting-ready-lake.webp' %}" alt="Getting ready" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite getting ready" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>01 / preparation</span><strong>The quiet beginning</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="2" data-album="preparation" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-invitation-rings-flatlay.webp' %}" data-showroom-open aria-label="View invitation and wedding rings"><img src="{% static 'img/photographers/gallery/wedding-invitation-rings-flatlay.webp' %}" alt="Invitation and wedding rings" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite invitation and wedding rings" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>02 / preparation</span><strong>Thoughtful details</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="3" data-album="ceremony" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-couple-lakeside-vows.webp' %}" data-showroom-open aria-label="View lakeside wedding vows"><img src="{% static 'img/photographers/gallery/wedding-couple-lakeside-vows.webp' %}" alt="Lakeside wedding vows" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite lakeside wedding vows" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>03 / ceremony</span><strong>The promises</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="4" data-album="ceremony" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-couple-lakeside-ceremony-kiss.webp' %}" data-showroom-open aria-label="View wedding ceremony kiss"><img src="{% static 'img/photographers/gallery/wedding-couple-lakeside-ceremony-kiss.webp' %}" alt="Wedding ceremony kiss" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite wedding ceremony kiss" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>04 / ceremony</span><strong>The moment</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="5" data-album="portraits" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/bride-closeup-veil-portrait.webp' %}" data-showroom-open aria-label="View bride in a veil"><img src="{% static 'img/photographers/gallery/bride-closeup-veil-portrait.webp' %}" alt="Bride in a veil" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite bride in a veil" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>05 / portraits</span><strong>A quiet portrait</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="6" data-album="portraits" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' %}" data-showroom-open aria-label="View couple at sunset"><img src="{% static 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' %}" alt="Couple at sunset" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite couple at sunset" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>06 / portraits</span><strong>Golden light</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="7" data-album="reception" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-couple-ballroom-first-dance.webp' %}" data-showroom-open aria-label="View wedding first dance"><img src="{% static 'img/photographers/gallery/wedding-couple-ballroom-first-dance.webp' %}" alt="Wedding first dance" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite wedding first dance" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>07 / reception</span><strong>The first dance</strong></figcaption>
-          </figure>
-          <figure data-showroom-photo="8" data-album="reception" data-favorite="false">
-            <div class="lpp-showroom__photo-media"><a href="{% static 'img/photographers/gallery/wedding-couple-sparkler-exit.webp' %}" data-showroom-open aria-label="View wedding sparkler exit"><img src="{% static 'img/photographers/gallery/wedding-couple-sparkler-exit.webp' %}" alt="Wedding sparkler exit" loading="lazy" decoding="async"></a><button class="lpp-showroom__favorite" type="button" data-showroom-favorite aria-label="Favorite wedding sparkler exit" aria-pressed="false" hidden><i class="bi bi-heart" aria-hidden="true"></i></button></div>
-            <figcaption><span>08 / reception</span><strong>A beautiful ending</strong></figcaption>
-          </figure>
-        </div>
-        <p class="lpp-showroom__empty" data-showroom-empty hidden>No favorites yet. Select a heart on any sample photo to build your collection.</p>
-        <p class="lpp-showroom__demo-note">This showroom uses sample photographs. Favorites and filters are temporary and never modify a real gallery.</p>
-      </div>
+    <div class="lpp-showroom__designs" aria-label="Explore gallery designs">
+      <a class="lpp-showroom__design" href="{% url 'core:gallery_demo' 'standard' %}" data-showroom-design="standard" data-design-template="kimono_standard_filterable"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-standard-filterable-preview.webp' %}" alt="Standard Filterable gallery design preview" loading="lazy" decoding="async"><span class="lpp-showroom__design-label"><span>01</span><strong>Standard Filterable</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span><span class="lpp-showroom__open-label">Open sample gallery</span></a>
+      <a class="lpp-showroom__design" href="{% url 'core:gallery_demo' 'story' %}" data-showroom-design="story" data-design-template="kimono_story"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-story-preview.webp' %}" alt="Story gallery design preview" loading="lazy" decoding="async"><span class="lpp-showroom__design-label"><span>02</span><strong>Story</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span><span class="lpp-showroom__open-label">Open sample gallery</span></a>
+      <a class="lpp-showroom__design" href="{% url 'core:gallery_demo' 'masonry' %}" data-showroom-design="masonry" data-design-template="kimono_masonry"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-masonry-preview.webp' %}" alt="Masonry gallery design preview" loading="lazy" decoding="async"><span class="lpp-showroom__design-label"><span>03</span><strong>Masonry</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span><span class="lpp-showroom__open-label">Open sample gallery</span></a>
+      <a class="lpp-showroom__design" href="{% url 'core:gallery_demo' 'cinematic' %}" data-showroom-design="cinematic" data-design-template="cinematic"><img src="{% static 'img/photographers/gallery/lumispixel-gallery-cinematic-preview.webp' %}" alt="Cinematic gallery design preview" loading="lazy" decoding="async"><span class="lpp-showroom__design-label"><span>04</span><strong>Cinematic</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span><span class="lpp-showroom__open-label">Open sample gallery</span></a>
     </div>
     <div class="lpp-showroom__benefits">
       <div><i class="bi bi-palette" aria-hidden="true"></i><strong>Distinct gallery designs</strong><span>Choose the presentation that fits your work.</span></div>
@@ -81,12 +17,5 @@
       <div><i class="bi bi-shield-lock" aria-hidden="true"></i><strong>Photographer-controlled access</strong><span>Manage visibility, sharing and download permissions in your actual galleries.</span></div>
     </div>
     <footer class="lpp-showroom__footer"><p>Give your photographs the presentation they deserve.</p><div class="lpp-actions">{% if not request.user.is_authenticated %}<a href="{{ homepage_get_started_url }}" class="lpp-button lpp-button--primary">Start free <span aria-hidden="true">↗</span></a>{% endif %}<a href="{% url 'galleries:client_galleries' %}" class="lpp-button lpp-button--outline">Explore client galleries <span aria-hidden="true">↗</span></a></div></footer>
-    <p class="lpp-showroom__sr" data-showroom-status role="status" aria-live="polite" aria-atomic="true"></p>
   </div>
-  <dialog class="lpp-showroom__viewer" data-showroom-viewer aria-labelledby="lpp-showroom-viewer-title">
-    <div class="lpp-showroom__viewer-head"><h3 id="lpp-showroom-viewer-title">Sample photograph</h3><button type="button" data-showroom-close aria-label="Close photo viewer"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
-    <img data-showroom-large alt="">
-    <p class="lpp-showroom__sr" data-showroom-viewer-status role="status" aria-live="polite" aria-atomic="true"></p>
-    <div class="lpp-showroom__viewer-actions"><button type="button" data-showroom-prev aria-label="Previous photo"><i class="bi bi-arrow-left" aria-hidden="true"></i></button><span data-showroom-viewer-count></span><button type="button" data-showroom-next aria-label="Next photo"><i class="bi bi-arrow-right" aria-hidden="true"></i></button></div>
-  </dialog>
 </section>

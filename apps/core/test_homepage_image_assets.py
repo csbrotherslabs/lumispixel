@@ -19,6 +19,8 @@ class HomepageImageAssetTests(SimpleTestCase):
         "components/premium_intelligence.html",
         "components/premium_workflow_story.html",
         "components/premium_gallery_showroom.html",
+        "components/public_gallery_demo.html",
+        "gallery_demo.html",
         "components/premium_marketplace_experience.html",
         "components/premium_closing_experience.html",
         "components/homepage_mobile_editorial.html",

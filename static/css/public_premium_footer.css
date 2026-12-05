@@ -3,8 +3,8 @@
 .lpp-footer.lpp-public *, .lpp-footer.lpp-public *::before, .lpp-footer.lpp-public *::after { box-sizing:border-box; }
 .lpp-footer .lpp-footer__inner { padding-block:clamp(2.5rem,5vw,5rem) 1.5rem; border-top:1px solid #61574c; }
 .lpp-footer .lpp-footer__lead { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.85fr); gap:clamp(1.5rem,6vw,6rem); align-items:start; padding-bottom:2rem; border-bottom:1px solid #61574c; }
-.lpp-footer .lpp-footer__brand a { display:inline-flex; align-items:center; gap:.7rem; min-height:48px; color:#f5f0e9; text-decoration:none; font:500 1.45rem/1.2 var(--lpp-font-display); }
-.lpp-footer .lpp-footer__brand img { width:40px; height:40px; object-fit:contain; }
+.lpp-footer .lpp-footer__brand a { display:inline-flex; align-items:center; gap:.7rem; min-height:48px; max-width:100%; color:#f5f0e9; text-decoration:none; font:500 1.45rem/1.2 var(--lpp-font-display); }
+.lpp-footer .lpp-footer__brand img { display:block; width:clamp(190px,20vw,250px); max-width:100%; height:auto; aspect-ratio:107/31; object-fit:cover; object-position:center; }
 .lpp-footer .lpp-footer__brand p { margin:.85rem 0 .5rem; color:#f5f0e9; font:500 clamp(1.5rem,3vw,2.3rem)/1.2 var(--lpp-font-display); }
 .lpp-footer .lpp-footer__brand small,.lpp-footer .lpp-footer__learn p:not(.lpp-kicker) { display:block; max-width:48ch; color:#c5bdb2; font-size:.85rem; line-height:1.65; margin:0 0 1rem; }
 .lpp-footer .lpp-footer__learn h2 { color:#f5f0e9; font:500 1.8rem/1.25 var(--lpp-font-display); margin:0 0 .5rem; }

@@ -4,7 +4,7 @@ from django import template
 register = template.Library()
 
 PRODUCT_ROUTES = frozenset({
-    "core:products", "core:for_photographers", "galleries:client_galleries",
+    "core:products", "core:for_photographers", "galleries:client_galleries", "core:gallery_demo",
     "ai_engine:photo_search", "ai_engine:editing_culling", "photographers:websites",
     "clients:for_clients", "marketplace:find_photographer", "marketplace:marketplace",
     "accounts:find-photos-placeholder", "accounts:marketplace-request-placeholder",

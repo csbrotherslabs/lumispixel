@@ -270,24 +270,25 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 try:
                     page = context.new_page()
                     page.goto(self.live_server_url + reverse("core:index"))
-                    root = page.locator("[data-lpp-showroom]")
-                    expect(root).to_be_visible()
-                    frame = root.locator("[data-showroom-gallery]")
+                    home = page.locator("[data-lpp-showroom]")
+                    expect(home.locator("[data-showroom-design]")).to_have_count(4)
+                    expect(home.locator("[data-showroom-gallery]")).to_have_count(0)
                     for key in ("standard", "story", "masonry", "cinematic"):
-                        button = root.locator(f'[data-showroom-design="{key}"]')
-                        button.click()
-                        expect(frame).to_have_attribute("data-layout", key)
-                        expect(button).to_have_attribute("aria-pressed", "true")
+                        home.locator(f'[data-showroom-design="{key}"]').click()
+                        expect(page).to_have_url(self.live_server_url + reverse("core:gallery_demo", args=[key]))
+                        root = page.locator("[data-lpp-showroom]")
+                        expect(root.locator("[data-showroom-gallery]")).to_have_attribute("data-layout", key)
                         expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
-                    root.locator('[data-showroom-design="cinematic"]').press("Home")
-                    expect(frame).to_have_attribute("data-layout", "standard")
+                        self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        root.get_by_role("link", name="Back to gallery designs").click()
+                        expect(page).to_have_url(self.live_server_url + reverse("core:index") + "#gallery-showroom")
+                    home.locator('[data-showroom-design="standard"]').click()
+                    root = page.locator("[data-lpp-showroom]")
                     root.locator('[data-showroom-filter="ceremony"]').click()
                     expect(root.locator("[data-showroom-photo]:visible")).to_have_count(2)
                     root.locator("[data-showroom-photo]:visible [data-showroom-favorite]").first.click()
                     expect(root.locator("[data-showroom-favorite-count]")).to_have_text("1")
                     root.locator('[data-showroom-filter="favorites"]').click()
-                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(1)
-                    root.locator('[data-showroom-design="story"]').click()
                     expect(root.locator("[data-showroom-photo]:visible")).to_have_count(1)
                     root.locator("[data-showroom-photo]:visible [data-showroom-open]").click()
                     viewer = root.locator("[data-showroom-viewer]")
@@ -301,7 +302,6 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(root.locator("[data-showroom-empty]")).to_be_visible()
                     root.locator('[data-showroom-filter="all"]').click()
                     expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
-                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
                 finally:
                     context.close()
 
@@ -311,10 +311,14 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         try:
             page = context.new_page()
             page.goto(self.live_server_url + reverse("core:index"))
+            page.locator('[data-showroom-design="story"]').click()
+            expect(page).to_have_url(self.live_server_url + reverse("core:gallery_demo", args=["story"]))
             root = page.locator("[data-lpp-showroom]")
+            expect(root.locator("[data-showroom-gallery]")).to_have_attribute("data-layout", "story")
             expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
-            expect(root.locator("[data-showroom-design]").first).to_be_disabled()
             expect(root.locator("[data-showroom-interactive]")).to_be_hidden()
+            root.get_by_role("link", name="Back to gallery designs").click()
+            expect(page.locator("[data-showroom-design]")).to_have_count(4)
         finally:
             context.close()
 
@@ -474,6 +478,10 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     footer = page.locator("[data-lpp-footer]")
                     expect(ending).to_be_visible()
                     expect(footer).to_be_visible()
+                    logo = footer.locator(".lpp-footer__brand img")
+                    expect(logo).to_be_visible()
+                    self.assertGreaterEqual(logo.bounding_box()["width"], 180)
+                    expect(footer.locator(".lpp-footer__brand a > span")).to_have_count(0)
                     expect(ending.locator("[data-ending-path]")).to_have_count(3)
                     for label, route in (("Start free", "accounts:get-started"),
                                          ("Find my photos", "accounts:find-photos-placeholder"),
@@ -589,6 +597,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         try:
             page = context.new_page()
             page.goto(self.live_server_url + reverse("core:index"))
+            page.locator('[data-showroom-design="standard"]').click()
             showroom = page.locator("[data-lpp-showroom]")
             showroom.locator('[data-showroom-filter="ceremony"]').click()
             opener = showroom.locator("[data-showroom-photo]:visible [data-showroom-open]").first
@@ -605,6 +614,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             page.keyboard.press("Escape")
             expect(viewer).to_be_hidden()
             expect(opener).to_be_focused()
+            page.goto(self.live_server_url + reverse("core:index"))
             pricing = page.locator("[data-lpp-pricing]")
             annual = pricing.locator('[data-billing-option="annual"]')
             annual.focus()
