@@ -16,11 +16,14 @@
                     <h2 class="lpp-hero__heading" id="lpp-hero-heading-platform">Create. Deliver.<em>Grow.</em></h2>
                     <p class="lpp-hero__description">Beautiful client galleries. A connected photography business. Everything you need, from the first inquiry to the final photograph.</p>
                     <div class="lpp-hero__actions">
-                        {% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="{{ homepage_workspace_url }}">Explore the platform <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{{ homepage_workspace_url }}">Explore the platform <span aria-hidden="true">↗</span></a>{% endif %}
+                        {% if not request.user.is_authenticated %}
+                        <a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>
+                        {% endif %}
+                        <a class="lpp-button lpp-button--primary" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
+                        <a class="lpp-button lpp-button--outline" href="{{ homepage_workspace_url }}">Explore the platform <span aria-hidden="true">↗</span></a>
                     </div>
                     <ul class="lpp-hero__capabilities" aria-label="Highlights"><li>Gallery delivery</li><li>Client management</li><li>Business tools</li></ul>
                     <p class="lpp-hero__roadmap"><span>Coming next</span> AI editing, selfie search and semantic search</p>
-                    <a class="lpp-hero__link" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
                 </div>
             </div>
         </article>

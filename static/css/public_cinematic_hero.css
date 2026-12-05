@@ -86,3 +86,12 @@
   .page-home.lpp-public .lpp-hero__story[data-lpp-entering] .lpp-hero__copy { animation: lpp-hero-reveal 420ms var(--lpp-ease) both; }
   @keyframes lpp-hero-reveal { from { opacity: .45; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 }
+
+/* HP4: keep the two conversion actions adjacent even on narrow phones. */
+.page-home.lpp-public .lpp-hero__story--platform .lpp-hero__actions { gap: .625rem; }
+.page-home.lpp-public .lpp-hero__story--platform .lpp-hero__actions .lpp-button { padding-inline: .875rem; }
+@media (max-width: 767px) {
+  .page-home.lpp-public .lpp-hero__story--platform .lpp-hero__actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .page-home.lpp-public .lpp-hero__story--platform .lpp-hero__actions .lpp-button { min-width: 0; padding-inline: .375rem; gap: .35rem; }
+  .page-home.lpp-public .lpp-hero__story--platform .lpp-hero__actions .lpp-button--outline { grid-column: 1 / -1; }
+}

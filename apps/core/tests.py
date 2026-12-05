@@ -355,3 +355,28 @@ class MarketingBehaviorTests(TestCase):
             with self.subTest(route=route):
                 request = SimpleNamespace(resolver_match=SimpleNamespace(view_name=route))
                 self.assertFalse(premium_navigation(request)["enabled"])
+
+
+    def test_platform_showcase_is_shared_and_has_real_destinations(self):
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_platform_showcase.html")
+        self.assertContains(response, 'data-lpp-showcase ', count=1)
+        self.assertContains(response, "css/public_platform_showcase.css", count=1)
+        self.assertContains(response, "js/public_platform_showcase.js", count=1)
+        self.assertContains(response, "Illustrative preview")
+        for module, route in (
+            ("overview", "core:business_hub_dashboard"),
+            ("clients", "core:business_hub_client_crm"),
+            ("bookings", "core:business_hub_booking_calendar"),
+            ("galleries", "galleries:client_galleries"),
+            ("financials", "core:business_hub_invoices_payments"),
+            ("automation", "core:business_hub_workflow_automation"),
+        ):
+            with self.subTest(module=module):
+                self.assertContains(response, f'data-lpp-module="{module}"', count=1)
+                self.assertContains(response, f'data-lpp-module-panel="{module}"', count=1)
+                self.assertContains(response, f'href="{reverse(route)}"')
+        self.assertNotContains(response, 'aria-labelledby="lpm-intro-title"')
+        self.assertNotContains(response, 'aria-labelledby="lpm-business-title"')
+        pricing = self.client.get(reverse("core:pricing"))
+        self.assertTemplateNotUsed(pricing, "components/premium_platform_showcase.html")

@@ -71,7 +71,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 expect(locator).to_have_css("background-color", "rgb(208, 0, 0)")
                 expect(locator).to_have_css("color", "rgb(255, 255, 255)")
             assert_red(page.locator(".lpp-nav__actions a.lpp-button"))
-            assert_red(hero.locator('[data-lpp-story="platform"] .lpp-button--primary'))
+            assert_red(hero.locator('[data-lpp-story="platform"] .lpp-button--primary').first)
             hero.locator('[data-lpp-select="clients"]').click()
             page.mouse.move(0, 0)
             assert_red(hero.locator('[data-lpp-story="clients"] .lpp-button--primary'))
@@ -83,3 +83,34 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             assert_red(page.locator(".lpp-nav__actions a.lpp-button"))
         finally:
             context.close()
+
+
+    def test_platform_showcase_and_hero_actions_on_desktop_and_phone(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    hero = page.locator('[data-lpp-story="platform"] .lpp-hero__actions')
+                    start = hero.get_by_role("link", name="Start free")
+                    find = hero.get_by_role("link", name="Find my photos")
+                    expect(start).to_be_visible()
+                    expect(find).to_be_visible()
+                    self.assertLess(abs(start.bounding_box()["y"] - find.bounding_box()["y"]), 2)
+                    showcase = page.locator("[data-lpp-showcase]")
+                    expect(showcase).to_be_visible()
+                    expect(showcase.locator("[data-lpp-module-panel]:visible")).to_have_count(1)
+                    for key in ("clients", "bookings", "galleries", "financials", "automation"):
+                        button = showcase.locator(f'[data-lpp-module="{key}"]')
+                        button.click()
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(showcase.locator(f'[data-lpp-module-panel="{key}"]')).to_be_visible()
+                        expect(showcase.locator("[data-lpp-module-panel]:visible")).to_have_count(1)
+                    showcase.locator('[data-lpp-module="automation"]').press("Home")
+                    expect(showcase.locator('[data-lpp-module-panel="overview"]')).to_be_visible()
+                    self.assertTrue(showcase.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()

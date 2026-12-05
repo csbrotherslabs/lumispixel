@@ -4,6 +4,7 @@
 {% block body_class %}page-home lpp-public{% endblock %}
 {% block viewport_content %}width=device-width, initial-scale=1{% endblock %}
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/public_platform_showcase.css' %}">
 <link rel="stylesheet" href="{% static 'css/public_cinematic_hero.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_workflow_preview.css' %}">
 <link rel="stylesheet" href="{% static 'css/homepage_ai_preview.css' %}">
@@ -37,6 +38,7 @@
     {% url 'core:pricing' as homepage_pricing_url %}
     {% url 'core:business_hub' as homepage_workspace_url %}
     {% include "components/premium_cinematic_hero.html" %}
+    {% include "components/premium_platform_showcase.html" %}
 
     {% include 'components/homepage_mobile_editorial.html' %}
 
@@ -473,4 +475,4 @@
 
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_ai_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script><script src="{% static 'js/homepage_mobile_ai_demo.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/public_platform_showcase.js' %}" defer></script><script src="{% static 'js/public_cinematic_hero.js' %}" defer></script><script src="{% static 'js/homepage_workflow_preview.js' %}" defer></script><script src="{% static 'js/homepage_ai_preview.js' %}" defer></script><script src="{% static 'js/homepage_mobile_editorial.js' %}" defer></script><script src="{% static 'js/homepage_mobile_ai_demo.js' %}" defer></script>{% endblock %}
