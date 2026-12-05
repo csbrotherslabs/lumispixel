@@ -68,3 +68,29 @@
   .lpp-public .lpp-pricing__plans { grid-template-columns:minmax(0,1fr); }
   .lpp-public .lpp-pricing__price,.lpp-public .lpp-pricing__availability,.lpp-public .lpp-pricing__audience { min-height:0; }
 }
+
+/* MP7.10 — Dedicated pricing page mobile plan rail. Homepage and desktop unchanged. */
+.pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__rail-hint { display:none; }
+@media(max-width:767px) {
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__rail-hint {
+    display:flex; align-items:center; justify-content:flex-end; gap:.35rem;
+    color:#625951; font-size:.75rem; margin:0 0 .35rem;
+  }
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans {
+    display:grid; grid-template-columns:none; grid-template-rows:auto;
+    grid-auto-flow:column; grid-auto-columns:clamp(0px,84%,340px);
+    align-items:stretch; gap:.75rem; width:100%; max-width:100%; min-width:0;
+    overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+    scroll-snap-type:x proximity; scroll-padding-inline:5px;
+    padding:5px 5px 1rem; scrollbar-width:thin; scrollbar-color:#a69b90 #e8ddd4;
+  }
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__card {
+    min-width:0; scroll-snap-align:start; padding:1rem;
+  }
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans:focus-visible {
+    outline:2px solid #921333; outline-offset:2px;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans { scroll-behavior:auto; }
+}
