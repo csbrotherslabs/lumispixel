@@ -289,7 +289,10 @@ class PhotographerClientDeliveryGoldenPathTests(LiveServerTestCase):
         expect(comment_panel.locator("[data-comment-thread]")).to_contain_text("This one is perfect.")
         expect(viewer.locator("[data-viewer-comment-count]")).to_have_text("1")
 
-        viewer.get_by_text("Medium", exact=True).click()
+        download_size = viewer.locator('select:has(option[value="medium"])')
+        expect(download_size).to_be_visible()
+        download_size.select_option("medium")
+        expect(download_size).to_have_value("medium")
         expect(viewer.locator("[data-viewer-download]")).to_have_attribute("href", re.compile(r"size=medium"))
         with client_page.expect_download() as download_info:
             viewer.locator("[data-viewer-download]").click()
