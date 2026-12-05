@@ -26,7 +26,11 @@ class CloudflareB2ProductionContractTests(SimpleTestCase):
         self.assertIn('return textResponse("Media origin unavailable", 502)', worker)
         self.assertIn("originResponse.status === 200", worker)
         self.assertIn("if (!authorization.ok) return authorization.response", worker)
-        self.assertIn("if (!allowedGalleryKey(objectKey, allowedPrefix))", worker)
+        # The centralized allowlist validates the request and derived origin key.
         self.assertIn("!key.startsWith(prefix)", worker)
-        self.assertIn("if (!allowedGalleryKey(fetchKey, allowedPrefix))", worker)
-        self.assertLess(worker.index("if (!allowedGalleryKey(objectKey, allowedPrefix))"), worker.index("await cache.match(cacheKey)"))
+        self.assertIn("!allowedGalleryKey(objectKey, allowedPrefix)", worker)
+        self.assertIn("!allowedGalleryKey(fetchKey, allowedPrefix)", worker)
+        self.assertLess(worker.index("!allowedGalleryKey(objectKey, allowedPrefix)"),
+                        worker.index("await cache.match(cacheKey)"))
+        self.assertLess(worker.index("!allowedGalleryKey(fetchKey, allowedPrefix)"),
+                        worker.index("await fetch(originRequest)"))
