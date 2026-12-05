@@ -47,6 +47,18 @@
           {% if request.user.is_authenticated %}<li><a href="{% url 'accounts:account-settings' %}">Account settings</a></li>{% else %}<li><a href="{% url 'accounts:login' %}">Sign in</a></li>{% endif %}
         </ul></div>
       </nav>
+      <nav class="lpp-footer__mobile-links" aria-label="Essential footer navigation">
+        <ul>
+          <li><a href="{% url 'core:products' %}">Products</a></li>
+          <li><a href="{% url 'core:pricing' %}">Pricing</a></li>
+          <li><a href="{% url 'accounts:find-photos-placeholder' %}">Find my photos</a></li>
+          <li><a href="{% url 'marketplace:find_photographer' %}">Find a photographer</a></li>
+          <li><a href="{% url 'core:resources' %}">Resources</a></li>
+          <li><a href="{% url 'core:about' %}">About us</a></li>
+          <li><a href="{% url 'core:resources_help_center' %}">Help center</a></li>
+          <li><a href="{% url 'core:contact' %}">Contact us</a></li>
+        </ul>
+      </nav>
       <div class="lpp-footer__bottom">
         <p>&copy; {% now "Y" %} LumisPixel. All rights reserved.</p>
         <nav aria-label="Legal and accessibility"><ul>
