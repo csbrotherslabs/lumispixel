@@ -428,3 +428,22 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(response, 'lumis-photographer-workflow__carousel')
         self.assertNotContains(response, "homepage_workflow_preview.js")
         self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_workflow_story.html")
+
+
+    def test_gallery_showroom_has_four_real_designs_and_sample_photos(self):
+        from apps.galleries.models import Gallery
+        response = self.client.get(reverse("core:index"))
+        self.assertTemplateUsed(response, "components/premium_gallery_showroom.html")
+        self.assertContains(response, "css/public_gallery_showroom.css", count=1)
+        self.assertContains(response, "js/public_gallery_showroom.js", count=1)
+        for key, value in (("standard", "kimono_standard_filterable"),
+                           ("story", "kimono_story"), ("masonry", "kimono_masonry"),
+                           ("cinematic", "cinematic")):
+            with self.subTest(key=key):
+                self.assertIn(value, dict(Gallery._meta.get_field("design_template").choices))
+                self.assertContains(response, f'data-showroom-design="{key}"', count=1)
+                self.assertContains(response, f'data-design-template="{value}"', count=1)
+        self.assertContains(response, 'data-showroom-photo="', count=8)
+        self.assertContains(response, "Interactive sample gallery")
+        self.assertContains(response, "never modify a real gallery")
+        self.assertTemplateNotUsed(self.client.get(reverse("core:pricing")), "components/premium_gallery_showroom.html")

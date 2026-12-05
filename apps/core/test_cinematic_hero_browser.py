@@ -242,3 +242,61 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                         check_images(page.locator(f'[data-intel-results="{query}"]'))
                 finally:
                     context.close()
+
+
+    def test_gallery_showroom_layout_filter_favorites_and_viewer(self):
+        from playwright.sync_api import expect
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    root = page.locator("[data-lpp-showroom]")
+                    expect(root).to_be_visible()
+                    frame = root.locator("[data-showroom-gallery]")
+                    for key in ("standard", "story", "masonry", "cinematic"):
+                        button = root.locator(f'[data-showroom-design="{key}"]')
+                        button.click()
+                        expect(frame).to_have_attribute("data-layout", key)
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
+                    root.locator('[data-showroom-design="cinematic"]').press("Home")
+                    expect(frame).to_have_attribute("data-layout", "standard")
+                    root.locator('[data-showroom-filter="ceremony"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(2)
+                    root.locator("[data-showroom-photo]:visible [data-showroom-favorite]").first.click()
+                    expect(root.locator("[data-showroom-favorite-count]")).to_have_text("1")
+                    root.locator('[data-showroom-filter="favorites"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(1)
+                    root.locator('[data-showroom-design="story"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(1)
+                    root.locator("[data-showroom-photo]:visible [data-showroom-open]").click()
+                    viewer = root.locator("[data-showroom-viewer]")
+                    expect(viewer).to_be_visible()
+                    expect(viewer.locator("[data-showroom-large]")).to_have_js_property("complete", True)
+                    self.assertGreater(viewer.locator("[data-showroom-large]").evaluate("(img) => img.naturalWidth"), 0)
+                    expect(viewer.locator("[data-showroom-viewer-count]")).to_have_text("1 / 1")
+                    page.keyboard.press("Escape")
+                    expect(viewer).to_be_hidden()
+                    root.locator("[data-showroom-photo]:visible [data-showroom-favorite]").click()
+                    expect(root.locator("[data-showroom-empty]")).to_be_visible()
+                    root.locator('[data-showroom-filter="all"]').click()
+                    expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
+                    self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                finally:
+                    context.close()
+
+    def test_gallery_showroom_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:index"))
+            root = page.locator("[data-lpp-showroom]")
+            expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
+            expect(root.locator("[data-showroom-design]").first).to_be_disabled()
+            expect(root.locator("[data-showroom-interactive]")).to_be_hidden()
+        finally:
+            context.close()
