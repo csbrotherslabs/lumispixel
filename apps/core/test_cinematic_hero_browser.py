@@ -363,8 +363,37 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             context.close()
 
 
+    @staticmethod
+    def _seed_browser_pricing_catalog():
+        # StaticLiveServerTestCase flushes tables between test methods.
+        # Recreate the relevant commercial records rather than depend on
+        # data migrations having run immediately before this test.
+        from apps.billing.models import Plan, PlanPrice
+
+        for index, (code, name, monthly, annual) in enumerate((
+            ("free", "Free", 0, None),
+            ("pro", "Pro", 2000, 19200),
+            ("studio", "Studio", 3800, 36000),
+            ("enterprise", "Enterprise", None, None),
+        ), 1):
+            plan, _ = Plan.objects.update_or_create(
+                code=code,
+                defaults={"name": name, "sort_order": index, "is_active": True,
+                          "is_public": True, "customer_selectable": code == "free"},
+            )
+            prices = (("custom", None),) if code == "enterprise" else (
+                (("monthly", monthly),) if annual is None else
+                (("monthly", monthly), ("annual", annual))
+            )
+            for interval, amount in prices:
+                PlanPrice.objects.update_or_create(
+                    plan=plan, billing_interval=interval, currency="USD",
+                    defaults={"amount_cents": amount, "is_active": True, "checkout_enabled": False},
+                )
+
     def test_shared_pricing_toggle_comparison_and_responsive_layout(self):
         from playwright.sync_api import expect
+        self._seed_browser_pricing_catalog()
         for route in ("core:index", "core:pricing"):
             for width in (1440, 390, 320):
                 with self.subTest(route=route, width=width):
@@ -403,6 +432,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
 
     def test_shared_pricing_without_javascript(self):
         from playwright.sync_api import expect
+        self._seed_browser_pricing_catalog()
         context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
         try:
             page = context.new_page()
