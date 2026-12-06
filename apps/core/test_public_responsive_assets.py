@@ -142,13 +142,13 @@ class ResponsivePublicAssetTests(SimpleTestCase):
         from apps.core.public_responsive_assets import TARGETS
         source = "img/landing/gallery/destination-canyon-sunset.webp"
         widths, quality = TARGETS[source]
-        self.assertTrue({320, 480, 560, 640, 720, 768, 960, 1200}.issubset(widths))
-        self.assertEqual(quality, 78)
+        self.assertTrue({320, 480, 560, 640, 720, 744, 768, 840, 960, 1200}.issubset(widths))
+        self.assertEqual(quality, 74)
         root = Path(settings.BASE_DIR)
         entry = (root / "templates/accounts/get_started.html").read_text(encoding="utf-8")
         base = (root / "templates/base.html").read_text(encoding="utf-8")
         self.assertIn("src=\"{% static '" + source + "' %}\"", entry)
         self.assertIn('sizes="100vw"', entry)
         self.assertIn('imagesizes="100vw"', base)
-        self.assertIn('fetchpriority="auto"', entry)
-        self.assertIn('fetchpriority="high" media="(min-width: 768px)" {% if entry_closing_set %}', base)
+        self.assertIn('fetchpriority="high"', entry)
+        self.assertIn('fetchpriority="high" {% if entry_closing_set %}', base)
