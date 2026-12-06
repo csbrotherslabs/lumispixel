@@ -27,7 +27,7 @@ def parse_timing(value, path="/", *, require_db_detail=False):
     result = {}
     for part in (value or "").split(","):
         part = part.strip()
-        duration = re.fullmatch(r"([a-z_]+);dur=([0-9]+(?:\.[0-9]+)?)", part)
+        duration = re.fullmatch(r"([a-z_][a-z_0-9]*);dur=([0-9]+(?:\.[0-9]+)?)", part)
         count = re.fullmatch(r'([a-z_-]+);desc="([0-9]+)"', part)
         if duration and duration[1] in DURATION_NAMES:
             name = duration[1] + "_ms"
