@@ -5,20 +5,12 @@ from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
 
 
 class PricingMarketingSynchronizationTests(TestCase):
-    def test_single_statement_catalog_matches_prefetch_reference(self):
-        from apps.core.context_processors import (
-            _format_pricing_catalog, _prefetched_pricing_plans, pricing_catalog,
-        )
+    def test_live_catalog_queries_and_updated_plan_values(self):
+        from apps.core.context_processors import pricing_catalog
 
-        def assert_catalog_parity():
-            expected = _format_pricing_catalog(
-                _prefetched_pricing_plans(include_comparison=True), include_comparison=True,
-            )
-            with self.assertNumQueries(1):
-                actual = pricing_catalog(include_comparison=True)
-            self.assertEqual(actual, expected)
-
-        assert_catalog_parity()
+        with self.assertNumQueries(4):
+            initial = pricing_catalog(include_comparison=True)
+        self.assertEqual([plan["code"] for plan in initial], ["free", "pro", "studio", "enterprise"])
         pro = Plan.objects.get(code="pro")
         PlanPrice.objects.filter(plan=pro, billing_interval="monthly", currency="USD").update(
             amount_cents=2151,
@@ -29,13 +21,40 @@ class PricingMarketingSynchronizationTests(TestCase):
         Plan.objects.filter(code="studio").update(is_public=False)
         Plan.objects.filter(code="free").update(sort_order=99)
         Plan.objects.filter(code="enterprise").update(customer_selectable=True)
-        assert_catalog_parity()
+        with self.assertNumQueries(4):
+            catalog = pricing_catalog(include_comparison=True)
+        self.assertEqual([plan["code"] for plan in catalog], ["pro", "enterprise", "free"])
+        by_code = {plan["code"]: plan for plan in catalog}
+        self.assertEqual(by_code["pro"]["monthly"], "$21.51 / month")
+        self.assertEqual(by_code["pro"]["comparison"]["storage_bytes"], "2 TB storage")
+        self.assertEqual(by_code["pro"]["comparison"]["contracts"], "Not configured")
+        self.assertTrue(by_code["enterprise"]["available"])
         PlanPrice.objects.filter(plan=pro, currency="USD").update(is_active=False)
         PlanAllowance.objects.filter(plan=pro, key="crm_contacts").delete()
         PlanEntitlement.objects.filter(plan=pro, code="contracts").delete()
-        assert_catalog_parity()
+        with self.assertNumQueries(4):
+            catalog = pricing_catalog(include_comparison=True)
+        pro_item = next(plan for plan in catalog if plan["code"] == "pro")
+        self.assertEqual(pro_item["monthly"], "Not published")
+        self.assertEqual(pro_item["comparison"]["crm_contacts"], "Not specified")
+        self.assertEqual(pro_item["comparison"]["contracts"], "Not configured")
         Plan.objects.update(is_active=False)
-        assert_catalog_parity()
+        with self.assertNumQueries(1):
+            self.assertEqual(pricing_catalog(include_comparison=True), [])
+
+    def test_database_failure_is_logged_without_exposing_details(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from django.db import DatabaseError
+        from apps.core.context_processors import marketing_pricing
+
+        request = SimpleNamespace(resolver_match=SimpleNamespace(view_name="core:pricing"))
+        with patch("apps.core.context_processors.pricing_catalog", side_effect=DatabaseError("private details")), \
+             self.assertLogs("lumispixel.public_performance", level="WARNING") as logs:
+            result = marketing_pricing(request)
+        self.assertEqual(result, {"marketing_pricing_plans": [], "marketing_pricing_comparison": []})
+        self.assertIn("public_pricing_catalog_unavailable: DatabaseError", logs.output[0])
+        self.assertNotIn("private details", logs.output[0])
 
     def test_pricing_page_uses_billing_plan_catalog(self):
         response = self.client.get(reverse("core:pricing"))
