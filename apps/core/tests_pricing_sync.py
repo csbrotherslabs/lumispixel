@@ -56,6 +56,27 @@ class PricingMarketingSynchronizationTests(TestCase):
         self.assertIn("public_pricing_catalog_unavailable: DatabaseError", logs.output[0])
         self.assertNotIn("private details", logs.output[0])
 
+    def test_public_catalog_projects_only_display_fields(self):
+        from apps.core.context_processors import _prefetched_pricing_plans, _format_pricing_catalog
+
+        with self.assertNumQueries(4):
+            plans = _prefetched_pricing_plans(include_comparison=True)
+        self.assertTrue(plans)
+        for plan in plans:
+            self.assertIn("created_at", plan.get_deferred_fields())
+            for price in plan._public_prices:
+                self.assertTrue({"provider_price_id", "provider_product_id"}.issubset(price.get_deferred_fields()))
+            for allowance in plan._public_allowances:
+                self.assertIn("unit", allowance.get_deferred_fields())
+            for entitlement in plan._public_entitlements:
+                self.assertIn("metadata", entitlement.get_deferred_fields())
+        with self.assertNumQueries(0):
+            catalog = _format_pricing_catalog(plans, include_comparison=True)
+        self.assertTrue(catalog)
+        with self.assertNumQueries(3):
+            legacy = _format_pricing_catalog(_prefetched_pricing_plans())
+        self.assertEqual([item["code"] for item in catalog], [item["code"] for item in legacy])
+
     def test_pricing_page_uses_billing_plan_catalog(self):
         response = self.client.get(reverse("core:pricing"))
 
