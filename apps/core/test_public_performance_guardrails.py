@@ -102,6 +102,26 @@ class DetailedPublicPerformanceTests(TestCase):
 
 
 class PublicResourceSourceBudgetTests(SimpleTestCase):
+    def test_committed_public_css_bundles_match_ordered_sources(self):
+        from scripts.build_public_css import stale_bundles
+        self.assertEqual(stale_bundles(), [])
+
+    def test_bundle_cascade_and_route_media_contracts(self):
+        from scripts.build_public_css import BUNDLES
+        root = Path(settings.BASE_DIR)
+        self.assertEqual(BUNDLES["public_core.bundle.css"], (
+            "public_fonts.css", "public_icons.css", "public_foundation.css"))
+        self.assertNotIn("public_gallery_showroom.css", BUNDLES["public_home_mobile.bundle.css"])
+        self.assertNotIn("homepage_mobile_premium.css", BUNDLES["public_home_desktop.bundle.css"])
+        base = (root / "templates/base.html").read_text(encoding="utf-8")
+        self.assertLess(base.index("public_core.bundle.css"), base.index("{% block extra_css %}"))
+        self.assertLess(base.index("{% block extra_css %}"), base.index("public_account.bundle.css"))
+        self.assertLess(base.index("public_account.bundle.css"), base.index("public_shell.bundle.css"))
+        home = (root / "templates/index.html").read_text(encoding="utf-8")
+        self.assertIn("public_home_mobile.bundle.css' %}\" media=\"(max-width: 767px)\"", home)
+        self.assertIn("public_home_desktop.bundle.css' %}\" media=\"(min-width: 768px)\"", home)
+        self.assertIn("data-public-icons", base)
+
     def test_homepage_source_budgets(self):
         root = Path(settings.BASE_DIR)
         budget = json.loads((root / "config/public_performance_budgets.json").read_text(encoding="utf-8"))

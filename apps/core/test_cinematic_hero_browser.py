@@ -795,9 +795,10 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 expect(page.locator("#preloader")).to_have_count(0)
                 self.assertFalse(any("/plugins/" in url or "/js/theme.js" in url
                                      or "/js/jquery-" in url for url in scripts), scripts)
-                self.assertTrue(any("/css/public_foundation.css" in url for url in stylesheets), stylesheets)
-                self.assertTrue(any("/css/public_fonts.css" in url for url in stylesheets), stylesheets)
-                self.assertTrue(any("/css/public_icons.css" in url for url in stylesheets), stylesheets)
+                self.assertTrue(any("/css/public_core.bundle.css" in url for url in stylesheets), stylesheets)
+                self.assertTrue(any("/css/public_shell.bundle.css" in url for url in stylesheets), stylesheets)
+                self.assertFalse(any(name in url for url in stylesheets for name in
+                    ("/css/public_foundation.css", "/css/public_fonts.css", "/css/public_icons.css")), stylesheets)
                 self.assertFalse(any("fonts.googleapis.com" in url or "bootstrap-icons.css" in url
                                      for url in stylesheets), stylesheets)
                 self.assertFalse(any("fonts.gstatic.com" in url or "bootstrap-icons" in url for url in fonts), fonts)
@@ -1440,6 +1441,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 document.querySelector("#performance-icon-probe").className = "bi bi-alarm";
             }""")
             expect(page.locator("html")).to_have_attribute("data-lpp-icon-fallback", "")
+            self.assertFalse(page.locator("link[data-public-icons]").evaluate("(el) => el.disabled"))
             self.assertEqual(errors, [])
         finally:
             context.close()
@@ -1487,11 +1489,10 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             modules = ("public_platform_showcase.js", "public_intelligence.js",
                        "public_workflow_story.js", "public_marketplace_experience.js")
             self.assertFalse(any(name in url for name in modules for url in scripts), scripts)
-            for name in ("public_gallery_showroom", "public_workflow_story",
-                         "public_intelligence", "public_platform_showcase",
-                         "public_marketplace_experience", "public_closing_experience"):
-                expect(page.locator('link[href*="/css/' + name + '.css"]')).to_have_attribute(
-                    "media", "(min-width: 768px)")
+            expect(page.locator('link[href*="public_home_desktop.bundle.css"]')).to_have_attribute(
+                "media", "(min-width: 768px)")
+            expect(page.locator('link[href*="public_home_mobile.bundle.css"]')).to_have_attribute(
+                "media", "(max-width: 767px)")
             page.set_viewport_size({"width": 1440, "height": 900})
             expect(page.locator("[data-lpp-showcase-tabs]")).to_be_visible()
             expect(page.locator("[data-intel-tabs]")).to_be_visible()

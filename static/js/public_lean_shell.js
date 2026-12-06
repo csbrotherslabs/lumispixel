@@ -58,7 +58,8 @@
         full.href = subset.dataset.fallbackHref;
         full.onload = () => {
             document.documentElement.setAttribute("data-lpp-icon-fallback", "");
-            subset.disabled = true;
+            // The icon rules are gated by html:not([data-lpp-icon-fallback]).
+            // Do not disable the stylesheet: it also contains fonts and foundation CSS.
             observer?.disconnect();
         };
         full.onerror = () => { loading = false; full.remove(); };

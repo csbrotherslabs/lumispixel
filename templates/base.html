@@ -43,10 +43,8 @@
     {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
     <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{% static 'css/public_fonts.css' %}">
-    {# The public subset also covers authenticated navigation and drawer icons. #}
-    <link rel="stylesheet" href="{% static 'css/public_icons.css' %}" data-public-icons data-fallback-href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
-    <link rel="stylesheet" href="{% static 'css/public_foundation.css' %}">
+    {# Ordered fonts, SVG icon subset and foundation in one critical request. #}
+    <link rel="stylesheet" href="{% static 'css/public_core.bundle.css' %}" data-public-icons data-fallback-href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
     {% else %}
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
     {% endif %}
@@ -64,10 +62,17 @@
     <link rel="stylesheet" href="{% static 'css/homepage_pricing_scroll.css' %}">
     {% endif %}
     {% if request.user.is_authenticated or not premium_nav.lean_scripts %}
+    {% if premium_nav.lean_assets %}
+    <link rel="stylesheet" href="{% static 'css/public_account.bundle.css' %}">
+    {% else %}
 <link rel="stylesheet" href="{% static 'css/notification_drawer.css' %}">
   <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
     {% endif %}
+    {% endif %}
     {% if premium_nav.enabled %}
+    {% if premium_nav.lean_assets and premium_nav.lean_scripts %}
+    <link rel="stylesheet" href="{% static 'css/public_shell.bundle.css' %}">
+    {% else %}
     <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
@@ -75,6 +80,7 @@
     <link rel="stylesheet" href="{% static 'css/public_accessibility.css' %}">
     {% if premium_nav.lean_assets %}<link rel="stylesheet" href="{% static 'css/public_marketing_mobile.css' %}">{% endif %}
     {% if premium_nav.lean_scripts %}<link rel="stylesheet" href="{% static 'css/public_lean_shell.css' %}">{% endif %}
+    {% endif %}
     {% endif %}
     <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
 </head>
