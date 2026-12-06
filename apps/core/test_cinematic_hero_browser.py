@@ -1510,13 +1510,13 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             requests, errors = [], []
             page.on("request", lambda request: requests.append(request.url))
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.add_init_script("""() => {
+            page.add_init_script("""(() => {
                 window.iconProbe = {cssRules: 0, subtreeScans: 0, pseudoReads: 0};
                 const descriptor = Object.getOwnPropertyDescriptor(CSSStyleSheet.prototype, 'cssRules');
                 Object.defineProperty(CSSStyleSheet.prototype, 'cssRules', {
                     ...descriptor,
                     get() {
-                        if (this.ownerNode?.matches('link[data-public-icons]')) window.iconProbe.cssRules++;
+                        if (this.ownerNode?.matches?.('link[data-public-icons]')) window.iconProbe.cssRules++;
                         return descriptor.get.call(this);
                     }
                 });
@@ -1530,7 +1530,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     if (pseudo === '::before' && el.id === 'icon-fast-path-parent') window.iconProbe.pseudoReads++;
                     return computed.call(this, el, pseudo);
                 };
-            }""")
+            })();""")
             for route in ("core:index", "core:pricing", "accounts:get-started"):
                 with self.subTest(route=route):
                     requests.clear()
