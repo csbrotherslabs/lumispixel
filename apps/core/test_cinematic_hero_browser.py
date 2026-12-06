@@ -1408,3 +1408,42 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             self.assertFalse(carousel.evaluate("(el) => el.swiper.autoplay.running"))
         finally:
             context.close()
+
+    def test_homepage_desktop_modules_are_requested_only_at_desktop_breakpoint(self):
+        from playwright.sync_api import expect
+
+        context = self.browser.new_context(viewport={"width": 390, "height": 844},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            scripts, errors = [], []
+            page.on("request", lambda request: scripts.append(request.url)
+                    if request.resource_type == "script" else None)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(self.live_server_url + reverse("core:index"))
+            expect(page.locator("[data-lpp-hero-controls]").first).to_be_visible()
+            expect(page.locator("[data-pricing-toggle]")).to_be_visible()
+            modules = ("public_platform_showcase.js", "public_intelligence.js",
+                       "public_workflow_story.js", "public_marketplace_experience.js")
+            self.assertFalse(any(name in url for name in modules for url in scripts), scripts)
+            for name in ("public_gallery_showroom", "public_workflow_story",
+                         "public_intelligence", "public_platform_showcase",
+                         "public_marketplace_experience", "public_closing_experience"):
+                expect(page.locator('link[href*="/css/' + name + '.css"]')).to_have_attribute(
+                    "media", "(min-width: 768px)")
+            page.set_viewport_size({"width": 1440, "height": 900})
+            expect(page.locator("[data-lpp-showcase-tabs]")).to_be_visible()
+            expect(page.locator("[data-intel-tabs]")).to_be_visible()
+            expect(page.locator("[data-journey-controls]").first).to_be_visible()
+            expect(page.locator("[data-market-filters]")).to_be_visible()
+            for name in modules:
+                self.assertEqual(sum(name in url for url in scripts), 1, scripts)
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(page.locator("[data-lpp-intelligence]")).to_be_hidden()
+            page.set_viewport_size({"width": 1440, "height": 900})
+            expect(page.locator("[data-intel-tabs]")).to_be_visible()
+            for name in modules:
+                self.assertEqual(sum(name in url for url in scripts), 1, scripts)
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
