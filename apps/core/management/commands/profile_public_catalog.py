@@ -2,6 +2,7 @@
 import json
 from statistics import median
 from time import perf_counter
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -18,27 +19,21 @@ def sample_catalog(*, cold):
     connection_ms = (perf_counter() - started) * 1000
     queries = []
 
+    stats = {"db_queries": 0, "db_ms": 0.0, "phases": {}}
+    request = SimpleNamespace(_public_db_diagnostics=stats)
+
     def measure(execute, sql, params, many, context):
         before = perf_counter()
         try:
             return execute(sql, params, many, context)
         finally:
-            queries.append((perf_counter() - before) * 1000)
-
-    request = type("ProfileRequest", (), {})()
-    stats = {"db_queries": 0, "db_ms": 0.0, "phases": {}}
-    request._public_db_diagnostics = stats
-
-    def measure_phase(execute, sql, params, many, context):
-        before = perf_counter()
-        try:
-            return measure(execute, sql, params, many, context)
-        finally:
+            duration = (perf_counter() - before) * 1000
+            queries.append(duration)
             stats["db_queries"] += 1
-            stats["db_ms"] += (perf_counter() - before) * 1000
+            stats["db_ms"] += duration
 
     started = perf_counter()
-    with connection.execute_wrapper(measure_phase):
+    with connection.execute_wrapper(measure):
         catalog = pricing_catalog(include_comparison=True, request=request)
     elapsed = (perf_counter() - started) * 1000
     if not catalog:
