@@ -933,6 +933,67 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         finally:
             context.close()
 
+    def test_products_layout_is_stable_before_and_after_navigation_enhancement(self):
+        from playwright.sync_api import expect
+
+        for width, height in ((412, 823), (768, 1024), (1440, 900)):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": height})
+                try:
+                    page = context.new_page()
+                    held = []
+                    page.route("**/js/public_premium_navigation.js", lambda route: held.append(route))
+                    page.goto(self.live_server_url + reverse("core:products"), wait_until="commit")
+                    nav = page.locator("[data-lpp-navigation]")
+                    heading = page.locator("[data-lpp-products] h1")
+                    expect(heading).to_be_visible()
+                    page.wait_for_function("document.fonts.status === 'loaded'")
+                    expect(nav).to_have_css("position", "fixed")
+                    self.assertFalse(nav.evaluate("(el) => el.hasAttribute('data-lpp-enhanced')"))
+                    content = nav.locator("#lpp-nav-content")
+                    if width < 1280:
+                        expect(content).to_be_hidden()
+                        expect(nav.locator(".lpp-nav__toggle")).to_be_visible()
+                    else:
+                        expect(content).to_be_visible()
+                    before = heading.bounding_box()
+                    main_before = page.locator("#main-content").bounding_box()
+                    intro = page.locator(".lpp-products__intro")
+                    padding_before = intro.evaluate("(el) => getComputedStyle(el).paddingTop")
+                    self.assertEqual(len(held), 1)
+                    held[0].continue_()
+                    expect(nav).to_have_attribute("data-lpp-enhanced", "")
+                    after = heading.bounding_box()
+                    main_after = page.locator("#main-content").bounding_box()
+                    self.assertAlmostEqual(before["y"], after["y"], delta=1)
+                    self.assertAlmostEqual(main_before["y"], main_after["y"], delta=1)
+                    self.assertEqual(padding_before, intro.evaluate("(el) => getComputedStyle(el).paddingTop"))
+                    if width < 1280:
+                        nav.locator(".lpp-nav__toggle").click()
+                        expect(content).to_be_visible()
+                        nav.locator(".lpp-nav__toggle").press("Escape")
+                        expect(content).to_be_hidden()
+                finally:
+                    context.close()
+
+    def test_products_native_menu_remains_usable_without_scripts(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 390, "height": 844},
+                                           java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("core:products"))
+            nav = page.locator("[data-lpp-navigation]")
+            content = nav.locator("#lpp-nav-content")
+            expect(content).to_be_hidden()
+            nav.locator(".lpp-nav__toggle").click()
+            expect(content).to_be_visible()
+            nav.locator(".lpp-nav__toggle").click()
+            expect(content).to_be_hidden()
+            expect(page.locator("[data-lpp-products]").get_by_role("link", name="Start free", exact=True)).to_be_visible()
+        finally:
+            context.close()
+
     def test_products_overview_responsive_navigation_and_no_script(self):
         from playwright.sync_api import expect
         cases = ((1440, 900, True), (768, 1024, True), (390, 844, True), (320, 720, False))
