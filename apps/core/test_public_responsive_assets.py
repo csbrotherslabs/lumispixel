@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
@@ -97,3 +98,42 @@ class ResponsivePublicAssetTests(SimpleTestCase):
                 self.assertEqual(path.read_bytes(), original)
                 (root / variant_name(source, 32)).unlink()
                 self.assertEqual(public_favicon({}, 32), "")
+
+    def test_homepage_below_fold_sources_are_registered_and_lazy(self):
+        import re
+        from apps.core.public_responsive_assets import TARGETS, FULL_WIDTH_SOURCES
+
+        root = Path(settings.BASE_DIR)
+        sections = (
+            "homepage_mobile_editorial", "premium_gallery_showroom",
+            "premium_intelligence", "premium_workflow_story",
+            "premium_marketplace_experience", "premium_platform_showcase",
+            "premium_closing_experience",
+        )
+        for section in sections:
+            with self.subTest(section=section):
+                source = (root / "templates/components" / (section + ".html")).read_text(encoding="utf-8")
+                images = re.findall(r"<img\b[^>]*>", source)
+                self.assertTrue(images)
+                for image in images:
+                    path = re.search(r"""src="{% static '([^']+)' %}""", image).group(1)
+                    self.assertIn(path, TARGETS)
+                    self.assertNotIn(path, FULL_WIDTH_SOURCES)
+                    self.assertTrue((root / "static" / path).is_file(), path)
+                    self.assertIn("{% public_srcset '" + path + "' as responsive_set %}", source)
+                    self.assertIn('srcset="{{ responsive_set }}"', image)
+                    self.assertIn('sizes="', image)
+                    self.assertIn('loading="lazy"', image)
+                    self.assertIn('fetchpriority="low"', image)
+                    self.assertIn('decoding="async"', image)
+                    self.assertNotIn('fetchpriority="high"', image)
+        for name in ("standard-filterable", "story", "masonry", "cinematic"):
+            widths, quality = TARGETS[
+                "img/photographers/gallery/lumispixel-gallery-" + name + "-preview.webp"
+            ]
+            self.assertIn(480, widths)
+            self.assertIn(560, widths)
+            self.assertEqual(quality, 86)
+        mobile = (root / "templates/components/homepage_mobile_editorial.html").read_text(encoding="utf-8")
+        self.assertIn("min(300px, calc(78vw - 36px))", mobile)
+        self.assertIn("min(520px, calc(100vw - 36px))", mobile)
