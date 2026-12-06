@@ -103,6 +103,7 @@
         restore();
         return;
     }
+    const glyphSignature = value => value.split(/\s+/).filter(token => token.startsWith("bi-")).join(" ");
     observer = new MutationObserver(records => {
         // Batch and deduplicate targets. Attribute changes inspect only the
         // element itself, never its descendants. Added subtrees are scanned
@@ -113,7 +114,7 @@
                 const current = record.target.getAttribute("class") || "";
                 if (!current.includes("bi-")) continue;
                 const previous = record.oldValue || "";
-                if (previous === current) continue;
+                if (previous === current || glyphSignature(previous) === glyphSignature(current)) continue;
                 changed.add(record.target);
             } else {
                 for (const node of record.addedNodes) {
