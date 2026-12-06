@@ -47,13 +47,13 @@
     {% endif %}
     {% if premium_nav.lean_assets %}
     {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
-    <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin fetchpriority="high">
     {% if premium_nav.route == "core:index" or premium_nav.route == "core:pricing" or premium_nav.route == "accounts:get-started" %}
     {% comment %}These three initial headings explicitly use italic Playfair. Keep
        other weights, scripts and locale subsets demand-loaded via CSS.{% endcomment %}
-    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-italic.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-italic.woff2' %}" as="font" type="font/woff2" crossorigin fetchpriority="high">
     {% endif %}
+    <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     {# Ordered fonts, SVG icon subset and foundation in one critical request. #}
     <link rel="stylesheet" href="{% static 'css/public_core.bundle.css' %}" data-public-icons data-fallback-href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
     {% else %}
@@ -84,6 +84,10 @@
     {% if premium_nav.lean_assets and premium_nav.lean_scripts %}
     {% if premium_nav.route == "accounts:get-started" and not request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'css/public_get_started.bundle.css' %}">
+    {% elif premium_nav.route == "core:index" and not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/public_catalog_shell.bundle.css' %}">
+    {% elif premium_nav.route == "core:pricing" and not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/public_pricing.bundle.css' %}">
     {% else %}
     <link rel="stylesheet" href="{% static 'css/public_shell.bundle.css' %}">
     {% endif %}
