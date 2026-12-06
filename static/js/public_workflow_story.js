@@ -12,11 +12,12 @@
   const status = root.querySelector('[data-journey-status]');
   if (!steps.length || steps.length !== panels.length || !prev || !next || !counter || !progress || !status) return;
   const format = n => String(n).padStart(2, '0');
-  let active = 0;
+  let active = -1;
   function select(index, announce = true, moveFocus = false) {
     const target = Math.max(0, Math.min(steps.length - 1, index));
     const key = steps[target].dataset.journeyStep;
-    if (moveFocus || (target !== active && panels[active].contains(document.activeElement))) steps[target].focus();
+    if (moveFocus || (active >= 0 && target !== active && panels[active].contains(document.activeElement))) steps[target].focus();
+    if (target === active) return;
     active = target;
     steps.forEach((step,i) => step.setAttribute('aria-pressed', String(i === target)));
     panels.forEach(panel => { panel.hidden = panel.dataset.journeyPanel !== key; });

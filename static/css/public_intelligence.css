@@ -51,7 +51,7 @@
 .page-home.lpp-public .lpp-intel__contact button[aria-pressed="false"] i { visibility:hidden; }
 .page-home.lpp-public .lpp-intel__contact button[aria-pressed="true"] i { color:var(--lpp-champagne); }
 .page-home.lpp-public .lpp-intel__demo-note { color:var(--lpp-muted-dark); font-size:.7rem; line-height:1.6; margin:.75rem 0 0; }
-.page-home.lpp-public .lpp-intel__compare { position:relative; overflow:hidden; aspect-ratio:4/3; background:#181615; border-radius:10px; }
+.page-home.lpp-public .lpp-intel__compare { position:relative; overflow:hidden; aspect-ratio:4/3; background:#181615; border-radius:10px; contain:layout paint; }
 .page-home.lpp-public .lpp-intel__compare img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
 .page-home.lpp-public .lpp-intel__edited { clip-path:inset(0 0 0 var(--split)); }
 .page-home.lpp-public .lpp-intel__before,.page-home.lpp-public .lpp-intel__after { position:absolute; top:.65rem; padding:.35rem .55rem; color:white; background:#141313d9; border-radius:6px; font-size:.65rem; }

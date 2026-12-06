@@ -1349,3 +1349,62 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                 expect(features.first).to_have_css("background-color", "rgb(255, 255, 255)")
             finally:
                 context.close()
+
+    def test_rendering_hero_releases_animation_and_icon_fallback_remains_dynamic(self):
+        from playwright.sync_api import expect
+
+        context = self.browser.new_context(viewport={"width": 1440, "height": 900},
+                                           reduced_motion="no-preference")
+        try:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(self.live_server_url + reverse("core:index"))
+            hero = page.locator("[data-lpp-hero]")
+            hero.locator("[data-lpp-next]").click()
+            expect(hero.locator("[data-lpp-entering]")).to_have_count(0)
+            page.emulate_media(reduced_motion="reduce")
+            hero.locator("[data-lpp-next]").click()
+            expect(hero.locator("[data-lpp-entering]")).to_have_count(0)
+            page.evaluate("""() => {
+                const icon = document.createElement("i");
+                icon.id = "performance-icon-probe";
+                icon.className = "bi bi-check2";
+                document.body.append(icon);
+                icon.classList.add("test-state");
+            }""")
+            expect(page.locator("#performance-icon-probe")).to_be_attached()
+            self.assertFalse(page.locator("html").evaluate("(el) => el.hasAttribute('data-lpp-icon-fallback')"))
+            page.evaluate("""() => {
+                document.querySelector("#performance-icon-probe").className = "bi bi-alarm";
+            }""")
+            expect(page.locator("html")).to_have_attribute("data-lpp-icon-fallback", "")
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
+
+    def test_login_carousel_autoplay_respects_motion_and_focus(self):
+        from playwright.sync_api import expect
+
+        context = self.browser.new_context(viewport={"width": 1440, "height": 900},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("accounts:login"))
+            carousel = page.locator("[data-login-carousel]")
+            expect(carousel.locator(".swiper-slide-active")).to_be_visible()
+            page.mouse.move(0, 0)
+            carousel.scroll_into_view_if_needed()
+            page.wait_for_function("!document.querySelector('[data-login-carousel]').swiper.autoplay.running")
+            page.emulate_media(reduced_motion="no-preference")
+            page.wait_for_function("document.querySelector('[data-login-carousel]').swiper.autoplay.running")
+            carousel.locator(".swiper-button-next").focus()
+            page.wait_for_function("!document.querySelector('[data-login-carousel]').swiper.autoplay.running")
+            page.emulate_media(reduced_motion="reduce")
+            page.locator("#main-content").focus()
+            self.assertFalse(carousel.evaluate("(el) => el.swiper.autoplay.running"))
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(carousel).to_be_hidden()
+            self.assertFalse(carousel.evaluate("(el) => el.swiper.autoplay.running"))
+        finally:
+            context.close()

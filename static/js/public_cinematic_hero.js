@@ -11,6 +11,13 @@
   const status = root.querySelector('[data-lpp-announcement]');
   if (!stories.length || stories.length !== buttons.length || !prev || !next || !counter || !status) return;
   let active = 0;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const clearReveal = () => stories[active].removeAttribute('data-lpp-entering');
+  root.addEventListener('animationend', event => {
+    if (event.animationName === 'lpp-hero-reveal' && event.target.closest('[data-lpp-story]') === stories[active]) clearReveal();
+  });
+  motion.addEventListener('change', () => { if (motion.matches) clearReveal(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearReveal(); });
   function show(index) {
     const target = (index + stories.length) % stories.length;
     if (target === active) return;
@@ -22,8 +29,9 @@
     previous.hidden = true;
     previous.removeAttribute('data-lpp-entering');
     story.hidden = false;
-    story.setAttribute('data-lpp-entering', '');
-    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === target)));
+    if (!motion.matches && !document.hidden) story.setAttribute('data-lpp-entering', '');
+    buttons[active].setAttribute('aria-pressed', 'false');
+    buttons[target].setAttribute('aria-pressed', 'true');
     active = target;
     const number = value => String(value).padStart(2, '0');
     counter.textContent = number(active + 1) + ' / ' + number(stories.length);

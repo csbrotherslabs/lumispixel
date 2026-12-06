@@ -10,8 +10,8 @@
         scheduled = false;
         // Never hide a keyboard-focused control while the user is on it.
         const visible = window.scrollY > 800 || control.contains(document.activeElement);
-        control.hidden = !visible;
-        control.classList.toggle("show", visible);
+        if (control.hidden === visible) control.hidden = !visible;
+        if (control.classList.contains("show") !== visible) control.classList.toggle("show", visible);
     }
     function schedule() {
         if (!scheduled) {
@@ -37,6 +37,19 @@
     if (!subset) return;
     const selector = '[class^="bi-"], [class*=" bi-"]';
     let loading = false, observer;
+    // The subset has one unconditional glyph rule per class. Read its
+    // inventory once instead of resolving pseudo-element styles for every
+    // repeated icon (including hidden desktop/mobile duplicates).
+    const known = new Set();
+    try {
+        for (const rule of subset.sheet.cssRules) {
+            const match = rule.selectorText?.match(/^html:not\(\[data-lpp-icon-fallback\]\) \.(bi-[\w-]+)::before$/);
+            if (match && rule.style?.getPropertyValue("--lpp-icon-shape").trim()) known.add(match[1]);
+        }
+    } catch (_) {
+        // Cross-origin/inaccessible CSSOM: retain the original computed-style check.
+    }
+    const glyphs = value => (value || "").split(/\s+/).filter(token => token.startsWith("bi-")).sort().join(" ");
     function restore() {
         if (loading) return;
         loading = true;
@@ -56,6 +69,7 @@
         const elements = [...root.querySelectorAll(selector)];
         if (root.matches(selector)) elements.push(root);
         for (const el of elements) {
+            if ([...el.classList].some(token => known.has(token))) continue;
             if (!getComputedStyle(el, "::before").getPropertyValue("--lpp-icon-shape").trim()) {
                 restore();
                 break;
@@ -69,13 +83,15 @@
     observer = new MutationObserver(records => {
         for (const record of records) {
             if (record.type === "attributes") {
-                if (record.target.matches(selector)) inspect(record.target);
+                // Hover/state/layout class changes cannot introduce a new glyph.
+                if (glyphs(record.oldValue) !== glyphs(record.target.getAttribute("class")) &&
+                    record.target.matches(selector)) inspect(record.target);
             } else {
                 for (const node of record.addedNodes) inspect(node);
             }
             if (loading) break;
         }
     });
-    observer.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["class"]});
+    observer.observe(document.body, {subtree:true, childList:true, attributes:true, attributeOldValue:true, attributeFilter:["class"]});
     inspect(document.body);
 })();

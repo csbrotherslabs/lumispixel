@@ -9,7 +9,10 @@
     const count = root.querySelector("[data-market-count]");
     if (!filters || !buttons.length || !cards.length || !count) return;
 
+    let active = null;
     function select(category) {
+        if (category === active) return;
+        active = category;
         let visible = 0;
         cards.forEach(card => {
             card.hidden = category !== "all" && card.dataset.marketCard !== category;

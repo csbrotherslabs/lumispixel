@@ -9,7 +9,10 @@
   const controls = root.querySelector('[data-intel-tabs]');
   const fallback = root.querySelector('[data-intel-fallback]');
   if (!tabs.length || tabs.length !== panels.length || !status || !controls || !fallback) return;
+  let active = -1;
   function select(index, announce = true) {
+    if (index === active) return;
+    active = index;
     const key = tabs[index].dataset.intelTab;
     tabs.forEach(t => t.setAttribute('aria-pressed', String(t.dataset.intelTab === key)));
     panels.forEach(p => { p.hidden = p.dataset.intelPanel !== key; });
@@ -49,7 +52,23 @@
   });
   const range = root.querySelector('[data-intel-range]');
   const compare = root.querySelector('[data-intel-compare]');
-  if (range && compare) range.addEventListener('input', () => compare.style.setProperty('--split', range.value + '%'));
+  if (range && compare) {
+    let frame = null;
+    const render = () => {
+      frame = null;
+      const value = range.value + '%';
+      if (compare.style.getPropertyValue('--split').trim() !== value) compare.style.setProperty('--split', value);
+    };
+    // Pointer input can arrive faster than the screen refreshes. Coalesce
+    // preview writes, but flush the final value on commit (keyboard included).
+    range.addEventListener('input', () => {
+      if (frame === null) frame = requestAnimationFrame(render);
+    });
+    range.addEventListener('change', () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      render();
+    });
+  }
   root.querySelectorAll('[data-intel-interactive]').forEach(el => { el.hidden = false; });
   select(0, false);
   controls.hidden = false;

@@ -10,7 +10,10 @@
   const panels = [...root.querySelectorAll('[data-lpp-module-panel]')];
   if (!tabs || !fallback || !status || !buttons.length || buttons.length !== panels.length) return;
   const links = [...root.querySelectorAll('[data-lpp-module-link]')];
+  let active = -1;
   function select(index, announce = true) {
+    if (index === active) return;
+    active = index;
     const key = buttons[index].dataset.lppModule;
     buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lppModule === key)));
     panels.forEach(p => { p.hidden = p.dataset.lppModulePanel !== key; });
