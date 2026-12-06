@@ -10,6 +10,7 @@
       <p class="lpp-copy">Choose the capacity that fits your photography business. Begin with the essentials and explore the planned upgrades for your next chapter.</p>
     </header>
     {% if marketing_pricing_plans %}
+    {% if pricing_full %}<h2 class="lpp-a11y-sr" id="lpp-pricing-plans-title">Pricing plans</h2>{% endif %}
     <div class="lpp-pricing__controls">
       <div class="lpp-pricing__toggle" data-pricing-toggle role="group" aria-label="Billing frequency" hidden>
         <button type="button" data-billing-option="monthly" aria-pressed="true">Monthly</button>
@@ -19,7 +20,7 @@
       <p class="lpp-a11y-sr" data-pricing-announcement role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
     <p class="lpp-pricing__rail-hint" aria-hidden="true">Swipe to compare plans <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
-    <div class="lpp-pricing__plans" aria-label="Pricing plans" tabindex="0" role="region">
+    <div class="lpp-pricing__plans" {% if pricing_full %}aria-labelledby="lpp-pricing-plans-title"{% else %}aria-label="Pricing plans"{% endif %} tabindex="0" role="region">
       {% for plan in marketing_pricing_plans %}
       <article class="lpp-pricing__card{% if plan.featured %} lpp-pricing__card--featured{% endif %}" data-pricing-plan="{{ plan.code }}">
         <div class="lpp-pricing__card-top"><span class="lpp-pricing__index">0{{ forloop.counter }} / {{ plan.name|upper }}</span>{% if plan.badge %}<span class="lpp-pricing__emphasis">{{ plan.badge }}</span>{% endif %}</div>
