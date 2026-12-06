@@ -41,9 +41,9 @@
     <link rel="preload" as="image" fetchpriority="high" media="(max-width: 767px)" {% if hero_mobile_set %}imagesrcset="{{ hero_mobile_set }}" imagesizes="max(100vw, 56.25vh)"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}"{% endif %}>
     <link rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)" {% if hero_desktop_set %}imagesrcset="{{ hero_desktop_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}"{% endif %}>
     {% elif premium_nav.route == "accounts:get-started" %}
-    {# Desktop closing artwork can approach the fold; mobile onboarding content takes priority. #}
+    {# MP7.13.5.11.4D: latest mobile audit identifies the closing image as LCP. #}
     {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as entry_closing_set %}
-    <link rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)" {% if entry_closing_set %}imagesrcset="{{ entry_closing_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% endif %}>
+    <link rel="preload" as="image" fetchpriority="high" {% if entry_closing_set %}imagesrcset="{{ entry_closing_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% endif %}>
     {% endif %}
     {% if premium_nav.lean_assets %}
     {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
