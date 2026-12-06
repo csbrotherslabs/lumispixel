@@ -149,6 +149,15 @@ class PublicResourceSourceBudgetTests(SimpleTestCase):
         loader = active.split('<script id="lpp-home-css-loader"', 1)[1].split("</script>", 1)[0]
         self.assertLessEqual(len(loader.encode("utf-8")), 3000)
 
+    def test_get_started_has_single_initial_header_offset(self):
+        root = Path(settings.BASE_DIR)
+        shared = (root / "static/css/public_signup_action.css").read_text(encoding="utf-8")
+        entry = (root / "static/css/public_get_started.css").read_text(encoding="utf-8")
+        self.assertNotIn("body.get-started-page[data-lpp-public-shell]", shared)
+        self.assertIn(".get-started-page.lpp-public #main-content { min-width:0; margin:0; padding:0; }", entry)
+        self.assertIn("padding-top:calc(var(--lpp-nav-height,76px) + clamp(2rem,5vw,4rem));", entry)
+        self.assertIn("padding-top:calc(var(--lpp-nav-height,68px) + 1.5rem);", entry)
+
     def test_public_icon_inventory_matches_css_without_runtime_cssom_parsing(self):
         root = Path(settings.BASE_DIR)
         css = (root / "static/css/public_icons.css").read_text(encoding="utf-8")
