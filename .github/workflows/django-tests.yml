@@ -196,6 +196,19 @@ jobs:
       # apps/galleries has a legacy tests.py module alongside an intentionally
       # non-package tests/ directory. Django supports directory labels but not
       # individual file labels, so isolate each browser module with --pattern.
+      - name: MP7.13 public website browser acceptance
+        env:
+          LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.core.test_cinematic_hero_browser --verbosity 2 2>&1 | tee public-website-browser.log
+          python scripts/report_test_skips.py public-website-browser.log --no-skips
+      - name: Preserve public website browser evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: public-website-browser
+          path: public-website-browser.log
       - name: Run photographer-to-client golden path
         run: python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py --verbosity 2
       - name: Run mobile client gallery journeys
