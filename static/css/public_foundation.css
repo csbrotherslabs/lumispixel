@@ -1,0 +1,59 @@
+/* MP7.13.5.2 — foundation for lean public routes only.
+   Keep inherited typography and basic reset; page CSS and premium design follow.
+   Fonts and icon declarations are direct links in base.html. */
+html { font-size:100%; scroll-behavior:smooth; }
+*,*::before,*::after { box-sizing:border-box; }
+body[data-lpp-public-shell] {
+    position:relative; margin:0; font-family:"Sora",sans-serif;
+    font-size:1rem; font-weight:400; line-height:1.75;
+    color:#585858; background:#fff;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    --font-family-base:"Sora",sans-serif;
+    --font-family-two:"Playfair Display",serif;
+    --font-family-three:"DM Sans",sans-serif;
+    --color-one:#b90808; --color-two:#585858;
+    --color-white:#000; --color-black:#fff;
+    --color-white-fixed:#fff; --color-black-fixed:#000;
+    --color-dark-one:#fff; --color-dark-two:#fafafa;
+    --color-dark-three:#f2f2f2; --color-dark-four:#f5f5f5;
+    --color-dark-five:#ddd; --color-dark-seven:#ddd;
+    --color-muted:#4e4e4e;
+}
+main { position:relative; min-width:0; }
+section,.section { position:relative; padding:18px 0; }
+h1,h2,h3,h4,h5,h6 { color:#000; font-weight:500; margin:0; }
+h1 { font-size:3.125rem; line-height:1.2; }
+h2 { font-size:2.25rem; line-height:1.388889; }
+h3 { font-size:1.875rem; line-height:1.333333; }
+h4 { font-size:1.5rem; line-height:1.333333; }
+h5 { font-size:1.25rem; line-height:1.5; }
+h6 { font-size:1.125rem; line-height:1.444444; }
+p { margin:0 0 1rem; }
+ul,ol { margin:0 0 1rem; padding-left:2rem; }
+figure,blockquote { margin:0 0 1rem; }
+a { display:inline-block; color:#000; text-decoration:none; }
+a:hover,a:active { color:#b90808; text-decoration:none; }
+img { width:auto; max-width:100%; height:auto; vertical-align:middle; border:0; }
+svg { vertical-align:middle; }
+button,input,select,textarea { margin:0; font:inherit; }
+button,select { text-transform:none; }
+button:not(:disabled),[type="button"]:not(:disabled),[type="submit"]:not(:disabled),summary { cursor:pointer; }
+[hidden] { display:none!important; }
+summary { display:list-item; }
+table { width:100%; border-collapse:collapse; border-spacing:0; margin-bottom:10px; }
+td,th { padding:5px 10px; text-align:center; border-bottom:1px solid rgb(255 255 255 / .3); border-right:1px solid rgb(255 255 255 / .3); }
+::selection { background:#b90808; color:#fff; }
+.skip-link {
+    position:fixed; left:16px; top:16px; z-index:10000;
+    transform:translateY(-160%); padding:12px 16px; border-radius:999px;
+    background:#d70006; color:#fff; font-weight:800;
+    box-shadow:0 12px 30px rgba(0,0,0,.2); transition:transform 160ms ease;
+}
+.skip-link:focus,.skip-link:focus-visible { transform:translateY(0); color:#fff; outline:3px solid rgba(255,255,255,.9); outline-offset:3px; }
+#main-content:focus { outline:none; }
+button,a,[role="button"] { -webkit-tap-highlight-color:rgba(215,0,6,.2); }
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible { outline:3px solid #921333; outline-offset:3px; }
+@media(prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto; }
+    .skip-link { transition:none; }
+}

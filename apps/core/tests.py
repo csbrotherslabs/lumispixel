@@ -560,6 +560,11 @@ class MarketingBehaviorTests(TestCase):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
                 self.assertContains(response, "css/public_lean_shell.css", count=1)
+                self.assertContains(response, "css/public_foundation.css", count=1)
+                self.assertContains(response, "fonts/bootstrap-icons-1.1/font/bootstrap-icons.css", count=1)
+                self.assertNotContains(response, "css/main.css")
+                self.assertNotContains(response, "css/bootstrap.min.css")
+                self.assertNotContains(response, "plugins/wow/animate.css")
                 self.assertNotContains(response, 'id="preloader"')
                 self.assertNotContains(response, 'id="marketing-pricing-data"')
                 for asset in legacy_scripts:
@@ -569,6 +574,14 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(legacy, "js/theme.js", count=1)
         self.assertContains(legacy, "plugins/swiper/swiper-bundle.min.js", count=1)
         self.assertNotContains(legacy, "js/public_lean_shell.js")
+        self.assertContains(legacy, "css/main.css", count=1)
+        self.assertNotContains(legacy, "css/public_foundation.css")
+        entry = self.client.get(reverse("accounts:get-started"))
+        self.assertContains(entry, "css/main.css", count=1)
+        self.assertNotContains(entry, "css/public_foundation.css")
+        foundation = Path(finders.find("css/public_foundation.css"))
+        self.assertLess(foundation.stat().st_size, 12_000)
+        self.assertNotIn("@import", foundation.read_text(encoding="utf-8"))
         self.assertGreater(sum(Path(finders.find(asset)).stat().st_size for asset in legacy_scripts), 500_000)
 
 

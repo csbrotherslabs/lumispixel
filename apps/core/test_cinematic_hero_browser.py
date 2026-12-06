@@ -746,17 +746,30 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                            reduced_motion="reduce")
         try:
             page = context.new_page()
-            scripts, errors = [], []
-            page.on("request", lambda request: scripts.append(request.url) if request.resource_type == "script" else None)
+            scripts, stylesheets, errors = [], [], []
+            def record_request(request):
+                if request.resource_type == "script":
+                    scripts.append(request.url)
+                elif request.resource_type == "stylesheet":
+                    stylesheets.append(request.url)
+            page.on("request", record_request)
             page.on("pageerror", lambda error: errors.append(str(error)))
             for route, args in (("core:index", []), ("core:pricing", []),
-                                ("core:gallery_demo", ["standard"])):
+                                ("core:products", []), ("core:gallery_demo", ["standard"])):
                 scripts.clear()
+                stylesheets.clear()
                 page.goto(self.live_server_url + reverse(route, args=args))
                 expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
                 expect(page.locator("#preloader")).to_have_count(0)
                 self.assertFalse(any("/plugins/" in url or "/js/theme.js" in url
                                      or "/js/jquery-" in url for url in scripts), scripts)
+                self.assertTrue(any("/css/public_foundation.css" in url for url in stylesheets), stylesheets)
+                legacy_css = ("/css/main.css", "/css/bootstrap.min.css", "/css/global.css",
+                              "/css/components.css", "/css/style.css", "/css/header.css",
+                              "/css/footer.css", "/css/light.css", "/css/animation.css")
+                self.assertFalse(any("/plugins/" in url or any(name in url for name in legacy_css)
+                                     for url in stylesheets), stylesheets)
+                self.assertEqual(page.locator("body").evaluate("(el) => getComputedStyle(el).marginTop"), "0px")
                 page.evaluate("window.scrollTo(0, 1200)")
                 top = page.locator("[data-lpp-back-to-top]")
                 expect(top).to_be_visible()

@@ -12,3 +12,9 @@ Candidate starts from 3706fccf4b9dc5ecbf4d7de5c4d58be193bd7196. Draft PR #1179 t
 Review all public pages at desktop and mobile widths, carousel swipe and keyboard behavior, CTA and anchor destinations, public recovery and onboarding, all identified email MIME pairs, email clients (Gmail, Outlook, Apple Mail), and approved synthetic-recipient Brevo delivery evidence. Test transport uses in-memory SMTP backend and synthetic keys; do not run tests against customer databases or send live emails.
 
 Record failures and correct them on the feature branch; rerun relevant tests and full gates on the final candidate. Keep PR draft until final acceptance; separate authorization for merge and deployment.
+
+## MP7.13.5.2 — Public CSS isolation
+
+Existing lean-assets routes now load public_foundation.css and direct font/icon stylesheets instead of main.css and its transitive legacy dependencies. Existing page styles, route list, JavaScript, design tokens and authenticated navigation remain in place. Non-lean routes (including Get Started and account entry) retain the original pipeline until explicitly migrated. Font and icon payload optimization, production compression and page-specific asset trimming are separate phases.
+
+Acceptance: rerun core and account-entry regressions, the complete opt-in browser suite (no skips), and manually compare desktop/mobile visuals and authenticated navigation. Collect fresh mobile and desktop Lighthouse reports under equivalent conditions. Source size reductions are not measured performance gains. No deployment until acceptance.

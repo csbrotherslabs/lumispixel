@@ -28,7 +28,14 @@
 
     <title>{% block title %}LumisPixel | Photography Made Discoverable{% endblock %}</title>
 
+    {% if premium_nav.lean_assets %}
+    {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Playfair+Display:ital,wght@0,400..900;1,400..900&amp;family=Sora:wght@100..800&amp;display=swap">
+    <link rel="stylesheet" href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_foundation.css' %}">
+    {% else %}
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    {% endif %}
     {% if not premium_nav.lean_assets %}
     <link rel="stylesheet" href="{% static 'css/navbar_refine.css' %}">
     <link rel="stylesheet" href="{% static 'css/swiper_arrow_override.css' %}">
