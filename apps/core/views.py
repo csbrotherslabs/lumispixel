@@ -1,5 +1,7 @@
 from django.shortcuts import render
 
+from apps.core.public_performance import measure_public_phase
+
 PAGE_DEFAULTS = {
     "purpose": "Give photographers and clients a clear public overview of how this LumisPixel area will support modern photo discovery, delivery, and business workflows.",
     "benefits": "Centralized galleries, polished client experiences, AI-assisted workflows, and conversion-focused calls to action help teams launch faster without adding backend complexity here.",
@@ -292,6 +294,7 @@ PARENT_LANDING_PAGES.update({
 })
 
 
+@measure_public_phase("page_render")
 def pricing(request):
     # The shared server-rendered pricing component uses the live billing
     # catalog from marketing_pricing; the retired hardcoded marketing
@@ -299,6 +302,7 @@ def pricing(request):
     return render(request, "pricing.html")
 
 
+@measure_public_phase("page_render")
 def index(request):
     return render(request, "index.html")
 
