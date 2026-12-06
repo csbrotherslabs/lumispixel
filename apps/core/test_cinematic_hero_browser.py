@@ -774,6 +774,22 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                            reduced_motion="reduce")
         try:
             page = context.new_page()
+            page.add_init_script("""
+                (() => {
+                    window.leanStartupScrollReads = 0;
+                    const descriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+                    const nativeGet = descriptor?.get;
+                    Object.defineProperty(window, 'scrollY', {
+                        configurable: true,
+                        get() {
+                            if (document.currentScript?.src.includes('/js/public_lean_shell.js')) {
+                                window.leanStartupScrollReads++;
+                            }
+                            return nativeGet ? nativeGet.call(window) : window.pageYOffset;
+                        },
+                    });
+                })();
+            """)
             scripts, stylesheets, fonts, errors = [], [], [], []
             def record_request(request):
                 if request.resource_type == "script":
@@ -791,6 +807,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 fonts.clear()
                 page.goto(self.live_server_url + reverse(route, args=args))
                 page.evaluate("document.fonts.ready")
+                self.assertEqual(page.evaluate("window.leanStartupScrollReads"), 0)
                 expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
                 expect(page.locator("#preloader")).to_have_count(0)
                 self.assertFalse(any("/plugins/" in url or "/js/theme.js" in url
