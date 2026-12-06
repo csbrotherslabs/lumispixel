@@ -53,10 +53,10 @@ class ResponsivePublicAssetTests(SimpleTestCase):
             root = Path(directory) / "static"
             path = root / source
             path.parent.mkdir(parents=True)
-            # Lossless varied pixels give a robust recompression opportunity.
-            image = Image.new("RGB", (240, 360))
-            image.putdata([((i * 73) % 256, (i * 31 + i // 240) % 256,
-                            (i * 13 + i // 17) % 256) for i in range(240 * 360)])
+            # Seeded high-entropy pixels avoid an unusually compressible
+            # lossless fixture across different libwebp builds.
+            import random
+            image = Image.frombytes("RGB", (240, 360), random.Random(137).randbytes(240 * 360 * 3))
             image.save(path, "WEBP", lossless=True)
             original = path.read_bytes()
             with patch("apps.core.management.commands.build_public_responsive_assets.TARGETS", targets), \
