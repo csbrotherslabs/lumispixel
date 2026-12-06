@@ -3,7 +3,7 @@
 {% block title %}Get Started | LumisPixel{% endblock %}
 {% block meta_description %}Choose your LumisPixel experience: photography workspace, personal photo space, or photographer discovery.{% endblock %}
 {% block body_class %}get-started-page lpp-public{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_get_started.css' %}">{% endblock %}
+{% block extra_css %}{% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/public_get_started.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <section class="lpp-entry" data-lpp-theme="light" aria-labelledby="get-started-title">
   <div class="lpp-entry__inner">
@@ -86,7 +86,7 @@
   </div>
 </section>
 <section class="lumis-get-started__closing" aria-label="LumisPixel community statement">
-    {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="100vw"{% endif %} alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="high">
+    {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="100vw"{% endif %} alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="auto">
     <div class="lumis-get-started__closing-shade" aria-hidden="true"></div>
     <div class="lumis-get-started__closing-copy">
       <blockquote>“Photography brings people together. <br>LumisPixel helps make it last.”</blockquote>
