@@ -230,6 +230,8 @@ class InternalPerformanceMiddleware:
             "view_to_response_ms": round((end - view_started) * 1000, 2) if view_started is not None else None,
             "html_bytes": len(response.content) if html else None,
             "streaming": response.streaming,
+            "target_mode": getattr(settings, "IP1_TARGET_MODE", "unspecified"),
+            "gallery_storage": settings.GALLERY_STORAGE_BACKEND,
             "connection_policy": {
                 "engine": db["ENGINE"].rsplit(".", 1)[-1],
                 "max_age": db.get("CONN_MAX_AGE"),
