@@ -12,7 +12,7 @@
     <tr><td align="center" class="lp-email-outer" style="padding:32px 16px;">
       <table role="presentation" class="lp-email-shell" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;table-layout:fixed;background-color:#fff;border:1px solid #e7e0da;border-radius:16px;">
         <tr><td class="lp-email-pad" bgcolor="#141313" style="padding:26px 24px;background-color:#141313;border-bottom:3px solid #d00000;border-radius:16px 16px 0 0;">
-          <p style="margin:0;color:#f5f0e9;font-size:24px;font-weight:700;letter-spacing:-.5px;">Lumis<span style="color:#d6b77c;">Pixel</span></p>
+          <p style="margin:0;color:#f5f0e9;font-size:24px;font-weight:700;letter-spacing:-.5px;">{% block brand_wordmark %}Lumis<span style="color:#d6b77c;">Pixel</span>{% endblock %}</p>
           <p style="margin:8px 0 0;color:#e2d7c7;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;">{% block category %}Client delivery{% endblock %}</p>
         </td></tr>
         {% block content %}{% endblock %}

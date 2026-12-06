@@ -8,7 +8,7 @@
 <section class="lpp-entry" data-lpp-theme="light" aria-labelledby="get-started-title">
   <div class="lpp-entry__inner">
     <header class="lpp-entry__heading"><h1 id="get-started-title">Let’s get you <em>started.</em></h1><p>Choose your experience.</p></header>
-    {% if user.is_authenticated %}<p class="lpp-entry__account"><i class="bi bi-check-circle" aria-hidden="true"></i> Signed in as <strong>{{ user.display_name }}</strong></p>{% endif %}
+    {% if user.is_authenticated %}<p class="lpp-entry__account"><i class="bi bi-check-circle" aria-hidden="true"></i> Signed in as <strong>{{ user.display_name }}</strong>. Your existing access stays connected.</p>{% endif %}
     <p class="lpp-entry__rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
     <ol class="lpp-entry__cards" aria-label="Ways to use LumisPixel" tabindex="0">
       <li>
