@@ -22,7 +22,9 @@
         if (!next || !next.ready) return;
         // Keep the previous bundle applied until the replacement is ready.
         next.link.media = "all";
-        if (active && active !== name) sheets.get(active).link.media = "not all";
+        for (const [other, entry] of sheets) {
+            if (other !== name) entry.link.media = "not all";
+        }
         active = name;
     }
     function request(name, initial = false) {
@@ -42,6 +44,7 @@
         link.addEventListener("load", () => {
             entry.ready = true;
             if (name === desired() || !active) activate(name);
+            else link.media = "not all";
         }, {once: true});
         link.addEventListener("error", () => {
             sheets.delete(name);
