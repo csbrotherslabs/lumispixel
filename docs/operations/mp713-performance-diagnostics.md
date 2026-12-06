@@ -84,3 +84,36 @@ From a second cmd window in the repository, with the intended local DEBUG server
 Share http_profile.json. If command errors, rerun without redirection and share the sanitized error. No full browser rerun required merely for adding this standalone profiler. Stop server and clear the flags (set each variable to 0) after capture. Do not use on production. The server remains unchanged; the command does not open the application database directly.
 
 Interpretation: connect_ms measures local TCP connect; headers_ms measures start through complete HTTP response headers (TTFB proxy, not exact first-byte time); body_ms is remaining body read time; total_ms includes both. app_ms covers the existing middleware's measured interval, not the outer middleware, WSGI transport or queueing. outside_app_ms is headers_ms minus app_ms (can be slightly negative due to rounding/measurement differences). render_excluding_pricing_ms is page_render minus pricing for the catalog routes, not pure template time; other context processors and tags are included. Nested phases are not additive. db_ms excludes some cursor/connection setup and fetch/materialization costs. Compare per-sample and median times; do not subtract unrelated medians to infer an exact phase. Interleaving does not establish cold database state. If pricing_read dominates, isolate connection acquisition and ORM/driver work in the request; if render residual dominates, profile template loading, rendering and tags; if outside-app dominates, investigate WSGI/server/host overhead and browser-only differences. A small HTTP result despite slow Chrome document timing calls for matched browser reproduction, not speculative source changes. No performance gain or release acceptance is claimed.
+
+## MP7.13.5.11.5A.1 — Database connection and query latency isolation
+
+The successful five-sample signed-out HTTP profile (20 HTTP 200 responses) measured median app/pricing-read/SQL execution times of 1112.47/1075.01/358.83 ms on home and 796.89/790.77/250.51 ms on pricing. Each had four queries. Products and get-started had zero queries and median app time 7.82/7.95 ms. Median per-request pricing-read minus SQL execution was 716.18 ms (home) and 553.65 ms (pricing). This is unclassified retrieval work, not proven network or connection overhead. The earlier separate-process cold/warm catalog profile was much faster; database configuration, transport and runtime state must not be assumed identical. Cache or pooling changes are not yet justified without the breakdown.
+
+When the existing timing/logging and detailed DB diagnostics are enabled in DEBUG for home/pricing, observe the synchronous catalog read using the current thread's default Django connection wrapper. Temporarily wrap connect, cursor and close_if_health_check_failed on that instance only, and use execute_wrapper for statement execution. Restore the prior instance attributes and wrapper in finally, including errors. No early connection acquisition, forced connection close, additional query, altered transaction, cache, configuration or SQL. No diagnostics on other routes or production (DEBUG=False) beyond existing instrumentation. Direct catalog management-command measurements remain unchanged.
+
+New fixed timing metrics (milliseconds):
+- pricing_connect: exclusive Django connect span, including driver establishment and connection initialization not attributed to a nested span. Not pure TCP/TLS time.
+- pricing_health: exclusive health-check method span (may be a no-op).
+- pricing_cursor: exclusive cursor acquisition, excluding nested measured work.
+- pricing_sql: exclusive execution-wrapper duration within the catalog, with ordinal pricing_q1 through pricing_q4 and pricing_q_other for any additional statements. Normally the order is plans, prices, allowances, entitlements, but the labels are ordinal rather than SQL inspection. Raw connection initialization/health-check SQL may not pass through execute_wrapper.
+- pricing_read_other: remaining profiled read time (ORM construction, row fetching/materialization, attachment, instrumentation, and any work outside measured spans); not a pure ORM CPU timer.
+
+These five exclusive categories partition the instrumented block, up to rounding and outer phase overhead. Do not add ordinal query times a second time. Count metrics are method calls/statement wrapper invocations, not proof of successful physical connections or health-check round trips. Zero connect calls indicates no observed Django connect call, not proof of a warm upstream database. Existing db_ms includes the outer wrapper overhead and can differ slightly from pricing_sql. No SQL text, values, connection URL, host, credentials or session data are emitted.
+
+Run locally after verifying the intended development database:
+
+    git pull origin feat/premium-homepage
+    python manage.py test apps.core.test_public_http_profiler apps.core.test_public_performance_guardrails apps.core.tests_pricing_sync apps.core.test_public_catalog_profiler --verbosity 2
+
+Stop the prior server, use the previously working port 8765 and start with the existing flags:
+
+    set "PUBLIC_PERFORMANCE_TIMING=1"
+    set "PUBLIC_PERFORMANCE_LOGGING=1"
+    set "PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=1"
+    python manage.py runserver 127.0.0.1:8765 --noreload
+
+From a second command prompt:
+
+    python scripts/profile_public_http.py --port 8765 --samples 5 --db-detail > http_db_profile.json
+
+The new --db-detail option requires every fixed metric on the two catalog routes and produces schema version 2. Old reports and ordinary profiler mode remain supported. All four HTTP routes retain the existing 200/document/catalog checks. Share the JSON or the sanitized error. Afterward stop the diagnostic server and set the flags to 0. The unit/integration tests cover strict parsing, no-op/production guards, restoration after exceptions, and actual route/query metrics. Local execution and production-equivalent performance remain pending. If connection dominates, compare a matched development-only connection reuse experiment under an appropriate server worker model; if query execution dominates, investigate individual statements/round trips; if residual dominates, isolate result fetching/ORM work. Do not globally enable persistent connections in Django's threaded development server as a production recommendation.
