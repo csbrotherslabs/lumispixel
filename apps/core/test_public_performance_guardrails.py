@@ -119,6 +119,10 @@ class PublicResourceSourceBudgetTests(SimpleTestCase):
         root = Path(settings.BASE_DIR)
         self.assertEqual(BUNDLES["public_core.bundle.css"], (
             "public_fonts.css", "public_icons.css", "public_foundation.css"))
+        self.assertEqual(BUNDLES["public_get_started.bundle.css"],
+                         ("public_get_started.css",) + tuple(
+                             source for source in BUNDLES["public_shell.bundle.css"]
+                             if source != "public_marketing_mobile.css"))
         self.assertNotIn("public_gallery_showroom.css", BUNDLES["public_home_mobile.bundle.css"])
         self.assertNotIn("homepage_mobile_premium.css", BUNDLES["public_home_desktop.bundle.css"])
         base = (root / "templates/base.html").read_text(encoding="utf-8")
