@@ -252,19 +252,11 @@ def studio_navigation(request):
     accesses = getattr(request, "professional_accesses", None)
     if accesses is None:
         accesses = available_studio_accesses(user)
-    active = getattr(request, "studio_access", None)
-    if active is not None:
-        # Use the already authorized object for the active choice only if it
-        # remains in the fresh list; never create a choice for an absent studio.
-        # Navigation only; endpoint authorization is unchanged.
-        accesses = [active if item.studio.pk == active.studio.pk
-                    and item.role == active.role
-                    and getattr(item.membership, "pk", None) == getattr(active.membership, "pk", None)
-                    else item for item in accesses]
     pending = snapshot["pending_invitation"] if snapshot is not None else None
     professional_url = reverse("accounts:professional-dashboard") if professional_allowed(
         user, accesses, pending_invitation=pending) else ""
     professional_active = bool(getattr(request, "professional_dashboard", False))
+    active = getattr(request, "studio_access", None)
     selected = active or preferred_access(user, accesses) or (accesses[0] if accesses else None)
     personal = user.has_client_profile
     personal_active = not active and request.path_info.startswith("/client/")
