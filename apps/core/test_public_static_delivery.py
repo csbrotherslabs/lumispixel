@@ -1,5 +1,9 @@
 """Focused validation contracts for the isolated static delivery command."""
 import gzip
+import io
+from pathlib import Path
+
+from django.conf import settings
 from unittest.mock import Mock, patch
 
 import brotli
@@ -91,3 +95,32 @@ class PublicStaticDeliveryTests(SimpleTestCase):
             with self.assertRaisesRegex(CommandError, "development config.settings"):
                 validator.Command().handle()
         call.assert_not_called()
+
+
+    @override_settings(DEBUG=True, SETTINGS_MODULE="config.settings")
+    def test_candidate_server_is_loopback_only_and_uses_collected_assets(self):
+        calls = []
+        roots = []
+
+        def call(name, *args, **kwargs):
+            calls.append((name, args, kwargs))
+            if name == "runserver":
+                self.assertFalse(settings.DEBUG)
+                self.assertFalse(settings.WHITENOISE_USE_FINDERS)
+                self.assertFalse(settings.WHITENOISE_AUTOREFRESH)
+                self.assertEqual(settings.STORAGES["staticfiles"]["BACKEND"], validator.BACKEND)
+                self.assertTrue(Path(settings.STATIC_ROOT).is_dir())
+                roots.append(Path(settings.STATIC_ROOT))
+
+        with patch.object(validator, "stale_bundles", return_value=[]), patch.object(
+            validator, "call_command", side_effect=call
+        ), patch.object(validator, "collect_report", return_value={"schema_version": 1}), patch.object(
+            validator.connections, "close_all"
+        ):
+            validator.Command(stdout=io.StringIO()).handle(serve=True, port=8765)
+        self.assertEqual([entry[0] for entry in calls],
+                         ["build_public_responsive_assets", "collectstatic", "runserver"])
+        self.assertEqual(calls[-1][1], ("127.0.0.1:8765",))
+        self.assertEqual(calls[-1][2], {"use_reloader": False, "use_static_handler": False})
+        self.assertFalse(roots[0].exists())
+        self.assertTrue(settings.DEBUG)
