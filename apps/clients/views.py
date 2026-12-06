@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
@@ -86,7 +87,8 @@ def skip_onboarding(request):
 def dashboard(request):
     user=request.user
     if not user.has_client_profile:return redirect("accounts:post-login-redirect")
-    profile=_client_profile(user)
+    # has_client_profile already resolved and cached the reverse one-to-one.
+    profile=user.client_profile
     if not profile.onboarding_completed:return redirect("clients:setup-dashboard")
     display_name=profile.display_name or user.first_name or user.display_name
     notifications=Notification.objects.filter(recipient=user)
@@ -95,13 +97,15 @@ def dashboard(request):
         invitation.account_access_url=reverse("galleries:client_account_gallery_access", args=[invitation.pk])
         photographer=invitation.gallery.photographer
         invitation.studio_name=photographer.business_name or photographer.display_name or photographer.user.display_name
+    counts = notifications.aggregate(total=Count("pk"), unread=Count("pk", filter=Q(is_read=False)))
+    request._notification_unread = (user.pk, counts["unread"])
     return render(request,"clients/dashboard.html",{
         "client_profile":profile,
         "display_name":display_name,
         "find_photos_url":reverse("accounts:find-photos-placeholder"),
         "saved_photos_url":"#saved-photos",
-        "notification_count":notifications.count(),
-        "unread_notification_count":notifications.filter(is_read=False).count(),
+        "notification_count":counts["total"],
+        "unread_notification_count":counts["unread"],
         "invited_galleries":invited_galleries,
         "invited_gallery_count":len(invited_galleries),
     })
