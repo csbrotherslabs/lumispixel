@@ -1,7 +1,7 @@
 """Offline tests for the local document profiler (no live network)."""
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from scripts.profile_public_http import ROUTES, collect, parse_timing, sample
 
@@ -23,6 +23,17 @@ class PublicHTTPProfilerTests(SimpleTestCase):
         for header in ("", "app;dur=1", HEADER + ", app;dur=2"):
             with self.subTest(header=header), self.assertRaises(ValueError):
                 parse_timing(header)
+
+    def test_missing_metrics_identify_route_without_echoing_headers(self):
+        with self.assertRaisesRegex(ValueError, "/products/: Server-Timing header absent"):
+            parse_timing(None, "/products/")
+        with self.assertRaises(ValueError) as exc:
+            parse_timing('app;dur=1, unknown;desc="private-value"', "/pricing/")
+        message = str(exc.exception)
+        self.assertIn("/pricing/: missing timing fields:", message)
+        self.assertIn("pricing_read_ms", message)
+        self.assertIn("recognized fields: app_ms", message)
+        self.assertNotIn("private-value", message)
 
     @patch("scripts.profile_public_http.http.client.HTTPConnection")
     def test_sample_profiles_real_document_contract_without_exposing_body(self, factory):
@@ -69,3 +80,17 @@ class PublicHTTPProfilerTests(SimpleTestCase):
         for result in report["routes"].values():
             self.assertEqual(result["median"], {"app_ms": 20, "db_queries": 4})
             self.assertEqual(len(result["samples"]), 3)
+
+
+@override_settings(DEBUG=True, PUBLIC_PERFORMANCE_TIMING=True,
+                   PUBLIC_PERFORMANCE_LOGGING=True, PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=True)
+class PublicHTTPMiddlewareIntegrationTests(TestCase):
+    def test_all_four_actual_routes_emit_parseable_phase_headers(self):
+        # Use the actual middleware chain and rendered routes, not mock headers.
+        for path in ROUTES:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                metrics = parse_timing(response.get("Server-Timing"), path)
+                self.assertGreaterEqual(metrics["app_ms"], 0)
+                self.assertEqual(metrics["db_queries"], 4 if path in ("/", "/pricing/") else 0)
