@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from functools import wraps
 from time import perf_counter
 from django.conf import settings
-from django.db import connection
+from django.db import connection, connections
 from django.urls import Resolver404, resolve
 
 logger = logging.getLogger("lumispixel.public_performance")
@@ -16,6 +16,94 @@ PUBLIC_ROUTES = frozenset({
     "marketplace:find_photographer", "accounts:get-started", "accounts:login",
 })
 PHASES = frozenset({"authentication", "pricing", "pricing_read", "pricing_format", "page_render", "workspace_navigation", "internal_navigation", "notifications"})
+
+# Fixed, sanitized metrics for the catalog read only. Enabled by the existing
+# opt-in detailed diagnostics, and only in DEBUG.
+CATALOG_DB_TIMINGS = ("pricing_connect", "pricing_health", "pricing_cursor",
+                      "pricing_sql", "pricing_read_other", "pricing_q1",
+                      "pricing_q2", "pricing_q3", "pricing_q4", "pricing_q_other")
+CATALOG_DB_COUNTS = ("pricing_connect_count", "pricing_cursor_count",
+                     "pricing_health_count", "pricing_sql_count")
+
+
+@contextmanager
+def profile_catalog_db(request):
+    """Observe the synchronous catalog read on this thread's DB wrapper.
+
+    No early connection, extra query, connection close, or class-level patch.
+    Nested method spans are exclusive, so cursor/connection/execute costs do
+    not overlap. The residual includes ORM construction, fetching and grouping.
+    """
+    stats = getattr(request, "_public_db_diagnostics", None)
+    if stats is None or not settings.DEBUG or not stats.get("catalog_db_enabled"):
+        yield
+        return
+
+    db = connections["default"]
+    durations = dict.fromkeys(CATALOG_DB_TIMINGS, 0.0)
+    counts = dict.fromkeys(CATALOG_DB_COUNTS, 0)
+    stack = []
+    saved = {}
+    absent = object()
+
+    @contextmanager
+    def span(name):
+        frame = [perf_counter(), 0.0]
+        stack.append(frame)
+        try:
+            yield
+        finally:
+            elapsed = (perf_counter() - frame[0]) * 1000
+            stack.pop()
+            durations[name] += max(0.0, elapsed - frame[1])
+            if stack:
+                stack[-1][1] += elapsed
+
+    def instrument(method, name, count_name):
+        original = getattr(db, method)
+        saved[method] = db.__dict__.get(method, absent)
+
+        @wraps(original)
+        def measured(*args, **kwargs):
+            counts[count_name] += 1
+            with span(name):
+                return original(*args, **kwargs)
+        setattr(db, method, measured)
+
+    def execute(next_execute, sql, params, many, context):
+        counts["pricing_sql_count"] += 1
+        ordinal = counts["pricing_sql_count"]
+        key = f"pricing_q{ordinal}" if ordinal <= 4 else "pricing_q_other"
+        before = durations["pricing_sql"]
+        try:
+            with span("pricing_sql"):
+                return next_execute(sql, params, many, context)
+        finally:
+            durations[key] += durations["pricing_sql"] - before
+
+    started = perf_counter()
+    try:
+        instrument("connect", "pricing_connect", "pricing_connect_count")
+        instrument("close_if_health_check_failed", "pricing_health", "pricing_health_count")
+        instrument("cursor", "pricing_cursor", "pricing_cursor_count")
+        with db.execute_wrapper(execute):
+            yield
+    finally:
+        for method, previous in saved.items():
+            if previous is absent:
+                delattr(db, method)
+            else:
+                setattr(db, method, previous)
+        total = (perf_counter() - started) * 1000
+        durations["pricing_read_other"] = max(0.0, total - sum(
+            durations[key] for key in ("pricing_connect", "pricing_health",
+                                      "pricing_cursor", "pricing_sql")
+        ))
+        # One real catalog read per public document. Sum if a future view
+        # renders twice, with query ordinals remaining local to each read.
+        metrics = stats.setdefault("catalog_db", {})
+        for key, value in {**durations, **counts}.items():
+            metrics[key] = metrics.get(key, 0) + value
 
 
 @contextmanager
@@ -74,6 +162,8 @@ class PublicPerformanceMiddleware:
                 route = None
             if route in PUBLIC_ROUTES:
                 stats = {"db_queries": 0, "db_ms": 0.0, "phases": {}, "authenticated": None}
+                if settings.DEBUG and route in {"core:index", "core:pricing"}:
+                    stats["catalog_db_enabled"] = True
                 request._public_db_diagnostics = stats
         if stats is None:
             response = self.get_response(request)
@@ -95,6 +185,10 @@ class PublicPerformanceMiddleware:
             return response
         duration = round((perf_counter() - start) * 1000, 2)
         if stats is not None:
+            stats.pop("catalog_db_enabled", None)
+            if "catalog_db" in stats:
+                for key in CATALOG_DB_TIMINGS:
+                    stats["catalog_db"][key] = round(stats["catalog_db"][key], 2)
             stats["db_ms"] = round(stats["db_ms"], 2)
             for phase in stats["phases"].values():
                 phase["ms"] = round(phase["ms"], 2)
@@ -106,6 +200,11 @@ class PublicPerformanceMiddleware:
                 value += f", db;dur={stats['db_ms']:.2f}, db-count;desc=\"{stats['db_queries']}\""
                 for name, phase in sorted(stats["phases"].items()):
                     value += f", {name};dur={phase['ms']:.2f}"
+                for name, metric in sorted(stats.get("catalog_db", {}).items()):
+                    if name in CATALOG_DB_TIMINGS:
+                        value += f", {name};dur={metric:.2f}"
+                    elif name in CATALOG_DB_COUNTS:
+                        value += f', {name};desc="{metric}"'
             existing = response.get("Server-Timing")
             response["Server-Timing"] = f"{existing}, {value}" if existing else value
         if logging_enabled:
