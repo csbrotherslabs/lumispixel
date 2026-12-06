@@ -1,8 +1,8 @@
-{% load static %}
+{% load public_responsive static %}
 <section class="lpp-ending lpp-section" id="your-next-chapter" data-lpp-ending data-lpp-theme="dark" aria-labelledby="lpp-ending-title">
   <div class="lpp-container">
     <div class="lpp-ending__hero">
-      <figure class="lpp-ending__image"><img src="{% static 'img/landing/gallery/professional-portrait-collection.webp' %}" alt="" loading="lazy" fetchpriority="low" decoding="async"><figcaption>EVERY FRAME HAS A STORY.</figcaption></figure>
+      <figure class="lpp-ending__image">{% public_srcset 'img/landing/gallery/professional-portrait-collection.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/professional-portrait-collection.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 95vw, min(960px, 60vw)"{% endif %} alt="" loading="lazy" fetchpriority="low" decoding="async"><figcaption>EVERY FRAME HAS A STORY.</figcaption></figure>
       <div class="lpp-ending__copy">
         <p class="lpp-kicker">07 / YOUR NEXT CHAPTER</p>
         <h2 class="lpp-display" id="lpp-ending-title">Your photography.<br><em class="lpp-editorial">Beautifully connected.</em></h2>
