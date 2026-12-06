@@ -29,3 +29,53 @@
     });
     update();
 })();
+
+/* Restore the original icon font if an unsupported/dynamic icon is encountered. */
+(() => {
+    "use strict";
+    const subset = document.querySelector("link[data-public-icons]");
+    if (!subset) return;
+    const selector = '[class^="bi-"], [class*=" bi-"]';
+    let loading = false, observer;
+    function restore() {
+        if (loading) return;
+        loading = true;
+        const full = document.createElement("link");
+        full.rel = "stylesheet";
+        full.href = subset.dataset.fallbackHref;
+        full.onload = () => {
+            document.documentElement.setAttribute("data-lpp-icon-fallback", "");
+            subset.disabled = true;
+            observer?.disconnect();
+        };
+        full.onerror = () => { loading = false; full.remove(); };
+        document.head.append(full);
+    }
+    function inspect(root) {
+        if (loading || root.nodeType !== 1) return;
+        const elements = [...root.querySelectorAll(selector)];
+        if (root.matches(selector)) elements.push(root);
+        for (const el of elements) {
+            if (!getComputedStyle(el, "::before").getPropertyValue("--lpp-icon-shape").trim()) {
+                restore();
+                break;
+            }
+        }
+    }
+    if (!CSS.supports("mask-image", "none") && !CSS.supports("-webkit-mask-image", "none")) {
+        restore();
+        return;
+    }
+    observer = new MutationObserver(records => {
+        for (const record of records) {
+            if (record.type === "attributes") {
+                if (record.target.matches(selector)) inspect(record.target);
+            } else {
+                for (const node of record.addedNodes) inspect(node);
+            }
+            if (loading) break;
+        }
+    });
+    observer.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["class"]});
+    inspect(document.body);
+})();

@@ -746,24 +746,37 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                            reduced_motion="reduce")
         try:
             page = context.new_page()
-            scripts, stylesheets, errors = [], [], []
+            scripts, stylesheets, fonts, errors = [], [], [], []
             def record_request(request):
                 if request.resource_type == "script":
                     scripts.append(request.url)
                 elif request.resource_type == "stylesheet":
                     stylesheets.append(request.url)
+                elif request.resource_type == "font":
+                    fonts.append(request.url)
             page.on("request", record_request)
             page.on("pageerror", lambda error: errors.append(str(error)))
             for route, args in (("core:index", []), ("core:pricing", []),
                                 ("core:products", []), ("core:gallery_demo", ["standard"])):
                 scripts.clear()
                 stylesheets.clear()
+                fonts.clear()
                 page.goto(self.live_server_url + reverse(route, args=args))
+                page.evaluate("document.fonts.ready")
                 expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
                 expect(page.locator("#preloader")).to_have_count(0)
                 self.assertFalse(any("/plugins/" in url or "/js/theme.js" in url
                                      or "/js/jquery-" in url for url in scripts), scripts)
                 self.assertTrue(any("/css/public_foundation.css" in url for url in stylesheets), stylesheets)
+                self.assertTrue(any("/css/public_fonts.css" in url for url in stylesheets), stylesheets)
+                self.assertTrue(any("/css/public_icons.css" in url for url in stylesheets), stylesheets)
+                self.assertFalse(any("fonts.googleapis.com" in url or "bootstrap-icons.css" in url
+                                     for url in stylesheets), stylesheets)
+                self.assertFalse(any("fonts.gstatic.com" in url or "bootstrap-icons" in url for url in fonts), fonts)
+                self.assertFalse(page.locator("html").evaluate("(el) => el.hasAttribute('data-lpp-icon-fallback')"))
+                missing = page.locator('[class^="bi-"], [class*=" bi-"]').evaluate_all(
+                    "(els) => els.filter(el => !getComputedStyle(el, '::before').getPropertyValue('--lpp-icon-shape').trim()).map(el => el.className)")
+                self.assertEqual(missing, [])
                 legacy_css = ("/css/main.css", "/css/bootstrap.min.css", "/css/global.css",
                               "/css/components.css", "/css/style.css", "/css/header.css",
                               "/css/footer.css", "/css/light.css", "/css/animation.css")

@@ -535,6 +535,37 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(home, 'data-pricing-announcement role="status"', count=1)
 
 
+    def _assert_public_icon_coverage(self, response):
+        import re
+        from pathlib import Path
+        from django.contrib.staticfiles import finders
+
+        css = Path(finders.find("css/public_icons.css")).read_text(encoding="utf-8")
+        available = set(re.findall(r"\.bi-([a-z0-9-]+)::before", css))
+        used = set(re.findall(r"\bbi-([a-z0-9-]+)\b", response.content.decode()))
+        self.assertFalse(used - available, f"Public SVG icons missing: {sorted(used - available)}")
+        self.assertLess(len(css.encode("utf-8")), 98_255)
+        self.assertNotIn("@font-face", css)
+        self.assertNotIn("@import", css)
+
+    def test_public_fonts_are_local_and_licensed(self):
+        import re
+        from pathlib import Path
+        from django.contrib.staticfiles import finders
+
+        css = Path(finders.find("css/public_fonts.css")).read_text(encoding="utf-8")
+        self.assertNotIn("https://", css)
+        self.assertNotIn("@import", css)
+        self.assertEqual(css.count("@font-face"), 14)
+        filenames = re.findall(r"url\(\.\./fonts/public/([^)]*)\)", css)
+        self.assertEqual(len(filenames), 14)
+        for filename in filenames:
+            path = Path(finders.find("fonts/public/" + filename))
+            self.assertEqual(path.read_bytes()[:4], b"wOF2")
+        for family in ("sora", "playfair-display", "dm-sans"):
+            license_file = Path(finders.find(f"fonts/public/{family}-LICENSE.txt"))
+            self.assertIn("SIL OPEN FONT LICENSE", license_file.read_text(encoding="utf-8").upper())
+
     def test_modern_public_routes_exclude_legacy_assets(self):
         from pathlib import Path
         from django.contrib.staticfiles import finders
@@ -561,7 +592,11 @@ class MarketingBehaviorTests(TestCase):
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
                 self.assertContains(response, "css/public_lean_shell.css", count=1)
                 self.assertContains(response, "css/public_foundation.css", count=1)
-                self.assertContains(response, "fonts/bootstrap-icons-1.1/font/bootstrap-icons.css", count=1)
+                self.assertContains(response, "css/public_fonts.css", count=1)
+                self.assertContains(response, "css/public_icons.css", count=1)
+                self.assertNotContains(response, "fonts.googleapis.com")
+                self.assertNotContains(response, '<link rel="stylesheet" href="/static/fonts/bootstrap-icons-1.1/font/bootstrap-icons.css"')
+                self._assert_public_icon_coverage(response)
                 self.assertNotContains(response, "css/main.css")
                 self.assertNotContains(response, "css/bootstrap.min.css")
                 self.assertNotContains(response, "plugins/wow/animate.css")
@@ -594,6 +629,9 @@ class MarketingBehaviorTests(TestCase):
                     self.assertNotContains(entry, asset)
                 if route == "accounts:get-started" or route.startswith("accounts:password-reset"):
                     self.assertContains(entry, "css/public_foundation.css", count=1)
+                    self.assertContains(entry, "css/public_fonts.css", count=1)
+                    self.assertContains(entry, "css/public_icons.css", count=1)
+                    self._assert_public_icon_coverage(entry)
                     self.assertNotContains(entry, "css/main.css")
                 else:
                     self.assertContains(entry, "css/main.css", count=1)
