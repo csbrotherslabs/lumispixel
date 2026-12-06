@@ -9,7 +9,7 @@ boto3
 celery[redis]
 redis
 gunicorn
-whitenoise
+whitenoise[brotli]
 
 playwright
 

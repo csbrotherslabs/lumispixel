@@ -47,6 +47,7 @@ VISUAL_SEARCH_MAX_IMAGE_PIXELS = int(os.getenv("VISUAL_SEARCH_MAX_IMAGE_PIXELS",
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "whitenoise.middleware.WhiteNoiseMiddleware",
+    "apps.core.static_cache_policy.DynamicCacheBoundaryMiddleware",
     "apps.core.observability.RequestIDMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware", "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -96,7 +97,12 @@ PRODUCTION_STATICFILES_STORAGE_BACKEND = "whitenoise.storage.CompressedManifestS
 if not DEBUG and STATICFILES_STORAGE_BACKEND != PRODUCTION_STATICFILES_STORAGE_BACKEND:
     raise RuntimeError("Production requires WhiteNoise CompressedManifestStaticFilesStorage.")
 STORAGES = {"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": STATICFILES_STORAGE_BACKEND}}
-WHITENOISE_MAX_AGE = int(os.getenv("WHITENOISE_MAX_AGE", "60"))
+# Only unversioned assets use this TTL; manifest-hashed files are immutable.
+WHITENOISE_MAX_AGE = int(os.getenv("WHITENOISE_MAX_AGE", "0" if DEBUG else "300"))
+if not 0 <= WHITENOISE_MAX_AGE <= 3600:
+    raise RuntimeError("WHITENOISE_MAX_AGE must be between 0 and 3600 seconds.")
+# Retain originals for legacy hard-coded URLs.
+WHITENOISE_KEEP_ONLY_HASHED_FILES = False
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"

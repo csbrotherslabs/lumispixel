@@ -1,0 +1,38 @@
+# MP7.13.5.7 — Static delivery runbook
+
+## Origin contract
+
+Install requirements and build static assets in an isolated candidate release before switching traffic:
+
+    python -m pip install -r requirements.txt
+    python manage.py build_public_responsive_assets --apply
+    python manage.py build_public_responsive_assets --check
+    python manage.py collectstatic --noinput
+
+WhiteNoise produces Gzip and Brotli sidecars where beneficial. Already compressed images/fonts need not have sidecars. Manifest URLs are immutable; plain URLs have a short TTL (production default 300 seconds, debug zero). Keep original filenames for legacy references. Never cache application HTML at the edge, even anonymous HTML, because sessions, CSRF and pricing may change. The origin sends Cloudflare-CDN-Cache-Control: no-store for dynamic responses and private/no-store browser headers for account routes and session-cookie HTML. This is defense in depth, not a substitute for the edge rule.
+
+## Nginx — operator review; not applied
+
+Inspect the active virtual host with nginx -T. If /static/ is already proxied to Gunicorn, preserve upstream cache headers and Accept-Encoding negotiation. If Nginx serves /static/ directly via alias/root, it bypasses WhiteNoise; after reviewing the existing upstream, route /static/ to the existing Django upstream instead, or separately implement and verify equivalent manifest-aware cache and sidecar negotiation. Do not copy an unknown socket or replace the whole virtual host. Do not add blanket expires or Cache-Control headers, force compression of already encoded bodies, strip Vary, or cache dynamic routes. Run nginx -t before reload. Preserve existing security, upload, timeout and media routing settings.
+
+## Cloudflare — operator review; not applied
+
+Use two mutually exclusive Cache Rules scoped to the public application hosts:
+
+    (http.host in {"lumispixel.com" "www.lumispixel.com"} and starts_with(http.request.uri.path, "/static/") and http.request.method in {"GET" "HEAD"})
+
+Set eligible for cache; Edge TTL respect origin Cache-Control (bypass if missing); Browser TTL respect existing headers. Keep the default query-string cache key. Do not override origin TTL or cache errors. Enable supported HTTPS compression and allow edge negotiation.
+
+    (http.host in {"lumispixel.com" "www.lumispixel.com"} and not (starts_with(http.request.uri.path, "/static/") and http.request.method in {"GET" "HEAD"}))
+
+Set bypass cache. Ensure no later overlapping rule, Page Rule, Worker or cache-everything setting overrides either rule. Do not apply these rules to media.lumispixel.com, media-dev.lumispixel.com, custom photographer domains, or signed gallery delivery Workers. Confirm origin cache control and path normalization are respected; probe encoded and noncanonical URLs in staging for cache deception. Export existing rules before changing them. If earlier rules cached dynamic content, remove those rules and purge affected URLs before accepting traffic.
+
+## Release and rollback
+
+Never collectstatic --clear against a live shared directory. Restart candidate Gunicorn workers after collecting because WhiteNoise indexes files on startup. Retain previous hashed assets and sidecars for overlapping releases and rollback, without overwriting candidate files or manifest. Do not purge immutable URLs for ordinary releases. Purge specific unversioned URLs if immediate refresh is necessary. Roll back app, manifest and static directory together; restore exported edge rules if needed. No database migrations.
+
+## Deferred verification
+
+Run python manage.py test config.test_static_deployment --verbosity 2 using the existing local test settings and synthetic data. On a production-like HTTPS candidate use the actual hashed asset URL from rendered HTML or the manifest. Check origin and edge separately for br, gzip and identity Accept-Encoding, correct decoded content and MIME, Vary at origin, immutable headers for hashed files and short max-age for unversioned files. Repeat successful GETs to observe edge HIT where applicable; HEAD alone is insufficient. Confirm missing assets do not return cacheable successful HTML, and dynamic HTML, account flows, signed URLs, session-bearing requests and private/API responses cannot be served from shared cache. Verify changing source content changes the hashed URL. Run full regression/browser and Lighthouse gates. Report actual transfer bytes only after measurement.
+
+References: https://whitenoise.readthedocs.io/en/stable/django.html ; https://developers.cloudflare.com/cache/how-to/cache-rules/settings/ ; https://developers.cloudflare.com/cache/concepts/cache-control/
