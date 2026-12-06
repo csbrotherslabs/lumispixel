@@ -50,6 +50,7 @@ MIDDLEWARE = [  # noqa: F405
 TEMPLATES = _deepcopy(TEMPLATES)  # noqa: F405
 for _backend in TEMPLATES:
     if _backend["BACKEND"] == "django.template.backends.django.DjangoTemplates":
+        _backend.setdefault("NAME", "django")
         _backend["BACKEND"] = "apps.core.internal_performance.ProfiledDjangoTemplates"
 
 LOGGING = _deepcopy(LOGGING)  # noqa: F405
