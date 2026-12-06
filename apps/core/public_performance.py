@@ -15,7 +15,7 @@ PUBLIC_ROUTES = frozenset({
     "ai_engine:editing_culling", "photographers:websites", "clients:for_clients",
     "marketplace:find_photographer", "accounts:get-started", "accounts:login",
 })
-PHASES = frozenset({"authentication", "pricing", "workspace_navigation", "internal_navigation", "notifications"})
+PHASES = frozenset({"authentication", "pricing", "pricing_read", "pricing_format", "page_render", "workspace_navigation", "internal_navigation", "notifications"})
 
 
 @contextmanager
