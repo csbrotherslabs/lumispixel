@@ -15,8 +15,10 @@ PHASES = frozenset({"authentication", "pricing", "pricing_read", "pricing_format
 DURATION_NAMES = PHASES | {"app", "db"}
 
 
-def parse_timing(value):
+def parse_timing(value, path="/"):
     """Extract only the middleware's fixed numeric fields, never arbitrary headers."""
+    if not value:
+        raise ValueError(f"{path}: Server-Timing header absent; check server port and PUBLIC_PERFORMANCE_TIMING.")
     result = {}
     for part in (value or "").split(","):
         part = part.strip()
@@ -33,8 +35,16 @@ def parse_timing(value):
         if name in result or not math.isfinite(number):
             raise ValueError("Invalid or ambiguous Server-Timing metric.")
         result[name] = number
-    if not {"app_ms", "db_ms", "db_queries", "authentication_ms", "pricing_ms"} <= result.keys():
-        raise ValueError("Detailed Server-Timing missing; enable all three diagnostics flags on the local DEBUG server.")
+    required = {"app_ms", "db_ms", "db_queries", "authentication_ms", "pricing_ms"}
+    if path in CATALOG_ROUTES:
+        required.update(("page_render_ms", "pricing_read_ms", "pricing_format_ms"))
+    missing = required - result.keys()
+    if missing:
+        raise ValueError(
+            f"{path}: missing timing fields: {', '.join(sorted(missing))}; "
+            f"recognized fields: {', '.join(sorted(result)) or 'none'}. "
+            "Check DEBUG, all three diagnostics flags, and route instrumentation."
+        )
     return result
 
 
@@ -50,7 +60,7 @@ def sample(path, port):
         headers = perf_counter()
         if response.status != 200:
             raise ValueError(f"{path}: expected HTTP 200; received {response.status}.")
-        timing = parse_timing(response.getheader("Server-Timing"))
+        timing = parse_timing(response.getheader("Server-Timing"), path)
         if response.getheader("Content-Type", "").split(";")[0].strip().lower() != "text/html":
             raise ValueError(f"{path}: expected an HTML document.")
         body = response.read(5 * 1024 * 1024 + 1)
@@ -62,8 +72,6 @@ def sample(path, port):
             codes = set(re.findall(rb'data-pricing-plan="([a-z0-9_-]+)"', body))
             if not {b"free", b"pro", b"studio", b"enterprise"} <= codes:
                 raise ValueError(f"{path}: expected launch catalog is incomplete; verify development data.")
-            if not {"page_render_ms", "pricing_read_ms", "pricing_format_ms"} <= timing.keys():
-                raise ValueError(f"{path}: catalog phase timings missing; verify branch and diagnostics.")
         return {
             "status": response.status,
             "connect_ms": round((connected - start) * 1000, 3),
