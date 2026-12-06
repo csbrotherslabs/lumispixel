@@ -50,8 +50,8 @@
     <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     {% if premium_nav.route == "core:index" or premium_nav.route == "core:pricing" or premium_nav.route == "accounts:get-started" %}
-    {# These three initial headings explicitly use italic Playfair. Keep
-       other weights, scripts and locale subsets demand-loaded via CSS. #}
+    {% comment %}These three initial headings explicitly use italic Playfair. Keep
+       other weights, scripts and locale subsets demand-loaded via CSS.{% endcomment %}
     <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-italic.woff2' %}" as="font" type="font/woff2" crossorigin>
     {% endif %}
     {# Ordered fonts, SVG icon subset and foundation in one critical request. #}
