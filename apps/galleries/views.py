@@ -191,6 +191,7 @@ def stable_gallery_access(request, public_id, search_results=False):
     if gallery.visibility != Gallery.Visibility.PUBLIC and not _is_gallery_owner(request, gallery):
         if not request.user.is_authenticated:
             return _private_gallery_login(request, gallery)
+        request._standalone_presentation = True
         return render(request, "galleries/stable_gallery_gate.html", {"gallery": gallery})
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
@@ -208,6 +209,8 @@ def stable_gallery_access(request, public_id, search_results=False):
     view_counts = dict(GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo_id__in=[p.pk for p in photos], event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW).values("related_photo_id").annotate(total=Count("id")).values_list("related_photo_id", "total"))
     for photo in photos:
         photo.client_view_count = view_counts.get(photo.pk, 0)
+    if not search_results:
+        request._standalone_presentation = True
     return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner, "can_download": owner, "can_download_gallery": False, "can_download_originals": owner, "can_comment": owner, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": owner or permissions.share_gallery, "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
 
 def _private_gallery_login(request, gallery):
@@ -409,6 +412,8 @@ def client_gallery_access(request, token, search_results=False):
     can_download = downloads_active and (remaining_downloads is None or remaining_downloads > 0)
     can_download_gallery = can_download and (remaining_downloads is None or remaining_downloads >= photo_page.paginator.count)
 
+    if not search_results:
+        request._standalone_presentation = True
     return render(
         request,
         "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery),
