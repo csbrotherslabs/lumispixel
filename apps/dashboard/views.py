@@ -297,11 +297,22 @@ def _dashboard_tools():
 def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     profile = request.studio
     access = request.studio_access
-    contract_booking = scope_assigned(ClientSession.objects.all(), access).order_by("-starts_at").first()
-    contract_workspace_url = (
-        f'{reverse("photographer_workspace:booking_detail", args=[contract_booking.pk])}?tab=contract#contract'
-        if contract_booking else reverse("photographer_workspace:bookings")
-    )
+    # These legacy cards are not rendered by the audited modern shells.
+    # For other owner pages keep the existing context contract; members
+    # never need to calculate studio-wide data that is discarded below.
+    route = getattr(getattr(request, "resolver_match", None), "view_name", "")
+    legacy_cards = access.membership is None and route not in {
+        "photographer_workspace:dashboard", "photographer_workspace:galleries",
+        "photographer_workspace:all_galleries", "photographer_workspace:gallery_workspace",
+        "photographer_workspace:clients", "photographer_workspace:schedule",
+    }
+    contract_workspace_url = ""
+    if legacy_cards:
+        contract_booking = scope_assigned(ClientSession.objects.all(), access).order_by("-starts_at").first()
+        contract_workspace_url = (
+            f'{reverse("photographer_workspace:booking_detail", args=[contract_booking.pk])}?tab=contract#contract'
+            if contract_booking else reverse("photographer_workspace:bookings")
+        )
     hour = timezone.localtime().hour
     greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
     modules = [m | {"url": _reverse_module(m)} for m in WORKSPACE_MODULES if m["key"] != "dashboard"]
@@ -324,9 +335,9 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
             {"label": "Recent Galleries", "count": _count_model("galleries", "Gallery", {"photographer": profile})[0], "icon": "bi-images", "summary": "Your latest client galleries appear here.", "action": "View galleries", "url": reverse("photographer_workspace:galleries")},
             {"label": "Outstanding Invoices", "count": 0, "icon": "bi-receipt", "summary": "You’re all caught up.", "action": "View invoices", "url": reverse("photographer_workspace:invoices")},
             {"label": "Pending Contracts", "count": 0, "icon": "bi-file-earmark-check", "summary": "No contracts await signatures.", "action": "View booking contract", "url": contract_workspace_url},
-        ],
+        ] if legacy_cards else [],
         "tool_groups": _dashboard_tools(),
-        "modules": modules, "theme_preview": _theme(profile), "overview_cards": _business_overview(profile),
+        "modules": modules, "theme_preview": _theme(profile), "overview_cards": _business_overview(profile) if legacy_cards else [],
         "getting_started": [
             {"label": "Business profile completed", "done": bool(profile.business_name or profile.display_name), "url": reverse("photographer_workspace:profile")},
             {"label": "Client website theme selected", "done": profile.website_theme in THEMES, "url": reverse("photographer_workspace:website")},
