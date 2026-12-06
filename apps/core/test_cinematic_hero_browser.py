@@ -1106,7 +1106,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         from playwright.sync_api import expect
 
         routes = (
-            ("core:products", "products", "rgb(238, 229, 217)"),
+            ("core:products", "products", None),  # MP7.6.2 uses a light gradient at every width.
             ("core:for_photographers", "photographer-workspace", "rgb(232, 235, 227)"),
             ("galleries:client_galleries", "client-galleries", "rgb(238, 226, 214)"),
             ("ai_engine:photo_search", "ai-photo-tools", "rgb(234, 229, 241)"),
@@ -1127,8 +1127,65 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                         hero = page.locator(f'[data-marketing-hero="{theme}"]')
                         expect(hero).to_have_count(1)
                         expect(hero.locator(".lpp-marketing-hero-art")).to_have_count(0)
+                        if route == "core:products":
+                            # The separately approved Products hero uses gradients,
+                            # not the shared solid-color editorial hero.
+                            expect(hero).to_have_attribute("data-lpp-theme", "light")
+                            gradient = hero.evaluate("(el) => getComputedStyle(el).backgroundImage")
+                            self.assertIn("radial-gradient(", gradient)
+                            self.assertIn("linear-gradient(", gradient)
+                            for stop in ("rgb(239, 208, 181)", "rgb(252, 247, 239)",
+                                         "rgb(248, 238, 227)", "rgb(235, 216, 197)"):
+                                self.assertIn(stop, gradient)
+                            expect(hero.locator("h1")).to_have_css("color", "rgb(33, 29, 26)")
+                            platform = hero.locator(".lpp-products__platform")
+                            expect(platform).to_be_visible()
+                            expect(platform.get_by_role("heading", name="6 core tools", exact=True)).to_be_visible()
+                            camera = platform.locator(".lpp-products__platform-camera")
+                            expect(camera).to_be_visible()
+                            expect(camera).to_have_js_property("complete", True)
+                            self.assertGreater(camera.evaluate("(img) => img.naturalWidth"), 0)
+                            tools = platform.locator("[data-platform-tool]")
+                            expect(tools).to_have_count(6)
+                            for key, target in (
+                                ("workspace", "core:for_photographers"),
+                                ("galleries", "galleries:client_galleries"),
+                                ("ai", "ai_engine:photo_search"),
+                                ("websites", "photographers:websites"),
+                                ("clients", "clients:for_clients"),
+                                ("marketplace", "marketplace:find_photographer"),
+                            ):
+                                expect(platform.locator(f'[data-platform-tool="{key}"]')).to_have_attribute(
+                                    "href", reverse(target))
+                            toggle = platform.locator("[data-marketing-toggle]")
+                            if width < 768 and scripts:
+                                expect(toggle).to_be_visible()
+                                expect(toggle).to_have_attribute("aria-expanded", "false")
+                                expect(platform.locator("[data-platform-tool]:visible")).to_have_count(3)
+                                expect(toggle).to_contain_text("View 3 more")
+                                toggle.focus()
+                                expect(toggle).to_be_focused()
+                                toggle.press("Enter")
+                                expect(toggle).to_have_attribute("aria-expanded", "true")
+                                expect(toggle).to_contain_text("Show less")
+                                expect(platform.locator("[data-platform-tool]:visible")).to_have_count(6)
+                                toggle.click()
+                                expect(toggle).to_have_attribute("aria-expanded", "false")
+                                expect(platform.locator("[data-platform-tool]:visible")).to_have_count(3)
+                            else:
+                                expect(toggle).to_be_hidden()
+                                expect(platform.locator("[data-platform-tool]:visible")).to_have_count(6)
+                            expect(platform.locator(".lpp-products__platform-note")).to_contain_text(
+                                "AI tools in development")
+                            expect(platform.locator(".lpp-products__platform-note")).to_contain_text(
+                                "Marketplace preview")
+                            expect(hero.get_by_role("link", name="Start free", exact=True)).to_have_attribute(
+                                "href", reverse("accounts:get-started"))
+                            expect(hero.get_by_role("link", name="View pricing", exact=True)).to_have_attribute(
+                                "href", reverse("core:pricing"))
                         if width < 768:
-                            expect(hero).to_have_css("background-color", color)
+                            if route != "core:products":
+                                expect(hero).to_have_css("background-color", color)
                             expect(hero.locator("h1")).to_have_css("color", "rgb(33, 29, 26)")
                             expect(hero.locator(".lpp-kicker")).to_be_visible()
                             expect(hero.locator(".lpp-kicker .lpp-marketing-mobile-copy")).to_be_visible()
@@ -1147,7 +1204,8 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             closing = root.locator(".lpp-detail__closing, .lpp-products__closing")
                             expect(closing).to_have_css("padding-top", "0px")
                         else:
-                            expect(hero).to_have_css("background-color", "rgb(20, 19, 19)")
+                            if route != "core:products":
+                                expect(hero).to_have_css("background-color", "rgb(20, 19, 19)")
                             expect(hero.locator(".lpp-kicker .lpp-marketing-desktop-copy")).to_be_visible()
                             expect(hero.locator(".lpp-kicker .lpp-marketing-mobile-copy")).to_be_hidden()
                         if route == "core:for_photographers":
