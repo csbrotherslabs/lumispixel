@@ -1501,6 +1501,77 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             finally:
                 context.close()
 
+    def test_shared_shell_icon_fast_path_and_batched_mutations(self):
+        from playwright.sync_api import expect
+
+        context = self.browser.new_context(viewport={"width": 412, "height": 823})
+        try:
+            page = context.new_page()
+            requests, errors = [], []
+            page.on("request", lambda request: requests.append(request.url))
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.add_init_script("""() => {
+                window.iconProbe = {cssRules: 0, subtreeScans: 0, pseudoReads: 0};
+                const descriptor = Object.getOwnPropertyDescriptor(CSSStyleSheet.prototype, 'cssRules');
+                Object.defineProperty(CSSStyleSheet.prototype, 'cssRules', {
+                    ...descriptor,
+                    get() {
+                        if (this.ownerNode?.matches('link[data-public-icons]')) window.iconProbe.cssRules++;
+                        return descriptor.get.call(this);
+                    }
+                });
+                const query = Element.prototype.querySelectorAll;
+                Element.prototype.querySelectorAll = function(selector) {
+                    if (this.id === 'icon-fast-path-parent') window.iconProbe.subtreeScans++;
+                    return query.call(this, selector);
+                };
+                const computed = window.getComputedStyle;
+                window.getComputedStyle = function(el, pseudo) {
+                    if (pseudo === '::before' && el.id === 'icon-fast-path-parent') window.iconProbe.pseudoReads++;
+                    return computed.call(this, el, pseudo);
+                };
+            }""")
+            for route in ("core:index", "core:pricing", "accounts:get-started"):
+                with self.subTest(route=route):
+                    requests.clear()
+                    page.goto(self.live_server_url + reverse(route))
+                    expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
+                    page.evaluate("""async () => {
+                        const parent = document.createElement('i');
+                        parent.id = 'icon-fast-path-parent';
+                        parent.className = 'bi bi-check2';
+                        document.body.append(parent);
+                        const child = document.createElement('span');
+                        child.className = 'bi bi-arrow-right';
+                        parent.append(child);
+                        // Parent and child insertion records are handled once.
+                        await new Promise(requestAnimationFrame);
+                        parent.classList.add('test-state');
+                        parent.classList.remove('test-state');
+                        parent.classList.replace('bi-check2', 'bi-heart');
+                        await new Promise(requestAnimationFrame);
+                        await new Promise(requestAnimationFrame);
+                    }""")
+                    self.assertEqual(page.evaluate("window.iconProbe"), {
+                        "cssRules": 0, "subtreeScans": 1, "pseudoReads": 0,
+                    })
+                    self.assertFalse(any("bootstrap-icons.css" in url for url in requests), requests)
+                    expect(page.locator("html")).not_to_have_attribute("data-lpp-icon-fallback", "")
+                    # Nested additions must still find a previously unsupported glyph.
+                    page.evaluate("""() => {
+                        const wrapper = document.createElement('span');
+                        document.querySelector('#icon-fast-path-parent').after(wrapper);
+                        const icon = document.createElement('i');
+                        icon.className = 'bi bi-alarm';
+                        wrapper.append(icon);
+                    }""")
+                    expect(page.locator("html")).to_have_attribute("data-lpp-icon-fallback", "")
+                    self.assertEqual(sum("bootstrap-icons.css" in url for url in requests), 1, requests)
+                    self.assertFalse(page.locator("link[data-public-icons]").evaluate("(el) => el.disabled"))
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
+
     def test_rendering_hero_releases_animation_and_icon_fallback_remains_dynamic(self):
         from playwright.sync_api import expect
 
