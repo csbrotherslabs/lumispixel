@@ -299,10 +299,8 @@ body[data-lpp-public-shell] a:is(
   gap: .5rem; min-height: 44px; padding: .5rem .875rem;
   border-radius: .5rem; text-align: center; text-decoration: none;
 }
-/* Account-choice hero clearance remains tied to the shared header. */
-body.get-started-page[data-lpp-public-shell]:has(.lpp-nav[data-lpp-enhanced]) #main-content {
-  padding-top: calc(var(--lpp-nav-height) + 1px);
-}
+/* Get Started reserves its header clearance in public_get_started.css from
+   the first paint. Do not add a second main-content offset on enhancement. */
 
 /* source: public_premium_footer.css */
 /* HP10 — shared public footer, isolated from legacy/private footer styles. */
