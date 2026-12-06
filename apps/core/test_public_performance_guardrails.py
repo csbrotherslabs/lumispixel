@@ -25,7 +25,8 @@ class PublicPerformanceDiagnosticsTests(SimpleTestCase):
         clock.assert_not_called()
         self.assertNotIn("Server-Timing", response)
 
-    @override_settings(PUBLIC_PERFORMANCE_TIMING=True, PUBLIC_PERFORMANCE_LOGGING=True)
+    @override_settings(PUBLIC_PERFORMANCE_TIMING=True, PUBLIC_PERFORMANCE_LOGGING=True,
+                       PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=False)
     def test_allowlisted_timing_and_log_contain_only_fixed_fields(self):
         def view(request):
             response = HttpResponse("ok")
@@ -39,7 +40,8 @@ class PublicPerformanceDiagnosticsTests(SimpleTestCase):
         self.assertEqual(event["route"], "core:index")
         self.assertNotIn("never-log-this", logs.records[0].getMessage())
 
-    @override_settings(PUBLIC_PERFORMANCE_TIMING=True, PUBLIC_PERFORMANCE_LOGGING=True)
+    @override_settings(PUBLIC_PERFORMANCE_TIMING=True, PUBLIC_PERFORMANCE_LOGGING=True,
+                       PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=False)
     def test_private_post_and_streaming_responses_are_not_instrumented(self):
         for request, view in (
             (self.request("accounts:password-reset-confirm"), lambda r: HttpResponse("ok")),
