@@ -11,6 +11,14 @@ from .settings import *  # noqa: F403,F401
 
 IP1_TARGET_MODE = _validate_targets(globals(), _os.environ)
 
+# Isolated experiment only. Production and ordinary dev settings keep their
+# original connection policy; PgBouncer transaction safety switches remain.
+from .ip1_targets import pool_connection_age as _pool_connection_age
+_ip1_pool_age = _pool_connection_age(globals(), _os.environ)
+if _ip1_pool_age is not None:
+    DATABASES = _deepcopy(DATABASES)
+    DATABASES["default"]["CONN_MAX_AGE"] = _ip1_pool_age
+
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 PUBLIC_PERFORMANCE_TIMING = False
 PUBLIC_PERFORMANCE_LOGGING = False
