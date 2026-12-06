@@ -906,12 +906,40 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     self.assertAlmostEqual(main_before["y"], main_after["y"], delta=1)
                     closing = page.locator(".lumis-get-started__closing > img")
                     expect(closing).to_have_attribute("loading", "eager")
-                    expect(closing).to_have_attribute("fetchpriority", "high")
+                    expect(closing).to_have_attribute("fetchpriority", "auto")
                     if width < 1280:
                         nav.locator(".lpp-nav__toggle").click()
                         expect(content).to_be_visible()
                         nav.locator(".lpp-nav__toggle").press("Escape")
                         expect(content).to_be_hidden()
+                finally:
+                    context.close()
+
+    def test_get_started_lean_css_and_desktop_image_preload(self):
+        from playwright.sync_api import expect
+
+        for width, height in ((412, 823), (1440, 900)):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": height})
+                try:
+                    page = context.new_page()
+                    urls = []
+                    page.on("request", lambda request: urls.append(request.url))
+                    page.goto(self.live_server_url + reverse("accounts:get-started"))
+                    expect(page.locator("#get-started-title")).to_be_visible()
+                    expect(page.locator("#get-started-photographer .lpp-entry-card__action")).to_be_visible()
+                    self.assertTrue(any("public_get_started.bundle.css" in url for url in urls), urls)
+                    self.assertTrue(any("public_core.bundle.css" in url for url in urls), urls)
+                    self.assertFalse(any("public_get_started.css" in url or "public_shell.bundle.css" in url
+                                         for url in urls), urls)
+                    preload = page.locator('link[rel="preload"][as="image"]')
+                    expect(preload).to_have_count(1)
+                    expect(preload).to_have_attribute("media", "(min-width: 768px)")
+                    self.assertEqual(preload.evaluate("(el) => matchMedia(el.media).matches"), width >= 768)
+                    image = page.locator(".lumis-get-started__closing > img")
+                    image.scroll_into_view_if_needed()
+                    page.wait_for_function("document.querySelector('.lumis-get-started__closing > img').naturalWidth > 0")
+                    self.assertEqual(len({url for url in urls if "destination-canyon-sunset" in url}), 1, urls)
                 finally:
                     context.close()
 
