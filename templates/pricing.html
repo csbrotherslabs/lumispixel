@@ -2,7 +2,7 @@
 {% block title %}LumisPixel Pricing | Plans for Photographers and Studios{% endblock %}
 {% block meta_description %}Explore LumisPixel plans for photographers and studios, configured capacity, and planned upgrades.{% endblock %}
 {% block body_class %}page-inner pricing-page lpp-public{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_pricing_experience.css' %}">{% endblock %}
+{% block extra_css %}{% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/public_pricing_experience.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {% url 'accounts:get-started' as signup_url %}{% url 'core:contact' as sales_url %}
 {% include "components/premium_pricing_experience.html" with pricing_full=True %}
