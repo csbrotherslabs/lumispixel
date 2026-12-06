@@ -35,21 +35,29 @@
     "use strict";
     const subset = document.querySelector("link[data-public-icons]");
     if (!subset) return;
-    const selector = '[class^="bi-"], [class*=" bi-"]';
+    const selector = '[class*="bi-"]';
     let loading = false, observer;
-    // The subset has one unconditional glyph rule per class. Read its
-    // inventory once instead of resolving pseudo-element styles for every
-    // repeated icon (including hidden desktop/mobile duplicates).
-    const known = new Set();
-    try {
-        for (const rule of subset.sheet.cssRules) {
-            const match = rule.selectorText?.match(/^html:not\(\[data-lpp-icon-fallback\]\) \.(bi-[\w-]+)::before$/);
-            if (match && rule.style?.getPropertyValue("--lpp-icon-shape").trim()) known.add(match[1]);
-        }
-    } catch (_) {
-        // Cross-origin/inaccessible CSSOM: retain the original computed-style check.
-    }
-    const glyphs = value => (value || "").split(/\s+/).filter(token => token.startsWith("bi-")).sort().join(" ");
+    // Keep in sync with public_icons.css (enforced by a source guardrail).
+    // Do not materialize CSSOM rules or their SVG data URLs on initial render.
+    const known = new Set([
+        "bi-arrow-left", "bi-arrow-right", "bi-arrow-up-right", "bi-bag",
+        "bi-bell", "bi-calendar-check", "bi-calendar3", "bi-camera",
+        "bi-camera2", "bi-card-list", "bi-chat", "bi-chat-dots",
+        "bi-check-circle", "bi-check-circle-fill", "bi-check2", "bi-check2-all",
+        "bi-check2-circle", "bi-chevron-down", "bi-chevron-expand", "bi-chevron-left",
+        "bi-chevron-right", "bi-chevron-up", "bi-circle-fill", "bi-clock-history",
+        "bi-command", "bi-compass", "bi-credit-card", "bi-diagram-3",
+        "bi-download", "bi-envelope", "bi-eye", "bi-eye-slash",
+        "bi-file-earmark-text", "bi-geo-alt", "bi-globe", "bi-grid",
+        "bi-grid-1x2", "bi-heart", "bi-heart-fill", "bi-image",
+        "bi-images", "bi-info-circle", "bi-layers", "bi-lock",
+        "bi-palette", "bi-people", "bi-person-bounding-box", "bi-person-check",
+        "bi-person-circle", "bi-person-heart", "bi-person-workspace", "bi-phone",
+        "bi-receipt", "bi-search", "bi-shield-check", "bi-shield-lock",
+        "bi-sliders", "bi-stars", "bi-window", "bi-x-lg",
+    ]);
+    const subsetReady = Boolean(subset.sheet && !subset.disabled && !subset.sheet.disabled);
+
     function restore() {
         if (loading) return;
         loading = true;
@@ -65,34 +73,69 @@
         full.onerror = () => { loading = false; full.remove(); };
         document.head.append(full);
     }
-    function inspect(root) {
-        if (loading || root.nodeType !== 1) return;
-        const elements = [...root.querySelectorAll(selector)];
-        if (root.matches(selector)) elements.push(root);
-        for (const el of elements) {
-            if ([...el.classList].some(token => known.has(token))) continue;
-            if (!getComputedStyle(el, "::before").getPropertyValue("--lpp-icon-shape").trim()) {
-                restore();
-                break;
-            }
+
+    function inspectIcon(el) {
+        if (loading || !el.isConnected) return;
+        let hasGlyph = false;
+        for (const token of el.classList) {
+            if (!token.startsWith("bi-")) continue;
+            hasGlyph = true;
+            if (subsetReady && known.has(token)) return;
+        }
+        // Only exceptional glyphs (or a failed subset stylesheet) need a
+        // style lookup. Custom CSS glyphs still work without the font.
+        if (hasGlyph && !getComputedStyle(el, "::before").getPropertyValue("--lpp-icon-shape").trim()) {
+            restore();
         }
     }
-    if (!CSS.supports("mask-image", "none") && !CSS.supports("-webkit-mask-image", "none")) {
+
+    function inspectTree(root) {
+        if (loading || root.nodeType !== 1 || !root.isConnected) return;
+        inspectIcon(root);
+        if (loading) return;
+        for (const el of root.querySelectorAll(selector)) {
+            inspectIcon(el);
+            if (loading) return;
+        }
+    }
+
+    if (!window.CSS || (!CSS.supports("mask-image", "none") && !CSS.supports("-webkit-mask-image", "none"))) {
         restore();
         return;
     }
     observer = new MutationObserver(records => {
+        // Batch and deduplicate targets. Attribute changes inspect only the
+        // element itself, never its descendants. Added subtrees are scanned
+        // once even when several records refer to the same insertion.
+        const changed = new Set(), added = new Set();
         for (const record of records) {
             if (record.type === "attributes") {
-                // Hover/state/layout class changes cannot introduce a new glyph.
-                if (glyphs(record.oldValue) !== glyphs(record.target.getAttribute("class")) &&
-                    record.target.matches(selector)) inspect(record.target);
+                const current = record.target.getAttribute("class") || "";
+                if (!current.includes("bi-")) continue;
+                const previous = record.oldValue || "";
+                if (previous === current) continue;
+                changed.add(record.target);
             } else {
-                for (const node of record.addedNodes) inspect(node);
+                for (const node of record.addedNodes) {
+                    if (node.nodeType === 1 && node.isConnected) added.add(node);
+                }
             }
-            if (loading) break;
+        }
+        function insideAdded(node) {
+            for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+                if (added.has(parent)) return true;
+            }
+            return false;
+        }
+        for (const root of added) {
+            if (!insideAdded(root)) inspectTree(root);
+            if (loading) return;
+        }
+        for (const el of changed) {
+            if (!added.has(el) && !insideAdded(el)) inspectIcon(el);
+            if (loading) return;
         }
     });
     observer.observe(document.body, {subtree:true, childList:true, attributes:true, attributeOldValue:true, attributeFilter:["class"]});
-    inspect(document.body);
+    inspectTree(document.body);
 })();
