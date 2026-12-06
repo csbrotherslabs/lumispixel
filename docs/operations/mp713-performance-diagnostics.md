@@ -62,3 +62,25 @@ For request-level comparison, stop the local server, enable PUBLIC_PERFORMANCE_T
 ### 4A follow-up: development database profiler error
 
 The user reported all 43 targeted tests passed, but the real development database profiler returned a generic ProgrammingError. The cause is not yet established; the test database and configured development database can differ. The profiler now reports connection close/open, expected statement order (plans/prices/allowances/entitlements), or catalog work outside execute, cold/warm state, backend and a validated driver SQLSTATE when available. Only fixed hints and the exception class are included; raw driver messages and SQL are not printed. Check the development database selection and billing migration status with `python manage.py showmigrations billing` (read-only). Do not automatically apply migrations, alter database settings, disable pooling or change queries based solely on the exception class. Rerun the profiler without output redirection to capture the sanitized error. The new error-path tests are pending local execution; latency acceptance remains pending.
+
+## MP7.13.5.11.5A — Full HTTP request lifecycle
+
+The December 6 01:03–01:04 local mobile reports show HTTP 200 for all four documents and document response times 1392 ms home, 12 ms products, 1348 ms pricing, 19 ms get-started. Observed LCP breakdown TTFB is 1396.325, 14.640, 1349.560, 21.060 ms respectively. Home's latest LCP node is the initial hero image (not the preceding run's text candidate). Its observed resource load delay/duration are 23.966/13.857 ms. These observed trace phases do not add up to simulated LCP. Home and pricing continue to have slower document responses even after applying the six billing migrations. The catalog profiler's median cold/warm total 43.418/3.464 ms cannot explain this by itself; measurements were from a separate process.
+
+Retain the four-query projection and existing diagnostic middleware. Do not introduce caching, change connection settings, move authentication, or optimize SQL without request-level evidence. The new standard-library scripts/profile_public_http.py measures actual GET requests to the fixed IPv4 loopback server (default port 8000), interleaving five samples per route, including the first request. New TCP connection per sample; no cookies, credentials, redirects, browser assets, external hosts, or proxy. Require HTTP 200 HTML and detailed diagnostic Server-Timing. Home/pricing must contain all four launch catalog plan markers and the expected phase timings. Output only fixed paths, numeric status, document size, timings and medians; no response HTML, SQL, headers, identifiers or cookies. A catalog marker is not proof of exact pricing correctness; the existing pricing tests cover that separately.
+
+In activated Windows cmd, after pulling the branch:
+
+    python manage.py test apps.core.test_public_http_profiler
+    set PUBLIC_PERFORMANCE_TIMING=1
+    set PUBLIC_PERFORMANCE_LOGGING=1
+    set PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=1
+    python manage.py runserver
+
+From a second cmd window in the repository, with the intended local DEBUG server running:
+
+    python scripts/profile_public_http.py --samples 5 > http_profile.json
+
+Share http_profile.json. If command errors, rerun without redirection and share the sanitized error. No full browser rerun required merely for adding this standalone profiler. Stop server and clear the flags (set each variable to 0) after capture. Do not use on production. The server remains unchanged; the command does not open the application database directly.
+
+Interpretation: connect_ms measures local TCP connect; headers_ms measures start through complete HTTP response headers (TTFB proxy, not exact first-byte time); body_ms is remaining body read time; total_ms includes both. app_ms covers the existing middleware's measured interval, not the outer middleware, WSGI transport or queueing. outside_app_ms is headers_ms minus app_ms (can be slightly negative due to rounding/measurement differences). render_excluding_pricing_ms is page_render minus pricing for the catalog routes, not pure template time; other context processors and tags are included. Nested phases are not additive. db_ms excludes some cursor/connection setup and fetch/materialization costs. Compare per-sample and median times; do not subtract unrelated medians to infer an exact phase. Interleaving does not establish cold database state. If pricing_read dominates, isolate connection acquisition and ORM/driver work in the request; if render residual dominates, profile template loading, rendering and tags; if outside-app dominates, investigate WSGI/server/host overhead and browser-only differences. A small HTTP result despite slow Chrome document timing calls for matched browser reproduction, not speculative source changes. No performance gain or release acceptance is claimed.
