@@ -59,4 +59,5 @@ def dashboard(request):
         "activity_today": InternalAuditEvent.objects.filter(created_at__date=today).count(),
         "modules": COMMAND_CENTER_MODULES + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.user.is_superuser else []),
     }
+    request._standalone_presentation = True
     return render(request, "internal_ops/dashboard.html", context)
