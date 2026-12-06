@@ -129,6 +129,16 @@ class PublicResourceSourceBudgetTests(SimpleTestCase):
         self.assertIn("public_home_mobile.bundle.css' %}\" media=\"not all and (min-width: 768px)\"", home)
         self.assertIn("public_home_desktop.bundle.css' %}\" media=\"(min-width: 768px)\"", home)
         self.assertIn("data-public-icons", base)
+        extra_css = home.split("{% block extra_css %}", 1)[1].split("{% endblock %}", 1)[0]
+        active, fallback = extra_css.split("<noscript>", 1)
+        self.assertNotIn('<link rel="stylesheet"', active)
+        self.assertEqual(active.count('<link rel="preload" as="style"'), 2)
+        self.assertEqual(fallback.count('<link rel="stylesheet"'), 2)
+        self.assertIn('link.setAttribute("blocking", "render")', active)
+        self.assertIn('desktop.addEventListener("change"', active)
+        self.assertIn('anchor.before(link)', active)
+        loader = active.split('<script id="lpp-home-css-loader"', 1)[1].split("</script>", 1)[0]
+        self.assertLessEqual(len(loader.encode("utf-8")), 3000)
 
     def test_homepage_source_budgets(self):
         root = Path(settings.BASE_DIR)
