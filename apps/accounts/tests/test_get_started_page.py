@@ -35,6 +35,13 @@ class GetStartedPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Your existing access stays connected.")
+        self.assertContains(response, "css/public_get_started.css")
+        self.assertContains(response, "css/public_account.bundle.css")
+        self.assertContains(response, "css/public_shell.bundle.css")
+        self.assertNotContains(response, "css/public_get_started.bundle.css")
+        html = response.content.decode()
+        self.assertLess(html.index("css/public_get_started.css"), html.index("css/public_account.bundle.css"))
+        self.assertLess(html.index("css/public_account.bundle.css"), html.index("css/public_shell.bundle.css"))
         self.assertNotContains(response, "Already have an account?")
         self.assertContains(response, "Signed in as")
         self.assertContains(response, user.email)
