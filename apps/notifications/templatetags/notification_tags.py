@@ -13,4 +13,10 @@ def unread_notifications(context):
         snapshot = getattr(request, "_public_navigation_data", None)
         if snapshot is not None and snapshot["user_id"] == request.user.pk:
             return snapshot["unread"]
-        return request.user.notifications.filter(is_read=False).count()
+        cached = getattr(request, "_notification_unread", None)
+        if request.method in ("GET", "HEAD") and cached is not None and cached[0] == request.user.pk:
+            return cached[1]
+        unread = request.user.notifications.filter(is_read=False).count()
+        if request.method in ("GET", "HEAD"):
+            request._notification_unread = (request.user.pk, unread)
+        return unread
