@@ -1,10 +1,42 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.billing.models import Plan, PlanAllowance, PlanPrice
+from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
 
 
 class PricingMarketingSynchronizationTests(TestCase):
+    def test_single_statement_catalog_matches_prefetch_reference(self):
+        from apps.core.context_processors import (
+            _format_pricing_catalog, _prefetched_pricing_plans, pricing_catalog,
+        )
+
+        def assert_catalog_parity():
+            expected = _format_pricing_catalog(
+                _prefetched_pricing_plans(include_comparison=True), include_comparison=True,
+            )
+            with self.assertNumQueries(1):
+                actual = pricing_catalog(include_comparison=True)
+            self.assertEqual(actual, expected)
+
+        assert_catalog_parity()
+        pro = Plan.objects.get(code="pro")
+        PlanPrice.objects.filter(plan=pro, billing_interval="monthly", currency="USD").update(
+            amount_cents=2151,
+        )
+        PlanPrice.objects.create(plan=pro, billing_interval="monthly", currency="EUR", amount_cents=9999)
+        PlanAllowance.objects.filter(plan=pro, key="storage_bytes").update(value=2 * 1024 ** 4)
+        PlanEntitlement.objects.filter(plan=pro, code="contracts").update(enabled=False)
+        Plan.objects.filter(code="studio").update(is_public=False)
+        Plan.objects.filter(code="free").update(sort_order=99)
+        Plan.objects.filter(code="enterprise").update(customer_selectable=True)
+        assert_catalog_parity()
+        PlanPrice.objects.filter(plan=pro, currency="USD").update(is_active=False)
+        PlanAllowance.objects.filter(plan=pro, key="crm_contacts").delete()
+        PlanEntitlement.objects.filter(plan=pro, code="contracts").delete()
+        assert_catalog_parity()
+        Plan.objects.update(is_active=False)
+        assert_catalog_parity()
+
     def test_pricing_page_uses_billing_plan_catalog(self):
         response = self.client.get(reverse("core:pricing"))
 
