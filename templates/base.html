@@ -1,4 +1,4 @@
-{% load public_responsive static social_preview premium_navigation %}
+{% load public_responsive static social_preview premium_navigation public_performance_tags %}
 {% social_preview as social %}
 {% premium_navigation request as premium_nav %}
 <!DOCTYPE html>
@@ -135,5 +135,7 @@
 <script src="{% static 'js/notification_drawer.js' %}"{% if premium_nav.lean_scripts %} defer{% endif %}></script>
 <script src="{% static 'js/workspace_switcher.js' %}"{% if premium_nav.lean_scripts %} defer{% endif %}></script>
 {% endif %}
+{% public_browser_diagnostics request as enable_public_browser_diagnostics %}
+{% if enable_public_browser_diagnostics %}<script src="{% static 'js/public_performance_debug.js' %}" defer></script>{% endif %}
 </body>
 </html>
