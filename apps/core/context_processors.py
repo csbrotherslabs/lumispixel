@@ -1,9 +1,12 @@
+from types import SimpleNamespace
+
 from django.db import DatabaseError
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Value
+from django.db.models.functions import JSONObject
 
 from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
 from apps.core.templatetags.premium_navigation import premium_navigation
-from apps.core.public_performance import measure_public_phase
+from apps.core.public_performance import measure_public_phase, public_phase
 from apps.core.public_navigation_data import load_public_navigation
 
 
@@ -116,7 +119,7 @@ COMPARISON_ALLOWANCES = (
 )
 
 
-def pricing_catalog(*, include_comparison=False):
+def _prefetched_pricing_plans(*, include_comparison=False):
     allowance_keys = set(ALLOWANCE_ORDER)
     if include_comparison:
         allowance_keys.update(key for key, _ in COMPARISON_ALLOWANCES)
@@ -138,6 +141,66 @@ def pricing_catalog(*, include_comparison=False):
                 code__in=[key for key, _ in COMPARISON_ENTITLEMENTS],
             ).order_by("pk"), to_attr="_public_entitlements",
         ))
+    return list(plans)
+
+
+def _public_pricing_plans():
+    """Read a fresh catalog in one SQL statement, without join fan-out.
+
+    UNION ALL returns one JSON object per plan or related row. Both supported
+    database backends (PostgreSQL and SQLite) support Django's JSONObject.
+    Each branch clears model ordering; Python restores the public plan order.
+    No shared cache, provider identifiers, entitlement metadata or private data.
+    """
+    def rows(queryset, kind, **fields):
+        return queryset.order_by().annotate(
+            _catalog_row=JSONObject(kind=Value(kind), **fields),
+        ).values_list("_catalog_row", flat=True)
+
+    public = Plan.objects.filter(is_active=True, is_public=True)
+    related = {"plan__is_active": True, "plan__is_public": True}
+    allowance_keys = set(ALLOWANCE_ORDER) | {key for key, _ in COMPARISON_ALLOWANCES}
+    plan_rows = rows(public, "plan", plan_id="pk", code="code", name="name",
+                     description="description", sort_order="sort_order",
+                     customer_selectable="customer_selectable")
+    price_rows = rows(PlanPrice.objects.filter(is_active=True, currency="USD", **related),
+                      "price", plan_id="plan_id", billing_interval="billing_interval",
+                      amount_cents="amount_cents")
+    allowance_rows = rows(PlanAllowance.objects.filter(key__in=allowance_keys, **related),
+                          "allowance", plan_id="plan_id", key="key", label="label",
+                          limit_type="limit_type", value="value")
+    entitlement_rows = rows(PlanEntitlement.objects.filter(
+        code__in=[key for key, _ in COMPARISON_ENTITLEMENTS], **related),
+        "entitlement", plan_id="plan_id", code="code", enabled="enabled")
+
+    # Do not depend on UNION branch order. Group children independently.
+    plans, children = {}, {}
+    for row in plan_rows.union(price_rows, allowance_rows, entitlement_rows, all=True):
+        kind, plan_id = row.pop("kind"), row.pop("plan_id")
+        if kind == "plan":
+            row["customer_selectable"] = bool(row["customer_selectable"])
+            plans[plan_id] = SimpleNamespace(**row)
+        else:
+            if kind == "entitlement":
+                row["enabled"] = bool(row["enabled"])
+            children.setdefault(plan_id, {}).setdefault(kind, []).append(SimpleNamespace(**row))
+    for plan_id, plan in plans.items():
+        group = children.get(plan_id, {})
+        plan._public_prices = group.get("price", [])
+        plan._public_allowances = group.get("allowance", [])
+        plan._public_entitlements = group.get("entitlement", [])
+    return [plans[plan_id] for plan_id in sorted(plans, key=lambda pk: (plans[pk].sort_order, pk))]
+
+
+def pricing_catalog(*, include_comparison=False, request=None):
+    with public_phase(request, "pricing_read"):
+        plans = (_public_pricing_plans() if include_comparison
+                 else _prefetched_pricing_plans())
+    with public_phase(request, "pricing_format"):
+        return _format_pricing_catalog(plans, include_comparison=include_comparison)
+
+
+def _format_pricing_catalog(plans, *, include_comparison=False):
     catalog = []
     for plan in plans:
         # The public catalog is USD. Do not silently display another
@@ -184,7 +247,7 @@ def marketing_pricing(request):
     ):
         return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     try:
-        catalog = pricing_catalog(include_comparison=include_comparison)
+        catalog = pricing_catalog(include_comparison=include_comparison, request=request)
     except DatabaseError:
         catalog = []
     rows = []
