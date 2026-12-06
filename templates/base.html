@@ -39,11 +39,8 @@
     <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{% static 'css/public_fonts.css' %}">
-    {% if request.user.is_authenticated %}
-    <link rel="stylesheet" href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
-    {% else %}
+    {# The public subset also covers authenticated navigation and drawer icons. #}
     <link rel="stylesheet" href="{% static 'css/public_icons.css' %}" data-public-icons data-fallback-href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
-    {% endif %}
     <link rel="stylesheet" href="{% static 'css/public_foundation.css' %}">
     {% else %}
     <link rel="stylesheet" href="{% static 'css/main.css' %}">

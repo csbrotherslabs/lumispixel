@@ -1447,3 +1447,67 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(errors, [])
         finally:
             context.close()
+
+
+@unittest.skipUnless(os.environ.get("LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E") == "1",
+                     "Opt-in public authenticated Chromium acceptance")
+class AuthenticatedPublicNavigationBrowserTests(StaticLiveServerTestCase):
+    def test_closed_mobile_menu_does_not_fetch_profile_image_or_full_icon_font(self):
+        from django.conf import settings
+        from apps.accounts.models import ClientProfile, User
+        from playwright.sync_api import sync_playwright, expect
+
+        user = User.objects.create_user(
+            email="public-navigation-browser@example.com", password="StrongPass123!",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+            required_password_reset=False,
+        )
+        profile, _ = ClientProfile.objects.update_or_create(
+            user=user, defaults={"profile_photo": "client-profiles/public-nav-browser.jpg",
+                                 "onboarding_completed": True},
+        )
+        self.client.force_login(user)
+        cookie = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        photo_path = profile.profile_photo.url
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                for width in (390, 1440):
+                    with self.subTest(width=width):
+                        context = browser.new_context(viewport={"width": width, "height": 844})
+                        try:
+                            context.add_cookies([{"name": settings.SESSION_COOKIE_NAME,
+                                "value": cookie, "url": self.live_server_url}])
+                            page = context.new_page()
+                            requests, errors = [], []
+                            page.on("request", lambda request: requests.append(request.url))
+                            page.on("pageerror", lambda error: errors.append(str(error)))
+                            page.route("**/client-profiles/public-nav-browser.jpg",
+                                lambda route: route.fulfill(status=200, content_type="image/svg+xml",
+                                    body='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>'))
+                            page.goto(self.live_server_url + reverse("core:products"))
+                            nav = page.locator("[data-lpp-navigation]")
+                            expect(nav).to_have_attribute("data-lpp-enhanced", "")
+                            avatar = nav.locator(".lpp-nav__avatar")
+                            if width < 1280:
+                                expect(nav.locator("#lpp-nav-content")).to_be_hidden()
+                                expect(avatar).to_have_attribute("data-lpp-nav-image", photo_path)
+                                self.assertFalse(any(photo_path in url for url in requests), requests)
+                                nav.locator(".lpp-nav__toggle").click()
+                                avatar.scroll_into_view_if_needed()
+                            expect(avatar).to_be_visible()
+                            expect(avatar).to_have_attribute("src", photo_path)
+                            page.wait_for_function("document.querySelector('.lpp-nav__avatar').naturalWidth > 0 && document.querySelector('.lpp-nav__avatar').complete")
+                            nav.locator(".lpp-nav__account > summary").click()
+                            expect(nav.locator("#lpp-nav-account")).to_be_visible()
+                            expect(nav.locator("#lpp-nav-account").get_by_role("link", name="Account Settings")).to_be_visible()
+                            nav.locator("[data-notification-open]").click()
+                            expect(page.locator("#notification-drawer")).to_be_visible()
+                            page.locator("[data-notification-close]").click()
+                            expect(page.locator("#notification-drawer")).to_be_hidden()
+                            self.assertFalse(any("bootstrap-icons" in url for url in requests), requests)
+                            self.assertEqual(errors, [])
+                        finally:
+                            context.close()
+            finally:
+                browser.close()

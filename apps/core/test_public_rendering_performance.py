@@ -8,7 +8,7 @@ from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.accounts.models import PhotographerProfile, User
+from apps.accounts.models import ClientProfile, PhotographerProfile, User
 from apps.accounts.views import AUTH_NEXT_SESSION_KEY, SIGNUP_INTENT_SESSION_KEY
 from apps.billing.models import PlanPrice
 from apps.core.context_processors import marketing_pricing
@@ -17,6 +17,43 @@ from apps.dashboard.models import StudioMembership, StudioRole
 
 
 class PublicRenderingPerformanceTests(TestCase):
+    def test_authenticated_public_navigation_defers_profile_photo_and_uses_subset(self):
+        user = User.objects.create_user(
+            email="public-avatar@example.com", password="StrongPass123!",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+            required_password_reset=False,
+        )
+        profile, _ = ClientProfile.objects.update_or_create(
+            user=user, defaults={"profile_photo": "client-profiles/public-avatar-test.jpg",
+                                 "onboarding_completed": True},
+        )
+        self.client.force_login(user)
+        response = self.client.get(reverse("core:products"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-public-icons")
+        self.assertNotContains(response, 'rel="stylesheet" href="/static/fonts/bootstrap-icons-1.1/font/bootstrap-icons.css"')
+        self.assertContains(response, f'data-lpp-nav-image="{profile.profile_photo.url}"')
+        self.assertNotContains(response, f'src="{profile.profile_photo.url}"')
+        self.assertContains(response, 'data-notification-open')
+        self.assertContains(response, 'data-notification-drawer')
+        self.assertContains(response, reverse("accounts:account-settings"))
+        self.assertContains(response, reverse("accounts:logout"))
+        self.assertContains(response, 'width="32" height="32"')
+
+    def test_public_subset_covers_account_and_notification_icons(self):
+        import re
+        from pathlib import Path
+        root = Path(settings.BASE_DIR)
+        css = (root / "static/css/public_icons.css").read_text(encoding="utf-8")
+        known = set(re.findall(r"\.((?:bi-)[\w-]+)::before\s*\{\s*--lpp-icon-shape:", css))
+        for path in ("templates/partials/premium_home_navigation.html",
+                     "templates/partials/workspace_switcher.html",
+                     "templates/notifications/_drawer.html",
+                     "templates/notifications/_preview.html"):
+            with self.subTest(path=path):
+                icons = set(re.findall(r"\bbi-[\w-]+", (root / path).read_text(encoding="utf-8")))
+                self.assertFalse(icons - known, icons - known)
+
     def test_nonpricing_premium_context_has_zero_catalog_queries(self):
         for route in (
             "core:products", "core:solutions", "core:business_hub",

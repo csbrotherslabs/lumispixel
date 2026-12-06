@@ -58,6 +58,39 @@
   });
   root.setAttribute('data-lpp-enhanced', '');
   syncLayout();
+  // Start observing only after the enhanced mobile menu is collapsed. An
+  // inert data attribute prevents the preload scanner requesting originals
+  // for closed menus or workspace disclosures, even on a cold navigation.
+  const deferredImages = Array.from(root.querySelectorAll('img[data-lpp-nav-image]'));
+  function loadNavImage(image) {
+    const url = image.getAttribute('data-lpp-nav-image');
+    if (!url) return;
+    const placeholder = image.getAttribute('src');
+    image.removeAttribute('data-lpp-nav-image');
+    image.addEventListener('error', () => { image.src = placeholder; }, {once: true});
+    image.src = url;
+  }
+  if (deferredImages.length && 'IntersectionObserver' in window) {
+    const imagesObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        imagesObserver.unobserve(entry.target);
+        loadNavImage(entry.target);
+      }
+    });
+    deferredImages.forEach(image => imagesObserver.observe(image));
+  } else if (deferredImages.length) {
+    // Older engines: check only on explicit layout/disclosure/scroll changes.
+    function loadVisibleImages() {
+      for (const image of deferredImages) {
+        if (image.hasAttribute('data-lpp-nav-image') && image.getClientRects().length) loadNavImage(image);
+      }
+    }
+    loadVisibleImages();
+    root.addEventListener('toggle', loadVisibleImages, true);
+    toggle.addEventListener('click', () => requestAnimationFrame(loadVisibleImages));
+    mobile.addEventListener('change', () => requestAnimationFrame(loadVisibleImages));
+  }
   mobile.addEventListener('change', syncLayout);
   toggle.addEventListener('click', () => setMobileOpen(content.hidden, !content.hidden));
   disclosures.forEach(panel => {

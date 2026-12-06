@@ -127,12 +127,12 @@
                     <a class="nav-notification-link lpp-nav__notification" href="{% url 'notifications:index' %}" data-notification-open aria-haspopup="dialog" aria-controls="notification-drawer" aria-expanded="false" aria-label="Notifications{% if nav_unread_count %}, {{ nav_unread_count }} unread{% endif %}"><i class="bi bi-bell" aria-hidden="true"></i>{% if nav_unread_count %}<span>{% if nav_unread_count > 10 %}10+{% else %}{{ nav_unread_count }}{% endif %}</span>{% endif %}</a>
                     <details class="lpp-nav__account" data-lpp-disclosure>
                         <summary aria-label="Your account" aria-controls="lpp-nav-account">
-                            <img src="{% if request.user.has_client_profile and request.user.client_profile.profile_photo %}{{ request.user.client_profile.profile_photo.url }}{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %}{{ request.user.photographer_profile.profile_photo.url }}{% else %}{% static 'img/default-avatar.svg' %}{% endif %}" alt="" class="lpp-nav__avatar">
+                            <img src="{% static 'img/default-avatar.svg' %}"{% if request.user.has_client_profile and request.user.client_profile.profile_photo %} data-lpp-nav-image="{{ request.user.client_profile.profile_photo.url }}"{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %} data-lpp-nav-image="{{ request.user.photographer_profile.profile_photo.url }}"{% endif %} width="32" height="32" alt="" class="lpp-nav__avatar" decoding="async" fetchpriority="low">
                             <span>{{ request.user.first_name|default:request.user.get_username }}</span><span class="lpp-nav__chevron" aria-hidden="true"></span>
                         </summary>
                         <div class="lpp-nav__account-panel" id="lpp-nav-account">
                             <p class="lpp-nav__account-name">{{ request.user.get_full_name|default:request.user.get_username }}</p>
-                            {% include "partials/workspace_switcher.html" with switcher_variant="inline" %}
+                            {% include "partials/workspace_switcher.html" with switcher_variant="inline" defer_workspace_images=True %}
                             {% if can_access_internal_workspace %}<a href="{% url 'internal_ops:dashboard' %}">LumisPixel Internal</a>{% endif %}
                             {% if studio_nav_access %}<a href="{{ studio_nav_profile_url }}">My Profile</a>{% endif %}
                             <a href="{% url 'accounts:account-settings' %}">Account Settings</a>
