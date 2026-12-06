@@ -22,6 +22,54 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         self.browser = self.playwright.chromium.launch(headless=True)
         self.addCleanup(self.browser.close)
 
+    def _assert_mobile_journey(self, page):
+        from playwright.sync_api import expect
+        expect(page.locator("[data-lpp-journey]")).to_be_hidden()
+        journey = page.locator("#mobile-lumis-workflow")
+        expect(journey).to_be_visible()
+        expect(journey.locator(".lpm-simple-steps li")).to_have_text(
+            ["Inquiry", "Book", "Capture", "Refine", "Deliver"])
+        expect(journey.get_by_role("link", name="Explore Business Hub")).to_have_attribute(
+            "href", reverse("core:business_hub"))
+        self.assertTrue(journey.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+
+    def _assert_mobile_intelligence(self, page):
+        from playwright.sync_api import expect
+        expect(page.locator("[data-lpp-intelligence]")).to_be_hidden()
+        rail = page.locator(".lpm-simple-intel-rail")
+        expect(rail).to_be_visible()
+        expect(rail.locator("a strong")).to_have_text(
+            ["Face discovery", "Semantic search", "Intelligent culling", "Editing assistance"])
+        for index, route in enumerate(("ai_engine:photo_search", "ai_engine:photo_search",
+                                       "ai_engine:editing_culling", "ai_engine:editing_culling")):
+            expect(rail.locator("a").nth(index)).to_have_attribute("href", reverse(route))
+        expect(rail.locator("a small")).to_have_text(
+            ["In development", "In development", "Planned", "Planned"])
+        expect(rail).to_have_css("overflow-x", "auto")
+        self.assertTrue(rail.evaluate("(el) => el.scrollWidth > el.clientWidth"))
+        rail.focus()
+        expect(rail).to_be_focused()
+        rail.evaluate("(el) => { el.scrollLeft = el.scrollWidth; }")
+        self.assertGreater(rail.evaluate("(el) => el.scrollLeft"), 0)
+
+    def _assert_mobile_marketplace(self, page):
+        from playwright.sync_api import expect
+        expect(page.locator("[data-lpp-market]")).to_be_hidden()
+        root = page.locator("#mobile-marketplace-experience")
+        expect(root).to_be_visible()
+        expect(root.get_by_role("link", name="Find a photographer")).to_have_attribute(
+            "href", reverse("marketplace:find_photographer"))
+        expect(root.get_by_role("link", name="Find a photographer")).to_have_css(
+            "background-color", "rgb(208, 0, 0)")
+        expect(root.locator("img")).to_be_visible()
+        self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+
+    def _home_gallery_link(self, page, key, width):
+        if width < 768:
+            return page.locator(".lpm-simple-gallery-rail").locator(
+                f'a[href="{reverse("core:gallery_demo", args=[key])}"]')
+        return page.locator(f'[data-showroom-design="{key}"]')
+
     def test_story_selection_keyboard_wrap_and_mobile_visibility(self):
         from playwright.sync_api import expect
         for width, height in ((1440, 900), (390, 844), (320, 720)):
@@ -107,6 +155,22 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     expect(find).to_be_visible()
                     self.assertLess(abs(start.bounding_box()["y"] - find.bounding_box()["y"]), 2)
                     showcase = page.locator("[data-lpp-showcase]")
+                    if width < 768:
+                        expect(showcase).to_be_hidden()
+                        tiles = page.locator(".lpm-simple-tiles")
+                        expect(tiles).to_be_visible()
+                        expect(tiles.locator("a strong")).to_have_text(
+                            ["Galleries", "Clients & bookings", "Contracts & invoices", "Team & automation"])
+                        for index, route in enumerate(("galleries:client_galleries",
+                                                       "core:business_hub_client_crm",
+                                                       "core:business_hub_invoices_payments",
+                                                       "core:business_hub_workflow_automation")):
+                            expect(tiles.locator("a").nth(index)).to_have_attribute("href", reverse(route))
+                        expect(page.locator(".lpm-simple-dashboard")).to_be_visible()
+                        expect(page.get_by_role("link", name="Explore the platform", exact=True)).to_have_attribute(
+                            "href", reverse("core:products"))
+                        self.assertTrue(tiles.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        continue
                     expect(showcase).to_be_visible()
                     expect(showcase.locator("[data-lpp-module-panel]:visible")).to_have_count(1)
                     for key in ("clients", "bookings", "galleries", "financials", "automation"):
@@ -131,6 +195,9 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 try:
                     page = context.new_page()
                     page.goto(self.live_server_url + reverse("core:index"))
+                    if width < 768:
+                        self._assert_mobile_intelligence(page)
+                        continue
                     root = page.locator("[data-lpp-intelligence]")
                     expect(root).to_be_visible()
                     expect(root.locator("[data-intel-panel]:visible")).to_have_count(1)
@@ -175,6 +242,9 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 try:
                     page = context.new_page()
                     page.goto(self.live_server_url + reverse("core:index"))
+                    if width < 768:
+                        self._assert_mobile_journey(page)
+                        continue
                     root = page.locator("[data-lpp-journey]")
                     expect(root).to_be_visible()
                     expect(root.locator("[data-journey-panel]:visible")).to_have_count(1)
@@ -201,16 +271,21 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
 
     def test_workflow_journey_without_javascript(self):
         from playwright.sync_api import expect
-        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
-        try:
-            page = context.new_page()
-            page.goto(self.live_server_url + reverse("core:index"))
-            root = page.locator("[data-lpp-journey]")
-            expect(root.locator("[data-journey-panel]:visible")).to_have_count(7)
-            expect(root.locator("[data-journey-controls]").first).to_be_hidden()
-            expect(root.locator('[data-journey-next-link="booking"]')).to_have_attribute("href", "#lpp-journey-booking")
-        finally:
-            context.close()
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(java_script_enabled=False, viewport={"width": width, "height": 844})
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    if width < 768:
+                        self._assert_mobile_journey(page)
+                    else:
+                        root = page.locator("[data-lpp-journey]")
+                        expect(root.locator("[data-journey-panel]:visible")).to_have_count(7)
+                        expect(root.locator("[data-journey-controls]").first).to_be_hidden()
+                        expect(root.locator('[data-journey-next-link="booking"]')).to_have_attribute("href", "#lpp-journey-booking")
+                finally:
+                    context.close()
 
 
     def test_all_homepage_story_images_load_at_desktop_and_mobile_sizes(self):
@@ -241,22 +316,26 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                                image.evaluate("(img) => img.currentSrc || img.src") or source)
                     # Check header, footer and initial visible body images.
                     check_images(page.locator("body"))
-                    for controls, panels, keys in (
+                    chapters = (
                         ("data-lpp-select", "data-lpp-story", ("platform", "clients", "photographers", "marketplace")),
                         ("data-lpp-module", "data-lpp-module-panel", ("overview", "clients", "bookings", "galleries", "financials", "automation")),
                         ("data-intel-tab", "data-intel-panel", ("face", "semantic", "culling", "editing")),
                         ("data-journey-step", "data-journey-panel", ("inquiry", "booking", "contracts", "capture", "refine", "delivery", "payment")),
-                    ):
+                    )
+                    for controls, panels, keys in (chapters if width >= 768 else chapters[:1]):
                         for key in keys:
                             with self.subTest(section=controls, chapter=key):
                                 page.locator(f'[{controls}="{key}"]').click()
                                 panel = page.locator(f'[{panels}="{key}"]')
                                 expect(panel).to_be_visible()
                                 check_images(panel)
-                    page.locator('[data-intel-tab="semantic"]').click()
-                    for query in ("wedding", "sunset", "details"):
-                        page.locator(f'[data-intel-query="{query}"]').click()
-                        check_images(page.locator(f'[data-intel-results="{query}"]'))
+                    if width >= 768:
+                        page.locator('[data-intel-tab="semantic"]').click()
+                        for query in ("wedding", "sunset", "details"):
+                            page.locator(f'[data-intel-query="{query}"]').click()
+                            check_images(page.locator(f'[data-intel-results="{query}"]'))
+                    else:
+                        check_images(page.locator(".lpm-simple-home"))
                 finally:
                     context.close()
 
@@ -273,8 +352,12 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     home = page.locator("[data-lpp-showroom]")
                     expect(home.locator("[data-showroom-design]")).to_have_count(4)
                     expect(home.locator("[data-showroom-gallery]")).to_have_count(0)
+                    if width < 768:
+                        expect(home).to_be_hidden()
+                        expect(page.locator(".lpm-simple-gallery-rail a")).to_have_count(4)
+                        expect(page.locator(".lpm-simple-gallery-rail")).to_be_visible()
                     for key in ("standard", "story", "masonry", "cinematic"):
-                        home.locator(f'[data-showroom-design="{key}"]').click()
+                        self._home_gallery_link(page, key, width).click()
                         expect(page).to_have_url(self.live_server_url + reverse("core:gallery_demo", args=[key]))
                         root = page.locator("[data-lpp-showroom]")
                         expect(root.locator("[data-showroom-gallery]")).to_have_attribute("data-layout", key)
@@ -282,7 +365,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                         self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
                         root.get_by_role("link", name="Back to gallery designs").click()
                         expect(page).to_have_url(self.live_server_url + reverse("core:index") + "#gallery-showroom")
-                    home.locator('[data-showroom-design="standard"]').click()
+                    self._home_gallery_link(page, "standard", width).click()
                     root = page.locator("[data-lpp-showroom]")
                     root.locator('[data-showroom-filter="ceremony"]').click()
                     expect(root.locator("[data-showroom-photo]:visible")).to_have_count(2)
@@ -311,14 +394,15 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         try:
             page = context.new_page()
             page.goto(self.live_server_url + reverse("core:index"))
-            page.locator('[data-showroom-design="story"]').click()
+            self._home_gallery_link(page, "story", 390).click()
             expect(page).to_have_url(self.live_server_url + reverse("core:gallery_demo", args=["story"]))
             root = page.locator("[data-lpp-showroom]")
             expect(root.locator("[data-showroom-gallery]")).to_have_attribute("data-layout", "story")
             expect(root.locator("[data-showroom-photo]:visible")).to_have_count(8)
             expect(root.locator("[data-showroom-interactive]")).to_be_hidden()
             root.get_by_role("link", name="Back to gallery designs").click()
-            expect(page.locator("[data-showroom-design]")).to_have_count(4)
+            expect(page.locator(".lpm-simple-gallery-rail a")).to_have_count(4)
+            expect(page.locator(".lpm-simple-gallery-rail")).to_be_visible()
         finally:
             context.close()
 
@@ -332,6 +416,9 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 try:
                     page = context.new_page()
                     page.goto(self.live_server_url + reverse("core:index"))
+                    if width < 768:
+                        self._assert_mobile_marketplace(page)
+                        continue
                     root = page.locator("[data-lpp-market]")
                     expect(root).to_be_visible()
                     expect(root.locator("[data-market-card]:visible")).to_have_count(6)
@@ -359,18 +446,23 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
 
     def test_marketplace_without_javascript(self):
         from playwright.sync_api import expect
-        context = self.browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
-        try:
-            page = context.new_page()
-            page.goto(self.live_server_url + reverse("core:index"))
-            root = page.locator("[data-lpp-market]")
-            expect(root).to_be_visible()
-            expect(root.locator("[data-market-filters]")).to_be_hidden()
-            expect(root.locator("[data-market-card]:visible")).to_have_count(6)
-            expect(root.get_by_role("link", name="Find a photographer")).to_have_attribute(
-                "href", reverse("marketplace:find_photographer"))
-        finally:
-            context.close()
+        for width in (1440, 390, 320):
+            with self.subTest(width=width):
+                context = self.browser.new_context(java_script_enabled=False, viewport={"width": width, "height": 844})
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    if width < 768:
+                        self._assert_mobile_marketplace(page)
+                    else:
+                        root = page.locator("[data-lpp-market]")
+                        expect(root).to_be_visible()
+                        expect(root.locator("[data-market-filters]")).to_be_hidden()
+                        expect(root.locator("[data-market-card]:visible")).to_have_count(6)
+                        expect(root.get_by_role("link", name="Find a photographer")).to_have_attribute(
+                            "href", reverse("marketplace:find_photographer"))
+                finally:
+                    context.close()
 
 
     @staticmethod
@@ -476,6 +568,26 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     page.goto(self.live_server_url + reverse("core:index"))
                     ending = page.locator("[data-lpp-ending]")
                     footer = page.locator("[data-lpp-footer]")
+                    if width < 768:
+                        expect(ending).to_be_hidden()
+                        mobile_ending = page.locator(".lpm-simple-closing")
+                        expect(mobile_ending).to_be_visible()
+                        start = mobile_ending.get_by_role("link", name="Get started")
+                        expect(start).to_have_attribute("href", reverse("accounts:get-started"))
+                        expect(start).to_have_css("background-color", "rgb(208, 0, 0)")
+                        expect(footer.locator(".lpp-footer__brand img")).to_be_visible()
+                        expect(footer.locator(".lpp-footer__brand > p")).to_have_text("Photography, connected.")
+                        expect(footer.get_by_role("navigation", name="Footer navigation")).to_be_hidden()
+                        essential = footer.get_by_role("navigation", name="Essential footer navigation")
+                        expect(essential).to_be_visible()
+                        expect(essential.get_by_role("link")).to_have_count(8)
+                        expect(footer.get_by_role("navigation", name="Legal and accessibility")).to_be_visible()
+                        for root in (mobile_ending, footer):
+                            self.assertTrue(root.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        essential.get_by_role("link", name="Pricing", exact=True).click()
+                        expect(page).to_have_url(self.live_server_url + reverse("core:pricing"))
+                        expect(page.locator("[data-lpp-footer]")).to_be_visible()
+                        continue
                     expect(ending).to_be_visible()
                     expect(footer).to_be_visible()
                     logo = footer.locator(".lpp-footer__brand img")
@@ -510,8 +622,12 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(page.locator("#preloader")).to_be_hidden()
             footer = page.locator("[data-lpp-footer]")
             expect(footer).to_be_visible()
-            footer.get_by_role("link", name="Explore the Learning Hub").click()
-            expect(page).to_have_url(self.live_server_url + reverse("core:resources_learning_hub"))
+            essential = footer.get_by_role("navigation", name="Essential footer navigation")
+            expect(essential).to_be_visible()
+            expect(essential.get_by_role("link")).to_have_count(8)
+            expect(footer.get_by_role("navigation", name="Legal and accessibility")).to_be_visible()
+            essential.get_by_role("link", name="Resources").click()
+            expect(page).to_have_url(self.live_server_url + reverse("core:resources"))
             expect(page.locator("[data-lpp-footer]")).to_be_visible()
         finally:
             context.close()
@@ -577,7 +693,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(skip).to_be_focused()
             page.keyboard.press("Enter")
             expect(page.locator("#main-content")).to_be_focused()
-            link = page.locator("[data-lpp-ending]").get_by_role("link", name="Start free", exact=True)
+            link = page.locator(".lpm-simple-closing").get_by_role("link", name="Get started", exact=True)
             # Put the control beneath the fixed header, then focus normally.
             link.evaluate("""el => {
                 const header = document.querySelector('[data-lpp-navigation]');
@@ -597,7 +713,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
         try:
             page = context.new_page()
             page.goto(self.live_server_url + reverse("core:index"))
-            page.locator('[data-showroom-design="standard"]').click()
+            self._home_gallery_link(page, "standard", 390).click()
             showroom = page.locator("[data-lpp-showroom]")
             showroom.locator('[data-showroom-filter="ceremony"]').click()
             opener = showroom.locator("[data-showroom-photo]:visible [data-showroom-open]").first
@@ -941,7 +1057,13 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                 self.assertGreaterEqual(second["height"], 44)
                             footer_phrase = page.locator(".lpp-footer__brand > p")
                             if mobile:
-                                expect(footer_phrase).to_be_hidden()
+                                expect(footer_phrase).to_be_visible()
+                                expect(footer_phrase).to_have_text("Photography, connected.")
+                                footer = page.locator("[data-lpp-footer]")
+                                expect(footer.get_by_role("navigation", name="Essential footer navigation")).to_be_visible()
+                                expect(footer.get_by_role("navigation", name="Essential footer navigation").get_by_role("link")).to_have_count(8)
+                                expect(footer.get_by_role("navigation", name="Footer navigation")).to_be_hidden()
+                                expect(footer.locator(".lpp-footer__learn")).to_be_hidden()
                                 expect(root.locator(".lpp-copy").first).to_be_visible()
                                 expect(root.locator(".lpp-copy").first.locator(".lpp-marketing-mobile-copy")).to_be_visible()
                                 expect(root.locator(".lpp-copy").first.locator(".lpp-marketing-desktop-copy")).to_be_hidden()
