@@ -67,3 +67,44 @@ class IP1TargetTests(SimpleTestCase):
         self.config["B2_ACCESS_KEY_ID"] = "changed"
         self.config["B2_SECRET_ACCESS_KEY"] = "changed"
         self.assertEqual(target_fingerprint(self.config), self.env["LUMISPIXEL_IP1_TARGET_SHA256"])
+
+    def test_known_shared_gallery_requires_explicit_verified_prefix(self):
+        self.config["B2_BUCKET_NAME"] = "lumispixel-production-media"
+        self.config["MEDIA_DELIVERY_BASE_URL"] = "http://127.0.0.1:8787"
+        env = dict(self.env, LUMISPIXEL_IP1_TARGET_SHA256=target_fingerprint(self.config))
+        with self.assertRaises(ImproperlyConfigured):
+            validate_targets(self.config, env)
+        env["LUMISPIXEL_IP1_SHARED_GALLERY_DEV_VERIFIED"] = "1"
+        self.assertEqual(validate_targets(self.config, env), "remote")
+
+    def test_shared_exception_is_narrow(self):
+        for key, value in (
+            ("B2_BUCKET_NAME", "another-production-media"),
+            ("GALLERY_STORAGE_ENVIRONMENT", "prod"),
+            ("MEDIA_DELIVERY_BASE_URL", "https://media.lumispixel.com"),
+            ("MEDIA_DELIVERY_BASE_URL", "http://127.0.0.1:8788"),
+            ("MEDIA_DELIVERY_BASE_URL", "http://127.0.0.1:8787/other"),
+            ("B2_ENDPOINT_URL", "http://127.0.0.1:8787"),
+        ):
+            with self.subTest(key=key, value=value):
+                config = deepcopy(self.config)
+                config["B2_BUCKET_NAME"] = "lumispixel-production-media"
+                config["MEDIA_DELIVERY_BASE_URL"] = "http://127.0.0.1:8787"
+                config[key] = value
+                env = dict(self.env, LUMISPIXEL_IP1_TARGET_SHA256=target_fingerprint(config),
+                           LUMISPIXEL_IP1_SHARED_GALLERY_DEV_VERIFIED="1")
+                with self.assertRaises(ImproperlyConfigured):
+                    validate_targets(config, env)
+
+    def test_shared_exception_never_applies_to_upload_buckets(self):
+        self.config.update(
+            B2_BUCKET_NAME="lumispixel-production-media",
+            USER_UPLOAD_STORAGE_BACKEND="b2",
+            B2_SITE_BUCKET_NAME="lumispixel-production-media",
+            B2_PRIVATE_UPLOAD_BUCKET_NAME="lumispixel-dev-private-media",
+            SITE_MEDIA_DELIVERY_BASE_URL="https://site-media-dev.lumispixel.com",
+        )
+        env = dict(self.env, LUMISPIXEL_IP1_TARGET_SHA256=target_fingerprint(self.config),
+                   LUMISPIXEL_IP1_SHARED_GALLERY_DEV_VERIFIED="1")
+        with self.assertRaises(ImproperlyConfigured):
+            validate_targets(self.config, env)
