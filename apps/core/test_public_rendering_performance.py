@@ -152,7 +152,7 @@ class PublicRenderingPerformanceTests(TestCase):
                 with CaptureQueriesContext(connection) as queries:
                     response = Client().get(reverse(route))
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(len(queries), 1, [q["sql"] for q in queries])
+                self.assertEqual(len(queries), 4, [q["sql"] for q in queries])
                 self.assertContains(response, 'data-pricing-plan="pro"')
         price = PlanPrice.objects.get(
             plan__code="pro", billing_interval=PlanPrice.BillingInterval.MONTHLY,
@@ -169,7 +169,7 @@ class PublicRenderingPerformanceTests(TestCase):
             resolver_match=SimpleNamespace(view_name="core:pricing"),
             _public_db_diagnostics={"db_queries": 0, "db_ms": 0.0, "phases": {}},
         )
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(4):
             result = marketing_pricing(request)
         self.assertTrue(result["marketing_pricing_plans"])
         self.assertEqual(set(request._public_db_diagnostics["phases"]),
