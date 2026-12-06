@@ -4,8 +4,66 @@
 {% block body_class %}page-home lpp-public{% endblock %}
 {% block viewport_content %}width=device-width, initial-scale=1{% endblock %}
 {% block extra_css %}
+{# MP7.13.5.11.3C: matching preload only, then one render-blocking stylesheet. #}
+<link rel="preload" as="style" data-home-css-preload href="{% static 'css/public_home_mobile.bundle.css' %}" media="not all and (min-width: 768px)">
+<link rel="preload" as="style" data-home-css-preload href="{% static 'css/public_home_desktop.bundle.css' %}" media="(min-width: 768px)">
+<script id="lpp-home-css-loader"
+        data-mobile="{% static 'css/public_home_mobile.bundle.css' %}"
+        data-desktop="{% static 'css/public_home_desktop.bundle.css' %}">
+(() => {
+    "use strict";
+    const anchor = document.currentScript;
+    const desktop = matchMedia("(min-width: 768px)");
+    const sheets = new Map();
+    const desired = () => desktop.matches ? "desktop" : "mobile";
+    let active = null;
+    function activate(name) {
+        const next = sheets.get(name);
+        if (!next || !next.ready) return;
+        // Keep the previous bundle applied until the replacement is ready.
+        next.link.media = "all";
+        if (active && active !== name) sheets.get(active).link.media = "not all";
+        active = name;
+    }
+    function request(name, initial = false) {
+        const existing = sheets.get(name);
+        if (existing) {
+            if (existing.ready && name === desired()) activate(name);
+            return;
+        }
+        const link = document.createElement("link");
+        const entry = {link, ready: false};
+        sheets.set(name, entry);
+        link.rel = "stylesheet";
+        link.href = anchor.dataset[name];
+        link.dataset.homeCss = name;
+        link.media = initial ? "all" : "not all";
+        if (initial) link.setAttribute("blocking", "render");
+        link.addEventListener("load", () => {
+            entry.ready = true;
+            if (name === desired() || !active) activate(name);
+        }, {once: true});
+        link.addEventListener("error", () => {
+            sheets.delete(name);
+            link.remove();
+            // A failed initial request may use the other bundle as a shared
+            // style fallback. A later breakpoint crossing retries the desired
+            // bundle; no automatic retry loop.
+            if (!active && initial) request(name === "mobile" ? "desktop" : "mobile");
+        }, {once: true});
+        anchor.before(link);
+    }
+    request(desired(), true);
+    // Preloads are only for discovery during initial parsing. The controller
+    // owns subsequent requests, including orientation/viewport changes.
+    document.querySelectorAll("[data-home-css-preload]").forEach(link => link.remove());
+    desktop.addEventListener("change", () => request(desired()));
+})();
+</script>
+<noscript>
 <link rel="stylesheet" href="{% static 'css/public_home_mobile.bundle.css' %}" media="not all and (min-width: 768px)">
 <link rel="stylesheet" href="{% static 'css/public_home_desktop.bundle.css' %}" media="(min-width: 768px)">
+</noscript>
 {% endblock %}
 
 
