@@ -69,6 +69,15 @@ class PublicRenderingPerformanceTests(TestCase):
         notification.mark_read()
         self.assertNotContains(self.client.get(reverse("core:products")), "Notifications, 1 unread")
 
+    def test_get_started_initial_native_navigation_and_lcp_contract(self):
+        response = self.client.get(reverse("accounts:get-started"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-lpp-native-menu")
+        self.assertContains(response, 'alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="high"')
+        self.assertContains(response, 'playfair-display-latin-wght-italic.woff2')
+        self.assertContains(response, 'rel="preload" as="image" fetchpriority="high"')
+        self.assertNotContains(self.client.get(reverse("core:products")), "data-lpp-native-menu")
+
     def test_public_subset_covers_account_and_notification_icons(self):
         import re
         from pathlib import Path

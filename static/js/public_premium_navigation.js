@@ -6,6 +6,7 @@
   const content = root.querySelector('#lpp-nav-content');
   const toggle = root.querySelector('.lpp-nav__toggle');
   const label = toggle.querySelector('[data-lpp-toggle-label]');
+  const nativeMenu = root.querySelector('[data-lpp-native-menu]');
   const disclosures = Array.from(root.querySelectorAll('[data-lpp-disclosure]'));
   const mobile = window.matchMedia('(max-width: 1279px)');
   const drawer = document.getElementById('notification-drawer');
@@ -22,6 +23,7 @@
       closePanels();
       if (restore && mobile.matches) toggle.focus();
     }
+    if (nativeMenu) nativeMenu.open = mobile.matches && open;
     content.hidden = mobile.matches && !open;
     toggle.setAttribute('aria-expanded', String(mobile.matches && open));
     label.textContent = mobile.matches && open ? 'Close' : 'Menu';
@@ -31,9 +33,10 @@
     const wasInside = content.contains(focused);
     const wasToggle = focused === toggle;
     toggle.hidden = !mobile.matches;
-    if (mobile.matches && wasInside) setMobileOpen(true);
+    if (mobile.matches && (wasInside || nativeMenu?.open)) setMobileOpen(true);
     else if (mobile.matches) setMobileOpen(false);
     else {
+      if (nativeMenu) nativeMenu.open = false;
       content.hidden = false;
       toggle.setAttribute('aria-expanded', 'false');
       label.textContent = 'Menu';
@@ -92,7 +95,12 @@
     mobile.addEventListener('change', () => requestAnimationFrame(loadVisibleImages));
   }
   mobile.addEventListener('change', syncLayout);
-  toggle.addEventListener('click', () => setMobileOpen(content.hidden, !content.hidden));
+  toggle.addEventListener('click', event => {
+    // Native summary is usable before enhancement. Afterwards the existing
+    // navigation controller owns the same disclosure state and focus logic.
+    if (nativeMenu) event.preventDefault();
+    setMobileOpen(content.hidden, !content.hidden);
+  });
   disclosures.forEach(panel => {
     panel.querySelector('summary').addEventListener('click', () => {
       if (!panel.open) closePanels(panel);

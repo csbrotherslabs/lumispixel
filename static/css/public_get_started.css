@@ -59,8 +59,58 @@
 @media(prefers-reduced-motion:reduce) { .get-started-page .lpp-entry * { scroll-behavior:auto; transition:none; } }
 
 /* MP7.11.1 — Restore shared public shell and original photographic closing. */
-.get-started-page.lpp-public:has(.lpp-nav[data-lpp-enhanced]) .lpp-entry {
+/* Reserve the final fixed-header offset from the first styled paint, not
+   when the deferred navigation script eventually runs. The native mobile
+   disclosure controls the single navigation tree even without JavaScript. */
+.get-started-page.lpp-public .lpp-entry {
   padding-top:calc(var(--lpp-nav-height,76px) + clamp(2rem,5vw,4rem));
+}
+.get-started-page .header.lpp-nav.lpp-public {
+  position:fixed !important; inset:0 0 auto; background:rgb(20 19 19 / .94);
+}
+.get-started-page .lpp-nav.lpp-public .lpp-nav__native-menu { display:none; }
+.get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__bar { flex-wrap:nowrap; }
+.get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__content {
+  flex-basis:auto; flex-wrap:nowrap; padding-bottom:0;
+}
+.get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__list {
+  flex-wrap:nowrap; justify-content:center;
+}
+.get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__group:has(details[open]) {
+  display:flex; flex-basis:auto;
+}
+.get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__panel {
+  position:absolute; top:calc(100% + .5rem); left:50%; transform:translateX(-50%);
+  width:min(calc(100% - 2 * var(--lpp-gutter)),1360px);
+  max-height:calc(100dvh - var(--lpp-nav-height) - 16px);
+  overflow:auto; overscroll-behavior:contain;
+}
+.get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__account-panel {
+  position:absolute; right:0; top:calc(100% + 10px);
+  max-height:calc(100dvh - var(--lpp-nav-height) - 16px);
+  overflow-y:auto; overscroll-behavior:contain;
+}
+@media(max-width:1279px) {
+  .get-started-page .lpp-nav.lpp-public .lpp-nav__native-menu { display:block; }
+  .get-started-page .lpp-nav.lpp-public .lpp-nav__native-menu > summary {
+    display:inline-flex; list-style:none;
+  }
+  .get-started-page .lpp-nav.lpp-public .lpp-nav__native-menu > summary::-webkit-details-marker { display:none; }
+  .get-started-page .lpp-nav.lpp-public .lpp-nav__native-menu:not([open]) ~ .lpp-nav__content { display:none; }
+  .get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__bar { flex-wrap:wrap; }
+  .get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__content {
+    flex-basis:100%; padding:0 4px 1rem;
+    max-height:calc(100vh - var(--lpp-nav-height) - 12px);
+    max-height:calc(100dvh - var(--lpp-nav-height) - 12px);
+    overflow-y:auto; overscroll-behavior:contain;
+  }
+  .get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__group:has(details[open]) { display:block; }
+  .get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__panel {
+    position:static; transform:none; width:100%; max-height:none; overflow:visible;
+  }
+  .get-started-page .lpp-nav.lpp-public:not([data-lpp-enhanced]) .lpp-nav__account-panel {
+    position:static; width:100%; max-height:none; margin-top:8px; overflow:visible;
+  }
 }
 .get-started-page .lpp-entry__mobile-signin a:hover { color:#921333; text-decoration:underline; }
 .get-started-page .lpp-entry :is(a,button):focus-visible { outline:3px solid #921333; outline-offset:3px; }
@@ -74,7 +124,7 @@
 .get-started-page .lumis-get-started__closing-copy p i { display:block; width:62px; height:1px; background:rgba(27,27,29,.5); }
 @media(max-width:767px) {
   .get-started-page .lpp-entry__inner { width:calc(100% - 32px); }
-  .get-started-page.lpp-public:has(.lpp-nav[data-lpp-enhanced]) .lpp-entry { padding-top:calc(var(--lpp-nav-height,68px) + 1.5rem); }
+  .get-started-page.lpp-public .lpp-entry { padding-top:calc(var(--lpp-nav-height,68px) + 1.5rem); }
   .get-started-page .lumis-get-started__closing,.get-started-page .lumis-get-started__closing-copy { min-height:190px; }
   .get-started-page .lumis-get-started__closing blockquote { font-size:clamp(21px,6vw,26px); }
   .get-started-page .lumis-get-started__closing-copy p { gap:11px; font-size:8px; letter-spacing:.22em; }

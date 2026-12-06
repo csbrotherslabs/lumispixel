@@ -3,7 +3,12 @@
 <header class="header lpp-nav lpp-public" data-lpp-navigation data-lpp-theme="dark">
     <div class="lpp-nav__bar">
         <a class="lpp-nav__brand" href="{% url 'core:index' %}">{% public_srcset 'img/lumis_logo_v1.png' as responsive_set %}<img src="{% static 'img/lumis_logo_v1.png' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 767px) 120px, 150px"{% endif %} alt="LumisPixel" decoding="async" fetchpriority="low"></a>
+        {% if premium_nav.route == 'accounts:get-started' %}
+        {# Native disclosure supplies a stable, usable initial mobile menu before JS. #}
+        <details class="lpp-nav__native-menu" data-lpp-native-menu><summary class="lpp-nav__toggle" aria-controls="lpp-nav-content"><span aria-hidden="true" class="lpp-nav__hamburger"></span><span data-lpp-toggle-label>Menu</span></summary></details>
+        {% else %}
         <button type="button" class="lpp-nav__toggle" aria-controls="lpp-nav-content" aria-expanded="false" hidden><span aria-hidden="true" class="lpp-nav__hamburger"></span><span data-lpp-toggle-label>Menu</span></button>
+        {% endif %}
         <div class="lpp-nav__content" id="lpp-nav-content">
             <nav aria-label="Primary navigation">
                 <ul class="lpp-nav__list">

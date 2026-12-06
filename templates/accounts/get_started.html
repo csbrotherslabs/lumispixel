@@ -86,7 +86,7 @@
   </div>
 </section>
 <section class="lumis-get-started__closing" aria-label="LumisPixel community statement">
-    {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="100vw"{% endif %} alt="Mountain landscape at sunset" loading="lazy" decoding="async" fetchpriority="low">
+    {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="100vw"{% endif %} alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="high">
     <div class="lumis-get-started__closing-shade" aria-hidden="true"></div>
     <div class="lumis-get-started__closing-copy">
       <blockquote>“Photography brings people together. <br>LumisPixel helps make it last.”</blockquote>
