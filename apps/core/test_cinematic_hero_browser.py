@@ -782,6 +782,54 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             context.close()
 
 
+
+    def test_account_entry_native_scripts_and_password_visibility(self):
+        from playwright.sync_api import expect
+        for width in (390, 1440):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    scripts, errors = [], []
+                    page.on("request", lambda req: scripts.append(req.url) if req.resource_type == "script" else None)
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    for route in ("accounts:get-started", "accounts:login", "accounts:client-signup",
+                                  "accounts:photographer-signup", "accounts:password-reset",
+                                  "accounts:password-reset-done", "accounts:password-reset-complete",
+                                  "accounts:verification-pending"):
+                        scripts.clear()
+                        page.goto(self.live_server_url + reverse(route))
+                        expect(page.locator("[data-lpp-navigation]")).to_have_attribute("data-lpp-enhanced", "")
+                        expect(page.locator("#preloader, #bnz-pointer")).to_have_count(0)
+                        expect(page.locator("#main-content h1").first).to_be_visible()
+                        self.assertFalse(any("/js/jquery-" in url or "/js/theme.js" in url
+                                             or "/plugins/isotope/" in url or "/js/bootstrap.min.js" in url
+                                             for url in scripts), scripts)
+                        if route in ("accounts:login", "accounts:client-signup", "accounts:photographer-signup"):
+                            password = page.locator("[data-password-visibility] input[type=password]").first
+                            expect(password).to_be_visible()
+                            field = page.locator("#" + password.get_attribute("id"))
+                            control = field.locator("..").locator(".lumis-password-toggle")
+                            field.fill("Example-password-123")
+                            control.click()
+                            expect(control).to_have_attribute("aria-pressed", "true")
+                            expect(field).to_have_attribute("type", "text")
+                            expect(field).to_have_value("Example-password-123")
+                            control.click()
+                            expect(field).to_have_attribute("type", "password")
+                        if route == "accounts:login" and width >= 768:
+                            carousel = page.locator("[data-login-carousel]")
+                            expect(carousel.locator(".swiper-slide-active")).to_be_visible()
+                            before = carousel.evaluate("(el) => el.swiper.realIndex")
+                            carousel.locator(".swiper-button-next").click()
+                            self.assertNotEqual(carousel.evaluate("(el) => el.swiper.realIndex"), before)
+                        else:
+                            self.assertFalse(any("/plugins/" in url for url in scripts), scripts)
+                    self.assertEqual(errors, [])
+                finally:
+                    context.close()
+
     def test_products_overview_responsive_navigation_and_no_script(self):
         from playwright.sync_api import expect
         cases = ((1440, 900, True), (768, 1024, True), (390, 844, True), (320, 720, False))

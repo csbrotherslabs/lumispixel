@@ -31,6 +31,17 @@ ACCOUNT_ENTRY_ROUTES = frozenset({
     "accounts:password-reset-required",
 })
 
+# Account pages with self-contained CSS; legacy form styling is migrated separately.
+LEAN_ACCOUNT_CSS_ROUTES = frozenset({
+    "accounts:get-started", "accounts:password-reset",
+    "accounts:password-reset-done", "accounts:password-reset-confirm",
+    "accounts:password-reset-complete",
+})
+PASSWORD_CONTROL_ROUTES = frozenset({
+    "accounts:login", "accounts:client-signup",
+    "accounts:photographer-signup", "accounts:password-reset-confirm",
+})
+
 
 @register.simple_tag
 def premium_navigation(request):
@@ -51,8 +62,10 @@ def premium_navigation(request):
         group = "resources"
     elif route in COMPANY_ROUTES:
         group = "company"
-    return {"enabled": bool(group) or route in ACCOUNT_ENTRY_ROUTES,
-            "group": group, "route": route,
-            "lean_assets": route in {"core:index", "core:pricing", "core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling",
+    lean_assets = route in LEAN_ACCOUNT_CSS_ROUTES or route in {"core:index", "core:pricing", "core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling",
                             "photographers:websites", "clients:for_clients", "marketplace:find_photographer",
-                            "marketplace:marketplace", "accounts:find-photos-placeholder"}}
+                            "marketplace:marketplace", "accounts:find-photos-placeholder"}
+    return {"enabled": bool(group) or route in ACCOUNT_ENTRY_ROUTES,
+            "group": group, "route": route, "lean_assets": lean_assets,
+            "lean_scripts": lean_assets or route in ACCOUNT_ENTRY_ROUTES,
+            "password_control": route in PASSWORD_CONTROL_ROUTES}

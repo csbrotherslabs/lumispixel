@@ -576,9 +576,32 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(legacy, "js/public_lean_shell.js")
         self.assertContains(legacy, "css/main.css", count=1)
         self.assertNotContains(legacy, "css/public_foundation.css")
-        entry = self.client.get(reverse("accounts:get-started"))
-        self.assertContains(entry, "css/main.css", count=1)
-        self.assertNotContains(entry, "css/public_foundation.css")
+        for route in ("accounts:get-started", "accounts:password-reset",
+                      "accounts:password-reset-done", "accounts:password-reset-complete",
+                      "accounts:login", "accounts:client-signup",
+                      "accounts:photographer-signup", "accounts:verification-pending"):
+            with self.subTest(route=route):
+                entry = self.client.get(reverse(route))
+                self.assertContains(entry, "js/public_lean_shell.js", count=1)
+                self.assertNotContains(entry, 'id="preloader"')
+                self.assertNotContains(entry, 'id="bnz-pointer"')
+                self.assertNotContains(entry, 'id="marketing-pricing-data"')
+                for asset in legacy_scripts:
+                    if route == "accounts:login" and asset == "plugins/swiper/swiper-bundle.min.js":
+                        self.assertContains(entry, "js/public_login_carousel.js", count=1)
+                        self.assertContains(entry, "data-swiper-src=")
+                        continue
+                    self.assertNotContains(entry, asset)
+                if route == "accounts:get-started" or route.startswith("accounts:password-reset"):
+                    self.assertContains(entry, "css/public_foundation.css", count=1)
+                    self.assertNotContains(entry, "css/main.css")
+                else:
+                    self.assertContains(entry, "css/main.css", count=1)
+                    self.assertNotContains(entry, "css/public_foundation.css")
+                if route in ("accounts:login", "accounts:client-signup", "accounts:photographer-signup"):
+                    self.assertContains(entry, "js/password_visibility.js", count=1)
+                else:
+                    self.assertNotContains(entry, "js/password_visibility.js")
         foundation = Path(finders.find("css/public_foundation.css"))
         self.assertLess(foundation.stat().st_size, 12_000)
         self.assertNotIn("@import", foundation.read_text(encoding="utf-8"))

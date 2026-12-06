@@ -18,3 +18,9 @@ Record failures and correct them on the feature branch; rerun relevant tests and
 Existing lean-assets routes now load public_foundation.css and direct font/icon stylesheets instead of main.css and its transitive legacy dependencies. Existing page styles, route list, JavaScript, design tokens and authenticated navigation remain in place. Non-lean routes (including Get Started and account entry) retain the original pipeline until explicitly migrated. Font and icon payload optimization, production compression and page-specific asset trimming are separate phases.
 
 Acceptance: rerun core and account-entry regressions, the complete opt-in browser suite (no skips), and manually compare desktop/mobile visuals and authenticated navigation. Collect fresh mobile and desktop Lighthouse reports under equivalent conditions. Source size reductions are not measured performance gains. No deployment until acceptance.
+
+## MP7.13.5.3 — Account-entry script isolation
+
+All account-entry routes use native public navigation, back-to-top and alert scripts without the generic preloader or legacy plugin initialization. Get Started and the four recovery views also use the public CSS foundation. Login, signup, verification and placeholder markup retain legacy CSS until separately migrated. Password controls remain deferred on applicable routes. Desktop login retains its Swiper configuration through a dedicated initializer, no initial mobile Swiper request, and a scrollable desktop fallback. Backend auth, CSRF, next, reset, verification and workspace logic is unchanged.
+
+Acceptance: rerun core and accounts regressions, targeted account-entry browser method and complete opt-in browser suite. Manually inspect signed-in entry and invalid recovery/verification links, and repeat Lighthouse audits. No release before validation.

@@ -94,11 +94,11 @@
     <h2 id="login-feature-carousel-title">LumisPixel workflow features</h2>
   </div>
 
-  <div class="swiper-container swiper-gallery-two has-radius workflow-carousel workflow-carousel--login login-feature-carousel" aria-label="LumisPixel login feature carousel">
+  <div class="swiper-container swiper-gallery-two has-radius workflow-carousel workflow-carousel--login login-feature-carousel" data-login-carousel data-swiper-src="{% static 'plugins/swiper/swiper-bundle.min.js' %}" aria-label="LumisPixel login feature carousel">
     <div class="swiper-wrapper">
       <div class="swiper-slide">
         <article class="login-feature-slide">
-          <img class="login-feature-slide__image" src="{% static 'img/landing/gallery/creative-rainbow-portrait.webp' %}" alt="Photographer reviewing images on a professional workstation">
+          <img class="login-feature-slide__image" loading="lazy" decoding="async" src="{% static 'img/landing/gallery/creative-rainbow-portrait.webp' %}" alt="Photographer reviewing images on a professional workstation">
           <div class="login-feature-slide__overlay"></div>
           <div class="login-feature-slide__content">
             <span class="login-feature-slide__eyebrow">Workflow</span>
@@ -112,7 +112,7 @@
 
       <div class="swiper-slide">
         <article class="login-feature-slide">
-          <img class="login-feature-slide__image" src="{% static 'img/landing/gallery/destination-northern-lights.webp' %}" alt="Event portraits organized for AI photo discovery">
+          <img class="login-feature-slide__image" loading="lazy" decoding="async" src="{% static 'img/landing/gallery/destination-northern-lights.webp' %}" alt="Event portraits organized for AI photo discovery">
           <div class="login-feature-slide__overlay"></div>
           <div class="login-feature-slide__content">
             <span class="login-feature-slide__eyebrow">Discovery</span>
@@ -126,7 +126,7 @@
 
       <div class="swiper-slide">
         <article class="login-feature-slide">
-          <img class="login-feature-slide__image" src="{% static 'img/landing/gallery/destination-coastal-fishing-village.webp' %}" alt="Beautiful client gallery delivered as a polished photo collection">
+          <img class="login-feature-slide__image" loading="lazy" decoding="async" src="{% static 'img/landing/gallery/destination-coastal-fishing-village.webp' %}" alt="Beautiful client gallery delivered as a polished photo collection">
           <div class="login-feature-slide__overlay"></div>
           <div class="login-feature-slide__content">
             <span class="login-feature-slide__eyebrow">Galleries</span>
@@ -140,7 +140,7 @@
 
       <div class="swiper-slide">
         <article class="login-feature-slide">
-          <img class="login-feature-slide__image" src="{% static 'img/landing/gallery/audience-hire-photographer.webp' %}" alt="Photographer and client planning a professional photography session">
+          <img class="login-feature-slide__image" loading="lazy" decoding="async" src="{% static 'img/landing/gallery/audience-hire-photographer.webp' %}" alt="Photographer and client planning a professional photography session">
           <div class="login-feature-slide__overlay"></div>
           <div class="login-feature-slide__content">
             <span class="login-feature-slide__eyebrow">Marketplace</span>
@@ -154,7 +154,7 @@
 
       <div class="swiper-slide">
         <article class="login-feature-slide">
-          <img class="login-feature-slide__image" src="{% static 'img/landing/gallery/executive-portrait.webp' %}" alt="Photo editing workstation with a refined portrait preview">
+          <img class="login-feature-slide__image" loading="lazy" decoding="async" src="{% static 'img/landing/gallery/executive-portrait.webp' %}" alt="Photo editing workstation with a refined portrait preview">
           <div class="login-feature-slide__overlay"></div>
           <div class="login-feature-slide__content">
             <span class="login-feature-slide__eyebrow">Editing</span>
@@ -168,7 +168,7 @@
 
       <div class="swiper-slide">
         <article class="login-feature-slide">
-          <img class="login-feature-slide__image" src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}" alt="Photography sales workspace for orders bookings and payments">
+          <img class="login-feature-slide__image" loading="lazy" decoding="async" src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}" alt="Photography sales workspace for orders bookings and payments">
           <div class="login-feature-slide__overlay"></div>
           <div class="login-feature-slide__content">
             <span class="login-feature-slide__eyebrow">Business</span>
@@ -189,3 +189,5 @@
   </div>
 </section>
 {% endblock %}
+
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/public_login_carousel.js' %}" defer></script>{% endblock %}

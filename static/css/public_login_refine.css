@@ -28,3 +28,13 @@ body.page-login .login-auth-card :is(a,button):focus-visible { outline:2px solid
 @media(max-width:767px) {
   body.page-login .login-feature-carousel-section { display:none !important; }
 }
+
+/* Desktop scroll fallback before initialization and without JavaScript. */
+body.page-login .login-feature-carousel:not([data-login-carousel-ready]) .swiper-wrapper {
+  overflow-x:auto; scroll-snap-type:x mandatory; gap:24px; transform:none;
+  align-items:stretch; padding-bottom:12px;
+}
+body.page-login .login-feature-carousel:not([data-login-carousel-ready]) .swiper-slide {
+  flex-shrink:0; scroll-snap-align:center; opacity:1; filter:none; transform:none;
+}
+body.page-login .login-feature-carousel:not([data-login-carousel-ready]) :is(.login-feature-carousel__nav,.login-feature-carousel__dots) { display:none; }
