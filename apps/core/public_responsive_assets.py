@@ -18,7 +18,7 @@ TARGETS = {
     "img/photographers/gallery/lumispixel-gallery-story-preview.webp": ((240,320,400,480,560,640,800,960), 86),
     "img/photographers/gallery/lumispixel-gallery-masonry-preview.webp": ((240,320,400,480,560,640,800,960), 86),
     "img/photographers/gallery/lumispixel-gallery-cinematic-preview.webp": ((240,320,400,480,560,640,800,960), 86),
-    "img/landing/gallery/destination-canyon-sunset.webp": ((320,480,560,640,720,768,960,1200), 78),
+    "img/landing/gallery/destination-canyon-sunset.webp": ((320,480,560,640,720,744,768,840,960,1200), 74),
     "img/landing/gallery/audience-hire-photographer.webp": ((320,480,560,640,720,768,960,1200), 84),
     "img/landing/gallery/marketplace-sample-portraits.webp": ((320,480,560,640,720,768,960,1200), 84),
     "img/landing/gallery/photo-match-event-result-01.webp": ((320,640,960), 84),
