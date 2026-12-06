@@ -1,6 +1,8 @@
 from django.db import DatabaseError
+from django.db.models import Prefetch
 
-from apps.billing.models import Plan, PlanAllowance, PlanPrice
+from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
+from apps.core.templatetags.premium_navigation import premium_navigation
 
 
 AUDIENCE = {
@@ -113,20 +115,33 @@ COMPARISON_ALLOWANCES = (
 
 
 def pricing_catalog(*, include_comparison=False):
+    allowance_keys = set(ALLOWANCE_ORDER)
+    if include_comparison:
+        allowance_keys.update(key for key, _ in COMPARISON_ALLOWANCES)
     plans = (
         Plan.objects.filter(is_active=True, is_public=True)
-        .prefetch_related("prices", "allowances")
+        .prefetch_related(
+            Prefetch("prices", queryset=PlanPrice.objects.filter(
+                is_active=True, currency="USD",
+            ).order_by("pk"), to_attr="_public_prices"),
+            Prefetch("allowances", queryset=PlanAllowance.objects.filter(
+                key__in=allowance_keys,
+            ).order_by("pk"), to_attr="_public_allowances"),
+        )
         .order_by("sort_order", "pk")
     )
     if include_comparison:
-        plans = plans.prefetch_related("entitlements")
+        plans = plans.prefetch_related(Prefetch(
+            "entitlements", queryset=PlanEntitlement.objects.filter(
+                code__in=[key for key, _ in COMPARISON_ENTITLEMENTS],
+            ).order_by("pk"), to_attr="_public_entitlements",
+        ))
     catalog = []
     for plan in plans:
         # The public catalog is USD. Do not silently display another
         # currency as dollars or choose an arbitrary multi-currency price.
-        prices = {item.billing_interval: item for item in plan.prices.all()
-                  if item.is_active and item.currency == "USD"}
-        allowances = {item.key: item for item in plan.allowances.all()}
+        prices = {item.billing_interval: item for item in plan._public_prices}
+        allowances = {item.key: item for item in plan._public_allowances}
         monthly = prices.get(PlanPrice.BillingInterval.MONTHLY)
         annual = prices.get(PlanPrice.BillingInterval.ANNUAL)
         custom = PlanPrice.BillingInterval.CUSTOM in prices
@@ -144,7 +159,7 @@ def pricing_catalog(*, include_comparison=False):
             "badge": "For professionals" if plan.code == "pro" else "",
         }
         if include_comparison:
-            entitlements = {entry.code: entry.enabled for entry in plan.entitlements.all()}
+            entitlements = {entry.code: entry.enabled for entry in plan._public_entitlements}
             item["comparison"] = {
                 **{key: _format_allowance(allowances[key]) if key in allowances else "Not specified"
                    for key, _ in COMPARISON_ALLOWANCES},
@@ -156,13 +171,15 @@ def pricing_catalog(*, include_comparison=False):
 
 
 def marketing_pricing(request):
-    route = getattr(getattr(request, "resolver_match", None), "view_name", "")
-    # These modern directory/demo pages have no pricing UI or JSON payload.
-    if route in {"core:gallery_demo", "core:products", "core:for_photographers", "galleries:client_galleries", "ai_engine:photo_search", "ai_engine:editing_culling",
-                 "photographers:websites", "photographers:public-theme-demo", "clients:for_clients",
-                 "marketplace:find_photographer", "marketplace:marketplace", "accounts:find-photos-placeholder"}:
-        return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
+    route = getattr(getattr(request, "resolver_match", None), "view_name", "") or ""
     include_comparison = route in {"core:index", "core:pricing"}
+    # Only the two catalog pages in the premium public shell consume pricing.
+    # Keep the legacy/non-premium contract for other templates; this is not
+    # an authorization boundary and does not cache commercial data globally.
+    if not include_comparison and (
+        premium_navigation(request)["enabled"] or route == "photographers:public-theme-demo"
+    ):
+        return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     try:
         catalog = pricing_catalog(include_comparison=include_comparison)
     except DatabaseError:
