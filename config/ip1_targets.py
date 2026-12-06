@@ -74,10 +74,33 @@ def validate_targets(config, environ):
             continue
         if backend != "b2":
             raise ImproperlyConfigured("IP1 remote storage must be B2.")
-        if any(not _get(config, key) or _production_label(_get(config, key)) for key in buckets):
-            raise ImproperlyConfigured("IP1 requires non-production-labelled B2 buckets.")
+        for key in buckets:
+            bucket = _get(config, key)
+            if not bucket:
+                raise ImproperlyConfigured("IP1 requires configured B2 buckets.")
+            if _production_label(bucket):
+                # The repository's original gallery architecture uses a
+                # shared bucket with private/dev/ and private/prod/ prefixes.
+                # Only this exact legacy gallery target can be acknowledged;
+                # never extend the exception to upload buckets or other names.
+                if not (key == "B2_BUCKET_NAME"
+                        and bucket == "lumispixel-production-media"
+                        and environ.get("LUMISPIXEL_IP1_SHARED_GALLERY_DEV_VERIFIED") == "1"):
+                    raise ImproperlyConfigured(
+                        "IP1 rejects production-labelled B2 buckets unless the known shared "
+                        "gallery bucket has verified development-prefix credentials and Worker isolation."
+                    )
+                if _get(config, delivery) not in {
+                    "http://127.0.0.1:8787", "https://media-dev.lumispixel.com"
+                }:
+                    raise ImproperlyConfigured("IP1 shared gallery bucket requires a known development Worker endpoint.")
         for key in ("B2_ENDPOINT_URL", delivery):
-            url = urlsplit(_get(config, key))
+            value = _get(config, key)
+            # Local Wrangler gallery Worker only; B2 and site media still
+            # require HTTPS. Do not accept arbitrary loopback ports or paths.
+            if key == "MEDIA_DELIVERY_BASE_URL" and value == "http://127.0.0.1:8787":
+                continue
+            url = urlsplit(value)
             host = url.hostname or ""
             if (url.scheme != "https" or not host or url.username or url.password
                     or _production_label(host)
