@@ -70,16 +70,24 @@ class DetailedPublicPerformanceTests(TestCase):
         request.resolver_match = SimpleNamespace(view_name="core:index")
 
         def view(request):
-            with public_phase(request, "pricing"):
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT %s", ["private-value"])
-                    cursor.fetchone()
+            with public_phase(request, "page_render"):
+                with public_phase(request, "pricing"):
+                    with public_phase(request, "pricing_read"):
+                        with connection.cursor() as cursor:
+                            cursor.execute("SELECT %s", ["private-value"])
+                            cursor.fetchone()
+                    with public_phase(request, "pricing_format"):
+                        pass
             return HttpResponse("ok")
         with self.assertLogs("lumispixel.public_performance", level="INFO") as logs:
             response = PublicPerformanceMiddleware(view)(request)
         event = json.loads(logs.records[0].getMessage())
         self.assertEqual(event["db_queries"], 1)
         self.assertEqual(event["phases"]["pricing"]["db_queries"], 1)
+        self.assertEqual(event["phases"]["page_render"]["db_queries"], 1)
+        self.assertEqual(event["phases"]["pricing_read"]["db_queries"], 1)
+        self.assertEqual(event["phases"]["pricing_format"]["db_queries"], 0)
+        self.assertIn("pricing_read;dur=", response["Server-Timing"])
         self.assertIn("db-count;desc=\"1\"", response["Server-Timing"])
         self.assertNotIn("private-value", logs.records[0].getMessage())
         self.assertNotIn("do-not-log", logs.records[0].getMessage())
