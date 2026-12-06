@@ -5,7 +5,7 @@ from django.db.models import Prefetch
 
 from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
 from apps.core.templatetags.premium_navigation import premium_navigation
-from apps.core.public_performance import measure_public_phase, public_phase
+from apps.core.public_performance import measure_public_phase, profile_catalog_db, public_phase
 from apps.core.public_navigation_data import load_public_navigation
 
 
@@ -151,7 +151,8 @@ def _prefetched_pricing_plans(*, include_comparison=False):
 
 def pricing_catalog(*, include_comparison=False, request=None):
     with public_phase(request, "pricing_read"):
-        plans = _prefetched_pricing_plans(include_comparison=include_comparison)
+        with profile_catalog_db(request):
+            plans = _prefetched_pricing_plans(include_comparison=include_comparison)
     with public_phase(request, "pricing_format"):
         return _format_pricing_catalog(plans, include_comparison=include_comparison)
 
