@@ -113,3 +113,29 @@ class PricingMarketingSynchronizationTests(TestCase):
                 self.assertContains(response, "Pricing is temporarily unavailable")
                 self.assertNotContains(response, 'data-pricing-plan="pro"')
                 self.assertNotContains(response, "$20 / month")
+
+    def test_pricing_heading_hierarchy_preserves_shared_homepage_component(self):
+        pricing = self.client.get(reverse("core:pricing"))
+        self.assertEqual(pricing.status_code, 200)
+        heading = '<h2 class="lpp-a11y-sr" id="lpp-pricing-plans-title">Pricing plans</h2>'
+        self.assertContains(pricing, heading, count=1, html=True)
+        self.assertContains(pricing, 'aria-labelledby="lpp-pricing-plans-title"', count=1)
+        content = pricing.content.decode()
+        self.assertLess(content.index('<h1 class="lpp-display" id="lpp-pricing-title">'), content.index(heading))
+        self.assertLess(content.index(heading), content.index('<h3>Free</h3>'))
+
+        homepage = self.client.get(reverse("core:index"))
+        self.assertEqual(homepage.status_code, 200)
+        self.assertContains(homepage, '<h2 class="lpp-heading" id="lpp-pricing-title">', count=1)
+        self.assertNotContains(homepage, 'lpp-pricing-plans-title')
+        self.assertContains(homepage, 'aria-label="Pricing plans"')
+        for response in (pricing, homepage):
+            for name in ("Free", "Pro", "Studio", "Enterprise"):
+                self.assertContains(response, f"<h3>{name}</h3>", html=True)
+
+    def test_empty_pricing_catalog_has_no_orphan_plan_group_heading(self):
+        Plan.objects.update(is_public=False)
+        response = self.client.get(reverse("core:pricing"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Pricing is temporarily unavailable")
+        self.assertNotContains(response, 'lpp-pricing-plans-title')
