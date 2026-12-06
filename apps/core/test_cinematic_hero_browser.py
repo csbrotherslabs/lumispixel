@@ -796,7 +796,15 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 self.assertFalse(any("/plugins/" in url or "/js/theme.js" in url
                                      or "/js/jquery-" in url for url in scripts), scripts)
                 self.assertTrue(any("/css/public_core.bundle.css" in url for url in stylesheets), stylesheets)
-                self.assertTrue(any("/css/public_shell.bundle.css" in url for url in stylesheets), stylesheets)
+                shell_name = {
+                    "core:index": "public_catalog_shell.bundle.css",
+                    "core:pricing": "public_pricing.bundle.css",
+                }.get(route, "public_shell.bundle.css")
+                self.assertTrue(any("/css/" + shell_name in url for url in stylesheets), stylesheets)
+                if route in ("core:index", "core:pricing"):
+                    self.assertFalse(any("/css/public_shell.bundle.css" in url for url in stylesheets), stylesheets)
+                if route == "core:pricing":
+                    self.assertFalse(any("/css/public_pricing_experience.css" in url for url in stylesheets), stylesheets)
                 self.assertFalse(any(name in url for url in stylesheets for name in
                     ("/css/public_foundation.css", "/css/public_fonts.css", "/css/public_icons.css")), stylesheets)
                 self.assertFalse(any("fonts.googleapis.com" in url or "bootstrap-icons.css" in url
@@ -906,7 +914,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     self.assertAlmostEqual(main_before["y"], main_after["y"], delta=1)
                     closing = page.locator(".lumis-get-started__closing > img")
                     expect(closing).to_have_attribute("loading", "eager")
-                    expect(closing).to_have_attribute("fetchpriority", "auto")
+                    expect(closing).to_have_attribute("fetchpriority", "high")
                     if width < 1280:
                         nav.locator(".lpp-nav__toggle").click()
                         expect(content).to_be_visible()
@@ -915,7 +923,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 finally:
                     context.close()
 
-    def test_get_started_lean_css_and_desktop_image_preload(self):
+    def test_get_started_lean_css_and_responsive_image_preload(self):
         from playwright.sync_api import expect
 
         for width, height in ((412, 823), (1440, 900)):
@@ -934,9 +942,15 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                          for url in urls), urls)
                     preload = page.locator('link[rel="preload"][as="image"]')
                     expect(preload).to_have_count(1)
-                    expect(preload).to_have_attribute("media", "(min-width: 768px)")
-                    self.assertEqual(preload.evaluate("(el) => matchMedia(el.media).matches"), width >= 768)
+                    expect(preload).to_have_attribute("fetchpriority", "high")
+                    self.assertFalse(preload.evaluate("(el) => el.hasAttribute('media')"))
                     image = page.locator(".lumis-get-started__closing > img")
+                    expect(image).to_have_attribute("fetchpriority", "high")
+                    if image.get_attribute("srcset"):
+                        self.assertEqual(preload.get_attribute("imagesrcset"), image.get_attribute("srcset"))
+                        self.assertEqual(preload.get_attribute("imagesizes"), image.get_attribute("sizes"))
+                    else:
+                        self.assertEqual(preload.get_attribute("href"), image.get_attribute("src"))
                     image.scroll_into_view_if_needed()
                     page.wait_for_function("document.querySelector('.lumis-get-started__closing > img').naturalWidth > 0")
                     self.assertEqual(len({url for url in urls if "destination-canyon-sunset" in url}), 1, urls)
