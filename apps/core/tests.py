@@ -746,6 +746,38 @@ class MarketingBehaviorTests(TestCase):
         self.assertContains(guide, f'href="{reverse("accounts:login")}"')
         self.assertNotContains(guide, 'type="file"')
 
+    def test_photo_access_guide_is_read_only_and_does_not_expose_private_access(self):
+        from apps.accounts.models import ClientProfile, User
+
+        url = reverse("accounts:find-photos-placeholder")
+        anonymous = self.client.get(url)
+        self.assertEqual(anonymous.status_code, 200)
+        self.assertContains(anonymous, "Sign in")
+        self.assertNotContains(anonymous, "Open client dashboard")
+        self.assertEqual(self.client.head(url).status_code, 200)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        for route in ("clients:dashboard", "accounts:photographer-dashboard",
+                      "accounts:marketplace-request-placeholder"):
+            with self.subTest(route=route):
+                private = self.client.get(reverse(route))
+                self.assertEqual(private.status_code, 302)
+                self.assertTrue(private.url.startswith(reverse("accounts:login")))
+
+        user = User.objects.create_user(
+            email="photo-guide@example.com", password="StrongPass123!",
+            email_verified=True, account_status=User.AccountStatus.ACTIVE,
+        )
+        self.client.force_login(user)
+        non_client = self.client.get(url)
+        self.assertContains(non_client, "Manage your account")
+        self.assertNotContains(non_client, "Open client dashboard")
+
+        ClientProfile.objects.create(user=user, onboarding_completed=True)
+        client = self.client.get(url)
+        self.assertContains(client, "Open client dashboard")
+        self.assertContains(client, f'href="{reverse("clients:dashboard")}"')
+        self.assertNotContains(client, 'type="file"')
+
     def test_marketplace_marketing_is_an_honest_preview(self):
         for route in ("marketplace:find_photographer", "marketplace:marketplace"):
             with self.subTest(route=route):
@@ -763,7 +795,7 @@ class MarketingBehaviorTests(TestCase):
     def test_marketing_mobile_rails_and_compact_headings(self):
         routes = (
             ("core:products", "Products", 1),
-            ("core:for_photographers", "Photographer Workspace", 1),
+            ("core:for_photographers", "Photographer Workspace.", 1),
             ("galleries:client_galleries", "Client Galleries", 2),
             ("ai_engine:photo_search", "AI Photo Tools", 1),
             ("ai_engine:editing_culling", "AI Editing &amp; Culling", 1),

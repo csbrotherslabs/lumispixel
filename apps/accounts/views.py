@@ -398,8 +398,12 @@ def client_dashboard(request):
     return redirect("clients:dashboard")
 
 
+@require_http_methods(["GET", "HEAD"])
+def photo_access_guide(request):
+    """Public instructions only; actual gallery and dashboard access remains protected."""
+    return render(request, "accounts/photo_access_guide.html")
+
+
 @login_required
 def placeholder_view(request, title):
-    if title == "Find My Photos":
-        return render(request, "accounts/photo_access_guide.html")
     return render(request, "accounts/placeholder.html", {"title": title})
