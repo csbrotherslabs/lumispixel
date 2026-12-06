@@ -8,27 +8,33 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from PIL import Image, ImageOps
 
-from apps.core.public_responsive_assets import MANIFEST, TARGETS, variant_name
+from apps.core.public_responsive_assets import MANIFEST, TARGETS, allowed_width, variant_format, variant_name
 
 
 def digest(payload):
     return hashlib.sha256(payload).hexdigest()
 
 
-def build_variant(original, width, quality):
+def build_variant(original, width, quality, *, image_format="WEBP"):
     height = max(1, round(original.height * width / original.width))
     image = original.resize((width, height), Image.Resampling.LANCZOS)
     out = BytesIO()
-    options = {"method": 6, "icc_profile": original.info.get("icc_profile", b"")}
-    if quality is None:
-        options["lossless"] = True
+    options = {}
+    if original.info.get("icc_profile"):
+        options["icc_profile"] = original.info["icc_profile"]
+    if image_format == "PNG":
+        options["optimize"] = True
     else:
-        options["quality"] = quality
-    image.save(out, "WEBP", **options)
+        options["method"] = 6
+        if quality is None:
+            options["lossless"] = True
+        else:
+            options["quality"] = quality
+    image.save(out, image_format, **options)
     data = out.getvalue()
     with Image.open(BytesIO(data)) as decoded:
         decoded.load()
-        if decoded.size != (width, height):
+        if decoded.format != image_format or decoded.size != (width, height):
             raise ValueError("Unexpected derivative dimensions")
         if "A" in image.getbands() and "A" not in decoded.getbands():
             raise ValueError("Derivative lost transparency")
@@ -46,7 +52,7 @@ def atomic_write(path, payload):
 
 
 class Command(BaseCommand):
-    help = "Generate responsive public WebP derivatives; dry run by default."
+    help = "Generate responsive public WebP and PNG favicon derivatives; dry run by default."
 
     def add_arguments(self, parser):
         mode = parser.add_mutually_exclusive_group()
@@ -72,9 +78,10 @@ class Command(BaseCommand):
                     entry = {"width": original.width, "height": original.height,
                              "sha256": digest(raw), "variants": []}
                     for width in widths:
-                        if width >= original.width:
+                        if not allowed_width(source, width, original.width):
                             continue
-                        payload, height = build_variant(original, width, quality)
+                        payload, height = build_variant(original, width, quality,
+                                                        image_format=variant_format(source))
                         # Never publish a candidate that is larger than its source.
                         if len(payload) >= len(raw) * .95:
                             continue
@@ -112,7 +119,7 @@ class Command(BaseCommand):
                 seen = set()
                 for variant in entry["variants"]:
                     width = variant["width"]
-                    if width in seen or width not in TARGETS[source][0] or width >= entry["width"]:
+                    if width in seen or width not in TARGETS[source][0] or not allowed_width(source, width, entry["width"]):
                         raise ValueError(f"Unexpected width: {source}")
                     seen.add(width)
                     if variant["path"] != variant_name(source, width):
@@ -123,7 +130,8 @@ class Command(BaseCommand):
                         raise ValueError(f"Invalid derivative: {variant['path']}")
                     with Image.open(BytesIO(data)) as image:
                         image.load()
-                        if image.size != (width, max(1, round(entry["height"] * width / entry["width"]))):
+                        if (image.format != variant_format(source) or
+                                image.size != (width, max(1, round(entry["height"] * width / entry["width"])))):
                             raise ValueError(f"Invalid dimensions: {variant['path']}")
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise CommandError(f"Responsive assets not ready: {exc}") from exc

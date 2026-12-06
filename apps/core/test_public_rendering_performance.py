@@ -69,6 +69,19 @@ class PublicRenderingPerformanceTests(TestCase):
         notification.mark_read()
         self.assertNotContains(self.client.get(reverse("core:products")), "Notifications, 1 unread")
 
+    def test_audited_public_font_preloads_match_initial_typography(self):
+        for route in ("core:index", "core:pricing", "accounts:get-started", "core:products"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "sora-latin-wght-normal.woff2")
+                self.assertContains(response, "playfair-display-latin-wght-normal.woff2")
+                if route == "core:products":
+                    self.assertNotContains(response, "playfair-display-latin-wght-italic.woff2")
+                else:
+                    self.assertContains(response, "playfair-display-latin-wght-italic.woff2")
+                self.assertNotContains(response, "dm-sans-latin-standard-normal.woff2")
+
     def test_get_started_initial_native_navigation_and_lcp_contract(self):
         response = self.client.get(reverse("accounts:get-started"))
         self.assertEqual(response.status_code, 200)

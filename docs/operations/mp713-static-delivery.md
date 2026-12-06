@@ -40,3 +40,7 @@ References: https://whitenoise.readthedocs.io/en/stable/django.html ; https://de
 ## Committed public CSS bundles (MP7.13.5.11.2D)
 
 After changing any bundled source CSS, run `python scripts/build_public_css.py` and `python scripts/build_public_css.py --check`, then commit the generated static/css/*.bundle.css files alongside their source edits. Deployment continues to use ordinary collectstatic: generated files are committed and are fingerprinted/compressed by the existing WhiteNoise pipeline. Do not manually edit generated bundles. Do not combine legacy workspace styles into these bundles; keep the same-directory URL and ordered cascade contract. CI rejects stale bundles.
+
+## Favicon and high-density mobile hero derivatives
+
+The existing responsive asset build now generates PNG favicon candidates (32 and 180 pixels) and permits a native-width WebP candidate only for the four allowlisted mobile cinematic hero originals. Always rebuild and check the responsive manifest after pulling MP7.13.5.11.2E; collectstatic afterward. The template uses original fallbacks if a candidate is absent. Review generated sizes and visual quality before deployment; never remove original image files or apply this pipeline to user uploads.

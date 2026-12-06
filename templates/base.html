@@ -23,8 +23,15 @@
 
     <link rel="canonical" href="{% block canonical_url %}{{ request.build_absolute_uri }}{% endblock %}">
 
+    {% if premium_nav.lean_assets %}
+    {% public_favicon 32 as browser_icon %}
+    {% public_favicon 180 as touch_icon %}
+    <link rel="icon" type="image/png" {% if browser_icon %}sizes="32x32" href="{{ browser_icon }}"{% else %}href="{% static 'img/lumis_favicon_v1.png' %}"{% endif %}>
+    <link rel="apple-touch-icon" {% if touch_icon %}sizes="180x180" href="{{ touch_icon }}"{% else %}href="{% static 'img/lumis_favicon_v1.png' %}"{% endif %}>
+    {% else %}
     <link rel="icon" href="{% static 'img/lumis_favicon_v1.png' %}">
     <link href="{% static 'img/lumis_favicon_v1.png' %}" rel="apple-touch-icon">
+    {% endif %}
 
     <title>{% block title %}LumisPixel | Photography Made Discoverable{% endblock %}</title>
 
@@ -37,12 +44,16 @@
     {# Candidate matches the closing image's responsive selection exactly. #}
     {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as entry_closing_set %}
     <link rel="preload" as="image" fetchpriority="high" {% if entry_closing_set %}imagesrcset="{{ entry_closing_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% endif %}>
-    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-italic.woff2' %}" as="font" type="font/woff2" crossorigin>
     {% endif %}
     {% if premium_nav.lean_assets %}
     {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
     <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+    {% if premium_nav.route == "core:index" or premium_nav.route == "core:pricing" or premium_nav.route == "accounts:get-started" %}
+    {# These three initial headings explicitly use italic Playfair. Keep
+       other weights, scripts and locale subsets demand-loaded via CSS. #}
+    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-italic.woff2' %}" as="font" type="font/woff2" crossorigin>
+    {% endif %}
     {# Ordered fonts, SVG icon subset and foundation in one critical request. #}
     <link rel="stylesheet" href="{% static 'css/public_core.bundle.css' %}" data-public-icons data-fallback-href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
     {% else %}
