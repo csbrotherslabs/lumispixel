@@ -1,25 +1,15 @@
-"""Explicit IP1 local diagnostics profile; never deploy this settings module.
+"""Explicit IP1 synthetic diagnostics profile; never deploy this settings module.
 
 Use only against a disposable, synthetic development database and media.
 The ordinary settings, authentication policy and cache boundary are unchanged.
 """
 import os as _os
 from copy import deepcopy as _deepcopy
-from django.core.exceptions import ImproperlyConfigured
+from .ip1_targets import validate_targets as _validate_targets
 
 from .settings import *  # noqa: F403,F401
 
-if not DEBUG or _os.getenv("LUMISPIXEL_IP1_SYNTHETIC") != "1":  # noqa: F405
-    raise ImproperlyConfigured("IP1 requires DEBUG and LUMISPIXEL_IP1_SYNTHETIC=1.")
-for _db in DATABASES.values():  # noqa: F405
-    if _db["ENGINE"] != "django.db.backends.sqlite3" and _db.get("HOST") not in {
-        "127.0.0.1", "localhost", "::1"
-    }:
-        raise ImproperlyConfigured("IP1 requires a local synthetic database.")
-if GALLERY_STORAGE_BACKEND != "local" or USER_UPLOAD_STORAGE_BACKEND != "local":  # noqa: F405
-    raise ImproperlyConfigured("IP1 requires local synthetic media storage.")
-if GALLERY_STORAGE_ENVIRONMENT != "dev":  # noqa: F405
-    raise ImproperlyConfigured("IP1 requires development media settings.")
+IP1_TARGET_MODE = _validate_targets(globals(), _os.environ)
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 PUBLIC_PERFORMANCE_TIMING = False
