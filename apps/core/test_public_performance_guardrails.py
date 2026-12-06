@@ -144,6 +144,24 @@ class PublicResourceSourceBudgetTests(SimpleTestCase):
         loader = active.split('<script id="lpp-home-css-loader"', 1)[1].split("</script>", 1)[0]
         self.assertLessEqual(len(loader.encode("utf-8")), 3000)
 
+    def test_public_icon_inventory_matches_css_without_runtime_cssom_parsing(self):
+        root = Path(settings.BASE_DIR)
+        css = (root / "static/css/public_icons.css").read_text(encoding="utf-8")
+        script = (root / "static/js/public_lean_shell.js").read_text(encoding="utf-8")
+        glyphs = re.findall(
+            r"^html:not\(\[data-lpp-icon-fallback\]\) \.(bi-[\w-]+)::before\s*\{\s*--lpp-icon-shape:",
+            css, re.MULTILINE,
+        )
+        inventory = script.split("const known = new Set([", 1)[1].split("]);", 1)[0]
+        names = re.findall(r'"(bi-[\w-]+)"', inventory)
+        self.assertTrue(glyphs)
+        self.assertCountEqual(names, glyphs)
+        self.assertEqual(len(names), len(set(names)))
+        self.assertNotIn(".cssRules", script)
+        self.assertIn('if (subsetReady && known.has(token)) return;', script)
+        self.assertIn("inspectIcon(el);", script)
+        self.assertIn("glyphSignature(previous) === glyphSignature(current)", script)
+
     def test_homepage_source_budgets(self):
         root = Path(settings.BASE_DIR)
         budget = json.loads((root / "config/public_performance_budgets.json").read_text(encoding="utf-8"))
