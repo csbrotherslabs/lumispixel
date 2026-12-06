@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.http import HttpResponse, StreamingHttpResponse
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from apps.core.public_performance import PublicPerformanceMiddleware
 from apps.core.templatetags.public_performance_tags import public_browser_diagnostics
 
@@ -58,6 +58,47 @@ class PublicPerformanceDiagnosticsTests(SimpleTestCase):
             self.assertFalse(public_browser_diagnostics(self.request()))
         with override_settings(PUBLIC_PERFORMANCE_BROWSER_DEBUG=False):
             self.assertFalse(public_browser_diagnostics(self.request()))
+
+
+class DetailedPublicPerformanceTests(TestCase):
+    @override_settings(PUBLIC_PERFORMANCE_TIMING=True, PUBLIC_PERFORMANCE_LOGGING=True,
+                       PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=True, DEBUG=True)
+    def test_detailed_metrics_are_aggregate_and_local_headers_only(self):
+        from django.db import connection
+        from apps.core.public_performance import public_phase
+        request = RequestFactory().get("/?secret=do-not-log")
+        request.resolver_match = SimpleNamespace(view_name="core:index")
+
+        def view(request):
+            with public_phase(request, "pricing"):
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT %s", ["private-value"])
+                    cursor.fetchone()
+            return HttpResponse("ok")
+        with self.assertLogs("lumispixel.public_performance", level="INFO") as logs:
+            response = PublicPerformanceMiddleware(view)(request)
+        event = json.loads(logs.records[0].getMessage())
+        self.assertEqual(event["db_queries"], 1)
+        self.assertEqual(event["phases"]["pricing"]["db_queries"], 1)
+        self.assertIn("db-count;desc=\"1\"", response["Server-Timing"])
+        self.assertNotIn("private-value", logs.records[0].getMessage())
+        self.assertNotIn("do-not-log", logs.records[0].getMessage())
+        self.assertFalse(hasattr(request, "_public_db_diagnostics"))
+        with override_settings(DEBUG=False):
+            with self.assertLogs("lumispixel.public_performance", level="INFO"):
+                response = PublicPerformanceMiddleware(view)(request)
+            self.assertRegex(response["Server-Timing"], r"^app;dur=\d+\.\d{2}$")
+
+    @override_settings(PUBLIC_PERFORMANCE_TIMING=True, PUBLIC_PERFORMANCE_LOGGING=False,
+                       PUBLIC_PERFORMANCE_DB_DIAGNOSTICS=True, DEBUG=True)
+    def test_non_allowlisted_route_does_not_install_detailed_wrapper(self):
+        request = RequestFactory().get("/admin/")
+        request.resolver_match = SimpleNamespace(view_name="admin:index")
+        def view(request):
+            self.assertFalse(hasattr(request, "_public_db_diagnostics"))
+            return HttpResponse("ok")
+        response = PublicPerformanceMiddleware(view)(request)
+        self.assertNotIn("Server-Timing", response)
 
 
 class PublicResourceSourceBudgetTests(SimpleTestCase):

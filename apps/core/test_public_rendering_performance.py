@@ -40,6 +40,35 @@ class PublicRenderingPerformanceTests(TestCase):
         self.assertContains(response, reverse("accounts:logout"))
         self.assertContains(response, 'width="32" height="32"')
 
+    def test_authenticated_public_snapshot_reduces_queries_and_stays_fresh(self):
+        from unittest.mock import patch
+        from apps.notifications.models import Notification
+
+        user = User.objects.create_user(
+            email="public-snapshot@example.com", password="StrongPass123!",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+            required_password_reset=False,
+        )
+        ClientProfile.objects.update_or_create(user=user, defaults={"onboarding_completed": True})
+        notification = Notification.objects.create(recipient=user, title="New photo", message="Ready")
+        self.client.force_login(user)
+        for route in ("core:products", "core:index", "core:pricing"):
+            with self.subTest(route=route):
+                with patch("apps.core.public_navigation_data.PUBLIC_NAV_SNAPSHOT_ROUTES", frozenset()):
+                    with CaptureQueriesContext(connection) as legacy:
+                        before = self.client.get(reverse(route))
+                with CaptureQueriesContext(connection) as optimized:
+                    after = self.client.get(reverse(route))
+                self.assertEqual(before.status_code, 200)
+                self.assertEqual(after.status_code, 200)
+                self.assertContains(after, "Notifications, 1 unread")
+                self.assertContains(after, "Client Dashboard")
+                self.assertNotContains(after, "My Professional Space")
+                self.assertLessEqual(len(optimized), len(legacy) - 3,
+                                     [q["sql"] for q in optimized])
+        notification.mark_read()
+        self.assertNotContains(self.client.get(reverse("core:products")), "Notifications, 1 unread")
+
     def test_public_subset_covers_account_and_notification_icons(self):
         import re
         from pathlib import Path

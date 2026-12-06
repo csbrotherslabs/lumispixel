@@ -3,6 +3,8 @@ from django.db.models import Prefetch
 
 from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
 from apps.core.templatetags.premium_navigation import premium_navigation
+from apps.core.public_performance import measure_public_phase
+from apps.core.public_navigation_data import load_public_navigation
 
 
 AUDIENCE = {
@@ -170,6 +172,7 @@ def pricing_catalog(*, include_comparison=False):
     return catalog
 
 
+@measure_public_phase("pricing")
 def marketing_pricing(request):
     route = getattr(getattr(request, "resolver_match", None), "view_name", "") or ""
     include_comparison = route in {"core:index", "core:pricing"}
@@ -191,6 +194,7 @@ def marketing_pricing(request):
     return {"marketing_pricing_plans": catalog, "marketing_pricing_comparison": rows}
 
 
+@measure_public_phase("workspace_navigation")
 def studio_navigation(request):
     from django.urls import reverse
     from apps.dashboard.access import available_studio_accesses
@@ -202,10 +206,13 @@ def studio_navigation(request):
         return {"studio_nav_access": False, "workspace_choices": []}
 
     from apps.dashboard.professional import professional_allowed
+    snapshot = load_public_navigation(request)
     accesses = getattr(request, "professional_accesses", None)
     if accesses is None:
         accesses = available_studio_accesses(user)
-    professional_url = reverse("accounts:professional-dashboard") if professional_allowed(user, accesses) else ""
+    pending = snapshot["pending_invitation"] if snapshot is not None else None
+    professional_url = reverse("accounts:professional-dashboard") if professional_allowed(
+        user, accesses, pending_invitation=pending) else ""
     professional_active = bool(getattr(request, "professional_dashboard", False))
     active = getattr(request, "studio_access", None)
     selected = active or preferred_access(user, accesses) or (accesses[0] if accesses else None)
@@ -246,16 +253,17 @@ def studio_navigation(request):
     if selected:
         membership = selected.membership
         role = (membership.access_role.name if membership.access_role_id else membership.get_role_display()) if membership else "Owner"
+    settings_allowed = bool(selected and selected.allows_view("settings"))
     return {
         "workspace_choices": choices, "workspace_current": current,
         "professional_url": professional_url, "professional_active": professional_active,
         "studio_nav_access": bool(accesses),
-        "studio_nav_settings": bool(selected and selected.allows_view("settings")),
+        "studio_nav_settings": settings_allowed,
         "studio_nav_billing": bool(selected and selected.allows_view("billing")),
         "studio_nav_owner": bool(selected and selected.membership is None),
         "studio_nav_role": role,
         "studio_nav_name": (selected.studio.business_name or selected.studio.display_name or "Photography studio") if selected else "",
         "studio_nav_dashboard_url": studio_destination(selected) if selected else "",
         "studio_nav_profile_url": studio_url(selected.studio, "photographer_workspace:profile") if selected else "",
-        "studio_nav_settings_url": studio_url(selected.studio, "photographer_workspace:settings") if selected and selected.allows_view("settings") else "",
+        "studio_nav_settings_url": studio_url(selected.studio, "photographer_workspace:settings") if settings_allowed else "",
     }
