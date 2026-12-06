@@ -202,9 +202,16 @@ class Command(BaseCommand):
     help = "Validate production-style static collection and local WSGI delivery; no deployment."
     requires_system_checks = []
 
+    def add_arguments(self, parser):
+        parser.add_argument("--serve", action="store_true",
+                            help="After validation, serve the disposable candidate on loopback only.")
+        parser.add_argument("--port", type=int, default=8765)
+
     def handle(self, *args, **options):
         if settings.SETTINGS_MODULE != "config.settings" or not settings.DEBUG:
             raise CommandError("Use development config.settings explicitly; do not run in test or production settings.")
+        if not 1024 <= options.get("port", 8765) <= 65535:
+            raise CommandError("Use a loopback port between 1024 and 65535.")
         if stale_bundles():
             raise CommandError("Public CSS bundles are stale; run scripts/build_public_css.py --check.")
         try:
@@ -224,6 +231,19 @@ class Command(BaseCommand):
                                  stdout=io.StringIO())
                     try:
                         report = collect_report(root)
+                        if options.get("serve"):
+                            # Keep the isolated collection alive for browser audits.
+                            # Explicitly disable runserver's staticfiles wrapper so
+                            # requests exercise the same WhiteNoise middleware.
+                            port = options.get("port", 8765)
+                            self.stdout.write(json.dumps(report, indent=2))
+                            self.stdout.write(
+                                f"Local candidate: http://127.0.0.1:{port}/ "
+                                "(Ctrl+C to stop; not a production server)."
+                            )
+                            call_command("runserver", f"127.0.0.1:{port}",
+                                         use_reloader=False, use_static_handler=False)
+                            return
                     finally:
                         connections.close_all()
         except CommandError:
