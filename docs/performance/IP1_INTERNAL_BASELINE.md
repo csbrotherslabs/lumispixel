@@ -17,13 +17,20 @@ This is a diagnostic change only. No runtime results or speedup are claimed.
 
 ## Start the synthetic baseline
 
-Use a **disposable local** database with synthetic users, studios, photos, invoices,
-and audit records. Do not point the profiler at a production database, tunnel,
-copied real customer data or production media. Stop background workers. Configure
-the ordinary development environment for a local database and local storage before
-starting. The profile requires explicit acknowledgement, DEBUG, loopback DB
-(or SQLite), local media and dev storage. It uses local cache, in-memory Celery
-and email, and disables the public profiler. This is not the production topology.
+Use only a **dedicated, isolated synthetic development** database and media
+with synthetic users, studios, photos, invoices and audit records. Do not use
+production, copied real customer data or a tunnel to production. Stop background
+workers. The local mode remains available. The owner has approved the isolated
+remote development PostgreSQL/B2 environment for synthetic testing. The remote
+mode requires DEBUG, dev media, explicit remote acknowledgement and a pin of
+effective connection/pool and storage routing. Production-labelled targets and
+known production media hosts are rejected. The pin is a configuration change
+guard, not proof of isolation; verify all resources, including separate upload
+buckets if enabled, using their provider consoles before generating it. Never
+re-pin automatically at each startup. No credentials are included in the pin.
+Normal connection lifetime, pooler, media signing and storage settings are retained.
+Email, Celery and cache remain isolated; the public profiler is disabled and
+visual-search remote DB is disabled. This is not the full production topology.
 
 Windows Command Prompt, from the repository root:
 
@@ -31,17 +38,27 @@ Windows Command Prompt, from the repository root:
 git fetch origin
 git switch feat/internal-performance-optimization
 git pull --ff-only origin feat/internal-performance-optimization
-python manage.py test apps.core.test_internal_performance --settings=config.settings_test
+python manage.py test apps.core.test_internal_performance apps.core.test_ip1_targets --settings=config.settings_test
 set LUMISPIXEL_IP1_SYNTHETIC=1
+set LUMISPIXEL_IP1_REMOTE=1
+python -m config.ip1_targets
+```
+
+Copy the printed 64-character fingerprint into the following variable locally.
+Do not change normal database URLs, credentials or bucket names.
+
+```bat
+set LUMISPIXEL_IP1_TARGET_SHA256=PASTE_FINGERPRINT_HERE
 python manage.py runserver 127.0.0.1:8765 --settings=config.settings_internal_performance --noreload --nothreading 2> ip1-server.log
 ```
 
-The settings profile does not seed fixtures; use normal local test fixture/setup
-procedures. Do not reset or flush an existing database. If a local database is
-not available, stop and provision a synthetic one before proceeding. Use
-http://127.0.0.1:8765/ and sign in normally. Single-thread runserver permits
+For local-only resources omit the remote acknowledgement and pin. The settings
+profile does not seed fixtures. Do not reset or flush an existing database.
+Use http://127.0.0.1:8765/ and sign in normally. Single-thread runserver permits
 controlled sequential observation, not throughput measurement. Start a fresh
-process for cold-process observations; do not force-close production connections.
+process for cold-process observations; do not force-close database connections.
+If startup rejects the pin or a target, inspect the configuration privately;
+do not disable the guard. On completion, clear the three IP1 variables.
 
 ## Route matrix
 
@@ -116,8 +133,9 @@ counts and transferred bytes for CSS/JS/images, long tasks, first usable
 content and first visible thumbnail grid. Measure full-size preview separately
 from initial gallery. Note failures and redirects by status/type only.
 Do not export raw HAR/trace with URLs/tokens or cookies. Local media can only
-establish local rendering behavior; real B2/Cloudflare delivery and managed
-PostgreSQL latency require a separately approved synthetic staging run.
+establish local rendering behavior; the approved remote synthetic development
+mode supports B2/Cloudflare and managed PostgreSQL observations. Production
+origin/edge behavior still requires a separately approved staging comparison.
 Static/CDN hits are outside the application measurements.
 
 ## Exit criteria
