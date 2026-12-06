@@ -123,6 +123,11 @@ class PublicResourceSourceBudgetTests(SimpleTestCase):
                          ("public_get_started.css",) + tuple(
                              source for source in BUNDLES["public_shell.bundle.css"]
                              if source != "public_marketing_mobile.css"))
+        slim_shell = tuple(source for source in BUNDLES["public_shell.bundle.css"]
+                           if source != "public_marketing_mobile.css")
+        self.assertEqual(BUNDLES["public_catalog_shell.bundle.css"], slim_shell)
+        self.assertEqual(BUNDLES["public_pricing.bundle.css"],
+                         ("public_pricing_experience.css",) + slim_shell)
         self.assertNotIn("public_gallery_showroom.css", BUNDLES["public_home_mobile.bundle.css"])
         self.assertNotIn("homepage_mobile_premium.css", BUNDLES["public_home_desktop.bundle.css"])
         base = (root / "templates/base.html").read_text(encoding="utf-8")
