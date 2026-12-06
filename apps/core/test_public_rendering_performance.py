@@ -146,7 +146,7 @@ class PublicRenderingPerformanceTests(TestCase):
                 with CaptureQueriesContext(connection) as queries:
                     response = Client().get(reverse(route))
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(len(queries), 4, [q["sql"] for q in queries])
+                self.assertEqual(len(queries), 1, [q["sql"] for q in queries])
                 self.assertContains(response, 'data-pricing-plan="pro"')
         price = PlanPrice.objects.get(
             plan__code="pro", billing_interval=PlanPrice.BillingInterval.MONTHLY,
@@ -157,6 +157,17 @@ class PublicRenderingPerformanceTests(TestCase):
         for route in ("core:index", "core:pricing"):
             with self.subTest(route=route):
                 self.assertContains(Client().get(reverse(route)), "$33 / month")
+
+    def test_catalog_reads_and_formatting_are_distinguished_in_diagnostics(self):
+        request = SimpleNamespace(
+            resolver_match=SimpleNamespace(view_name="core:pricing"),
+            _public_db_diagnostics={"db_queries": 0, "db_ms": 0.0, "phases": {}},
+        )
+        with self.assertNumQueries(1):
+            result = marketing_pricing(request)
+        self.assertTrue(result["marketing_pricing_plans"])
+        self.assertEqual(set(request._public_db_diagnostics["phases"]),
+                         {"pricing", "pricing_read", "pricing_format"})
 
     def test_explicit_intent_and_safe_next_are_retained_and_cleared(self):
         visitor = Client()
