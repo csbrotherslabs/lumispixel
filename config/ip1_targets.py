@@ -113,6 +113,24 @@ def validate_targets(config, environ):
     return "remote"
 
 
+def pool_connection_age(config, environ):
+    """Bounded synchronous diagnostic experiment; never alters normal settings."""
+    value = environ.get("LUMISPIXEL_IP1_POOL_CONN_MAX_AGE")
+    if value is None or value == "":
+        return None
+    if not re.fullmatch(r"[0-9]{1,2}", value) or int(value) > 60:
+        raise ImproperlyConfigured("IP1 pool connection age must be between 0 and 60 seconds.")
+    db = _get(config, "DATABASES", {}).get("default", {})
+    if (not _get(config, "DEBUG", False)
+            or not _get(config, "DB_TRANSACTION_POOLING", False)
+            or db.get("ENGINE") != "django.db.backends.postgresql"
+            or not db.get("DISABLE_SERVER_SIDE_CURSORS")
+            or db.get("OPTIONS", {}).get("prepare_threshold", 1) is not None
+            or not db.get("CONN_HEALTH_CHECKS")):
+        raise ImproperlyConfigured("IP1 pool experiment requires the existing safe transaction-pooling configuration.")
+    return int(value)
+
+
 if __name__ == "__main__":
     from config import settings
     print(target_fingerprint(vars(settings)))
