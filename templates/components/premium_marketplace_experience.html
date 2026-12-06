@@ -1,4 +1,4 @@
-{% load static %}
+{% load public_responsive static %}
 <section class="lpp-market lpp-section" id="marketplace-experience" data-lpp-market data-lpp-theme="light" aria-labelledby="lpp-market-title">
   <div class="lpp-container">
     <header class="lpp-market__intro">
@@ -23,11 +23,11 @@
           <div class="lpp-market__card-copy"><span>Wedding</span><h4>Romantic &amp; timeless</h4><p>Golden-hour portraits</p></div>
         </article>
         <article class="lpp-market__card" data-market-card="portrait">
-          <div class="lpp-market__image"><img src="{% static 'img/landing/gallery/marketplace-sample-portraits.webp' %}" alt="Example portrait photography" loading="lazy" decoding="async"><span>02 / SAMPLE</span></div>
+          <div class="lpp-market__image">{% public_srcset 'img/landing/gallery/marketplace-sample-portraits.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/marketplace-sample-portraits.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(min-width: 768px) 33vw, 100vw"{% endif %} alt="Example portrait photography" loading="lazy" decoding="async"><span>02 / SAMPLE</span></div>
           <div class="lpp-market__card-copy"><span>Portrait</span><h4>Natural &amp; personal</h4><p>Expressions and connection</p></div>
         </article>
         <article class="lpp-market__card" data-market-card="events">
-          <div class="lpp-market__image"><img src="{% static 'img/landing/gallery/photo-match-event-result-01.webp' %}" alt="Example event photograph" loading="lazy" decoding="async"><span>03 / SAMPLE</span></div>
+          <div class="lpp-market__image">{% public_srcset 'img/landing/gallery/photo-match-event-result-01.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/photo-match-event-result-01.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(min-width: 768px) 33vw, 100vw"{% endif %} alt="Example event photograph" loading="lazy" decoding="async"><span>03 / SAMPLE</span></div>
           <div class="lpp-market__card-copy"><span>Events</span><h4>Candid &amp; documentary</h4><p>The moments in between</p></div>
         </article>
         <article class="lpp-market__card" data-market-card="wedding">

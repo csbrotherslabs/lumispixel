@@ -288,6 +288,34 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     context.close()
 
 
+    def test_homepage_prioritizes_only_initial_hero_image(self):
+        from playwright.sync_api import expect
+        for width, height in ((390, 844), (1440, 900)):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": height},
+                                                   reduced_motion="reduce")
+                try:
+                    page = context.new_page()
+                    images = []
+                    page.on("request", lambda req: images.append(req.url) if req.resource_type == "image" else None)
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    first = page.locator('[data-lpp-story="platform"] img')
+                    expect(first).to_have_attribute("fetchpriority", "high")
+                    expect(first).to_have_attribute("loading", "eager")
+                    page.wait_for_function("document.querySelector('[data-lpp-story=platform] img').naturalWidth > 0")
+                    self.assertEqual(page.locator('[data-lpp-story]:not([data-lpp-story="platform"]) > template[data-lpp-picture]').count(), 3)
+                    self.assertEqual(page.locator('link[rel=preload][as=image][fetchpriority=high]').count(), 2)
+                    initial = [url for url in images if "hero-ai-photography-platform" in url]
+                    self.assertEqual(len(set(initial)), 1, initial)
+                    for name in ("hero-client-photo-discovery", "hero-photographer-workspace", "hero-photographer-marketplace"):
+                        self.assertFalse(any(name in url for url in images), images)
+                    page.locator('[data-lpp-select="clients"]').click()
+                    selected = page.locator('[data-lpp-story="clients"] img')
+                    expect(selected).to_be_visible()
+                    page.wait_for_function("document.querySelector('[data-lpp-story=clients] img').naturalWidth > 0")
+                finally:
+                    context.close()
+
     def test_all_homepage_story_images_load_at_desktop_and_mobile_sizes(self):
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
         for width, height in ((1440, 900), (390, 844)):

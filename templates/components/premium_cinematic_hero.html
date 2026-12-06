@@ -1,4 +1,4 @@
-{% load static %}
+{% load public_responsive static %}
 {% url 'clients:for_clients' as clients_url %}
 {% url 'core:for_photographers' as photographer_url %}
 <section class="lpp-hero" data-lpp-hero data-lpp-theme="dark" aria-labelledby="lpp-hero-title">
@@ -6,8 +6,10 @@
     <div class="lpp-hero__stage">
         <article class="lpp-hero__story lpp-hero__story--platform" id="lpp-hero-platform" data-lpp-story="platform" aria-labelledby="lpp-hero-heading-platform">
             <picture class="lpp-hero__picture">
-                <source media="(max-width: 767px)" srcset="{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}">
-                <img src="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}" alt="" fetchpriority="high" loading="eager" decoding="async">
+                {% public_srcset 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-ai-photography-platform.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" fetchpriority="high" loading="eager" decoding="async">
             </picture>
             <div class="lpp-hero__veil" aria-hidden="true"></div>
             <div class="lpp-hero__inner">
@@ -29,8 +31,10 @@
         </article>
         <article class="lpp-hero__story lpp-hero__story--clients" id="lpp-hero-clients" data-lpp-story="clients" aria-labelledby="lpp-hero-heading-clients" hidden>
             <template data-lpp-picture><picture class="lpp-hero__picture">
-                <source media="(max-width: 767px)" srcset="{% static 'img/landing/gallery/hero-client-photo-discovery-mobile.webp' %}">
-                <img src="{% static 'img/landing/gallery/hero-client-photo-discovery.webp' %}" alt="" loading="eager" decoding="async">
+                {% public_srcset 'img/landing/gallery/hero-client-photo-discovery-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-client-photo-discovery.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-client-photo-discovery-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-client-photo-discovery.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" loading="eager" decoding="async">
             </picture></template>
             <div class="lpp-hero__veil" aria-hidden="true"></div>
             <div class="lpp-hero__inner">
@@ -50,8 +54,10 @@
         </article>
         <article class="lpp-hero__story lpp-hero__story--photographers" id="lpp-hero-photographers" data-lpp-story="photographers" aria-labelledby="lpp-hero-heading-photographers" hidden>
             <template data-lpp-picture><picture class="lpp-hero__picture">
-                <source media="(max-width: 767px)" srcset="{% static 'img/landing/gallery/hero-photographer-workspace-mobile.webp' %}">
-                <img src="{% static 'img/landing/gallery/hero-photographer-workspace.webp' %}" alt="" loading="eager" decoding="async">
+                {% public_srcset 'img/landing/gallery/hero-photographer-workspace-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-photographer-workspace.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-photographer-workspace-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-photographer-workspace.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" loading="eager" decoding="async">
             </picture></template>
             <div class="lpp-hero__veil" aria-hidden="true"></div>
             <div class="lpp-hero__inner">
@@ -70,8 +76,10 @@
         </article>
         <article class="lpp-hero__story lpp-hero__story--marketplace" id="lpp-hero-marketplace" data-lpp-story="marketplace" aria-labelledby="lpp-hero-heading-marketplace" hidden>
             <template data-lpp-picture><picture class="lpp-hero__picture">
-                <source media="(max-width: 767px)" srcset="{% static 'img/landing/gallery/hero-photographer-marketplace-mobile.webp' %}">
-                <img src="{% static 'img/landing/gallery/hero-photographer-marketplace.webp' %}" alt="" loading="eager" decoding="async">
+                {% public_srcset 'img/landing/gallery/hero-photographer-marketplace-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-photographer-marketplace.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-photographer-marketplace-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-photographer-marketplace.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" loading="eager" decoding="async">
             </picture></template>
             <div class="lpp-hero__veil" aria-hidden="true"></div>
             <div class="lpp-hero__inner">

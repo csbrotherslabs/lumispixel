@@ -112,6 +112,11 @@ jobs:
           path: visual-search-concurrency.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Build responsive public assets
+        run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+
       - name: Run full Django suite on PostgreSQL
         run: |
           set -o pipefail
@@ -187,7 +192,10 @@ jobs:
       # need the real JS/CSS bundle available so they exercise LumisPixel's
       # client-side behavior instead of silently running an HTML-only page.
       - name: Collect browser E2E static assets
-        run: python manage.py collectstatic --noinput --clear
+        run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+          python manage.py collectstatic --noinput --clear
       - name: Run onboarding persistence contracts
         run: |
           python manage.py test \
@@ -287,6 +295,8 @@ jobs:
           DJANGO_SETTINGS_MODULE: "config.settings"
           DJANGO_STATICFILES_STORAGE: "whitenoise.storage.CompressedManifestStaticFilesStorage"
         run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
           python manage.py collectstatic --noinput --clear
           python manage.py test config.test_static_deployment --verbosity 2
       - name: Audit brittle test contracts

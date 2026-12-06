@@ -1,4 +1,4 @@
-{% load static social_preview premium_navigation %}
+{% load public_responsive static social_preview premium_navigation %}
 {% social_preview as social %}
 {% premium_navigation request as premium_nav %}
 <!DOCTYPE html>
@@ -28,6 +28,12 @@
 
     <title>{% block title %}LumisPixel | Photography Made Discoverable{% endblock %}</title>
 
+    {% if premium_nav.route == "core:index" %}
+    {% public_srcset 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' as hero_mobile_set %}
+    {% public_srcset 'img/landing/gallery/hero-ai-photography-platform.webp' as hero_desktop_set %}
+    <link rel="preload" as="image" fetchpriority="high" media="(max-width: 767px)" {% if hero_mobile_set %}imagesrcset="{{ hero_mobile_set }}" imagesizes="max(100vw, 56.25vh)"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}"{% endif %}>
+    <link rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)" {% if hero_desktop_set %}imagesrcset="{{ hero_desktop_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}"{% endif %}>
+    {% endif %}
     {% if premium_nav.lean_assets %}
     {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
     <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>

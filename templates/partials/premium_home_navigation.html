@@ -1,8 +1,8 @@
-{% load static notification_tags %}
+{% load public_responsive static notification_tags %}
 {# HP2: one responsive navigation tree, native disclosures, no legacy menu cloning. #}
 <header class="header lpp-nav lpp-public" data-lpp-navigation data-lpp-theme="dark">
     <div class="lpp-nav__bar">
-        <a class="lpp-nav__brand" href="{% url 'core:index' %}"><img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel"></a>
+        <a class="lpp-nav__brand" href="{% url 'core:index' %}">{% public_srcset 'img/lumis_logo_v1.png' as responsive_set %}<img src="{% static 'img/lumis_logo_v1.png' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 767px) 120px, 150px"{% endif %} alt="LumisPixel" decoding="async" fetchpriority="low"></a>
         <button type="button" class="lpp-nav__toggle" aria-controls="lpp-nav-content" aria-expanded="false" hidden><span aria-hidden="true" class="lpp-nav__hamburger"></span><span data-lpp-toggle-label>Menu</span></button>
         <div class="lpp-nav__content" id="lpp-nav-content">
             <nav aria-label="Primary navigation">

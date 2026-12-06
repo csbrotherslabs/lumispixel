@@ -13,6 +13,7 @@ class HomepageImageAssetTests(SimpleTestCase):
 
     templates = (
         "index.html",
+        "accounts/get_started.html",
         "products.html",
         "for_photographers.html",
         "client_galleries.html",
