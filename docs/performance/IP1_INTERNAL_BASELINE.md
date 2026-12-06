@@ -24,7 +24,8 @@ workers. The local mode remains available. The owner has approved the isolated
 remote development PostgreSQL/B2 environment for synthetic testing. The remote
 mode requires DEBUG, dev media, explicit remote acknowledgement and a pin of
 effective connection/pool and storage routing. Production-labelled targets and
-known production media hosts are rejected. The pin is a configuration change
+known production media hosts are rejected except for the exact legacy gallery
+bucket described below. The pin is a configuration change
 guard, not proof of isolation; verify all resources, including separate upload
 buckets if enabled, using their provider consoles before generating it. Never
 re-pin automatically at each startup. No credentials are included in the pin.
@@ -52,13 +53,38 @@ set LUMISPIXEL_IP1_TARGET_SHA256=PASTE_FINGERPRINT_HERE
 python manage.py runserver 127.0.0.1:8765 --settings=config.settings_internal_performance --noreload --nothreading 2> ip1-server.log
 ```
 
+### Legacy shared gallery bucket and local Worker
+
+The original gallery storage uses `lumispixel-production-media` with
+`private/dev/` and `private/prod/` prefixes. For the exact legacy bucket only,
+verify in B2 that both Django and the gallery Worker use credentials scoped to
+the bucket and the `private/dev/` name prefix, and that the Worker accepts only
+development paths and a development signing secret. A bucket name, Django
+prefix, or fingerprint alone does not establish isolation. If credentials or
+the Worker can reach production objects, stop and use development-scoped keys
+or a separate development bucket. Never paste keys into chat or logs.
+After verifying, run in the same Command Prompt before starting the server:
+
+```bat
+set LUMISPIXEL_IP1_SHARED_GALLERY_DEV_VERIFIED=1
+```
+
+The exception requires the exact known gallery bucket, dev storage environment,
+and either `https://media-dev.lumispixel.com` or `http://127.0.0.1:8787`.
+Only the exact loopback gallery Worker endpoint may use HTTP; B2 and site media
+must still use HTTPS. Start the existing development Worker separately if using
+port 8787. Do not point the Worker at production. No exception is made for user
+upload buckets or production endpoints. The flag is an operator attestation,
+not automated verification of B2 key capabilities or Worker configuration.
+Local Worker observations do not measure deployed Cloudflare edge latency.
+
 For local-only resources omit the remote acknowledgement and pin. The settings
 profile does not seed fixtures. Do not reset or flush an existing database.
 Use http://127.0.0.1:8765/ and sign in normally. Single-thread runserver permits
 controlled sequential observation, not throughput measurement. Start a fresh
 process for cold-process observations; do not force-close database connections.
 If startup rejects the pin or a target, inspect the configuration privately;
-do not disable the guard. On completion, clear the three IP1 variables.
+do not disable the guard. On completion, clear the IP1 variables, including the shared-gallery verification flag if set.
 
 ## Route matrix
 
