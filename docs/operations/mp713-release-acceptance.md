@@ -173,3 +173,45 @@ Extend the existing back-to-top browser test with a Chromium init-script scrollY
     set "LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E="
 
 No new Lighthouse cycle between 5C and 5D. Recollect candidate assets after the JS change; the old hashed JS and sidecars remain valid for the previous release. At 5D perform consolidated browser and regression gate, visual review and comparable cold mobile/desktop and relevant authenticated audits on the intended production-equivalent candidate. Confirm actual origin/edge cache rules and compression separately; retain dynamic no-store and no unreviewed dynamic HTML compression. Existing budgets unchanged. Tests are not yet executed for 5C; no release approval.
+
+## MP7.13.5.11.5D — Final consolidated public-page acceptance
+
+The 5C targeted Chromium method passed (1 test, 10.450 s); the separate source guardrail result was not reported. Freeze the public rendering changes. This phase is an acceptance gate, not another speculative optimization cycle. The draft PR remains open; no merge or deployment approval is implied. The following commands are Windows cmd commands run from the feature branch in the activated environment. Verify git status and candidate commit, and confirm that config.settings is pointed only at an approved development database with the launch catalog populated. Never substitute the production database. Use config.settings_test for automated tests and config.settings for the disposable candidate; do not inherit DJANGO_SETTINGS_MODULE accidentally.
+
+### 1. One consolidated public regression run
+
+    git pull origin feat/premium-homepage
+    git rev-parse HEAD
+    python scripts/build_public_css.py --check
+    python manage.py build_public_responsive_assets --check --settings=config.settings
+    set "LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E=1"
+    python manage.py test apps.core.tests apps.core.tests_pricing_sync apps.core.test_homepage_image_assets apps.core.test_public_asset_optimization apps.core.test_public_responsive_assets apps.core.test_public_rendering_performance apps.core.test_public_performance_guardrails apps.core.test_public_catalog_profiler apps.core.test_public_http_profiler apps.core.test_public_connection_reuse apps.core.test_public_static_delivery config.test_static_deployment apps.accounts apps.dashboard.tests_access apps.dashboard.tests_granular_authorization apps.dashboard.tests_workspace_selection apps.dashboard.tests_notifications_navigation apps.core.test_cinematic_hero_browser --settings=config.settings_test --verbosity 2 > final_public_acceptance_tests.txt 2>&1
+    set "LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E="
+
+Run the checks before the test command; stop on any failure. If derivatives are stale, regenerate with build_public_responsive_assets --apply --settings=config.settings and repeat --check. Inspect final_public_acceptance_tests.txt for failures/errors and skip reasons, particularly all 45 homepage browser methods must execute, not skip. Record candidate SHA. This is the targeted public-page gate plus affected accounts/access/navigation tests, not a replacement for the repository-wide QA and CI gates at the top of this runbook.
+
+### 2. Local production-style static candidate and browser audit
+
+Stop any previous dev server on port 8765. With the verified development DB, execute:
+
+    python manage.py validate_public_static_delivery --serve --port 8765 --settings=config.settings
+
+The optional serve mode first performs the existing complete isolated WhiteNoise validation against a fresh temporary collected root and prints the JSON result; it then launches Django's development HTTP server bound strictly to 127.0.0.1, without reloader or the staticfiles runserver wrapper, while the temporary root and production-style static overrides remain active. Ctrl+C ends the candidate and releases the temporary collection. The ordinary JSON-only command remains unchanged. Do not bind publicly, use live customer accounts, or submit email/financial actions; use approved synthetic development accounts only. The candidate uses DEBUG=False temporarily within the development configuration, not the full deployed production environment. It is HTTP on loopback, not Gunicorn/Nginx/Cloudflare; browser compression may differ from the isolated WSGI probe. Verify a real GET of a manifest-hashed CSS asset in DevTools Network: 200, gzip or br as negotiated, immutable and Vary Accept-Encoding. Verify the four document routes, pricing markers, no errors, and correct settings/host. If candidate startup or validation fails, report the sanitized error; do not fall back silently to the old test-settings server.
+
+### 3. Final audit matrix and evidence
+
+On the candidate, use one Chrome version, one Lighthouse version, Navigation mode, all four categories, the default mobile/desktop settings consistently, clear storage for anonymous cold runs, no extensions and no competing workload. For each of /, /products/, /pricing/, /get-started/, save three independent anonymous mobile and three independent anonymous desktop JSON reports (24 total). Name e.g. home-mobile-1.json through home-mobile-3.json; use products, pricing, get-started and desktop in the corresponding filenames. Verify all final URLs and actual page content, not redirects or catalog fallback. Example for a route/profile:
+
+    python scripts/check_public_lighthouse.py --profile mobile --report home-mobile-1.json home-mobile-2.json home-mobile-3.json
+
+Repeat per route/profile or upload all reports for evaluation. Compare medians against existing budgets: performance >= 0.90, LCP <= 2500 ms, FCP <= 1800 ms, TBT <= 200 ms, CLS <= 0.10; check accessibility, best practices and SEO 100 as the existing desired quality target separately. Do not average different routes or device profiles. The checker accepts fewer than three reports; this release procedure explicitly requires three distinct runs per cell. Only use --baseline for genuinely comparable baseline reports (URL/profile/version/throttling/screen settings, environment and session); earlier uncompressed test-settings or remote database audits are historical context, not matched regression baselines. Verify no runtime errors. Local results do not prove production performance.
+
+Separately check synthetic signed-in photographer/client navigation, workspace switcher, profile/notification menu, pricing, entry redirect/intent, focus/keyboard and reduced motion at desktop/mobile. Use the appropriate already-authenticated session, disable storage clearing only for those checks, record actual landing route and keep authenticated reports separate. Do not share reports containing credentials or personal data. Review responsive image selection and quality at DPR 1-3, hero, gallery examples, native no-JS content and pricing comparison, footer/CTA destinations, no overflow/FOUC and no console errors. Browser suite covers automated interactions; manual visual sign-off still required.
+
+### 4. Deployment gate (operator-controlled, not applied here)
+
+For production approval repeat the relevant audit matrix on an approved HTTPS candidate that uses the intended Gunicorn workers, database, Nginx and Cloudflare path. Confirm effective origin and edge compression, cache policy and content integrity using real GETs as specified in mp713-static-delivery.md. Confirm static HIT where eligible, dynamic cache bypass (including session/account/API), missing paths, and review security before enabling dynamic HTML compression. Record actual production-equivalent metrics and evidence. Verify appropriate repository-wide regression/CI, deployment, security and rollback gates; do not infer their status from the public suite. No production configuration, pricing cache, design, database, middleware or budget changes in this phase. The local launcher is a development-only convenience, not a deployment server.
+
+### Acceptance decision
+
+PASS locally only if the new candidate's source checks, targeted regression suite (including all opt-in homepage browser cases), isolated static validation, manual visual/interaction review and the per-route/profile performance budgets are satisfied. For production readiness additionally require HTTPS candidate and origin/edge checks, signed-in/anonymous validation, the applicable wider release gates and explicit approval. Record missing or failing checks as pending/blocking, not as pass. If only a performance budget misses, investigate the specific comparable result and decide explicitly whether to correct or accept a documented exception; never silently lower a budget. Do not create additional optimization stories without material evidence. No merge, release, production setting change or deployment performed by this acceptance preparation. Local execution of the consolidated suite and serve mode and final audits remain pending.
