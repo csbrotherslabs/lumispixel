@@ -42,7 +42,12 @@ def render_bundle(files, root=CSS_ROOT):
         uncommented = re.sub(r"/\*[\s\S]*?\*/", "", source)
         if re.search(r"@(charset|import|namespace)\b", uncommented, re.IGNORECASE):
             raise ValueError(f"Unsafe concatenation directive in {name}")
-        parts.append(f"/* source: {name} */\n" + source.rstrip("\n") + "\n")
+        body = source.rstrip("\n") + "\n"
+        # Preserve the original link-level constraint even at fractional
+        # viewport widths between 767 and 768 CSS px.
+        if name == "homepage_mobile_premium.css":
+            body = "@media (max-width: 767px) {\n" + body + "}\n"
+        parts.append(f"/* source: {name} */\n" + body)
     return (HEADER + "\n".join(parts)).encode("utf-8")
 
 
@@ -50,7 +55,7 @@ def stale_bundles(root=CSS_ROOT):
     stale = []
     for target, files in BUNDLES.items():
         path = root / target
-        if not path.is_file() or path.read_bytes() != render_bundle(files, root):
+        if not path.is_file() or path.read_text(encoding="utf-8").encode("utf-8") != render_bundle(files, root):
             stale.append(target)
     return stale
 

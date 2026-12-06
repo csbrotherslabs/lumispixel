@@ -1492,7 +1492,7 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             expect(page.locator('link[href*="public_home_desktop.bundle.css"]')).to_have_attribute(
                 "media", "(min-width: 768px)")
             expect(page.locator('link[href*="public_home_mobile.bundle.css"]')).to_have_attribute(
-                "media", "(max-width: 767px)")
+                "media", "not all and (min-width: 768px)")
             page.set_viewport_size({"width": 1440, "height": 900})
             expect(page.locator("[data-lpp-showcase-tabs]")).to_be_visible()
             expect(page.locator("[data-intel-tabs]")).to_be_visible()

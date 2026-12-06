@@ -118,7 +118,7 @@ class PublicResourceSourceBudgetTests(SimpleTestCase):
         self.assertLess(base.index("{% block extra_css %}"), base.index("public_account.bundle.css"))
         self.assertLess(base.index("public_account.bundle.css"), base.index("public_shell.bundle.css"))
         home = (root / "templates/index.html").read_text(encoding="utf-8")
-        self.assertIn("public_home_mobile.bundle.css' %}\" media=\"(max-width: 767px)\"", home)
+        self.assertIn("public_home_mobile.bundle.css' %}\" media=\"not all and (min-width: 768px)\"", home)
         self.assertIn("public_home_desktop.bundle.css' %}\" media=\"(min-width: 768px)\"", home)
         self.assertIn("data-public-icons", base)
 

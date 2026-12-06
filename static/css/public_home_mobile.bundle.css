@@ -428,6 +428,7 @@
 }
 
 /* source: homepage_mobile_premium.css */
+@media (max-width: 767px) {
 /* Premium mobile homepage: intentionally excludes the hero and desktop.
    Section boundaries, consistent type and swipe affordances. */
 @media (max-width: 767px) {
@@ -539,6 +540,7 @@
 @media (prefers-reduced-motion: reduce) {
   .page-home .lumis-pricing-plans,
   .page-home .lumis-photographer-workflow__carousel { scroll-behavior: auto; }
+}
 }
 
 /* source: homepage_mobile_simple.css */
