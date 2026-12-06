@@ -4,6 +4,7 @@ from django.conf import settings
 from apps.notifications.email_delivery import queue_transactional_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.template.loader import render_to_string
 
 from apps.clients.contracts import send_contract_for_review
 from apps.clients.models import ClientInvoice, ClientTask, Contract, InvoiceActivity, InvoiceLineItem
@@ -263,7 +264,14 @@ def _send_gallery_expiration_reminder(execution, gallery):
         delivery = queue_transactional_email(
             event_key=f"workflow.gallery.expiry:{execution.pk}:{invitation.pk}",
             subject=f"Your {gallery.name} gallery expires soon",
-            plain_body=f"Your gallery from {studio} is scheduled to expire on {gallery.expires_at:%b %d, %Y}. Please download or save anything you need before then.",
+            plain_body=render_to_string("galleries/email/expiration_reminder.txt", {
+                "gallery": gallery, "studio_name": studio, "client_name": invitation.client_name,
+                "expiry": timezone.localtime(gallery.expires_at),
+            }),
+            html_body=render_to_string("galleries/email/expiration_reminder.html", {
+                "gallery": gallery, "studio_name": studio, "client_name": invitation.client_name,
+                "expiry": timezone.localtime(gallery.expires_at),
+            }),
             recipients=[invitation.email], expires_at=gallery.expires_at,
             lifecycle_kind="gallery.expiry", lifecycle_context={"gallery_id": gallery.pk,
                 "studio_id": gallery.photographer_id, "invitation_id": invitation.pk,
