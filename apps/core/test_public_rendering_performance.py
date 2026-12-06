@@ -81,14 +81,45 @@ class PublicRenderingPerformanceTests(TestCase):
                 else:
                     self.assertContains(response, "playfair-display-latin-wght-italic.woff2")
                 self.assertNotContains(response, "dm-sans-latin-standard-normal.woff2")
+                html = response.content.decode()
+                self.assertLess(html.index("playfair-display-latin-wght-normal.woff2"), html.index("sora-latin-wght-normal.woff2"))
+
+    def test_catalog_css_isolation_and_authenticated_cascade(self):
+        home = self.client.get(reverse("core:index"))
+        self.assertContains(home, "css/public_catalog_shell.bundle.css", count=1)
+        self.assertNotContains(home, "css/public_shell.bundle.css")
+        pricing = self.client.get(reverse("core:pricing"))
+        self.assertContains(pricing, "css/public_pricing.bundle.css", count=1)
+        self.assertNotContains(pricing, "css/public_pricing_experience.css")
+        self.assertNotContains(pricing, "css/public_shell.bundle.css")
+        self.assertContains(self.client.get(reverse("core:products")), "css/public_shell.bundle.css")
+        user = User.objects.create_user(
+            email="catalog-css@example.com", password="StrongPass123!",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+            required_password_reset=False,
+        )
+        self.client.force_login(user)
+        for route in ("core:index", "core:pricing"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "css/public_account.bundle.css")
+                self.assertContains(response, "css/public_shell.bundle.css")
+                self.assertNotContains(response, "css/public_catalog_shell.bundle.css")
+                self.assertNotContains(response, "css/public_pricing.bundle.css")
+                html = response.content.decode()
+                self.assertLess(html.index("css/public_account.bundle.css"), html.index("css/public_shell.bundle.css"))
+                if route == "core:pricing":
+                    self.assertLess(html.index("css/public_pricing_experience.css"), html.index("css/public_account.bundle.css"))
 
     def test_get_started_initial_native_navigation_and_lcp_contract(self):
         response = self.client.get(reverse("accounts:get-started"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "data-lpp-native-menu")
-        self.assertContains(response, 'alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="auto"')
+        self.assertContains(response, 'alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="high"')
         self.assertContains(response, 'playfair-display-latin-wght-italic.woff2')
-        self.assertContains(response, 'rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)"')
+        self.assertContains(response, 'rel="preload" as="image" fetchpriority="high" ', count=1)
+        self.assertNotContains(response, 'rel="preload" as="image" fetchpriority="high" media=')
         self.assertContains(response, "css/public_get_started.bundle.css", count=1)
         self.assertContains(response, "css/public_core.bundle.css", count=1)
         self.assertNotContains(response, "css/public_get_started.css")
