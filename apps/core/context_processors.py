@@ -126,13 +126,16 @@ def _prefetched_pricing_plans(*, include_comparison=False):
         allowance_keys.update(key for key, _ in COMPARISON_ALLOWANCES)
     plans = (
         Plan.objects.filter(is_active=True, is_public=True)
+        .only("id", "code", "name", "description", "sort_order", "customer_selectable")
         .prefetch_related(
             Prefetch("prices", queryset=PlanPrice.objects.filter(
                 is_active=True, currency="USD",
-            ).order_by("pk"), to_attr="_public_prices"),
+            ).only("id", "plan_id", "billing_interval", "amount_cents").order_by("pk"),
+                     to_attr="_public_prices"),
             Prefetch("allowances", queryset=PlanAllowance.objects.filter(
                 key__in=allowance_keys,
-            ).order_by("pk"), to_attr="_public_allowances"),
+            ).only("id", "plan_id", "key", "label", "limit_type", "value").order_by("pk"),
+                     to_attr="_public_allowances"),
         )
         .order_by("sort_order", "pk")
     )
@@ -140,7 +143,8 @@ def _prefetched_pricing_plans(*, include_comparison=False):
         plans = plans.prefetch_related(Prefetch(
             "entitlements", queryset=PlanEntitlement.objects.filter(
                 code__in=[key for key, _ in COMPARISON_ENTITLEMENTS],
-            ).order_by("pk"), to_attr="_public_entitlements",
+            ).only("id", "plan_id", "code", "enabled").order_by("pk"),
+            to_attr="_public_entitlements",
         ))
     return list(plans)
 
