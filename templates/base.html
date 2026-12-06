@@ -41,9 +41,9 @@
     <link rel="preload" as="image" fetchpriority="high" media="(max-width: 767px)" {% if hero_mobile_set %}imagesrcset="{{ hero_mobile_set }}" imagesizes="max(100vw, 56.25vh)"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}"{% endif %}>
     <link rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)" {% if hero_desktop_set %}imagesrcset="{{ hero_desktop_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}"{% endif %}>
     {% elif premium_nav.route == "accounts:get-started" %}
-    {# Candidate matches the closing image's responsive selection exactly. #}
+    {# Desktop closing artwork can approach the fold; mobile onboarding content takes priority. #}
     {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as entry_closing_set %}
-    <link rel="preload" as="image" fetchpriority="high" {% if entry_closing_set %}imagesrcset="{{ entry_closing_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% endif %}>
+    <link rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)" {% if entry_closing_set %}imagesrcset="{{ entry_closing_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% endif %}>
     {% endif %}
     {% if premium_nav.lean_assets %}
     {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
@@ -82,7 +82,11 @@
     {% endif %}
     {% if premium_nav.enabled %}
     {% if premium_nav.lean_assets and premium_nav.lean_scripts %}
+    {% if premium_nav.route == "accounts:get-started" and not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/public_get_started.bundle.css' %}">
+    {% else %}
     <link rel="stylesheet" href="{% static 'css/public_shell.bundle.css' %}">
+    {% endif %}
     {% else %}
     <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
     <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
