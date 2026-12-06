@@ -24,6 +24,23 @@ BUNDLES = {
         "public_signup_action.css", "public_premium_footer.css", "public_accessibility.css",
         "public_lean_shell.css",
     ),
+    "public_catalog_shell.bundle.css": (
+        "public_premium_design.css",
+        "public_premium_navigation.css",
+        "public_signup_action.css",
+        "public_premium_footer.css",
+        "public_accessibility.css",
+        "public_lean_shell.css",
+    ),
+    "public_pricing.bundle.css": (
+        "public_pricing_experience.css",
+        "public_premium_design.css",
+        "public_premium_navigation.css",
+        "public_signup_action.css",
+        "public_premium_footer.css",
+        "public_accessibility.css",
+        "public_lean_shell.css",
+    ),
     "public_account.bundle.css": ("notification_drawer.css", "workspace_switcher.css"),
     "public_products.bundle.css": ("public_products_overview.css", "public_marketing_disclosure.css"),
     "public_home_mobile.bundle.css": (
