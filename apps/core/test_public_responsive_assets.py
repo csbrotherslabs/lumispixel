@@ -137,3 +137,18 @@ class ResponsivePublicAssetTests(SimpleTestCase):
         mobile = (root / "templates/components/homepage_mobile_editorial.html").read_text(encoding="utf-8")
         self.assertIn("min(300px, calc(78vw - 36px))", mobile)
         self.assertIn("min(520px, calc(100vw - 36px))", mobile)
+
+    def test_get_started_closing_image_candidates_preserve_original_fallback(self):
+        from apps.core.public_responsive_assets import TARGETS
+        source = "img/landing/gallery/destination-canyon-sunset.webp"
+        widths, quality = TARGETS[source]
+        self.assertTrue({320, 480, 560, 640, 720, 768, 960, 1200}.issubset(widths))
+        self.assertEqual(quality, 78)
+        root = Path(settings.BASE_DIR)
+        entry = (root / "templates/accounts/get_started.html").read_text(encoding="utf-8")
+        base = (root / "templates/base.html").read_text(encoding="utf-8")
+        self.assertIn("src=\"{% static '" + source + "' %}\"", entry)
+        self.assertIn('sizes="100vw"', entry)
+        self.assertIn('imagesizes="100vw"', base)
+        self.assertIn('fetchpriority="auto"', entry)
+        self.assertIn('fetchpriority="high" media="(min-width: 768px)" {% if entry_closing_set %}', base)
