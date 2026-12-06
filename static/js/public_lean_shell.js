@@ -27,7 +27,12 @@
         if (main) main.focus({preventScroll: true});
         window.scrollTo({top: 0, behavior: motion.matches ? "instant" : "smooth"});
     });
-    update();
+    // The server-rendered control starts hidden. Reading scrollY in the
+    // deferred script can force pending style/layout work before first paint.
+    // Let initial layout settle; scroll/focus events still schedule immediately,
+    // and pageshow covers restored history positions (including BFCache).
+    window.addEventListener("pageshow", schedule);
+    requestAnimationFrame(schedule);
 })();
 
 /* Restore the original icon font if an unsupported/dynamic icon is encountered. */
