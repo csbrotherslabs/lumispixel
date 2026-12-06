@@ -1,0 +1,57 @@
+{% load public_responsive static %}
+<section class="lpp-market lpp-section" id="marketplace-experience" data-lpp-market data-lpp-theme="light" aria-labelledby="lpp-market-title">
+  <div class="lpp-container">
+    <header class="lpp-market__intro">
+      <div><p class="lpp-kicker">05 / THE PHOTOGRAPHER MARKETPLACE</p><h2 class="lpp-heading" id="lpp-market-title">Find the right eye.<br><em class="lpp-editorial">For your kind of moment.</em></h2></div>
+      <div><p class="lpp-copy">Every photographer sees the world differently. Explore the kinds of work that inspire you, then discover the LumisPixel marketplace vision.</p><a class="lpp-button lpp-button--primary" href="{{ find_photographer_url }}">Find a photographer <span aria-hidden="true">↗</span></a></div>
+    </header>
+    <div class="lpp-market__experience" aria-describedby="lpp-market-note">
+      <div class="lpp-market__bar"><div><span class="lpp-market__eyebrow">THE DISCOVERY EXPERIENCE</span><h3>What are you planning?</h3></div><span class="lpp-market__preview">Interactive sample</span></div>
+      <p id="lpp-market-note" class="lpp-market__note">Explore illustrative portfolio styles, not live photographer listings. Marketplace search, direct contact and availability are planned.</p>
+      <div class="lpp-market__filters" data-market-filters hidden>
+        <div role="group" aria-label="Filter example portfolios">
+          <button type="button" data-market-category="all" aria-controls="lpp-market-results" aria-pressed="true">All occasions</button>
+          <button type="button" data-market-category="wedding" aria-controls="lpp-market-results" aria-pressed="false">Weddings</button>
+          <button type="button" data-market-category="portrait" aria-controls="lpp-market-results" aria-pressed="false">Portraits</button>
+          <button type="button" data-market-category="events" aria-controls="lpp-market-results" aria-pressed="false">Events</button>
+        </div>
+        <p data-market-count role="status" aria-live="polite" aria-atomic="true">6 sample portfolios</p>
+      </div>
+      <div class="lpp-market__grid" id="lpp-market-results">
+        <article class="lpp-market__card" data-market-card="wedding">
+          <div class="lpp-market__image">{% public_srcset 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' as responsive_set %}<img src="{% static 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 48vw, min(480px, 33vw)"{% endif %} alt="Couple at sunset" loading="lazy" fetchpriority="low" decoding="async"><span>01 / SAMPLE</span></div>
+          <div class="lpp-market__card-copy"><span>Wedding</span><h4>Romantic &amp; timeless</h4><p>Golden-hour portraits</p></div>
+        </article>
+        <article class="lpp-market__card" data-market-card="portrait">
+          <div class="lpp-market__image">{% public_srcset 'img/landing/gallery/marketplace-sample-portraits.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/marketplace-sample-portraits.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 48vw, min(480px, 33vw)"{% endif %} alt="Example portrait photography" loading="lazy" fetchpriority="low" decoding="async"><span>02 / SAMPLE</span></div>
+          <div class="lpp-market__card-copy"><span>Portrait</span><h4>Natural &amp; personal</h4><p>Expressions and connection</p></div>
+        </article>
+        <article class="lpp-market__card" data-market-card="events">
+          <div class="lpp-market__image">{% public_srcset 'img/landing/gallery/photo-match-event-result-01.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/photo-match-event-result-01.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 48vw, min(480px, 33vw)"{% endif %} alt="Example event photograph" loading="lazy" fetchpriority="low" decoding="async"><span>03 / SAMPLE</span></div>
+          <div class="lpp-market__card-copy"><span>Events</span><h4>Candid &amp; documentary</h4><p>The moments in between</p></div>
+        </article>
+        <article class="lpp-market__card" data-market-card="wedding">
+          <div class="lpp-market__image">{% public_srcset 'img/photographers/gallery/wedding-couple-lakeside-vows.webp' as responsive_set %}<img src="{% static 'img/photographers/gallery/wedding-couple-lakeside-vows.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 48vw, min(480px, 33vw)"{% endif %} alt="Couple exchanging vows by a lake" loading="lazy" fetchpriority="low" decoding="async"><span>04 / SAMPLE</span></div>
+          <div class="lpp-market__card-copy"><span>Wedding</span><h4>Editorial &amp; refined</h4><p>A ceremony, thoughtfully framed</p></div>
+        </article>
+        <article class="lpp-market__card" data-market-card="portrait">
+          <div class="lpp-market__image">{% public_srcset 'img/landing/gallery/culling_01.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/culling_01.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 48vw, min(480px, 33vw)"{% endif %} alt="Example portrait" loading="lazy" fetchpriority="low" decoding="async"><span>05 / SAMPLE</span></div>
+          <div class="lpp-market__card-copy"><span>Portrait</span><h4>Expressive &amp; creative</h4><p>A distinctive point of view</p></div>
+        </article>
+        <article class="lpp-market__card" data-market-card="events">
+          <div class="lpp-market__image">{% public_srcset 'img/photographers/gallery/wedding-couple-ballroom-first-dance.webp' as responsive_set %}<img src="{% static 'img/photographers/gallery/wedding-couple-ballroom-first-dance.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 48vw, min(480px, 33vw)"{% endif %} alt="Couple dancing at a reception" loading="lazy" fetchpriority="low" decoding="async"><span>06 / SAMPLE</span></div>
+          <div class="lpp-market__card-copy"><span>Events</span><h4>Celebration &amp; atmosphere</h4><p>The energy of a celebration</p></div>
+        </article>
+      </div>
+      <div class="lpp-market__journey">
+        <div><span>01</span><strong>Choose your occasion</strong><p>Start with the experience you have in mind.</p></div>
+        <div><span>02</span><strong>Explore the style</strong><p>Discover the visual approach that feels right.</p></div>
+        <div><span>03</span><strong>Make a connection</strong><p>See how future marketplace discovery is designed to work.</p></div>
+      </div>
+    </div>
+    <aside class="lpp-market__creator" data-lpp-theme="dark">
+      <div><p class="lpp-kicker">FOR PHOTOGRAPHERS</p><h3>Your next opportunity starts with your work.</h3><p>Build your photography presence with a portfolio, client galleries and connected business tools.</p></div>
+      <div class="lpp-actions">{% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Join as a photographer <span aria-hidden="true">↗</span></a>{% endif %}<a class="lpp-button lpp-button--outline" href="{% url 'core:for_photographers' %}">Explore photographer tools <span aria-hidden="true">↗</span></a></div>
+    </aside>
+  </div>
+</section>

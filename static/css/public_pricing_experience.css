@@ -1,0 +1,102 @@
+/* HP9: shared, server-rendered public pricing. No workspace or checkout styles. */
+.lpp-public .lpp-pricing { background:#f5f0e9; color:#211d1a; padding-block:clamp(3.5rem,7vw,7rem); font-family:var(--lpp-font-body); }
+.lpp-public .lpp-pricing--full { padding-top:clamp(7rem,12vw,11rem); }
+.lpp-public .lpp-pricing *, .lpp-public .lpp-pricing *::before, .lpp-public .lpp-pricing *::after { box-sizing:border-box; }
+.lpp-public .lpp-pricing [hidden] { display:none!important; }
+.lpp-public .lpp-pricing__intro { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); gap:clamp(1rem,4vw,4rem); align-items:end; margin-bottom:2rem; }
+.lpp-public .lpp-pricing__intro .lpp-heading { font-size:clamp(2.2rem,4.4vw,4.2rem); }
+.lpp-public .lpp-pricing__controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1.25rem; }
+.lpp-public .lpp-pricing__controls p { margin:0; font-size:.75rem; color:#625951; }
+.lpp-public .lpp-pricing__toggle { display:inline-flex; gap:.25rem; border:1px solid #ddd3c8; padding:.25rem; border-radius:9px; background:#fff; }
+.lpp-public .lpp-pricing__toggle button { min-height:44px; padding:.5rem 1rem; border:0; border-radius:6px; background:transparent; color:#211d1a; font:600 .8rem/1.4 var(--lpp-font-body); cursor:pointer; }
+.lpp-public .lpp-pricing__toggle button[aria-pressed=true] { background:#211d1a; color:#fff; }
+.lpp-public .lpp-pricing__plans { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.65rem,1.3vw,1.15rem); align-items:stretch; }
+.lpp-public .lpp-pricing__card { display:flex; flex-direction:column; min-width:0; border:1px solid #ddd3c8; border-radius:14px; padding:clamp(1rem,1.65vw,1.5rem); background:#fff; color:#211d1a; }
+.lpp-public .lpp-pricing__card--featured { background:#211d1a; color:#f5f0e9; border-color:#8b6b45; box-shadow:0 12px 30px #211d1a16; }
+.lpp-public .lpp-pricing__card-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.35rem; min-height:30px; }
+.lpp-public .lpp-pricing__index { font-size:.65rem; letter-spacing:.1em; font-weight:600; color:#625951; }
+.lpp-public .lpp-pricing__card--featured .lpp-pricing__index { color:#d6b77c; }
+.lpp-public .lpp-pricing__emphasis { font-size:.65rem; color:#d6b77c; }
+.lpp-public .lpp-pricing__card h3 { font:500 clamp(1.65rem,2.5vw,2.2rem)/1.2 var(--lpp-font-display); color:inherit; margin:.65rem 0 .35rem; overflow-wrap:anywhere; }
+.lpp-public .lpp-pricing__audience { font-size:.82rem; line-height:1.55; color:#625951; margin:0; min-height:2.6em; }
+.lpp-public .lpp-pricing__price { display:flex; flex-direction:column; gap:.35rem; min-height:6.5rem; margin:1.25rem 0 .6rem; }
+.lpp-public .lpp-pricing__price strong { font:500 clamp(1.25rem,1.8vw,1.65rem)/1.25 var(--lpp-font-display); color:inherit; overflow-wrap:anywhere; }
+.lpp-public .lpp-pricing__savings { font-size:.73rem; color:#256347; font-weight:600; }
+.lpp-public .lpp-pricing__card--featured .lpp-pricing__savings { color:#d6b77c; }
+.lpp-public .lpp-pricing__availability { min-height:3em; margin:0 0 .85rem; font-size:.72rem; line-height:1.5; color:#625951; }
+.lpp-public .lpp-pricing__card ul { list-style:none; padding:1rem 0; margin:0; display:grid; gap:.7rem; border-top:1px solid #e6ded4; }
+.lpp-public .lpp-pricing__card li { display:flex; align-items:baseline; gap:.5rem; font-size:.78rem; line-height:1.5; color:inherit; overflow-wrap:anywhere; }
+.lpp-public .lpp-pricing__card li i { color:#866543; }
+.lpp-public .lpp-pricing__card--featured :is(.lpp-pricing__audience,.lpp-pricing__availability) { color:#c5bdb2; }
+.lpp-public .lpp-pricing__card--featured ul { border-color:#61574c; }
+.lpp-public .lpp-pricing__card--featured li i { color:#d6b77c; }
+.lpp-public .lpp-pricing__action { margin-top:auto; padding-top:.8rem; }
+.lpp-public .lpp-pricing__action .lpp-button { width:100%; }
+.lpp-public .lpp-pricing__card--featured .lpp-button--outline { color:#f5f0e9; border-color:#61574c; }
+.lpp-public .lpp-pricing__unavailable { display:flex; justify-content:center; align-items:center; min-height:48px; border:1px solid #ddd3c8; border-radius:8px; color:#625951; font-size:.8rem; }
+.lpp-public .lpp-pricing__card--featured .lpp-pricing__unavailable { color:#c5bdb2; border-color:#61574c; }
+.lpp-public .lpp-pricing__note { color:#625951; font-size:.8rem; line-height:1.65; margin:1rem 0; }
+.lpp-public .lpp-pricing__comparison { background:#fff; border:1px solid #ddd3c8; border-radius:12px; margin-top:1.5rem; min-width:0; overflow:hidden; scroll-margin-top:110px; }
+.lpp-public :is(.lpp-pricing__comparison,.lpp-pricing-faq__items details) summary { display:flex; justify-content:space-between; align-items:center; gap:1rem; list-style:none; padding:1rem 1.25rem; cursor:pointer; min-height:48px; }
+.lpp-public :is(.lpp-pricing__comparison,.lpp-pricing-faq__items details) summary::-webkit-details-marker { display:none; }
+.lpp-public :is(.lpp-pricing__comparison,.lpp-pricing-faq__items details)[open] > summary i { transform:rotate(180deg); }
+.lpp-public .lpp-pricing__comparison summary strong { display:block; font-size:.95rem; }
+.lpp-public .lpp-pricing__comparison summary small { display:block; font-size:.75rem; color:#625951; }
+.lpp-public .lpp-pricing__table-wrap { overflow:auto; max-width:100%; margin:0 1rem; border:1px solid #e6ded4; border-radius:6px; }
+.lpp-public .lpp-pricing__table-wrap table { width:100%; min-width:780px; border-collapse:collapse; color:#211d1a; font-size:.78rem; }
+.lpp-public .lpp-pricing__table-wrap caption { caption-side:top; color:#625951; padding:.7rem; text-align:left; }
+.lpp-public .lpp-pricing__table-wrap :is(th,td) { text-align:left; padding:.75rem; border-bottom:1px solid #e6ded4; vertical-align:top; }
+.lpp-public .lpp-pricing__table-wrap thead th { background:#211d1a; color:#fff; }
+.lpp-public .lpp-pricing__table-wrap tbody th { background:#faf7f2; font-weight:600; width:23%; }
+.lpp-public .lpp-pricing__comparison > p { padding:0 1rem; }
+.lpp-public .lpp-pricing__more { margin-top:1rem; }
+.lpp-public :is(.lpp-pricing__toggle button,.lpp-pricing__comparison summary,.lpp-pricing__table-wrap,.lpp-pricing-faq summary):focus-visible { outline:2px solid #b78348; outline-offset:-3px; }
+.lpp-public .lpp-pricing-faq__grid { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:clamp(1.5rem,5vw,5rem); align-items:start; }
+.lpp-public .lpp-pricing-faq .lpp-copy { margin-top:1rem; }
+.lpp-public .lpp-pricing-faq__items details { border-bottom:1px solid #61574c; }
+.lpp-public .lpp-pricing-faq__items summary { color:#f5f0e9; font:500 .95rem/1.5 var(--lpp-font-body); padding-inline:0; }
+.lpp-public .lpp-pricing-faq__items p { color:#c5bdb2; font:400 .85rem/1.65 var(--lpp-font-body); margin:0 0 1.25rem; }
+.lpp-public .lpp-pricing-final .lpp-copy { margin:1rem 0 1.5rem; }
+@media(max-width:1100px) {
+  .lpp-public .lpp-pricing__plans { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:767px) {
+  .lpp-public .lpp-pricing__intro,.lpp-public .lpp-pricing-faq__grid { grid-template-columns:minmax(0,1fr); }
+  .lpp-public .lpp-pricing__intro .lpp-heading { font-size:clamp(2rem,8vw,3rem); }
+}
+@media(max-width:560px) {
+  .lpp-public .lpp-pricing__plans { grid-template-columns:minmax(0,1fr); }
+  .lpp-public .lpp-pricing__price,.lpp-public .lpp-pricing__availability,.lpp-public .lpp-pricing__audience { min-height:0; }
+}
+
+/* MP7.10 — Dedicated pricing page mobile plan rail. Homepage and desktop unchanged. */
+.pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__rail-hint { display:none; }
+@media(max-width:767px) {
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__rail-hint {
+    display:flex; align-items:center; justify-content:flex-end; gap:.35rem;
+    color:#625951; font-size:.75rem; margin:0 0 .35rem;
+  }
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans {
+    display:grid; grid-template-columns:none; grid-template-rows:auto;
+    grid-auto-flow:column; grid-auto-columns:clamp(0px,84%,340px);
+    align-items:stretch; gap:.75rem; width:100%; max-width:100%; min-width:0;
+    overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+    scroll-snap-type:x proximity; scroll-padding-inline:5px;
+    padding:5px 5px 1rem; scrollbar-width:thin; scrollbar-color:#a69b90 #e8ddd4;
+  }
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__card {
+    min-width:0; scroll-snap-align:start; padding:1rem;
+  }
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans:focus-visible {
+    outline:2px solid #921333; outline-offset:2px;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .pricing-page.lpp-public .lpp-pricing--full .lpp-pricing__plans { scroll-behavior:auto; }
+}
+
+/* Homepage mobile pricing uses the same catalog and swipe affordance. */
+.page-home.lpp-public .lpp-pricing__rail-hint { display:none; }
+@media(max-width:767px) {
+  .page-home.lpp-public .lpp-pricing .lpp-pricing__rail-hint { display:flex; justify-content:flex-end; align-items:center; gap:.35rem; color:#625951; font-size:.75rem; margin:0 0 .35rem; }
+}

@@ -29,9 +29,10 @@ def pending_invitations(user, now=None):
     ).exclude(studio__user=user))
 
 
-def professional_allowed(user, accesses):
+def professional_allowed(user, accesses, *, pending_invitation=None):
     return bool(user.can_login and user.email_verified and not user.required_password_reset
-                and (accesses or pending_invitations(user).exists()))
+                and (accesses or (pending_invitations(user).exists()
+                                  if pending_invitation is None else pending_invitation)))
 
 
 def _studio_name(studio):

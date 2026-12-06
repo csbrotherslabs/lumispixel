@@ -67,13 +67,19 @@ def _post_login_url(request, next_url=""):
     return f"{url}?next={safe}" if safe else url
 
 
-def _store_auth_flow(request, *, intent="general", next_url=""):
-    request.session[SIGNUP_INTENT_SESSION_KEY] = normalize_signup_intent(intent)
+def _store_auth_flow(request, *, intent="general", next_url="", persist_default=True):
+    intent = normalize_signup_intent(intent)
+    # A plain Get Started visit does not need an otherwise empty session.
+    # Once a flow exists, retain the existing reset-to-general semantics.
+    if persist_default or intent != "general" or SIGNUP_INTENT_SESSION_KEY in request.session:
+        if request.session.get(SIGNUP_INTENT_SESSION_KEY) != intent:
+            request.session[SIGNUP_INTENT_SESSION_KEY] = intent
     safe = safe_next_url(request, next_url)
     if safe:
-        request.session[AUTH_NEXT_SESSION_KEY] = safe
-    else:
-        request.session.pop(AUTH_NEXT_SESSION_KEY, None)
+        if request.session.get(AUTH_NEXT_SESSION_KEY) != safe:
+            request.session[AUTH_NEXT_SESSION_KEY] = safe
+    elif AUTH_NEXT_SESSION_KEY in request.session:
+        request.session.pop(AUTH_NEXT_SESSION_KEY)
     return safe
 
 
@@ -225,7 +231,8 @@ def logout_view(request):
 
 @require_GET
 def get_started(request):
-    safe = _store_auth_flow(request, next_url=request.GET.get("next", ""), intent=request.GET.get("intent", "general"))
+    safe = _store_auth_flow(request, next_url=request.GET.get("next", ""),
+                            intent=request.GET.get("intent", "general"), persist_default=False)
     context = {"next": safe}
     if request.user.is_authenticated:
         owned_profile = request.user.photographer_profile if request.user.has_photographer_profile else None
@@ -396,6 +403,12 @@ def client_dashboard(request):
     if client_destination and client_destination != request.path:
         return redirect(client_destination)
     return redirect("clients:dashboard")
+
+
+@require_http_methods(["GET", "HEAD"])
+def photo_access_guide(request):
+    """Public instructions only; actual gallery and dashboard access remains protected."""
+    return render(request, "accounts/photo_access_guide.html")
 
 
 @login_required

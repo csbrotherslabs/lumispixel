@@ -1,7 +1,8 @@
+{% load static %}
 {% if workspace_choices or professional_url %}
 <details class="lp-switcher{% if switcher_variant %} lp-switcher--{{ switcher_variant }}{% endif %}" data-workspace-switcher>
   <summary class="lp-switcher__trigger" aria-label="Switch workspace" aria-description="Current workspace: {{ workspace_current.name|default:'Workspaces' }}">
-    <span class="lp-switcher__avatar" aria-hidden="true">{% if workspace_current.logo %}<img src="{{ workspace_current.logo }}" alt="">{% elif workspace_current.kind == 'client' %}<i class="bi bi-images"></i>{% elif workspace_current.kind == 'professional' %}<i class="bi bi-person-workspace"></i>{% else %}{{ workspace_current.initials|default:"LP" }}{% endif %}</span>
+    <span class="lp-switcher__avatar" aria-hidden="true">{% if workspace_current.logo %}{% if defer_workspace_images %}<img src="{% static 'img/default-avatar.svg' %}" data-lpp-nav-image="{{ workspace_current.logo }}" alt="" width="42" height="42" decoding="async" fetchpriority="low">{% else %}<img src="{{ workspace_current.logo }}" alt="">{% endif %}{% elif workspace_current.kind == 'client' %}<i class="bi bi-images"></i>{% elif workspace_current.kind == 'professional' %}<i class="bi bi-person-workspace"></i>{% else %}{{ workspace_current.initials|default:"LP" }}{% endif %}</span>
     <span class="lp-switcher__copy lp-switcher__trigger-copy"><small>Current workspace</small><strong title="{{ workspace_current.name|default:'Workspaces' }}">{{ workspace_current.name|default:"Workspaces" }}</strong></span>
     <i class="bi bi-chevron-expand lp-switcher__chevron" aria-hidden="true"></i>
   </summary>
@@ -20,7 +21,7 @@
       <form method="post" action="{% url 'accounts:workspace-select' %}">
         {% csrf_token %}
         <button type="submit" name="workspace" value="{{ choice.value }}" class="lp-switcher__option{% if choice.value == workspace_current.value %} is-current{% endif %}" {% if choice.value == workspace_current.value %}aria-current="true"{% endif %}>
-          <span class="lp-switcher__avatar" aria-hidden="true">{% if choice.logo %}<img src="{{ choice.logo }}" alt="">{% elif choice.kind == 'client' %}<i class="bi bi-images"></i>{% else %}{{ choice.initials }}{% endif %}</span>
+          <span class="lp-switcher__avatar" aria-hidden="true">{% if choice.logo %}{% if defer_workspace_images %}<img src="{% static 'img/default-avatar.svg' %}" data-lpp-nav-image="{{ choice.logo }}" alt="" width="42" height="42" decoding="async" fetchpriority="low">{% else %}<img src="{{ choice.logo }}" alt="">{% endif %}{% elif choice.kind == 'client' %}<i class="bi bi-images"></i>{% else %}{{ choice.initials }}{% endif %}</span>
           <span class="lp-switcher__copy"><strong>{{ choice.name }}</strong><small>{{ choice.role }}</small></span>
           {% if choice.value == workspace_current.value %}<i class="bi bi-check-circle-fill lp-switcher__check" aria-hidden="true"></i>{% else %}<i class="bi bi-arrow-up-right lp-switcher__chevron" aria-hidden="true"></i>{% endif %}
         </button>

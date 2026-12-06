@@ -1,0 +1,42 @@
+/* HP11 — shared public accessibility, with private layouts left untouched. */
+html:has(body[data-lpp-public-shell] .lpp-nav[data-lpp-enhanced]) {
+    scroll-padding-top: 92px;
+}
+@media (max-width:1279px) {
+    html:has(body[data-lpp-public-shell] .lpp-nav[data-lpp-enhanced]) {
+        scroll-padding-top: 84px;
+    }
+}
+[data-lpp-public-shell] .lpp-a11y-sr {
+    position:absolute!important; width:1px!important; height:1px!important;
+    padding:0!important; margin:-1px!important; overflow:hidden!important;
+    clip-path:inset(50%); white-space:nowrap; border:0!important;
+}
+/* Distinguish the selected destination with more than color. */
+[data-lpp-public-shell] .lpp-nav.lpp-public .lpp-nav__group.active > .lpp-nav__top-link {
+    text-decoration: underline; text-underline-offset:.3em;
+}
+/* Public controls that do not already have an explicit focus treatment. */
+[data-lpp-public-shell] #main-content :is(a,button,summary,input,select,textarea,[tabindex]):focus-visible,
+[data-lpp-public-shell] [data-lpp-footer] a:focus-visible {
+    outline-style:solid; outline-width:3px;
+}
+[data-lpp-public-shell] .skip-link { max-width:calc(100% - 32px); }
+[data-lpp-public-shell] #bnz-pointer { pointer-events:none; }
+@media (prefers-reduced-motion:reduce) {
+    html:has(body[data-lpp-public-shell]) { scroll-behavior:auto!important; }
+    [data-lpp-public-shell] :is(#main-content,.lpp-nav,.lpp-footer,.skip-link),
+    [data-lpp-public-shell] :is(#main-content,.lpp-nav,.lpp-footer) *,
+    [data-lpp-public-shell] :is(#main-content,.lpp-nav,.lpp-footer) *::before,
+    [data-lpp-public-shell] :is(#main-content,.lpp-nav,.lpp-footer) *::after {
+        animation:none!important; transition:none!important; scroll-behavior:auto!important;
+    }
+    [data-lpp-public-shell] .wow { visibility:visible!important; }
+    [data-lpp-public-shell] :is(#preloader,#bnz-pointer) { display:none!important; }
+}
+@media (forced-colors:active) {
+    [data-lpp-public-shell] :is(a,button,summary,input,[tabindex]):focus-visible {
+        outline:3px solid Highlight!important; outline-offset:3px;
+    }
+    [data-lpp-public-shell] [aria-pressed=true] { outline:2px solid ButtonText; outline-offset:-3px; }
+}

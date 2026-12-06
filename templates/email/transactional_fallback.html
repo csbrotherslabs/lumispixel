@@ -1,0 +1,10 @@
+{% extends "email/client_base.html" %}
+{% block email_title %}{{ subject }}{% endblock %}
+{% block preheader %}A transactional message from LumisPixel.{% endblock %}
+{% block category %}{{ category }}{% endblock %}
+{% block content %}
+<tr><td class="lp-email-pad" style="padding:32px 24px;word-wrap:break-word;">
+  {% if fragment %}{{ fragment }}{% else %}<h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">{{ subject }}</h1><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">{{ plain_body|linebreaksbr }}</p>{% endif %}
+</td></tr>
+{% endblock %}
+{% block footer %}Delivered securely with LumisPixel.{% endblock %}

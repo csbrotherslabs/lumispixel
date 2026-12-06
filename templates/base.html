@@ -1,11 +1,12 @@
-{% load static social_preview %}
+{% load public_responsive static social_preview premium_navigation public_performance_tags %}
 {% social_preview as social %}
+{% premium_navigation request as premium_nav %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+    <meta name="viewport" content="{% block viewport_content %}width=device-width, initial-scale=1{% if not premium_nav.enabled %}, maximum-scale=1, user-scalable=0{% endif %}{% endblock %}">
     <meta name="description" content="{% block meta_description %}{{ social.description }}{% endblock %}">
     <meta name="author" content="LumisPixel">
     <meta property="og:url" content="{{ social.url }}">
@@ -22,45 +23,115 @@
 
     <link rel="canonical" href="{% block canonical_url %}{{ request.build_absolute_uri }}{% endblock %}">
 
+    {% if premium_nav.lean_assets %}
+    {% public_favicon 32 as browser_icon %}
+    {% public_favicon 180 as touch_icon %}
+    <link rel="icon" type="image/png" {% if browser_icon %}sizes="32x32" href="{{ browser_icon }}"{% else %}href="{% static 'img/lumis_favicon_v1.png' %}"{% endif %}>
+    <link rel="apple-touch-icon" {% if touch_icon %}sizes="180x180" href="{{ touch_icon }}"{% else %}href="{% static 'img/lumis_favicon_v1.png' %}"{% endif %}>
+    {% else %}
     <link rel="icon" href="{% static 'img/lumis_favicon_v1.png' %}">
     <link href="{% static 'img/lumis_favicon_v1.png' %}" rel="apple-touch-icon">
+    {% endif %}
 
     <title>{% block title %}LumisPixel | Photography Made Discoverable{% endblock %}</title>
 
+    {% if premium_nav.route == "core:index" %}
+    {% public_srcset 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' as hero_mobile_set %}
+    {% public_srcset 'img/landing/gallery/hero-ai-photography-platform.webp' as hero_desktop_set %}
+    <link rel="preload" as="image" fetchpriority="high" media="(max-width: 767px)" {% if hero_mobile_set %}imagesrcset="{{ hero_mobile_set }}" imagesizes="max(100vw, 56.25vh)"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}"{% endif %}>
+    <link rel="preload" as="image" fetchpriority="high" media="(min-width: 768px)" {% if hero_desktop_set %}imagesrcset="{{ hero_desktop_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}"{% endif %}>
+    {% elif premium_nav.route == "accounts:get-started" %}
+    {# MP7.13.5.11.4D: latest mobile audit identifies the closing image as LCP. #}
+    {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as entry_closing_set %}
+    <link rel="preload" as="image" fetchpriority="high" {% if entry_closing_set %}imagesrcset="{{ entry_closing_set }}" imagesizes="100vw"{% else %}href="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% endif %}>
+    {% endif %}
+    {% if premium_nav.lean_assets %}
+    {# MP7.13.5.2: direct dependencies, without legacy CSS imports. #}
+    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin fetchpriority="high">
+    {% if premium_nav.route == "core:index" or premium_nav.route == "core:pricing" or premium_nav.route == "accounts:get-started" %}
+    {% comment %}These three initial headings explicitly use italic Playfair. Keep
+       other weights, scripts and locale subsets demand-loaded via CSS.{% endcomment %}
+    <link rel="preload" href="{% static 'fonts/public/playfair-display-latin-wght-italic.woff2' %}" as="font" type="font/woff2" crossorigin fetchpriority="high">
+    {% endif %}
+    <link rel="preload" href="{% static 'fonts/public/sora-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+    {# Ordered fonts, SVG icon subset and foundation in one critical request. #}
+    <link rel="stylesheet" href="{% static 'css/public_core.bundle.css' %}" data-public-icons data-fallback-href="{% static 'fonts/bootstrap-icons-1.1/font/bootstrap-icons.css' %}">
+    {% else %}
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    {% endif %}
+    {% if not premium_nav.lean_assets %}
     <link rel="stylesheet" href="{% static 'css/navbar_refine.css' %}">
     <link rel="stylesheet" href="{% static 'css/swiper_arrow_override.css' %}">
     <link rel="stylesheet" href="{% static 'css/ai_panel_prism_image.css' %}">
+    {% endif %}
     {% block extra_css %}{% endblock %}
+    {% if not premium_nav.lean_assets %}
     <link rel="stylesheet" href="{% static 'css/homepage_hero_render_fix.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_hero_gap_fix.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_hero_heading_contrast.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_workflow_controls.css' %}">
     <link rel="stylesheet" href="{% static 'css/homepage_pricing_scroll.css' %}">
+    {% endif %}
+    {% if request.user.is_authenticated or not premium_nav.lean_scripts %}
+    {% if premium_nav.lean_assets %}
+    <link rel="stylesheet" href="{% static 'css/public_account.bundle.css' %}">
+    {% else %}
 <link rel="stylesheet" href="{% static 'css/notification_drawer.css' %}">
   <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+    {% endif %}
+    {% endif %}
+    {% if premium_nav.enabled %}
+    {% if premium_nav.lean_assets and premium_nav.lean_scripts %}
+    {% if premium_nav.route == "accounts:get-started" and not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/public_get_started.bundle.css' %}">
+    {% elif premium_nav.route == "core:index" and not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/public_catalog_shell.bundle.css' %}">
+    {% elif premium_nav.route == "core:pricing" and not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/public_pricing.bundle.css' %}">
+    {% else %}
+    <link rel="stylesheet" href="{% static 'css/public_shell.bundle.css' %}">
+    {% endif %}
+    {% else %}
+    <link rel="stylesheet" href="{% static 'css/public_premium_design.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_premium_navigation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_signup_action.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_premium_footer.css' %}">
+    <link rel="stylesheet" href="{% static 'css/public_accessibility.css' %}">
+    {% if premium_nav.lean_assets %}<link rel="stylesheet" href="{% static 'css/public_marketing_mobile.css' %}">{% endif %}
+    {% if premium_nav.lean_scripts %}<link rel="stylesheet" href="{% static 'css/public_lean_shell.css' %}">{% endif %}
+    {% endif %}
+    {% endif %}
+    <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
 </head>
-<body class="theme-style--light {% block body_class %}page-inner{% endblock %}">
+<body class="theme-style--light {% block body_class %}page-inner{% endblock %}"{% if premium_nav.enabled %} data-lpp-public-shell{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
+    {% if not premium_nav.lean_scripts %}
     {% include "partials/preloader.html" %}
+    <div class="pointer bnz-pointer" id="bnz-pointer" aria-hidden="true"></div>
+    {% endif %}
 
-    <div class="pointer bnz-pointer" id="bnz-pointer"></div>
-
-    {% include "partials/navbar.html" %}
-    {% include "partials/sidebar.html" %}
-    {% include "partials/searchbar.html" %}
-    {% include "partials/mobile_responsive.html" %}
+    {% block public_navigation %}
+    {% if premium_nav.enabled %}
+        {% include "partials/premium_home_navigation.html" %}
+    {% else %}
+        {% include "partials/navbar.html" %}
+        {% include "partials/sidebar.html" %}
+        {% include "partials/searchbar.html" %}
+        {% include "partials/mobile_responsive.html" %}
+    {% endif %}
+    {% endblock %}
 
     <main id="main-content" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
 
-    {% block footer %}{% include "partials/footer.html" %}{% endblock %}
+    {% block footer %}{% if premium_nav.enabled %}{% include "partials/premium_public_footer.html" %}{% else %}{% include "partials/footer.html" %}{% endif %}{% endblock %}
 
-    <div class="totop">
-        <a href="#"><i class="bi bi-chevron-up"></i></a>
+    <div class="totop"{% if premium_nav.lean_scripts %} data-lpp-back-to-top hidden{% endif %}>
+        <a href="#" aria-label="Back to top"><i class="bi bi-chevron-up" aria-hidden="true"></i></a>
     </div>
 
+    {% if not premium_nav.lean_scripts %}
     {{ marketing_pricing_plans|json_script:"marketing-pricing-data" }}
     <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
     <script src="{% static 'js/bootstrap.min.js' %}"></script>
@@ -78,14 +149,20 @@
     <script src="{% static 'plugins/nice-select/jquery.nice-select.min.js' %}"></script>
     <script src="{% static 'plugins/cursor-effect/cursor-effect.js' %}"></script>
     <script src="{% static 'js/theme.js' %}"></script>
-    <script src="{% static 'js/homepage_hero_images_v2.js' %}"></script>
-    <script src="{% static 'js/homepage_gallery_mapping.js' %}"></script>
     <script src="{% static 'js/homepage_pricing.js' %}"></script>
+    {% else %}
+    <script src="{% static 'js/public_lean_shell.js' %}" defer></script>
+    {% endif %}
+    {% if premium_nav.enabled %}<script src="{% static 'js/public_premium_navigation.js' %}" defer></script>{% endif %}
     {% block extra_js %}{% endblock %}
-<script src="{% static 'js/app_alerts.js' %}"></script>
-<script src="{% static 'js/password_visibility.js' %}"></script>
+<script src="{% static 'js/app_alerts.js' %}"{% if premium_nav.lean_scripts %} defer{% endif %}></script>
+{% if premium_nav.password_control or not premium_nav.lean_scripts %}<script src="{% static 'js/password_visibility.js' %}"{% if premium_nav.lean_scripts %} defer{% endif %}></script>{% endif %}
 {% include "notifications/_drawer.html" %}
-<script src="{% static 'js/notification_drawer.js' %}"></script>
-<script src="{% static 'js/workspace_switcher.js' %}"></script>
+{% if request.user.is_authenticated or not premium_nav.lean_scripts %}
+<script src="{% static 'js/notification_drawer.js' %}"{% if premium_nav.lean_scripts %} defer{% endif %}></script>
+<script src="{% static 'js/workspace_switcher.js' %}"{% if premium_nav.lean_scripts %} defer{% endif %}></script>
+{% endif %}
+{% public_browser_diagnostics request as enable_public_browser_diagnostics %}
+{% if enable_public_browser_diagnostics %}<script src="{% static 'js/public_performance_debug.js' %}" defer></script>{% endif %}
 </body>
 </html>

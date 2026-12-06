@@ -1,161 +1,92 @@
 {% extends "base.html" %}
-{% load static %}
+{% load public_responsive static %}
 {% block title %}Get Started | LumisPixel{% endblock %}
-{% block body_class %}marketing-page get-started-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/get_started_polish.css' %}">{% endblock %}
+{% block meta_description %}Choose your LumisPixel experience: photography workspace, personal photo space, or photographer discovery.{% endblock %}
+{% block body_class %}get-started-page lpp-public{% endblock %}
+{% block extra_css %}{% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/public_get_started.css' %}">{% endif %}{% endblock %}
 {% block content %}
-<section class="lumis-get-started" aria-labelledby="get-started-title">
-  <header class="lumis-get-started__topbar">
-    <div class="lumis-get-started__topbar-inner">
-      <a class="lumis-get-started__brand" href="{% url 'core:index' %}" aria-label="LumisPixel home">
-        <img src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel">
-      </a>
-      {% if not user.is_authenticated %}
-        <div class="lumis-get-started__signin-top">
-          <span>Already have an account?</span>
-          <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-        </div>
-      {% endif %}
-    </div>
-  </header>
-
-  <div class="lumis-get-started__hero">
-    <img class="lumis-get-started__hero-image" src="{% static 'img/landing/gallery/hero-photographer-workspace.webp' %}" alt="Photographer creating images against a mountain landscape" loading="eager">
-    <div class="lumis-get-started__hero-shade" aria-hidden="true"></div>
-
-    <div class="lumis-get-started__hero-inner">
-      <div class="lumis-get-started__hero-copy">
-        <p class="lumis-get-started__eyebrow">CAPTURE&nbsp;&nbsp; CONNECT&nbsp;&nbsp; BELONG</p>
-        <h1 id="get-started-title">Let’s get you <br><em>started</em><span class="lumis-get-started__dot">.</span></h1>
-        <p class="lumis-get-started__lede">Join a community built for photographers, clients and photo lovers. Choose how you want to experience LumisPixel.</p>
-        <span class="lumis-get-started__accent-line" aria-hidden="true"></span>
-      </div>
-
-      <div class="lumis-get-started__story" aria-hidden="true">
-        <span>More</span><span>than photos.</span><span>A bigger story.</span>
-        <i></i>
-      </div>
-    </div>
-  </div>
-
-  <div class="lumis-get-started__content">
-    {% if user.is_authenticated %}
-      <div class="lumis-get-started__account-note">
-        <span class="lumis-get-started__account-icon" aria-hidden="true"><i class="bi bi-check2"></i></span>
-        <p>Signed in as <strong>{{ user.display_name }}</strong><small>Your existing access stays connected.</small></p>
-      </div>
-    {% endif %}
-
-    <p class="visually-hidden">What would you like to do?</p>
-    <ol class="lumis-get-started__cards" aria-label="Ways to use LumisPixel">
+<section class="lpp-entry" data-lpp-theme="light" aria-labelledby="get-started-title">
+  <div class="lpp-entry__inner">
+    <header class="lpp-entry__heading"><h1 id="get-started-title">Let’s get you <em>started.</em></h1><p>Choose your experience.</p></header>
+    {% if user.is_authenticated %}<p class="lpp-entry__account"><i class="bi bi-check-circle" aria-hidden="true"></i> Signed in as <strong>{{ user.display_name }}</strong>. Your existing access stays connected.</p>{% endif %}
+    <p class="lpp-entry__rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+    <ol class="lpp-entry__cards" aria-label="Ways to use LumisPixel" tabindex="0">
       <li>
-        <article id="get-started-photographer" class="lumis-path-card lumis-path-card--primary">
-          <div class="lumis-path-card__media">
-            <img src="{% static 'img/landing/gallery/audience-photographers.webp' %}" alt="Photographer working outdoors" loading="eager">
-            <div class="lumis-path-card__media-shade" aria-hidden="true"></div>
-            <div class="lumis-path-card__number-row"><span>01</span><i aria-hidden="true"></i></div>
-            <div class="lumis-path-card__heading">
-              <h2>I’m a <br>Photographer</h2>
-              <p>Grow your business. Do what you love.</p>
-            </div>
+        <article id="get-started-photographer" class="lpp-entry-card lpp-entry-card--photographer">
+          <div class="lpp-entry-card__media" aria-hidden="true">
+            <svg class="lpp-entry-card__illustration" viewBox="0 0 200 125" focusable="false" aria-hidden="true">
+              <circle cx="160" cy="0" r="90" stroke="currentColor" opacity=".18" fill="none"/><circle cx="160" cy="0" r="70" stroke="currentColor" opacity=".18" fill="none"/><circle cx="100" cy="65" r="49" fill="#fff" opacity=".35"/>
+              <rect x="51" y="37" width="98" height="65" rx="10" fill="currentColor"/><rect x="77" y="24" width="43" height="18" rx="5" fill="currentColor"/><circle cx="100" cy="69" r="27" fill="#faf8f1"/><circle cx="100" cy="69" r="21" fill="currentColor"/><circle cx="100" cy="69" r="15" fill="#273b2b"/><circle cx="93" cy="62" r="6" fill="#fff" opacity=".65"/><rect x="126" y="45" width="13" height="7" rx="2" fill="#e3e8dc"/>
+            </svg>
+            <i class="bi bi-camera lpp-entry-card__mobile-icon"></i>
           </div>
-          <div class="lumis-path-card__body">
-            <ul class="lumis-path-card__features">
-              <li><i class="bi bi-camera" aria-hidden="true"></i><span>Manage bookings &amp; clients</span></li>
-              <li><i class="bi bi-images" aria-hidden="true"></i><span>Deliver beautiful galleries</span></li>
-              <li><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Contracts, invoices and payments</span></li>
-              <li><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Tools to help you grow</span></li>
-            </ul>
-            <div class="lumis-path-card__action-wrap">
-              {% if user.is_authenticated %}
+          <div class="lpp-entry-card__body">
+            <h2>I’m a photographer</h2><p class="lpp-entry-card__mobile-copy">Manage your business and galleries.</p>
+            <ul class="lpp-entry-card__features"><li><i class="bi bi-check2" aria-hidden="true"></i><span>Manage bookings and clients</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Deliver beautiful galleries</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Contracts, invoices and payments</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Tools to help you grow</span></li></ul>
+          </div>
+          <div class="lpp-entry-card__action-wrap">{% if user.is_authenticated %}
                 {% if photographer_destination %}
-                  <a class="lumis-path-card__action" href="{{ photographer_destination }}">{% if owned_photographer_profile and not owned_photographer_profile.onboarding_completed %}Continue business setup{% elif owned_photographer_profile %}Open my workspace{% else %}Open team workspace{% endif %}<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                  <a class="lpp-entry-card__action" href="{{ photographer_destination }}">{% if owned_photographer_profile and not owned_photographer_profile.onboarding_completed %}Continue business setup{% elif owned_photographer_profile %}Open my workspace{% else %}Open team workspace{% endif %}<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
                 {% else %}
-                  <form method="post" action="{% url 'accounts:enable-photographer-workspace' %}">{% csrf_token %}<button class="lumis-path-card__action" type="submit">Create photography workspace<i class="bi bi-arrow-right" aria-hidden="true"></i></button></form>
+                  <form method="post" action="{% url 'accounts:enable-photographer-workspace' %}">{% csrf_token %}<button class="lpp-entry-card__action" type="submit">Create photography workspace<i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></form>
                 {% endif %}
               {% else %}
-                <a class="lumis-path-card__action" href="{% url 'accounts:photographer-signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Get started as a photographer<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-              {% endif %}
-            </div>
-          </div>
+                <a class="lpp-entry-card__action" href="{% url 'accounts:photographer-signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Get started<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+              {% endif %}</div>
         </article>
       </li>
-
       <li>
-        <article id="get-started-photos" class="lumis-path-card">
-          <div class="lumis-path-card__media">
-            <img src="{% static 'img/landing/gallery/audience-clients.webp' %}" alt="Client viewing a photography gallery" loading="lazy">
-            <div class="lumis-path-card__media-shade" aria-hidden="true"></div>
-            <div class="lumis-path-card__number-row"><span>02</span><i aria-hidden="true"></i></div>
-            <div class="lumis-path-card__heading">
-              <h2>I’m here <br>for my photos</h2>
-              <p>View, save and share your memories.</p>
-            </div>
+        <article id="get-started-photos" class="lpp-entry-card lpp-entry-card--photos">
+          <div class="lpp-entry-card__media" aria-hidden="true">
+            <svg class="lpp-entry-card__illustration" viewBox="0 0 200 125" focusable="false" aria-hidden="true">
+              <circle cx="160" cy="0" r="90" stroke="currentColor" opacity=".18" fill="none"/><circle cx="160" cy="0" r="70" stroke="currentColor" opacity=".18" fill="none"/><circle cx="100" cy="65" r="49" fill="#fff" opacity=".35"/>
+              <rect x="40" y="23" width="98" height="79" rx="5" fill="#fffdf9" stroke="currentColor" transform="rotate(-9 89 62)"/><rect x="65" y="17" width="98" height="79" rx="5" fill="#fffdf9" stroke="currentColor" transform="rotate(5 114 56)"/><rect x="73" y="25" width="82" height="57" rx="3" fill="#eadfd2"/><circle cx="136" cy="39" r="9" fill="#c6a273"/><path d="M73 82 L97 42 L120 67 L133 53 L155 82Z" fill="currentColor" opacity=".75"/>
+            </svg>
+            <i class="bi bi-images lpp-entry-card__mobile-icon"></i>
           </div>
-          <div class="lumis-path-card__body">
-            <ul class="lumis-path-card__features">
-              <li><i class="bi bi-image" aria-hidden="true"></i><span>Access your photo galleries</span></li>
-              <li><i class="bi bi-heart" aria-hidden="true"></i><span>Save your favorite photos</span></li>
-              <li><i class="bi bi-share" aria-hidden="true"></i><span>Share with family and friends</span></li>
-              <li><i class="bi bi-download" aria-hidden="true"></i><span>Download in high quality</span></li>
-            </ul>
-            <div class="lumis-path-card__action-wrap">
-              {% if user.is_authenticated %}
+          <div class="lpp-entry-card__body">
+            <h2>I’m here for my photos</h2><p class="lpp-entry-card__mobile-copy">Find and enjoy your memories.</p>
+            <ul class="lpp-entry-card__features"><li><i class="bi bi-check2" aria-hidden="true"></i><span>Access your photo galleries</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Save your favorite photos</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Share with family and friends</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Download in high quality</span></li></ul>
+          </div>
+          <div class="lpp-entry-card__action-wrap">{% if user.is_authenticated %}
                 {% if has_client_profile %}
-                  <a class="lumis-path-card__action" href="{% url 'clients:dashboard' %}">Open my photo space<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                  <a class="lpp-entry-card__action" href="{% url 'clients:dashboard' %}">Open my photo space<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
                 {% else %}
-                  <form method="post" action="{% url 'accounts:enable-client-profile' %}">{% csrf_token %}<button class="lumis-path-card__action" type="submit">Add personal photo space<i class="bi bi-arrow-right" aria-hidden="true"></i></button></form>
+                  <form method="post" action="{% url 'accounts:enable-client-profile' %}">{% csrf_token %}<button class="lpp-entry-card__action" type="submit">Add personal photo space<i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></form>
                 {% endif %}
               {% else %}
-                <a class="lumis-path-card__action" href="{% url 'accounts:client-signup' %}?intent=find_photos{% if next %}&amp;next={{ next|urlencode }}{% endif %}">View my photos<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-              {% endif %}
-            </div>
-          </div>
+                <a class="lpp-entry-card__action" href="{% url 'accounts:client-signup' %}?intent=find_photos{% if next %}&amp;next={{ next|urlencode }}{% endif %}">View my photos<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+              {% endif %}</div>
         </article>
       </li>
-
       <li>
-        <article id="get-started-hire" class="lumis-path-card">
-          <div class="lumis-path-card__media">
-            <img src="{% static 'img/landing/gallery/audience-hire-photographer.webp' %}" alt="Bride posing for a photographer at sunset" loading="lazy">
-            <div class="lumis-path-card__media-shade" aria-hidden="true"></div>
-            <div class="lumis-path-card__number-row"><span>03</span><i aria-hidden="true"></i></div>
-            <div class="lumis-path-card__heading">
-              <h2>I need a <br>Photographer</h2>
-              <p>Find the right photographer for your moment.</p>
-            </div>
+        <article id="get-started-hire" class="lpp-entry-card lpp-entry-card--hire">
+          <div class="lpp-entry-card__media" aria-hidden="true">
+            <svg class="lpp-entry-card__illustration" viewBox="0 0 200 125" focusable="false" aria-hidden="true">
+              <circle cx="160" cy="0" r="90" stroke="currentColor" opacity=".18" fill="none"/><circle cx="160" cy="0" r="70" stroke="currentColor" opacity=".18" fill="none"/><circle cx="100" cy="65" r="49" fill="#fff" opacity=".35"/>
+              <rect x="40" y="19" width="112" height="89" rx="8" fill="#fffdf9" stroke="currentColor"/><circle cx="70" cy="48" r="18" fill="#e5dfe9"/><circle cx="70" cy="43" r="7" fill="currentColor"/><path d="M56 61 Q70 40 84 61" fill="currentColor"/><rect x="96" y="40" width="40" height="5" rx="2" fill="currentColor" opacity=".55"/><rect x="96" y="51" width="28" height="5" rx="2" fill="currentColor" opacity=".25"/><rect x="55" y="78" width="80" height="6" rx="3" fill="#e5dfe9"/><rect x="55" y="90" width="48" height="6" rx="3" fill="#e5dfe9"/><circle cx="148" cy="86" r="22" fill="#e5dfe9" stroke="currentColor" stroke-width="5"/><path d="M163 102 L178 117" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+            </svg>
+            <i class="bi bi-search lpp-entry-card__mobile-icon"></i>
           </div>
-          <div class="lumis-path-card__body">
-            <ul class="lumis-path-card__features">
-              <li><i class="bi bi-search" aria-hidden="true"></i><span>Discover talented photographers</span></li>
-              <li><i class="bi bi-people" aria-hidden="true"></i><span>Compare styles and portfolios</span></li>
-              <li><i class="bi bi-calendar3" aria-hidden="true"></i><span>Book with confidence</span></li>
-              <li><i class="bi bi-star" aria-hidden="true"></i><span>Read reviews from real clients</span></li>
-            </ul>
-            <div class="lumis-path-card__action-wrap">
-              {% if user.is_authenticated and not has_client_profile %}
-                <form method="post" action="{% url 'accounts:enable-client-profile' %}">{% csrf_token %}<button class="lumis-path-card__action" type="submit">Add personal access<i class="bi bi-arrow-right" aria-hidden="true"></i></button></form>
+          <div class="lpp-entry-card__body">
+            <h2>I need a photographer</h2><p class="lpp-entry-card__mobile-copy">Discover the right photographer.</p>
+            <ul class="lpp-entry-card__features"><li><i class="bi bi-check2" aria-hidden="true"></i><span>Discover talented photographers</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Explore styles and portfolios</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Find photography services</span></li><li><i class="bi bi-check2" aria-hidden="true"></i><span>Read client reviews</span></li></ul>
+          </div>
+          <div class="lpp-entry-card__action-wrap">{% if user.is_authenticated and not has_client_profile %}
+                <form method="post" action="{% url 'accounts:enable-client-profile' %}">{% csrf_token %}<button class="lpp-entry-card__action" type="submit">Add personal access<i class="bi bi-arrow-up-right" aria-hidden="true"></i></button></form>
               {% elif user.is_authenticated %}
-                <a class="lumis-path-card__action" href="{% url 'accounts:marketplace-request-placeholder' %}">Find a photographer<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                <a class="lpp-entry-card__action" href="{% url 'accounts:marketplace-request-placeholder' %}">Find a photographer<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
               {% else %}
-                <a class="lumis-path-card__action" href="{% url 'accounts:client-signup' %}?intent=marketplace{% if next %}&amp;next={{ next|urlencode }}{% endif %}">Find a photographer<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-              {% endif %}
-            </div>
-          </div>
+                <a class="lpp-entry-card__action" href="{% url 'accounts:client-signup' %}?intent=marketplace{% if next %}&amp;next={{ next|urlencode }}{% endif %}">Find a photographer<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+              {% endif %}</div>
         </article>
       </li>
     </ol>
-
-    <div class="lumis-get-started__trust" aria-label="Why LumisPixel">
-      <div class="lumis-trust-item"><i class="bi bi-people" aria-hidden="true"></i><p><strong>One Account</strong><span>Use all three experiences <br>with a single account.</span></p></div>
-      <div class="lumis-trust-item"><i class="bi bi-shield-check" aria-hidden="true"></i><p><strong>Your Privacy</strong><span>Your photos and data <br>are always protected.</span></p></div>
-      <div class="lumis-trust-item lumis-trust-item--red"><i class="bi bi-heart" aria-hidden="true"></i><p><strong>A Growing Community</strong><span>Photographers, clients and <br>creatives — all in one place.</span></p></div>
-      <div class="lumis-trust-item lumis-trust-item--red"><i class="bi bi-infinity" aria-hidden="true"></i><p><strong>More Possibilities</strong><span>Today a client. Tomorrow <br>a photographer. Always LumisPixel.</span></p></div>
-    </div>
+    {% if not user.is_authenticated %}<p class="lpp-entry__mobile-signin">Already have an account? <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in</a></p>{% endif %}
   </div>
-
-  <section class="lumis-get-started__closing" aria-label="LumisPixel community statement">
-    <img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}" alt="Mountain landscape at sunset" loading="lazy">
+</section>
+<section class="lumis-get-started__closing" aria-label="LumisPixel community statement">
+    {% public_srcset 'img/landing/gallery/destination-canyon-sunset.webp' as responsive_set %}<img src="{% static 'img/landing/gallery/destination-canyon-sunset.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="100vw"{% endif %} alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="high">
     <div class="lumis-get-started__closing-shade" aria-hidden="true"></div>
     <div class="lumis-get-started__closing-copy">
       <blockquote>“Photography brings people together. <br>LumisPixel helps make it last.”</blockquote>
@@ -163,5 +94,4 @@
       <p><i aria-hidden="true"></i> PHOTOS&nbsp;&nbsp;&nbsp; PEOPLE&nbsp;&nbsp;&nbsp; POSSIBILITIES <i aria-hidden="true"></i></p>
     </div>
   </section>
-</section>
 {% endblock %}

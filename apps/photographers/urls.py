@@ -33,4 +33,5 @@ from . import public_views
 
 urlpatterns += [
     path("websites/", public_views.public_page, {"page_key": "photographer_websites"}, name="websites"),
+    path("websites/demo/<slug:theme_slug>/", public_views.public_theme_demo, name="public-theme-demo"),
 ]

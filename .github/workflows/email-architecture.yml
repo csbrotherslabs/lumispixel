@@ -13,3 +13,4 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s scripts/tests -p test_email_architecture.py
       - run: python scripts/check_email_architecture.py
+      - run: python scripts/audit_email_branding.py

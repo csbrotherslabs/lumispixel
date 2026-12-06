@@ -1,7 +1,15 @@
+import logging
+
 from django.db import DatabaseError
+from django.db.models import Prefetch
 
-from apps.billing.models import Plan, PlanAllowance, PlanPrice
+from apps.billing.models import Plan, PlanAllowance, PlanEntitlement, PlanPrice
+from apps.core.templatetags.premium_navigation import premium_navigation
+from apps.core.public_performance import measure_public_phase, profile_catalog_db, public_phase
+from apps.core.public_navigation_data import load_public_navigation
 
+
+logger = logging.getLogger("lumispixel.public_performance")
 
 AUDIENCE = {
     "free": "Build the foundation.",
@@ -49,55 +57,168 @@ def _format_allowance(allowance):
     return f"{allowance.value or 0:,} {label}"
 
 
-def _monthly_text(price):
+def _usd(cents):
+    whole, fraction = divmod(cents, 100)
+    return f"${whole:,}" + (f".{fraction:02d}" if fraction else "")
+
+
+def _monthly_text(price, *, custom=False):
     if price is None or price.amount_cents is None:
-        return "Custom"
+        return "Custom" if custom else "Not published"
     if price.amount_cents == 0:
         return "$0"
-    return f"${price.amount_cents / 100:,.0f} / month"
+    return f"{_usd(price.amount_cents)} / month"
 
 
-def _annual_text(price):
+def _annual_text(price, *, free=False, custom=False):
     if price is None or price.amount_cents is None:
-        return "Custom"
+        return "$0" if free else ("Custom" if custom else "Not published")
     if price.amount_cents == 0:
         return "$0"
-    monthly_equivalent = price.amount_cents / 12 / 100
-    return f"${monthly_equivalent:,.0f} / month · billed annually at ${price.amount_cents / 100:,.0f}"
+    # Round only the monthly equivalent to the nearest cent; the annual
+    # charge remains exact. Mark non-integral cent equivalents as approximate.
+    cents, remainder = divmod(price.amount_cents, 12)
+    equivalent = cents + int(remainder >= 6)
+    prefix = "Approx. " if remainder else ""
+    return f"{prefix}{_usd(equivalent)} / month · billed annually at {_usd(price.amount_cents)}"
 
 
-def pricing_catalog():
+def _annual_savings(monthly, annual):
+    if monthly is None or annual is None:
+        return ""
+    if monthly.amount_cents is None or annual.amount_cents is None:
+        return ""
+    savings = monthly.amount_cents * 12 - annual.amount_cents
+    return _usd(savings) if savings > 0 else ""
+
+
+# Display only selected, meaningful commercial entitlements. These records
+# describe configured plan scope, not independent feature-release readiness.
+COMPARISON_ENTITLEMENTS = (
+    ("basic_photographer_profile", "Photographer profile"),
+    ("full_photographer_website", "Full photographer website"),
+    ("custom_domain", "Custom domain"),
+    ("client_favorites", "Client favorites"),
+    ("booking_calendar", "Booking and calendar tools"),
+    ("contracts", "Contracts"),
+    ("invoices", "Invoices"),
+    ("basic_workflow_automation", "Workflow automation"),
+    ("advanced_workflow_automation", "Advanced automation"),
+    ("team_roles_permissions", "Team roles and permissions"),
+    ("ai_photo_search", "AI photo search (planned)"),
+    ("face_matching", "Face matching (planned)"),
+    ("ai_culling", "AI culling (planned)"),
+    ("ai_editing", "AI editing (planned)"),
+)
+
+COMPARISON_ALLOWANCES = (
+    ("storage_bytes", "Photo storage"),
+    ("active_galleries", "Active galleries"),
+    ("crm_contacts", "CRM contacts"),
+    ("team_members", "Team members"),
+    ("ai_monthly_actions", "AI image actions / month (planned)"),
+)
+
+
+def _prefetched_pricing_plans(*, include_comparison=False):
+    allowance_keys = set(ALLOWANCE_ORDER)
+    if include_comparison:
+        allowance_keys.update(key for key, _ in COMPARISON_ALLOWANCES)
     plans = (
         Plan.objects.filter(is_active=True, is_public=True)
-        .prefetch_related("prices", "allowances")
+        .only("id", "code", "name", "description", "sort_order", "customer_selectable")
+        .prefetch_related(
+            Prefetch("prices", queryset=PlanPrice.objects.filter(
+                is_active=True, currency="USD",
+            ).only("id", "plan_id", "billing_interval", "amount_cents").order_by("pk"),
+                     to_attr="_public_prices"),
+            Prefetch("allowances", queryset=PlanAllowance.objects.filter(
+                key__in=allowance_keys,
+            ).only("id", "plan_id", "key", "label", "limit_type", "value").order_by("pk"),
+                     to_attr="_public_allowances"),
+        )
         .order_by("sort_order", "pk")
     )
+    if include_comparison:
+        plans = plans.prefetch_related(Prefetch(
+            "entitlements", queryset=PlanEntitlement.objects.filter(
+                code__in=[key for key, _ in COMPARISON_ENTITLEMENTS],
+            ).only("id", "plan_id", "code", "enabled").order_by("pk"),
+            to_attr="_public_entitlements",
+        ))
+    return list(plans)
+
+
+def pricing_catalog(*, include_comparison=False, request=None):
+    with public_phase(request, "pricing_read"):
+        with profile_catalog_db(request):
+            plans = _prefetched_pricing_plans(include_comparison=include_comparison)
+    with public_phase(request, "pricing_format"):
+        return _format_pricing_catalog(plans, include_comparison=include_comparison)
+
+
+def _format_pricing_catalog(plans, *, include_comparison=False):
     catalog = []
     for plan in plans:
-        prices = {item.billing_interval: item for item in plan.prices.all() if item.is_active}
-        allowances = {item.key: item for item in plan.allowances.all()}
-        catalog.append({
+        # The public catalog is USD. Do not silently display another
+        # currency as dollars or choose an arbitrary multi-currency price.
+        prices = {item.billing_interval: item for item in plan._public_prices}
+        allowances = {item.key: item for item in plan._public_allowances}
+        monthly = prices.get(PlanPrice.BillingInterval.MONTHLY)
+        annual = prices.get(PlanPrice.BillingInterval.ANNUAL)
+        custom = PlanPrice.BillingInterval.CUSTOM in prices
+        free = plan.code == "free" and monthly is not None and monthly.amount_cents == 0
+        item = {
             "code": plan.code,
             "name": plan.name,
             "audience": AUDIENCE.get(plan.code, plan.description),
-            "monthly": _monthly_text(prices.get(PlanPrice.BillingInterval.MONTHLY)),
-            "annual": _annual_text(prices.get(PlanPrice.BillingInterval.ANNUAL)),
+            "monthly": _monthly_text(monthly, custom=custom),
+            "annual": _annual_text(annual, free=free, custom=custom),
+            "annual_savings": _annual_savings(monthly, annual),
             "features": [_format_allowance(allowances[key]) for key in ALLOWANCE_ORDER if key in allowances],
             "available": plan.customer_selectable,
             "featured": plan.code == "pro",
-            "badge": "Most Popular" if plan.code == "pro" else "",
-        })
+            "badge": "For professionals" if plan.code == "pro" else "",
+        }
+        if include_comparison:
+            entitlements = {entry.code: entry.enabled for entry in plan._public_entitlements}
+            item["comparison"] = {
+                **{key: _format_allowance(allowances[key]) if key in allowances else "Not specified"
+                   for key, _ in COMPARISON_ALLOWANCES},
+                **{key: "Configured" if entitlements.get(key) else "Not configured"
+                   for key, _ in COMPARISON_ENTITLEMENTS},
+            }
+        catalog.append(item)
     return catalog
 
 
+@measure_public_phase("pricing")
 def marketing_pricing(request):
+    route = getattr(getattr(request, "resolver_match", None), "view_name", "") or ""
+    include_comparison = route in {"core:index", "core:pricing"}
+    # Only the two catalog pages in the premium public shell consume pricing.
+    # Keep the legacy/non-premium contract for other templates; this is not
+    # an authorization boundary and does not cache commercial data globally.
+    if not include_comparison and (
+        premium_navigation(request)["enabled"] or route == "photographers:public-theme-demo"
+    ):
+        return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     try:
-        catalog = pricing_catalog()
-    except DatabaseError:
+        catalog = pricing_catalog(include_comparison=include_comparison, request=request)
+    except DatabaseError as exc:
+        # Do not expose database details, SQL or customer data to visitors.
+        # Record only the exception type so failures are distinguishable from
+        # an intentionally empty public catalog.
+        logger.warning("public_pricing_catalog_unavailable: %s", type(exc).__name__)
         catalog = []
-    return {"marketing_pricing_plans": catalog}
+    rows = []
+    if include_comparison and catalog:
+        for key, label in (*COMPARISON_ALLOWANCES, *COMPARISON_ENTITLEMENTS):
+            rows.append({"label": label, "values": [plan["comparison"][key] for plan in catalog]})
+    return {"marketing_pricing_plans": catalog, "marketing_pricing_comparison": rows}
 
 
+@measure_public_phase("workspace_navigation")
 def studio_navigation(request):
     from django.urls import reverse
     from apps.dashboard.access import available_studio_accesses
@@ -109,10 +230,13 @@ def studio_navigation(request):
         return {"studio_nav_access": False, "workspace_choices": []}
 
     from apps.dashboard.professional import professional_allowed
+    snapshot = load_public_navigation(request)
     accesses = getattr(request, "professional_accesses", None)
     if accesses is None:
         accesses = available_studio_accesses(user)
-    professional_url = reverse("accounts:professional-dashboard") if professional_allowed(user, accesses) else ""
+    pending = snapshot["pending_invitation"] if snapshot is not None else None
+    professional_url = reverse("accounts:professional-dashboard") if professional_allowed(
+        user, accesses, pending_invitation=pending) else ""
     professional_active = bool(getattr(request, "professional_dashboard", False))
     active = getattr(request, "studio_access", None)
     selected = active or preferred_access(user, accesses) or (accesses[0] if accesses else None)
@@ -153,16 +277,17 @@ def studio_navigation(request):
     if selected:
         membership = selected.membership
         role = (membership.access_role.name if membership.access_role_id else membership.get_role_display()) if membership else "Owner"
+    settings_allowed = bool(selected and selected.allows_view("settings"))
     return {
         "workspace_choices": choices, "workspace_current": current,
         "professional_url": professional_url, "professional_active": professional_active,
         "studio_nav_access": bool(accesses),
-        "studio_nav_settings": bool(selected and selected.allows_view("settings")),
+        "studio_nav_settings": settings_allowed,
         "studio_nav_billing": bool(selected and selected.allows_view("billing")),
         "studio_nav_owner": bool(selected and selected.membership is None),
         "studio_nav_role": role,
         "studio_nav_name": (selected.studio.business_name or selected.studio.display_name or "Photography studio") if selected else "",
         "studio_nav_dashboard_url": studio_destination(selected) if selected else "",
         "studio_nav_profile_url": studio_url(selected.studio, "photographer_workspace:profile") if selected else "",
-        "studio_nav_settings_url": studio_url(selected.studio, "photographer_workspace:settings") if selected and selected.allows_view("settings") else "",
+        "studio_nav_settings_url": studio_url(selected.studio, "photographer_workspace:settings") if settings_allowed else "",
     }

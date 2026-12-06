@@ -142,8 +142,12 @@ def _queue_employee_invitation(request, employee, *, event_key, recipient):
         action_url = public_url(reverse("accounts:login")); action_label = "Sign in to LumisPixel"; guidance = "Your existing LumisPixel account now has employee access. Sign in with your current credentials."
     subject = "You've been added to LumisPixel Internal"
     body = f"Hi {user.first_name or 'there'},\n\nYou've been added to LumisPixel Internal as {employee.title or 'a LumisPixel employee'}.\n{guidance}\n\n{action_label}: {action_url}\n\nIf you were not expecting this invitation, contact a LumisPixel administrator."
-    safe_name = escape(user.first_name or "there"); safe_title = escape(employee.title or "a LumisPixel employee"); safe_url = escape(action_url); safe_guidance = escape(guidance); safe_label = escape(action_label)
-    html = f"<p>Hi {safe_name},</p><p>You've been added to <strong>LumisPixel Internal</strong> as {safe_title}.</p><p>{safe_guidance}</p><p><a href=\"{safe_url}\">{safe_label}</a></p><p>If you were not expecting this invitation, contact a LumisPixel administrator.</p>"
+    from django.template.loader import render_to_string
+    html = render_to_string("email/employee_invitation.html", {
+        "first_name": user.first_name or "there",
+        "employee_title": employee.title or "a LumisPixel employee",
+        "guidance": guidance, "action_url": action_url, "action_label": action_label,
+    })
     try:
         delivery = queue_transactional_email(
             event_key=event_key,

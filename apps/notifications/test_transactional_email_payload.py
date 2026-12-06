@@ -13,4 +13,22 @@ class TransactionalEmailPayloadTests(TestCase):
             recipients=["client@example.com"],
         )
         self.assertEqual(delivery.plain_body, "Plain update")
-        self.assertEqual(delivery.html_body, "<strong>Update</strong>")
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.subject, "Booking updated")
+        self.assertEqual(delivery.plain_body, "Plain update")
+        self.assertEqual(delivery.html_body.count("lumispixel-email-shell:v1"), 1)
+        self.assertIn("<strong>Update</strong>", delivery.html_body)
+        self.assertNotIn("&lt;strong&gt;Update", delivery.html_body)
+
+    def test_outbox_preserves_complete_html_document(self):
+        original = "<!doctype html><html><body><strong>Update</strong></body></html>"
+        delivery = queue_transactional_email(
+            event_key="booking:23:updated",
+            subject="Booking updated",
+            plain_body="Plain update",
+            html_body=original,
+            recipients=["client@example.com"],
+        )
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.plain_body, "Plain update")
+        self.assertEqual(delivery.html_body, original)

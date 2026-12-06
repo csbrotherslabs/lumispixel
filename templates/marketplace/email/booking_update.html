@@ -1,4 +1,10 @@
 {% extends "email/client_base.html" %}
 {% block email_title %}Booking update{% endblock %}
+{% block preheader %}An update about your photography booking.{% endblock %}
 {% block category %}Booking update{% endblock %}
-{% block content %}<tr><td style="padding:32px 24px"><h1>Your booking update</h1><p>{{ message }}</p><p>{{ session.session_type }} · {{ session.starts_at|date:"F j, Y" }} · {{ session.duration_minutes }} minutes</p></td></tr>{% endblock %}
+{% block content %}
+<tr><td class="lp-email-pad" style="padding:32px 24px;word-wrap:break-word;">
+  <h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Your booking update</h1><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">{{ message }}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;"><tr><td style="padding:16px;background:#faf8f6;border:1px solid #e7e0da;border-radius:10px;"><p style="margin:0 0 6px;color:#242323;font-size:13px;"><strong>Booking details</strong></p><p style="margin:0;color:#625b56;font-size:13px;line-height:1.7;">{{ session.session_type }} · {{ session.starts_at|date:"F j, Y" }} · {{ session.duration_minutes }} minutes</p></td></tr></table>
+</td></tr>
+{% endblock %}
+{% block footer %}Delivered securely with LumisPixel.{% endblock %}

@@ -1,0 +1,8 @@
+/* HP12: a native public shell on homepage, pricing, and gallery demos only. */
+[data-lpp-back-to-top][hidden] { display:none!important; }
+[data-lpp-back-to-top] { position:fixed; right:1rem; bottom:1rem; z-index:900; }
+[data-lpp-back-to-top] a {
+    display:grid; place-items:center; width:48px; height:48px;
+    background:#d00000; color:#fff; border-radius:6px; text-decoration:none;
+}
+[data-lpp-back-to-top] a:focus-visible { outline:3px solid #d6b77c; outline-offset:3px; }

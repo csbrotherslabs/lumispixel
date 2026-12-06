@@ -96,7 +96,7 @@ def queue_invoice_email(invoice, profile, *, purpose="issue"):
     if existing:
         return existing
     studio_name = profile.business_name or profile.display_name or profile.user.full_name or profile.user.email
-    context = {"invoice": invoice, "studio_name": studio_name}
+    context = {"invoice": invoice, "studio_name": studio_name, "purpose": purpose}
     subject = f"Invoice {invoice.invoice_number} from {studio_name}"
     if purpose == "reminder":
         subject = "Payment reminder: " + subject

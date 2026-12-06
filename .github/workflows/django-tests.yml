@@ -112,6 +112,11 @@ jobs:
           path: visual-search-concurrency.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Build responsive public assets
+        run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+
       - name: Run full Django suite on PostgreSQL
         run: |
           set -o pipefail
@@ -187,7 +192,10 @@ jobs:
       # need the real JS/CSS bundle available so they exercise LumisPixel's
       # client-side behavior instead of silently running an HTML-only page.
       - name: Collect browser E2E static assets
-        run: python manage.py collectstatic --noinput --clear
+        run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+          python manage.py collectstatic --noinput --clear
       - name: Run onboarding persistence contracts
         run: |
           python manage.py test \
@@ -196,6 +204,19 @@ jobs:
       # apps/galleries has a legacy tests.py module alongside an intentionally
       # non-package tests/ directory. Django supports directory labels but not
       # individual file labels, so isolate each browser module with --pattern.
+      - name: MP7.13 public website browser acceptance
+        env:
+          LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.core.test_cinematic_hero_browser --verbosity 2 2>&1 | tee public-website-browser.log
+          python scripts/report_test_skips.py public-website-browser.log --no-skips
+      - name: Preserve public website browser evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: public-website-browser
+          path: public-website-browser.log
       - name: Run photographer-to-client golden path
         run: python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py --verbosity 2
       - name: Run mobile client gallery journeys
@@ -274,8 +295,14 @@ jobs:
           DJANGO_SETTINGS_MODULE: "config.settings"
           DJANGO_STATICFILES_STORAGE: "whitenoise.storage.CompressedManifestStaticFilesStorage"
         run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
           python manage.py collectstatic --noinput --clear
           python manage.py test config.test_static_deployment --verbosity 2
+      - name: Verify committed public CSS bundles
+        run: python scripts/build_public_css.py --check
+      - name: Public performance source budgets and diagnostics contracts
+        run: python manage.py test apps.core.test_public_performance_guardrails --verbosity 2
       - name: Audit brittle test contracts
         run: python scripts/audit_test_contracts.py
       - name: Run Django test suite

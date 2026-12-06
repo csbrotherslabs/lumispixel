@@ -125,6 +125,18 @@ def studio_account_eligible(user):
                 and not getattr(user, "required_password_reset", True))
 
 
+def _access_from_membership(membership):
+    """Validate a selected, already-loaded membership before constructing access."""
+    if membership.status != StudioMembership.Status.ACTIVE or membership.role == StudioMembership.Role.OWNER:
+        raise PermissionDenied
+    if membership.access_role_id and (
+        membership.access_role.studio_id != membership.studio_id
+        or membership.access_role.archived or membership.access_role.code == "owner"
+    ):
+        raise PermissionDenied
+    return StudioAccess(membership.studio, membership.role, membership)
+
+
 def access_for(user, *, studio=None, require=None):
     """Resolve active access for an explicitly authorized studio or legacy default."""
     if not studio_account_eligible(user):
@@ -141,9 +153,7 @@ def access_for(user, *, studio=None, require=None):
         membership = memberships.first()
         if membership is None:
             raise PermissionDenied
-        access = StudioAccess(membership.studio, membership.role, membership)
-        if membership.role == StudioMembership.Role.OWNER or (membership.access_role_id and (membership.access_role.studio_id != membership.studio_id or membership.access_role.archived or membership.access_role.code == "owner")):
-            raise PermissionDenied
+        access = _access_from_membership(membership)
     if require and not access.allows(require):
         raise PermissionDenied
     return access
@@ -216,7 +226,7 @@ def available_studio_accesses(user):
     result = []
     owned = getattr(user, "photographer_profile", None)
     if owned is not None:
-        result.append(access_for(user, studio=owned))
+        result.append(StudioAccess(owned, StudioMembership.Role.OWNER))
     memberships = StudioMembership.objects.filter(
         user=user, status=StudioMembership.Status.ACTIVE
     ).select_related("studio", "access_role").order_by("studio_id")
@@ -224,7 +234,9 @@ def available_studio_accesses(user):
         if owned is not None and membership.studio_id == owned.pk:
             continue
         try:
-            result.append(access_for(user, studio=membership.studio))
+            # The active membership, studio and custom role are already
+            # selected in the single user-scoped query above.
+            result.append(_access_from_membership(membership))
         except PermissionDenied:
             continue
     return result

@@ -1,0 +1,20 @@
+{% load static %}
+<article class="lpp-ai-marketing__card" id="ai-face" data-ai-capability="face">
+  <div class="lpp-ai-marketing__card-head"><span class="lpp-detail__icon"><i class="bi bi-person-bounding-box" aria-hidden="true"></i></span><span data-ai-readiness>In development</span></div>
+  <h3>Face discovery</h3>
+  <p><span class="lpp-marketing-desktop-copy">Help clients discover participating public galleries through optional, consent-based selfie matching. Private gallery access remains separate.</span><span class="lpp-marketing-mobile-copy">Opt-in selfie matching for participating public galleries. Private access is separate.</span></p>
+  <figure class="lpp-ai-marketing__example">
+    <div class="lpp-ai-marketing__face"><div><img src="{% static 'img/landing/gallery/selfie.webp' %}" alt="Example reference portrait" loading="lazy" decoding="async"><span>Reference</span></div><i class="bi bi-arrow-right" aria-hidden="true"></i><div><img src="{% static 'img/landing/gallery/photo-match-event-result-01.webp' %}" alt="Illustrative event photo" loading="lazy" decoding="async"><span>Example result</span></div></div>
+    <figcaption><span class="lpp-marketing-desktop-copy">Curated example, not a model match. No selfie upload.</span><span class="lpp-marketing-mobile-copy">Sample only. No AI match or upload.</span></figcaption>
+  </figure>
+</article>
+<article class="lpp-ai-marketing__card" id="ai-semantic" data-ai-capability="semantic">
+  <div class="lpp-ai-marketing__card-head"><span class="lpp-detail__icon"><i class="bi bi-search" aria-hidden="true"></i></span><span data-ai-readiness>In development</span></div>
+  <h3>Semantic photo search</h3>
+  <p><span class="lpp-marketing-desktop-copy">Find relevant scenes, subjects or moments using everyday words in galleries that authorize assisted search.</span><span class="lpp-marketing-mobile-copy">Search authorized galleries using everyday words.</span></p>
+  <figure class="lpp-ai-marketing__example">
+    <div class="lpp-ai-marketing__query"><i class="bi bi-search" aria-hidden="true"></i><span>Sunset portraits</span><small>Sample query</small></div>
+    <div class="lpp-ai-marketing__pair"><img src="{% static 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' %}" alt="Wedding couple at sunset" loading="lazy" decoding="async"><img src="{% static 'img/photographers/gallery/wedding-couple-beach-sunset-walk.webp' %}" alt="Couple walking on a beach at sunset" loading="lazy" decoding="async"></div>
+    <figcaption><span class="lpp-marketing-desktop-copy">Curated example results, not a live search.</span><span class="lpp-marketing-mobile-copy">Sample results, not live AI.</span></figcaption>
+  </figure>
+</article>

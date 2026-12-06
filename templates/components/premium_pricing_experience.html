@@ -1,0 +1,68 @@
+{% url 'accounts:get-started' as pricing_signup_url %}
+{% url 'core:contact' as pricing_sales_url %}
+{% url 'core:pricing' as pricing_details_url %}
+<section class="lpp-pricing lpp-section{% if pricing_full %} lpp-pricing--full{% endif %}" id="pricing-plans" data-lpp-pricing aria-labelledby="lpp-pricing-title">
+  <div class="lpp-container">
+    <header class="lpp-pricing__intro">
+      <div><p class="lpp-kicker">{% if pricing_full %}LUMISPIXEL / PRICING{% else %}06 / INVEST IN YOUR CRAFT{% endif %}</p>
+        {% if pricing_full %}<h1 class="lpp-display" id="lpp-pricing-title">Start free.<br><em class="lpp-editorial">Grow at your own pace.</em></h1>{% else %}<h2 class="lpp-heading" id="lpp-pricing-title">Start free.<br><em class="lpp-editorial">Grow at your own pace.</em></h2>{% endif %}
+      </div>
+      <p class="lpp-copy">Choose the capacity that fits your photography business. Begin with the essentials and explore the planned upgrades for your next chapter.</p>
+    </header>
+    {% if marketing_pricing_plans %}
+    {% if pricing_full %}<h2 class="lpp-a11y-sr" id="lpp-pricing-plans-title">Pricing plans</h2>{% endif %}
+    <div class="lpp-pricing__controls">
+      <div class="lpp-pricing__toggle" data-pricing-toggle role="group" aria-label="Billing frequency" hidden>
+        <button type="button" data-billing-option="monthly" aria-pressed="true">Monthly</button>
+        <button type="button" data-billing-option="annual" aria-pressed="false">Annual</button>
+      </div>
+      <p data-pricing-status>Monthly pricing shown · USD</p>
+      <p class="lpp-a11y-sr" data-pricing-announcement role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
+    <p class="lpp-pricing__rail-hint" aria-hidden="true">Swipe to compare plans <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+    <div class="lpp-pricing__plans" {% if pricing_full %}aria-labelledby="lpp-pricing-plans-title"{% else %}aria-label="Pricing plans"{% endif %} tabindex="0" role="region">
+      {% for plan in marketing_pricing_plans %}
+      <article class="lpp-pricing__card{% if plan.featured %} lpp-pricing__card--featured{% endif %}" data-pricing-plan="{{ plan.code }}">
+        <div class="lpp-pricing__card-top"><span class="lpp-pricing__index">0{{ forloop.counter }} / {{ plan.name|upper }}</span>{% if plan.badge %}<span class="lpp-pricing__emphasis">{{ plan.badge }}</span>{% endif %}</div>
+        <h3>{{ plan.name }}</h3>
+        <p class="lpp-pricing__audience">{{ plan.audience }}</p>
+        <div class="lpp-pricing__price">
+          <strong data-plan-price data-monthly-copy="{{ plan.monthly }}" data-annual-copy="{{ plan.annual }}">{{ plan.monthly }}</strong>
+          {% if plan.annual_savings %}<span class="lpp-pricing__savings" data-plan-savings hidden>Save {{ plan.annual_savings }} per year</span>{% endif %}
+        </div>
+        <p class="lpp-pricing__availability" data-plan-availability>{% if plan.available %}Available now{% else %}Paid upgrades are coming after AI launch readiness{% endif %}</p>
+        <ul>{% for feature in plan.features %}<li><i class="bi bi-check2" aria-hidden="true"></i><span>{{ feature }}</span></li>{% endfor %}</ul>
+        <div class="lpp-pricing__action">
+          {% if plan.code == 'free' and plan.available %}
+            {% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ pricing_signup_url }}">Start Free <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--outline" href="{{ pricing_details_url }}#pricing-comparison">Compare plans</a>{% endif %}
+          {% elif plan.code == 'enterprise' %}<a class="lpp-button lpp-button--outline" href="{{ pricing_sales_url }}">Contact Sales <span aria-hidden="true">↗</span></a>
+          {% elif plan.available %}<a class="lpp-button lpp-button--outline" href="{{ pricing_sales_url }}">Ask about {{ plan.name }} <span aria-hidden="true">↗</span></a>
+          {% else %}<span class="lpp-pricing__unavailable" aria-disabled="true">Coming soon</span>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <p class="lpp-pricing__note"><i class="bi bi-info-circle" aria-hidden="true"></i> Paid prices are launch-planning estimates, not a checkout offer. AI allowances show configured plan capacity; AI search, culling and editing capabilities are subject to release readiness.</p>
+    <details class="lpp-pricing__comparison" id="pricing-comparison">
+      <summary><span><strong>Compare plan details</strong><small>Capacity, planned features and billing terms</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+      <div class="lpp-pricing__table-wrap" tabindex="0" role="region" aria-label="Scrollable plan comparison">
+        <table><caption>Configured plan scope · not a guarantee of current feature availability</caption>
+          <thead><tr><th scope="col">Plan details</th>{% for plan in marketing_pricing_plans %}<th scope="col">{{ plan.name }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            <tr><th scope="row">Monthly</th>{% for plan in marketing_pricing_plans %}<td>{{ plan.monthly }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Annual</th>{% for plan in marketing_pricing_plans %}<td>{{ plan.annual }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Annual savings</th>{% for plan in marketing_pricing_plans %}<td>{{ plan.annual_savings|default:"—" }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Launch availability</th>{% for plan in marketing_pricing_plans %}<td>{% if plan.available %}Available now{% else %}Coming soon{% endif %}</td>{% endfor %}</tr>
+            {% for row in marketing_pricing_comparison %}<tr><th scope="row">{{ row.label }}</th>{% for value in row.values %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="lpp-pricing__note">“Configured” reflects commercial plan records, not a feature release flag. Availability can change before launch.</p>
+    </details>
+    {% if not pricing_full %}<div class="lpp-pricing__more"><a class="lpp-text-link" href="{{ pricing_details_url }}">Explore pricing and FAQs <span aria-hidden="true">↗</span></a></div>{% endif %}
+    {% else %}
+    <p class="lpp-pricing__note" role="status">Pricing is temporarily unavailable. Please check back shortly.</p>
+    <a class="lpp-button lpp-button--outline" href="{{ pricing_sales_url }}">Contact us</a>
+    {% endif %}
+  </div>
+</section>

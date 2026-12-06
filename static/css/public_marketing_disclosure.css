@@ -1,0 +1,28 @@
+/* Shared disclosure for public overview hero tiles. Desktop and no-script retain every link. */
+.lpp-public .lpp-products .lpp-products__platform-tools > .lpp-marketing-disclosure-toggle { display:none; }
+@media(max-width:767px) {
+    .lpp-public .lpp-products .lpp-products__platform-tools[data-marketing-disclosure] {
+        grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem;
+    }
+    .lpp-public .lpp-products .lpp-products__platform-tools[data-marketing-disclosure] > a {
+        flex-direction:row; align-items:center; justify-content:flex-start; text-align:left;
+        font-size:.72rem; min-height:44px; padding:.35rem .45rem; gap:.4rem;
+    }
+    .lpp-public .lpp-products .lpp-products__platform-tools[data-marketing-disclosure] > a i { width:24px; height:24px; }
+    .lpp-public .lpp-products .lpp-products__platform-tools[data-marketing-expanded="false"] > [data-marketing-extra] { display:none; }
+    .lpp-public .lpp-products .lpp-products__platform-tools[data-marketing-expanded] > .lpp-marketing-disclosure-toggle {
+        display:flex; align-items:center; justify-content:flex-start; gap:.4rem; min-width:0; min-height:44px;
+        padding:.35rem .45rem; border:1px solid #b7c3ae; border-radius:10px; background:#e8eee1; color:#364d32;
+        text-align:left; cursor:pointer; font:600 .72rem/1.25 var(--lpp-font-body); box-shadow:0 2px 4px #4934220a;
+    }
+    .lpp-public .lpp-products .lpp-marketing-disclosure-toggle i {
+        display:grid; place-items:center; width:24px; height:24px; flex:none; border-radius:7px;
+        background:#d6e2cf; color:#364d32; font-size:.86rem;
+    }
+    .lpp-public .lpp-products .lpp-marketing-disclosure-toggle span { min-width:0; overflow-wrap:anywhere; }
+    .lpp-public .lpp-products .lpp-marketing-disclosure-toggle:hover { background:#dce5d6; border-color:#82967a; }
+    .lpp-public .lpp-products .lpp-marketing-disclosure-toggle:focus-visible { outline:3px solid #921333; outline-offset:2px; }
+}
+@media(max-width:280px) {
+    .lpp-public .lpp-products .lpp-products__platform-tools[data-marketing-disclosure] { grid-template-columns:minmax(0,1fr); }
+}
