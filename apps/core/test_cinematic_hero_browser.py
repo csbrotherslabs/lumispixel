@@ -1540,7 +1540,9 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                            reduced_motion="reduce")
         try:
             page = context.new_page()
-            scripts, errors = [], []
+            scripts, css_requests, errors = [], [], []
+            page.on("request", lambda request: css_requests.append(request.url)
+                    if "public_home_" in request.url and ".bundle.css" in request.url else None)
             page.on("request", lambda request: scripts.append(request.url)
                     if request.resource_type == "script" else None)
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -1550,11 +1552,15 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             modules = ("public_platform_showcase.js", "public_intelligence.js",
                        "public_workflow_story.js", "public_marketplace_experience.js")
             self.assertFalse(any(name in url for name in modules for url in scripts), scripts)
-            expect(page.locator('link[href*="public_home_desktop.bundle.css"]')).to_have_attribute(
-                "media", "(min-width: 768px)")
-            expect(page.locator('link[href*="public_home_mobile.bundle.css"]')).to_have_attribute(
-                "media", "not all and (min-width: 768px)")
+            mobile_css = page.locator('link[data-home-css="mobile"]')
+            desktop_css = page.locator('link[data-home-css="desktop"]')
+            expect(mobile_css).to_have_attribute("media", "all")
+            expect(desktop_css).to_have_count(0)
+            self.assertEqual(sum("public_home_mobile.bundle.css" in url for url in css_requests), 1, css_requests)
+            self.assertFalse(any("public_home_desktop.bundle.css" in url for url in css_requests), css_requests)
             page.set_viewport_size({"width": 1440, "height": 900})
+            expect(desktop_css).to_have_attribute("media", "all")
+            expect(mobile_css).to_have_attribute("media", "not all")
             expect(page.locator("[data-lpp-showcase-tabs]")).to_be_visible()
             expect(page.locator("[data-intel-tabs]")).to_be_visible()
             expect(page.locator("[data-journey-controls]").first).to_be_visible()
@@ -1562,14 +1568,90 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             for name in modules:
                 self.assertEqual(sum(name in url for url in scripts), 1, scripts)
             page.set_viewport_size({"width": 390, "height": 844})
+            expect(mobile_css).to_have_attribute("media", "all")
+            expect(desktop_css).to_have_attribute("media", "not all")
             expect(page.locator("[data-lpp-intelligence]")).to_be_hidden()
             page.set_viewport_size({"width": 1440, "height": 900})
+            expect(desktop_css).to_have_attribute("media", "all")
+            expect(mobile_css).to_have_attribute("media", "not all")
             expect(page.locator("[data-intel-tabs]")).to_be_visible()
+            self.assertEqual(sum("public_home_desktop.bundle.css" in url for url in css_requests), 1, css_requests)
+            self.assertEqual(sum("public_home_mobile.bundle.css" in url for url in css_requests), 1, css_requests)
             for name in modules:
                 self.assertEqual(sum(name in url for url in scripts), 1, scripts)
             self.assertEqual(errors, [])
         finally:
             context.close()
+
+    def test_homepage_desktop_initial_css_and_resize_to_mobile(self):
+        from playwright.sync_api import expect
+
+        context = self.browser.new_context(viewport={"width": 1440, "height": 900},
+                                           reduced_motion="reduce")
+        try:
+            page = context.new_page()
+            css_requests = []
+            page.on("request", lambda request: css_requests.append(request.url)
+                    if "public_home_" in request.url and ".bundle.css" in request.url else None)
+            page.goto(self.live_server_url + reverse("core:index"))
+            desktop = page.locator('link[data-home-css="desktop"]')
+            mobile = page.locator('link[data-home-css="mobile"]')
+            expect(desktop).to_have_attribute("media", "all")
+            expect(mobile).to_have_count(0)
+            self.assertFalse(any("public_home_mobile.bundle.css" in url for url in css_requests), css_requests)
+            self.assertEqual(sum("public_home_desktop.bundle.css" in url for url in css_requests), 1, css_requests)
+            expect(page.locator("[data-lpp-intelligence]")).to_be_visible()
+
+            held = []
+            page.route("**/css/public_home_mobile.bundle.css", lambda route: held.append(route))
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(mobile).to_have_count(1)
+            expect(desktop).to_have_attribute("media", "all")
+            expect(mobile).to_have_attribute("media", "not all")
+            expect(page.locator("[data-pricing-toggle]")).to_be_visible()
+            # Wait for the intercepted request, not a fixed delay.
+            page.wait_for_function("""() => document.querySelector('[data-home-css="mobile"]') !== null""")
+            # Playwright delivers the route callback during browser RPCs.
+            for _ in range(20):
+                if held:
+                    break
+                page.evaluate("() => new Promise(requestAnimationFrame)")
+            self.assertEqual(len(held), 1)
+            held[0].continue_()
+            expect(mobile).to_have_attribute("media", "all")
+            expect(desktop).to_have_attribute("media", "not all")
+            expect(page.locator(".lpm-simple-home")).to_be_visible()
+            expect(page.locator("[data-lpp-intelligence]")).to_be_hidden()
+            page.set_viewport_size({"width": 1440, "height": 900})
+            expect(desktop).to_have_attribute("media", "all")
+            expect(mobile).to_have_attribute("media", "not all")
+            self.assertEqual(sum("public_home_mobile.bundle.css" in url for url in css_requests), 1, css_requests)
+        finally:
+            context.close()
+
+    def test_homepage_css_noscript_fallback_both_viewports(self):
+        from playwright.sync_api import expect
+
+        for width in (390, 1440):
+            with self.subTest(width=width):
+                context = self.browser.new_context(viewport={"width": width, "height": 900},
+                                                   java_script_enabled=False)
+                try:
+                    page = context.new_page()
+                    page.goto(self.live_server_url + reverse("core:index"))
+                    expect(page.locator('link[rel="stylesheet"][href*="public_home_mobile.bundle.css"]')).to_have_attribute(
+                        "media", "not all and (min-width: 768px)")
+                    expect(page.locator('link[rel="stylesheet"][href*="public_home_desktop.bundle.css"]')).to_have_attribute(
+                        "media", "(min-width: 768px)")
+                    expect(page.locator("[data-pricing-toggle]")).to_be_visible()
+                    if width < 768:
+                        expect(page.locator(".lpm-simple-home")).to_be_visible()
+                        expect(page.locator("[data-lpp-intelligence]")).to_be_hidden()
+                    else:
+                        expect(page.locator(".lpm-simple-home")).to_be_hidden()
+                        expect(page.locator("[data-lpp-intelligence]")).to_be_visible()
+                finally:
+                    context.close()
 
 
 @unittest.skipUnless(os.environ.get("LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E") == "1",
