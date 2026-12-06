@@ -89,7 +89,15 @@ class PublicRenderingPerformanceTests(TestCase):
         self.assertContains(response, 'alt="Mountain landscape at sunset" loading="eager" decoding="async" fetchpriority="high"')
         self.assertContains(response, 'playfair-display-latin-wght-italic.woff2')
         self.assertContains(response, 'rel="preload" as="image" fetchpriority="high"')
-        self.assertNotContains(self.client.get(reverse("core:products")), "data-lpp-native-menu")
+        self.assertNotContains(self.client.get(reverse("core:index")), "data-lpp-native-menu")
+
+    def test_products_initial_native_navigation_contract(self):
+        response = self.client.get(reverse("core:products"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-lpp-native-menu', count=1)
+        self.assertContains(response, 'aria-controls="lpp-nav-content"', count=1)
+        self.assertContains(response, 'id="lpp-nav-content"', count=1)
+        self.assertNotContains(self.client.get(reverse("core:pricing")), "data-lpp-native-menu")
 
     def test_public_subset_covers_account_and_notification_icons(self):
         import re
