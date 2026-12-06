@@ -820,13 +820,20 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 self.assertFalse(any("/plugins/" in url or any(name in url for name in legacy_css)
                                      for url in stylesheets), stylesheets)
                 self.assertEqual(page.locator("body").evaluate("(el) => getComputedStyle(el).marginTop"), "0px")
-                page.evaluate("window.scrollTo(0, 1200)")
+                # Some compact mobile routes cannot scroll past the existing
+                # 800px reveal threshold. Exercise the actual reachable range.
+                max_scroll = page.evaluate("document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight")
+                page.evaluate("window.scrollTo({top: document.scrollingElement.scrollHeight, behavior: 'instant'})")
+                page.wait_for_function("(maximum) => Math.abs(window.scrollY - maximum) <= 1", arg=max_scroll)
                 top = page.locator("[data-lpp-back-to-top]")
-                expect(top).to_be_visible()
-                top.get_by_role("link", name="Back to top").click()
-                expect(page.locator("#main-content")).to_be_focused()
-                self.assertLessEqual(page.evaluate("window.scrollY"), 1)
-                expect(top).to_be_hidden()
+                if max_scroll > 800:
+                    expect(top).to_be_visible()
+                    top.get_by_role("link", name="Back to top").click()
+                    expect(page.locator("#main-content")).to_be_focused()
+                    self.assertLessEqual(page.evaluate("window.scrollY"), 1)
+                    expect(top).to_be_hidden()
+                else:
+                    expect(top).to_be_hidden()
             self.assertEqual(errors, [])
         finally:
             context.close()
@@ -904,14 +911,21 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                     else:
                         expect(content).to_be_visible()
                     before = heading.bounding_box()
-                    main_before = page.locator("#main-content").bounding_box()
+                    main = page.locator("#main-content")
+                    main_before = main.bounding_box()
+                    entry = page.locator(".lpp-entry")
+                    expect(main).to_have_css("padding-top", "0px")
+                    padding_before = entry.evaluate("(el) => getComputedStyle(el).paddingTop")
+                    self.assertGreaterEqual(before["y"], nav.bounding_box()["height"])
                     self.assertEqual(len(held), 1)
                     held[0].continue_()
                     expect(nav).to_have_attribute("data-lpp-enhanced", "")
                     after = heading.bounding_box()
-                    main_after = page.locator("#main-content").bounding_box()
+                    main_after = main.bounding_box()
                     self.assertAlmostEqual(before["y"], after["y"], delta=1)
                     self.assertAlmostEqual(main_before["y"], main_after["y"], delta=1)
+                    expect(main).to_have_css("padding-top", "0px")
+                    self.assertEqual(padding_before, entry.evaluate("(el) => getComputedStyle(el).paddingTop"))
                     closing = page.locator(".lumis-get-started__closing > img")
                     expect(closing).to_have_attribute("loading", "eager")
                     expect(closing).to_have_attribute("fetchpriority", "high")
@@ -1536,7 +1550,9 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 });
                 const query = Element.prototype.querySelectorAll;
                 Element.prototype.querySelectorAll = function(selector) {
-                    if (this.id === 'icon-fast-path-parent') window.iconProbe.subtreeScans++;
+                    // The independent app-alert observer queries this same
+                    // inserted node too. Count only the icon controller's scan.
+                    if (this.id === 'icon-fast-path-parent' && selector === '[class*="bi-"]') window.iconProbe.subtreeScans++;
                     return query.call(this, selector);
                 };
                 const computed = window.getComputedStyle;
@@ -1756,7 +1772,15 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                         "media", "not all and (min-width: 768px)")
                     expect(page.locator('link[rel="stylesheet"][href*="public_home_desktop.bundle.css"]')).to_have_attribute(
                         "media", "(min-width: 768px)")
-                    expect(page.locator("[data-pricing-toggle]")).to_be_visible()
+                    # The billing toggle is enhanced by JavaScript. Without
+                    # scripts, monthly prices and native comparison remain usable.
+                    pricing = page.locator("[data-lpp-pricing]")
+                    expect(pricing.locator("[data-pricing-toggle]")).to_be_hidden()
+                    expect(pricing.locator('[data-pricing-plan="pro"] [data-plan-price]')).to_have_text("$20 / month")
+                    comparison = pricing.locator("#pricing-comparison")
+                    comparison.locator("summary").click()
+                    expect(comparison.locator("table")).to_be_visible()
+                    expect(comparison.locator("table")).to_contain_text("$16 / month · billed annually at $192")
                     if width < 768:
                         expect(page.locator(".lpm-simple-home")).to_be_visible()
                         expect(page.locator("[data-lpp-intelligence]")).to_be_hidden()
