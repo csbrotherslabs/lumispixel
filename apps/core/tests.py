@@ -106,6 +106,49 @@ class MarketingBehaviorTests(TestCase):
         self.assertEqual(len(matches), 1)
         return matches[0]
 
+    # Independent expectations for the intentionally bundled routes. Legacy
+    # marketing/account pages must retain their individual stylesheet links.
+    bundled_shell_routes = {
+        "core:index": "public_catalog_shell.bundle.css",
+        "core:pricing": "public_pricing.bundle.css",
+        "accounts:get-started": "public_get_started.bundle.css",
+        **dict.fromkeys((
+            "core:gallery_demo", "core:products", "core:for_photographers",
+            "galleries:client_galleries", "ai_engine:photo_search",
+            "ai_engine:editing_culling", "photographers:websites",
+            "clients:for_clients", "marketplace:find_photographer",
+            "marketplace:marketplace", "accounts:find-photos-placeholder",
+            "accounts:password-reset", "accounts:password-reset-done",
+            "accounts:password-reset-confirm", "accounts:password-reset-complete",
+        ), "public_shell.bundle.css"),
+    }
+
+    def assert_bundled_style(self, response, source, *bundles):
+        from scripts.build_public_css import BUNDLES
+        from django.templatetags.static import static
+
+        self.assertNotContains(response, static("css/" + source))
+        for bundle in bundles:
+            self.assertIn(source, BUNDLES[bundle])
+            url = static("css/" + bundle)
+            if bundle in ("public_home_mobile.bundle.css", "public_home_desktop.bundle.css"):
+                # One preload, one loader URL and one no-script stylesheet;
+                # the browser activates only the matching breakpoint.
+                self.assertContains(response, url, count=3)
+                self.assertContains(response, f'href="{url}"', count=2)
+                key = "mobile" if "mobile" in bundle else "desktop"
+                self.assertContains(response, f'data-{key}="{url}"', count=1)
+            else:
+                self.assertContains(response, f'href="{url}"', count=1)
+
+    def assert_shell_style(self, response, route, source):
+        bundle = self.bundled_shell_routes.get(route)
+        if bundle:
+            self.assert_bundled_style(response, source, bundle)
+        else:
+            from django.templatetags.static import static
+            self.assertContains(response, f'href="{static("css/" + source)}"', count=1)
+
     def test_public_top_level_routes_render(self):
         expected_templates = {
             "core:index": "index.html",
@@ -191,7 +234,7 @@ class MarketingBehaviorTests(TestCase):
     def test_premium_homepage_design_is_opt_in_and_preserves_cta_routes(self):
         home = self.client.get(reverse("core:index"))
         self.assertContains(home, "page-home lpp-public")
-        self.assertContains(home, "css/public_premium_design.css")
+        self.assert_shell_style(home, "core:index", "public_premium_design.css")
         self.assertContains(home, 'content="width=device-width, initial-scale=1"')
         self.assertTemplateUsed(home, "components/premium_closing_experience.html")
         self.assertContains(home, "data-lpp-ending", count=1)
@@ -204,7 +247,7 @@ class MarketingBehaviorTests(TestCase):
         for route in ("core:pricing", "core:products"):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
-                self.assertContains(response, "css/public_premium_design.css", count=1)
+                self.assert_shell_style(response, route, "public_premium_design.css")
                 self.assertContains(response, 'class="header lpp-nav lpp-public"')
                 self.assertNotContains(response, 'class="theme-style--light lpp-public')
 
@@ -213,7 +256,7 @@ class MarketingBehaviorTests(TestCase):
         home = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(home, "partials/premium_home_navigation.html")
         self.assertNotContains(home, 'class="mr_menu"')
-        self.assertContains(home, "css/public_premium_navigation.css")
+        self.assert_shell_style(home, "core:index", "public_premium_navigation.css")
         self.assertContains(home, "js/public_premium_navigation.js")
         for key in ("products", "solutions", "business", "resources", "company"):
             self.assertContains(home, f'id="lpp-nav-{key}"', count=1)
@@ -239,7 +282,7 @@ class MarketingBehaviorTests(TestCase):
                 response = self.client.get(reverse(route))
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
-                self.assertContains(response, "css/public_premium_navigation.css", count=1)
+                self.assert_shell_style(response, route, "public_premium_navigation.css")
                 self.assertContains(response, "js/public_premium_navigation.js", count=1)
                 self.assertNotContains(response, 'class="mr_menu"')
                 self.assertContains(response, 'id="lpp-nav-content"', count=1)
@@ -267,8 +310,8 @@ class MarketingBehaviorTests(TestCase):
                 self.assertContains(response, 'data-workspace-switcher')
                 self.assertContains(response, "js/notification_drawer.js", count=1)
                 self.assertContains(response, "js/workspace_switcher.js", count=1)
-                self.assertContains(response, "css/notification_drawer.css", count=1)
-                self.assertContains(response, "css/workspace_switcher.css", count=1)
+                self.assert_bundled_style(response, "notification_drawer.css", "public_account.bundle.css")
+                self.assert_bundled_style(response, "workspace_switcher.css", "public_account.bundle.css")
                 self.assertContains(response, f'action="{reverse("accounts:logout")}"', count=1)
                 self.assertNotContains(response, 'class="lpp-nav__signin"')
                 self.assertTemplateUsed(response, "partials/premium_public_footer.html")
@@ -308,7 +351,8 @@ class MarketingBehaviorTests(TestCase):
     def test_cinematic_hero_is_homepage_only_with_four_stories(self):
         home = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(home, "components/premium_cinematic_hero.html")
-        self.assertContains(home, "css/public_cinematic_hero.css", count=1)
+        self.assert_bundled_style(home, "public_cinematic_hero.css",
+                                  "public_home_mobile.bundle.css", "public_home_desktop.bundle.css")
         self.assertContains(home, "js/public_cinematic_hero.js", count=1)
         self.assertNotContains(home, "homepage_hero_images_v2.js")
         self.assertNotContains(home, "wptb-swiper-slider-three")
@@ -328,6 +372,8 @@ class MarketingBehaviorTests(TestCase):
         pricing = self.client.get(reverse("core:pricing"))
         self.assertTemplateNotUsed(pricing, "components/premium_cinematic_hero.html")
         self.assertNotContains(pricing, "public_cinematic_hero.")
+        self.assertNotContains(pricing, "public_home_mobile.bundle.css")
+        self.assertNotContains(pricing, "public_home_desktop.bundle.css")
 
 
     def test_public_account_entry_uses_shared_navbar_and_signup_styles(self):
@@ -341,7 +387,7 @@ class MarketingBehaviorTests(TestCase):
                 self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
                 self.assertContains(response, 'data-lpp-public-shell', count=1)
                 self.assertContains(response, 'id="lpp-nav-content"', count=1)
-                self.assertContains(response, "css/public_signup_action.css", count=1)
+                self.assert_shell_style(response, route, "public_signup_action.css")
                 self.assertNotContains(response, 'class="mr_menu"')
                 self.assertNotContains(response, 'class="lumis-get-started__topbar"')
 
@@ -350,7 +396,7 @@ class MarketingBehaviorTests(TestCase):
                                                "marketplace:find_photographer"):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
-                self.assertContains(response, "css/public_signup_action.css", count=1)
+                self.assert_shell_style(response, route, "public_signup_action.css")
                 self.assertContains(response, 'data-lpp-public-shell', count=1)
                 self.assertContains(response, f'href="{reverse("accounts:get-started")}"')
 
@@ -374,7 +420,7 @@ class MarketingBehaviorTests(TestCase):
         response = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(response, "components/premium_platform_showcase.html")
         self.assertContains(response, 'data-lpp-showcase ', count=1)
-        self.assertContains(response, "css/public_platform_showcase.css", count=1)
+        self.assert_bundled_style(response, "public_platform_showcase.css", "public_home_desktop.bundle.css")
         self.assertContains(response, "js/public_platform_showcase.js", count=1)
         self.assertContains(response, "Illustrative preview")
         for module, route in (
@@ -398,7 +444,7 @@ class MarketingBehaviorTests(TestCase):
     def test_intelligence_has_one_shared_section_and_clear_release_labels(self):
         response = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(response, "components/premium_intelligence.html")
-        self.assertContains(response, "css/public_intelligence.css", count=1)
+        self.assert_bundled_style(response, "public_intelligence.css", "public_home_desktop.bundle.css")
         self.assertContains(response, "js/public_intelligence.js", count=1)
         for key in ("face", "semantic", "culling", "editing"):
             with self.subTest(key=key):
@@ -418,7 +464,7 @@ class MarketingBehaviorTests(TestCase):
     def test_workflow_journey_has_seven_connected_chapters(self):
         response = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(response, "components/premium_workflow_story.html")
-        self.assertContains(response, "css/public_workflow_story.css", count=1)
+        self.assert_bundled_style(response, "public_workflow_story.css", "public_home_desktop.bundle.css")
         self.assertContains(response, "js/public_workflow_story.js", count=1)
         for key, route in (
             ("inquiry", "core:business_hub_client_crm"),
@@ -447,7 +493,7 @@ class MarketingBehaviorTests(TestCase):
         from apps.galleries.models import Gallery
         response = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(response, "components/premium_gallery_showroom.html")
-        self.assertContains(response, "css/public_gallery_showroom.css", count=1)
+        self.assert_bundled_style(response, "public_gallery_showroom.css", "public_home_desktop.bundle.css")
         self.assertNotContains(response, "js/public_gallery_showroom.js")
         self.assertNotContains(response, 'data-showroom-photo="')
         self.assertNotContains(response, 'data-showroom-viewer')
@@ -475,7 +521,7 @@ class MarketingBehaviorTests(TestCase):
     def test_premium_marketplace_replaces_legacy_previews(self):
         response = self.client.get(reverse("core:index"))
         self.assertTemplateUsed(response, "components/premium_marketplace_experience.html")
-        self.assertContains(response, "css/public_marketplace_experience.css", count=1)
+        self.assert_bundled_style(response, "public_marketplace_experience.css", "public_home_desktop.bundle.css")
         self.assertContains(response, "js/public_marketplace_experience.js", count=1)
         for key in ("all", "wedding", "portrait", "events"):
             self.assertContains(response, f'data-market-category="{key}"', count=1)
@@ -498,7 +544,7 @@ class MarketingBehaviorTests(TestCase):
                 self.assertTemplateUsed(response, "partials/premium_public_footer.html")
                 self.assertTemplateNotUsed(response, "partials/footer.html")
                 self.assertContains(response, "data-lpp-footer", count=1)
-                self.assertContains(response, "css/public_premium_footer.css", count=1)
+                self.assert_shell_style(response, route, "public_premium_footer.css")
                 self.assertContains(response, 'aria-label="Footer navigation"', count=1)
                 self.assertContains(response, 'aria-label="Legal and accessibility"', count=1)
                 self.assertNotContains(response, 'class="newsletter-form lumis-footer-newsletter"')
@@ -511,7 +557,7 @@ class MarketingBehaviorTests(TestCase):
         response = self.client.get(reverse("core:index"))
         content = response.content.decode()
         self.assertContains(response, "data-lpp-ending", count=1)
-        self.assertContains(response, "css/public_closing_experience.css", count=1)
+        self.assert_bundled_style(response, "public_closing_experience.css", "public_home_desktop.bundle.css")
         for path in ("photographers", "clients", "marketplace"):
             self.assertContains(response, f'data-ending-path="{path}"', count=1)
         self.assertLess(content.index("data-lpp-pricing"), content.index("data-lpp-ending"))
@@ -525,7 +571,7 @@ class MarketingBehaviorTests(TestCase):
         for route in ("core:index", "core:pricing", "core:products"):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
-                self.assertContains(response, "css/public_accessibility.css", count=1)
+                self.assert_shell_style(response, route, "public_accessibility.css")
                 self.assertContains(response, 'href="#main-content">Skip to main content', count=1)
                 self.assertContains(response, 'id="main-content" tabindex="-1"', count=1)
                 self.assertContains(response, 'aria-label="Back to top"', count=1)
@@ -590,10 +636,10 @@ class MarketingBehaviorTests(TestCase):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route, args=args))
                 self.assertContains(response, "js/public_lean_shell.js", count=1)
-                self.assertContains(response, "css/public_lean_shell.css", count=1)
-                self.assertContains(response, "css/public_foundation.css", count=1)
-                self.assertContains(response, "css/public_fonts.css", count=1)
-                self.assertContains(response, "css/public_icons.css", count=1)
+                self.assert_shell_style(response, route, "public_lean_shell.css")
+                self.assert_bundled_style(response, "public_foundation.css", "public_core.bundle.css")
+                self.assert_bundled_style(response, "public_fonts.css", "public_core.bundle.css")
+                self.assert_bundled_style(response, "public_icons.css", "public_core.bundle.css")
                 self.assertNotContains(response, "fonts.googleapis.com")
                 self.assertNotContains(response, '<link rel="stylesheet" href="/static/fonts/bootstrap-icons-1.1/font/bootstrap-icons.css"')
                 self._assert_public_icon_coverage(response)
@@ -611,6 +657,7 @@ class MarketingBehaviorTests(TestCase):
         self.assertNotContains(legacy, "js/public_lean_shell.js")
         self.assertContains(legacy, "css/main.css", count=1)
         self.assertNotContains(legacy, "css/public_foundation.css")
+        self.assertNotContains(legacy, "css/public_core.bundle.css")
         for route in ("accounts:get-started", "accounts:password-reset",
                       "accounts:password-reset-done", "accounts:password-reset-complete",
                       "accounts:login", "accounts:client-signup",
@@ -628,14 +675,15 @@ class MarketingBehaviorTests(TestCase):
                         continue
                     self.assertNotContains(entry, asset)
                 if route == "accounts:get-started" or route.startswith("accounts:password-reset"):
-                    self.assertContains(entry, "css/public_foundation.css", count=1)
-                    self.assertContains(entry, "css/public_fonts.css", count=1)
-                    self.assertContains(entry, "css/public_icons.css", count=1)
+                    self.assert_bundled_style(entry, "public_foundation.css", "public_core.bundle.css")
+                    self.assert_bundled_style(entry, "public_fonts.css", "public_core.bundle.css")
+                    self.assert_bundled_style(entry, "public_icons.css", "public_core.bundle.css")
                     self._assert_public_icon_coverage(entry)
                     self.assertNotContains(entry, "css/main.css")
                 else:
                     self.assertContains(entry, "css/main.css", count=1)
                     self.assertNotContains(entry, "css/public_foundation.css")
+                    self.assertNotContains(entry, "css/public_core.bundle.css")
                 if route in ("accounts:login", "accounts:client-signup", "accounts:photographer-signup"):
                     self.assertContains(entry, "js/password_visibility.js", count=1)
                 else:
@@ -652,7 +700,7 @@ class MarketingBehaviorTests(TestCase):
 
         response = self.client.get(reverse("core:products"))
         self.assertTemplateUsed(response, "products.html")
-        self.assertContains(response, "css/public_products_overview.css", count=1)
+        self.assert_bundled_style(response, "public_products_overview.css", "public_products.bundle.css")
         self.assertContains(response, "data-product-card=", count=6)
         for key, target in (
             ("workspace", "core:for_photographers"), ("galleries", "galleries:client_galleries"),
@@ -881,7 +929,7 @@ class MarketingBehaviorTests(TestCase):
         for route, title, rails in routes:
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
-                self.assertContains(response, "css/public_marketing_mobile.css", count=1)
+                self.assert_shell_style(response, route, "public_marketing_mobile.css")
                 self.assertContains(response, f'class="lpp-marketing-mobile-copy">{title}</span>')
                 self.assertContains(response, 'lpp-marketing-rail" tabindex="0" role="region" aria-labelledby=', count=rails)
                 self.assertContains(response, 'class="lpp-marketing-rail-hint"', count=rails)
