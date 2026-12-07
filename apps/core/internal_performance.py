@@ -21,7 +21,7 @@ from apps.core.public_performance import public_phase
 logger = logging.getLogger("lumispixel.internal_performance")
 
 WORKSPACE = frozenset({
-    "dashboard", "galleries", "all_galleries", "gallery_workspace", "album_workspace",
+    "dashboard", "galleries", "all_galleries", "gallery_workspace", "album_workspace", "gallery_preview", "gallery_thumbnail_refresh",
     "clients", "client_detail", "crm", "leads", "calendar", "schedule", "bookings",
     "booking_detail", "financial_overview", "transactions", "invoices", "invoice_view",
     "workflows", "team_overview", "team_members", "team_roles", "settings", "billing",
@@ -223,8 +223,13 @@ class InternalPerformanceMiddleware:
         html = (not response.streaming
                 and response.get("Content-Type", "").split(";", 1)[0].lower() == "text/html")
         db = connections["default"].settings_dict
+        tab = None
+        if label[0] == "photographer_workspace:gallery_workspace":
+            allowed = {"overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings"}
+            requested = request.GET.get("tab", "overview")
+            tab = requested if requested in allowed else "other"
         event = {
-            "event": "internal_request_timing", "route": label[0], "variant": label[1],
+            "event": "internal_request_timing", "route": label[0], "variant": label[1], "tab": tab,
             "status": response.status_code, "app_ms": round((end - start) * 1000, 2),
             "pre_view_ms": round((view_started - start) * 1000, 2) if view_started is not None else None,
             "view_to_response_ms": round((end - view_started) * 1000, 2) if view_started is not None else None,
