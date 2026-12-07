@@ -1100,6 +1100,7 @@ def all_galleries(request):
     all_records = _accessible_galleries(request).active()
     galleries = all_records.select_related("client").annotate(
         card_photo_id=Subquery(card_photos.values("pk")[:1]),
+        card_photo_file=Subquery(card_photos.values("file")[:1]),
     )
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -1118,6 +1119,14 @@ def all_galleries(request):
     galleries = galleries.order_by(ordering.get(sort, "-updated_at"))
     paginator = Paginator(galleries, 12)
     page = paginator.get_page(request.GET.get("page"))
+    page.object_list = list(page.object_list)
+    for gallery in page.object_list:
+        gallery.card_thumbnail_url = ""
+        if (settings.GALLERY_STORAGE_BACKEND == "b2" and gallery.card_photo_id
+                and gallery.card_photo_file and not gallery.cover_image):
+            photo = GalleryPhoto(pk=gallery.card_photo_id, gallery=gallery,
+                                 photographer_id=gallery.photographer_id, file=gallery.card_photo_file)
+            gallery.card_thumbnail_url = photo.thumbnail_url
     retained = request.GET.copy()
     retained.pop("page", None)
     counts = all_records.aggregate(
@@ -2063,9 +2072,9 @@ def gallery_workspace(request, pk):
         # Reuse the loaded gallery for per-photo signed URL validation.
         for photo in photos:
             photo.gallery = gallery
-            counts = metrics[photo.pk]
+            counts = metrics.get(photo.pk, {})
             for key in ("client_favorite_count", "client_download_count", "client_comment_count"):
-                setattr(photo, key, counts[key])
+                setattr(photo, key, counts.get(key, 0))
         retained = request.GET.copy()
         retained.pop("page", None)
         retained.pop("selection", None)
@@ -2203,9 +2212,11 @@ def gallery_preview(request, pk):
     # Photographer Preview must use the same presentation resolver and prepared
     # content as client delivery. Access is intentionally simulated here; this
     # route remains private and does not publish the gallery or issue a token.
-    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content, _paginate_client_gallery_photos
+    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content, _paginate_client_gallery_photos, _client_page_query, _client_thumbnail_refresh
 
     from .tenant_integrity import consistent
+    if request.GET.get("thumbnail_refresh") == "1":
+        return _client_thumbnail_refresh(request, gallery)
     photo_page, photos = _paginate_client_gallery_photos(request, gallery)
     albums = list(
         consistent(gallery.albums.all()).exclude(visibility=Album.Visibility.HIDDEN)
@@ -2222,6 +2233,8 @@ def gallery_preview(request, pk):
         "invitation": None,
         "photos": photos,
         "photo_page": photo_page,
+        "photo_query": _client_page_query(request),
+        "gallery_filters_enabled": True,
         "albums": albums,
         "permissions": permissions,
         "gallery_settings": gallery_settings,
@@ -2533,8 +2546,9 @@ def gallery_thumbnail_refresh(request, pk):
     photos = list(photos)
     for photo in photos:
         photo.gallery = gallery
+    preview = request.GET.get("variant") == "preview"
     response = JsonResponse({"photos": {
-        str(photo.pk): photo.thumbnail_url for photo in photos if photo.file
+        str(photo.pk): (photo.delivery_url if preview else photo.thumbnail_url) for photo in photos if photo.file
     }})
     response["Cache-Control"] = "private, no-store"
     return response
