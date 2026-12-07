@@ -16,7 +16,7 @@
     url.searchParams.delete('variant');
     if (nextAlbum) url.searchParams.set('album', nextAlbum); else url.searchParams.delete('album');
     if (nextFavorites) url.searchParams.set('favorites','1'); else url.searchParams.delete('favorites');
-    url.hash = cinematic ? 'photo-pagination' : 'photographs';
+    url.hash = cinematic ? 'photo-browser' : 'photographs';
     location.assign(url.href);
   }
   document.querySelectorAll('[data-filter]').forEach(button => {
