@@ -99,6 +99,44 @@ class GalleryTabReadsTests(TestCase):
         with self.assertNumQueries(0):
             self.assertEqual(album.cover_photo.gallery.pk, self.gallery.pk)
 
+    def test_gallery_list_selects_one_eligible_cover_id(self):
+        GalleryPhoto.objects.filter(pk=self.photo.pk).update(is_cover=True)
+        GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.studio,
+            original_name="newer.jpg", status=GalleryPhoto.Status.COMPLETED,
+        )
+        GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.studio,
+            original_name="hidden.jpg", status=GalleryPhoto.Status.COMPLETED,
+            is_cover=True, is_visible=False,
+        )
+        response = self.client.get(reverse("photographer_workspace:all_galleries"))
+        self.assertEqual(response.status_code, 200)
+        gallery = response.context["gallery_page"].object_list[0]
+        self.assertEqual(gallery.card_photo_id, self.photo.pk)
+        self.assertFalse(hasattr(gallery, "card_photos"))
+        counts = {item["label"]: item["value"] for item in response.context["gallery_summary_strip"]}
+        self.assertEqual(counts["All Galleries"], 1)
+
+    def test_gallery_dashboard_counts_match_pipeline(self):
+        Gallery.objects.create(photographer=self.studio, name="Ready", slug="ready", status=Gallery.Status.READY)
+        Gallery.objects.create(photographer=self.studio, name="Delivered", slug="delivered", status=Gallery.Status.DELIVERED)
+        response = self.client.get(reverse("photographer_workspace:galleries"))
+        self.assertEqual(response.status_code, 200)
+        counts = {item["label"]: item["value"] for item in response.context["gallery_summary"]}
+        self.assertEqual(counts["Total Galleries"], 3)
+        self.assertEqual(counts["Active Galleries"], 2)
+        self.assertEqual(counts["Ready to Deliver"], 1)
+
+    def test_client_summary_counts(self):
+        Client.objects.create(photographer=self.studio, first_name="Active", last_name="Client", status=Client.Status.ACTIVE)
+        response = self.client.get(reverse("photographer_workspace:clients"))
+        self.assertEqual(response.status_code, 200)
+        counts = {item["label"]: item["value"] for item in response.context["client_summary"]}
+        self.assertEqual(counts["Total Clients"], 1)
+        self.assertEqual(counts["Active Clients"], 1)
+        self.assertEqual(counts["New This Month"], 1)
+
     def test_store_totals_preserve_paid_only_revenue(self):
         response = self.client.get(self.url, {"tab": "store"})
         self.assertEqual(response.status_code, 200)
@@ -157,7 +195,7 @@ class DashboardAggregateTests(TestCase):
         )
         InvoicePayment.objects.create(photographer=studio, invoice=invoice, amount=Decimal("100"), paid_at=now)
         InvoicePayment.objects.create(photographer=studio, invoice=invoice, amount=Decimal("50"), status=InvoicePayment.Status.PENDING, paid_at=now)
-        previous = now.replace(day=1) - timedelta(days=1)
+        previous = timezone.localtime(now).replace(day=1) - timedelta(days=1)
         InvoicePayment.objects.create(photographer=studio, invoice=invoice, amount=Decimal("50"), paid_at=previous)
         ClientSession.objects.create(photographer=studio, client=client, session_type="Portrait", starts_at=now+timedelta(days=1), status=ClientSession.Status.CONFIRMED)
         ClientSession.objects.create(photographer=studio, client=client, session_type="Cancelled", starts_at=now+timedelta(days=2), status=ClientSession.Status.CANCELLED)
