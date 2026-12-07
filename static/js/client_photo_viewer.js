@@ -9,7 +9,7 @@
   const favoriteButton = viewer.querySelector('[data-viewer-favorite]');
   const download = viewer.querySelector('[data-viewer-download]');
   const original = viewer.querySelector('[data-viewer-original]');
-  let current, panel, home, opener;
+  let current, panel, home, opener, previewVersion = 0;
   function restore() {
     if (panel && home) { panel.hidden = true; home.replaceWith(panel); }
     panel = home = null;
@@ -240,7 +240,13 @@
     media.style.setProperty('--viewer-width','0px');
     media.style.setProperty('--viewer-height','0px');
     status.textContent = preview ? 'Loading preview…' : 'Preview unavailable';
-    if (preview) image.src = preview;
+    const version = ++previewVersion;
+    if (preview) {
+      const photoId = photo.querySelector("[data-gallery-thumbnail]")?.dataset.galleryThumbnail;
+      Promise.resolve(window.lumisFreshPreview ? window.lumisFreshPreview(preview, photoId) : preview)
+        .then(src => { if (version === previewVersion && current === photo && viewer.open) image.src = src; })
+        .catch(() => { if (version === previewVersion && current === photo) status.textContent = "Preview unavailable. Reopen to retry."; });
+    }
     panel = photo.querySelector('[data-comment-panel]');
     if (panel) {
       home = document.createComment('comment panel home'); panel.before(home);
@@ -289,7 +295,7 @@
   viewer.querySelector('[data-photo-lightbox-close]').addEventListener('click', close);
   viewer.addEventListener('click', event => { if (event.target === viewer) close(); });
   viewer.addEventListener('cancel', restore);
-  viewer.addEventListener('close', () => { restore(); opener?.focus(); });
+  viewer.addEventListener('close', () => { previewVersion++; image.removeAttribute('src'); restore(); opener?.focus(); });
   document.addEventListener('lumispixel:favorite-changed', counts);
   document.addEventListener('lumispixel:comment-submitted', () => {counts();decorateComments();});
   new MutationObserver(() => {if(panel) decorateComments();}).observe(aside,{childList:true,subtree:true});
