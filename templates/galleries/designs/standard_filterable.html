@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="{% static 'css/client_photo_actions.css' %}">
 <script src="{% static 'js/client_photo_viewer.js' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/client_gallery_premium_header.css' %}">
-<script src="{% static 'js/client_gallery_mobile_grid.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"></head>
-<body class="sf-client-gallery" style="--gallery-accent:{{ gallery_settings.accent_color }}">
+<script src="{% static 'js/client_gallery_mobile_grid.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}">{% if gallery_filters_enabled %}<script src="{% static 'js/client_gallery_pagination.js' %}" defer></script>{% endif %}</head>
+<body class="sf-client-gallery" style="--gallery-accent:{{ gallery_settings.accent_color }}"{% if gallery_filters_enabled %} data-gallery-server-filters{% if is_photographer_preview %} data-gallery-preview-only{% endif %}{% endif %}>
   {% include "galleries/components/semantic_search.html" %}<main data-thumbnail-refresh-url="?thumbnail_refresh=1" class="sf-gallery">
     <section class="sf-hero lp-editorial-hero" data-cover-height="{{ gallery.cover_height|default:'immersive' }}" data-cover-fit="{{ gallery.cover_fit|default:'cover' }}"{% if gallery.cover_image %} data-gallery-cover-zoom="{{ gallery.cover_zoom|default:100 }}" data-cover-source="{{ gallery.cover_desktop_url }}" data-cover-mobile="{{ gallery.cover_mobile_url }}" style="background-position:{{ gallery.cover_position_x|default_if_none:50 }}% {{ gallery.cover_position_y|default_if_none:50 }}%"{% elif photos %} style="background-image:url('{{ photos.0.delivery_url }}')"{% endif %}>
       <div class="sf-hero__shade"></div>
@@ -41,7 +41,7 @@
       <div class="sf-photo-grid" data-photo-grid style="--columns:4">
         {% for photo in photos %}{% include "galleries/components/client_photo_card.html" %}{% empty %}<div class="sf-empty">This gallery does not have client-ready photos yet.</div>{% endfor %}
       </div>
-      {% include "galleries/components/photo_pagination.html" with page=photo_page page_anchor="#photographs" %}
+      {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query page_anchor="#photographs" %}
     </section>
   <footer class="lp-photographer-footer">Photography by {% if gallery.photographer.gallery_website_url %}<a class="lp-photographer-link" href="{{ gallery.photographer.gallery_website_url }}" target="_blank" rel="noopener noreferrer" aria-label="Visit {{ gallery_brand }} website (opens in new tab)">{% endif %}{{ gallery_brand }}{% if gallery.photographer.gallery_website_url %}</a>{% endif %}</footer></main>
   {% if can_share_gallery %}<dialog class="sf-qr-modal" data-client-qr-dialog><button type="button" data-client-qr-close aria-label="Close">×</button><img src="{{ client_qr_svg }}" alt="QR code for {{ gallery.name }}"><h2>{{ gallery.name }}</h2><input value="{{ stable_gallery_url }}" readonly onclick="this.select()"><form method="post" action="{% if access_token %}{% url 'galleries:client_gallery_share' access_token %}{% endif %}" data-client-share-form>{% csrf_token %}<button type="button" data-client-copy-link data-url="{{ stable_gallery_url|escape }}">Copy Link</button></form><a href="{{ client_qr_png }}" download="{{ gallery.slug }}-qr.png">Download QR</a></dialog>{% endif %}
