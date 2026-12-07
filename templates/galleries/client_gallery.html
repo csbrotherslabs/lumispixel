@@ -86,7 +86,7 @@
         <div class="lp-client-gallery__empty" role="status">This gallery does not have client-ready photos yet.</div>
       {% endfor %}
     </section>
-    {% include "galleries/components/photo_pagination.html" with page=photo_page page_anchor="#gallery-photos" %}
+    {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query page_anchor="#gallery-photos" %}
   </main>
 {% if can_share_gallery %}<script>document.querySelector('[data-client-share-jump]')?.addEventListener('click',()=>document.querySelector('.lp-client-share-card')?.scrollIntoView({behavior:'smooth',block:'center'}));document.querySelector('[data-client-copy-link]')?.addEventListener('click',async function(){try{await navigator.clipboard.writeText(this.dataset.url);this.closest('form')?.requestSubmit();this.textContent='Copied';setTimeout(()=>this.textContent='Copy Link',1500)}catch(e){}});const q=document.querySelector('[data-client-qr-dialog]');document.querySelector('[data-client-qr-open]')?.addEventListener('click',()=>q.showModal());document.querySelector('[data-client-qr-close]')?.addEventListener('click',()=>q.close());q?.addEventListener('click',e=>{if(e.target===q)q.close()});</script>{% endif %}
 <script src="{% static 'js/client_gallery_interactions.js' %}" defer></script></body>
