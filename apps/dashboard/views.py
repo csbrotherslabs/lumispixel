@@ -2380,15 +2380,24 @@ def edit_album(request, pk):
 @require_GET
 def album_workspace(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery", "cover_photo"), pk=pk)
-    memberships = album.album_photos.select_related("photo")
+    from .tenant_integrity import consistent
+    memberships = consistent(album.album_photos.all()).select_related("photo")
+    album_total = memberships.count()
     query = request.GET.get("q", "").strip()
     if query:
         memberships = memberships.filter(photo__original_name__icontains=query)
     ordering = {"newest": "-photo__created_at", "name": "photo__original_name", "order": "position"}
-    memberships = memberships.order_by(ordering.get(request.GET.get("sort"), "position"))
-    other_albums = album.gallery.albums.exclude(pk=album.pk)
+    memberships = memberships.order_by(ordering.get(request.GET.get("sort"), "position"), "pk")
+    photo_page = Paginator(memberships, 60).get_page(request.GET.get("page"))
+    memberships = list(photo_page.object_list)
+    for membership in memberships:
+        membership.photo.gallery = album.gallery
+        membership.thumbnail_url = membership.photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else ""
+    other_albums = consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))
+    retained = request.GET.copy()
+    retained.pop("page", None)
     context = _dashboard_context(request, "all_galleries", album.name)
-    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums})
+    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained.urlencode(), "album_total": album_total})
     return render(request, "photographer_workspace/galleries/album_workspace.html", context)
 
 
