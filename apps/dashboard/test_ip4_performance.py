@@ -3,6 +3,8 @@ import json
 from urllib.parse import parse_qs, urlsplit
 
 from django.test import TestCase, override_settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import PhotographerProfile
@@ -156,3 +158,42 @@ class GalleryPagingTests(TestCase):
         card = response.context["gallery_page"].object_list[0]
         self.assertEqual(parse_qs(urlsplit(card.card_thumbnail_url).query)["variant"], ["thumbnail"])
         self.assertContains(response, "data-gallery-fallback-url")
+
+    def test_ten_thousand_photo_metadata_fixture_remains_bounded(self):
+        """No storage I/O: validates ORM/render scaling, not actual media transfer."""
+        self.client.force_login(self.owner)
+        params = {"tab": "photos", "sort": "name"}
+        with CaptureQueriesContext(connection) as small:
+            first = self.client.get(self.workspace, params)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(len(first.context["photos"]), 60)
+        GalleryPhoto.objects.bulk_create([
+            GalleryPhoto(gallery=self.gallery, photographer=self.studio,
+                file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/large-{i:05}.jpg",
+                original_name=f"large-{i:05}.jpg", status=GalleryPhoto.Status.COMPLETED)
+            for i in range(9935)
+        ], batch_size=500)
+        with CaptureQueriesContext(connection) as large:
+            first_large = self.client.get(self.workspace, params)
+        self.assertEqual(first_large.status_code, 200)
+        self.assertEqual(first_large.context["photo_page"].paginator.count, 10000)
+        self.assertEqual(len(first_large.context["photos"]), 60)
+        self.assertLessEqual(len(large), len(small) + 2)
+        # A far page and a complete selection must remain reachable.
+        last = self.client.get(self.workspace, {**params, "page": 167})
+        self.assertEqual(last.status_code, 200)
+        self.assertEqual(len(last.context["photos"]), 40)
+        selection = self.client.get(self.workspace, {"tab": "photos", "selection": "ids"})
+        self.assertEqual(selection.status_code, 200)
+        self.assertEqual(len(set(selection.json()["ids"])), 10000)
+        GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.studio,
+            original_name="over-limit.jpg", status=GalleryPhoto.Status.COMPLETED)
+        self.assertEqual(self.client.get(self.workspace, {"tab": "photos", "selection": "ids"}).status_code, 400)
+        self.client.logout()
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                delivered = self.client.get(self.stable, {"page": 167})
+                self.assertEqual(delivered.status_code, 200)
+                self.assertEqual(delivered.context["photo_page"].paginator.count, 10001)
+                self.assertEqual(len(delivered.context["photos"]), 41)
