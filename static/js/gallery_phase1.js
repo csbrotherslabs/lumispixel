@@ -458,11 +458,20 @@
   if(previewDialog){
     const previewImage=previewDialog.querySelector('[data-photo-preview-image]'),previewTitle=previewDialog.querySelector('[data-photo-preview-title]');
     function setPreviewSize(size){previewDialog.classList.remove('is-compact','is-large','is-fullscreen');previewDialog.classList.add('is-'+size);}
-    document.querySelectorAll('[data-photo-preview]').forEach(function(button){button.addEventListener('click',function(){previewImage.src=button.dataset.previewUrl;previewImage.alt=button.dataset.previewName||'Gallery photo';previewTitle.textContent=button.dataset.previewName||'';setPreviewSize('large');previewDialog.showModal();});});
+    let previewVersion=0;
+    document.querySelectorAll('[data-photo-preview]').forEach(function(button){button.addEventListener('click',function(){
+      const version=++previewVersion;
+      const photoId=button.closest('article')?.querySelector('[data-photo-check]')?.value;
+      const source=button.dataset.previewUrl;
+      previewImage.removeAttribute('src');previewImage.alt=button.dataset.previewName||'Gallery photo';previewTitle.textContent=button.dataset.previewName||'';setPreviewSize('large');previewDialog.showModal();
+      if(source)Promise.resolve(window.lumisFreshPreview?window.lumisFreshPreview(source,photoId):source)
+        .then(src=>{if(version===previewVersion&&previewDialog.open)previewImage.src=src;})
+        .catch(()=>{if(version===previewVersion&&previewDialog.open)previewImage.alt='Preview unavailable. Close and reopen to retry.';});
+    });});
     previewDialog.querySelector('[data-preview-close]')?.addEventListener('click',function(){previewDialog.close();});
     previewDialog.querySelectorAll('[data-preview-size]').forEach(function(button){button.addEventListener('click',function(){setPreviewSize(button.dataset.previewSize);});});
     previewDialog.addEventListener('click',function(event){if(event.target===previewDialog)previewDialog.close();});
-    previewDialog.addEventListener('close',function(){previewImage.removeAttribute('src');});
+    previewDialog.addEventListener('close',function(){previewVersion++;previewImage.removeAttribute('src');});
   }
 })();
 
