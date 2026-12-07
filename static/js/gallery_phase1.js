@@ -469,29 +469,64 @@
 // Album curation controls and cross-album drag-and-drop.
 (() => {
   const form = document.querySelector('[data-album-photos]');
+  const selection = new Set();
+  const key = form?.dataset.selectionScope ? 'lp-album-selection:' + form.dataset.selectionScope : null;
+  function persist() {
+    if (!key) return;
+    try { if (selection.size) sessionStorage.setItem(key, JSON.stringify({at:Date.now(),ids:[...selection]})); else sessionStorage.removeItem(key); } catch (_) {}
+  }
   if (form) {
     const checks = [...form.querySelectorAll('[data-album-photo-check]')];
     const bulk = form.querySelector('[data-album-bulk]');
     const count = bulk?.querySelector('strong span');
+    const selectPage = document.querySelector('[data-album-select-all]');
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (saved && Date.now()-saved.at<1800000 && Array.isArray(saved.ids) && saved.ids.length<=900)
+        saved.ids.filter(id=>typeof id==='string'&&/^[1-9][0-9]{0,18}$/.test(id)).forEach(id=>selection.add(id));
+    } catch (_) {}
     const refresh = () => {
-      const selected = checks.filter((item) => item.checked).length;
-      if (bulk) bulk.hidden = !selected;
-      if (count) count.textContent = selected;
+      checks.forEach(item=>{item.checked=selection.has(item.value);});
+      if (bulk) bulk.hidden = !selection.size;
+      if (count) count.textContent = selection.size;
+      const visible=checks.filter(item=>selection.has(item.value)).length;
+      if(selectPage){selectPage.checked=!!checks.length&&visible===checks.length;selectPage.indeterminate=visible>0&&visible<checks.length;}
+      persist();
     };
-    checks.forEach((item) => item.addEventListener('change', refresh));
-    document.querySelector('[data-album-select-all]')?.addEventListener('change', (event) => {
-      checks.forEach((item) => { item.checked = event.target.checked; });
+    checks.forEach(item=>item.addEventListener('change',()=>{
+      if(item.checked){if(selection.size>=900&&!selection.has(item.value))alert('Choose up to 900 photos per album operation.');else selection.add(item.value);}
+      else selection.delete(item.value);
+      refresh();
+    }));
+    selectPage?.addEventListener('change',event=>{
+      if(event.target.checked && selection.size+checks.filter(item=>!selection.has(item.value)).length>900){alert('Selection limit reached.');refresh();return;}
+      checks.forEach(item=>event.target.checked?selection.add(item.value):selection.delete(item.value));
       refresh();
     });
-    form.querySelectorAll('[data-album-photo]').forEach((card) => {
-      card.addEventListener('dragstart', (event) => {
-        const checked = card.querySelector('[data-album-photo-check]');
-        if (checked && !checked.checked) checked.checked = true;
+    form.querySelector('[data-album-clear]')?.addEventListener('click',()=>{selection.clear();refresh();});
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(!selection.size||!event.submitter)return;
+      const data=new FormData(form);data.delete('photo_ids');selection.forEach(id=>data.append('photo_ids',id));data.set('action',event.submitter.value);
+      if(data.get('action')==='cover'&&selection.size!==1){alert('Select exactly one cover photo.');return;}
+      if(data.get('action')==='move'&&!data.get('target_album')){alert('Choose an album.');return;}
+      const button=event.submitter;button.disabled=true;
+      try {
+        const response=await fetch(form.action,{method:'POST',credentials:'same-origin',body:data,headers:{'X-Requested-With':'XMLHttpRequest'}});
+        if(!response.ok)throw Error('The album action could not be completed.');
+        selection.clear();persist();location.reload();
+      } catch(err){alert(err.message);} finally{button.disabled=false;}
+    });
+    form.querySelectorAll('[data-album-photo]').forEach(card=>{
+      card.addEventListener('dragstart',event=>{
+        const checked=card.querySelector('[data-album-photo-check]');
+        if(checked&&!selection.has(checked.value)){if(selection.size>=900){event.preventDefault();alert('Selection limit reached.');return;}selection.add(checked.value);}
         refresh();
-        event.dataTransfer.setData('application/x-lumispixel-photos', JSON.stringify(checks.filter((item) => item.checked).map((item) => item.value)));
-        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('application/x-lumispixel-photos',JSON.stringify([...selection]));
+        event.dataTransfer.effectAllowed='move';
       });
     });
+    refresh();
   }
   document.querySelectorAll('[data-album-drop-url]').forEach((card) => {
     card.addEventListener('dragover', (event) => { event.preventDefault(); card.classList.add('is-drop-target'); });
@@ -509,7 +544,7 @@
       data.delete('photo_ids');
       photoIds.forEach((id) => data.append('photo_ids', id));
       const response = await fetch(sourceForm.action, {method: 'POST', body: data, headers: {'X-Requested-With': 'XMLHttpRequest'}});
-      if (response.ok) window.location.reload();
+      if (response.ok) { selection.clear();persist();window.location.reload(); } else alert('The album move could not be completed.');
     });
   });
   document.querySelectorAll('[data-album-delete]').forEach((button) => button.addEventListener('click', () => button.closest('form').querySelector('dialog').showModal()));
