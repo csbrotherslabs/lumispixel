@@ -1086,7 +1086,8 @@ def ai_job_action(request, pk):
 @require_GET
 def all_galleries(request):
     profile = request.studio
-    card_photos = _accessible_photos(request).filter(
+    card_photos = GalleryPhoto.objects.for_photographer(profile).filter(
+        gallery__in=_accessible_galleries(request),
         is_visible=True, status=GalleryPhoto.Status.COMPLETED
     ).filter(gallery_id=OuterRef("pk")).order_by("-is_cover", "-created_at", "-pk")
     # Cards only use the first eligible photo ID; do not fetch every photo
