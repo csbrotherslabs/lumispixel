@@ -3,7 +3,7 @@ import json
 from urllib.parse import urlencode
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, F
+from django.db.models import Case, Count, F, Q, Subquery, OuterRef, Value, When
 import tempfile
 import zipfile
 from django.core.paginator import Paginator
@@ -153,6 +153,29 @@ def _prepare_client_gallery_content(gallery, photos, albums):
             album.client_cover_url = photos_by_id[album.cover_photo_id].thumbnail_url
         elif chapter_photos:
             album.client_cover_url = chapter_photos[0].thumbnail_url
+    # Cinematic chapter cards describe complete accessible albums, not the
+    # currently visible page. Keep this extra grouped read design-specific.
+    if gallery.design_template == Gallery.DesignTemplate.CINEMATIC and albums:
+        eligible = _client_ready_photos(gallery).order_by().values("pk")
+        covers = AlbumPhoto.objects.filter(
+            album_id=OuterRef("pk"), photo_id__in=eligible,
+        ).exclude(photo__file="").annotate(
+            cover_priority=Case(When(photo_id=F("album__cover_photo_id"), then=Value(0)), default=Value(1)),
+        ).order_by("cover_priority", "position", "pk")
+        chapters = Album.objects.filter(gallery=gallery, pk__in=[album.pk for album in albums]).annotate(
+            ready_count=Count("album_photos", filter=Q(album_photos__photo_id__in=eligible)),
+            ready_cover=Subquery(covers.values("photo__file")[:1]),
+        ).values("pk", "ready_count", "ready_cover")
+        by_id = {chapter["pk"]: chapter for chapter in chapters}
+        for album in albums:
+            chapter = by_id.get(album.pk)
+            if not chapter:
+                continue
+            album.client_photo_count = chapter["ready_count"]
+            cover = chapter["ready_cover"]
+            album.client_cover_url = GalleryPhoto(
+                gallery=gallery, photographer_id=gallery.photographer_id, file=cover,
+            ).thumbnail_url if cover else ""
     return photos, albums
 
 
@@ -233,9 +256,10 @@ def stable_gallery_access(request, public_id, search_results=False):
     view_counts = dict(GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo_id__in=[p.pk for p in photos], event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW).values("related_photo_id").annotate(total=Count("id")).values_list("related_photo_id", "total"))
     for photo in photos:
         photo.client_view_count = view_counts.get(photo.pk, 0)
+    gallery_photo_total = _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count
     if not search_results:
         request._standalone_presentation = True
-    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner, "can_download": owner, "can_download_gallery": False, "can_download_originals": owner, "can_comment": owner, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": owner or permissions.share_gallery, "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
+    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "gallery_photo_total": gallery_photo_total, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner, "can_download": owner, "can_download_gallery": False, "can_download_originals": owner, "can_comment": owner, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": owner or permissions.share_gallery, "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
 
 def _private_gallery_login(request, gallery):
     from django.contrib.auth.views import redirect_to_login
@@ -440,7 +464,7 @@ def client_gallery_access(request, token, search_results=False):
     can_download = downloads_active and (remaining_downloads is None or remaining_downloads > 0)
     # A filtered page or semantic search is not the size of a full download.
     full_count = photo_page.paginator.count
-    if remaining_downloads is not None and (search_results or _client_page_query(request)):
+    if _client_page_query(request) or (remaining_downloads is not None and search_results):
         full_count = _client_ready_photos(gallery).count()
     can_download_gallery = can_download and (remaining_downloads is None or remaining_downloads >= full_count)
 
@@ -456,6 +480,7 @@ def client_gallery_access(request, token, search_results=False):
             "invitation": invitation,
             "photos": photos,
             "photo_page": photo_page,
+            "gallery_photo_total": full_count,
             "photo_query": _client_page_query(request),
             "gallery_filters_enabled": not search_results,
             "albums": albums,
