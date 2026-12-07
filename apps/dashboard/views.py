@@ -1088,11 +1088,13 @@ def all_galleries(request):
     profile = request.studio
     card_photos = _accessible_photos(request).filter(
         is_visible=True, status=GalleryPhoto.Status.COMPLETED
-    ).order_by("-is_cover", "-created_at")
-    all_records = _accessible_galleries(request).active().select_related("client").prefetch_related(
-        Prefetch("photos", queryset=card_photos, to_attr="card_photos")
+    ).filter(gallery_id=OuterRef("pk")).order_by("-is_cover", "-created_at", "-pk")
+    # Cards only use the first eligible photo ID; do not fetch every photo
+    # from each gallery on the page. Preserve the original scoped queryset.
+    all_records = _accessible_galleries(request).active()
+    galleries = all_records.select_related("client").annotate(
+        card_photo_id=Subquery(card_photos.values("pk")[:1]),
     )
-    galleries = all_records
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     client = request.GET.get("client", "").strip()
@@ -1112,12 +1114,19 @@ def all_galleries(request):
     page = paginator.get_page(request.GET.get("page"))
     retained = request.GET.copy()
     retained.pop("page", None)
+    counts = all_records.aggregate(
+        total=Count("pk"),
+        draft=Count("pk", filter=Q(status=Gallery.Status.DRAFT)),
+        processing=Count("pk", filter=Q(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING])),
+        ready=Count("pk", filter=Q(status=Gallery.Status.READY)),
+        published=Count("pk", filter=Q(status=Gallery.Status.PUBLISHED)),
+    )
     summary = [
-        {"label": "All Galleries", "value": all_records.count(), "status": ""},
-        {"label": "Draft", "value": all_records.filter(status=Gallery.Status.DRAFT).count(), "status": Gallery.Status.DRAFT},
-        {"label": "Processing", "value": all_records.filter(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING]).count(), "status": Gallery.Status.PROCESSING},
-        {"label": "Ready", "value": all_records.filter(status=Gallery.Status.READY).count(), "status": Gallery.Status.READY},
-        {"label": "Published", "value": all_records.filter(status=Gallery.Status.PUBLISHED).count(), "status": Gallery.Status.PUBLISHED},
+        {"label": "All Galleries", "value": counts["total"], "status": ""},
+        {"label": "Draft", "value": counts["draft"], "status": Gallery.Status.DRAFT},
+        {"label": "Processing", "value": counts["processing"], "status": Gallery.Status.PROCESSING},
+        {"label": "Ready", "value": counts["ready"], "status": Gallery.Status.READY},
+        {"label": "Published", "value": counts["published"], "status": Gallery.Status.PUBLISHED},
     ]
     context = _dashboard_context(request, "all_galleries", "All Galleries")
     context.update({"gallery_page": page, "gallery_query": query, "selected_status": status,
