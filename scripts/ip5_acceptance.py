@@ -345,7 +345,7 @@ def main():
             "viewport":{"width":1440,"height":900},"settle_ms":args.settle_ms,
             "throttling":"none","lighthouse_tbt":"not_measured",
             "historical_comparison":"descriptive_unmatched_route_medians",
-            "cases":{}}
+            "cases":{},"run_status":"running"}
     def save():
         output.write_text(json.dumps(report,indent=2),encoding="utf-8")
     save()
@@ -353,25 +353,41 @@ def main():
         process=subprocess.Popen([sys.executable,"-u","manage.py","runserver","127.0.0.1:8765",
             "--settings=config.settings_internal_performance","--noreload","--nothreading"],
             cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT)
+        stage="server_startup"
+        exit_code=0
         try:
+            print("Starting diagnostic server...",flush=True)
             wait_server(process)
+            stage="playwright_initialization"
+            print("Initializing Playwright...",flush=True)
             with sync_playwright() as pw:
+                stage="chromium_executable"
+                if not Path(pw.chromium.executable_path).is_file():
+                    print("Chromium is missing. Run: python -m playwright install chromium",flush=True)
+                    raise RuntimeError("Chromium is missing")
+                stage="chromium_launch"
+                print("Launching Chromium...",flush=True)
                 browser=pw.chromium.launch(headless=False)
+                print("Chromium launched.",flush=True)
                 context=None
                 last_role=None
                 for case,role,routes,tab,design in CASES:
                     if args.cases and case not in args.cases: continue
                     if role!=last_role:
+                        stage="browser_context"
                         if context: context.close()
                         context=browser.new_context(viewport={"width":1440,"height":900},service_workers="block")
                         context.add_init_script(INIT)
                         page=context.new_page()
-                        page.goto(ORIGIN,wait_until="domcontentloaded")
-                        print("\nRole:",role,"— sign in in this new browser window using synthetic credentials only.")
+                        stage="initial_navigation"
+                        print("\nRole:",role,"— opening the diagnostic homepage. Sign in using synthetic credentials only.",flush=True)
+                        page.goto(ORIGIN,wait_until="domcontentloaded",timeout=90000)
                         last_role=role
+                    stage="case_capture"
                     url=capture(page,case)
                     if url is None:
                         report["cases"][case]={"skipped":True};save();continue
+                    stage="case_measurement"
                     samples=[]
                     for i in range(1,args.samples+1):
                         item=sample(page,url,routes,tab,design,log,i,args.settle_ms)
@@ -383,18 +399,33 @@ def main():
                         entry["smoke"]=gallery_smoke(page,case)
                     report["cases"][case]=entry
                     save()
+                stage="browser_cleanup"
                 if context: context.close()
                 browser.close()
+            report["run_status"]="finished"
         except KeyboardInterrupt:
-            print("Interrupted; completed cases are saved.")
-        except Exception:
-            print("Runner stopped. Inspect the local diagnostic log privately; completed cases are saved.")
+            report["run_status"]="interrupted"
+            report["failure_stage"]=stage
+            exit_code=130
+            print("Interrupted at",stage,"; completed cases are saved.",flush=True)
+        except Exception as exc:
+            report["run_status"]="failed"
+            report["failure_stage"]=stage
+            # Never expose exception messages, stack traces, URLs or credentials.
+            kind=type(exc).__name__
+            report["failure_kind"]=kind if kind in {"Error","TimeoutError","RuntimeError","OSError","FileNotFoundError","PermissionError","EOFError","TargetClosedError","ValueError","KeyError","NotImplementedError"} else "OtherError"
+            exit_code=1
+            print("Runner failed at",stage,"("+report["failure_kind"]+"). Completed cases are saved.",flush=True)
+            if stage=="chromium_launch":
+                print("Check Chromium installation in the active environment: python -m playwright install chromium",flush=True)
         finally:
             process.terminate()
             try: process.wait(timeout=10)
             except subprocess.TimeoutExpired: process.kill();process.wait()
             save()
     print("Share only",output.name,"from tmp/ip5. Do not share server logs or browser data.")
+    if exit_code:
+        sys.exit(exit_code)
 
 if __name__=="__main__":
     main()
