@@ -2029,7 +2029,24 @@ def gallery_workspace(request, pk):
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
     if tab == "photos":
-        photos = consistent(gallery.photos.all()).annotate(
+        photos = consistent(gallery.photos.all())
+        query = request.GET.get("q", "").strip()
+        if query:
+            photos = photos.filter(original_name__icontains=query)
+        photos = photos.order_by("original_name", "pk") if request.GET.get("sort") == "name" else photos.order_by("-created_at", "-pk")
+        if request.method == "GET" and request.GET.get("selection") == "ids":
+            ids = list(photos.values_list("pk", flat=True)[:10001])
+            if len(ids) > 10000:
+                return JsonResponse({"error": "Select a narrower set of up to 10,000 photos."}, status=400)
+            response = JsonResponse({"ids": [str(pk) for pk in ids]})
+            response["Cache-Control"] = "private, no-store"
+            return response
+        # Paginate the base rows before counting interactions. Avoid a join
+        # between two independent one-to-many relations for the entire gallery.
+        photo_page = Paginator(photos, 60).get_page(request.GET.get("page"))
+        photos = list(photo_page.object_list)
+        photo_ids = [photo.pk for photo in photos]
+        metrics = {row["pk"]: row for row in consistent(gallery.photos.filter(pk__in=photo_ids)).order_by().values("pk").annotate(
             client_favorite_count=Count(
                 "analytics_events",
                 filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.FAVORITE),
@@ -2041,17 +2058,19 @@ def gallery_workspace(request, pk):
                 distinct=True,
             ),
             client_comment_count=Count("client_comments", distinct=True),
-        )
-        query = request.GET.get("q", "").strip()
-        if query:
-            photos = photos.filter(original_name__icontains=query)
-        photos = photos.order_by("original_name" if request.GET.get("sort") == "name" else "-created_at")
-        photos = list(photos)
+        )}
         # The scoped query already verified gallery/photographer ownership.
         # Reuse the loaded gallery for per-photo signed URL validation.
         for photo in photos:
             photo.gallery = gallery
-        context.update(photos=photos, albums=consistent(gallery.albums.all()))
+            counts = metrics[photo.pk]
+            for key in ("client_favorite_count", "client_download_count", "client_comment_count"):
+                setattr(photo, key, counts[key])
+        retained = request.GET.copy()
+        retained.pop("page", None)
+        retained.pop("selection", None)
+        context.update(photos=photos, photo_page=photo_page, photo_query=retained.urlencode(),
+                       albums=consistent(gallery.albums.all()))
     elif tab == "albums":
         albums = list(consistent(gallery.albums.all()).select_related("cover_photo__gallery").annotate(photo_count=Count("photos")))
         context.update(albums=albums, album_summary=[
@@ -2184,13 +2203,10 @@ def gallery_preview(request, pk):
     # Photographer Preview must use the same presentation resolver and prepared
     # content as client delivery. Access is intentionally simulated here; this
     # route remains private and does not publish the gallery or issue a token.
-    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content
+    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content, _paginate_client_gallery_photos
 
     from .tenant_integrity import consistent
-    photos = list(
-        consistent(gallery.photos.filter(is_visible=True, status=GalleryPhoto.Status.COMPLETED))
-        .order_by("created_at", "pk")
-    )
+    photo_page, photos = _paginate_client_gallery_photos(request, gallery)
     albums = list(
         consistent(gallery.albums.all()).exclude(visibility=Album.Visibility.HIDDEN)
         .order_by("display_order", "pk")
@@ -2205,6 +2221,7 @@ def gallery_preview(request, pk):
         "gallery": gallery,
         "invitation": None,
         "photos": photos,
+        "photo_page": photo_page,
         "albums": albums,
         "permissions": permissions,
         "gallery_settings": gallery_settings,
@@ -2513,6 +2530,9 @@ def gallery_thumbnail_refresh(request, pk):
     photos = _accessible_photos(request).filter(
         gallery=gallery, pk__in=ids, status=GalleryPhoto.Status.COMPLETED
     )
+    photos = list(photos)
+    for photo in photos:
+        photo.gallery = gallery
     response = JsonResponse({"photos": {
         str(photo.pk): photo.thumbnail_url for photo in photos if photo.file
     }})
