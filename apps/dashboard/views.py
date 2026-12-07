@@ -2212,7 +2212,7 @@ def gallery_preview(request, pk):
     # Photographer Preview must use the same presentation resolver and prepared
     # content as client delivery. Access is intentionally simulated here; this
     # route remains private and does not publish the gallery or issue a token.
-    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content, _paginate_client_gallery_photos, _client_page_query, _client_thumbnail_refresh
+    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content, _paginate_client_gallery_photos, _client_page_query, _client_thumbnail_refresh, _client_ready_photos
 
     from .tenant_integrity import consistent
     if request.GET.get("thumbnail_refresh") == "1":
@@ -2233,6 +2233,7 @@ def gallery_preview(request, pk):
         "invitation": None,
         "photos": photos,
         "photo_page": photo_page,
+        "gallery_photo_total": _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count,
         "photo_query": _client_page_query(request),
         "gallery_filters_enabled": True,
         "albums": albums,
