@@ -53,6 +53,16 @@ class InternalPerformanceTests(SimpleTestCase):
         self.assertEqual(event["html_bytes"], len(response.content))
         self.assertIn("workspace_navigation", event["phases"])
 
+    def test_gallery_tab_label_is_allowlisted(self):
+        for tab, expected in (("photos", "photos"), ("sensitive-unknown-value", "other")):
+            with self.subTest(tab=tab):
+                request = self.factory.get("/photographer/workspace/studios/321/galleries/456/", {"tab": tab})
+                with self.assertLogs("lumispixel.internal_performance", "INFO") as logged:
+                    InternalPerformanceMiddleware(lambda req: HttpResponse("ok"))(request)
+                line = logged.records[0].getMessage()
+                self.assertEqual(json.loads(line)["tab"], expected)
+                self.assertNotIn("sensitive-unknown-value", line)
+
     def test_post_and_public_routes_not_instrumented(self):
         def downstream(req):
             self.assertFalse(hasattr(req, "_public_db_diagnostics"))
