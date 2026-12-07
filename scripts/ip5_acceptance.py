@@ -1,0 +1,352 @@
+"""Guided, low-volume browser acceptance for the existing IP1 diagnostics.
+
+Run from the repository root. No credentials, URLs, screenshots, traces, raw
+logs, storage state or browser exception strings are exported in the report.
+"""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import socket
+import statistics
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+ORIGIN = "http://127.0.0.1:8765"
+WORKSPACE = "photographer_workspace:"
+GALLERY = ("galleries:client_gallery_access", "galleries:stable_gallery_access")
+# Fixed labels, not user-supplied report text.
+CASES = (
+    ("owner_dashboard", "owner", (WORKSPACE+"dashboard",), None, None),
+    ("galleries_list", "owner", (WORKSPACE+"all_galleries", WORKSPACE+"galleries"), None, None),
+    ("gallery_overview", "owner", (WORKSPACE+"gallery_workspace",), "overview", None),
+    ("gallery_photos", "owner", (WORKSPACE+"gallery_workspace",), "photos", None),
+    ("album_workspace", "owner", (WORKSPACE+"album_workspace",), None, None),
+    ("clients_list", "owner", (WORKSPACE+"clients",), None, None),
+    ("schedule", "owner", (WORKSPACE+"schedule", WORKSPACE+"calendar"), None, None),
+    ("assigned_gallery", "member", (WORKSPACE+"gallery_workspace",), "photos", None),
+    ("client_dashboard", "client", ("clients:dashboard",), None, None),
+    ("delivered_standard", "client", GALLERY, None, "sf-client-gallery"),
+    ("delivered_story", "client", GALLERY, None, "story-client"),
+    ("delivered_masonry", "client", GALLERY, None, "ms-client"),
+    ("delivered_cinematic", "client", GALLERY, None, "cp-client"),
+    ("internal_dashboard", "employee", ("internal_ops:dashboard",), None, None),
+)
+TARGETS = {
+    "owner_dashboard": 800, "galleries_list": 600, "gallery_overview": 1200,
+    "gallery_photos": 1200, "clients_list": 600, "schedule": 800,
+    "client_dashboard": 600, "delivered_standard": 1000, "delivered_story": 1000,
+    "delivered_masonry": 1000, "delivered_cinematic": 1000, "internal_dashboard": 600,
+}
+# These are historical route-level medians; the baseline did not tag tabs,
+# roles, designs or fixture counts. Comparison is explicitly descriptive.
+HISTORICAL = {
+    WORKSPACE+"dashboard": (3839,46), WORKSPACE+"all_galleries": (2815,23),
+    WORKSPACE+"galleries": (2815,23), WORKSPACE+"gallery_workspace": (5176,48),
+    WORKSPACE+"clients": (2312,21), WORKSPACE+"schedule": (3277,28),
+    WORKSPACE+"calendar": (3277,28), "clients:dashboard": (2404,18),
+    "internal_ops:dashboard": (2535,25),
+    **{route:(4221,37) for route in GALLERY},
+}
+INIT = r"""
+(() => {
+  const m=window.__ip5={lcp:null,cls:0,longTaskMs:0,firstGrid:null};
+  let sessionValue=0, sessionStart=0, last=0;
+  const observe=(type,fn)=>{try{if(PerformanceObserver.supportedEntryTypes.includes(type))
+    new PerformanceObserver(list=>list.getEntries().forEach(fn)).observe({type,buffered:true});}catch(_){}};
+  observe('largest-contentful-paint',e=>{m.lcp=e.startTime;});
+  observe('layout-shift',e=>{if(e.hadRecentInput)return;
+    if(!sessionStart||e.startTime-last>1000||e.startTime-sessionStart>5000){sessionStart=e.startTime;sessionValue=0;}
+    sessionValue+=e.value;last=e.startTime;m.cls=Math.max(m.cls,sessionValue);});
+  observe('longtask',e=>{m.longTaskMs+=Math.max(0,e.duration-50);});
+  const check=()=>{
+    if(m.firstGrid!==null)return;
+    for(const img of document.querySelectorAll('[data-gallery-thumbnail], .lp-album-photo-grid img')){
+      const r=img.getBoundingClientRect();
+      if(img.complete&&img.naturalWidth&&r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(img).visibility!=='hidden'){
+        m.firstGrid=performance.now();return;
+      }
+    }
+    if(performance.now()<60000)requestAnimationFrame(check);
+  };
+  requestAnimationFrame(check);
+})();
+"""
+MEASURE = r"""
+() => {
+  const n=performance.getEntriesByType('navigation')[0], r=performance.getEntriesByType('resource');
+  const m=window.__ip5||{};
+  const imgs=[...document.querySelectorAll('[data-gallery-thumbnail], .lp-album-photo-grid img')];
+  return {
+    ttfb_ms:n?Math.round(n.responseStart):null,
+    dom_content_loaded_ms:n?Math.round(n.domContentLoadedEventEnd):null,
+    load_ms:n?Math.round(n.loadEventEnd):null,
+    lcp_ms:m.lcp==null?null:Math.round(m.lcp),
+    cls:typeof m.cls==='number'?Math.round(m.cls*10000)/10000:null,
+    long_task_blocking_ms:Math.round(m.longTaskMs||0),
+    first_visible_grid_ms:m.firstGrid==null?null:Math.round(m.firstGrid),
+    dom_nodes:document.querySelectorAll('*').length,
+    photo_cards:document.querySelectorAll('[data-photo-check], [data-client-photo], [data-album-photo-check]').length,
+    thumbnails:imgs.length, loaded_thumbnails:imgs.filter(i=>i.complete&&i.naturalWidth).length,
+    failed_thumbnails:imgs.filter(i=>i.complete&&!i.naturalWidth&&i.getAttribute('src')).length,
+    document_transfer_bytes:n?n.transferSize:null,
+    observable_resource_bytes:r.reduce((a,e)=>a+e.transferSize,0),
+    resources:r.length, zero_transfer_entries:r.filter(e=>e.transferSize===0).length
+  };
+}
+"""
+
+def allowed_url(url):
+    try:
+        p=urlsplit(url)
+        return p.scheme=="http" and p.hostname=="127.0.0.1" and p.port==8765 and not p.username and not p.password
+    except ValueError:
+        return False
+
+def events_since(path, offset):
+    with path.open("rb") as f:
+        f.seek(offset)
+        for raw in f:
+            if not raw.startswith(b'{"event":"internal_request_timing"'):
+                continue
+            try:
+                event=json.loads(raw)
+            except (ValueError, UnicodeError):
+                continue
+            if event.get("event")=="internal_request_timing":
+                yield event
+
+def backend_match(events, routes, tab):
+    matches=[e for e in events if e.get("route") in routes
+             and e.get("status")==200 and e.get("html_bytes") is not None
+             and (tab is None or e.get("tab")==tab)]
+    if len(matches)!=1:
+        return None
+    e=matches[0]
+    # Explicit projection; never forward a raw server event.
+    return {
+        "route":e["route"], "variant":e["variant"], "tab":e.get("tab"),
+        "app_ms":e["app_ms"], "db_queries":e["db_queries"], "db_ms":e["db_ms"],
+        "html_bytes":e["html_bytes"], "connect_count":e["database"]["connect_count"],
+        "connect_ms":e["database"]["connect_ms"], "health_ms":e["database"]["health_ms"],
+        "max_age":e["connection_policy"]["max_age"],
+        "transaction_pooling":e["connection_policy"]["transaction_pooling"],
+        "target_mode":e["target_mode"], "gallery_storage":e["gallery_storage"],
+    }
+
+def median(rows, key):
+    values=[r[key] for r in rows if isinstance(r.get(key),(int,float)) and not isinstance(r[key],bool)]
+    return round(statistics.median(values),2) if values else None
+
+def summarize(case, samples):
+    valid=[s for s in samples if s.get("ok")]
+    # First measured visit is after manual route capture: not cold.
+    warm=[s for s in valid if s["sample"]>1]
+    result={"valid":len(valid),"attempted":len(samples),"warm_samples":len(warm)}
+    rows=[s["backend"] for s in warm]
+    for key in ("app_ms","db_queries","db_ms","html_bytes","connect_ms","health_ms"):
+        result["median_"+key]=median(rows,key)
+    for key in ("ttfb_ms","lcp_ms","cls","long_task_blocking_ms","first_visible_grid_ms","dom_nodes","photo_cards"):
+        result["median_"+key]=median([s["browser"] for s in warm],key)
+    result["new_connections"]=sum(r["connect_count"] for r in rows)
+    result["p95_app_ms"]=None
+    if len(rows)>=50:
+        vals=sorted(r["app_ms"] for r in rows)
+        result["p95_app_ms"]=vals[math.ceil(.95*len(vals))-1]
+    target=TARGETS.get(case)
+    actual=result["median_app_ms"]
+    result["median_target_ms"]=target
+    result["median_target_met"]=actual<=target if actual is not None and target is not None else None
+    if rows and rows[0]["route"] in HISTORICAL:
+        old, queries=HISTORICAL[rows[0]["route"]]
+        result["historical_route_median_ms"]=old
+        result["historical_route_median_queries"]=queries
+        result["historical_descriptive_reduction_pct"]=round(100*(1-actual/old),1)
+    return result
+
+def capture(page, case):
+    print("\n"+case+": navigate in the browser to the indicated synthetic page.")
+    print("Use the same account/fixture as IP1 if available. Enter = capture; s = skip.")
+    while True:
+        answer=input("> ").strip().lower()
+        if answer=="s":
+            return None
+        if allowed_url(page.url):
+            return page.url
+        print("Only the loopback diagnostic server is permitted. Navigate there or skip.")
+
+def sample(page, url, routes, tab, design, log, index, settle_ms):
+    offset=log.stat().st_size
+    errors=[]
+    def error(_): errors.append(1)
+    page.on("pageerror",error)
+    try:
+        response=page.goto(url,wait_until="load",timeout=90000)
+        if not response or response.status!=200 or not allowed_url(page.url):
+            return {"sample":index,"ok":False,"reason":"navigation_status_or_origin"}
+        # Redirects are not comparable to direct document visits.
+        if response.request.redirected_from:
+            return {"sample":index,"ok":False,"reason":"redirect_capture_final_page"}
+        if design and not page.locator("body").evaluate("(el,c)=>el.classList.contains(c)",design):
+            return {"sample":index,"ok":False,"reason":"wrong_design"}
+        page.wait_for_timeout(settle_ms)
+        metrics=page.evaluate(MEASURE)
+        back=backend_match(events_since(log,offset),routes,tab)
+        if back is None:
+            return {"sample":index,"ok":False,"reason":"missing_or_ambiguous_diagnostic"}
+        return {"sample":index,"ok":True,"backend":back,"browser":metrics,"page_errors":len(errors)}
+    except Exception:
+        return {"sample":index,"ok":False,"reason":"navigation_or_browser_error"}
+    finally:
+        page.remove_listener("pageerror",error)
+
+def gallery_smoke(page, case):
+    """Read-only interactions; no destructive or financial actions."""
+    checks={}
+    try:
+        if case=="gallery_photos":
+            if page.locator("[data-photo-check]").count()==0:
+                return {"selection":"not_exercised_empty"}
+            page.locator("[data-bulk-clear]").click() if page.locator("[data-bulk-clear]").is_visible() else None
+            first=page.locator("[data-photo-check]").first
+            first.check()
+            checks["selection_count"]=page.locator("[data-photo-count]").inner_text().strip()=="1"
+            next_page=page.locator(".lp-photo-pagination a").filter(has_text="Next")
+            if next_page.count():
+                next_page.click()
+                page.wait_for_load_state("load")
+                checks["cross_page_selection"]=page.locator("[data-photo-count]").inner_text().strip()=="1"
+                checks["page_bound"]=0<page.locator("[data-photo-check]").count()<=60
+            else:
+                checks["cross_page_selection"]="not_exercised_single_page"
+            page.locator("[data-bulk-clear]").click()
+            checks["clear_selection"]=not page.locator("[data-photo-bulk]").is_visible()
+            preview=page.locator("[data-photo-preview]").first
+            if preview.count():
+                preview.click()
+                checks["preview_opens"]=page.locator("[data-photo-preview-dialog]").is_visible()
+                try:
+                    page.wait_for_function("()=>{const i=document.querySelector('[data-photo-preview-image]');return i&&i.complete&&i.naturalWidth>0;}",timeout=15000)
+                    checks["preview_image_loaded"]=True
+                except Exception: checks["preview_image_loaded"]=False
+                page.locator("[data-preview-close]").click()
+        elif case.startswith("delivered_"):
+            if case=="delivered_cinematic":
+                button=page.locator('[data-open-gallery][data-filter="all"]').first
+                if button.count():
+                    button.click()
+                    checks["browser_opens"]=page.locator("[data-browser]").is_visible()
+            checks["page_bound"]=0<page.locator("[data-client-photo]").count()<=60
+            next_page=page.locator(".lp-photo-pagination a").filter(has_text="Next")
+            if next_page.count() and next_page.is_visible():
+                next_page.click()
+                page.wait_for_load_state("load")
+                checks["next_page_bound"]=0<page.locator("[data-client-photo]").count()<=60
+            else: checks["next_page_bound"]="not_exercised_single_page"
+            button=page.locator("[data-client-photo]:visible [data-full-view]").first
+            if button.count():
+                button.click()
+                checks["preview_opens"]=page.locator(".lp-viewer").is_visible()
+                try:
+                    page.wait_for_function("()=>{const i=document.querySelector('[data-photo-lightbox-image]');return i&&i.complete&&i.naturalWidth>0;}",timeout=15000)
+                    checks["preview_image_loaded"]=True
+                except Exception: checks["preview_image_loaded"]=False
+                page.locator("[data-photo-lightbox-close]").click()
+            else: checks["preview_opens"]="not_exercised"
+    except Exception:
+        checks["interaction_error"]=True
+    return checks
+
+def wait_server(process):
+    for _ in range(80):
+        if process.poll() is not None:
+            raise RuntimeError("Diagnostic server exited. Inspect local log privately.")
+        try:
+            with socket.create_connection(("127.0.0.1",8765),timeout=.25):
+                return
+        except OSError:
+            time.sleep(.25)
+    raise RuntimeError("Diagnostic server did not start.")
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--samples",type=int,default=6,choices=range(3,52),metavar="3..51")
+    parser.add_argument("--settle-ms",type=int,default=2000,choices=range(1000,5001),metavar="1000..5000")
+    parser.add_argument("--cases",nargs="+",choices=[c[0] for c in CASES])
+    args=parser.parse_args()
+    if os.environ.get("LUMISPIXEL_IP1_SYNTHETIC")!="1":
+        sys.exit("Restore the approved IP1 synthetic environment and target pin first.")
+    if input("Confirm isolated synthetic database/media and stopped workers (type YES): ").strip()!="YES":
+        sys.exit("Not confirmed; no server started.")
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sys.exit("Playwright is not installed in the active Python environment.")
+    with socket.socket() as test:
+        if test.connect_ex(("127.0.0.1",8765))==0:
+            sys.exit("Stop the existing diagnostic server on port 8765 first.")
+    folder=ROOT/"tmp"/"ip5"
+    folder.mkdir(parents=True,exist_ok=True)
+    log=folder/"server.log"
+    output=folder/"ip5-report.json"
+    report={"schema":1,"method":"guided_local_chromium_warm_navigation",
+            "viewport":{"width":1440,"height":900},"settle_ms":args.settle_ms,
+            "throttling":"none","lighthouse_tbt":"not_measured",
+            "historical_comparison":"descriptive_unmatched_route_medians",
+            "cases":{}}
+    def save():
+        output.write_text(json.dumps(report,indent=2),encoding="utf-8")
+    save()
+    with log.open("wb") as stream:
+        process=subprocess.Popen([sys.executable,"-u","manage.py","runserver","127.0.0.1:8765",
+            "--settings=config.settings_internal_performance","--noreload","--nothreading"],
+            cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT)
+        try:
+            wait_server(process)
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch(headless=False)
+                context=None
+                last_role=None
+                for case,role,routes,tab,design in CASES:
+                    if args.cases and case not in args.cases: continue
+                    if role!=last_role:
+                        if context: context.close()
+                        context=browser.new_context(viewport={"width":1440,"height":900},service_workers="block")
+                        context.add_init_script(INIT)
+                        page=context.new_page()
+                        page.goto(ORIGIN,wait_until="domcontentloaded")
+                        print("\nRole:",role,"— sign in in this new browser window using synthetic credentials only.")
+                        last_role=role
+                    url=capture(page,case)
+                    if url is None:
+                        report["cases"][case]={"skipped":True};save();continue
+                    samples=[]
+                    for i in range(1,args.samples+1):
+                        item=sample(page,url,routes,tab,design,log,i,args.settle_ms)
+                        samples.append(item)
+                        print(f"  {case} sample {i}: "+("OK" if item["ok"] else item["reason"]))
+                        if not item["ok"] and i==1: break
+                    entry={"samples":samples,"summary":summarize(case,samples)}
+                    if any(s.get("ok") for s in samples):
+                        entry["smoke"]=gallery_smoke(page,case)
+                    report["cases"][case]=entry
+                    save()
+                if context: context.close()
+                browser.close()
+        except KeyboardInterrupt:
+            print("Interrupted; completed cases are saved.")
+        except Exception:
+            print("Runner stopped. Inspect the local diagnostic log privately; completed cases are saved.")
+        finally:
+            process.terminate()
+            try: process.wait(timeout=10)
+            except subprocess.TimeoutExpired: process.kill();process.wait()
+            save()
+    print("Share only tmp/ip5/ip5-report.json. Do not share server.log or browser data.")
+
+if __name__=="__main__":
+    main()
