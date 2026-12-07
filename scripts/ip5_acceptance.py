@@ -71,9 +71,11 @@ INIT = r"""
         m.firstGrid=performance.now();return;
       }
     }
-    if(performance.now()<60000)requestAnimationFrame(check);
+    if(performance.now()<60000)setTimeout(check,100);
   };
-  requestAnimationFrame(check);
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(document.querySelector('[data-gallery-thumbnail], .lp-album-photo-grid img'))check();
+  },{once:true});
 })();
 """
 MEASURE = r"""
@@ -82,6 +84,7 @@ MEASURE = r"""
   const m=window.__ip5||{};
   const imgs=[...document.querySelectorAll('[data-gallery-thumbnail], .lp-album-photo-grid img')];
   return {
+    foreground:document.visibilityState==='visible',
     ttfb_ms:n?Math.round(n.responseStart):null,
     dom_content_loaded_ms:n?Math.round(n.domContentLoadedEventEnd):null,
     load_ms:n?Math.round(n.loadEventEnd):null,
@@ -151,7 +154,7 @@ def summarize(case, samples):
     for key in ("app_ms","db_queries","db_ms","html_bytes","connect_ms","health_ms"):
         result["median_"+key]=median(rows,key)
     for key in ("ttfb_ms","lcp_ms","cls","long_task_blocking_ms","first_visible_grid_ms","dom_nodes","photo_cards"):
-        result["median_"+key]=median([s["browser"] for s in warm],key)
+        result["median_"+key]=median([s["browser"] for s in warm if s["browser"].get("foreground") or key not in {"lcp_ms","cls","first_visible_grid_ms"}],key)
     result["new_connections"]=sum(r["connect_count"] for r in rows)
     result["p95_app_ms"]=None
     if len(rows)>=50:
@@ -170,13 +173,14 @@ def summarize(case, samples):
 
 def capture(page, case):
     print("\n"+case+": navigate in the browser to the indicated synthetic page.")
-    print("Use the same account/fixture as IP1 if available. Enter = capture; s = skip.")
+    print("Use the same tab, account and fixture as IP1 if available. Enter = capture; s = skip.")
     while True:
         answer=input("> ").strip().lower()
         if answer=="s":
             return None
-        if allowed_url(page.url):
-            return page.url
+        url=page.evaluate("location.href")
+        if allowed_url(url):
+            return url
         print("Only the loopback diagnostic server is permitted. Navigate there or skip.")
 
 def sample(page, url, routes, tab, design, log, index, settle_ms):
@@ -213,6 +217,7 @@ def gallery_smoke(page, case):
                 return {"selection":"not_exercised_empty"}
             page.locator("[data-bulk-clear]").click() if page.locator("[data-bulk-clear]").is_visible() else None
             first=page.locator("[data-photo-check]").first
+            first.scroll_into_view_if_needed()
             first.check()
             checks["selection_count"]=page.locator("[data-photo-count]").inner_text().strip()=="1"
             next_page=page.locator(".lp-photo-pagination a").filter(has_text="Next")
@@ -227,6 +232,7 @@ def gallery_smoke(page, case):
             checks["clear_selection"]=not page.locator("[data-photo-bulk]").is_visible()
             preview=page.locator("[data-photo-preview]").first
             if preview.count():
+                preview.locator("xpath=ancestor::article").hover()
                 preview.click()
                 checks["preview_opens"]=page.locator("[data-photo-preview-dialog]").is_visible()
                 try:
@@ -249,6 +255,7 @@ def gallery_smoke(page, case):
             else: checks["next_page_bound"]="not_exercised_single_page"
             button=page.locator("[data-client-photo]:visible [data-full-view]").first
             if button.count():
+                button.locator("xpath=ancestor::article[1]").hover()
                 button.click()
                 checks["preview_opens"]=page.locator(".lp-viewer").is_visible()
                 try:
@@ -291,8 +298,9 @@ def main():
             sys.exit("Stop the existing diagnostic server on port 8765 first.")
     folder=ROOT/"tmp"/"ip5"
     folder.mkdir(parents=True,exist_ok=True)
-    log=folder/"server.log"
-    output=folder/"ip5-report.json"
+    stamp=time.strftime("%Y%m%d-%H%M%S")
+    log=folder/("server-"+stamp+".log")
+    output=folder/("ip5-report-"+stamp+".json")
     report={"schema":1,"method":"guided_local_chromium_warm_navigation",
             "viewport":{"width":1440,"height":900},"settle_ms":args.settle_ms,
             "throttling":"none","lighthouse_tbt":"not_measured",
@@ -346,7 +354,7 @@ def main():
             try: process.wait(timeout=10)
             except subprocess.TimeoutExpired: process.kill();process.wait()
             save()
-    print("Share only tmp/ip5/ip5-report.json. Do not share server.log or browser data.")
+    print("Share only",output.name,"from tmp/ip5. Do not share server logs or browser data.")
 
 if __name__=="__main__":
     main()
