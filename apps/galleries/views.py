@@ -68,20 +68,40 @@ def _client_gallery_template(gallery):
 CLIENT_GALLERY_PAGE_SIZE = 60
 
 
-def _paginate_client_gallery_photos(request, gallery):
-    queryset = GalleryPhoto.objects.filter(
-        gallery=gallery,
-        photographer_id=gallery.photographer_id,
-        is_visible=True,
-        status=GalleryPhoto.Status.COMPLETED,
-    ).order_by("created_at", "pk")
-    page = Paginator(queryset, CLIENT_GALLERY_PAGE_SIZE).get_page(request.GET.get("page"))
+def _client_ready_photos(gallery):
+    from apps.dashboard.tenant_integrity import consistent
+    return consistent(GalleryPhoto.objects.filter(
+        gallery=gallery, photographer_id=gallery.photographer_id,
+        is_visible=True, status=GalleryPhoto.Status.COMPLETED,
+    ))
+
+
+def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
+    from apps.dashboard.tenant_integrity import consistent
+    queryset = _client_ready_photos(gallery)
+    album = request.GET.get("album", "")
+    if album:
+        if not album.isascii() or not album.isdigit() or len(album) > 18 or int(album) <= 0:
+            queryset = queryset.none()
+        else:
+            memberships = consistent(AlbumPhoto.objects.filter(
+                album_id=int(album), album__gallery=gallery,
+            ).exclude(album__visibility=Album.Visibility.HIDDEN))
+            queryset = queryset.filter(pk__in=memberships.order_by().values("photo_id"))
+    if request.GET.get("favorites") == "1":
+        queryset = queryset.none() if favorite_events is None else queryset.filter(
+            pk__in=favorite_events.order_by().values("related_photo_id"))
+    page = Paginator(queryset.order_by("created_at", "pk"), CLIENT_GALLERY_PAGE_SIZE).get_page(request.GET.get("page"))
     photos = list(page.object_list)
-    # Both gallery and photographer IDs are constrained by the query above.
-    # Cache the already loaded gallery relation for media ownership validation.
     for photo in photos:
         photo.gallery = gallery
     return page, photos
+
+
+def _client_page_query(request):
+    # Only presentation filters survive pagination; never carry refresh IDs.
+    return urlencode({key: request.GET[key] for key in ("album", "favorites")
+                      if key in request.GET})
 
 
 def _semantic_photo_page(request, gallery):
@@ -161,8 +181,12 @@ def _client_thumbnail_refresh(request, gallery):
         gallery=gallery, pk__in=ids, is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
+    photos = list(photos)
+    for photo in photos:
+        photo.gallery = gallery
+    preview = request.GET.get("variant") == "preview"
     response = JsonResponse({"photos": {
-        str(photo.pk): photo.thumbnail_url for photo in photos if photo.file
+        str(photo.pk): (photo.delivery_url if preview else photo.thumbnail_url) for photo in photos if photo.file
     }})
     response["Cache-Control"] = "private, no-store"
     return response
@@ -187,7 +211,7 @@ def stable_gallery_access(request, public_id, search_results=False):
             _, raw_token = AccessToken.issue(invitation, expires_at=gallery.expires_at)
             if search_results:
                 return redirect(reverse("galleries:invited_semantic_results", args=[raw_token]) + "?" + urlencode({"q": request.GET.get("q", "")}))
-            return redirect("galleries:client_gallery_access", token=raw_token)
+            return redirect(reverse("galleries:client_gallery_access", args=[raw_token]) + ("?" + request.GET.urlencode() if request.GET else ""))
     if gallery.visibility != Gallery.Visibility.PUBLIC and not _is_gallery_owner(request, gallery):
         if not request.user.is_authenticated:
             return _private_gallery_login(request, gallery)
@@ -200,7 +224,7 @@ def stable_gallery_access(request, public_id, search_results=False):
         if error is not None:
             return error
     else:
-        photo_page, photos = _paginate_client_gallery_photos(request, gallery)
+        photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=_owner_favorites(gallery) if _is_gallery_owner(request, gallery) else None)
     albums = list(Album.objects.filter(gallery=gallery).exclude(visibility=Album.Visibility.HIDDEN).select_related("cover_photo").order_by("display_order", "pk"))
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
     owner = _is_gallery_owner(request, gallery)
@@ -211,7 +235,7 @@ def stable_gallery_access(request, public_id, search_results=False):
         photo.client_view_count = view_counts.get(photo.pk, 0)
     if not search_results:
         request._standalone_presentation = True
-    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner, "can_download": owner, "can_download_gallery": False, "can_download_originals": owner, "can_comment": owner, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": owner or permissions.share_gallery, "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
+    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner, "can_download": owner, "can_download_gallery": False, "can_download_originals": owner, "can_comment": owner, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": owner or permissions.share_gallery, "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
 
 def _private_gallery_login(request, gallery):
     from django.contrib.auth.views import redirect_to_login
@@ -312,17 +336,21 @@ def client_gallery_access(request, token, search_results=False):
     if _is_gallery_owner(request, gallery):
         if search_results:
             return redirect(reverse("galleries:public_semantic_results", args=[gallery.public_id]) + "?" + urlencode({"q": request.GET.get("q", "")}))
-        return redirect("galleries:stable_gallery_access", public_id=gallery.public_id)
+        return redirect(reverse("galleries:stable_gallery_access", args=[gallery.public_id]) + ("?" + request.GET.urlencode() if request.GET else ""))
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
     _record_client_access(request, token_record, invitation, gallery)
 
+    favorite_events = GalleryAnalyticsEvent.objects.filter(
+        gallery=gallery, visitor_identifier=token_record.token_hash,
+        event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
+    )
     if search_results:
         photo_page, photos, error = _semantic_photo_page(request, gallery)
         if error is not None:
             return error
     else:
-        photo_page, photos = _paginate_client_gallery_photos(request, gallery)
+        photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=favorite_events if permissions.favorite_photos else None)
     albums = list(
         Album.objects.filter(gallery=gallery)
         .exclude(visibility=Album.Visibility.HIDDEN)
@@ -410,7 +438,11 @@ def client_gallery_access(request, token, search_results=False):
     ).count()
     remaining_downloads = None if settings.download_limit is None else max(settings.download_limit - used_downloads, 0)
     can_download = downloads_active and (remaining_downloads is None or remaining_downloads > 0)
-    can_download_gallery = can_download and (remaining_downloads is None or remaining_downloads >= photo_page.paginator.count)
+    # A filtered page or semantic search is not the size of a full download.
+    full_count = photo_page.paginator.count
+    if remaining_downloads is not None and (search_results or _client_page_query(request)):
+        full_count = _client_ready_photos(gallery).count()
+    can_download_gallery = can_download and (remaining_downloads is None or remaining_downloads >= full_count)
 
     if not search_results:
         request._standalone_presentation = True
@@ -424,6 +456,8 @@ def client_gallery_access(request, token, search_results=False):
             "invitation": invitation,
             "photos": photos,
             "photo_page": photo_page,
+            "photo_query": _client_page_query(request),
+            "gallery_filters_enabled": not search_results,
             "albums": albums,
             "permissions": permissions,
             "gallery_settings": settings,
