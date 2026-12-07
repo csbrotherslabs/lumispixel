@@ -209,7 +209,7 @@ def sample(page, url, routes, tab, design, log, index, settle_ms):
         page.remove_listener("pageerror",error)
 
 def gallery_smoke(page, case):
-    """Read-only interactions; no destructive or financial actions."""
+    """Non-destructive interactions; normal gallery analytics may be recorded."""
     checks={}
     try:
         if case=="gallery_photos":
@@ -230,6 +230,18 @@ def gallery_smoke(page, case):
                 checks["cross_page_selection"]="not_exercised_single_page"
             page.locator("[data-bulk-clear]").click()
             checks["clear_selection"]=not page.locator("[data-photo-bulk]").is_visible()
+            # The displayed matching total is numeric and contains no identifiers.
+            total_text=page.locator("[data-photo-total]").text_content() or ""
+            digits="".join(ch for ch in total_text if ch.isascii() and ch.isdigit())
+            total=int(digits) if digits else 0
+            if 0<total<=10000:
+                page.locator("[data-select-matching]").click()
+                try:
+                    page.wait_for_function("(n)=>Number(document.querySelector('[data-photo-count]').textContent)===n",arg=total,timeout=15000)
+                    checks["all_matching_selection"]=True
+                except Exception: checks["all_matching_selection"]=False
+                if page.locator("[data-bulk-clear]").is_visible(): page.locator("[data-bulk-clear]").click()
+            else: checks["all_matching_selection"]="not_exercised_outside_limit"
             preview=page.locator("[data-photo-preview]").first
             if preview.count():
                 preview.locator("xpath=ancestor::article").hover()
@@ -240,6 +252,20 @@ def gallery_smoke(page, case):
                     checks["preview_image_loaded"]=True
                 except Exception: checks["preview_image_loaded"]=False
                 page.locator("[data-preview-close]").click()
+        elif case=="album_workspace":
+            first=page.locator("[data-album-photo-check]").first
+            if first.count():
+                first.check()
+                next_page=page.locator(".lp-photo-pagination a").filter(has_text="Next")
+                if next_page.count():
+                    next_page.click()
+                    page.wait_for_load_state("load")
+                    checks["cross_page_selection"]=page.locator("[data-album-bulk] strong span").inner_text().strip()=="1"
+                    checks["page_bound"]=0<page.locator("[data-album-photo-check]").count()<=60
+                else: checks["cross_page_selection"]="not_exercised_single_page"
+                page.locator("[data-album-clear]").click()
+                checks["clear_selection"]=not page.locator("[data-album-bulk]").is_visible()
+            else: checks["selection"]="not_exercised_empty"
         elif case.startswith("delivered_"):
             if case=="delivered_cinematic":
                 button=page.locator('[data-open-gallery][data-filter="all"]').first
@@ -264,6 +290,20 @@ def gallery_smoke(page, case):
                 except Exception: checks["preview_image_loaded"]=False
                 page.locator("[data-photo-lightbox-close]").click()
             else: checks["preview_opens"]="not_exercised"
+            if case=="delivered_cinematic" and page.locator("[data-close-gallery]").is_visible():
+                page.locator("[data-close-gallery]").click()
+            album=page.locator('[data-filter^="album-"]:visible').first
+            if album.count():
+                album.click()
+                page.wait_for_load_state("load")
+                checks["server_album_filter"]="album=" in urlsplit(page.url).query and page.locator("[data-client-photo]").count()<=60
+            else: checks["server_album_filter"]="not_exercised_no_album"
+            favorite=page.locator("[data-show-favorites]:visible, [data-browser-favorites]:visible").first
+            if favorite.count():
+                favorite.click()
+                page.wait_for_load_state("load")
+                checks["server_favorite_filter"]="favorites=1" in urlsplit(page.url).query and page.locator("[data-client-photo]").count()<=60
+            else: checks["server_favorite_filter"]="not_exercised_unavailable"
     except Exception:
         checks["interaction_error"]=True
     return checks
