@@ -847,10 +847,14 @@ def clients_workspace(request):
         total=Coalesce(Sum("balance_due"), Value(Decimal("0.00")), output_field=DecimalField())
     )["total"] if can_view_financials else Decimal("0.00"))
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    client_counts = all_clients.aggregate(
+        total=Count("pk"), active=Count("pk", filter=Q(status=Client.Status.ACTIVE)),
+        new=Count("pk", filter=Q(created_at__gte=month_start)),
+    )
     summary = [
-        {"label": "Total Clients", "value": all_clients.count(), "icon": "bi-people", "note": "All client relationships"},
-        {"label": "Active Clients", "value": all_clients.active().count(), "icon": "bi-person-check", "note": "Currently active"},
-        {"label": "New This Month", "value": all_clients.filter(created_at__gte=month_start).count(), "icon": "bi-person-plus", "note": "Added since the start of the month"},
+        {"label": "Total Clients", "value": client_counts["total"], "icon": "bi-people", "note": "All client relationships"},
+        {"label": "Active Clients", "value": client_counts["active"], "icon": "bi-person-check", "note": "Currently active"},
+        {"label": "New This Month", "value": client_counts["new"], "icon": "bi-person-plus", "note": "Added since the start of the month"},
     ]
     if can_view_financials:
         summary.append({"label": "Outstanding Balance", "value": f"{profile.default_currency} {outstanding_total:,.2f}", "icon": "bi-wallet2", "note": "Across open invoices"})
@@ -907,12 +911,12 @@ def _format_storage(byte_count):
     return f"{byte_count / 1024:.1f} KB" if byte_count else "0 GB"
 
 
-def _gallery_summary(galleries, storage_used, storage_state):
+def _gallery_summary(pipeline_counts, storage_used, storage_state):
     storage_percent = storage_state["percent"]
     return [
-        {"label": "Total Galleries", "value": galleries.count(), "icon": "bi-images", "note": "Across every workflow stage"},
-        {"label": "Active Galleries", "value": galleries.exclude(status__in=[Gallery.Status.ARCHIVED, Gallery.Status.EXPIRED, Gallery.Status.DELIVERED]).count(), "icon": "bi-activity", "note": "Currently in your workflow"},
-        {"label": "Ready to Deliver", "value": galleries.filter(status=Gallery.Status.READY).count(), "icon": "bi-send-check", "note": "Awaiting your delivery"},
+        {"label": "Total Galleries", "value": sum(pipeline_counts.values()), "icon": "bi-images", "note": "Across every workflow stage"},
+        {"label": "Active Galleries", "value": sum(count for status, count in pipeline_counts.items() if status not in {Gallery.Status.ARCHIVED, Gallery.Status.EXPIRED, Gallery.Status.DELIVERED}), "icon": "bi-activity", "note": "Currently in your workflow"},
+        {"label": "Ready to Deliver", "value": pipeline_counts.get(Gallery.Status.READY, 0), "icon": "bi-send-check", "note": "Awaiting your delivery"},
         {"label": "Storage Used", "value": _format_storage(storage_used), "icon": "bi-device-ssd", "note": f"{_format_storage(storage_used)} of {storage_state['limit_label']}", "percent": storage_percent},
     ]
 
@@ -924,9 +928,10 @@ def galleries_dashboard(request):
     now = timezone.now()
     storage_used = galleries.aggregate(total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()))["total"]
     storage_state = _storage_state(request.studio, storage_used)
-    pipeline_counts = {row["status"]: row["count"] for row in galleries.values("status").annotate(count=Count("id"))}
+    pipeline_counts = {row["status"]: row["count"] for row in galleries.order_by().values("status").annotate(count=Count("id"))}
+    gallery_total = sum(pipeline_counts.values())
     pipeline = [
-        {"key": key, "label": label, "count": pipeline_counts.get(key, 0), "percent": round(pipeline_counts.get(key, 0) / max(galleries.count(), 1) * 100)}
+        {"key": key, "label": label, "count": pipeline_counts.get(key, 0), "percent": round(pipeline_counts.get(key, 0) / max(gallery_total, 1) * 100)}
         for key, label in Gallery.Status.choices
         if key not in {Gallery.Status.ARCHIVED, Gallery.Status.EXPIRED}
     ]
@@ -956,7 +961,7 @@ def galleries_dashboard(request):
     failed_jobs = AIJob.objects.for_photographer(request.studio).filter(gallery__in=galleries, status=AIJob.Status.FAILED).count() if request.studio_access.allows_view("ai") else 0
     if failed_jobs:
         attention.append({"icon": "bi-exclamation-triangle", "title": f"{failed_jobs} processing job{'s' if failed_jobs != 1 else ''} failed", "description": "Review the failure details and retry when ready.", "url": reverse("photographer_workspace:ai_processing"), "action": "Review failures", "tone": "danger"})
-    ready_count = galleries.filter(status=Gallery.Status.READY).count()
+    ready_count = pipeline_counts.get(Gallery.Status.READY, 0)
     if ready_count:
         attention.append({"icon": "bi-send-check", "title": f"{ready_count} {'galleries are' if ready_count != 1 else 'gallery is'} ready to deliver", "description": "Open the gallery to complete client delivery.", "url": reverse("photographer_workspace:all_galleries") + "?status=ready", "action": "View ready", "tone": "warning"})
     if storage_state["limit_bytes"] is not None and storage_state["percent"] >= 80:
@@ -967,8 +972,8 @@ def galleries_dashboard(request):
         gallery.badge_variant = "success" if gallery.status in {Gallery.Status.READY, Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED} else "warning" if gallery.status in {Gallery.Status.UPLOADING, Gallery.Status.PROCESSING, Gallery.Status.REVIEW} else "neutral"
     context = _dashboard_context(request, "galleries", "Galleries")
     context.update({
-        "has_galleries": galleries.exists(),
-        "gallery_summary": _gallery_summary(galleries, storage_used, storage_state), "recent_galleries": recent_galleries,
+        "has_galleries": bool(gallery_total),
+        "gallery_summary": _gallery_summary(pipeline_counts, storage_used, storage_state), "recent_galleries": recent_galleries,
         "delivery_pipeline": pipeline, "recent_client_activity": activity, "gallery_attention": attention[:5],
         "storage": {"used": _format_storage(storage_used), "available": storage_state["available_label"], "available_bytes": storage_state["available_bytes"], "limit": storage_state["limit_label"], "percent": storage_state["percent"], "percent_display": f"{storage_state['percent']}%"},
         "gallery_deadlines": deadlines,
@@ -4203,7 +4208,7 @@ def schedule(request):
         all_profile_sessions = all_profile_sessions.filter(assigned_members=request.studio_access.membership)
     session_types = list(all_profile_sessions.exclude(session_type="").values_list("session_type", flat=True).distinct().order_by("session_type"))
     locations = list(all_profile_sessions.exclude(location="").values_list("location", flat=True).distinct().order_by("location"))
-    sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
+    sessions = list(sessions_queryset.select_related("client", "photographer", "platform_booking").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
     owner = profile.user.full_name or "Studio photographer"
 
     events = _schedule_booking_events(sessions, owner, can_view_financials=request.studio_access.allows_view("financials"), can_view_contracts=request.studio_access.membership is None)
