@@ -54,14 +54,37 @@ HISTORICAL = {
 }
 INIT = r"""
 (() => {
-  const m=window.__ip5={lcp:null,cls:0,longTaskMs:0,firstGrid:null};
+  const m=window.__ip5={lcp:null,cls:0,longTaskMs:0,firstGrid:null,shiftRegions:{},errors:[]};
+  const knownScripts=['theme.js','client_dashboard.js','workspace_switcher.js','notification_drawer.js','app_alerts.js','password_visibility.js','homepage_pricing.js','jquery-3.6.0.min.js','bootstrap.min.js','isotope-init.js','cursor-effect.js','swiper-bundle.min.js'];
+  window.addEventListener('error',e=>{
+    if(!(e instanceof ErrorEvent)||m.errors.length>=20)return;
+    let source='other';
+    try {const name=new URL(e.filename,location.href).pathname.split('/').pop();if(knownScripts.includes(name))source=name;}catch(_){}
+    const name=e.error&&e.error.name;
+    const kind=['TypeError','ReferenceError','SyntaxError','RangeError','Error'].includes(name)?name:'other';
+    m.errors.push({source,kind,line:source==='other'?null:Number(e.lineno)||null});
+  });
+  window.addEventListener('unhandledrejection',e=>{
+    if(m.errors.length>=20)return;
+    const name=e.reason&&e.reason.name;
+    m.errors.push({source:'promise',kind:['TypeError','ReferenceError','SyntaxError','RangeError','Error'].includes(name)?name:'other',line:null});
+  });
+  const region=node=>{
+    const el=node&&node.nodeType===1?node:node&&node.parentElement;
+    if(!el)return 'other';
+    for(const [label,selector] of [['navigation','header.header'],['client_header','.client-hub__header'],['client_galleries','.client-hub__galleries'],['client_search','.client-hub__search'],['client_activity','.client-hub__activity'],['client_utility','.client-hub__utility'],['footer','footer'],['main','main']]){
+      if(el.closest(selector))return label;
+    }
+    return 'other';
+  };
   let sessionValue=0, sessionStart=0, last=0;
   const observe=(type,fn)=>{try{if(PerformanceObserver.supportedEntryTypes.includes(type))
     new PerformanceObserver(list=>list.getEntries().forEach(fn)).observe({type,buffered:true});}catch(_){}};
   observe('largest-contentful-paint',e=>{m.lcp=e.startTime;});
   observe('layout-shift',e=>{if(e.hadRecentInput)return;
     if(!sessionStart||e.startTime-last>1000||e.startTime-sessionStart>5000){sessionStart=e.startTime;sessionValue=0;}
-    sessionValue+=e.value;last=e.startTime;m.cls=Math.max(m.cls,sessionValue);});
+    sessionValue+=e.value;last=e.startTime;m.cls=Math.max(m.cls,sessionValue);
+    for(const key of new Set((e.sources||[]).map(s=>region(s.node))))m.shiftRegions[key]=(m.shiftRegions[key]||0)+e.value;});
   observe('longtask',e=>{m.longTaskMs+=Math.max(0,e.duration-50);});
   const check=()=>{
     if(m.firstGrid!==null)return;
@@ -85,6 +108,8 @@ MEASURE = r"""
   const imgs=[...document.querySelectorAll('[data-gallery-thumbnail], .lp-album-photo-grid img')];
   return {
     foreground:document.visibilityState==='visible',
+    error_categories:m.errors||[],
+    shift_regions:Object.fromEntries(Object.entries(m.shiftRegions||{}).map(([key,value])=>[key,Math.round(value*10000)/10000])),
     ttfb_ms:n?Math.round(n.responseStart):null,
     dom_content_loaded_ms:n?Math.round(n.domContentLoadedEventEnd):null,
     load_ms:n?Math.round(n.loadEventEnd):null,
@@ -224,7 +249,8 @@ def sample(page, url, routes, tab, design, log, index, settle_ms):
         if response.request.redirected_from:
             return {"sample":index,"ok":False,"reason":"redirect_capture_final_page"}
         if design and not page.locator("body").evaluate("(el,c)=>el.classList.contains(c)",design):
-            return {"sample":index,"ok":False,"reason":"wrong_design"}
+            detected=page.locator("body").evaluate("(el)=>['sf-client-gallery','story-client','ms-client','cp-client'].find(c=>el.classList.contains(c))||'unknown'")
+            return {"sample":index,"ok":False,"reason":"wrong_design","detected_design":detected}
         page.wait_for_timeout(settle_ms)
         metrics=page.evaluate(MEASURE)
         back=backend_match(events_since(log,offset),routes,tab)
