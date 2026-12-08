@@ -99,6 +99,59 @@ class GalleryTabReadsTests(TestCase):
         with self.assertNumQueries(0):
             self.assertEqual(album.cover_photo.gallery.pk, self.gallery.pk)
 
+    def test_al1_filters_keep_gallery_totals_and_preserve_query_in_pagination(self):
+        Album.objects.bulk_create([
+            Album(gallery=self.gallery, name=f"Reception {i:02d}",
+                  visibility=Album.Visibility.CLIENT_ONLY)
+            for i in range(26)
+        ])
+        Album.objects.create(gallery=self.gallery, name="Hidden collection",
+                             visibility=Album.Visibility.HIDDEN)
+        params = {"tab": "albums", "q": "Reception", "visibility": "client_only", "sort": "name"}
+        first = self.client.get(self.url, params)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual([item["value"] for item in first.context["album_summary"]], [28, 1, 26, 1])
+        self.assertEqual(first.context["album_page"].paginator.count, 26)
+        self.assertEqual(len(first.context["albums"]), 24)
+        self.assertEqual(first.context["albums"][0].name, "Reception 00")
+        self.assertContains(first, "q=Reception")
+        self.assertContains(first, "visibility=client_only")
+        second = self.client.get(self.url, {**params, "page": 2})
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual([a.name for a in second.context["albums"]], ["Reception 24", "Reception 25"])
+        empty = self.client.get(self.url, {"tab": "albums", "q": "nonexistent"})
+        self.assertContains(empty, "No albums found")
+        self.assertNotContains(empty, "Create your first album")
+
+    def test_al1_cover_fallback_is_read_only_and_scoped(self):
+        fallback_album = Album.objects.create(gallery=self.gallery, name="Fallback")
+        AlbumPhoto.objects.create(album=fallback_album, photo=self.photo, position=2)
+        pending = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.studio,
+            original_name="pending.jpg", status=GalleryPhoto.Status.PENDING)
+        AlbumPhoto.objects.create(album=fallback_album, photo=pending, position=1)
+        response = self.client.get(self.url, {"tab": "albums", "q": "Fallback"})
+        self.assertEqual(response.status_code, 200)
+        card = response.context["albums"][0]
+        self.assertEqual(card.fallback_photo_id, self.photo.pk)
+        self.assertIn("variant=thumbnail", card.card_cover_url)
+        fallback_album.refresh_from_db()
+        self.assertIsNone(fallback_album.cover_photo_id)
+        self.assertEqual(card.photo_count, 2)
+
+    def test_al1_listing_query_count_does_not_grow_per_cover(self):
+        with CaptureQueriesContext(connection) as small:
+            self.client.get(self.url, {"tab": "albums"})
+        albums = Album.objects.bulk_create([
+            Album(gallery=self.gallery, name=f"Collection {i:02d}")
+            for i in range(30)
+        ])
+        AlbumPhoto.objects.bulk_create([AlbumPhoto(album=album, photo=self.photo) for album in albums])
+        with CaptureQueriesContext(connection) as large:
+            response = self.client.get(self.url, {"tab": "albums"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["albums"]), 24)
+        self.assertLessEqual(len(large), len(small) + 1)
+
     def test_gallery_list_selects_one_eligible_cover_id(self):
         GalleryPhoto.objects.filter(pk=self.photo.pk).update(is_cover=True)
         GalleryPhoto.objects.create(
