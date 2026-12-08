@@ -21,9 +21,11 @@ class SupportAttachmentStorage(Storage):
             from apps.core.upload_storage import UploadB2Storage
             return UploadB2Storage(site=False)
         root = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
-        public = Path(settings.MEDIA_ROOT).resolve()
-        if root == public or root.is_relative_to(public):
-            raise ImproperlyConfigured("Support attachment storage must be outside public media.")
+        served_roots = [Path(settings.MEDIA_ROOT).resolve()]
+        if settings.STATIC_ROOT:
+            served_roots.append(Path(settings.STATIC_ROOT).resolve())
+        if any(root == served or root.is_relative_to(served) for served in served_roots):
+            raise ImproperlyConfigured("Support attachment storage must be outside public media and static files.")
         return FileSystemStorage(location=root, file_permissions_mode=0o600, directory_permissions_mode=0o700)
 
     def generate_filename(self, filename):
