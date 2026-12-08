@@ -16,13 +16,8 @@
 .lp-album-form-card__head>span{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:11px;background:#f9edf0;color:#a71929;font-size:19px}
 .lp-album-form-card__head h2{margin:0;font-size:17px;color:#282323}
 .lp-album-form-card__head p{margin:3px 0 0;color:#6b625e;font-size:12px;overflow-wrap:anywhere}
-.lp-album-form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr);gap:18px 14px;padding:24px;align-items:start}
+.lp-album-form-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;padding:24px;align-items:start}
 .lp-album-form-grid .lp-album-shared-field{display:grid;gap:7px;min-width:0;align-content:start}
-.lp-album-form-grid .lp-al4-field--name{grid-column:1/3;grid-row:1}
-.lp-album-form-grid .lp-al4-field--description{grid-column:1/3;grid-row:2}
-.lp-album-form-grid .lp-al4-field--visibility{grid-column:1;grid-row:3}
-.lp-album-form-grid .lp-al4-field--display_order{grid-column:2;grid-row:3}
-.lp-album-form-grid .lp-al4-field--cover_image{grid-column:3;grid-row:1/4;margin-left:10px}
 .lp-album-form-grid .lp-album-shared-field>label{color:#282323;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.035em}
 .lp-album-form-grid .lp-album-shared-field :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #c6bfba;border-radius:9px;padding:10px 12px;background:#fff;color:#292423;font:inherit;font-size:14px}
 .lp-album-form-grid .lp-album-shared-field textarea{height:118px;min-height:100px;resize:vertical}
@@ -33,5 +28,11 @@
 .lp-album-form-note{display:flex;gap:8px;align-items:center;color:#6b625e;font-size:12px}
 .lp-album-form-actions__buttons{display:flex;gap:10px;flex:none;margin-inline-start:auto}
 .lp-album-form-actions .lp-button{min-height:44px}
-@media(max-width:760px){.lp-album-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:18px}.lp-album-form-grid .lp-al4-field--cover_image{grid-column:1/-1;grid-row:4;margin:0}.lp-album-form-page .lp-album-form-hero{flex-wrap:wrap;padding:18px}.lp-album-form-card__head,.lp-album-form-actions{padding:16px 18px}.lp-album-form-actions{flex-wrap:wrap}}
-@media(max-width:340px){.lp-album-form-grid{grid-template-columns:minmax(0,1fr)}.lp-album-form-grid .lp-album-shared-field{grid-column:1;grid-row:auto}.lp-album-form-actions__buttons{flex-wrap:wrap}}
+@media(max-width:760px){.lp-album-form-grid{grid-template-columns:minmax(0,1fr);padding:16px;gap:18px}.lp-album-form-page .lp-album-form-hero{flex-wrap:wrap;padding:16px}.lp-album-form-card__head,.lp-album-form-actions{padding:14px 16px}.lp-album-form-actions{flex-wrap:wrap}.lp-album-form-actions__buttons{width:100%;display:grid;grid-template-columns:1fr 1fr;min-width:0}.lp-album-form-actions__buttons .lp-button{min-width:0;white-space:normal;justify-content:center}.lp-album-form-hero>a.lp-button{min-height:44px}.lp-album-form-grid .lp-album-shared-field :is(input,select,textarea){font-size:16px}}
+
+
+.lp-album-form-grid .lp-album-shared-field>label{font-size:14px;letter-spacing:0;text-transform:none}
+.lp-album-form-grid .lp-album-fields-cover{padding:16px;border:1px solid #e5ddd7;border-radius:12px;background:#faf8f7}
+.lp-album-form-grid .lp-album-cover-stage{height:clamp(150px,22vw,210px);aspect-ratio:auto}
+.lp-album-form-grid .lp-album-cover-browse{background:#fff}
+@media(max-width:760px){.lp-album-form-grid .lp-album-fields-cover{padding:12px}.lp-album-form-grid .lp-album-cover-stage{height:clamp(160px,48vw,210px)}.lp-album-form-page{gap:12px}.lp-album-form-actions__buttons .lp-button{min-height:44px}}
