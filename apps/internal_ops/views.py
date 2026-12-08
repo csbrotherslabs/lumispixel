@@ -3,6 +3,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from .decorators import internal_employee_required
+from .support_permissions import visible_audit_events
 from .models import Department, EmployeeProfile, InternalAuditEvent
 
 
@@ -58,8 +59,8 @@ def dashboard(request):
         "employee_count": active_employees.count(),
         "department_count": len(department_cards),
         "department_cards": department_cards,
-        "recent_activity": InternalAuditEvent.objects.select_related("actor__user")[:8],
-        "activity_today": InternalAuditEvent.objects.filter(created_at__date=today).count(),
+        "recent_activity": visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))[:8],
+        "activity_today": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(created_at__date=today).count(),
         "modules": COMMAND_CENTER_MODULES + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.user.is_superuser else []),
     }
     request._standalone_presentation = True
