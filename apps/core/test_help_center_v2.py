@@ -2,9 +2,11 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 from django.urls import reverse
 
-from apps.internal_ops.models import SupportTicket
+from apps.internal_ops.models import InternalAuditEvent, SupportTicket
 
 
 class SimplifiedHelpCenterTests(TestCase):
@@ -60,3 +62,80 @@ class SimplifiedHelpCenterTests(TestCase):
         response = self.client.post(self.url, {"category": "technical", "description": "Problem"})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(SupportTicket.objects.exists())
+
+    @patch("apps.core.support_views.notify_ticket_created")
+    def test_hc3_replay_returns_original_ticket_without_duplicate_notification(self, notify):
+        token = self.client.get(self.url).context["submission_token"]
+        payload = {"category": "technical", "description": "Same request",
+                   "submission_token": token}
+        first = self.client.post(self.url, payload)
+        second = self.client.post(self.url, payload)
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(first.url, second.url)
+        self.assertEqual(SupportTicket.objects.filter(requester=self.user).count(), 1)
+        notify.assert_called_once()
+        self.assertEqual(InternalAuditEvent.objects.filter(action="support.intake.created").count(), 1)
+
+    @patch("apps.core.support_views.notify_ticket_created")
+    def test_hc3_submission_token_cannot_cross_accounts(self, notify):
+        token = self.client.get(self.url).context["submission_token"]
+        self.client.force_login(self.other)
+        response = self.client.post(self.url, {"category": "technical",
+            "description": "Replay", "submission_token": token})
+        self.assertContains(response, "Your submission expired")
+        self.assertFalse(SupportTicket.objects.exists())
+        notify.assert_not_called()
+
+    @patch("apps.core.support_views.notify_ticket_created")
+    def test_hc3_diagnostics_are_coarse_and_sanitized(self, notify):
+        session = self.client.session
+        session["support_workspace_context"] = {"uid": str(self.user.pk),
+            "studio_id": 42, "at": timezone.now().timestamp(), "page": ""}
+        session.save()
+        source = "https://lumispixel.com/photographer/workspace/studios/42/galleries/7/?token=SECRET#secret"
+        token = self.client.get(self.url, HTTP_REFERER=source).context["submission_token"]
+        response = self.client.post(self.url, {"category": "technical",
+            "description": "Broken page", "submission_token": token,
+            "related_url": source, "studio_id": 999},
+            HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari/605.1 Mobile")
+        self.assertEqual(response.status_code, 302)
+        ticket = SupportTicket.objects.get(requester=self.user)
+        self.assertEqual(ticket.related_url, source.split("?")[0])
+        record = InternalAuditEvent.objects.get(action="support.intake.created")
+        data = record.metadata["diagnostics"]
+        self.assertEqual(data, {"browser": "Safari", "os": "iOS", "device": "Mobile",
+            "page": ticket.related_url, "studio_id": 42})
+        self.assertNotIn("SECRET", str(record.metadata))
+        self.assertNotIn("605", str(record.metadata))
+        self.assertNotIn("support_workspace_context", self.client.session)
+
+    def test_hc3_unsafe_related_urls_are_discarded(self):
+        from .support_context import safe_related_url
+        from django.test import RequestFactory
+        request = RequestFactory().get(self.url)
+        for source in ("https://evil.example/photographer/workspace/",
+                       "https://lumispixel.com/accounts/reset/secret/",
+                       "https://lumispixel.com/photographer/workspace/galleries/secret/",
+                       "https://lumispixel.com@evil.example/pricing/"):
+            self.assertEqual(safe_related_url(request, source), "")
+
+    @patch("apps.core.support_views.notify_ticket_created", side_effect=RuntimeError("mail unavailable"))
+    def test_hc3_notification_failure_does_not_break_confirmation(self, notify):
+        token = self.client.get(self.url).context["submission_token"]
+        response = self.client.post(self.url, {"category": "technical",
+            "description": "Need help", "submission_token": token})
+        self.assertEqual(response.status_code, 302)
+        ticket = SupportTicket.objects.get(requester=self.user)
+        self.assertEqual(response.url, reverse("support_ticket_detail", args=[ticket.reference]))
+        notify.assert_called_once()
+
+    @patch("apps.core.support_views.notify_ticket_created")
+    def test_hc3_rejects_spoofed_binary_and_multiple_attachments(self, notify):
+        for files in (SimpleUploadedFile("fake.png", b"not an image"),
+                      [SimpleUploadedFile("one.txt", b"hello"), SimpleUploadedFile("two.txt", b"world")]):
+            response = self.client.post(self.url, {"category": "technical",
+                "description": "Need help", "attachment": files})
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.context["form"].errors)
+        self.assertFalse(SupportTicket.objects.exists())
+        notify.assert_not_called()
