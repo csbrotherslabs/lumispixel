@@ -71,3 +71,18 @@ def diagnostics(request, related_url):
         if 0 <= timezone.now().timestamp() - workspace.get("at", 0) <= 1800:
             data["studio_id"] = workspace["studio_id"]
     return data
+
+
+def new_reply_token(user, ticket, action="reply"):
+    return signing.dumps({"uid": str(user.pk), "ticket": ticket.reference,
+                          "action": action, "nonce": uuid.uuid4().hex}, salt="support.reply.v1")
+
+
+def reply_key(user, ticket, action, token):
+    if not token or len(token) > 512:
+        raise signing.BadSignature("Invalid reply token")
+    data = signing.loads(token, salt="support.reply.v1", max_age=TOKEN_MAX_AGE)
+    if (data.get("uid") != str(user.pk) or data.get("ticket") != ticket.reference
+            or data.get("action") != action or not re.fullmatch(r"[0-9a-f]{32}", data.get("nonce", ""))):
+        raise signing.BadSignature("Invalid reply token")
+    return data["nonce"]
