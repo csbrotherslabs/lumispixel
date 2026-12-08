@@ -40,7 +40,7 @@ def _galleries(access):
     return scope_assigned(Gallery.objects.select_related("client").active(), access)
 
 
-def build_dashboard(access, *, now=None):
+def build_dashboard(access, *, now=None, subscription=None):
     """Return honest, display-ready dashboard data for one authorized workspace."""
     now = now or timezone.now()
     today = timezone.localtime(now).date()
@@ -205,4 +205,4 @@ def build_dashboard(access, *, now=None):
     return {"today": today, "day_summary": day_summary, "attention_items": attentions[:3], "attention_total": len(attentions),
             "kpis": kpis, "schedule_items": schedule, "gallery_queue": gallery_queue, "activity_items": activity,
             "performance_chart": chart, "can_view_financials": financial, "storage_bytes": storage, "insight": insight,
-            "ai_wallet": build_ai_wallet(access.studio, moment=now), "has_business_data": has_business_data}
+            "ai_wallet": build_ai_wallet(access.studio, moment=now, subscription=subscription), "has_business_data": has_business_data}
