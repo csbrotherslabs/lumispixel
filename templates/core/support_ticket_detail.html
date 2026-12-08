@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ ticket.reference }} | LumisPixel Support{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/help_center_v2.css' %}"><link rel="stylesheet" href="{% static 'css/support_conversation.css' %}">{% endblock %}
+{% block body_class %}page-inner hc-premium-page{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/help_center_v2.css' %}"><link rel="stylesheet" href="{% static 'css/support_conversation.css' %}"><link rel="stylesheet" href="{% static 'css/help_center_premium.css' %}">{% endblock %}
 {% block content %}
-<section class="hc2-shell hc4-shell">
+<section class="hc2-shell hc4-shell hc-premium-shell">
   <a class="hc4-back" href="{% url 'support_help_center' %}?tab=requests"><i class="bi bi-arrow-left" aria-hidden="true"></i> My Requests</a>
   <header class="hc2-hero hc4-hero"><div><span>Request {{ ticket.reference }}</span><h1>{{ ticket.subject }}</h1><p>{{ ticket.get_category_display }} · Opened {{ ticket.created_at|date:"M j, Y" }}</p></div><span class="hc4-hero-status">{{ ticket.get_status_display }}</span></header>
   <div class="hc4-state" role="status">
