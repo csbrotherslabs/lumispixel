@@ -7,9 +7,9 @@
 .client-hub__gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
 .client-hub__gallery-card{display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid var(--ch-line);border-radius:16px;background:#fff}
 .client-hub__gallery-cover{position:relative;aspect-ratio:16/9;flex:none;overflow:hidden;background:#eee8e3;isolation:isolate}
-.client-hub__gallery-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.client-hub__gallery-cover img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .client-hub__gallery-cover img[hidden],.client-hub__gallery-placeholder[hidden]{display:none}
-.client-hub__gallery-placeholder{display:flex;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--ch-muted);font-size:12px}
+.client-hub__gallery-placeholder{position:absolute;inset:0;display:flex;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--ch-muted);font-size:12px}
 .client-hub__gallery-placeholder>i{font-size:28px}
 .client-hub__gallery-badge{position:absolute;z-index:1;top:12px;left:12px;display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.96);color:#4f4742;font-size:10px;font-weight:750;box-shadow:0 3px 12px rgba(35,27,23,.08)}
 .client-hub__gallery-body{display:flex;min-width:0;flex:1;flex-direction:column;gap:16px;padding:18px}
