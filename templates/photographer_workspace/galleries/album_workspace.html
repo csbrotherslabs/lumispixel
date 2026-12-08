@@ -44,18 +44,13 @@
   <section class="lp-al2-photo-area" aria-labelledby="album-photos-heading">
     <header class="lp-al2-section-heading"><div><span class="lp-contract-eyebrow">Photo library</span><h2 id="album-photos-heading">Album Photos</h2><p>Review and organize photographs in this collection.</p></div><span>{{ photo_page.paginator.count }} matching photo{{ photo_page.paginator.count|pluralize }}</span></header>
     <div class="lp-photo-controlbar">
-      <form method="get" class="lp-photo-controlbar__filters" aria-label="Search and sort album photos">
-        <label class="lp-photo-controlbar__field lp-photo-controlbar__search"><span>Search photos</span><span class="lp-photo-controlbar__input"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ album_photo_q }}" placeholder="Search by file name"></span></label>
-        <label class="lp-photo-controlbar__field"><span>Sort by</span><select name="sort"><option value="order"{% if album_photo_sort == 'order' %} selected{% endif %}>Display order</option><option value="newest"{% if album_photo_sort == 'newest' %} selected{% endif %}>Newest first</option><option value="name"{% if album_photo_sort == 'name' %} selected{% endif %}>File name</option></select></label>
-        <button type="submit" class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel" aria-hidden="true"></i>Apply</button>
-        {% if album_photo_q or album_photo_sort != 'order' %}<a class="lp-photo-controlbar__clear" href="?">Clear filters</a>{% endif %}
-      </form>
+      {% include "photographer_workspace/galleries/components/photo_filter.html" with album_mode=True filter_q=album_photo_q filter_sort=album_photo_sort %}
       <div class="lp-photo-controlbar__view">
         <div class="lp-photo-controlbar__selection-group">
           {% if memberships %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-all><span>{% if photo_page.has_other_pages %}Select this page{% elif album_photo_q %}Select all matching photos{% else %}Select all{% endif %} ({{ memberships|length }})</span></label>{% endif %}
           {% if photo_page.has_other_pages %}<small class="lp-al2-selection-hint">Selection is retained across pages.</small>{% endif %}
         </div>
-        <label class="lp-photo-controlbar__size"><span><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>Thumbnail size</span><input type="range" min="280" max="440" value="320" data-grid-size aria-label="Thumbnail size"></label>
+        {% include "photographer_workspace/galleries/components/photo_size.html" %}
       </div>
     </div>
     <form method="post" action="{% url 'photographer_workspace:album_photo_action' album.pk %}" data-album-photos data-selection-scope="{{ request.user.pk }}:{{ album.pk }}:{{ album_photo_q|urlencode }}">
