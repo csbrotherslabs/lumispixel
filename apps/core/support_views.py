@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.core.paginator import Paginator
 from django.views.decorators.cache import never_cache
 from django.db import transaction
@@ -23,7 +23,7 @@ from apps.internal_ops.support_attachments import create_support_attachment, val
 from apps.internal_ops.support_notifications import notify_customer_reply, notify_ticket_created
 
 from .support_forms import SupportTicketIntakeForm
-from .support_context import diagnostics, new_submission_token, safe_related_url, submission_key
+from .support_context import diagnostics, new_submission_token, safe_related_url, submission_key, new_reply_token, reply_key
 
 def _requester_type(user):
     if hasattr(user, "photographer_profile"):
@@ -81,6 +81,10 @@ def help_center(request):
                 # Serialize submissions from the same account across web workers.
                 get_user_model().objects.select_for_update().get(pk=request.user.pk)
                 if key:
+                    previous = SupportTicket.objects.filter(requester=request.user, submission_nonce=key).first()
+                    if previous:
+                        return redirect("support_ticket_detail", reference=previous.reference)
+                    # Compatibility for valid tokens used just before the HC6 migration.
                     existing = InternalAuditEvent.objects.filter(
                         category=InternalAuditEvent.Category.SUPPORT,
                         action="support.intake.created",
@@ -95,6 +99,7 @@ def help_center(request):
                             return redirect("support_ticket_detail", reference=previous.reference)
                 ticket = form.save(commit=False)
                 ticket.requester = request.user
+                ticket.submission_nonce = key or None
                 ticket.requester_type = _requester_type(request.user)
                 ticket.queue = Department.objects.filter(code="customer-support", is_active=True).first()
                 ticket.save()
@@ -165,12 +170,27 @@ def support_ticket_detail(request, reference):
 
     reply_body = ""
     reply_error = ""
+    token = new_reply_token(request.user, ticket)
+    reopen_token = new_reply_token(request.user, ticket, "reopen")
     if request.method == "POST":
         action = request.POST.get("action", "reply")
+        posted_token = request.POST.get("reply_token", "")
+        nonce = None
+        if posted_token:
+            try:
+                nonce = reply_key(request.user, ticket, action, posted_token)
+                if action == "reply":
+                    token = posted_token
+                elif action == "reopen":
+                    reopen_token = posted_token
+            except signing.BadSignature:
+                reply_error = "Your reply form expired. Please review and send again."
         reply_body = request.POST.get("body", "").strip()
         uploads = request.FILES.getlist("attachment")
         upload = uploads[0] if uploads else None
-        if action not in {"reply", "reopen"}:
+        if reply_error:
+            pass
+        elif action not in {"reply", "reopen"}:
             reply_error = "Unknown support action."
         elif len(reply_body) > 12000:
             reply_error = "Keep your reply within 12,000 characters."
@@ -192,6 +212,8 @@ def support_ticket_detail(request, reference):
                 # Check current state under a row lock, not the stale GET state.
                 ticket = get_object_or_404(SupportTicket.objects.select_for_update(),
                     pk=ticket.pk, requester=request.user)
+                if nonce and ticket.comments.filter(submission_nonce=nonce, author_user=request.user).exists():
+                    return redirect("support_ticket_detail", reference=ticket.reference)
                 if ticket.status == SupportTicket.Status.CLOSED:
                     reply_error = "This request is closed. Start a new request if you need help."
                 elif action == "reopen" and ticket.status != SupportTicket.Status.RESOLVED:
@@ -201,7 +223,7 @@ def support_ticket_detail(request, reference):
                     comment = SupportTicketComment.objects.create(
                         ticket=ticket, author_user=request.user,
                         body="I still need help with this request." if action == "reopen" else reply_body,
-                        is_internal=False,
+                        is_internal=False, submission_nonce=nonce,
                     )
                     if upload:
                         create_support_attachment(ticket=ticket, comment=comment, upload=upload, user=request.user)
@@ -240,6 +262,8 @@ def support_ticket_detail(request, reference):
         "initial_attachments": initial_attachments,
         "reply_body": reply_body,
         "reply_error": reply_error,
+        "reply_token": token,
+        "reopen_token": reopen_token,
     })
 
 
@@ -258,11 +282,17 @@ def support_attachment_download(request, reference, attachment_id):
     if not internal_access:
         if attachment.ticket.requester_id != request.user.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
             get_object_or_404(SupportTicketAttachment, pk=None)
+    try:
+        stream = attachment.file.open("rb")
+    except FileNotFoundError:
+        raise Http404("Attachment not available.")
     response = FileResponse(
-        attachment.file.open("rb"),
+        stream,
         as_attachment=True,
         filename=attachment.original_name,
         content_type="application/octet-stream",
     )
     response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Referrer-Policy"] = "no-referrer"
     return response
