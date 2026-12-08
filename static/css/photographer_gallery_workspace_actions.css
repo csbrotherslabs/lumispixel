@@ -795,3 +795,12 @@ dialog.lpw-confirm-modal.lp-photo-delete-modal .lp-photo-modal__close:focus-visi
 .lp-photo-preview-modal .lp-preview-comments-heading>[data-preview-comments-close]{display:grid;place-items:center;flex:none;width:26px;height:26px;min-height:26px;margin:0 0 0 auto;padding:0;border:0;border-radius:50%;background:#f5f4f3;color:#746b65;font-size:12px;line-height:1;cursor:pointer}
 .lp-photo-preview-modal .lp-preview-comments-heading>[data-preview-comments-close]:hover{background:#fff0f1;color:#d71920}
 .lp-photo-preview-modal .lp-preview-comments-heading>[data-preview-comments-close]>i{font-size:12px;line-height:1}
+
+
+/* Compact photo workspaces: accessible headings without visible duplicate chrome. */
+.lp-photo-section-sr{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.lp-photo-controlbar .lp-photo-controlbar__view{flex-wrap:wrap;gap:10px 16px}
+.lp-photo-controlbar__result-count{margin-inline-start:auto;color:var(--lp-text-secondary,#625b57);font-size:12px;font-weight:650;white-space:nowrap}
+.lp-photo-controlbar__upload{flex:none;white-space:nowrap}
+.lp-photo-controlbar__selection-group{min-width:0;flex-wrap:wrap}
+@media(max-width:560px){.lp-photo-controlbar .lp-photo-controlbar__view{flex-direction:row;align-items:center}.lp-photo-controlbar__result-count{margin-inline-start:0}.lp-photo-controlbar__upload{width:100%;justify-content:center}}

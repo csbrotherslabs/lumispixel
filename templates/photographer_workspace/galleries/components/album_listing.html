@@ -1,0 +1,38 @@
+<section class="lp-albums-page lp-albums-page--al1" aria-labelledby="album-list-heading">
+  <header class="lp-gw-section-head lp-albums-head">
+    <div><span class="lp-contract-eyebrow">Curated collections</span><h2 id="album-list-heading">Albums</h2><p>Organize gallery photos into focused collections for your clients.</p></div>
+    <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:create_album' gallery.pk %}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Create Album</a>
+  </header>
+  <div class="lp-album-summary" aria-label="Gallery album totals">
+    {% for item in album_summary %}<article class="lp-al1-metric is-{{ item.kind }}"><span aria-hidden="true"><i class="bi {{ item.icon }}"></i></span><div><small>{{ item.label }}</small><strong>{{ item.value }}</strong></div></article>{% endfor %}
+  </div>
+  <div class="lp-photo-controlbar lp-al1-controlbar">
+    <form method="get" class="lp-photo-controlbar__filters lp-al1-filters" aria-label="Search and filter albums">
+      <input type="hidden" name="tab" value="albums">
+      <label class="lp-photo-controlbar__field"><span>Search albums</span><span class="lp-photo-controlbar__input"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ album_q }}" maxlength="200" placeholder="Search by name or description"></span></label>
+      <label class="lp-photo-controlbar__field"><span>Visibility</span><select name="visibility"><option value="">All visibility</option><option value="public"{% if album_visibility == 'public' %} selected{% endif %}>Public</option><option value="client_only"{% if album_visibility == 'client_only' %} selected{% endif %}>Client Only</option><option value="hidden"{% if album_visibility == 'hidden' %} selected{% endif %}>Hidden</option></select></label>
+      <label class="lp-photo-controlbar__field"><span>Sort by</span><select name="sort"><option value="newest"{% if album_sort == 'newest' %} selected{% endif %}>Recently updated</option><option value="oldest"{% if album_sort == 'oldest' %} selected{% endif %}>Least recently updated</option><option value="name"{% if album_sort == 'name' %} selected{% endif %}>Name A–Z</option><option value="order"{% if album_sort == 'order' %} selected{% endif %}>Display order</option></select></label>
+      <button type="submit" class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel" aria-hidden="true"></i>Apply</button>
+      {% if album_q or album_visibility or album_sort != 'newest' %}<a class="lp-photo-controlbar__clear" href="?tab=albums">Clear filters</a>{% endif %}
+    </form>
+  </div>
+  <div class="lp-al1-results"><h3>Your albums <span>({{ album_page.paginator.count }})</span></h3><span>{% if album_page.paginator.count %}Showing {{ album_page.start_index }}–{{ album_page.end_index }} of {{ album_page.paginator.count }}{% else %}0 results{% endif %}</span></div>
+  <div class="lp-album-grid lp-al1-grid">
+    {% for album in albums %}
+    <article class="lp-album-card lp-al1-card">
+      <a class="lp-album-cover" href="{% url 'photographer_workspace:album_workspace' album.pk %}" aria-label="Open album {{ album.name }}">
+        {% if album.card_cover_url %}<img src="{{ album.card_cover_url }}" alt="" width="400" height="320" loading="{% if forloop.counter <= 3 %}eager{% else %}lazy{% endif %}" decoding="async">{% else %}<span><i class="bi bi-collection" aria-hidden="true"></i>No cover available</span>{% endif %}
+        <b class="is-{{ album.visibility }}"><i class="bi {% if album.visibility == 'public' %}bi-globe2{% elif album.visibility == 'hidden' %}bi-eye-slash{% else %}bi-lock{% endif %}" aria-hidden="true"></i>{{ album.get_visibility_display }}</b>
+      </a>
+      <div class="lp-album-card-body">
+        <div class="lp-album-title"><div><h3><a href="{% url 'photographer_workspace:album_workspace' album.pk %}">{{ album.name }}</a></h3>{% if album.description %}<p>{{ album.description|truncatechars:100 }}</p>{% endif %}</div><details class="lpw-gallery-menu"><summary aria-label="Actions for {{ album.name }}"><i class="bi bi-three-dots"></i></summary><div><a href="{% url 'photographer_workspace:album_workspace' album.pk %}"><i class="bi bi-folder2-open"></i>Open</a><a href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-pencil"></i>Edit Album</a><a href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-image"></i>Change cover</a><button type="button" data-copy-link="{% url 'photographer_workspace:album_workspace' album.pk %}"><i class="bi bi-share"></i>Copy workspace link</button><form method="post" action="{% url 'photographer_workspace:album_action' album.pk %}">{% csrf_token %}<button name="action" value="duplicate"><i class="bi bi-copy"></i>Duplicate</button><button class="is-danger" type="button" data-album-delete><i class="bi bi-trash"></i>Delete</button><dialog class="lpw-confirm-modal"><h2>Delete “{{ album.name }}”?</h2><p>The album will be permanently deleted. Photos remain safely in the gallery.</p><div><button type="button" data-album-cancel>Cancel</button><button class="lpw-btn lpw-btn-danger" name="action" value="delete">Delete Album</button></div></dialog></form></div></details></div>
+        <footer><span><i class="bi bi-images" aria-hidden="true"></i>{{ album.photo_count }} photo{{ album.photo_count|pluralize }}</span><time datetime="{{ album.updated_at|date:'c' }}"><i class="bi bi-clock" aria-hidden="true"></i>{{ album.updated_at|date:"M j, Y" }}</time></footer>
+        <a class="lp-album-open" href="{% url 'photographer_workspace:album_workspace' album.pk %}">Open Album<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+    </article>
+    {% empty %}
+    <div class="lp-album-empty"><span><i class="bi {% if album_total %}bi-search{% else %}bi-collection{% endif %}" aria-hidden="true"></i></span>{% if album_total %}<h3>No albums found</h3><p>Try a different search or visibility filter.</p><a class="lp-button lp-button--secondary lp-button--md" href="?tab=albums">Clear filters</a>{% else %}<h3>Create your first album</h3><p>Curate the best moments into a focused collection for your client.</p><a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:create_album' gallery.pk %}">Create Album</a>{% endif %}</div>
+    {% endfor %}
+  </div>
+  {% if album_page.has_other_pages %}<nav class="lp-photo-pagination lp-al1-pagination" aria-label="Album pages"><span>Albums {{ album_page.start_index }}–{{ album_page.end_index }} of {{ album_page.paginator.count }}</span><div>{% if album_page.has_previous %}<a href="?{{ album_query }}&amp;page={{ album_page.previous_page_number }}">Previous</a>{% endif %}<span aria-current="page">Page {{ album_page.number }} of {{ album_page.paginator.num_pages }}</span>{% if album_page.has_next %}<a href="?{{ album_query }}&amp;page={{ album_page.next_page_number }}">Next</a>{% endif %}</div></nav>{% endif %}
+</section>

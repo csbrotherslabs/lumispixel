@@ -291,11 +291,15 @@ def gallery_smoke(page, case):
             page.locator("[data-bulk-clear]").click()
             checks["clear_selection"]=not page.locator("[data-photo-bulk]").is_visible()
             # The displayed matching total is numeric and contains no identifiers.
-            total_text=page.locator("[data-photo-total]").text_content() or ""
+            total_text=page.locator("[data-photo-bulk]").get_attribute("data-photo-total") or ""
             digits="".join(ch for ch in total_text if ch.isascii() and ch.isdigit())
             total=int(digits) if digits else 0
             if 0<total<=10000:
-                page.locator("[data-select-matching]").click()
+                matching=page.locator("[data-select-matching]")
+                if matching.count():
+                    matching.click()
+                else:
+                    page.locator("[data-photo-select-all]").check()
                 try:
                     page.wait_for_function("(n)=>Number(document.querySelector('[data-photo-count]').textContent)===n",arg=total,timeout=15000)
                     checks["all_matching_selection"]=True
