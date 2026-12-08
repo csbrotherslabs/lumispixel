@@ -1581,3 +1581,81 @@ document.addEventListener('click', async (event) => {
     event.preventDefault();
   });
 })();
+
+/* Album cover preview: delegated listeners also support the AJAX details drawer. */
+(() => {
+  const urls = new WeakMap();
+  function update(editor) {
+    const input = editor.querySelector('input[type=file]');
+    const preview = editor.querySelector('[data-cover-preview]');
+    const original = editor.querySelector('[data-cover-original]');
+    const empty = editor.querySelector('[data-cover-empty]');
+    const reset = editor.querySelector('[data-cover-reset]');
+    const status = editor.querySelector('[data-cover-status]');
+    const stage = editor.querySelector('[data-cover-drop]');
+    if (!input || !preview || !status) return;
+    const previous = urls.get(editor);
+    if (previous) URL.revokeObjectURL(previous);
+    urls.delete(editor);
+    preview.removeAttribute('src');
+    const file = input.files?.[0];
+    const image = file && (!file.type || file.type.startsWith('image/'));
+    if (image) {
+      const url = URL.createObjectURL(file);
+      urls.set(editor, url);
+      preview.src = url;
+    }
+    preview.hidden = !image;
+    if (original) original.hidden = !!image;
+    empty.hidden = !!original || !!image;
+    reset.hidden = !file;
+    stage.classList.toggle('has-cover', !!original || !!image);
+    status.textContent = file ? (image ? 'New cover: ' + file.name : 'Selected file is not an image. Choose an image file.') : (original ? 'Current cover · choose a file to replace' : 'No cover selected');
+  }
+  document.addEventListener('change', event => {
+    const input = event.target.closest?.('[data-album-cover-editor] input[type=file]');
+    if (input) update(input.closest('[data-album-cover-editor]'));
+  });
+  document.addEventListener('click', event => {
+    const reset = event.target.closest?.('[data-cover-reset]');
+    if (!reset) return;
+    const editor = reset.closest('[data-album-cover-editor]');
+    const input = editor.querySelector('input[type=file]');
+    input.value = '';
+    update(editor);
+    input.focus();
+  });
+  for (const type of ['dragover','dragleave','drop']) {
+    document.addEventListener(type, event => {
+      const stage = event.target.closest?.('[data-cover-drop]');
+      if (!stage) return;
+      event.preventDefault();
+      stage.classList.toggle('is-dragover', type === 'dragover');
+      if (type !== 'drop') return;
+      const editor = stage.closest('[data-album-cover-editor]');
+      const input = editor.querySelector('input[type=file]');
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      if (file.type && !file.type.startsWith('image/')) {
+        editor.querySelector('[data-cover-status]').textContent = 'Choose an image file.';
+        return;
+      }
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        update(editor);
+      } catch {
+        editor.querySelector('[data-cover-status]').textContent = 'Use the file chooser to select your cover.';
+      }
+    });
+  }
+  // Release object URLs before a dynamically loaded drawer is discarded.
+  document.addEventListener('close', event => {
+    event.target.querySelectorAll?.('[data-album-cover-editor]').forEach(editor => {
+      const url = urls.get(editor);
+      if (url) URL.revokeObjectURL(url);
+      urls.delete(editor);
+    });
+  }, true);
+})();
