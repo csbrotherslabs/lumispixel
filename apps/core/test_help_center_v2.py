@@ -161,6 +161,8 @@ class SimplifiedHelpCenterTests(TestCase):
             self.assertEqual(response["X-Content-Type-Options"], "nosniff")
             self.assertIn("attachment", response["Content-Disposition"])
             self.assertIn("no-store", response["Cache-Control"])
-            response.close()
+            # Exhaust the test client's streaming wrapper so request_finished
+            # cannot retire the shared PostgreSQL TestCase connection.
+            self.assertEqual(b"".join(response.streaming_content), b"hello")
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(url(public)).status_code, 404)
