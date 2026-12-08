@@ -2443,23 +2443,32 @@ def edit_album(request, pk):
 def album_workspace(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery", "cover_photo"), pk=pk)
     from .tenant_integrity import consistent
+    gallery = album.gallery
     memberships = consistent(album.album_photos.all()).select_related("photo")
     album_total = memberships.count()
     query = request.GET.get("q", "").strip()
     if query:
         memberships = memberships.filter(photo__original_name__icontains=query)
     ordering = {"newest": "-photo__created_at", "name": "photo__original_name", "order": "position"}
-    memberships = memberships.order_by(ordering.get(request.GET.get("sort"), "position"), "pk")
+    sort = request.GET.get("sort", "order")
+    if sort not in ordering:
+        sort = "order"
+    memberships = memberships.order_by(ordering[sort], "pk")
     photo_page = Paginator(memberships, 60).get_page(request.GET.get("page"))
     memberships = list(photo_page.object_list)
     for membership in memberships:
         membership.photo.gallery = album.gallery
         membership.thumbnail_url = membership.photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else ""
     other_albums = consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))
-    retained = request.GET.copy()
-    retained.pop("page", None)
+    album_header_cover = ""
+    if album.cover_image:
+        album_header_cover = album.cover_image.url
+    elif album.cover_photo_id:
+        album.cover_photo.gallery = gallery
+        album_header_cover = album.cover_photo.thumbnail_url
+    retained = urlencode({"q": query, "sort": sort})
     context = _dashboard_context(request, "all_galleries", album.name)
-    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained.urlencode(), "album_total": album_total})
+    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained, "album_total": album_total, "album_header_cover": album_header_cover, "album_photo_q": query, "album_photo_sort": sort})
     return render(request, "photographer_workspace/galleries/album_workspace.html", context)
 
 
