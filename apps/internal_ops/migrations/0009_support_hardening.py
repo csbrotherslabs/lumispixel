@@ -10,6 +10,8 @@ class Migration(migrations.Migration):
         migrations.AlterField(model_name="supportticketattachment", name="file",
             field=models.FileField(upload_to=apps.internal_ops.models.support_attachment_upload_to,
                 storage=apps.internal_ops.support_storage.SupportAttachmentStorage())),
+        migrations.AddField(model_name="supportticket", name="customer_last_read_comment_id",
+            field=models.PositiveBigIntegerField(null=True, blank=True, editable=False)),
         migrations.AddField(model_name="supportticket", name="submission_nonce",
             field=models.CharField(max_length=32, null=True, blank=True, editable=False)),
         migrations.AddField(model_name="supportticketcomment", name="submission_nonce",
