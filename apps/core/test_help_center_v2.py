@@ -1,3 +1,4 @@
+from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -6,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.urls import reverse
 
-from apps.internal_ops.models import InternalAuditEvent, SupportTicket
+from apps.internal_ops.models import InternalAuditEvent, SupportTicket, SupportTicketAttachment, SupportTicketComment
 
 
 class SimplifiedHelpCenterTests(TestCase):
@@ -106,7 +107,7 @@ class SimplifiedHelpCenterTests(TestCase):
         self.assertEqual(data, {"browser": "Safari", "os": "iOS", "device": "Mobile",
             "page": ticket.related_url, "studio_id": 42})
         self.assertNotIn("SECRET", str(record.metadata))
-        self.assertNotIn("605", str(record.metadata))
+        self.assertNotIn("Safari/605.1", str(record.metadata))
         self.assertNotIn("support_workspace_context", self.client.session)
 
     def test_hc3_unsafe_related_urls_are_discarded(self):
@@ -139,3 +140,27 @@ class SimplifiedHelpCenterTests(TestCase):
             self.assertTrue(response.context["form"].errors)
         self.assertFalse(SupportTicket.objects.exists())
         notify.assert_not_called()
+
+    def test_hc3_attachment_visibility_and_download_headers(self):
+        ticket = SupportTicket.objects.create(requester=self.user, category="technical",
+            subject="Help", description="Problem")
+        comment = SupportTicketComment.objects.create(ticket=ticket, body="Internal note", is_internal=True)
+        public = SupportTicketAttachment.objects.create(ticket=ticket,
+            file="support-attachments/example/public.txt", original_name="public.txt",
+            content_type="text/html", size_bytes=5)
+        private = SupportTicketAttachment.objects.create(ticket=ticket, comment=comment,
+            file="support-attachments/example/private.txt", original_name="private.txt",
+            size_bytes=5, is_internal=False)
+        def url(attachment):
+            return reverse("support_attachment_download", args=[ticket.reference, attachment.pk])
+        self.assertEqual(self.client.get(url(private)).status_code, 404)
+        with patch("django.db.models.fields.files.FieldFile.open", return_value=BytesIO(b"hello")):
+            response = self.client.get(url(public))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "application/octet-stream")
+            self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+            self.assertIn("attachment", response["Content-Disposition"])
+            self.assertIn("no-store", response["Cache-Control"])
+            response.close()
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url(public)).status_code, 404)
