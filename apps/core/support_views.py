@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core import signing
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q, Value, BigIntegerField
 from django.db.models.functions import Coalesce
 from urllib.parse import urlencode
 from django.utils import timezone
@@ -137,7 +137,10 @@ def help_center(request):
             tickets = tickets.filter(status=status_filter)
         staff_replies = SupportTicketComment.objects.filter(ticket_id=OuterRef("pk"), is_internal=False).exclude(
             author_user_id=request.user.pk, author_employee__isnull=True
-        ).filter(created_at__gt=Coalesce(OuterRef("customer_last_read_at"), OuterRef("created_at")))
+        ).filter(Q(ticket__customer_last_read_at__isnull=True)
+            | Q(created_at__gt=OuterRef("customer_last_read_at"))
+            | Q(created_at=OuterRef("customer_last_read_at"), pk__gt=Coalesce(
+                OuterRef("customer_last_read_comment_id"), Value(0), output_field=BigIntegerField())))
         tickets = tickets.annotate(has_unread=Exists(staff_replies)).order_by("-updated_at", "-pk")
         history_query = urlencode({"tab": "requests", "q": search, "status": status_filter})
         ticket_page = Paginator(tickets, 15).get_page(request.GET.get("page"))
@@ -250,10 +253,12 @@ def support_ticket_detail(request, reference):
     for comment in conversation:
         comment.is_customer = comment.author_user_id == request.user.pk and not comment.author_employee_id
     if request.method == "GET" and conversation_page.number == 1 and conversation:
-        newest = conversation[-1].created_at
+        newest = conversation[-1]
         SupportTicket.objects.filter(pk=ticket.pk, requester=request.user).filter(
-            Q(customer_last_read_at__isnull=True) | Q(customer_last_read_at__lt=newest)
-        ).update(customer_last_read_at=newest)
+            Q(customer_last_read_at__isnull=True) | Q(customer_last_read_at__lt=newest.created_at)
+            | Q(customer_last_read_at=newest.created_at, customer_last_read_comment_id__isnull=True)
+            | Q(customer_last_read_at=newest.created_at, customer_last_read_comment_id__lt=newest.pk)
+        ).update(customer_last_read_at=newest.created_at, customer_last_read_comment_id=newest.pk)
     initial_attachments = ticket.attachments.filter(comment__isnull=True, is_internal=False)
     return render(request, "core/support_ticket_detail.html", {
         "ticket": ticket,
