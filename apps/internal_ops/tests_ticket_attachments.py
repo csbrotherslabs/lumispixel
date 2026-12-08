@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -15,7 +16,7 @@ User = get_user_model()
 TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="lumispixel-support-tests-")
 
 
-@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+@override_settings(MEDIA_ROOT=str(Path(TEST_MEDIA_ROOT) / "public"), PRIVATE_MEDIA_ROOT=str(Path(TEST_MEDIA_ROOT) / "private"))
 class SupportTicketAttachmentTests(TestCase):
     @classmethod
     def tearDownClass(cls):
