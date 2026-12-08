@@ -1,0 +1,15 @@
+<form method="post" enctype="multipart/form-data" data-al4-details-form action="{% url 'photographer_workspace:edit_album' album.pk %}?drawer=1">
+  {% csrf_token %}
+  <div class="lp-al4-form-fields">
+    {% for field in form %}
+      <div class="lp-al4-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+        {{ field }}
+        {% if field.name == 'visibility' %}<small>Client visibility remains subject to the parent gallery's access policy.</small>{% elif field.name == 'cover_image' %}<small>Choose a new custom cover image, or leave this blank to keep your current cover. You can also set an album photo as cover from the photo toolbar.</small>{% elif field.name == 'display_order' %}<small>Lower numbers appear first.</small>{% endif %}
+        <p class="lp-al4-field-error" data-field-error="{{ field.name }}" hidden></p>
+      </div>
+    {% endfor %}
+  </div>
+  <p class="lp-al4-feedback" data-al4-save-feedback role="status"></p>
+  <footer class="lp-al4-dialog-footer"><button type="button" class="lp-button lp-button--secondary lp-button--md" data-al4-close>Cancel</button><button type="submit" class="lp-button lp-button--primary lp-button--md"><i class="bi bi-check-lg" aria-hidden="true"></i>Save Changes</button></footer>
+</form>
