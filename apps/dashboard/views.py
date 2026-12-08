@@ -2063,27 +2063,8 @@ def gallery_workspace(request, pk):
         # between two independent one-to-many relations for the entire gallery.
         photo_page = Paginator(photos, 60).get_page(request.GET.get("page"))
         photos = list(photo_page.object_list)
-        photo_ids = [photo.pk for photo in photos]
-        metrics = {row["pk"]: row for row in consistent(gallery.photos.filter(pk__in=photo_ids)).order_by().values("pk").annotate(
-            client_favorite_count=Count(
-                "analytics_events",
-                filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.FAVORITE),
-                distinct=True,
-            ),
-            client_download_count=Count(
-                "analytics_events",
-                filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD),
-                distinct=True,
-            ),
-            client_comment_count=Count("client_comments", distinct=True),
-        )}
-        # The scoped query already verified gallery/photographer ownership.
-        # Reuse the loaded gallery for per-photo signed URL validation.
-        for photo in photos:
-            photo.gallery = gallery
-            counts = metrics.get(photo.pk, {})
-            for key in ("client_favorite_count", "client_download_count", "client_comment_count"):
-                setattr(photo, key, counts.get(key, 0))
+        from apps.dashboard.photo_management import prepare_photo_cards
+        prepare_photo_cards(gallery, photos)
         retained = request.GET.copy()
         retained.pop("page", None)
         retained.pop("selection", None)
@@ -2456,8 +2437,9 @@ def album_workspace(request, pk):
     memberships = memberships.order_by(ordering[sort], "pk")
     photo_page = Paginator(memberships, 60).get_page(request.GET.get("page"))
     memberships = list(photo_page.object_list)
+    from apps.dashboard.photo_management import prepare_photo_cards
+    prepare_photo_cards(gallery, [membership.photo for membership in memberships])
     for membership in memberships:
-        membership.photo.gallery = album.gallery
         membership.thumbnail_url = membership.photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else ""
     other_albums = consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))
     album_header_cover = ""
