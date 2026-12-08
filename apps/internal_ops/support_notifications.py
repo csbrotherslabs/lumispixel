@@ -28,9 +28,8 @@ def _internal_ticket_url(ticket):
 def _support_profiles(ticket):
     if ticket.assignee and can_access_ticket(ticket.assignee.user, ticket):
         return [ticket.assignee]
-    if not ticket.queue_id:
-        return []
-    return [profile for profile in eligible_assignees().filter(department_id=ticket.queue_id)
+    # Unassigned or deactivated owners fall back to central support.
+    return [profile for profile in eligible_assignees().filter(department__code="customer-support")
             if can_access_ticket(profile.user, ticket)]
 
 
@@ -97,7 +96,7 @@ def notify_ticket_created(ticket):
     support_profiles = _support_profiles(ticket)
     support_subject = f"New support ticket {ticket.reference}: Support request"
     support_plain = (
-        f"New ticket from {ticket.requester.display_name} ({ticket.requester.email}).\n"
+        f"New support request {ticket.reference}.\n"
         f"Category: {ticket.get_category_display()}\n\n"
         f"Open ticket: {_internal_ticket_url(ticket)}"
     )
@@ -106,7 +105,7 @@ def notify_ticket_created(ticket):
         support_plain,
         _html(
             "New support ticket",
-            f"{ticket.requester.display_name} submitted a new {ticket.get_category_display().lower()} request.",
+            "A customer submitted a new support request.",
             ticket,
             "Open in LumisPixel Internal",
             _internal_ticket_url(ticket),
@@ -118,7 +117,7 @@ def notify_ticket_created(ticket):
     _notify_internal(
         ticket,
         title=f"New support ticket {ticket.reference}",
-        message=f"{ticket.requester.display_name} submitted: Support request",
+        message="A new request is awaiting review.",
         profiles=support_profiles,
     )
 
@@ -127,7 +126,7 @@ def notify_customer_reply(ticket, comment):
     support_profiles = _support_profiles(ticket)
     subject = f"Customer replied to {ticket.reference}: Support request"
     plain = (
-        f"{ticket.requester.display_name} replied to ticket {ticket.reference}.\n\n"
+        f"A customer replied to ticket {ticket.reference}.\n\n"
         f"Open ticket: {_internal_ticket_url(ticket)}"
     )
     _send(
@@ -135,7 +134,7 @@ def notify_customer_reply(ticket, comment):
         plain,
         _html(
             "Customer replied",
-            f"{ticket.requester.display_name} sent a new reply on this support ticket.",
+            "A customer sent a new reply on this support ticket.",
             ticket,
             "Open in LumisPixel Internal",
             _internal_ticket_url(ticket),
@@ -147,7 +146,7 @@ def notify_customer_reply(ticket, comment):
     _notify_internal(
         ticket,
         title=f"Customer replied to {ticket.reference}",
-        message=f"{ticket.requester.display_name} added a new reply to Support request.",
+        message="A customer reply is available.",
         profiles=support_profiles,
     )
 
