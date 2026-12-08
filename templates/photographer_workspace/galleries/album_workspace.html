@@ -34,7 +34,7 @@
     </div>{% endif %}
   </header>
   {% if can_manage_album and other_albums %}<details class="lp-al2-details" data-album-details><summary><i class="bi bi-folder-symlink" aria-hidden="true"></i><span>Move targets</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="lp-al2-details-body">{% if other_albums %}<section class="lp-album-drop-list lp-al2-drop-list"><h2>Move to another album</h2><p>Drag selected photos onto a collection, or choose a destination in the selection toolbar.</p><div class="lp-al2-drop-targets">{% for target in other_albums %}<div data-album-target-id="{{ target.pk }}" data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection" aria-hidden="true"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</div></section>{% endif %}
-    </div></div></details>{% endif %}
+    </div></details>{% endif %}
   <section class="lp-al2-photo-area" aria-labelledby="album-photos-heading">
     <h2 id="album-photos-heading" class="lp-photo-section-sr">Album Photos</h2>
     <div class="lp-photo-controlbar">
@@ -42,7 +42,7 @@
       <div class="lp-photo-controlbar__view">
         <div class="lp-photo-controlbar__selection-group">
           {% if can_manage_album and memberships %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-all><span>{% if photo_page.has_other_pages %}Select this page{% elif album_photo_q %}Select all matching photos{% else %}Select all{% endif %} ({{ memberships|length }})</span></label>{% endif %}
-          {% if can_manage_album and photo_page.has_other_pages %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-matching data-total="{{ photo_page.paginator.count }}"><span>{% if album_photo_q %}Select all matching photos{% else %}Select all photos{% endif %} ({{ photo_page.paginator.count }})</span></label><small class="lp-al2-selection-hint">Up to 900 photos per operation. Selection is retained across pages.</small>{% endif %}
+          {% if can_manage_album and photo_page.has_other_pages %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-matching data-total="{{ photo_page.paginator.count }}"{% if photo_page.paginator.count > 900 %} disabled{% endif %}><span>{% if album_photo_q %}Select all matching photos{% else %}Select all photos{% endif %} ({{ photo_page.paginator.count }})</span></label><small class="lp-al2-selection-hint">{% if photo_page.paginator.count > 900 %}Narrow your search to select all matching photos. {% endif %}Up to 900 photos per operation. Selection is retained across pages.</small>{% endif %}
         </div>
         <span class="lp-photo-controlbar__result-count" data-photo-result-count>{% if album_photo_q %}{{ photo_page.paginator.count }} of {{ album_total }} photos{% else %}{{ photo_page.paginator.count }} photo{{ photo_page.paginator.count|pluralize }}{% endif %}</span>
         {% include "photographer_workspace/galleries/components/photo_size.html" %}
