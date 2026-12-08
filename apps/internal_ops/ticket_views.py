@@ -137,6 +137,9 @@ def ticket_detail(request, reference):
         "is_internal_superuser": request.user.is_superuser,
         "active_nav": "tickets",
         "ticket": ticket,
+        "support_diagnostics": (InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.SUPPORT,
+            action="support.intake.created", target_type="support_ticket", target_id=ticket.reference)
+            .values_list("metadata", flat=True).first() or {}).get("diagnostics", {}),
         "employees": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).select_related("user", "department"),
         "departments": Department.objects.filter(is_active=True),
         "status_choices": SupportTicket.Status.choices,
