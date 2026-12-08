@@ -38,7 +38,8 @@
     catch { filename.hidden = false; filename.textContent = 'Use the file chooser to add your attachment.'; }
   });
   const submit = form.querySelector('button[type=submit]');
+  const idleContent = submit.innerHTML;
   form.addEventListener('submit', () => { submit.disabled = true; submit.textContent = submit.dataset.idleLabel ? 'Sending…' : 'Submitting…'; });
   window.addEventListener('pagehide', clearPreview);
-  window.addEventListener('pageshow', () => { submit.disabled = false; submit.textContent = submit.dataset.idleLabel || 'Submit Request'; sync(); });
+  window.addEventListener('pageshow', () => { submit.disabled = false; submit.innerHTML = idleContent; sync(); });
 })();
