@@ -212,6 +212,7 @@ class SupportTicket(models.Model):
     due_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
     customer_last_read_at = models.DateTimeField(null=True, blank=True)
+    customer_last_read_comment_id = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     submission_nonce = models.CharField(max_length=32, null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
