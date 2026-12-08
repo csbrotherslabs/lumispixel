@@ -3,7 +3,7 @@
   <div class="lp-al4-form-fields">
     {% for field in form %}
       <div class="lp-al4-field">
-        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark" aria-hidden="true"> *</span>{% endif %}</label>
         {{ field }}
         {% if field.name == 'visibility' %}<small>Client visibility remains subject to the parent gallery's access policy.</small>{% elif field.name == 'cover_image' %}<small>Choose a new custom cover image, or leave this blank to keep your current cover. You can also set an album photo as cover from the photo toolbar.</small>{% elif field.name == 'display_order' %}<small>Lower numbers appear first.</small>{% endif %}
         <p class="lp-al4-field-error" data-field-error="{{ field.name }}" hidden></p>
