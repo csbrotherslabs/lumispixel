@@ -129,11 +129,13 @@
             <div class="lpp-nav__actions">
                 {% if request.user.is_authenticated %}
                     {% unread_notifications as nav_unread_count %}
-                    <a class="nav-notification-link lpp-nav__notification" href="{% url 'notifications:index' %}" data-notification-open aria-haspopup="dialog" aria-controls="notification-drawer" aria-expanded="false" aria-label="Notifications{% if nav_unread_count %}, {{ nav_unread_count }} unread{% endif %}"><i class="bi bi-bell" aria-hidden="true"></i>{% if nav_unread_count %}<span>{% if nav_unread_count > 10 %}10+{% else %}{{ nav_unread_count }}{% endif %}</span>{% endif %}</a>
-                    <details class="lpp-nav__account" data-lpp-disclosure>
-                        <summary aria-label="Your account" aria-controls="lpp-nav-account">
-                            <img src="{% static 'img/default-avatar.svg' %}"{% if request.user.has_client_profile and request.user.client_profile.profile_photo %} data-lpp-nav-image="{{ request.user.client_profile.profile_photo.url }}"{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %} data-lpp-nav-image="{{ request.user.photographer_profile.profile_photo.url }}"{% endif %} width="32" height="32" alt="" class="lpp-nav__avatar" decoding="async" fetchpriority="low">
-                            <span>{{ request.user.first_name|default:request.user.get_username }}</span><span class="lpp-nav__chevron" aria-hidden="true"></span>
+                    <div class="lp-account-cluster lp-account-cluster--public">
+                    {% include "partials/account_navigation/notification.html" with bell_class="nav-notification-link lpp-nav__notification" unread=nav_unread_count drawer=True %}
+                    <span class="lp-account-divider" aria-hidden="true"></span>
+                    <details class="lpp-nav__account lp-account-menu" data-lpp-disclosure>
+                        <summary class="lp-account-trigger" aria-label="Your account: {{ request.user.first_name|default:request.user.get_username }}" aria-controls="lpp-nav-account">
+                            <img src="{% static 'img/default-avatar.svg' %}"{% if request.user.has_client_profile and request.user.client_profile.profile_photo %} data-lpp-nav-image="{{ request.user.client_profile.profile_photo.url }}"{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %} data-lpp-nav-image="{{ request.user.photographer_profile.profile_photo.url }}"{% endif %} width="36" height="36" alt="" class="lpp-nav__avatar lp-account-avatar" decoding="async" fetchpriority="low">
+                            {% include "partials/account_navigation/identity.html" with account_name=request.user.first_name|default:request.user.get_username %}<span class="lpp-nav__chevron" aria-hidden="true"></span>
                         </summary>
                         <div class="lpp-nav__account-panel" id="lpp-nav-account">
                             <p class="lpp-nav__account-name">{{ request.user.get_full_name|default:request.user.get_username }}</p>
@@ -147,6 +149,7 @@
                             <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sign Out</button></form>
                         </div>
                     </details>
+                    </div>
                 {% else %}
                     <a class="lpp-nav__signin" href="{% url 'accounts:login' %}">Sign In</a>
                     <a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Get Started <span aria-hidden="true">↗</span></a>
