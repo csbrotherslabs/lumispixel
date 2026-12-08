@@ -11,7 +11,7 @@ from apps.accounts.models import PhotographerProfile
 from apps.dashboard.test_dashboard import make_user
 from apps.galleries.models import (
     AccessToken, Album, AlbumPhoto, Gallery, GalleryAnalyticsEvent, GalleryInvitation,
-    GalleryPhoto, GallerySettings,
+    GalleryPhoto, GalleryPhotoComment, GallerySettings,
 )
 from apps.galleries.tests import TEST_MEDIA_DELIVERY_SETTINGS
 
@@ -183,6 +183,65 @@ class GalleryPagingTests(TestCase):
         blank = Album.objects.create(gallery=self.gallery, name="Empty collection")
         response = self.client.get(reverse("photographer_workspace:album_workspace", args=[blank.pk]))
         self.assertContains(response, "No photos in this album")
+
+    def test_al3_shared_cards_show_same_photo_metrics_and_scoped_actions(self):
+        photo = self.photos[-1]
+        for kind in (GalleryAnalyticsEvent.EventType.FAVORITE,
+                     GalleryAnalyticsEvent.EventType.FAVORITE,
+                     GalleryAnalyticsEvent.EventType.DOWNLOAD):
+            GalleryAnalyticsEvent.objects.create(gallery=self.gallery,
+                photographer=self.studio, related_photo=photo, event_type=kind)
+        for body in ("First comment", "Second comment"):
+            GalleryPhotoComment.objects.create(gallery=self.gallery,
+                photo=photo, author=self.owner, body=body)
+        Album.objects.filter(pk=self.last_album.pk).update(cover_photo=photo)
+        self.client.force_login(self.owner)
+        gallery = self.client.get(self.workspace, {"tab": "photos", "q": photo.original_name})
+        album = self.client.get(reverse("photographer_workspace:album_workspace", args=[self.last_album.pk]))
+        for response in (gallery, album):
+            self.assertEqual(response.status_code, 200)
+            self.assertTemplateUsed(response, "photographer_workspace/galleries/components/photo_card.html")
+            self.assertTemplateUsed(response, "photographer_workspace/galleries/components/photo_preview.html")
+            self.assertTemplateUsed(response, "photographer_workspace/galleries/components/photo_filter.html")
+            self.assertTemplateUsed(response, "photographer_workspace/galleries/components/photo_size.html")
+            self.assertContains(response, "data-photo-preview-dialog", count=1)
+            self.assertContains(response, f'data-preview-photo-id="{photo.pk}"')
+            self.assertContains(response, 'aria-label="2 favorites"')
+            self.assertContains(response, 'aria-label="2 comments"')
+            self.assertContains(response, 'aria-label="1 downloads"')
+            self.assertContains(response, "variant=thumbnail")
+            self.assertContains(response, "variant=preview")
+            self.assertNotContains(response, "First comment")
+        self.assertContains(gallery, 'data-photo-action="delete"')
+        self.assertContains(gallery, 'data-photo-action="cover"')
+        self.assertContains(gallery, "data-photo-move")
+        self.assertNotContains(album, 'data-photo-action="delete"')
+        self.assertNotContains(album, 'data-photo-action="cover"')
+        self.assertNotContains(album, "data-photo-move")
+        self.assertContains(album, "data-album-photo-check", count=1)
+        self.assertContains(album, 'class="lp-photo-card__cover"', count=1)
+        self.assertNotContains(gallery, 'class="lp-photo-card__cover"')
+        self.assertContains(album, "Remove from Album")
+        feedback = self.client.get(reverse("photographer_workspace:gallery_photo_comments", args=[photo.pk]))
+        self.assertContains(feedback, "First comment")
+        self.assertContains(feedback, "Second comment")
+
+    def test_al3_album_metrics_do_not_add_per_photo_queries(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        with CaptureQueriesContext(connection) as small:
+            response = self.client.get(url, {"page": 2})
+        self.assertEqual(len(response.context["memberships"]), 5)
+        with CaptureQueriesContext(connection) as large:
+            response = self.client.get(url)
+        self.assertEqual(len(response.context["memberships"]), 60)
+        self.assertLessEqual(len(large), len(small) + 1)
+        with self.assertNumQueries(0):
+            for membership in response.context["memberships"]:
+                self.assertEqual(membership.photo.gallery.pk, self.gallery.pk)
+                self.assertEqual(membership.photo.client_favorite_count, 0)
+                self.assertEqual(membership.photo.client_download_count, 0)
+                self.assertEqual(membership.photo.client_comment_count, 0)
 
     def test_all_four_delivered_designs_and_preview_have_real_page_links(self):
         for design in Gallery.DesignTemplate.values:
