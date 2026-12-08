@@ -143,6 +143,21 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(len(second.context["memberships"]), 5)
         self.assertEqual(first.context["album_total"], 65)
 
+    @override_settings(GALLERY_STORAGE_BACKEND="default")
+    def test_album_cover_local_storage_uses_authorized_media_route(self):
+        self.client.force_login(self.owner)
+        photo = self.photos[0]
+        Album.objects.filter(pk=self.album.pk).update(cover_photo=photo)
+        expected = reverse("photographer_workspace:gallery_photo_media", args=[photo.pk])
+        workspace_url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        edit_url = reverse("photographer_workspace:edit_album", args=[self.album.pk])
+        workspace = self.client.get(workspace_url)
+        self.assertEqual(workspace.context["album_header_cover"], expected)
+        edit = self.client.get(edit_url)
+        self.assertEqual(edit.context["current_cover_url"], expected)
+        self.assertContains(self.client.get(edit_url + "?drawer=1"), expected)
+
+    @override_settings(GALLERY_STORAGE_BACKEND="b2")
     def test_al2_album_workspace_reuses_photo_layout_and_preserves_actions(self):
         self.client.force_login(self.owner)
         Album.objects.filter(pk=self.album.pk).update(cover_photo=self.photos[0])
