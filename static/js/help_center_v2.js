@@ -5,9 +5,23 @@
   const input = drop.querySelector('input[type=file]');
   const filename = drop.querySelector('[data-hc2-filename]');
   const remove = drop.querySelector('[data-hc2-remove]');
+  const preview = drop.querySelector('[data-hc4-preview]');
+  let previewUrl;
+  function clearPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = undefined;
+    if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+  }
   function sync() {
+    clearPreview();
     const file = input.files[0];
     filename.textContent = file ? file.name + (file.size > 10 * 1024 * 1024 ? ' — exceeds the 10 MB limit' : '') : '';
+    if (preview && file && file.size <= 10 * 1024 * 1024 &&
+        /^(image\/jpeg|image\/png|image\/webp|image\/gif)$/.test(file.type)) {
+      previewUrl = URL.createObjectURL(file);
+      preview.src = previewUrl;
+      preview.hidden = false;
+    }
     filename.hidden = !file;
     remove.hidden = !file;
     input.setCustomValidity(file && file.size > 10 * 1024 * 1024 ? 'Choose a file no larger than 10 MB.' : '');
@@ -24,6 +38,7 @@
     catch { filename.hidden = false; filename.textContent = 'Use the file chooser to add your attachment.'; }
   });
   const submit = form.querySelector('button[type=submit]');
-  form.addEventListener('submit', () => { submit.disabled = true; submit.textContent = 'Submitting…'; });
-  window.addEventListener('pageshow', () => { submit.disabled = false; submit.textContent = 'Submit Request'; sync(); });
+  form.addEventListener('submit', () => { submit.disabled = true; submit.textContent = submit.dataset.idleLabel ? 'Sending…' : 'Submitting…'; });
+  window.addEventListener('pagehide', clearPreview);
+  window.addEventListener('pageshow', () => { submit.disabled = false; submit.textContent = submit.dataset.idleLabel || 'Submit Request'; sync(); });
 })();
