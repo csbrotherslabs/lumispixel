@@ -34,12 +34,12 @@ def process_event(event_id, callback=None):
                 handler = notifications.notify_customer_reply if event.kind == "customer_reply" else notifications.notify_staff_reply
                 (callback or handler)(ticket, event.comment)
             elif event.kind == "status":
-                if ticket.status != event.context["status"]:
+                if ticket.status != event.context["status"] or Event.objects.filter(ticket=ticket, kind=event.kind, pk__gt=event.pk).exists():
                     event.status = Event.Status.SUPERSEDED
                 else:
                     notifications.notify_ticket_status_changed(ticket, event.context["old_status"], event_id=event.pk)
             elif event.kind == "assigned":
-                if ticket.assignee_id != event.context["assignee_id"]:
+                if ticket.assignee_id != event.context["assignee_id"] or Event.objects.filter(ticket=ticket, kind=event.kind, pk__gt=event.pk).exists():
                     event.status = Event.Status.SUPERSEDED
                 else:
                     notifications.notify_ticket_assigned(ticket, event.context["old_assignee_id"], event_id=event.pk)
