@@ -2,8 +2,14 @@
   {% csrf_token %}
   <div class="lp-al4-form-fields">
     {% for field in form %}
-      <div class="lp-al4-field">
+      <div class="lp-al4-field lp-al4-field--{{ field.name }}">
         <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required-mark" aria-hidden="true"> *</span>{% endif %}</label>
+        {% if field.name == 'cover_image' %}
+          <div class="lp-al4-cover-preview" data-al4-current-cover>
+            {% if current_cover_url %}<img src="{{ current_cover_url }}" alt="Current album cover" decoding="async" width="128" height="88">{% else %}<span class="lp-al4-cover-placeholder"><i class="bi bi-image" aria-hidden="true"></i></span>{% endif %}
+            <div><strong>{% if current_cover_url %}Current cover{% else %}No cover selected{% endif %}</strong><small>{% if album.cover_image %}Custom cover image{% elif album.cover_photo_id %}Selected album photo{% else %}Upload an image or choose a photo from the album.{% endif %}</small></div>
+          </div>
+        {% endif %}
         {{ field }}
         {% if field.name == 'visibility' %}<small>Client visibility remains subject to the parent gallery's access policy.</small>{% elif field.name == 'cover_image' %}<small>Choose a new custom cover image, or leave this blank to keep your current cover. You can also set an album photo as cover from the photo toolbar.</small>{% elif field.name == 'display_order' %}<small>Lower numbers appear first.</small>{% endif %}
         <p class="lp-al4-field-error" data-field-error="{{ field.name }}" hidden></p>
