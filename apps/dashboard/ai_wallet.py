@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from apps.billing.ai_usage import get_usage_balance
 from apps.billing.models import PlanAllowance
-from apps.billing.services import PlanConfigurationError, ensure_subscription, get_allowance
+from apps.billing.services import PlanConfigurationError, ensure_subscription, get_subscription_allowance
 
 
 def _percent(value, total):
@@ -12,9 +12,9 @@ def _percent(value, total):
     return min(round(value / total * 100), 100)
 
 
-def build_ai_wallet(photographer, *, moment=None):
+def build_ai_wallet(photographer, *, moment=None, subscription=None):
     """Return a read-only wallet summary backed by the Phase 2 usage ledger."""
-    subscription = ensure_subscription(photographer)
+    subscription = subscription if subscription is not None else ensure_subscription(photographer)
     base = {
         "plan_code": subscription.plan.code,
         "plan_name": subscription.plan.name,
@@ -35,7 +35,7 @@ def build_ai_wallet(photographer, *, moment=None):
     }
 
     try:
-        allowance = get_allowance(photographer, "ai_monthly_actions")
+        allowance = get_subscription_allowance(subscription, "ai_monthly_actions")
     except PlanConfigurationError:
         return {
             **base,
