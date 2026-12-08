@@ -343,6 +343,16 @@ class GalleryPagingTests(TestCase):
                                                        "target_album": self.hidden_album.pk}).status_code, 403)
         self.assertEqual(self.last_album.photos.count(), 1)
 
+    def test_compact_photo_toolbar_reports_contextual_counts(self):
+        self.client.force_login(self.owner)
+        album_url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        for url, params in ((album_url, {}), (self.workspace, {"tab": "photos"})):
+            for query, expected in (("", "65 photos"), ("photo-06", "5 of 65 photos"), ("not-found", "0 of 65 photos")):
+                response = self.client.get(url, {**params, "q": query})
+                self.assertContains(response, 'data-photo-result-count>' + expected)
+                self.assertContains(response, 'class="lp-photo-section-sr"')
+                self.assertNotContains(response, "Photo library</span><h2>")
+    
     def test_al5_matching_selection_is_album_scoped(self):
         self.client.force_login(self.owner)
         url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
