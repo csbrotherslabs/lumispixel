@@ -180,3 +180,10 @@
 /* Original chapter-style album number, preceding the album name. */
 .lp-al2-title-row .lp-al2-display-order{display:inline-grid;place-items:center;box-sizing:border-box;min-width:38px;min-height:38px;padding:5px 9px;border:1px solid rgba(255,255,255,.3);border-radius:8px;background:rgba(255,255,255,.1);color:inherit;opacity:1;font-size:18px;font-weight:750;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.2}
 .lp-al2-title-row{flex-wrap:nowrap}
+
+/* Override legacy drawer grid now that shared fields contain their own columns. */
+.lp-al4-drawer .lp-al4-form-fields{display:block}
+.lp-al4-drawer .lp-album-fields-main .lp-al4-field,.lp-al4-drawer .lp-album-fields-cover .lp-al4-field{grid-column:auto;grid-row:auto}
+.lp-al4-drawer .lp-album-fields-cover{margin-top:16px}
+.lp-al4-drawer .lp-album-cover-stage{height:150px;aspect-ratio:auto}
+@media(max-width:640px){.lp-al4-drawer .lp-al4-dialog-footer{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lp-al4-drawer .lp-al4-dialog-footer button{min-width:0;width:100%;justify-content:center}.lp-al4-drawer .lp-al4-field :is(input:not([type=file]),select,textarea){font-size:16px}}
