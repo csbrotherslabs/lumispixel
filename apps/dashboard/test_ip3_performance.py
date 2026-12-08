@@ -127,7 +127,7 @@ class GalleryTabReadsTests(TestCase):
         fallback_album = Album.objects.create(gallery=self.gallery, name="Fallback")
         AlbumPhoto.objects.create(album=fallback_album, photo=self.photo, position=2)
         pending = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.studio,
-            original_name="pending.jpg", status=GalleryPhoto.Status.PENDING)
+            original_name="pending.jpg", status=GalleryPhoto.Status.QUEUED)
         AlbumPhoto.objects.create(album=fallback_album, photo=pending, position=1)
         response = self.client.get(self.url, {"tab": "albums", "q": "Fallback"})
         self.assertEqual(response.status_code, 200)
