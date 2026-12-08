@@ -10,24 +10,26 @@
 {% block workspace_content %}
 <script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>
 <div class="lp-workspace-page lp-album-workspace lp-album-workspace--al2 lp-gallery-workspace-modern lp-gallery-workspace-v2">
-  <nav class="lp-al2-breadcrumb" aria-label="Breadcrumb">
-    <a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=albums"><i class="bi bi-arrow-left" aria-hidden="true"></i> Albums</a>
-    <i class="bi bi-chevron-right" aria-hidden="true"></i><span>{{ gallery.name }}</span>
-    <i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">{{ album.name }}</strong>
-  </nav>
-  <header class="lp-al2-header">
-    <div class="lp-al2-identity">
-      <div class="lp-al2-cover">{% if album_header_cover %}<img src="{{ album_header_cover }}" alt="" width="80" height="80" decoding="async">{% else %}<i class="bi bi-collection" aria-hidden="true"></i>{% endif %}</div>
-      <div class="lp-al2-heading">
-        <span class="lp-contract-eyebrow">Album workspace</span>
-        <h1 id="workspace-page-title">{{ album.name }}</h1>
-        <div class="lp-al2-meta"><span><i class="bi bi-images" aria-hidden="true"></i>{{ album_total }} photo{{ album_total|pluralize }}</span><span class="lp-al2-visibility is-{{ album.visibility }}"><i class="bi {% if album.visibility == 'public' %}bi-globe2{% elif album.visibility == 'hidden' %}bi-eye-slash{% else %}bi-lock{% endif %}" aria-hidden="true"></i>{{ album.get_visibility_display }}</span></div>
-        {% if album.description %}<p>{{ album.description }}</p>{% endif %}
+  <header class="lp-workspace-hero lp-al2-header lp-al2-hero">
+    <div class="lp-al2-hero-heading">
+      <nav class="lpw-breadcrumb lp-al2-breadcrumb" aria-label="Breadcrumb">
+        <a href="{% url 'photographer_workspace:dashboard' %}">Photographer Workspace</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <a href="{% url 'photographer_workspace:all_galleries' %}">Galleries</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=albums">{{ gallery.name }}</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <strong aria-current="page">Album</strong>
+      </nav>
+      <div class="lp-al2-identity">
+        <div class="lp-al2-cover">{% if album_header_cover %}<img src="{{ album_header_cover }}" alt="" width="88" height="88" decoding="async">{% else %}<i class="bi bi-collection" aria-hidden="true"></i>{% endif %}</div>
+        <div class="lp-al2-heading">
+          <h1 id="workspace-page-title" class="lp-page-title">{{ album.name }}</h1>
+          <div class="lp-al2-meta"><span><i class="bi bi-images" aria-hidden="true"></i>{{ album_total }} photo{{ album_total|pluralize }}</span><span class="lp-al2-visibility is-{{ album.visibility }}"><i class="bi {% if album.visibility == 'public' %}bi-globe2{% elif album.visibility == 'hidden' %}bi-eye-slash{% else %}bi-lock{% endif %}" aria-hidden="true"></i>{{ album.get_visibility_display }}</span></div>
+          <p class="lp-page-description">{{ album.description|default:"Review and curate photographs in this album." }}</p>
+        </div>
       </div>
     </div>
-    <div class="lp-al2-header-actions">
-      <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit details</a>
-      <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos"><i class="bi bi-images" aria-hidden="true"></i>Browse Gallery Photos</a>
+    <div class="lp-al2-header-actions lp-header-actions">
+      <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos"><i class="bi bi-images" aria-hidden="true"></i><span>Browse Gallery Photos</span></a>
+      <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i><span>Edit details</span><i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </div>
   </header>
   <details class="lp-al2-details" data-album-details>
