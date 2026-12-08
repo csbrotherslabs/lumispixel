@@ -360,91 +360,98 @@ def _record_client_access(request, token, invitation, gallery):
 
 @require_GET
 def client_gallery_access(request, token, search_results=False):
-    token_record, invitation, gallery, permissions, settings = _client_gallery_access(token, request)
+    from apps.core.public_performance import public_phase
+    with public_phase(request, "gallery_access_policy"):
+        token_record, invitation, gallery, permissions, settings = _client_gallery_access(token, request)
     if _is_gallery_owner(request, gallery):
         if search_results:
             return redirect(reverse("galleries:public_semantic_results", args=[gallery.public_id]) + "?" + urlencode({"q": request.GET.get("q", "")}))
         return redirect(reverse("galleries:stable_gallery_access", args=[gallery.public_id]) + ("?" + request.GET.urlencode() if request.GET else ""))
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
-    _record_client_access(request, token_record, invitation, gallery)
+    with public_phase(request, "gallery_access_tracking"):
+        _record_client_access(request, token_record, invitation, gallery)
 
-    favorite_events = GalleryAnalyticsEvent.objects.filter(
-        gallery=gallery, visitor_identifier=token_record.token_hash,
-        event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
-    )
-    if search_results:
-        photo_page, photos, error = _semantic_photo_page(request, gallery)
-        if error is not None:
-            return error
-    else:
-        photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=favorite_events if permissions.favorite_photos else None)
-    albums = list(
-        Album.objects.filter(gallery=gallery)
-        .exclude(visibility=Album.Visibility.HIDDEN)
-        .order_by("display_order", "pk")
-    )
-    photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
-    page_photo_ids = [photo.pk for photo in photos]
-    comments_by_photo = {}
-    if permissions.comment:
-        for comment in GalleryPhotoComment.objects.filter(
-            gallery=gallery,
-            photo_id__in=page_photo_ids,
-        ).select_related("invitation", "author").prefetch_related("reactions"):
-            reactions = list(comment.reactions.all())
-            comment.like_count = sum(r.value == 1 for r in reactions)
-            comment.liked_by_viewer = any(r.value == 1 and r.user_id == request.user.pk for r in reactions)
-            comment.can_delete_for_viewer = _owns_photo_comment(request, comment, invitation)
-            comments_by_photo.setdefault(comment.photo_id, []).append(comment)
-
-    interaction_counts = {}
-    favorite_ids = set()
-    for row in (
-        GalleryAnalyticsEvent.objects.filter(
-            gallery=gallery,
-            related_photo_id__in=page_photo_ids,
-            event_type__in=[
-                GalleryAnalyticsEvent.EventType.FAVORITE,
-                GalleryAnalyticsEvent.EventType.DOWNLOAD,
-                GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
-            ],
+    with public_phase(request, "gallery_page_data"):
+        favorite_events = GalleryAnalyticsEvent.objects.filter(
+            gallery=gallery, visitor_identifier=token_record.token_hash,
+            event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
         )
-        .values("related_photo_id", "event_type")
-        .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
-    ):
-        interaction_counts.setdefault(row["related_photo_id"], {})[row["event_type"]] = row["total"]
-        if row["event_type"] == GalleryAnalyticsEvent.EventType.FAVORITE and row["visitor_total"]:
-            favorite_ids.add(row["related_photo_id"])
+        if search_results:
+            photo_page, photos, error = _semantic_photo_page(request, gallery)
+            if error is not None:
+                return error
+        else:
+            photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=favorite_events if permissions.favorite_photos else None)
+        albums = list(
+            Album.objects.filter(gallery=gallery)
+            .exclude(visibility=Album.Visibility.HIDDEN)
+            .order_by("display_order", "pk")
+        )
+        photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
+        page_photo_ids = [photo.pk for photo in photos]
 
-    for photo in photos:
-        photo.is_client_favorite = photo.pk in favorite_ids
-        photo.client_comment_list = comments_by_photo.get(photo.pk, [])
-        counts = interaction_counts.get(photo.pk, {})
-        photo.client_favorite_count = counts.get(GalleryAnalyticsEvent.EventType.FAVORITE, 0)
-        photo.client_download_count = counts.get(GalleryAnalyticsEvent.EventType.DOWNLOAD, 0)
-        photo.client_view_count = counts.get(GalleryAnalyticsEvent.EventType.PHOTO_VIEW, 0)
-
-    # GalleryStore is one-to-one with the gallery. One query preserves the
-    # same enabled/unexpired eligibility, including non-expiring stores.
-    store = GalleryStore.objects.filter(gallery=gallery, enabled=True).filter(
-        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
-    ).first()
-    print_products = []
-    if permissions.purchase_prints and store:
-        print_products = list(
-            StoreProduct.objects.filter(
-                store=store,
+    with public_phase(request, "gallery_interactions"):
+        comments_by_photo = {}
+        if permissions.comment:
+            for comment in GalleryPhotoComment.objects.filter(
                 gallery=gallery,
-                active=True,
-                product_type__in=[
-                    StoreProduct.ProductType.PRINT,
-                    StoreProduct.ProductType.CANVAS,
-                    StoreProduct.ProductType.FRAMED,
-                    StoreProduct.ProductType.ALBUM,
+                photo_id__in=page_photo_ids,
+            ).select_related("invitation", "author").prefetch_related("reactions"):
+                reactions = list(comment.reactions.all())
+                comment.like_count = sum(r.value == 1 for r in reactions)
+                comment.liked_by_viewer = any(r.value == 1 and r.user_id == request.user.pk for r in reactions)
+                comment.can_delete_for_viewer = _owns_photo_comment(request, comment, invitation)
+                comments_by_photo.setdefault(comment.photo_id, []).append(comment)
+
+        interaction_counts = {}
+        favorite_ids = set()
+        for row in (
+            GalleryAnalyticsEvent.objects.filter(
+                gallery=gallery,
+                related_photo_id__in=page_photo_ids,
+                event_type__in=[
+                    GalleryAnalyticsEvent.EventType.FAVORITE,
+                    GalleryAnalyticsEvent.EventType.DOWNLOAD,
+                    GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
                 ],
-            ).prefetch_related("variants")
-        )
+            )
+            .values("related_photo_id", "event_type")
+            .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
+        ):
+            interaction_counts.setdefault(row["related_photo_id"], {})[row["event_type"]] = row["total"]
+            if row["event_type"] == GalleryAnalyticsEvent.EventType.FAVORITE and row["visitor_total"]:
+                favorite_ids.add(row["related_photo_id"])
+
+        for photo in photos:
+            photo.is_client_favorite = photo.pk in favorite_ids
+            photo.client_comment_list = comments_by_photo.get(photo.pk, [])
+            counts = interaction_counts.get(photo.pk, {})
+            photo.client_favorite_count = counts.get(GalleryAnalyticsEvent.EventType.FAVORITE, 0)
+            photo.client_download_count = counts.get(GalleryAnalyticsEvent.EventType.DOWNLOAD, 0)
+            photo.client_view_count = counts.get(GalleryAnalyticsEvent.EventType.PHOTO_VIEW, 0)
+
+    with public_phase(request, "gallery_store"):
+        # GalleryStore is one-to-one with the gallery. One query preserves the
+        # same enabled/unexpired eligibility, including non-expiring stores.
+        store = GalleryStore.objects.filter(gallery=gallery, enabled=True).filter(
+            Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
+        ).first()
+        print_products = []
+        if permissions.purchase_prints and store:
+            print_products = list(
+                StoreProduct.objects.filter(
+                    store=store,
+                    gallery=gallery,
+                    active=True,
+                    product_type__in=[
+                        StoreProduct.ProductType.PRINT,
+                        StoreProduct.ProductType.CANVAS,
+                        StoreProduct.ProductType.FRAMED,
+                        StoreProduct.ProductType.ALBUM,
+                    ],
+                ).prefetch_related("variants")
+            )
 
     downloads_active = permissions.download_images and (
         not permissions.download_expires_at or permissions.download_expires_at > timezone.now()
