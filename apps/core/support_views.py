@@ -3,7 +3,9 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core import signing
-from django.db.models import Prefetch
+from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models.functions import Coalesce
+from urllib.parse import urlencode
 from django.utils import timezone
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -129,8 +131,26 @@ def help_center(request):
 
     recent_tickets = []
     ticket_page = None
+    search = ""
+    status_filter = "all"
+    history_query = "tab=requests"
     if request.user.is_authenticated and active_tab == "requests":
-        tickets = SupportTicket.objects.filter(requester=request.user).order_by("-updated_at", "-pk")
+        search = request.GET.get("q", "").strip()[:200]
+        status_filter = request.GET.get("status", "all")
+        if status_filter not in {"all", "active", *SupportTicket.Status.values}:
+            status_filter = "all"
+        tickets = SupportTicket.objects.filter(requester=request.user)
+        if search:
+            tickets = tickets.filter(Q(reference__icontains=search) | Q(subject__icontains=search) | Q(description__icontains=search))
+        if status_filter == "active":
+            tickets = tickets.exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED])
+        elif status_filter != "all":
+            tickets = tickets.filter(status=status_filter)
+        staff_replies = SupportTicketComment.objects.filter(ticket_id=OuterRef("pk"), is_internal=False).exclude(
+            author_user_id=request.user.pk, author_employee__isnull=True
+        ).filter(created_at__gt=Coalesce(OuterRef("customer_last_read_at"), OuterRef("created_at")))
+        tickets = tickets.annotate(has_unread=Exists(staff_replies)).order_by("-updated_at", "-pk")
+        history_query = urlencode({"tab": "requests", "q": search, "status": status_filter})
         ticket_page = Paginator(tickets, 15).get_page(request.GET.get("page"))
         recent_tickets = ticket_page.object_list
 
@@ -140,6 +160,10 @@ def help_center(request):
         "recent_tickets": recent_tickets,
         "active_tab": active_tab,
         "ticket_page": ticket_page,
+        "search": search,
+        "status_filter": status_filter,
+        "status_choices": SupportTicket.Status.choices,
+        "history_query": history_query,
         "submission_token": token,
         "automatic_page": initial_url,
     })
@@ -155,44 +179,82 @@ def support_ticket_detail(request, reference):
         requester=request.user,
     )
 
+    reply_body = ""
+    reply_error = ""
     if request.method == "POST":
-        body = request.POST.get("body", "").strip()
-        upload = request.FILES.get("attachment")
-        if not body and not upload:
-            messages.error(request, "Enter a reply or attach a file before sending.")
-        elif ticket.status == SupportTicket.Status.CLOSED:
-            messages.error(request, "This ticket is closed and can no longer receive replies.")
+        action = request.POST.get("action", "reply")
+        reply_body = request.POST.get("body", "").strip()
+        uploads = request.FILES.getlist("attachment")
+        upload = uploads[0] if uploads else None
+        if action not in {"reply", "reopen"}:
+            reply_error = "Unknown support action."
+        elif len(reply_body) > 12000:
+            reply_error = "Keep your reply within 12,000 characters."
+        elif len(uploads) > 1:
+            reply_error = "Choose one attachment per reply."
+        elif action == "reply" and not reply_body and not upload:
+            reply_error = "Enter a reply or attach a file before sending."
+        elif action == "reopen" and upload:
+            reply_error = "Reopen the request before adding an attachment."
         else:
             try:
                 if upload:
                     validate_support_attachment(upload)
             except ValidationError as exc:
-                messages.error(request, exc.messages[0])
-            else:
-                with transaction.atomic():
+                reply_error = exc.messages[0]
+
+        if not reply_error:
+            with transaction.atomic():
+                # Check current state under a row lock, not the stale GET state.
+                ticket = get_object_or_404(SupportTicket.objects.select_for_update(),
+                    pk=ticket.pk, requester=request.user)
+                if ticket.status == SupportTicket.Status.CLOSED:
+                    reply_error = "This request is closed. Start a new request if you need help."
+                elif action == "reopen" and ticket.status != SupportTicket.Status.RESOLVED:
+                    reply_error = "Only resolved requests can be reopened."
+                else:
+                    reopened = ticket.status == SupportTicket.Status.RESOLVED
                     comment = SupportTicketComment.objects.create(
-                        ticket=ticket,
-                        author_user=request.user,
-                        body=body,
+                        ticket=ticket, author_user=request.user,
+                        body="I still need help with this request." if action == "reopen" else reply_body,
                         is_internal=False,
                     )
                     if upload:
                         create_support_attachment(ticket=ticket, comment=comment, upload=upload, user=request.user)
-                    if ticket.status == SupportTicket.Status.WAITING_CUSTOMER:
+                    if ticket.status in {SupportTicket.Status.WAITING_CUSTOMER, SupportTicket.Status.RESOLVED}:
                         ticket.status = SupportTicket.Status.OPEN
-                        ticket.save(update_fields=["status", "updated_at"])
-                # Persist the support conversation before attempting optional
-                # notification delivery so SMTP cannot create a partial write.
+                        ticket.resolved_at = None
+                    ticket.save(update_fields=["status", "resolved_at", "updated_at"])
+                    if reopened:
+                        InternalAuditEvent.objects.create(category=InternalAuditEvent.Category.SUPPORT,
+                            action="support.customer.reopened", target_type="support_ticket",
+                            target_id=ticket.reference, summary="Customer reopened resolved request",
+                            metadata={"requester_id": str(request.user.pk)})
+            if not reply_error:
                 _notify_safely(notify_customer_reply, ticket, comment)
-                messages.success(request, "Your reply was sent to LumisPixel Support.")
+                messages.success(request, "Request reopened." if reopened else "Your reply was sent to LumisPixel Support.")
                 return redirect("support_ticket_detail", reference=ticket.reference)
 
-    conversation = ticket.comments.filter(is_internal=False).select_related("author_employee__user", "author_user").prefetch_related(Prefetch("attachments", queryset=SupportTicketAttachment.objects.filter(is_internal=False, ticket=ticket)))
+    # Latest page first; each page is displayed oldest-to-newest.
+    visible = ticket.comments.filter(is_internal=False).order_by("-created_at", "-pk").prefetch_related(
+        Prefetch("attachments", queryset=SupportTicketAttachment.objects.filter(is_internal=False, ticket=ticket)))
+    conversation_page = Paginator(visible, 25).get_page(request.GET.get("page", 1))
+    conversation = list(reversed(list(conversation_page.object_list)))
+    for comment in conversation:
+        comment.is_customer = comment.author_user_id == request.user.pk and not comment.author_employee_id
+    if request.method == "GET" and conversation_page.number == 1 and conversation:
+        newest = conversation[-1].created_at
+        SupportTicket.objects.filter(pk=ticket.pk, requester=request.user).filter(
+            Q(customer_last_read_at__isnull=True) | Q(customer_last_read_at__lt=newest)
+        ).update(customer_last_read_at=newest)
     initial_attachments = ticket.attachments.filter(comment__isnull=True, is_internal=False)
     return render(request, "core/support_ticket_detail.html", {
         "ticket": ticket,
         "conversation": conversation,
+        "conversation_page": conversation_page,
         "initial_attachments": initial_attachments,
+        "reply_body": reply_body,
+        "reply_error": reply_error,
     })
 
 
