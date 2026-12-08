@@ -2,6 +2,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import FileResponse
+from django.core.paginator import Paginator
+from django.views.decorators.cache import never_cache
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -28,7 +30,10 @@ def _has_internal_support_access(user):
     return bool(employee and employee.can_access_internal)
 
 
+@never_cache
+@require_http_methods(["GET", "POST"])
 def help_center(request):
+    active_tab = "requests" if request.method == "GET" and request.GET.get("tab") == "requests" else "contact"
     submitted_reference = request.session.pop("support_ticket_reference", None)
     form = SupportTicketIntakeForm()
 
@@ -61,17 +66,23 @@ def help_center(request):
             return redirect("support_ticket_detail", reference=ticket.reference)
 
     recent_tickets = []
-    if request.user.is_authenticated:
-        recent_tickets = SupportTicket.objects.filter(requester=request.user).select_related("assignee__user")[:5]
+    ticket_page = None
+    if request.user.is_authenticated and active_tab == "requests":
+        tickets = SupportTicket.objects.filter(requester=request.user).order_by("-updated_at", "-pk")
+        ticket_page = Paginator(tickets, 15).get_page(request.GET.get("page"))
+        recent_tickets = ticket_page.object_list
 
     return render(request, "core/help_center.html", {
         "form": form,
         "submitted_reference": submitted_reference,
         "recent_tickets": recent_tickets,
+        "active_tab": active_tab,
+        "ticket_page": ticket_page,
     })
 
 
 @login_required
+@never_cache
 @require_http_methods(["GET", "POST"])
 def support_ticket_detail(request, reference):
     ticket = get_object_or_404(
