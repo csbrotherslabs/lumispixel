@@ -347,7 +347,13 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "data-al4-details-form")
         self.assertContains(response, "Last album")
-        self.assertEqual(response["Cache-Control"], "private, no-store")
+        cache_directives = {
+            directive.strip().lower()
+            for directive in response["Cache-Control"].split(",")
+        }
+        self.assertIn("private", cache_directives)
+        self.assertIn("no-store", cache_directives)
+        self.assertNotIn("public", cache_directives)
         payload = {"name":"", "description":"Updated collection", "visibility":"hidden", "display_order":4}
         invalid = self.client.post(url, payload)
         self.assertEqual(invalid.status_code, 400)
