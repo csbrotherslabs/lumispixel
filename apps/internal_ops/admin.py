@@ -63,10 +63,11 @@ class SupportTicketAdmin(ReadOnlySupportAdmin):
 
 @admin.register(SupportTicketAttachment)
 class SupportTicketAttachmentAdmin(ReadOnlySupportAdmin):
+    exclude = ("file",)
     list_display = ("original_name", "ticket", "is_internal", "size_bytes", "created_at")
     search_fields = ("original_name", "ticket__reference", "ticket__requester__email")
     list_filter = ("is_internal", "created_at")
-    readonly_fields = ("ticket", "comment", "file", "original_name", "content_type", "size_bytes", "uploaded_by_user", "uploaded_by_employee", "is_internal", "created_at")
+    readonly_fields = ("ticket", "comment", "original_name", "content_type", "size_bytes", "uploaded_by_user", "uploaded_by_employee", "is_internal", "created_at")
 
     def has_add_permission(self, request):
         return False
