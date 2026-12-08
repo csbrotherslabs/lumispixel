@@ -289,7 +289,8 @@ class SimplifiedHelpCenterTests(TestCase):
         self.assertContains(response, 'class="hc-premium-category-icon"', count=10)
         self.assertContains(response, 'name="submission_token"')
         self.assertContains(response, 'name="category"', count=10)
-        self.assertContains(response, 'name="description"', count=1)
+        # The shared page head also contains a meta description tag.
+        self.assertContains(response, '<textarea name="description"', count=1)
         self.assertContains(response, 'name="attachment"', count=1)
         history = self.client.get(self.url, {"tab": "requests"})
         self.assertContains(history, '<select id="hc4-status" name="status">')
