@@ -100,6 +100,7 @@ def dashboard(request):
     counts = notifications.aggregate(total=Count("pk"), unread=Count("pk", filter=Q(is_read=False)))
     request._notification_unread = (user.pk, counts["unread"])
     return render(request,"clients/dashboard.html",{
+        "client_dashboard_shell":True,
         "client_profile":profile,
         "display_name":display_name,
         "find_photos_url":reverse("accounts:find-photos-placeholder"),
