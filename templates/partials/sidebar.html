@@ -21,12 +21,9 @@
 
         <h6>// Account</h6>
         {% if request.user.is_authenticated %}
-            <div class="mobile-user-summary sidebar-user-summary">
-                <img src="{% static 'img/default-avatar.svg' %}" class="mobile-avatar" alt="Avatar for {{ request.user.get_full_name|default:request.user.username }}">
-                <div>
-                    <strong>{{ request.user.first_name|default:request.user.get_username }}</strong>
-                    <span>{% if request.user.is_staff %}Admin{% elif request.user.can_use_photographer_workspace %}Photographer{% else %}Client{% endif %}</span>
-                </div>
+            <div class="lp-account-cluster lp-account-cluster--public lp-account-cluster--mobile mobile-user-summary sidebar-user-summary">
+                <img src="{% static 'img/default-avatar.svg' %}" class="mobile-avatar lp-account-avatar" width="36" height="36" alt="Avatar for {{ request.user.get_full_name|default:request.user.username }}">
+                {% include "partials/account_navigation/identity.html" with account_name=request.user.first_name|default:request.user.get_username %}
             </div>
             {% include "partials/workspace_switcher.html" with switcher_variant="inline" %}
             <ul class="mobile-account-links sidebar-account-links">

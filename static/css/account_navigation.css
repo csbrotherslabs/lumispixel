@@ -1,0 +1,81 @@
+/* Unified account treatment. Existing disclosure controllers own behavior. */
+.lp-account-cluster{--ac-bg:#24211d;--ac-edge:#a18758;--ac-text:#fffaf1;--ac-muted:#dfc58f;--ac-hover:#ffffff12;--ac-focus:#efce89;display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;padding:3px 5px;box-sizing:border-box;border:1px solid var(--ac-edge);border-radius:14px;background:var(--ac-bg);color:var(--ac-text);box-shadow:0 2px 12px #0002;isolation:auto;flex:none}
+.lp-account-cluster--public{box-shadow:0 0 12px #d6b77c22,inset 0 1px #ffffff14;background:linear-gradient(125deg,#302a23,#201d1b)}
+.lp-account-cluster--client,.lp-account-cluster--workspace{--ac-bg:#fffdf9;--ac-edge:#ccb58d;--ac-text:#28231f;--ac-muted:#76552d;--ac-hover:#ede4d7;--ac-focus:#79551d;box-shadow:0 3px 12px #35291510}
+.lp-account-cluster--internal{--ac-bg:#222c3a;--ac-edge:#617083;--ac-text:#f8fafc;--ac-muted:#e2c797;--ac-hover:#ffffff14;--ac-focus:#f2cd89}
+.lp-account-cluster .lp-account-bell{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;position:relative;flex:0 0 auto;width:auto;min-width:44px;height:44px;min-height:44px;padding:0 7px;margin:0;border:0;border-radius:9px;background:transparent;color:var(--ac-muted);text-decoration:none;box-sizing:border-box;box-shadow:none;transform:none}
+.lp-account-cluster .lp-account-bell svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor}
+.lp-account-cluster .lp-account-bell .lp-notification-count{position:static!important;display:inline-flex;align-items:center;justify-content:center;min-width:0;width:auto;height:auto;inset:auto;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:700 11px/1 system-ui,sans-serif;box-shadow:none;transform:none}
+.lp-account-cluster .lp-account-bell:hover,.lp-account-cluster .lp-account-trigger:hover,.lp-account-cluster .lp-account-trigger[aria-expanded="true"],.lp-account-cluster details[open]>.lp-account-trigger{background:var(--ac-hover);color:var(--ac-text);box-shadow:none;transform:none}
+.lp-account-cluster .lp-account-trigger{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;height:auto;width:auto;padding:3px 6px;border:0;border-radius:9px;background:transparent;color:var(--ac-text);font:inherit;cursor:pointer;list-style:none;box-shadow:none;text-align:left}
+.lp-account-trigger::-webkit-details-marker{display:none}
+.lp-account-cluster .lp-account-trigger:focus-visible,.lp-account-cluster .lp-account-bell:focus-visible{outline:2px solid var(--ac-focus);outline-offset:2px}
+.lp-account-cluster .lp-account-avatar{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;object-fit:cover;border-radius:9px;border:1px solid var(--ac-edge);background:#e5d5b9;color:#362b20;font-size:12px;font-weight:750}
+.lp-account-cluster .lp-account-copy,.lp-account-copy{display:grid;gap:2px;min-width:0;text-align:left;line-height:1.2}
+.lp-account-cluster .lp-account-name,.lp-account-name{display:block;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;color:var(--ac-text,inherit);line-height:1.25}
+.lp-account-cluster .lp-account-role,.lp-account-role{display:block;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:550;color:var(--ac-muted,#bda57e);line-height:1.2}
+.lp-account-cluster .lp-account-divider{height:28px;flex:0 0 1px;background:var(--ac-edge);opacity:.65}
+.lp-account-cluster .lp-account-menu{position:relative;min-width:0;margin:0;padding:0}
+.lp-account-cluster .lp-account-menu::before{display:none}
+.lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account{flex:0 1 auto}
+.lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account>summary{min-height:44px;padding:3px 6px;border:0;background:transparent;gap:8px;color:var(--ac-text)}
+.lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account>summary:hover{background:var(--ac-hover)}
+.lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account>summary>.lp-account-copy{flex:0 1 auto;max-width:128px}
+.lpp-nav.lpp-public .lp-account-cluster .lpp-nav__avatar{width:36px;height:36px;border-radius:9px;flex:none}
+.lpp-nav.lpp-public .lp-account-cluster .lpp-nav__notification{width:auto;height:44px;flex:0 0 auto}
+.header .lp-account-cluster .nav-user-trigger{min-height:44px;padding:3px 6px;border:0;background:transparent}
+.header .lp-account-cluster .nav-user-trigger:hover{background:var(--ac-hover)}
+.header .lp-account-cluster .nav-user-trigger>i{color:var(--ac-muted)}
+.lpw-top-actions .lp-account-cluster .lpw-profile-trigger{min-height:44px;padding:3px 6px;background:transparent}
+.lpw-top-actions .lp-account-cluster .lpw-profile-trigger:hover{background:var(--ac-hover)}
+.lpw-top-actions .lp-account-cluster .lpw-profile-trigger>img,.lpw-top-actions .lp-account-cluster .lpw-profile-avatar{width:36px!important;height:36px!important;flex:0 0 36px;border-radius:9px!important}
+.lpw-top-actions .lp-account-cluster .lpw-profile-chevron{color:var(--ac-muted);flex:none}
+.lp-account-cluster--mobile{display:flex;flex-wrap:wrap;width:100%;padding:8px;gap:9px}
+.lp-account-cluster--mobile .lp-account-copy{flex:1}
+.lp-account-cluster--internal .lp-account-menu>summary{color:var(--ac-text)}
+.lp-account-cluster--internal .lp-account-panel{position:absolute;z-index:35;right:0;top:calc(100% + 10px);width:min(272px,calc(100vw - 32px));padding:10px;border:1px solid #d5dce5;border-radius:13px;background:#fff;color:#242b36;box-shadow:0 12px 30px #11182722}
+.lp-account-panel a,.lp-account-panel button{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:8px 10px;text-align:left;border:0;border-radius:8px;background:transparent;color:#242b36;text-decoration:none;font:inherit;font-size:13px;cursor:pointer}
+.lp-account-panel a:hover,.lp-account-panel button:hover{background:#f0f2f5}
+.lp-account-panel a:focus-visible,.lp-account-panel button:focus-visible{outline:2px solid #76552d;outline-offset:1px}
+.lp-account-panel p{margin:4px 10px 8px;font-size:12px;color:#4b5563;overflow-wrap:anywhere}
+.li-topbar__leading{min-width:0}
+.li-topbar__context{min-width:0}
+.li-topbar__context strong{overflow:hidden;text-overflow:ellipsis}
+.li-topbar__actions{flex:none}
+@media(max-width:1279px){
+ .lpp-nav.lpp-public .lp-account-cluster{width:100%;flex-wrap:wrap;justify-content:flex-start}
+ .lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account{flex:1 1 0;min-width:0}
+ .lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account-panel{width:100%}
+ .lpp-nav.lpp-public .lp-account-cluster .lpp-nav__account[open]{flex-basis:100%}
+}
+@media(max-width:1020px){
+ .lpw-top-actions .lp-account-cluster .lp-account-copy{display:none}
+}
+@media(max-width:620px){
+ .lpw-top-actions .lp-account-cluster,.li-topbar__actions .lp-account-cluster{gap:2px;padding:2px 3px}
+ .lpw-top-actions .lp-account-cluster .lp-account-trigger,.li-topbar__actions .lp-account-cluster .lp-account-trigger{padding:2px 3px;gap:3px}
+ .lpw-top-actions .lp-account-cluster .lp-account-bell,.li-topbar__actions .lp-account-cluster .lp-account-bell{padding:0 4px;min-width:44px}
+ .li-topbar__actions .lp-account-copy{display:none}
+ .li-topbar__context .li-kicker,.li-topbar__context .li-topbar__divider{display:none}
+}
+@media(max-width:480px){
+ .lpw-topbar:not(:has(.lp-switcher--topbar)){grid-template-columns:44px minmax(0,1fr) max-content}
+ .lpw-top-actions .lp-account-cluster .lpw-profile-chevron{display:none}
+ .lpw-topbar:has(.lp-switcher--topbar) .lp-switcher__trigger-copy{display:none}
+ .lpw-topbar:has(.lp-switcher--topbar) .lp-switcher--topbar{flex:0 1 auto}
+ .lpw-topbar:has(.lp-switcher--topbar) .lpw-topbar-start{gap:4px}
+ .lpw-topbar:has(.lp-switcher--topbar) .lp-switcher__trigger{min-width:44px}
+ .lpw-topbar:has(.lp-switcher--topbar){grid-template-columns:minmax(0,1fr) 40px max-content}
+}
+@media(prefers-reduced-motion:reduce){.lp-account-cluster *{transition:none!important}}
+
+/* Retain explicit text contrast when legacy nav styles target descendants. */
+.lp-account-cluster .lp-account-trigger .lp-account-name,.lp-account-cluster .lp-account-trigger .lp-account-role{color:var(--ac-text)}
+.lp-account-cluster .lp-account-trigger .lp-account-role{color:var(--ac-muted)}
+.lp-account-cluster--mobile .lp-account-copy{min-width:0}
+.lp-account-cluster--mobile .lp-account-name,.lp-account-cluster--mobile .lp-account-role{color:var(--ac-text)}
+.lp-account-cluster--mobile .lp-account-role{color:var(--ac-muted)}
+.lpw-top-actions .lp-account-cluster .lp-account-trigger{width:auto;min-width:44px}
+.lpw-top-actions .lp-account-cluster .lpw-profile-trigger[aria-expanded="true"]{background:var(--ac-hover)}
+@media(min-width:1280px) and (max-width:1439px){.lpp-nav.lpp-public .lp-account-cluster .lp-account-name,.lpp-nav.lpp-public .lp-account-cluster .lp-account-role{max-width:90px}}
+@media(max-width:480px){.lpw-top-actions .lp-account-cluster .lp-account-trigger{padding:2px 3px}}

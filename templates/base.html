@@ -102,6 +102,7 @@
     {% endif %}
     {% endif %}
     <noscript><link rel="stylesheet" href="{% static 'css/public_no_script.css' %}"></noscript>
+  {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/account_navigation.css' %}">{% endif %}
 </head>
 <body class="theme-style--light {% block body_class %}page-inner{% endblock %}"{% if premium_nav.enabled %} data-lpp-public-shell{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
