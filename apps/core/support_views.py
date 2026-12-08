@@ -19,6 +19,7 @@ from django.views.decorators.http import require_http_methods
 
 from apps.internal_ops.models import Department, EmployeeProfile, InternalAuditEvent, SupportTicket, SupportTicketAttachment, SupportTicketComment
 from apps.internal_ops.support_permissions import can_access_ticket
+from apps.internal_ops.support_notification_events import record_event, attempt_event
 from apps.internal_ops.support_attachments import create_support_attachment, validate_support_attachment
 from apps.internal_ops.support_notifications import notify_customer_reply, notify_ticket_created
 
@@ -125,7 +126,8 @@ def help_center(request):
                     metadata={"requester_id": str(request.user.pk), "submission_key": key,
                               "diagnostics": diagnostics(request, ticket.related_url)},
                 )
-            _notify_safely(notify_ticket_created, ticket)
+                event = record_event(ticket, "created")
+            attempt_event(event, notify_ticket_created)
             request.session.pop("support_workspace_context", None)
             messages.success(request, f"Request {ticket.reference} submitted. We will respond here.")
             return redirect("support_ticket_detail", reference=ticket.reference)
@@ -231,8 +233,9 @@ def support_ticket_detail(request, reference):
                             action="support.customer.reopened", target_type="support_ticket",
                             target_id=ticket.reference, summary="Customer reopened resolved request",
                             metadata={"requester_id": str(request.user.pk)})
+                    event = record_event(ticket, "customer_reply", comment=comment)
             if not reply_error:
-                _notify_safely(notify_customer_reply, ticket, comment)
+                attempt_event(event, notify_customer_reply)
                 messages.success(request, "Request reopened." if reopened else "Your reply was sent to LumisPixel Support.")
                 return redirect("support_ticket_detail", reference=ticket.reference)
 
