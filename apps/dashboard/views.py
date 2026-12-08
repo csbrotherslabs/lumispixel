@@ -368,9 +368,13 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
 def photographer_dashboard(request):
     context = _dashboard_context(request)
     try:
-        context.update(build_dashboard(request.studio_access))
+        from apps.billing.services import ensure_subscription
+        # Request-local display snapshot only; authoritative billing actions
+        # continue to resolve their own subscription and allowance.
+        subscription = ensure_subscription(request.studio)
+        context.update(build_dashboard(request.studio_access, subscription=subscription))
         context["onboarding"] = build_onboarding(request.studio_access)
-        context["hero_storage"] = build_storage_summary(request.studio_access)
+        context["hero_storage"] = build_storage_summary(request.studio_access, subscription=subscription)
     except DatabaseError:
         # Contain aggregation outages and never expose exception details or
         # synthetic business values in the response.
