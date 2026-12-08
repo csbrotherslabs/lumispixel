@@ -17,6 +17,7 @@
     {% else %}
       <form method="post" enctype="multipart/form-data" class="hc2-body hc2-form" data-hc2-form>
         {% csrf_token %}
+        <input type="hidden" name="submission_token" value="{{ submission_token }}">
         {% if form.non_field_errors %}<div class="hc2-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
         {% if form.subject.errors %}<div class="hc2-errors" role="alert">{{ form.subject.errors }}</div>{% endif %}
         <fieldset class="hc2-categories"><legend>What do you need help with? <span class="hc2-required">*</span></legend><p>Choose the closest match.</p>
@@ -25,8 +26,8 @@
         </fieldset>
         <div class="hc2-field"><label for="{{ form.description.id_for_label }}">Tell us what happened <span class="hc2-required">*</span></label>{{ form.description }}{% if form.description.errors %}<div class="hc2-errors" role="alert">{{ form.description.errors }}</div>{% endif %}<small>Do not include passwords, payment card details or other sensitive information.</small></div>
         <div class="hc2-field"><label for="hc2-attachment">Add a screenshot or file <small>Optional</small></label><div class="hc2-upload" data-hc2-drop><input type="file" name="attachment" id="hc2-attachment" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.log,.csv,.doc,.docx"><label for="hc2-attachment" class="hc2-upload-label"><i class="bi bi-paperclip" aria-hidden="true"></i><span><strong>Choose a file or drag it here</strong><small>Images, PDF, text, logs, CSV or Word · up to 10 MB</small></span></label><p data-hc2-filename role="status" hidden></p><button type="button" data-hc2-remove hidden>Remove attachment</button></div></div>
-        <details class="hc2-context"{% if form.related_url.errors or form.related_url.value %} open{% endif %}><summary>Add related page (optional)</summary><div class="hc2-field"><label for="{{ form.related_url.id_for_label }}">Related LumisPixel page</label>{{ form.related_url }}{% if form.related_url.errors %}<div class="hc2-errors" role="alert">{{ form.related_url.errors }}</div>{% endif %}</div></details>
-        <div class="hc2-submit-row"><small><i class="bi bi-shield-check" aria-hidden="true"></i> Your request is linked to your account.</small><button type="submit" class="hc2-submit"><i class="bi bi-send" aria-hidden="true"></i> Submit Request</button></div>
+        <details class="hc2-context"{% if form.related_url.errors %} open{% endif %}><summary>Related page (optional){% if form.related_url.value %} · Included{% endif %}</summary><div class="hc2-field"><label for="{{ form.related_url.id_for_label }}">Related LumisPixel page</label>{{ form.related_url }}{% if form.related_url.errors %}<div class="hc2-errors" role="alert">{{ form.related_url.errors }}</div>{% endif %}</div></details>
+        <div class="hc2-submit-row"><small><i class="bi bi-shield-check" aria-hidden="true"></i> Your request is linked to your account. Basic browser and device details are included to help us troubleshoot.</small><button type="submit" class="hc2-submit"><i class="bi bi-send" aria-hidden="true"></i> Submit Request</button></div>
       </form>
     {% endif %}
   </div>
