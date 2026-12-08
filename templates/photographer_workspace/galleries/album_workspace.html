@@ -1,13 +1,88 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_thumbnail_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_album_workspace_refresh.css' %}">{% endblock %}
-{% block workspace_content %}<script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>
-<div class="lp-workspace-page lp-album-workspace">
-<header class="lp-workspace-hero lp-album-work-head"><div><nav class="lp-album-work-breadcrumb"><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=albums">{{ gallery.name }}</a><i class="bi bi-chevron-right"></i>Albums</nav><h1 id="workspace-page-title">{{ album.name }}</h1><p>{{ album.description|default:"A curated collection from this gallery." }}</p></div><a class="lpw-btn" href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-pencil"></i>Edit details</a></header>
-<div class="lp-album-work-layout">
-  <aside class="lp-album-details" aria-label="Album information"><section><h2>Album details</h2><dl><div><dt>Gallery</dt><dd>{{ gallery.name }}</dd></div><div><dt>Photos</dt><dd>{{ album_total }}</dd></div><div><dt>Display order</dt><dd>{{ album.display_order }}</dd></div><div><dt>Updated</dt><dd>{{ album.updated_at|timesince }} ago</dd></div></dl></section><section><h2>Visibility</h2><span class="lp-album-visibility is-{{ album.visibility }}"><i class="bi bi-eye"></i>{{ album.get_visibility_display }}</span><p>{% if album.visibility == 'public' %}Anyone with the link can view this album.{% elif album.visibility == 'client_only' %}Only clients with gallery access can view it.{% else %}This album is hidden from client views.{% endif %}</p></section><section><h2>Cover image</h2><div class="lp-album-side-cover">{% if album.cover_image %}<img src="{{ album.cover_image.url }}" alt="Album cover">{% elif album.cover_photo %}<img src="{{ album.cover_photo.delivery_url }}" alt="Album cover">{% else %}<i class="bi bi-image"></i><span>Select a photo as cover</span>{% endif %}</div></section>{% if other_albums %}<section class="lp-album-drop-list"><h2>Move to album</h2><p>Drag selected photos onto a collection.</p>{% for target in other_albums %}<div data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</section>{% endif %}</aside>
-  <main class="lp-album-photo-area"><header class="lp-album-photo-area__head"><div><span>Album photos</span><h2>Curate this collection</h2><p>Search, organize, move, or choose a cover photo from this album.</p></div><strong>{{ album_total }} photo{{ album_total|pluralize }}</strong></header><form class="lp-album-toolbar" method="get"><label><i class="bi bi-search"></i><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search photos"></label><select name="sort" onchange="this.form.submit()"><option value="order">Display order</option><option value="newest"{% if request.GET.sort == 'newest' %} selected{% endif %}>Newest</option><option value="name"{% if request.GET.sort == 'name' %} selected{% endif %}>File name</option></select><label class="lp-album-select-all"><input type="checkbox" data-album-select-all>Select page</label></form>
-  <form method="post" action="{% url 'photographer_workspace:album_photo_action' album.pk %}" data-album-photos data-selection-scope="{{ request.user.pk }}:{{ album.pk }}:{{ request.GET.q|urlencode }}">{% csrf_token %}<div class="lp-album-bulk" hidden data-album-bulk><strong><span>0</span> selected</strong><button type="button" data-album-clear>Clear</button><label>Move photos <select name="target_album"><option value="">Choose album…</option>{% for target in other_albums %}<option value="{{ target.pk }}">{{ target.name }}</option>{% endfor %}</select></label><button name="action" value="move">Move photos</button><button name="action" value="remove">Remove photos</button><button name="action" value="cover">Set cover</button><details><summary>Bulk actions</summary><div><button name="action" value="remove">Remove from album</button></div></details></div>
-  <div class="lp-album-photo-grid" data-thumbnail-refresh-url="{% url 'photographer_workspace:gallery_thumbnail_refresh' gallery.pk %}">{% for membership in memberships %}<article draggable="true" data-album-photo="{{ membership.photo.pk }}"><div class="lp-album-photo-media"><img src="{% if membership.thumbnail_url %}{{ membership.thumbnail_url }}{% else %}{% url 'photographer_workspace:gallery_photo_media' membership.photo.pk %}{% endif %}" alt="{{ membership.photo.original_name }}" loading="lazy" decoding="async"{% if membership.thumbnail_url %} data-gallery-thumbnail="{{ membership.photo.pk }}"{% endif %}><span class="lp-thumbnail-status" data-thumbnail-status hidden role="status">Preparing photo…</span></div><label><input type="checkbox" name="photo_ids" value="{{ membership.photo.pk }}" data-album-photo-check><span class="sr-only">Select {{ membership.photo.original_name }}</span></label>{% if album.cover_photo_id == membership.photo_id %}<b><i class="bi bi-star-fill"></i>Cover</b>{% endif %}<footer>{{ membership.photo.original_name }}</footer></article>{% empty %}<div class="lp-album-empty"><span><i class="bi bi-images"></i></span><h2>No photos in this album</h2><p>Add photos from the gallery to begin curating this collection.</p><a class="lpw-btn" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos">Browse gallery photos</a></div>{% endfor %}</div></form>{% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query %}</main>
-</div></div>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}">
+<link rel="stylesheet" href="{% static 'css/gallery_thumbnail_refresh.css' %}">
+<link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_v2.css' %}">
+<link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_actions.css' %}">
+<link rel="stylesheet" href="{% static 'css/photographer_album_workspace_refresh.css' %}">
+{% endblock %}
+{% block workspace_content %}
+<script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>
+<div class="lp-workspace-page lp-album-workspace lp-album-workspace--al2 lp-gallery-workspace-modern lp-gallery-workspace-v2">
+  <nav class="lp-al2-breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=albums"><i class="bi bi-arrow-left" aria-hidden="true"></i> Albums</a>
+    <i class="bi bi-chevron-right" aria-hidden="true"></i><span>{{ gallery.name }}</span>
+    <i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">{{ album.name }}</strong>
+  </nav>
+  <header class="lp-al2-header">
+    <div class="lp-al2-identity">
+      <div class="lp-al2-cover">{% if album_header_cover %}<img src="{{ album_header_cover }}" alt="" width="80" height="80" decoding="async">{% else %}<i class="bi bi-collection" aria-hidden="true"></i>{% endif %}</div>
+      <div class="lp-al2-heading">
+        <span class="lp-contract-eyebrow">Album workspace</span>
+        <h1 id="workspace-page-title">{{ album.name }}</h1>
+        <div class="lp-al2-meta"><span><i class="bi bi-images" aria-hidden="true"></i>{{ album_total }} photo{{ album_total|pluralize }}</span><span class="lp-al2-visibility is-{{ album.visibility }}"><i class="bi {% if album.visibility == 'public' %}bi-globe2{% elif album.visibility == 'hidden' %}bi-eye-slash{% else %}bi-lock{% endif %}" aria-hidden="true"></i>{{ album.get_visibility_display }}</span></div>
+        {% if album.description %}<p>{{ album.description }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="lp-al2-header-actions">
+      <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit details</a>
+      <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos"><i class="bi bi-images" aria-hidden="true"></i>Browse Gallery Photos</a>
+    </div>
+  </header>
+  <details class="lp-al2-details" data-album-details>
+    <summary><i class="bi bi-sliders" aria-hidden="true"></i><span>Album details{% if other_albums %} &amp; move targets{% endif %}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+    <div class="lp-al2-details-body">
+      <section><h2>Collection information</h2><dl><div><dt>Parent gallery</dt><dd>{{ gallery.name }}</dd></div><div><dt>Photos</dt><dd>{{ album_total }}</dd></div><div><dt>Display order</dt><dd>{{ album.display_order }}</dd></div><div><dt>Updated</dt><dd>{{ album.updated_at|date:"M j, Y" }}</dd></div></dl></section>
+      <section><h2>Visibility</h2><span class="lp-al2-visibility is-{{ album.visibility }}">{{ album.get_visibility_display }}</span><p>{% if album.visibility == 'public' %}Visible according to the parent gallery's access rules.{% elif album.visibility == 'client_only' %}Only clients with gallery access can view this album.{% else %}This album is hidden from client views.{% endif %}</p></section>
+      <section><h2>Album cover</h2><p>{% if album_header_cover %}A cover is set for this collection.{% else %}Select one photo and choose Set cover to personalize this collection.{% endif %}</p><a href="{% url 'photographer_workspace:edit_album' album.pk %}">Edit cover settings</a></section>
+      {% if other_albums %}<section class="lp-album-drop-list lp-al2-drop-list"><h2>Move to another album</h2><p>Drag selected photos onto a collection, or choose a destination in the selection toolbar.</p><div class="lp-al2-drop-targets">{% for target in other_albums %}<div data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection" aria-hidden="true"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</div></section>{% endif %}
+    </div>
+  </details>
+  <section class="lp-al2-photo-area" aria-labelledby="album-photos-heading">
+    <header class="lp-al2-section-heading"><div><span class="lp-contract-eyebrow">Photo library</span><h2 id="album-photos-heading">Album Photos</h2><p>Review and organize photographs in this collection.</p></div><span>{{ photo_page.paginator.count }} matching photo{{ photo_page.paginator.count|pluralize }}</span></header>
+    <div class="lp-photo-controlbar">
+      <form method="get" class="lp-photo-controlbar__filters" aria-label="Search and sort album photos">
+        <label class="lp-photo-controlbar__field lp-photo-controlbar__search"><span>Search photos</span><span class="lp-photo-controlbar__input"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ album_photo_q }}" placeholder="Search by file name"></span></label>
+        <label class="lp-photo-controlbar__field"><span>Sort by</span><select name="sort"><option value="order"{% if album_photo_sort == 'order' %} selected{% endif %}>Display order</option><option value="newest"{% if album_photo_sort == 'newest' %} selected{% endif %}>Newest first</option><option value="name"{% if album_photo_sort == 'name' %} selected{% endif %}>File name</option></select></label>
+        <button type="submit" class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel" aria-hidden="true"></i>Apply</button>
+        {% if album_photo_q or album_photo_sort != 'order' %}<a class="lp-photo-controlbar__clear" href="?">Clear filters</a>{% endif %}
+      </form>
+      <div class="lp-photo-controlbar__view">
+        <div class="lp-photo-controlbar__selection-group">
+          {% if memberships %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-all><span>{% if photo_page.has_other_pages %}Select this page{% elif album_photo_q %}Select all matching photos{% else %}Select all{% endif %} ({{ memberships|length }})</span></label>{% endif %}
+          {% if photo_page.has_other_pages %}<small class="lp-al2-selection-hint">Selection is retained across pages.</small>{% endif %}
+        </div>
+        <label class="lp-photo-controlbar__size"><span><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>Thumbnail size</span><input type="range" min="280" max="440" value="320" data-grid-size aria-label="Thumbnail size"></label>
+      </div>
+    </div>
+    <form method="post" action="{% url 'photographer_workspace:album_photo_action' album.pk %}" data-album-photos data-selection-scope="{{ request.user.pk }}:{{ album.pk }}:{{ album_photo_q|urlencode }}">
+      {% csrf_token %}
+      <div class="lp-photo-bulkbar lp-al2-bulkbar" data-album-bulk hidden>
+        <div class="lp-photo-bulkbar__selection"><span class="lp-photo-bulkbar__check" aria-hidden="true"><i class="bi bi-check-lg"></i></span><strong class="lp-photo-bulkbar__count"><span aria-live="polite">0</span><small>selected</small></strong><span class="lp-photo-bulkbar__selection-divider" aria-hidden="true"></span><button type="button" class="lp-photo-bulkbar__text-action" data-album-clear>Clear</button></div>
+        <div class="lp-photo-bulkbar__actions">
+          {% if other_albums %}<label class="lp-al2-target"><span class="sr-only">Destination album</span><select name="target_album"><option value="">Choose album…</option>{% for target in other_albums %}<option value="{{ target.pk }}">{{ target.name }}</option>{% endfor %}</select></label><button type="submit" class="lp-photo-bulkbar__button" name="action" value="move"><i class="bi bi-folder-symlink" aria-hidden="true"></i>Move to Album</button>{% endif %}
+          <button type="submit" class="lp-photo-bulkbar__button" name="action" value="cover"><i class="bi bi-star" aria-hidden="true"></i>Set cover</button>
+          <button type="submit" class="lp-photo-bulkbar__button is-danger" name="action" value="remove"><i class="bi bi-folder-minus" aria-hidden="true"></i>Remove from Album</button>
+        </div>
+      </div>
+      <div class="lp-photo-grid lp-photo-cards lp-album-photo-grid lp-al2-grid" data-photo-grid data-thumbnail-refresh-url="{% url 'photographer_workspace:gallery_thumbnail_refresh' gallery.pk %}">
+        {% for membership in memberships %}
+          <article class="lp-photo-card" draggable="true" data-album-photo="{{ membership.photo.pk }}">
+            <div class="lp-photo-card__media">
+              <img src="{% if membership.thumbnail_url %}{{ membership.thumbnail_url }}{% else %}{% url 'photographer_workspace:gallery_photo_media' membership.photo.pk %}{% endif %}" alt="{{ membership.photo.original_name }}" loading="{% if forloop.counter <= 4 %}eager{% else %}lazy{% endif %}" decoding="async"{% if forloop.first %} fetchpriority="high"{% endif %}{% if membership.thumbnail_url %} data-gallery-thumbnail="{{ membership.photo.pk }}"{% endif %}>
+              <span class="lp-thumbnail-status" data-thumbnail-status hidden role="status">Preparing photo…</span>
+              <input class="lp-photo-card__check" type="checkbox" name="photo_ids" value="{{ membership.photo.pk }}" data-album-photo-check aria-label="Select {{ membership.photo.original_name }}">
+              {% if album.cover_photo_id == membership.photo_id %}<span class="lp-photo-card__cover"><i class="bi bi-star-fill" aria-hidden="true"></i>Cover</span>{% endif %}
+            </div>
+            <footer><div class="lp-photo-card__meta"><strong title="{{ membership.photo.original_name }}">{{ membership.photo.original_name }}</strong><span>{{ membership.photo.file_size|filesizeformat }}</span></div></footer>
+          </article>
+        {% empty %}
+          <div class="lp-album-empty"><span><i class="bi {% if album_total %}bi-search{% else %}bi-images{% endif %}" aria-hidden="true"></i></span>{% if album_total %}<h3>No matching photos</h3><p>Try a different file name or clear your search.</p><a class="lp-button lp-button--secondary lp-button--md" href="?">Clear filters</a>{% else %}<h3>No photos in this album</h3><p>Add photos from the parent gallery to begin curating this collection.</p><a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos">Browse gallery photos</a>{% endif %}</div>
+        {% endfor %}
+      </div>
+    </form>
+    {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query %}
+  </section>
+</div>
 {% endblock %}
