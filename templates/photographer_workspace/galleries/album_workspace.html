@@ -9,6 +9,7 @@
 {% endblock %}
 {% block workspace_content %}
 <script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>
+{% if can_manage_album %}<script defer src="{% static 'js/album_workspace_dialogs.js' %}"></script>{% endif %}
 <div class="lp-workspace-page lp-album-workspace lp-album-workspace--al2 lp-gallery-workspace-modern lp-gallery-workspace-v2">
   <header class="lp-workspace-hero lp-al2-header lp-al2-hero">
     <div class="lp-al2-hero-heading">
@@ -27,20 +28,13 @@
         </div>
       </div>
     </div>
-    <div class="lp-al2-header-actions lp-header-actions">
-      <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos"><i class="bi bi-images" aria-hidden="true"></i><span>Browse Gallery Photos</span></a>
-      <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:edit_album' album.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i><span>Edit details</span><i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-    </div>
+    {% if can_manage_album %}<div class="lp-al2-header-actions lp-header-actions">
+      <button type="button" class="lp-button lp-button--primary lp-button--md" data-al4-open-picker aria-haspopup="dialog"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Add Photos</span></button>
+      <button type="button" class="lp-button lp-button--secondary lp-button--md" data-al4-open-details aria-haspopup="dialog"><i class="bi bi-sliders" aria-hidden="true"></i><span>Album Details</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+    </div>{% endif %}
   </header>
-  <details class="lp-al2-details" data-album-details>
-    <summary><i class="bi bi-sliders" aria-hidden="true"></i><span>Album details{% if other_albums %} &amp; move targets{% endif %}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
-    <div class="lp-al2-details-body">
-      <section><h2>Collection information</h2><dl><div><dt>Parent gallery</dt><dd>{{ gallery.name }}</dd></div><div><dt>Photos</dt><dd>{{ album_total }}</dd></div><div><dt>Display order</dt><dd>{{ album.display_order }}</dd></div><div><dt>Updated</dt><dd>{{ album.updated_at|date:"M j, Y" }}</dd></div></dl></section>
-      <section><h2>Visibility</h2><span class="lp-al2-visibility is-{{ album.visibility }}">{{ album.get_visibility_display }}</span><p>{% if album.visibility == 'public' %}Visible according to the parent gallery's access rules.{% elif album.visibility == 'client_only' %}Only clients with gallery access can view this album.{% else %}This album is hidden from client views.{% endif %}</p></section>
-      <section><h2>Album cover</h2><p>{% if album_header_cover %}A cover is set for this collection.{% else %}Select one photo and choose Set cover to personalize this collection.{% endif %}</p><a href="{% url 'photographer_workspace:edit_album' album.pk %}">Edit cover settings</a></section>
-      {% if other_albums %}<section class="lp-album-drop-list lp-al2-drop-list"><h2>Move to another album</h2><p>Drag selected photos onto a collection, or choose a destination in the selection toolbar.</p><div class="lp-al2-drop-targets">{% for target in other_albums %}<div data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection" aria-hidden="true"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</div></section>{% endif %}
-    </div>
-  </details>
+  {% if can_manage_album and other_albums %}<details class="lp-al2-details" data-album-details><summary><i class="bi bi-folder-symlink" aria-hidden="true"></i><span>Move targets</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="lp-al2-details-body">{% if other_albums %}<section class="lp-album-drop-list lp-al2-drop-list"><h2>Move to another album</h2><p>Drag selected photos onto a collection, or choose a destination in the selection toolbar.</p><div class="lp-al2-drop-targets">{% for target in other_albums %}<div data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection" aria-hidden="true"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</div></section>{% endif %}
+    </div></div></details>{% endif %}
   <section class="lp-al2-photo-area" aria-labelledby="album-photos-heading">
     <header class="lp-al2-section-heading"><div><span class="lp-contract-eyebrow">Photo library</span><h2 id="album-photos-heading">Album Photos</h2><p>Review and organize photographs in this collection.</p></div><span>{{ photo_page.paginator.count }} matching photo{{ photo_page.paginator.count|pluralize }}</span></header>
     <div class="lp-photo-controlbar">
@@ -67,11 +61,12 @@
         {% for membership in memberships %}
           {% include "photographer_workspace/galleries/components/photo_card.html" with photo=membership.photo album_mode=True thumbnail_url=membership.thumbnail_url %}
         {% empty %}
-          <div class="lp-album-empty"><span><i class="bi {% if album_total %}bi-search{% else %}bi-images{% endif %}" aria-hidden="true"></i></span>{% if album_total %}<h3>No matching photos</h3><p>Try a different file name or clear your search.</p><a class="lp-button lp-button--secondary lp-button--md" href="?">Clear filters</a>{% else %}<h3>No photos in this album</h3><p>Add photos from the parent gallery to begin curating this collection.</p><a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos">Browse gallery photos</a>{% endif %}</div>
+          <div class="lp-album-empty"><span><i class="bi {% if album_total %}bi-search{% else %}bi-images{% endif %}" aria-hidden="true"></i></span>{% if album_total %}<h3>No matching photos</h3><p>Try a different file name or clear your search.</p><a class="lp-button lp-button--secondary lp-button--md" href="?">Clear filters</a>{% else %}<h3>No photos in this album</h3><p>Add photos from the parent gallery to begin curating this collection.</p>{% if can_manage_album %}<button type="button" class="lp-button lp-button--primary lp-button--md" data-al4-open-picker>Add Photos</button>{% endif %}{% endif %}</div>
         {% endfor %}
       </div>
     </form>
     {% include "photographer_workspace/galleries/components/photo_preview.html" %}
+    {% include "photographer_workspace/galleries/components/album_dialogs.html" %}
     {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query %}
   </section>
 </div>
