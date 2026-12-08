@@ -126,6 +126,8 @@ def ticket_detail(request, reference):
                 if ticket.status not in {SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED}:
                     ticket.status = SupportTicket.Status.WAITING_CUSTOMER
                     ticket.save(update_fields=["status", "updated_at"])
+                else:
+                    ticket.save(update_fields=["updated_at"])
                 notify_staff_reply(ticket, comment)
                 InternalAuditEvent.objects.create(actor=actor, category=InternalAuditEvent.Category.SUPPORT, action="internal.ticket.reply", target_type="support_ticket", target_id=ticket.reference, summary=f"Replied to customer on {ticket.reference}", metadata={"attachment": bool(upload), "superuser": request.user.is_superuser})
                 messages.success(request, "Reply sent to the customer thread.")
