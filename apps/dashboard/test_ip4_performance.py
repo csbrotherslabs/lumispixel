@@ -541,6 +541,60 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(parse_qs(urlsplit(card.card_thumbnail_url).query)["variant"], ["thumbnail"])
         self.assertContains(response, "data-gallery-fallback-url")
 
+    def test_al6_album_scaling_and_selection_cap(self):
+        """Exercise actual album memberships at 100, 1,000 and 10,000 rows."""
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        baseline_queries = None
+        previous = 65
+        for total in (100, 1000, 10000):
+            photos = GalleryPhoto.objects.bulk_create([
+                GalleryPhoto(gallery=self.gallery, photographer=self.studio,
+                    file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/al6-{i:05}.jpg",
+                    original_name=f"al6-{i:05}.jpg", status=GalleryPhoto.Status.COMPLETED)
+                for i in range(previous, total)
+            ], batch_size=500)
+            AlbumPhoto.objects.bulk_create([
+                AlbumPhoto(album=self.album, photo=photo, position=i)
+                for i, photo in enumerate(photos, previous)
+            ], batch_size=500)
+            previous = total
+            with CaptureQueriesContext(connection) as captured:
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.context["album_total"], total)
+            self.assertEqual(len(response.context["memberships"]), 60)
+            if baseline_queries is None:
+                baseline_queries = len(captured)
+            self.assertLessEqual(len(captured), baseline_queries + 2)
+            last = self.client.get(url, {"page": (total + 59) // 60})
+            self.assertEqual(len(last.context["memberships"]), total % 60 or 60)
+            selection = self.client.get(url, {"selection": "ids"})
+            self.assertIn("no-store", selection["Cache-Control"])
+            if total <= 900:
+                self.assertEqual(len(set(selection.json()["ids"])), total)
+            else:
+                self.assertEqual(selection.status_code, 400)
+                self.assertContains(response, "Narrow your search to select all matching photos.")
+        filtered = self.client.get(url, {"q": "al6-0999", "selection": "ids"})
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.json()["ids"]), 10)
+        picker = self.client.get(reverse("photographer_workspace:album_workspace",
+            args=[self.last_album.pk]), {"picker": "1"})
+        self.assertEqual(picker.status_code, 200)
+        self.assertEqual(len(picker.json()["photos"]), 60)
+        self.assertEqual(picker.json()["total"], 9999)
+
+    def test_al6_foreign_album_endpoints_are_not_accessible(self):
+        self.client.force_login(self.other_user)
+        workspace = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        edit = reverse("photographer_workspace:edit_album", args=[self.album.pk])
+        action = reverse("photographer_workspace:album_photo_action", args=[self.album.pk])
+        for url in (workspace, workspace + "?picker=1", workspace + "?selection=ids", edit, edit + "?drawer=1"):
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(action, {"action": "remove", "photo_ids": [self.photos[0].pk]}).status_code, 404)
+        self.assertTrue(AlbumPhoto.objects.filter(album=self.album, photo=self.photos[0]).exists())
+
     def test_ten_thousand_photo_metadata_fixture_remains_bounded(self):
         """No storage I/O: validates ORM/render scaling, not actual media transfer."""
         self.client.force_login(self.owner)
