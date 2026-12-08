@@ -187,3 +187,25 @@
 .lp-al4-drawer .lp-album-fields-cover{margin-top:16px}
 .lp-al4-drawer .lp-album-cover-stage{height:150px;aspect-ratio:auto}
 @media(max-width:640px){.lp-al4-drawer .lp-al4-dialog-footer{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lp-al4-drawer .lp-al4-dialog-footer button{min-width:0;width:100%;justify-content:center}.lp-al4-drawer .lp-al4-field :is(input:not([type=file]),select,textarea){font-size:16px}}
+
+/* AL6: usable controls and scrollable dialogs on narrow/short viewports. */
+.lp-al2-heading,.lp-al2-hero-heading,.lp-al2-title-row,.lp-al4-picker-search label{min-width:0}
+.lp-al2-heading .lp-page-title{overflow-wrap:anywhere}
+.lp-al4-dialog-header,.lp-al4-details-summary,.lp-al4-picker-search,.lp-al4-picker-controls,.lp-al4-picker-pages,.lp-al4-picker>form:last-child{flex-shrink:0}
+.lp-al4-picker-controls button,.lp-al4-picker-pages button{min-height:44px}
+.lp-al4-pick-card:focus-within{outline:2px solid #a71929;outline-offset:2px}
+@media(max-width:640px){
+  .lp-al4-picker-search input{font-size:16px}
+  .lp-al4-picker .lp-al4-dialog-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .lp-al4-picker .lp-al4-dialog-footer>div{grid-column:1/-1}
+  .lp-al4-picker .lp-al4-dialog-footer button{width:100%;min-width:0;justify-content:center;white-space:normal}
+  .lp-al4-picker-controls{gap:8px}
+  .lp-al4-picker-controls>span{margin-left:0}
+  .lp-al4-dialog-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media(max-height:520px){
+  .lp-al4-dialog[open]{overflow:auto}
+  .lp-al4-dialog-content{flex:1 0 auto;overflow:visible}
+  .lp-al4-picker-body{min-height:180px}
+}
+@media(prefers-reduced-motion:reduce){.lp-album-workspace--al2 *, .lp-al4-dialog *{scroll-behavior:auto!important}}
