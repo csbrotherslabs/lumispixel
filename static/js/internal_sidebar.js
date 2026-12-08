@@ -78,5 +78,18 @@
     if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', handleBreakpointChange);
     else desktopQuery.addListener(handleBreakpointChange);
 
+    const account = document.querySelector('[data-internal-account]');
+    if (account) {
+        document.addEventListener('click', event => {
+            if (account.open && !account.contains(event.target)) account.open = false;
+        });
+        account.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && account.open) {
+                account.open = false;
+                account.querySelector('summary').focus();
+                event.stopPropagation();
+            }
+        });
+    }
     handleBreakpointChange();
 })();
