@@ -240,6 +240,31 @@ class SupportTicketComment(models.Model):
         return f"Comment on {self.ticket.reference}"
 
 
+class SupportNotificationEvent(models.Model):
+    """Durable platform-level support notification obligation."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RETRY = "retry", "Retry"
+        QUEUED = "queued", "Queued"
+        FAILED = "failed", "Failed"
+        SUPERSEDED = "superseded", "Superseded"
+
+    ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="notification_events")
+    kind = models.CharField(max_length=24)
+    comment = models.ForeignKey(SupportTicketComment, on_delete=models.CASCADE, null=True, blank=True)
+    context = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveIntegerField(default=0)
+    max_attempts = models.PositiveIntegerField(default=5)
+    available_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    error_code = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "available_at"), name="support_notify_due_idx")]
+
+
 class SupportTicketAttachment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="attachments")
