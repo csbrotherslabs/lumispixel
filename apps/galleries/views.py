@@ -215,17 +215,22 @@ def _client_thumbnail_refresh(request, gallery):
     return response
 
 
+def _delivery_configuration(gallery):
+    """Use joined one-to-one rows; absent configuration keeps unsaved defaults."""
+    return (getattr(gallery, "permissions", None) or GalleryPermission(gallery=gallery),
+            getattr(gallery, "settings", None) or GallerySettings(gallery=gallery, gallery_url=gallery.slug))
+
+
 def stable_gallery_access(request, public_id, search_results=False):
     from apps.dashboard.tenant_integrity import consistent
-    gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
+    gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer", "permissions", "settings"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
     now = timezone.now()
-    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+    permissions, settings = _delivery_configuration(gallery)
     if gallery.expires_at and gallery.expires_at <= now:
         # Automatic lock makes gallery expiration an access-control boundary.
         # Without it, the date remains informational/scheduling metadata.
         if permissions.automatic_gallery_lock:
             raise Http404
-    settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
     if not permissions.view_gallery:
         raise Http404
     if not _is_gallery_owner(request, gallery) and request.user.is_authenticated and getattr(request.user, "email_verified", False) and request.user.email:
@@ -284,7 +289,7 @@ class PrivateGalleryLoginRequired(PermissionDenied):
 def _client_gallery_access(raw_token, request):
     token_hash = AccessToken.digest(raw_token)
     token = (
-        AccessToken.objects.select_related("invitation__gallery__photographer")
+        AccessToken.objects.select_related("invitation__gallery__photographer", "invitation__gallery__permissions", "invitation__gallery__settings")
         .filter(token_hash=token_hash)
         .first()
     )
@@ -302,11 +307,10 @@ def _client_gallery_access(raw_token, request):
         raise Http404
     if gallery.status not in {Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED}:
         raise Http404
-    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+    permissions, settings = _delivery_configuration(gallery)
     if gallery.expires_at and gallery.expires_at <= now and permissions.automatic_gallery_lock:
         raise Http404
 
-    settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
     if not permissions.view_gallery:
         raise Http404
     if gallery.visibility != Gallery.Visibility.PUBLIC and not _is_gallery_owner(request, gallery):
@@ -382,14 +386,6 @@ def client_gallery_access(request, token, search_results=False):
     )
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
     page_photo_ids = [photo.pk for photo in photos]
-    favorite_ids = set(
-        GalleryAnalyticsEvent.objects.filter(
-            gallery=gallery,
-            visitor_identifier=token_record.token_hash,
-            event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
-            related_photo_id__in=page_photo_ids,
-        ).values_list("related_photo_id", flat=True)
-    )
     comments_by_photo = {}
     if permissions.comment:
         for comment in GalleryPhotoComment.objects.filter(
@@ -403,6 +399,7 @@ def client_gallery_access(request, token, search_results=False):
             comments_by_photo.setdefault(comment.photo_id, []).append(comment)
 
     interaction_counts = {}
+    favorite_ids = set()
     for row in (
         GalleryAnalyticsEvent.objects.filter(
             gallery=gallery,
@@ -414,9 +411,11 @@ def client_gallery_access(request, token, search_results=False):
             ],
         )
         .values("related_photo_id", "event_type")
-        .annotate(total=Count("id"))
+        .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
     ):
         interaction_counts.setdefault(row["related_photo_id"], {})[row["event_type"]] = row["total"]
+        if row["event_type"] == GalleryAnalyticsEvent.EventType.FAVORITE and row["visitor_total"]:
+            favorite_ids.add(row["related_photo_id"])
 
     for photo in photos:
         photo.is_client_favorite = photo.pk in favorite_ids
@@ -426,16 +425,11 @@ def client_gallery_access(request, token, search_results=False):
         photo.client_download_count = counts.get(GalleryAnalyticsEvent.EventType.DOWNLOAD, 0)
         photo.client_view_count = counts.get(GalleryAnalyticsEvent.EventType.PHOTO_VIEW, 0)
 
-    store = GalleryStore.objects.filter(
-        gallery=gallery,
-        enabled=True,
-    ).filter(expires_at__isnull=True).first()
-    if not store:
-        store = GalleryStore.objects.filter(
-            gallery=gallery,
-            enabled=True,
-            expires_at__gt=timezone.now(),
-        ).first()
+    # GalleryStore is one-to-one with the gallery. One query preserves the
+    # same enabled/unexpired eligibility, including non-expiring stores.
+    store = GalleryStore.objects.filter(gallery=gallery, enabled=True).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
+    ).first()
     print_products = []
     if permissions.purchase_prints and store:
         print_products = list(
@@ -455,12 +449,14 @@ def client_gallery_access(request, token, search_results=False):
     downloads_active = permissions.download_images and (
         not permissions.download_expires_at or permissions.download_expires_at > timezone.now()
     )
-    used_downloads = GalleryAnalyticsEvent.objects.filter(
-        gallery=gallery,
-        visitor_identifier=token_record.token_hash,
-        event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
-    ).count()
-    remaining_downloads = None if settings.download_limit is None else max(settings.download_limit - used_downloads, 0)
+    remaining_downloads = None
+    if settings.download_limit is not None:
+        used_downloads = GalleryAnalyticsEvent.objects.filter(
+            gallery=gallery,
+            visitor_identifier=token_record.token_hash,
+            event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
+        ).count()
+        remaining_downloads = max(settings.download_limit - used_downloads, 0)
     can_download = downloads_active and (remaining_downloads is None or remaining_downloads > 0)
     # A filtered page or semantic search is not the size of a full download.
     full_count = photo_page.paginator.count
