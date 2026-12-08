@@ -143,6 +143,47 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(len(second.context["memberships"]), 5)
         self.assertEqual(first.context["album_total"], 65)
 
+    def test_al2_album_workspace_reuses_photo_layout_and_preserves_actions(self):
+        self.client.force_login(self.owner)
+        Album.objects.filter(pk=self.album.pk).update(cover_photo=self.photos[0])
+        url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "lp-album-workspace--al2")
+        self.assertContains(response, "lp-photo-controlbar__filters")
+        self.assertContains(response, "data-grid-size")
+        self.assertContains(response, "data-album-details")
+        self.assertContains(response, "Select this page (60)")
+        self.assertContains(response, "data-album-photo-check", count=60)
+        self.assertContains(response, "Remove from Album")
+        self.assertContains(response, "Move to Album")
+        self.assertContains(response, "Set cover")
+        self.assertNotContains(response, 'class="lp-album-details"')
+        self.assertIn("variant=thumbnail", response.context["album_header_cover"])
+        self.assertEqual(response.context["album_photo_sort"], "order")
+        self.assertContains(response, 'data-album-drop-url')
+
+    def test_al2_album_photo_search_sort_and_empty_states(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        filtered = self.client.get(url, {"q": "photo-06", "sort": "name"})
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.context["album_total"], 65)
+        self.assertEqual([m.photo.original_name for m in filtered.context["memberships"]],
+                         [f"photo-{i:03}.jpg" for i in range(60, 65)])
+        self.assertContains(filtered, "Select all matching photos (5)")
+        self.assertContains(filtered, "5 matching photos")
+        self.assertEqual(filtered.context["album_photo_sort"], "name")
+        empty = self.client.get(url, {"q": "missing", "sort": "invalid"})
+        self.assertContains(empty, "No matching photos")
+        self.assertNotContains(empty, "data-album-select-all")
+        self.assertEqual(empty.context["album_photo_sort"], "order")
+        small = self.client.get(reverse("photographer_workspace:album_workspace", args=[self.last_album.pk]))
+        self.assertContains(small, "Select all (1)")
+        blank = Album.objects.create(gallery=self.gallery, name="Empty collection")
+        response = self.client.get(reverse("photographer_workspace:album_workspace", args=[blank.pk]))
+        self.assertContains(response, "No photos in this album")
+
     def test_all_four_delivered_designs_and_preview_have_real_page_links(self):
         for design in Gallery.DesignTemplate.values:
             with self.subTest(design=design):
