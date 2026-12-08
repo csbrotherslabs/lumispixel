@@ -8,7 +8,7 @@ from apps.accounts.models import ClientProfile, PhotographerProfile, User
 from apps.billing.ai_usage import get_usage_balance
 from apps.billing.models import AIUsageAccount
 from apps.billing.services import ensure_subscription, get_allowance, get_subscription_allowance
-from apps.clients.models import Client, ClientSession
+from apps.clients.models import Client
 from apps.dashboard.access import StudioAccess
 from apps.dashboard.models import StudioMembership
 from apps.dashboard.onboarding import build_onboarding
@@ -90,7 +90,7 @@ class TargetedCorrectionTests(TestCase):
         for script in ("swiper-gl.min.js", "isotope-init.js", "cursor-effect.js", "homepage_pricing.js"):
             self.assertNotContains(response, script)
 
-    def test_onboarding_flags_use_one_query_and_preserve_member_boundary(self):
+    def test_onboarding_flags_use_one_query_and_preserve_values(self):
         access = StudioAccess(self.studio, StudioMembership.Role.OWNER)
         with self.assertNumQueries(1):
             progress = build_onboarding(access)
