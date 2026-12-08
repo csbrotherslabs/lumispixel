@@ -460,7 +460,7 @@
     let previewVersion=0;
     document.querySelectorAll('[data-photo-preview]').forEach(function(button){button.addEventListener('click',function(){
       const version=++previewVersion;
-      const photoId=button.dataset.previewPhotoId;
+      const photoId=button.dataset.previewPhotoId || button.closest('article')?.querySelector('[data-photo-check], [data-album-photo-check]')?.value;
       const source=button.dataset.previewUrl;
       previewImage.removeAttribute('src');previewImage.alt=button.dataset.previewName||'Gallery photo';previewTitle.textContent=button.dataset.previewName||'';setPreviewSize('large');previewDialog.showModal();
       if(source)Promise.resolve(window.lumisFreshPreview?window.lumisFreshPreview(source,photoId):source)
