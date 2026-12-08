@@ -14,6 +14,12 @@
     <article class="opx-stat"><div class="opx-stat__icon"><i class="bi bi-arrow-repeat"></i></div><div><span>In progress</span><strong>{{ progress_count }}</strong><small>Currently being handled</small></div></article>
     <article class="opx-stat"><div class="opx-stat__icon"><i class="bi bi-hourglass-split"></i></div><div><span>Waiting on customer</span><strong>{{ waiting_count }}</strong><small>Pending customer response</small></div></article>
     <article class="opx-stat"><div class="opx-stat__icon"><i class="bi bi-exclamation-triangle"></i></div><div><span>Urgent</span><strong>{{ urgent_count }}</strong><small>Highest-priority tickets</small></div></article>
+    <article class="opx-stat"><div><span>Resolved</span><strong>{{ resolved_count }}</strong><small>Currently resolved</small></div></article>
+    <article class="opx-stat"><div><span>Closed</span><strong>{{ closed_count }}</strong><small>Finalized requests</small></div></article>
+    <article class="opx-stat"><div><span>Unassigned</span><strong>{{ unassigned_count }}</strong><small>Active requests without an owner</small></div></article>
+    <article class="opx-stat"><div><span>Overdue</span><strong>{{ overdue_count }}</strong><small>Active requests past their due date</small></div></article>
+    <article class="opx-stat"><div><span>Avg. first response</span><strong>{{ avg_response_hours|default_if_none:"—" }} h</strong><small>Requests with a public staff reply</small></div></article>
+    <article class="opx-stat"><div><span>Avg. resolution</span><strong>{{ avg_resolution_hours|default_if_none:"—" }} h</strong><small>Finalized requests with resolution timestamps</small></div></article>
 </section>
 <section class="li-customer-panel opx-surface">
     <form method="get" class="li-customer-filters opx-filterbar opx-filterbar--tickets">
@@ -21,7 +27,7 @@
         <select name="status"><option value="all">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         <select name="priority"><option value="all">All priorities</option>{% for value,label in priority_choices %}<option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         {% if employee %}<label class="li-checkbox"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> My tickets</label>{% endif %}
-        <button type="submit"><i class="bi bi-funnel"></i> Apply filters</button>
+        <label class="li-checkbox"><input type="checkbox" name="overdue" value="1" {% if overdue %}checked{% endif %}> Overdue only</label><button type="submit"><i class="bi bi-funnel"></i> Apply filters</button>
     </form>
     <div class="li-customer-table-wrap">
         <table class="li-customer-table">
@@ -37,6 +43,7 @@
             </tr>{% empty %}<tr><td colspan="7" class="li-table-empty">No tickets match these filters.</td></tr>{% endfor %}</tbody>
         </table>
     </div>
+    <nav aria-label="Ticket pages" style="padding:16px">{% if ticket_page.has_previous %}<a href="?{{ page_query }}&amp;page={{ ticket_page.previous_page_number }}">Previous</a> · {% endif %}Page {{ ticket_page.number }} of {{ ticket_page.paginator.num_pages }}{% if ticket_page.has_next %} · <a href="?{{ page_query }}&amp;page={{ ticket_page.next_page_number }}">Next</a>{% endif %}</nav>
 </section>
 </div>
 {% endblock %}
