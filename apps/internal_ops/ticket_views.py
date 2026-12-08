@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_GET
 
+from apps.core.support_context import new_reply_token, reply_key, safe_related_url
 from .decorators import internal_employee_required
 from .models import Department, EmployeeProfile, InternalAuditEvent, SupportTicket, SupportTicketComment, SupportTicketAttachment
 from .support_attachments import create_support_attachment, validate_support_attachment
@@ -157,6 +158,11 @@ def ticket_detail(request, reference):
                             events.append(record_event(ticket, "assigned", old_assignee_id=old_assignee_id, assignee_id=ticket.assignee_id))
                     success = "Ticket updated."
                 elif action in {"note", "reply"}:
+                    nonce = None
+                    if request.POST.get("reply_token"):
+                        nonce = reply_key(request.user, ticket, f"staff_{action}", request.POST["reply_token"])
+                        if ticket.comments.filter(submission_nonce=nonce).exists():
+                            return redirect("internal_ops:ticket_detail", reference=ticket.reference)
                     body = request.POST.get("body", "").strip()
                     uploads = request.FILES.getlist("attachment")
                     upload = uploads[0] if uploads else None
@@ -170,7 +176,7 @@ def ticket_detail(request, reference):
                         validate_support_attachment(upload)
                     is_internal = action == "note"
                     comment = SupportTicketComment.objects.create(ticket=ticket, author_employee=actor,
-                        author_user=request.user if actor is None else None, body=body, is_internal=is_internal)
+                        author_user=request.user if actor is None else None, body=body, is_internal=is_internal, submission_nonce=nonce)
                     if upload:
                         create_support_attachment(ticket=ticket, comment=comment, upload=upload,
                             user=request.user if actor is None else None, employee=actor, is_internal=is_internal)
@@ -201,6 +207,9 @@ def ticket_detail(request, reference):
     return render(request, "internal_ops/tickets/detail.html", {
         "employee": actor, "is_internal_superuser": request.user.is_superuser, "active_nav": "tickets",
         "ticket": ticket, "can_manage_support": manager,
+        "safe_related_url": safe_related_url(request, ticket.related_url),
+        "staff_reply_token": new_reply_token(request.user, ticket, "staff_reply"),
+        "staff_note_token": new_reply_token(request.user, ticket, "staff_note"),
         "ticket_version": signing.dumps(_version(ticket), salt="support.ticket.version"),
         "support_diagnostics": (InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.SUPPORT,
             action="support.intake.created", target_type="support_ticket", target_id=ticket.reference)
