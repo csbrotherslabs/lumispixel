@@ -28,4 +28,6 @@ def reconcile_jobs():
     from apps.dashboard.financial_automation import scan_booking_reminders
     result = reconcile()
     result['booking_reminders_queued'] = scan_booking_reminders()
+    from apps.internal_ops.support_notification_events import scan_due_events
+    result['support_events_processed'] = scan_due_events()
     return result
