@@ -222,6 +222,7 @@ CELERY_DEDICATED_QUEUES_ENABLED = env_bool("CELERY_DEDICATED_QUEUES_ENABLED", Fa
 CELERY_TASK_DEFAULT_QUEUE = "celery"
 CELERY_TASK_ROUTES = {
     "apps.automation.tasks.reconcile_jobs": {"queue": "celery"},
+    "apps.automation.tasks.reconcile_support_notifications": {"queue": "celery"},
     "apps.automation.tasks.*": {"queue": "automation"},
     "apps.galleries.tasks.generate_gallery_photo_derivatives": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_cover_derivatives": {"queue": "media"},
@@ -252,6 +253,7 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_BEAT_SCHEDULE = {
     "reconcile-transactional-email-outbox": {"task": "apps.notifications.tasks.reconcile_pending_transactional_emails", "schedule": 60.0},
     "reconcile-professional-assignments": {"task": "apps.notifications.tasks.reconcile_professional_assignment_events", "schedule": 300.0},
+    "reconcile-support-notifications": {"task": "apps.automation.tasks.reconcile_support_notifications", "schedule": 60.0},
     "reconcile-platform-automation-jobs": {"task": "apps.automation.tasks.reconcile_jobs", "schedule": 300.0},
     "scan-platform-automation-jobs": {"task": "apps.automation.tasks.scan_due_jobs", "schedule": 60.0},
     "reconcile-vector-purges": {"task": "apps.visual_search.tasks.reconcile_vector_purges", "schedule": 300.0},
