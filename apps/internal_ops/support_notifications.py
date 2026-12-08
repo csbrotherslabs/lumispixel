@@ -7,6 +7,7 @@ from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
 
 from .models import EmployeeProfile
+from .support_permissions import can_access_ticket, eligible_assignees
 
 
 logger = logging.getLogger(__name__)
@@ -25,17 +26,12 @@ def _internal_ticket_url(ticket):
 
 
 def _support_profiles(ticket):
-    if ticket.assignee and ticket.assignee.status == EmployeeProfile.Status.ACTIVE:
+    if ticket.assignee and can_access_ticket(ticket.assignee.user, ticket):
         return [ticket.assignee]
     if not ticket.queue_id:
         return []
-    return list(
-        EmployeeProfile.objects.filter(
-            status=EmployeeProfile.Status.ACTIVE,
-            department_id=ticket.queue_id,
-            user__is_active=True,
-        ).select_related("user").distinct()
-    )
+    return [profile for profile in eligible_assignees().filter(department_id=ticket.queue_id)
+            if can_access_ticket(profile.user, ticket)]
 
 
 def _support_recipients(ticket):
@@ -62,22 +58,18 @@ def _send(subject, plain_body, html_body, recipients, *, event_key):
     recipients = [email for email in dict.fromkeys(recipients or []) if email]
     if not recipients:
         return False
-    try:
-        with transaction.atomic():
-            for recipient in recipients:
-                queue_transactional_email(event_key=event_key, subject=subject,
-                    plain_body=plain_body, html_body=html_body, recipients=[recipient])
-        return True
-    except Exception:
-        logger.error("Support email could not be queued")
-        return False
+    with transaction.atomic():
+        for recipient in recipients:
+            queue_transactional_email(event_key=event_key, subject=subject,
+                plain_body=plain_body, html_body=html_body, recipients=[recipient])
+    return True
 
 
 def _html(title, intro, ticket, cta_label, cta_url, message_text=""):
     from django.template.loader import render_to_string
     return render_to_string("email/support_notification.html", {
         "title": title, "intro": intro, "reference": ticket.reference,
-        "ticket_subject": ticket.subject, "cta_label": cta_label,
+        "ticket_subject": "Support request", "cta_label": cta_label,
         "cta_url": cta_url, "message_text": message_text,
     })
 
@@ -85,7 +77,7 @@ def _html(title, intro, ticket, cta_label, cta_url, message_text=""):
 def notify_ticket_created(ticket):
     customer_subject = f"[{ticket.reference}] We received your LumisPixel support request"
     customer_plain = (
-        f"We received your support request {ticket.reference}: {ticket.subject}.\n\n"
+        f"We received your support request {ticket.reference}: Support request.\n\n"
         f"View your ticket: {_customer_ticket_url(ticket)}"
     )
     _send(
@@ -103,7 +95,7 @@ def notify_ticket_created(ticket):
     )
 
     support_profiles = _support_profiles(ticket)
-    support_subject = f"New support ticket {ticket.reference}: {ticket.subject}"
+    support_subject = f"New support ticket {ticket.reference}: Support request"
     support_plain = (
         f"New ticket from {ticket.requester.display_name} ({ticket.requester.email}).\n"
         f"Category: {ticket.get_category_display()}\n\n"
@@ -118,7 +110,7 @@ def notify_ticket_created(ticket):
             ticket,
             "Open in LumisPixel Internal",
             _internal_ticket_url(ticket),
-            ticket.description,
+            "",
         ),
         [profile.user.email for profile in support_profiles if profile.user.email],
         event_key=f'support.created.staff:{ticket.pk}',
@@ -126,17 +118,17 @@ def notify_ticket_created(ticket):
     _notify_internal(
         ticket,
         title=f"New support ticket {ticket.reference}",
-        message=f"{ticket.requester.display_name} submitted: {ticket.subject}",
+        message=f"{ticket.requester.display_name} submitted: Support request",
         profiles=support_profiles,
     )
 
 
 def notify_customer_reply(ticket, comment):
     support_profiles = _support_profiles(ticket)
-    subject = f"Customer replied to {ticket.reference}: {ticket.subject}"
+    subject = f"Customer replied to {ticket.reference}: Support request"
     plain = (
         f"{ticket.requester.display_name} replied to ticket {ticket.reference}.\n\n"
-        f"{comment.body}\n\nOpen ticket: {_internal_ticket_url(ticket)}"
+        f"Open ticket: {_internal_ticket_url(ticket)}"
     )
     _send(
         subject,
@@ -147,7 +139,7 @@ def notify_customer_reply(ticket, comment):
             ticket,
             "Open in LumisPixel Internal",
             _internal_ticket_url(ticket),
-            comment.body,
+            "",
         ),
         [profile.user.email for profile in support_profiles if profile.user.email],
         event_key=f'support.reply.customer:{comment.pk}',
@@ -155,7 +147,7 @@ def notify_customer_reply(ticket, comment):
     _notify_internal(
         ticket,
         title=f"Customer replied to {ticket.reference}",
-        message=f"{ticket.requester.display_name} added a new reply to {ticket.subject}.",
+        message=f"{ticket.requester.display_name} added a new reply to Support request.",
         profiles=support_profiles,
     )
 
@@ -164,7 +156,7 @@ def notify_staff_reply(ticket, comment):
     subject = f"[{ticket.reference}] LumisPixel Support replied"
     plain = (
         f"LumisPixel Support replied to your ticket {ticket.reference}.\n\n"
-        f"{comment.body}\n\nView ticket: {_customer_ticket_url(ticket)}"
+        f"View ticket: {_customer_ticket_url(ticket)}"
     )
     _send(
         subject,
@@ -175,14 +167,19 @@ def notify_staff_reply(ticket, comment):
             ticket,
             "View support ticket",
             _customer_ticket_url(ticket),
-            comment.body,
+            "",
         ),
         [ticket.requester.email],
         event_key=f'support.reply.staff:{comment.pk}',
     )
 
+    notify_user(recipient=ticket.requester, category=Notification.Category.MESSAGE,
+        title=f"LumisPixel Support replied to {ticket.reference}", message="A new reply is available.",
+        action_url=f"/resources/help-center/tickets/{ticket.reference}/", action_label="View request",
+        metadata={"support_ticket_reference": ticket.reference})
 
-def notify_ticket_status_changed(ticket, old_status):
+
+def notify_ticket_status_changed(ticket, old_status, *, event_id=None):
     if old_status == ticket.status:
         return
     subject = f"[{ticket.reference}] Ticket status updated to {ticket.get_status_display()}"
@@ -201,14 +198,14 @@ def notify_ticket_status_changed(ticket, old_status):
             _customer_ticket_url(ticket),
         ),
         [ticket.requester.email],
-        event_key=f'support.status:{ticket.pk}:{ticket.status}:{ticket.updated_at.isoformat()}',
+        event_key=f'support.status.event:{event_id}' if event_id else f'support.status:{ticket.pk}:{ticket.status}:{ticket.updated_at.isoformat()}',
     )
 
 
-def notify_ticket_assigned(ticket, old_assignee_id):
-    if ticket.assignee_id == old_assignee_id or not ticket.assignee:
+def notify_ticket_assigned(ticket, old_assignee_id, *, event_id=None):
+    if ticket.assignee_id == old_assignee_id or not ticket.assignee or not can_access_ticket(ticket.assignee.user, ticket):
         return
-    subject = f"Assigned support ticket {ticket.reference}: {ticket.subject}"
+    subject = f"Assigned support ticket {ticket.reference}: Support request"
     plain = f"You have been assigned ticket {ticket.reference}.\n\nOpen ticket: {_internal_ticket_url(ticket)}"
     _send(
         subject,
@@ -221,11 +218,11 @@ def notify_ticket_assigned(ticket, old_assignee_id):
             _internal_ticket_url(ticket),
         ),
         [ticket.assignee.user.email],
-        event_key=f'support.assigned:{ticket.pk}:{ticket.assignee_id}:{ticket.updated_at.isoformat()}',
+        event_key=f'support.assigned.event:{event_id}' if event_id else f'support.assigned:{ticket.pk}:{ticket.assignee_id}:{ticket.updated_at.isoformat()}',
     )
     _notify_internal(
         ticket,
         title=f"Ticket {ticket.reference} assigned to you",
-        message=ticket.subject,
+        message="Open your assigned support request.",
         profiles=[ticket.assignee],
     )
