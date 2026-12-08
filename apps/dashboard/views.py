@@ -2645,9 +2645,14 @@ def gallery_photo_bulk_action(request, pk):
     if action == "add_to_album":
         # The library is not a source album. Adding a membership must not
         # delete any existing memberships or duplicate the underlying file.
-        album_id = payload.get("album_id")
+        try:
+            album_id = int(payload.get("album_id"))
+            if not 0 < album_id <= 9223372036854775807:
+                raise ValueError
+        except (TypeError, ValueError, OverflowError):
+            return JsonResponse({"error": "Choose a valid album."}, status=400)
         with transaction.atomic():
-            album = get_object_or_404(_accessible_albums(request).filter(gallery=gallery).select_for_update(of=("self",)), pk=album_id)
+            album = get_object_or_404(Album.objects.filter(gallery=gallery).select_for_update(), pk=album_id)
             existing = set(AlbumPhoto.objects.filter(album=album, photo_id__in=photo_ids).values_list("photo_id", flat=True))
             next_position = (AlbumPhoto.objects.filter(album=album).aggregate(value=Max("position"))["value"] or 0) + 1
             AlbumPhoto.objects.bulk_create([
