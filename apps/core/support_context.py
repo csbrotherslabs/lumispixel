@@ -43,7 +43,7 @@ def submission_key(user, token):
     if not token or len(token) > 512:
         return ""
     data = signing.loads(token, salt=TOKEN_SALT, max_age=TOKEN_MAX_AGE)
-    if data.get("uid") != str(user.pk) or not re.fullmatch(r"[0-9a-f]{32}", data.get("nonce", "")):
+    if not isinstance(data, dict) or data.get("uid") != str(user.pk) or not isinstance(data.get("nonce"), str) or not re.fullmatch(r"[0-9a-f]{32}", data["nonce"]):
         raise signing.BadSignature("Invalid support submission")
     return data["nonce"]
 
@@ -82,7 +82,8 @@ def reply_key(user, ticket, action, token):
     if not token or len(token) > 512:
         raise signing.BadSignature("Invalid reply token")
     data = signing.loads(token, salt="support.reply.v1", max_age=TOKEN_MAX_AGE)
-    if (data.get("uid") != str(user.pk) or data.get("ticket") != ticket.reference
-            or data.get("action") != action or not re.fullmatch(r"[0-9a-f]{32}", data.get("nonce", ""))):
+    if (not isinstance(data, dict) or data.get("uid") != str(user.pk) or data.get("ticket") != ticket.reference
+            or data.get("action") != action or not isinstance(data.get("nonce"), str)
+            or not re.fullmatch(r"[0-9a-f]{32}", data["nonce"])):
         raise signing.BadSignature("Invalid reply token")
     return data["nonce"]
