@@ -1524,7 +1524,7 @@ Description: Kimono - Photography Agency
 		});
 
         // Nice Select
-        $('select').not('.booking-shell select').niceSelect();
+        $('select').not('.booking-shell select, .hc-premium-shell select').niceSelect();
         
 
         // Totop Button
