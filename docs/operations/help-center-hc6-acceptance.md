@@ -52,7 +52,7 @@ Use existing Playwright installation or install in the development virtualenv if
 ```cmd
 python -m pip install playwright
 python -m playwright install chromium
-python manage.py test apps.internal_ops.test_support_browser --settings=config.settings_test
+python manage.py test apps.internal_ops.support_browser_acceptance --settings=config.settings_test
 ```
 
 Expected: one passing live-server test, no skip. Covers 1440, 768, 390 and 320 CSS px, fixed header clearance, viewport width, keyboard category selection, attachment upload/download, staff private note/public reply, native status filter, unread indicator, resolution and reopening. Manually review actual mobile devices, focus indicator contrast, font readability, screen reader labels, file error states, and keyboard navigation of all controls. Browser automation does not establish WCAG conformance.
@@ -60,7 +60,7 @@ Expected: one passing live-server test, no skip. Covers 1440, 768, 390 and 320 C
 ## Worker acceptance
 
 ```cmd
-python manage.py test apps.internal_ops.test_support_worker --settings=config.settings_test
+python manage.py test apps.internal_ops.support_worker_acceptance --settings=config.settings_test
 ```
 
 Expected: one passing isolated memory-broker Celery worker test; verifies registered task and Beat cadence, queue event and email outbox persistence. It intentionally mocks downstream email transport dispatch. It is not a Redis or production Beat integration test.
