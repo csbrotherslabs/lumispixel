@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.core.health import live, ready
+from apps.internal_ops.public_media import serve_public_media
 from apps.core.support_views import help_center, support_attachment_download, support_ticket_detail
 from apps.dashboard.client_contracts import client_contracts
 from apps.dashboard.workspace_settings import workspace_settings
@@ -47,7 +48,7 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.MEDIA_URL, view=serve_public_media, document_root=settings.MEDIA_ROOT)
 
 
 handler404 = "django.views.defaults.page_not_found"
