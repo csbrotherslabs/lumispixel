@@ -1,0 +1,15 @@
+{% if can_manage_album %}
+<dialog class="lp-al4-dialog lp-al4-drawer" data-al4-details-dialog aria-labelledby="al4-details-title" data-url="{% url 'photographer_workspace:edit_album' album.pk %}?drawer=1">
+  <header class="lp-al4-dialog-header"><div><span>Album settings</span><h2 id="al4-details-title">Album Details</h2><p>Manage {{ album.name }} without leaving the workspace.</p></div><button type="button" class="lp-al4-close" data-al4-close aria-label="Close album details"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+  <div class="lp-al4-details-summary"><div><small>Parent gallery</small><strong>{{ gallery.name }}</strong></div><div><small>Current collection</small><strong>{{ album_total }} photo{{ album_total|pluralize }}</strong></div></div>
+  <div class="lp-al4-dialog-content" data-al4-details-content><p role="status">Loading album details…</p></div>
+</dialog>
+<dialog class="lp-al4-dialog lp-al4-picker" data-al4-picker aria-labelledby="al4-picker-title" data-url="{% url 'photographer_workspace:album_workspace' album.pk %}?picker=1" data-action-url="{% url 'photographer_workspace:album_photo_action' album.pk %}">
+  <header class="lp-al4-dialog-header"><div><span>Curate your collection</span><h2 id="al4-picker-title">Add Photos</h2><p>Choose existing photos from {{ gallery.name }}. Photos already in this album are excluded.</p></div><button type="button" class="lp-al4-close" data-al4-close aria-label="Close photo picker"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+  <form class="lp-al4-picker-search" data-al4-search><label><span class="sr-only">Search by filename</span><input type="search" name="q" placeholder="Search photos by file name" maxlength="200"></label><button type="submit" class="lp-button lp-button--secondary lp-button--md"><i class="bi bi-search" aria-hidden="true"></i>Search</button></form>
+  <div class="lp-al4-picker-controls"><label><input type="checkbox" data-al4-select-page disabled> Select this page</label><button type="button" data-al4-clear>Clear selection</button><span data-al4-results aria-live="polite"></span></div>
+  <div class="lp-al4-dialog-content lp-al4-picker-body"><p data-al4-picker-feedback role="status" class="lp-al4-feedback"></p><div class="lp-al4-picker-grid" data-al4-picker-grid></div></div>
+  <nav class="lp-al4-picker-pages" aria-label="Available photo pages"><button type="button" data-al4-prev disabled>Previous</button><span data-al4-page>Page 1</span><button type="button" data-al4-next disabled>Next</button></nav>
+  <form data-al4-add-form method="post">{% csrf_token %}<footer class="lp-al4-dialog-footer"><div><strong data-al4-selected aria-live="polite">0 selected</strong><small>Photos remain in the gallery and other albums.</small></div><button type="button" class="lp-button lp-button--secondary lp-button--md" data-al4-close>Cancel</button><button type="submit" class="lp-button lp-button--primary lp-button--md" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i>Add to Album</button></footer></form>
+</dialog>
+{% endif %}
