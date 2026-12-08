@@ -2426,22 +2426,22 @@ def edit_album(request, pk):
             return JsonResponse({"ok": True})
         messages.success(request, "Album updated.")
         return redirect("photographer_workspace:album_workspace", pk=album.pk)
+    cover_url = ""
+    if album.cover_image:
+        cover_url = album.cover_image.url
+    elif album.cover_photo_id:
+        album.cover_photo.gallery = album.gallery
+        cover_url = (album.cover_photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2"
+                     else reverse("photographer_workspace:gallery_photo_media", args=[album.cover_photo_id]))
     if drawer:
         if request.method == "POST":
             return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
-        cover_url = ""
-        if album.cover_image:
-            cover_url = album.cover_image.url
-        elif album.cover_photo_id:
-            album.cover_photo.gallery = album.gallery
-            cover_url = (album.cover_photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2"
-                         else reverse("photographer_workspace:gallery_photo_media", args=[album.cover_photo_id]))
         response = render(request, "photographer_workspace/galleries/components/album_details_form.html",
                           {"form": form, "album": album, "current_cover_url": cover_url})
         response["Cache-Control"] = "private, no-store"
         return response
     context = _dashboard_context(request, "all_galleries", "Edit Album")
-    context.update({"form": form, "gallery": album.gallery, "album": album, "form_title": "Edit Album", "submit_label": "Save Changes"})
+    context.update({"form": form, "gallery": album.gallery, "album": album, "form_title": "Edit Album", "submit_label": "Save Changes", "current_cover_url": cover_url})
     return render(request, "photographer_workspace/galleries/album_form.html", context)
 
 
