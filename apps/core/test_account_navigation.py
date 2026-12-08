@@ -1,0 +1,103 @@
+"""Behavioral contracts for the shared account presentation."""
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+from django.test import RequestFactory, TestCase
+from django.urls import reverse
+
+from apps.accounts.models import ClientProfile, PhotographerProfile, User
+from apps.dashboard.test_dashboard import make_user
+from apps.internal_ops.decorators import internal_employee_required
+from apps.internal_ops.models import EmployeeProfile
+from apps.notifications.models import Notification
+from apps.notifications.templatetags.notification_tags import unread_notifications
+
+
+class AccountNavigationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.customer = make_user("nav-client@example.com", User.PrimaryRole.CLIENT)
+        ClientProfile.objects.update_or_create(user=cls.customer, defaults={"onboarding_completed": True})
+        cls.owner = make_user("nav-owner@example.com")
+        cls.studio = PhotographerProfile.objects.create(
+            user=cls.owner, slug="nav-owner", onboarding_completed=True,
+        )
+        cls.employee_user = make_user("nav-employee@example.com", User.PrimaryRole.CLIENT)
+        cls.employee = EmployeeProfile.objects.create(
+            user=cls.employee_user, employee_id="NAV-01", title="Support Specialist",
+            status=EmployeeProfile.Status.ACTIVE,
+        )
+        Notification.objects.bulk_create([
+            Notification(recipient=cls.customer, title="Synthetic", message="Test") for _ in range(12)
+        ] + [
+            Notification(recipient=cls.owner, title="Owner update", message="Test"),
+            Notification(recipient=cls.employee_user, title="Employee update", message="Test"),
+            Notification(recipient=cls.employee_user, title="Read update", message="Test", is_read=True),
+        ])
+
+    def test_public_account_is_authenticated_only_and_preserves_controls(self):
+        public = self.client.get(reverse("core:index"))
+        self.assertNotContains(public, 'class="lp-account-cluster')
+        self.assertNotContains(public, "account_navigation.css")
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("core:index"))
+        self.assertContains(response, "lp-account-cluster--public")
+        self.assertContains(response, 'data-notification-open')
+        self.assertContains(response, 'aria-label="Notifications, 12 unread"')
+        self.assertContains(response, "10+")
+        self.assertContains(response, 'data-lpp-disclosure')
+        self.assertContains(response, reverse("accounts:account-settings"))
+        self.assertContains(response, reverse("accounts:logout"))
+
+    def test_client_dashboard_uses_light_cluster_and_client_label(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("clients:dashboard"))
+        self.assertContains(response, "lp-account-cluster--client")
+        self.assertContains(response, 'class="lp-account-role">Client</small>')
+        self.assertContains(response, 'aria-label="Notifications, 12 unread"')
+        self.assertContains(response, "data-workspace-switcher")
+        self.assertNotContains(response, "homepage_pricing.js")
+
+    def test_photographer_workspace_keeps_notification_and_profile_hooks(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("photographer_workspace:dashboard"))
+        self.assertContains(response, "lp-account-cluster--workspace")
+        self.assertContains(response, 'aria-label="Notifications, 1 unread"')
+        self.assertContains(response, "data-profile-toggle")
+        self.assertContains(response, "data-profile-dropdown")
+        self.assertContains(response, "data-workspace-switcher")
+
+    def test_internal_employee_and_superuser_have_real_role_and_private_count(self):
+        self.client.force_login(self.employee_user)
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertContains(response, "lp-account-cluster--internal")
+        self.assertContains(response, 'class="lp-account-role">Support Specialist</small>')
+        self.assertContains(response, 'aria-label="Notifications, 1 unread"')
+        self.assertContains(response, "data-internal-account")
+        admin = User.objects.create_superuser(email="nav-admin@example.com", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertContains(response, 'class="lp-account-role">Administrator</small>')
+        self.assertNotContains(response, 'aria-label="Notifications, 1 unread"')
+
+    def test_internal_count_shares_employee_relation_query(self):
+        request = RequestFactory().get("/internal/")
+        request.user = User.objects.get(pk=self.employee_user.pk)
+
+        @internal_employee_required
+        def endpoint(req):
+            self.assertEqual(req.employee_profile.pk, self.employee.pk)
+            self.assertEqual(unread_notifications({"request": req}), 1)
+            return HttpResponse("ok")
+
+        with self.assertNumQueries(1):
+            self.assertEqual(endpoint(request).status_code, 200)
+        with self.assertNumQueries(0):
+            self.assertEqual(unread_notifications({"request": request}), 1)
+
+    def test_bell_markup_has_no_db_work_or_fake_count(self):
+        with self.assertNumQueries(0):
+            html = render_to_string("partials/account_navigation/notification.html",
+                                    {"unread": 0, "drawer": True})
+        self.assertIn('aria-label="Notifications"', html)
+        self.assertNotIn("lp-notification-count", html)
+        self.assertIn("data-notification-open", html)
