@@ -157,6 +157,21 @@
     finally {adding = false;sync();}
   });
   picker.addEventListener('close', () => {controller?.abort(); ++version; selected.clear(); grid.replaceChildren(); visible = [];});
+  // Native dialog backdrop events target the dialog itself. Require both
+  // pointer endpoints outside its box so dragging or selecting text never closes it.
+  const outsideDetails = event => {
+    const rect = details.getBoundingClientRect();
+    return event.target === details && (event.clientX < rect.left || event.clientX >= rect.right ||
+      event.clientY < rect.top || event.clientY >= rect.bottom);
+  };
+  let backdropPress = false;
+  details.addEventListener('pointerdown', event => {backdropPress = event.isPrimary && event.button === 0 && outsideDetails(event);});
+  details.addEventListener('pointercancel', () => {backdropPress = false;});
+  details.addEventListener('close', () => {backdropPress = false;});
+  details.addEventListener('click', event => {
+    if (backdropPress && outsideDetails(event) && !saving) details.close();
+    backdropPress = false;
+  });
   for (const dialog of [details,picker]) {
     const busy = () => dialog === details ? saving : adding;
     dialog.addEventListener('cancel', event => {if (busy()) event.preventDefault();});
