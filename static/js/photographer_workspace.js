@@ -1559,3 +1559,25 @@ document.addEventListener('click', async (event) => {
     if (selected) replaceSelection(selected.replace(/<\/?(?:strong|em|u|ul|ol|li)>/g, ''));
   });
 })();
+
+
+/* Gallery action dropdown: dismiss on outside click without swallowing page actions. */
+(() => {
+  const selector = '.lp-gw-actions-menu, .lp-album-title .lpw-gallery-menu';
+  document.addEventListener('click', event => {
+    document.querySelectorAll(selector).forEach(menu => {
+      if (!menu.open || menu.contains(event.target)) return;
+      // Keep nested confirmation dialogs visible until they are resolved.
+      if (menu.querySelector('dialog[open]')) return;
+      menu.open = false;
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const menu = event.target.closest?.(selector);
+    if (!menu?.open || menu.querySelector('dialog[open]')) return;
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+    event.preventDefault();
+  });
+})();
