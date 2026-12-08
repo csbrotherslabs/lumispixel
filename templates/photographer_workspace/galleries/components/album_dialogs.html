@@ -1,7 +1,11 @@
 {% if can_manage_album %}
 <dialog class="lp-al4-dialog lp-al4-drawer" data-al4-details-dialog aria-labelledby="al4-details-title" data-url="{% url 'photographer_workspace:edit_album' album.pk %}?drawer=1">
-  <header class="lp-al4-dialog-header"><div><span>Album settings</span><h2 id="al4-details-title">Album Details</h2><p>Manage {{ album.name }} without leaving the workspace.</p></div><button type="button" class="lp-al4-close" data-al4-close aria-label="Close album details"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
-  <div class="lp-al4-details-summary"><div><small>Parent gallery</small><strong>{{ gallery.name }}</strong></div><div><small>Current collection</small><strong>{{ album_total }} photo{{ album_total|pluralize }}</strong></div></div>
+  <header class="lp-al4-dialog-header lp-al4-details-hero"><div class="lp-al4-hero-identity"><span class="lp-al4-hero-icon"><i class="bi bi-sliders" aria-hidden="true"></i></span><div><span>Album settings</span><h2 id="al4-details-title">Album Details</h2><p>Customize your collection and its presentation.</p></div></div><button type="button" class="lp-al4-close" data-al4-close aria-label="Close album details"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+  <div class="lp-al4-details-summary">
+    <div class="lp-al4-summary-identity"><span class="lp-al4-summary-icon"><i class="bi bi-collection" aria-hidden="true"></i></span><div><small>Current album</small><strong>{{ album.name }}</strong></div><span class="lp-al4-summary-visibility"><i class="bi {% if album.visibility == 'public' %}bi-globe2{% elif album.visibility == 'hidden' %}bi-eye-slash{% else %}bi-lock{% endif %}" aria-hidden="true"></i>{{ album.get_visibility_display }}</span></div>
+    <div class="lp-al4-summary-stat"><i class="bi bi-folder2-open" aria-hidden="true"></i><div><small>Parent gallery</small><strong>{{ gallery.name }}</strong></div></div>
+    <div class="lp-al4-summary-stat"><i class="bi bi-images" aria-hidden="true"></i><div><small>Photos</small><strong>{{ album_total }} photo{{ album_total|pluralize }}</strong></div></div>
+  </div>
   <div class="lp-al4-dialog-content" data-al4-details-content><p role="status">Loading album details…</p></div>
 </dialog>
 <dialog class="lp-al4-dialog lp-al4-picker" data-al4-picker aria-labelledby="al4-picker-title" data-url="{% url 'photographer_workspace:album_workspace' album.pk %}?picker=1" data-action-url="{% url 'photographer_workspace:album_photo_action' album.pk %}">
