@@ -2090,13 +2090,65 @@ def gallery_workspace(request, pk):
         context.update(photos=photos, photo_page=photo_page, photo_query=retained.urlencode(),
                        albums=consistent(gallery.albums.all()))
     elif tab == "albums":
-        albums = list(consistent(gallery.albums.all()).select_related("cover_photo__gallery").annotate(photo_count=Count("photos")))
-        context.update(albums=albums, album_summary=[
-            {"label": "Total Albums", "value": len(albums), "icon": "bi-collection"},
-            {"label": "Public Albums", "value": sum(a.visibility == Album.Visibility.PUBLIC for a in albums), "icon": "bi-globe2"},
-            {"label": "Private Albums", "value": sum(a.visibility == Album.Visibility.CLIENT_ONLY for a in albums), "icon": "bi-people"},
-            {"label": "Hidden Albums", "value": sum(a.visibility == Album.Visibility.HIDDEN for a in albums), "icon": "bi-eye-slash"},
-        ])
+        # Keep gallery-wide totals independent of the current listing filters.
+        base_albums = consistent(gallery.albums.all())
+        totals = base_albums.aggregate(
+            total=Count("pk"),
+            public=Count("pk", filter=Q(visibility=Album.Visibility.PUBLIC)),
+            private=Count("pk", filter=Q(visibility=Album.Visibility.CLIENT_ONLY)),
+            hidden=Count("pk", filter=Q(visibility=Album.Visibility.HIDDEN)),
+        )
+        album_q = request.GET.get("q", "").strip()[:200]
+        album_visibility = request.GET.get("visibility", "")
+        if album_visibility not in Album.Visibility.values:
+            album_visibility = ""
+        sort_options = {
+            "newest": ("-updated_at", "-pk"),
+            "oldest": ("updated_at", "pk"),
+            "name": ("name", "pk"),
+            "order": ("display_order", "pk"),
+        }
+        album_sort = request.GET.get("sort", "newest")
+        if album_sort not in sort_options:
+            album_sort = "newest"
+        filtered = base_albums
+        if album_q:
+            filtered = filtered.filter(Q(name__icontains=album_q) | Q(description__icontains=album_q))
+        if album_visibility:
+            filtered = filtered.filter(visibility=album_visibility)
+        # Only sign and render covers for a bounded page of albums. Fallbacks
+        # must be completed, tenant-consistent members of the current album.
+        safe_photos = consistent(gallery.photos.filter(photographer=request.studio))
+        fallback = consistent(AlbumPhoto.objects.filter(
+            album_id=OuterRef("pk"), photo_id__in=Subquery(safe_photos.filter(
+                status=GalleryPhoto.Status.COMPLETED).exclude(file="").order_by().values("pk")),
+        )).order_by("position", "pk").values("photo_id")[:1]
+        listing = filtered.select_related("cover_photo__gallery").annotate(
+            photo_count=Count("photos", filter=Q(photos__pk__in=Subquery(safe_photos.order_by().values("pk")))),
+            fallback_photo_id=Subquery(fallback),
+        ).order_by(*sort_options[album_sort])
+        album_page = Paginator(listing, 24).get_page(request.GET.get("page"))
+        albums = list(album_page.object_list)
+        fallback_ids = {a.fallback_photo_id for a in albums if not a.cover_image and not a.cover_photo_id and a.fallback_photo_id}
+        fallback_photos = safe_photos.in_bulk(fallback_ids) if fallback_ids else {}
+        for album in albums:
+            album.card_cover_url = ""
+            if album.cover_image:
+                album.card_cover_url = album.cover_image.url
+            else:
+                cover = album.cover_photo if album.cover_photo_id else fallback_photos.get(album.fallback_photo_id)
+                if cover is not None:
+                    cover.gallery = gallery
+                    album.card_cover_url = cover.thumbnail_url
+        album_query = urlencode({"tab": "albums", "q": album_q, "visibility": album_visibility, "sort": album_sort})
+        context.update(albums=albums, album_page=album_page, album_query=album_query,
+                       album_q=album_q, album_visibility=album_visibility, album_sort=album_sort,
+                       album_summary=[
+            {"label": "Total Albums", "value": totals["total"], "icon": "bi-collection", "kind": "total"},
+            {"label": "Public Albums", "value": totals["public"], "icon": "bi-globe2", "kind": "public"},
+            {"label": "Client Only", "value": totals["private"], "icon": "bi-people", "kind": "client"},
+            {"label": "Hidden Albums", "value": totals["hidden"], "icon": "bi-eye-slash", "kind": "hidden"},
+        ], album_total=totals["total"])
     elif tab == "store":
         safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
         safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
