@@ -34,6 +34,11 @@
     if (type !== 'drop') return;
     const files = event.dataTransfer?.files;
     if (!files?.length) return;
+    if (files.length > 1) {
+      filename.hidden = false;
+      filename.textContent = 'Choose one attachment at a time.';
+      return;
+    }
     try { const transfer = new DataTransfer(); transfer.items.add(files[0]); input.files = transfer.files; sync(); }
     catch { filename.hidden = false; filename.textContent = 'Use the file chooser to add your attachment.'; }
   });
