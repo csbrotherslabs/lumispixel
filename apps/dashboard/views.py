@@ -2406,6 +2406,17 @@ def create_album(request, gallery_pk):
     return render(request, "photographer_workspace/galleries/album_form.html", context)
 
 
+def _album_workspace_cover_url(album):
+    if album.cover_image:
+        return album.cover_image.url
+    if album.cover_photo_id:
+        album.cover_photo.gallery = album.gallery
+        if settings.GALLERY_STORAGE_BACKEND == "b2":
+            return album.cover_photo.thumbnail_url
+        return reverse("photographer_workspace:gallery_photo_media", args=[album.cover_photo_id])
+    return ""
+
+
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def edit_album(request, pk):
@@ -2426,16 +2437,10 @@ def edit_album(request, pk):
             return JsonResponse({"ok": True})
         messages.success(request, "Album updated.")
         return redirect("photographer_workspace:album_workspace", pk=album.pk)
-    cover_url = ""
-    if album.cover_image:
-        cover_url = album.cover_image.url
-    elif album.cover_photo_id:
-        album.cover_photo.gallery = album.gallery
-        cover_url = (album.cover_photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2"
-                     else reverse("photographer_workspace:gallery_photo_media", args=[album.cover_photo_id]))
+    if drawer and request.method == "POST":
+        return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
+    cover_url = _album_workspace_cover_url(album)
     if drawer:
-        if request.method == "POST":
-            return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
         response = render(request, "photographer_workspace/galleries/components/album_details_form.html",
                           {"form": form, "album": album, "current_cover_url": cover_url})
         response["Cache-Control"] = "private, no-store"
@@ -2483,12 +2488,7 @@ def album_workspace(request, pk):
     for membership in memberships:
         membership.thumbnail_url = membership.photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else ""
     other_albums = consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))
-    album_header_cover = ""
-    if album.cover_image:
-        album_header_cover = album.cover_image.url
-    elif album.cover_photo_id:
-        album.cover_photo.gallery = gallery
-        album_header_cover = album.cover_photo.thumbnail_url
+    album_header_cover = _album_workspace_cover_url(album)
     retained = urlencode({"q": query, "sort": sort})
     context = _dashboard_context(request, "all_galleries", album.name)
     context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained, "album_total": album_total, "album_header_cover": album_header_cover, "album_photo_q": query, "album_photo_sort": sort, "can_manage_album": can_manage_album})
