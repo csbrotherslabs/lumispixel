@@ -2408,8 +2408,14 @@ def create_album(request, gallery_pk):
 def edit_album(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
     drawer = request.GET.get("drawer") == "1"
-    form = AlbumForm(request.POST or None, request.FILES or None, instance=album, gallery=album.gallery)
-    if request.method == "POST" and form.is_valid():
+    form = AlbumForm(request.POST if request.method == "POST" else None,
+                     request.FILES if request.method == "POST" else None,
+                     instance=album, gallery=album.gallery)
+    valid = request.method == "POST" and form.is_valid()
+    if valid and Album.objects.filter(gallery_id=album.gallery_id, name=form.cleaned_data["name"]).exclude(pk=album.pk).exists():
+        form.add_error("name", "An album with this name already exists in this gallery.")
+        valid = False
+    if valid:
         form.save()
         log_gallery_activity(gallery=album.gallery, event_type=GalleryActivity.EventType.ALBUM_UPDATED,
                              description=f"The album {album.name} was updated.", actor=request.user, related_object=album)
