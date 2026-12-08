@@ -259,6 +259,87 @@ class GalleryPagingTests(TestCase):
                 self.assertEqual(membership.photo.client_download_count, 0)
                 self.assertEqual(membership.photo.client_comment_count, 0)
 
+    def test_al4_picker_is_bounded_excludes_members_and_filters(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_workspace", args=[self.last_album.pk])
+        pending = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.studio,
+            original_name="pending.jpg", status=GalleryPhoto.Status.QUEUED,
+            file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/pending.jpg")
+        first = self.client.get(url, {"picker": "1"})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first["Cache-Control"], "private, no-store")
+        data = first.json()
+        self.assertEqual(data["total"], 64)
+        self.assertEqual(len(data["photos"]), 60)
+        second = self.client.get(url, {"picker": "1", "page": 2}).json()
+        self.assertEqual(len(second["photos"]), 4)
+        ids = {row["id"] for row in data["photos"] + second["photos"]}
+        self.assertEqual(ids, {str(photo.pk) for photo in self.photos[:-1]})
+        self.assertNotIn(str(pending.pk), ids)
+        filtered = self.client.get(url, {"picker": "1", "q": "photo-06"}).json()
+        self.assertEqual(filtered["total"], 4)
+        self.assertEqual(len(filtered["photos"]), 4)
+
+    def test_al4_add_photos_preserves_other_memberships_and_files(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_photo_action", args=[self.last_album.pk])
+        ids = [self.photos[0].pk, self.photos[1].pk, self.photos[-1].pk]
+        original_files = list(GalleryPhoto.objects.filter(gallery=self.gallery).order_by("pk").values_list("file", flat=True))
+        for _ in range(2):
+            result = self.client.post(url, {"action": "add", "photo_ids": ids})
+            self.assertEqual(result.status_code, 200)
+            self.assertTrue(result.json()["ok"])
+        self.assertEqual(self.last_album.photos.count(), 3)
+        self.assertEqual(self.album.photos.count(), 65)
+        self.assertEqual(self.hidden_album.photos.count(), 1)
+        self.assertEqual(original_files, list(GalleryPhoto.objects.filter(gallery=self.gallery).order_by("pk").values_list("file", flat=True)))
+        picker = self.client.get(reverse("photographer_workspace:album_workspace", args=[self.last_album.pk]), {"picker":"1"}).json()
+        self.assertEqual(picker["total"], 62)
+
+    def test_al4_add_rejects_invalid_selection_atomically_and_foreign_album(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_photo_action", args=[self.last_album.pk])
+        foreign = Album.objects.create(gallery=self.other_gallery, name="Foreign")
+        for ids in ([self.photos[0].pk, self.foreign_photo.pk], ["invalid"], [], ["1"] * 901):
+            with self.subTest(ids=ids[:2]):
+                self.assertEqual(self.client.post(url, {"action":"add", "photo_ids":ids}).status_code, 400)
+        self.assertEqual(self.last_album.photos.count(), 1)
+        foreign_url = reverse("photographer_workspace:album_workspace", args=[foreign.pk])
+        self.assertEqual(self.client.get(foreign_url, {"picker":"1"}).status_code, 404)
+        foreign_action = reverse("photographer_workspace:album_photo_action", args=[foreign.pk])
+        self.assertEqual(self.client.post(foreign_action, {"action":"add","photo_ids":[self.photos[0].pk]}).status_code, 404)
+
+    def test_al4_drawer_uses_existing_form_and_validates_in_place(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:edit_album", args=[self.last_album.pk]) + "?drawer=1"
+        workspace = self.client.get(reverse("photographer_workspace:album_workspace", args=[self.last_album.pk]))
+        self.assertContains(workspace, "data-al4-open-picker")
+        self.assertContains(workspace, "data-al4-open-details")
+        self.assertNotContains(workspace, "data-al4-details-form")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-al4-details-form")
+        self.assertContains(response, "Last album")
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        payload = {"name":"", "description":"Updated collection", "visibility":"hidden", "display_order":4}
+        invalid = self.client.post(url, payload)
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn("name", invalid.json()["errors"])
+        payload["name"] = self.album.name
+        duplicate = self.client.post(url, payload)
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertIn("name", duplicate.json()["errors"])
+        payload["name"] = "Renamed collection"
+        saved = self.client.post(url, payload)
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(saved.json()["ok"])
+        self.last_album.refresh_from_db()
+        self.assertEqual(self.last_album.name, "Renamed collection")
+        self.assertEqual(self.last_album.description, "Updated collection")
+        self.assertEqual(self.last_album.visibility, Album.Visibility.HIDDEN)
+        self.assertEqual(self.last_album.display_order, 4)
+        self.assertEqual(self.last_album.photos.count(), 1)
+
     def test_all_four_delivered_designs_and_preview_have_real_page_links(self):
         for design in Gallery.DesignTemplate.values:
             with self.subTest(design=design):
