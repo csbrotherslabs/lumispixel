@@ -2047,7 +2047,8 @@ def gallery_workspace(request, pk):
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
     if tab == "photos":
-        photos = consistent(gallery.photos.all())
+        all_photos = consistent(gallery.photos.all())
+        photos = all_photos
         query = request.GET.get("q", "").strip()
         if query:
             photos = photos.filter(original_name__icontains=query)
@@ -2069,6 +2070,8 @@ def gallery_workspace(request, pk):
         retained.pop("page", None)
         retained.pop("selection", None)
         context.update(photos=photos, photo_page=photo_page, photo_query=retained.urlencode(),
+                       photo_total=all_photos.count() if query else photo_page.paginator.count,
+                       photo_filter_q=query,
                        albums=consistent(gallery.albums.all()))
     elif tab == "albums":
         # Keep gallery-wide totals independent of the current listing filters.
