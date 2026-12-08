@@ -2462,8 +2462,8 @@ def album_workspace(request, pk):
             raise PermissionDenied
         return _album_picker_response(request, album)
     memberships = consistent(album.album_photos.all()).select_related("photo")
-    album_total = memberships.count()
-    query = request.GET.get("q", "").strip()
+    all_memberships = memberships
+    query = request.GET.get("q", "").strip()[:200]
     if query:
         memberships = memberships.filter(photo__original_name__icontains=query)
     if request.GET.get("selection") == "ids":
@@ -2482,12 +2482,13 @@ def album_workspace(request, pk):
         sort = "order"
     memberships = memberships.order_by(ordering[sort], "pk")
     photo_page = Paginator(memberships, 60).get_page(request.GET.get("page"))
+    album_total = all_memberships.count() if query else photo_page.paginator.count
     memberships = list(photo_page.object_list)
     from apps.dashboard.photo_management import prepare_photo_cards
     prepare_photo_cards(gallery, [membership.photo for membership in memberships])
     for membership in memberships:
         membership.thumbnail_url = membership.photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else ""
-    other_albums = consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))
+    other_albums = list(consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))) if can_manage_album else []
     album_header_cover = _album_workspace_cover_url(album)
     retained = urlencode({"q": query, "sort": sort})
     context = _dashboard_context(request, "all_galleries", album.name)
