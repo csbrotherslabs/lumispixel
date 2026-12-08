@@ -164,6 +164,12 @@ def backend_match(events, routes, tab):
         "max_age":e["connection_policy"]["max_age"],
         "transaction_pooling":e["connection_policy"]["transaction_pooling"],
         "target_mode":e["target_mode"], "gallery_storage":e["gallery_storage"],
+        "phases":{name:{key:values[key] for key in ("ms","db_queries","db_ms")}
+                  for name,values in e.get("phases",{}).items()
+                  if name in {"authentication","pricing","workspace_navigation","internal_navigation",
+                              "notifications","page_render","dashboard_subscription","dashboard_data",
+                              "dashboard_onboarding","dashboard_storage","gallery_access_policy",
+                              "gallery_access_tracking","gallery_page_data","gallery_interactions","gallery_store"}},
     }
 
 def median(rows, key):
