@@ -1,3 +1,10 @@
+import logging
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core import signing
+from django.db.models import Prefetch
+from django.utils import timezone
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -8,11 +15,22 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from apps.internal_ops.models import Department, EmployeeProfile, SupportTicket, SupportTicketAttachment, SupportTicketComment
+from apps.internal_ops.models import Department, EmployeeProfile, InternalAuditEvent, SupportTicket, SupportTicketAttachment, SupportTicketComment
 from apps.internal_ops.support_attachments import create_support_attachment, validate_support_attachment
 from apps.internal_ops.support_notifications import notify_customer_reply, notify_ticket_created
 
 from .support_forms import SupportTicketIntakeForm
+from .support_context import diagnostics, new_submission_token, safe_related_url, submission_key
+
+logger = logging.getLogger(__name__)
+
+
+def _notify_safely(callback, *args):
+    try:
+        callback(*args)
+    except Exception:
+        # Never log customer descriptions, attachments, or exception payloads.
+        logger.error("Support notification failed after persistence: %s", callback.__name__)
 
 
 def _requester_type(user):
@@ -35,15 +53,38 @@ def _has_internal_support_access(user):
 def help_center(request):
     active_tab = "requests" if request.method == "GET" and request.GET.get("tab") == "requests" else "contact"
     submitted_reference = request.session.pop("support_ticket_reference", None)
-    form = SupportTicketIntakeForm()
+    token = new_submission_token(request.user) if request.user.is_authenticated else ""
+    workspace = request.session.get("support_workspace_context", {})
+    initial_url = safe_related_url(request, request.META.get("HTTP_REFERER", ""))
+    if workspace.get("uid") == str(request.user.pk) and 0 <= timezone.now().timestamp() - workspace.get("at", 0) <= 1800:
+        initial_url = workspace.get("page") or initial_url
+    form = SupportTicketIntakeForm(initial={"related_url": initial_url})
 
     if request.method == "POST":
         if not request.user.is_authenticated:
             messages.info(request, "Sign in to submit a LumisPixel support ticket so we can securely connect it to your account.")
             return redirect("accounts:login")
 
-        form = SupportTicketIntakeForm(request.POST)
-        upload = request.FILES.get("attachment")
+        posted_token = request.POST.get("submission_token", "")
+        key = ""
+        invalid_token = False
+        if posted_token:
+            try:
+                key = submission_key(request.user, posted_token)
+                if not key:
+                    raise signing.BadSignature("Invalid token")
+                token = posted_token
+            except signing.BadSignature:
+                invalid_token = True
+        data = request.POST.copy()
+        data["related_url"] = safe_related_url(request, data.get("related_url", ""))
+        form = SupportTicketIntakeForm(data)
+        uploads = request.FILES.getlist("attachment")
+        upload = uploads[0] if uploads else None
+        if invalid_token:
+            form.add_error(None, "Your submission expired. Please review and submit again.")
+        if len(uploads) > 1:
+            form.add_error(None, "Choose one attachment per request.")
         if upload:
             try:
                 validate_support_attachment(upload)
@@ -52,6 +93,21 @@ def help_center(request):
 
         if form.is_valid():
             with transaction.atomic():
+                # Serialize submissions from the same account across web workers.
+                get_user_model().objects.select_for_update().get(pk=request.user.pk)
+                if key:
+                    existing = InternalAuditEvent.objects.filter(
+                        category=InternalAuditEvent.Category.SUPPORT,
+                        action="support.intake.created",
+                        created_at__gte=timezone.now() - timedelta(days=1),
+                        metadata__submission_key=key,
+                        metadata__requester_id=str(request.user.pk),
+                    ).first()
+                    if existing:
+                        previous = SupportTicket.objects.filter(
+                            reference=existing.target_id, requester=request.user).first()
+                        if previous:
+                            return redirect("support_ticket_detail", reference=previous.reference)
                 ticket = form.save(commit=False)
                 ticket.requester = request.user
                 ticket.requester_type = _requester_type(request.user)
@@ -59,10 +115,16 @@ def help_center(request):
                 ticket.save()
                 if upload:
                     create_support_attachment(ticket=ticket, upload=upload, user=request.user)
-            # Notification delivery is deliberately outside the database
-            # transaction: a mail outage must not roll back a valid ticket.
-            notify_ticket_created(ticket)
-            request.session["support_ticket_reference"] = ticket.reference
+                InternalAuditEvent.objects.create(
+                    category=InternalAuditEvent.Category.SUPPORT,
+                    action="support.intake.created", target_type="support_ticket",
+                    target_id=ticket.reference, summary="Customer support request created",
+                    metadata={"requester_id": str(request.user.pk), "submission_key": key,
+                              "diagnostics": diagnostics(request, ticket.related_url)},
+                )
+            _notify_safely(notify_ticket_created, ticket)
+            request.session.pop("support_workspace_context", None)
+            messages.success(request, f"Request {ticket.reference} submitted. We will respond here.")
             return redirect("support_ticket_detail", reference=ticket.reference)
 
     recent_tickets = []
@@ -78,6 +140,8 @@ def help_center(request):
         "recent_tickets": recent_tickets,
         "active_tab": active_tab,
         "ticket_page": ticket_page,
+        "submission_token": token,
+        "automatic_page": initial_url,
     })
 
 
@@ -119,11 +183,11 @@ def support_ticket_detail(request, reference):
                         ticket.save(update_fields=["status", "updated_at"])
                 # Persist the support conversation before attempting optional
                 # notification delivery so SMTP cannot create a partial write.
-                notify_customer_reply(ticket, comment)
+                _notify_safely(notify_customer_reply, ticket, comment)
                 messages.success(request, "Your reply was sent to LumisPixel Support.")
                 return redirect("support_ticket_detail", reference=ticket.reference)
 
-    conversation = ticket.comments.filter(is_internal=False).select_related("author_employee__user", "author_user").prefetch_related("attachments")
+    conversation = ticket.comments.filter(is_internal=False).select_related("author_employee__user", "author_user").prefetch_related(Prefetch("attachments", queryset=SupportTicketAttachment.objects.filter(is_internal=False, ticket=ticket)))
     initial_attachments = ticket.attachments.filter(comment__isnull=True, is_internal=False)
     return render(request, "core/support_ticket_detail.html", {
         "ticket": ticket,
@@ -133,6 +197,8 @@ def support_ticket_detail(request, reference):
 
 
 @login_required
+@never_cache
+@require_http_methods(["GET"])
 def support_attachment_download(request, reference, attachment_id):
     attachment = get_object_or_404(
         SupportTicketAttachment.objects.select_related("ticket", "uploaded_by_employee"),
@@ -141,11 +207,13 @@ def support_attachment_download(request, reference, attachment_id):
     )
     internal_access = _has_internal_support_access(request.user)
     if not internal_access:
-        if attachment.ticket.requester_id != request.user.pk or attachment.is_internal:
+        if attachment.ticket.requester_id != request.user.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
             get_object_or_404(SupportTicketAttachment, pk=None)
-    return FileResponse(
+    response = FileResponse(
         attachment.file.open("rb"),
         as_attachment=True,
         filename=attachment.original_name,
-        content_type=attachment.content_type or "application/octet-stream",
+        content_type="application/octet-stream",
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
