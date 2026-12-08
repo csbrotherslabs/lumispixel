@@ -30,7 +30,7 @@ def _notify_safely(callback, *args):
         callback(*args)
     except Exception:
         # Never log customer descriptions, attachments, or exception payloads.
-        logger.error("Support notification failed after persistence: %s", callback.__name__)
+        logger.error("Support notification failed after persistence")
 
 
 def _requester_type(user):
@@ -201,10 +201,12 @@ def support_ticket_detail(request, reference):
 @require_http_methods(["GET"])
 def support_attachment_download(request, reference, attachment_id):
     attachment = get_object_or_404(
-        SupportTicketAttachment.objects.select_related("ticket", "uploaded_by_employee"),
+        SupportTicketAttachment.objects.select_related("ticket", "uploaded_by_employee", "comment"),
         pk=attachment_id,
         ticket__reference=reference,
     )
+    if attachment.comment_id and attachment.comment.ticket_id != attachment.ticket_id:
+        get_object_or_404(SupportTicketAttachment, pk=None)
     internal_access = _has_internal_support_access(request.user)
     if not internal_access:
         if attachment.ticket.requester_id != request.user.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
