@@ -172,10 +172,11 @@ class GalleryPagingTests(TestCase):
         self.assertEqual([m.photo.original_name for m in filtered.context["memberships"]],
                          [f"photo-{i:03}.jpg" for i in range(60, 65)])
         self.assertContains(filtered, "Select all matching photos (5)")
-        self.assertContains(filtered, "5 matching photos")
+        self.assertContains(filtered, "data-photo-result-count>5 of 65 photos")
         self.assertEqual(filtered.context["album_photo_sort"], "name")
         empty = self.client.get(url, {"q": "missing", "sort": "invalid"})
         self.assertContains(empty, "No matching photos")
+        self.assertContains(empty, "data-photo-result-count>0 of 65 photos")
         self.assertNotContains(empty, "data-album-select-all")
         self.assertEqual(empty.context["album_photo_sort"], "order")
         small = self.client.get(reverse("photographer_workspace:album_workspace", args=[self.last_album.pk]))
