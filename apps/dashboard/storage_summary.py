@@ -2,7 +2,7 @@
 from django.db.models import Sum
 from apps.dashboard.workspace_links import reverse
 
-from apps.billing.services import PlanConfigurationError, ensure_subscription, get_allowance
+from apps.billing.services import PlanConfigurationError, ensure_subscription, get_subscription_allowance
 from apps.galleries.models import Gallery
 
 
@@ -16,13 +16,13 @@ def storage_label(value):
     return f"{value:,} bytes"
 
 
-def build_storage_summary(access):
+def build_storage_summary(access, *, subscription=None):
     if access.membership is not None:
         return None
     studio = access.studio
     try:
-        subscription = ensure_subscription(studio)
-        allowance = get_allowance(studio, "storage_bytes")
+        subscription = subscription if subscription is not None else ensure_subscription(studio)
+        allowance = get_subscription_allowance(subscription, "storage_bytes")
         if not allowance.is_custom and not allowance.is_unlimited and (
             allowance.value is None or allowance.value < 0
         ):

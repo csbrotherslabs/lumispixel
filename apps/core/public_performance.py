@@ -15,7 +15,9 @@ PUBLIC_ROUTES = frozenset({
     "ai_engine:editing_culling", "photographers:websites", "clients:for_clients",
     "marketplace:find_photographer", "accounts:get-started", "accounts:login",
 })
-PHASES = frozenset({"authentication", "pricing", "pricing_read", "pricing_format", "page_render", "workspace_navigation", "internal_navigation", "notifications"})
+PHASES = frozenset({"authentication", "pricing", "pricing_read", "pricing_format", "page_render", "workspace_navigation", "internal_navigation", "notifications",
+                    "dashboard_subscription", "dashboard_data", "dashboard_onboarding", "dashboard_storage",
+                    "gallery_access_policy", "gallery_access_tracking", "gallery_page_data", "gallery_interactions", "gallery_store"})
 
 # Fixed, sanitized metrics for the catalog read only. Enabled by the existing
 # opt-in detailed diagnostics, and only in DEBUG.

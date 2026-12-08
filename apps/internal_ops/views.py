@@ -1,3 +1,4 @@
+from django.db.models import Count, Q
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -37,13 +38,15 @@ def dashboard(request):
     )
 
     active_employees = EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE)
-    departments = Department.objects.filter(is_active=True).order_by("name")
+    departments = Department.objects.filter(is_active=True).annotate(
+        active_employee_count=Count("employees", filter=Q(employees__status=EmployeeProfile.Status.ACTIVE)),
+    ).order_by("name")
     department_cards = [
         {
             "name": department.name,
             "code": department.code,
             "description": department.description,
-            "employee_count": active_employees.filter(department=department).count(),
+            "employee_count": department.active_employee_count,
         }
         for department in departments
     ]
@@ -59,4 +62,5 @@ def dashboard(request):
         "activity_today": InternalAuditEvent.objects.filter(created_at__date=today).count(),
         "modules": COMMAND_CENTER_MODULES + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.user.is_superuser else []),
     }
+    request._standalone_presentation = True
     return render(request, "internal_ops/dashboard.html", context)

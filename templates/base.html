@@ -105,7 +105,7 @@
 </head>
 <body class="theme-style--light {% block body_class %}page-inner{% endblock %}"{% if premium_nav.enabled %} data-lpp-public-shell{% endif %}>
     <a class="skip-link" href="#main-content">Skip to main content</a>
-    {% if not premium_nav.lean_scripts %}
+    {% if not premium_nav.lean_scripts and not client_dashboard_shell %}
     {% include "partials/preloader.html" %}
     <div class="pointer bnz-pointer" id="bnz-pointer" aria-hidden="true"></div>
     {% endif %}
@@ -135,6 +135,7 @@
     {{ marketing_pricing_plans|json_script:"marketing-pricing-data" }}
     <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>
     <script src="{% static 'js/bootstrap.min.js' %}"></script>
+    {% if not client_dashboard_shell %}
     <script src="{% static 'plugins/wow/wow.min.js' %}"></script>
     <script src="{% static 'plugins/swiper/swiper-bundle.min.js' %}"></script>
     <script src="{% static 'plugins/swiper/swiper-gl.min.js' %}"></script>
@@ -148,8 +149,9 @@
     <script src="{% static 'plugins/flatpickr/flatpickr.min.js' %}"></script>
     <script src="{% static 'plugins/nice-select/jquery.nice-select.min.js' %}"></script>
     <script src="{% static 'plugins/cursor-effect/cursor-effect.js' %}"></script>
+    {% endif %}
     <script src="{% static 'js/theme.js' %}"></script>
-    <script src="{% static 'js/homepage_pricing.js' %}"></script>
+    {% if not client_dashboard_shell %}<script src="{% static 'js/homepage_pricing.js' %}"></script>{% endif %}
     {% else %}
     <script src="{% static 'js/public_lean_shell.js' %}" defer></script>
     {% endif %}

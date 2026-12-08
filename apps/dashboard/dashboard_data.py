@@ -40,7 +40,7 @@ def _galleries(access):
     return scope_assigned(Gallery.objects.select_related("client").active(), access)
 
 
-def build_dashboard(access, *, now=None):
+def build_dashboard(access, *, now=None, subscription=None):
     """Return honest, display-ready dashboard data for one authorized workspace."""
     now = now or timezone.now()
     today = timezone.localtime(now).date()
@@ -52,7 +52,6 @@ def build_dashboard(access, *, now=None):
     upcoming = sessions.filter(starts_at__gte=now).exclude(
         status=ClientSession.Status.CANCELLED
     ).order_by("starts_at", "pk")
-    today_sessions = upcoming.filter(starts_at__date=today)
     queue = galleries.filter(status__in=OPEN_GALLERY_STATES)
 
     revenue = previous_revenue = None
@@ -60,23 +59,34 @@ def build_dashboard(access, *, now=None):
     overdue_invoices = 0
     if financial:
         payments = InvoicePayment.objects.for_photographer(access.studio).filter( status=InvoicePayment.Status.COMPLETED)
-        revenue = payments.filter(paid_at__date__gte=month_start).aggregate(
-            value=Coalesce(Sum("amount"), Value(Decimal("0")), output_field=MONEY))["value"]
-        previous_revenue = payments.filter(paid_at__date__range=(previous_start, previous_end)).aggregate(
-            value=Coalesce(Sum("amount"), Value(Decimal("0")), output_field=MONEY))["value"]
+        payment_totals = payments.filter(paid_at__date__gte=previous_start).aggregate(
+            current=Coalesce(Sum("amount", filter=Q(paid_at__date__gte=month_start)), Value(Decimal("0")), output_field=MONEY),
+            previous=Coalesce(Sum("amount", filter=Q(paid_at__date__range=(previous_start, previous_end))), Value(Decimal("0")), output_field=MONEY),
+        )
+        revenue, previous_revenue = payment_totals["current"], payment_totals["previous"]
         balance = ExpressionWrapper(F("total") - F("amount_paid"), output_field=MONEY)
         open_invoices = ClientInvoice.objects.for_photographer(access.studio).exclude(
             status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID, ClientInvoice.Status.DRAFT]).annotate(balance=balance)
-        outstanding = open_invoices.aggregate(value=Coalesce(Sum("balance"), Value(Decimal("0")), output_field=MONEY))["value"]
-        overdue_invoices = open_invoices.filter(due_date__lt=today, balance__gt=0).count()
+        invoice_totals = open_invoices.aggregate(
+            value=Coalesce(Sum("balance"), Value(Decimal("0")), output_field=MONEY),
+            overdue=Count("pk", filter=Q(due_date__lt=today, balance__gt=0)),
+        )
+        outstanding, overdue_invoices = invoice_totals["value"], invoice_totals["overdue"]
 
     booking_totals = sessions.exclude(status=ClientSession.Status.CANCELLED).aggregate(
         current=Count("pk", filter=Q(starts_at__date__range=(month_start, today))),
         previous=Count("pk", filter=Q(starts_at__date__range=(previous_start, previous_end))),
+        upcoming=Count("pk", filter=Q(starts_at__gte=now)),
+        today=Count("pk", filter=Q(starts_at__gte=now, starts_at__date=today)),
     )
     current_bookings = booking_totals["current"]
     previous_bookings = booking_totals["previous"]
-    awaiting = queue.count()
+    gallery_totals = galleries.aggregate(
+        awaiting=Count("pk", filter=Q(status__in=OPEN_GALLERY_STATES)),
+        failed=Count("pk", filter=Q(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING], updated_at__lt=now-timedelta(days=1))),
+        storage=Coalesce(Sum("storage_used"), Value(0)),
+    )
+    awaiting = gallery_totals["awaiting"]
 
     def comparison(current, previous, noun=""):
         if previous == 0:
@@ -95,7 +105,7 @@ def build_dashboard(access, *, now=None):
     else:
         kpis.append({"label": "Revenue this month", "icon": "bi-cash-stack", "unavailable": True, "context": "Financial access is required"})
     kpis.extend([
-        {"label": "Upcoming bookings", "icon": "bi-calendar2-check", "value": upcoming.count(), "context": "Future tentative and confirmed sessions", **(comparison(current_bookings, previous_bookings, "bookings") or {})},
+        {"label": "Upcoming bookings", "icon": "bi-calendar2-check", "value": booking_totals["upcoming"], "context": "Future tentative and confirmed sessions", **(comparison(current_bookings, previous_bookings, "bookings") or {})},
         {"label": "Galleries awaiting delivery", "icon": "bi-images", "value": awaiting, "context": "Active workflow stages; no delivery deadline is stored"},
         {"label": "Outstanding payments", "icon": "bi-receipt", "value": _money(access.studio.default_currency, outstanding) if financial else None,
          "unavailable": not financial, "context": "Sent and partially paid invoice balances" if financial else "Financial access is required"},
@@ -104,7 +114,7 @@ def build_dashboard(access, *, now=None):
     attentions = []
     if overdue_invoices:
         attentions.append({"icon": "bi-receipt", "title": f"{overdue_invoices} overdue invoice{'s' if overdue_invoices != 1 else ''}", "url": reverse("photographer_workspace:invoices")})
-    failed_galleries = galleries.filter(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING]).filter(updated_at__lt=now-timedelta(days=1)).count()
+    failed_galleries = gallery_totals["failed"]
     if failed_galleries:
         attentions.append({"icon": "bi-cloud-exclamation", "title": f"{failed_galleries} upload or processing job{'s' if failed_galleries != 1 else ''} may need review", "url": reverse("photographer_workspace:gallery_upload_queue")})
     if access.allows_view("clients") and access.scope("clients") == "all":
@@ -175,14 +185,14 @@ def build_dashboard(access, *, now=None):
         point["booking_height"] = max(4, round(point["bookings"] / max_bookings * 100)) if max_bookings else 0
         point["revenue_height"] = max(4, round(point["revenue"] / max_revenue * 100)) if max_revenue and point["revenue"] else 0
 
-    storage = galleries.aggregate(total=Coalesce(Sum("storage_used"), Value(0)))["total"]
+    storage = gallery_totals["storage"]
     most_booked = sessions.exclude(status=ClientSession.Status.CANCELLED).values("session_type").annotate(total=Count("id")).order_by("-total", "session_type").first()
     insight = None
     if most_booked and most_booked["total"] >= 2:
         insight = {"label": "Business Insight", "title": f"{most_booked['session_type']} is your most-booked service",
                    "body": f"It appears in {most_booked['total']} saved bookings. Use this pattern when planning availability and packages."}
 
-    today_count = today_sessions.count()
+    today_count = booking_totals["today"]
     summary_parts = []
     if today_count: summary_parts.append(f"{today_count} session{'s' if today_count != 1 else ''} today")
     if awaiting: summary_parts.append(f"{awaiting} galler{'ies' if awaiting != 1 else 'y'} awaiting delivery")
@@ -195,4 +205,4 @@ def build_dashboard(access, *, now=None):
     return {"today": today, "day_summary": day_summary, "attention_items": attentions[:3], "attention_total": len(attentions),
             "kpis": kpis, "schedule_items": schedule, "gallery_queue": gallery_queue, "activity_items": activity,
             "performance_chart": chart, "can_view_financials": financial, "storage_bytes": storage, "insight": insight,
-            "ai_wallet": build_ai_wallet(access.studio, moment=now), "has_business_data": has_business_data}
+            "ai_wallet": build_ai_wallet(access.studio, moment=now, subscription=subscription), "has_business_data": has_business_data}

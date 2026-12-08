@@ -297,11 +297,22 @@ def _dashboard_tools():
 def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     profile = request.studio
     access = request.studio_access
-    contract_booking = scope_assigned(ClientSession.objects.all(), access).order_by("-starts_at").first()
-    contract_workspace_url = (
-        f'{reverse("photographer_workspace:booking_detail", args=[contract_booking.pk])}?tab=contract#contract'
-        if contract_booking else reverse("photographer_workspace:bookings")
-    )
+    # These legacy cards are not rendered by the audited modern shells.
+    # For other owner pages keep the existing context contract; members
+    # never need to calculate studio-wide data that is discarded below.
+    route = getattr(getattr(request, "resolver_match", None), "view_name", "")
+    legacy_cards = access.membership is None and route not in {
+        "photographer_workspace:dashboard", "photographer_workspace:galleries",
+        "photographer_workspace:all_galleries", "photographer_workspace:gallery_workspace",
+        "photographer_workspace:clients", "photographer_workspace:schedule",
+    }
+    contract_workspace_url = ""
+    if legacy_cards:
+        contract_booking = scope_assigned(ClientSession.objects.all(), access).order_by("-starts_at").first()
+        contract_workspace_url = (
+            f'{reverse("photographer_workspace:booking_detail", args=[contract_booking.pk])}?tab=contract#contract'
+            if contract_booking else reverse("photographer_workspace:bookings")
+        )
     hour = timezone.localtime().hour
     greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
     modules = [m | {"url": _reverse_module(m)} for m in WORKSPACE_MODULES if m["key"] != "dashboard"]
@@ -324,9 +335,9 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
             {"label": "Recent Galleries", "count": _count_model("galleries", "Gallery", {"photographer": profile})[0], "icon": "bi-images", "summary": "Your latest client galleries appear here.", "action": "View galleries", "url": reverse("photographer_workspace:galleries")},
             {"label": "Outstanding Invoices", "count": 0, "icon": "bi-receipt", "summary": "You’re all caught up.", "action": "View invoices", "url": reverse("photographer_workspace:invoices")},
             {"label": "Pending Contracts", "count": 0, "icon": "bi-file-earmark-check", "summary": "No contracts await signatures.", "action": "View booking contract", "url": contract_workspace_url},
-        ],
+        ] if legacy_cards else [],
         "tool_groups": _dashboard_tools(),
-        "modules": modules, "theme_preview": _theme(profile), "overview_cards": _business_overview(profile),
+        "modules": modules, "theme_preview": _theme(profile), "overview_cards": _business_overview(profile) if legacy_cards else [],
         "getting_started": [
             {"label": "Business profile completed", "done": bool(profile.business_name or profile.display_name), "url": reverse("photographer_workspace:profile")},
             {"label": "Client website theme selected", "done": profile.website_theme in THEMES, "url": reverse("photographer_workspace:website")},
@@ -357,9 +368,18 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
 def photographer_dashboard(request):
     context = _dashboard_context(request)
     try:
-        context.update(build_dashboard(request.studio_access))
-        context["onboarding"] = build_onboarding(request.studio_access)
-        context["hero_storage"] = build_storage_summary(request.studio_access)
+        from apps.billing.services import ensure_subscription
+        from apps.core.public_performance import public_phase
+        # Request-local display snapshot only; authoritative billing actions
+        # continue to resolve their own subscription and allowance.
+        with public_phase(request, "dashboard_subscription"):
+            subscription = ensure_subscription(request.studio)
+        with public_phase(request, "dashboard_data"):
+            context.update(build_dashboard(request.studio_access, subscription=subscription))
+        with public_phase(request, "dashboard_onboarding"):
+            context["onboarding"] = build_onboarding(request.studio_access)
+        with public_phase(request, "dashboard_storage"):
+            context["hero_storage"] = build_storage_summary(request.studio_access, subscription=subscription)
     except DatabaseError:
         # Contain aggregation outages and never expose exception details or
         # synthetic business values in the response.
@@ -836,10 +856,14 @@ def clients_workspace(request):
         total=Coalesce(Sum("balance_due"), Value(Decimal("0.00")), output_field=DecimalField())
     )["total"] if can_view_financials else Decimal("0.00"))
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    client_counts = all_clients.aggregate(
+        total=Count("pk"), active=Count("pk", filter=Q(status=Client.Status.ACTIVE)),
+        new=Count("pk", filter=Q(created_at__gte=month_start)),
+    )
     summary = [
-        {"label": "Total Clients", "value": all_clients.count(), "icon": "bi-people", "note": "All client relationships"},
-        {"label": "Active Clients", "value": all_clients.active().count(), "icon": "bi-person-check", "note": "Currently active"},
-        {"label": "New This Month", "value": all_clients.filter(created_at__gte=month_start).count(), "icon": "bi-person-plus", "note": "Added since the start of the month"},
+        {"label": "Total Clients", "value": client_counts["total"], "icon": "bi-people", "note": "All client relationships"},
+        {"label": "Active Clients", "value": client_counts["active"], "icon": "bi-person-check", "note": "Currently active"},
+        {"label": "New This Month", "value": client_counts["new"], "icon": "bi-person-plus", "note": "Added since the start of the month"},
     ]
     if can_view_financials:
         summary.append({"label": "Outstanding Balance", "value": f"{profile.default_currency} {outstanding_total:,.2f}", "icon": "bi-wallet2", "note": "Across open invoices"})
@@ -896,12 +920,12 @@ def _format_storage(byte_count):
     return f"{byte_count / 1024:.1f} KB" if byte_count else "0 GB"
 
 
-def _gallery_summary(galleries, storage_used, storage_state):
+def _gallery_summary(pipeline_counts, storage_used, storage_state):
     storage_percent = storage_state["percent"]
     return [
-        {"label": "Total Galleries", "value": galleries.count(), "icon": "bi-images", "note": "Across every workflow stage"},
-        {"label": "Active Galleries", "value": galleries.exclude(status__in=[Gallery.Status.ARCHIVED, Gallery.Status.EXPIRED, Gallery.Status.DELIVERED]).count(), "icon": "bi-activity", "note": "Currently in your workflow"},
-        {"label": "Ready to Deliver", "value": galleries.filter(status=Gallery.Status.READY).count(), "icon": "bi-send-check", "note": "Awaiting your delivery"},
+        {"label": "Total Galleries", "value": sum(pipeline_counts.values()), "icon": "bi-images", "note": "Across every workflow stage"},
+        {"label": "Active Galleries", "value": sum(count for status, count in pipeline_counts.items() if status not in {Gallery.Status.ARCHIVED, Gallery.Status.EXPIRED, Gallery.Status.DELIVERED}), "icon": "bi-activity", "note": "Currently in your workflow"},
+        {"label": "Ready to Deliver", "value": pipeline_counts.get(Gallery.Status.READY, 0), "icon": "bi-send-check", "note": "Awaiting your delivery"},
         {"label": "Storage Used", "value": _format_storage(storage_used), "icon": "bi-device-ssd", "note": f"{_format_storage(storage_used)} of {storage_state['limit_label']}", "percent": storage_percent},
     ]
 
@@ -913,9 +937,10 @@ def galleries_dashboard(request):
     now = timezone.now()
     storage_used = galleries.aggregate(total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()))["total"]
     storage_state = _storage_state(request.studio, storage_used)
-    pipeline_counts = {row["status"]: row["count"] for row in galleries.values("status").annotate(count=Count("id"))}
+    pipeline_counts = {row["status"]: row["count"] for row in galleries.order_by().values("status").annotate(count=Count("id"))}
+    gallery_total = sum(pipeline_counts.values())
     pipeline = [
-        {"key": key, "label": label, "count": pipeline_counts.get(key, 0), "percent": round(pipeline_counts.get(key, 0) / max(galleries.count(), 1) * 100)}
+        {"key": key, "label": label, "count": pipeline_counts.get(key, 0), "percent": round(pipeline_counts.get(key, 0) / max(gallery_total, 1) * 100)}
         for key, label in Gallery.Status.choices
         if key not in {Gallery.Status.ARCHIVED, Gallery.Status.EXPIRED}
     ]
@@ -945,7 +970,7 @@ def galleries_dashboard(request):
     failed_jobs = AIJob.objects.for_photographer(request.studio).filter(gallery__in=galleries, status=AIJob.Status.FAILED).count() if request.studio_access.allows_view("ai") else 0
     if failed_jobs:
         attention.append({"icon": "bi-exclamation-triangle", "title": f"{failed_jobs} processing job{'s' if failed_jobs != 1 else ''} failed", "description": "Review the failure details and retry when ready.", "url": reverse("photographer_workspace:ai_processing"), "action": "Review failures", "tone": "danger"})
-    ready_count = galleries.filter(status=Gallery.Status.READY).count()
+    ready_count = pipeline_counts.get(Gallery.Status.READY, 0)
     if ready_count:
         attention.append({"icon": "bi-send-check", "title": f"{ready_count} {'galleries are' if ready_count != 1 else 'gallery is'} ready to deliver", "description": "Open the gallery to complete client delivery.", "url": reverse("photographer_workspace:all_galleries") + "?status=ready", "action": "View ready", "tone": "warning"})
     if storage_state["limit_bytes"] is not None and storage_state["percent"] >= 80:
@@ -956,8 +981,8 @@ def galleries_dashboard(request):
         gallery.badge_variant = "success" if gallery.status in {Gallery.Status.READY, Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED} else "warning" if gallery.status in {Gallery.Status.UPLOADING, Gallery.Status.PROCESSING, Gallery.Status.REVIEW} else "neutral"
     context = _dashboard_context(request, "galleries", "Galleries")
     context.update({
-        "has_galleries": galleries.exists(),
-        "gallery_summary": _gallery_summary(galleries, storage_used, storage_state), "recent_galleries": recent_galleries,
+        "has_galleries": bool(gallery_total),
+        "gallery_summary": _gallery_summary(pipeline_counts, storage_used, storage_state), "recent_galleries": recent_galleries,
         "delivery_pipeline": pipeline, "recent_client_activity": activity, "gallery_attention": attention[:5],
         "storage": {"used": _format_storage(storage_used), "available": storage_state["available_label"], "available_bytes": storage_state["available_bytes"], "limit": storage_state["limit_label"], "percent": storage_state["percent"], "percent_display": f"{storage_state['percent']}%"},
         "gallery_deadlines": deadlines,
@@ -1075,13 +1100,17 @@ def ai_job_action(request, pk):
 @require_GET
 def all_galleries(request):
     profile = request.studio
-    card_photos = _accessible_photos(request).filter(
+    card_photos = GalleryPhoto.objects.for_photographer(profile).filter(
+        gallery__in=_accessible_galleries(request),
         is_visible=True, status=GalleryPhoto.Status.COMPLETED
-    ).order_by("-is_cover", "-created_at")
-    all_records = _accessible_galleries(request).active().select_related("client").prefetch_related(
-        Prefetch("photos", queryset=card_photos, to_attr="card_photos")
+    ).filter(gallery_id=OuterRef("pk")).order_by("-is_cover", "-created_at", "-pk")
+    # Cards only use the first eligible photo ID; do not fetch every photo
+    # from each gallery on the page. Preserve the original scoped queryset.
+    all_records = _accessible_galleries(request).active()
+    galleries = all_records.select_related("client").annotate(
+        card_photo_id=Subquery(card_photos.values("pk")[:1]),
+        card_photo_file=Subquery(card_photos.values("file")[:1]),
     )
-    galleries = all_records
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     client = request.GET.get("client", "").strip()
@@ -1099,14 +1128,29 @@ def all_galleries(request):
     galleries = galleries.order_by(ordering.get(sort, "-updated_at"))
     paginator = Paginator(galleries, 12)
     page = paginator.get_page(request.GET.get("page"))
+    page.object_list = list(page.object_list)
+    for gallery in page.object_list:
+        gallery.card_thumbnail_url = ""
+        if (settings.GALLERY_STORAGE_BACKEND == "b2" and gallery.card_photo_id
+                and gallery.card_photo_file and not gallery.cover_image):
+            photo = GalleryPhoto(pk=gallery.card_photo_id, gallery=gallery,
+                                 photographer_id=gallery.photographer_id, file=gallery.card_photo_file)
+            gallery.card_thumbnail_url = photo.thumbnail_url
     retained = request.GET.copy()
     retained.pop("page", None)
+    counts = all_records.aggregate(
+        total=Count("pk"),
+        draft=Count("pk", filter=Q(status=Gallery.Status.DRAFT)),
+        processing=Count("pk", filter=Q(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING])),
+        ready=Count("pk", filter=Q(status=Gallery.Status.READY)),
+        published=Count("pk", filter=Q(status=Gallery.Status.PUBLISHED)),
+    )
     summary = [
-        {"label": "All Galleries", "value": all_records.count(), "status": ""},
-        {"label": "Draft", "value": all_records.filter(status=Gallery.Status.DRAFT).count(), "status": Gallery.Status.DRAFT},
-        {"label": "Processing", "value": all_records.filter(status__in=[Gallery.Status.UPLOADING, Gallery.Status.PROCESSING]).count(), "status": Gallery.Status.PROCESSING},
-        {"label": "Ready", "value": all_records.filter(status=Gallery.Status.READY).count(), "status": Gallery.Status.READY},
-        {"label": "Published", "value": all_records.filter(status=Gallery.Status.PUBLISHED).count(), "status": Gallery.Status.PUBLISHED},
+        {"label": "All Galleries", "value": counts["total"], "status": ""},
+        {"label": "Draft", "value": counts["draft"], "status": Gallery.Status.DRAFT},
+        {"label": "Processing", "value": counts["processing"], "status": Gallery.Status.PROCESSING},
+        {"label": "Ready", "value": counts["ready"], "status": Gallery.Status.READY},
+        {"label": "Published", "value": counts["published"], "status": Gallery.Status.PUBLISHED},
     ]
     context = _dashboard_context(request, "all_galleries", "All Galleries")
     context.update({"gallery_page": page, "gallery_query": query, "selected_status": status,
@@ -1824,13 +1868,6 @@ def gallery_workspace(request, pk):
         messages.success(request, "Gallery assignments updated.")
         return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
     context = _dashboard_context(request, "all_galleries", gallery.name)
-    if can_assign_gallery:
-        members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
-            user__isnull=False).select_related("user", "studio")
-        assigned_ids = set(gallery.assigned_members.values_list("pk", flat=True))
-        context["gallery_team_choices"] = [{"id": member.pk, "name": member.user.display_name,
-            "selected": member.pk in assigned_ids} for member in members if member_allowed(member, gallery)]
-        context["can_assign_gallery"] = True
     can_view_commerce = request.studio_access.allows_view("financials")
     commerce_actions = {"save_store": "update", "add_discount": "create", "toggle_store": "update"}
     if request.method == "POST" and request.POST.get("action") in commerce_actions:
@@ -1842,22 +1879,36 @@ def gallery_workspace(request, pk):
     tabs = ("overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings")
     if tab not in tabs:
         tab = "overview"
+    if can_assign_gallery and tab == "overview":
+        members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
+            user__isnull=False).select_related("user", "studio")
+        assigned_ids = set(gallery.assigned_members.values_list("pk", flat=True))
+        context["gallery_team_choices"] = [{"id": member.pk, "name": member.user.display_name,
+            "selected": member.pk in assigned_ids} for member in members if member_allowed(member, gallery)]
+        context["can_assign_gallery"] = True
     from .tenant_integrity import consistent
     # A read never initializes persistent configuration. Save only the object
     # explicitly selected by an authorized mutation branch below.
-    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
-    settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
-    store = consistent(GalleryStore.objects.filter(gallery=gallery, photographer=request.studio)).first() if can_view_commerce else None
-    if store is None:
-        store = GalleryStore(gallery=gallery, photographer=request.studio, name=f"{gallery.name} Store")
-    store_form = StoreSettingsForm(request.POST or None, instance=store, prefix="store")
-    discount_form = DiscountCodeForm(request.POST or None, prefix="discount")
-    settings_form = GallerySettingsForm(request.POST or None, request.FILES or None, instance=settings,
-                                        photographer=request.studio, prefix="settings")
-    general_form = GalleryForm(request.POST or None, request.FILES or None, instance=gallery,
-                               photographer=request.studio, access=request.studio_access, prefix="general")
-    general_form.fields["status"].choices = [(value, label) for value, label in Gallery.Status.choices
-                                               if value in {Gallery.Status.DRAFT, Gallery.Status.PUBLISHED, Gallery.Status.ARCHIVED}]
+    # Keep mutation prerequisites exactly as before. For GET, construct only
+    # the forms/configuration consumed by the active tab.
+    is_post = request.method == "POST"
+    if is_post or tab == "client-access":
+        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+    if is_post or tab == "settings":
+        settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
+    if is_post or tab == "store":
+        store = consistent(GalleryStore.objects.filter(gallery=gallery, photographer=request.studio)).first() if can_view_commerce else None
+        if store is None:
+            store = GalleryStore(gallery=gallery, photographer=request.studio, name=f"{gallery.name} Store")
+        store_form = StoreSettingsForm(request.POST or None, instance=store, prefix="store")
+        discount_form = DiscountCodeForm(request.POST or None, prefix="discount")
+    if is_post or tab == "settings":
+        settings_form = GallerySettingsForm(request.POST or None, request.FILES or None, instance=settings,
+                                            photographer=request.studio, prefix="settings")
+        general_form = GalleryForm(request.POST or None, request.FILES or None, instance=gallery,
+                                   photographer=request.studio, access=request.studio_access, prefix="general")
+        general_form.fields["status"].choices = [(value, label) for value, label in Gallery.Status.choices
+                                                   if value in {Gallery.Status.DRAFT, Gallery.Status.PUBLISHED, Gallery.Status.ARCHIVED}]
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "publish_gallery":
@@ -1989,66 +2040,88 @@ def gallery_workspace(request, pk):
                 return resend_client_gallery_invitation(request, gallery.pk, invitation.pk)
         if action not in {"save_settings", "save_store", "add_discount"}:
             return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=client-access")
-    from .tenant_integrity import consistent
-    photos = consistent(gallery.photos.all()).annotate(
-        client_favorite_count=Count(
-            "analytics_events",
-            filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.FAVORITE),
-            distinct=True,
-        ),
-        client_download_count=Count(
-            "analytics_events",
-            filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD),
-            distinct=True,
-        ),
-        client_comment_count=Count("client_comments", distinct=True),
-    )
-    query = request.GET.get("q", "").strip()
-    if query:
-        photos = photos.filter(original_name__icontains=query)
-    photos = photos.order_by("original_name" if request.GET.get("sort") == "name" else "-created_at")
-    albums = consistent(gallery.albums.all()).annotate(photo_count=Count("photos"))
-    invitations = gallery.invitations.all()
-    safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
-    safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
-    paid_orders = safe_orders.filter(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
-    revenue = paid_orders.aggregate(value=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField(max_digits=10, decimal_places=2)))["value"]
-    orders_page = Paginator(safe_orders.prefetch_related("items"), 10).get_page(request.GET.get("orders_page"))
-    products_page = Paginator(safe_products.prefetch_related("variants"), 8).get_page(request.GET.get("products_page"))
-    all_activity = _accessible_gallery_activity(request).filter(gallery=gallery)
-    activity = all_activity.select_related("actor")
-    activity_query, activity_type = request.GET.get("activity_q", "").strip(), request.GET.get("activity_type", "")
-    activity_user, activity_source = request.GET.get("activity_user", ""), request.GET.get("activity_source", "")
-    activity_start, activity_end = request.GET.get("activity_start", ""), request.GET.get("activity_end", "")
-    if activity_query: activity = activity.filter(Q(title__icontains=activity_query) | Q(description__icontains=activity_query) | Q(related_object_type__icontains=activity_query))
-    if activity_type in GalleryActivity.EventType.values: activity = activity.filter(event_type=activity_type)
-    if activity_user == "system": activity = activity.filter(actor_type=GalleryActivity.ActorType.SYSTEM)
-    elif activity_user.isdigit(): activity = activity.filter(actor_id=activity_user)
-    if activity_source: activity = activity.filter(related_object_type__iexact=activity_source)
-    if activity_start: activity = activity.filter(created_at__date__gte=activity_start)
-    if activity_end: activity = activity.filter(created_at__date__lte=activity_end)
-    if tab == "activity" and request.GET.get("export") == "csv":
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = f'attachment; filename="{gallery.slug}-activity.csv"'
-        writer = csv.writer(response); writer.writerow(["Date", "Event", "Description", "Actor", "Source", "Related record"])
-        for event in activity.iterator(): writer.writerow([event.created_at.isoformat(), event.title, event.description, event.actor.full_name if event.actor else "System", event.actor_type, f"{event.related_object_type} {event.related_object_id}"])
-        return response
-    activity_page = Paginator(activity, 12).get_page(request.GET.get("activity_page"))
-    today, grouped_activity = timezone.localdate(), []
-    for event in activity_page:
-        event_date = timezone.localtime(event.created_at).date()
-        label = "Today" if event_date == today else "Yesterday" if event_date == today - timezone.timedelta(days=1) else "Earlier this week" if (today - event_date).days < 7 else event_date.strftime("%B %d, %Y").replace(" 0", " ")
-        if not grouped_activity or grouped_activity[-1][0] != label: grouped_activity.append([label, []])
-        grouped_activity[-1][1].append(event)
-    stable_gallery_url = request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id]))
-    context.update({"gallery": gallery, "active_tab": tab, "photos": photos, "albums": albums, "stable_gallery_url": stable_gallery_url,
-                    "store": store, "store_form": store_form, "discount_form": discount_form, "products": products_page, "orders": orders_page,
-                    "can_view_commerce": can_view_commerce, "discounts": consistent(gallery.discount_codes.filter(photographer=request.studio)) if can_view_commerce else gallery.discount_codes.none(), "store_summary": {"revenue": revenue, "orders": safe_orders.count(), "average": revenue / paid_orders.count() if paid_orders.count() else Decimal("0.00"), "products": safe_products.filter(active=True).count()},
-                    "general_form": general_form, "settings_form": settings_form,
-                    "gallery_permissions": permissions, "invitations": invitations,
-                    "unsent_invitation_count": invitations.filter(status=GalleryInvitation.Status.NOT_SENT).count(),
-                    "can_send_invitations": gallery.status in {Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED} and not gallery.deleted_at and not gallery.archived_at,
-                    "access_summary": {"invited": invitations.exclude(status=GalleryInvitation.Status.NOT_SENT).count(), "sessions": invitations.filter(status=GalleryInvitation.Status.ACTIVE).count(), "downloads": gallery.download_count, "shares": 0},
+    # Rendering is server-side and only one tab is visible. Keep the common
+    # context small; do not evaluate unrelated paginators or aggregates.
+    context.update({"gallery": gallery, "active_tab": tab, "can_view_commerce": can_view_commerce,
+                    "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
+                    "storage_display": _format_storage(gallery.storage_used),
+                    "upload_percent": 100 if gallery.image_count else 0})
+    if tab == "photos":
+        photos = consistent(gallery.photos.all())
+        query = request.GET.get("q", "").strip()
+        if query:
+            photos = photos.filter(original_name__icontains=query)
+        photos = photos.order_by("original_name", "pk") if request.GET.get("sort") == "name" else photos.order_by("-created_at", "-pk")
+        if request.method == "GET" and request.GET.get("selection") == "ids":
+            ids = list(photos.values_list("pk", flat=True)[:10001])
+            if len(ids) > 10000:
+                return JsonResponse({"error": "Select a narrower set of up to 10,000 photos."}, status=400)
+            response = JsonResponse({"ids": [str(pk) for pk in ids]})
+            response["Cache-Control"] = "private, no-store"
+            return response
+        # Paginate the base rows before counting interactions. Avoid a join
+        # between two independent one-to-many relations for the entire gallery.
+        photo_page = Paginator(photos, 60).get_page(request.GET.get("page"))
+        photos = list(photo_page.object_list)
+        photo_ids = [photo.pk for photo in photos]
+        metrics = {row["pk"]: row for row in consistent(gallery.photos.filter(pk__in=photo_ids)).order_by().values("pk").annotate(
+            client_favorite_count=Count(
+                "analytics_events",
+                filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.FAVORITE),
+                distinct=True,
+            ),
+            client_download_count=Count(
+                "analytics_events",
+                filter=Q(analytics_events__event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD),
+                distinct=True,
+            ),
+            client_comment_count=Count("client_comments", distinct=True),
+        )}
+        # The scoped query already verified gallery/photographer ownership.
+        # Reuse the loaded gallery for per-photo signed URL validation.
+        for photo in photos:
+            photo.gallery = gallery
+            counts = metrics.get(photo.pk, {})
+            for key in ("client_favorite_count", "client_download_count", "client_comment_count"):
+                setattr(photo, key, counts.get(key, 0))
+        retained = request.GET.copy()
+        retained.pop("page", None)
+        retained.pop("selection", None)
+        context.update(photos=photos, photo_page=photo_page, photo_query=retained.urlencode(),
+                       albums=consistent(gallery.albums.all()))
+    elif tab == "albums":
+        albums = list(consistent(gallery.albums.all()).select_related("cover_photo__gallery").annotate(photo_count=Count("photos")))
+        context.update(albums=albums, album_summary=[
+            {"label": "Total Albums", "value": len(albums), "icon": "bi-collection"},
+            {"label": "Public Albums", "value": sum(a.visibility == Album.Visibility.PUBLIC for a in albums), "icon": "bi-globe2"},
+            {"label": "Private Albums", "value": sum(a.visibility == Album.Visibility.CLIENT_ONLY for a in albums), "icon": "bi-people"},
+            {"label": "Hidden Albums", "value": sum(a.visibility == Album.Visibility.HIDDEN for a in albums), "icon": "bi-eye-slash"},
+        ])
+    elif tab == "store":
+        safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
+        safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
+        paid = Q(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
+        totals = safe_orders.aggregate(
+            revenue=Coalesce(Sum("total", filter=paid), Value(Decimal("0.00")), output_field=DecimalField(max_digits=10, decimal_places=2)),
+            orders=Count("pk"), paid=Count("pk", filter=paid),
+        )
+        revenue = totals["revenue"]
+        orders_page = Paginator(safe_orders.select_related("gallery").prefetch_related("items"), 10).get_page(request.GET.get("orders_page"))
+        products_page = Paginator(safe_products.prefetch_related("variants"), 8).get_page(request.GET.get("products_page"))
+        context.update(store=store, store_form=store_form, discount_form=discount_form,
+                       products=products_page, orders=orders_page,
+                       discounts=consistent(gallery.discount_codes.filter(photographer=request.studio)) if can_view_commerce else gallery.discount_codes.none(),
+                       store_summary={"revenue": revenue, "orders": totals["orders"],
+                                      "average": revenue / totals["paid"] if totals["paid"] else Decimal("0.00"),
+                                      "products": safe_products.filter(active=True).count()})
+    elif tab == "client-access":
+        invitations = list(gallery.invitations.all())
+        context.update({"gallery_permissions": permissions, "invitations": invitations,
+                        "unsent_invitation_count": sum(i.status == GalleryInvitation.Status.NOT_SENT for i in invitations),
+                        "can_send_invitations": gallery.status in {Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED} and not gallery.deleted_at and not gallery.archived_at,
+                        "access_summary": {"invited": sum(i.status != GalleryInvitation.Status.NOT_SENT for i in invitations),
+                                           "sessions": sum(i.status == GalleryInvitation.Status.ACTIVE for i in invitations),
+                                           "downloads": gallery.download_count, "shares": 0},
                     "permission_groups": [
                         {"title": title, "items": [(field, label, icon, getattr(permissions, field)) for field, label, icon in items]}
                         for title, items in [
@@ -2063,17 +2136,47 @@ def gallery_workspace(request, pk):
                         ("comment", "Comment"), ("share_gallery", "Share Gallery"),
                         ("purchase_prints", "Purchase Prints"),
                     )], "watermark_options": GalleryPermission.Watermark.choices,
-                    "album_summary": [
-                        {"label": "Total Albums", "value": albums.count(), "icon": "bi-collection"},
-                        {"label": "Public Albums", "value": albums.filter(visibility=Album.Visibility.PUBLIC).count(), "icon": "bi-globe2"},
-                        {"label": "Private Albums", "value": albums.filter(visibility=Album.Visibility.CLIENT_ONLY).count(), "icon": "bi-people"},
-                        {"label": "Hidden Albums", "value": albums.filter(visibility=Album.Visibility.HIDDEN).count(), "icon": "bi-eye-slash"},
-                    ], "storage_display": _format_storage(gallery.storage_used), "upload_percent": 100 if gallery.image_count else 0,
-                    "activity_page": activity_page, "grouped_activity": grouped_activity, "activity_types": GalleryActivity.EventType.choices,
-                    "activity_actors": all_activity.filter(actor__isnull=False).values("actor_id", "actor__first_name", "actor__last_name", "actor__email").distinct(),
-                    "activity_sources": all_activity.exclude(related_object_type="").values_list("related_object_type", flat=True).distinct().order_by("related_object_type"),
-                    "activity_summary": {"total": all_activity.count(), "clients": all_activity.filter(actor_type=GalleryActivity.ActorType.CLIENT).count(), "downloads": all_activity.filter(event_type__in=[GalleryActivity.EventType.PHOTO_DOWNLOADED, GalleryActivity.EventType.GALLERY_DOWNLOADED]).count(), "store": all_activity.filter(event_type__in=[GalleryActivity.EventType.STORE_ORDER_CREATED, GalleryActivity.EventType.PAYMENT_CHANGED]).count()},
-                    "activity_has_filters": any([activity_query, activity_type, activity_user, activity_source, activity_start, activity_end])})
+        })
+    elif tab == "settings":
+        context.update(general_form=general_form, settings_form=settings_form)
+    elif tab == "activity":
+        all_activity = _accessible_gallery_activity(request).filter(gallery=gallery)
+        activity = all_activity.select_related("actor")
+        activity_query, activity_type = request.GET.get("activity_q", "").strip(), request.GET.get("activity_type", "")
+        activity_user, activity_source = request.GET.get("activity_user", ""), request.GET.get("activity_source", "")
+        activity_start, activity_end = request.GET.get("activity_start", ""), request.GET.get("activity_end", "")
+        if activity_query: activity = activity.filter(Q(title__icontains=activity_query) | Q(description__icontains=activity_query) | Q(related_object_type__icontains=activity_query))
+        if activity_type in GalleryActivity.EventType.values: activity = activity.filter(event_type=activity_type)
+        if activity_user == "system": activity = activity.filter(actor_type=GalleryActivity.ActorType.SYSTEM)
+        elif activity_user.isdigit(): activity = activity.filter(actor_id=activity_user)
+        if activity_source: activity = activity.filter(related_object_type__iexact=activity_source)
+        if activity_start: activity = activity.filter(created_at__date__gte=activity_start)
+        if activity_end: activity = activity.filter(created_at__date__lte=activity_end)
+        if tab == "activity" and request.GET.get("export") == "csv":
+            response = HttpResponse(content_type="text/csv")
+            response["Content-Disposition"] = f'attachment; filename="{gallery.slug}-activity.csv"'
+            writer = csv.writer(response); writer.writerow(["Date", "Event", "Description", "Actor", "Source", "Related record"])
+            for event in activity.iterator(): writer.writerow([event.created_at.isoformat(), event.title, event.description, event.actor.full_name if event.actor else "System", event.actor_type, f"{event.related_object_type} {event.related_object_id}"])
+            return response
+        activity_page = Paginator(activity, 12).get_page(request.GET.get("activity_page"))
+        today, grouped_activity = timezone.localdate(), []
+        for event in activity_page:
+            event_date = timezone.localtime(event.created_at).date()
+            label = "Today" if event_date == today else "Yesterday" if event_date == today - timezone.timedelta(days=1) else "Earlier this week" if (today - event_date).days < 7 else event_date.strftime("%B %d, %Y").replace(" 0", " ")
+            if not grouped_activity or grouped_activity[-1][0] != label: grouped_activity.append([label, []])
+            grouped_activity[-1][1].append(event)
+        activity_summary = all_activity.aggregate(
+            total=Count("pk"),
+            clients=Count("pk", filter=Q(actor_type=GalleryActivity.ActorType.CLIENT)),
+            downloads=Count("pk", filter=Q(event_type__in=[GalleryActivity.EventType.PHOTO_DOWNLOADED, GalleryActivity.EventType.GALLERY_DOWNLOADED])),
+            store=Count("pk", filter=Q(event_type__in=[GalleryActivity.EventType.STORE_ORDER_CREATED, GalleryActivity.EventType.PAYMENT_CHANGED])),
+        )
+        context.update(activity_page=activity_page, grouped_activity=grouped_activity,
+                       activity_types=GalleryActivity.EventType.choices,
+                       activity_actors=all_activity.filter(actor__isnull=False).values("actor_id", "actor__first_name", "actor__last_name", "actor__email").distinct(),
+                       activity_sources=all_activity.exclude(related_object_type="").values_list("related_object_type", flat=True).distinct().order_by("related_object_type"),
+                       activity_summary=activity_summary,
+                       activity_has_filters=any([activity_query, activity_type, activity_user, activity_source, activity_start, activity_end]))
     return render(request, "photographer_workspace/galleries/workspace.html", context)
 
 
@@ -2118,13 +2221,12 @@ def gallery_preview(request, pk):
     # Photographer Preview must use the same presentation resolver and prepared
     # content as client delivery. Access is intentionally simulated here; this
     # route remains private and does not publish the gallery or issue a token.
-    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content
+    from apps.galleries.views import _client_gallery_brand, _client_gallery_template, _prepare_client_gallery_content, _paginate_client_gallery_photos, _client_page_query, _client_thumbnail_refresh, _client_ready_photos
 
     from .tenant_integrity import consistent
-    photos = list(
-        consistent(gallery.photos.filter(is_visible=True, status=GalleryPhoto.Status.COMPLETED))
-        .order_by("created_at", "pk")
-    )
+    if request.GET.get("thumbnail_refresh") == "1":
+        return _client_thumbnail_refresh(request, gallery)
+    photo_page, photos = _paginate_client_gallery_photos(request, gallery)
     albums = list(
         consistent(gallery.albums.all()).exclude(visibility=Album.Visibility.HIDDEN)
         .order_by("display_order", "pk")
@@ -2139,6 +2241,10 @@ def gallery_preview(request, pk):
         "gallery": gallery,
         "invitation": None,
         "photos": photos,
+        "photo_page": photo_page,
+        "gallery_photo_total": _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count,
+        "photo_query": _client_page_query(request),
+        "gallery_filters_enabled": True,
         "albums": albums,
         "permissions": permissions,
         "gallery_settings": gallery_settings,
@@ -2284,15 +2390,24 @@ def edit_album(request, pk):
 @require_GET
 def album_workspace(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery", "cover_photo"), pk=pk)
-    memberships = album.album_photos.select_related("photo")
+    from .tenant_integrity import consistent
+    memberships = consistent(album.album_photos.all()).select_related("photo")
+    album_total = memberships.count()
     query = request.GET.get("q", "").strip()
     if query:
         memberships = memberships.filter(photo__original_name__icontains=query)
     ordering = {"newest": "-photo__created_at", "name": "photo__original_name", "order": "position"}
-    memberships = memberships.order_by(ordering.get(request.GET.get("sort"), "position"))
-    other_albums = album.gallery.albums.exclude(pk=album.pk)
+    memberships = memberships.order_by(ordering.get(request.GET.get("sort"), "position"), "pk")
+    photo_page = Paginator(memberships, 60).get_page(request.GET.get("page"))
+    memberships = list(photo_page.object_list)
+    for membership in memberships:
+        membership.photo.gallery = album.gallery
+        membership.thumbnail_url = membership.photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else ""
+    other_albums = consistent(album.gallery.albums.exclude(pk=album.pk)).annotate(photo_count=Count("photos"))
+    retained = request.GET.copy()
+    retained.pop("page", None)
     context = _dashboard_context(request, "all_galleries", album.name)
-    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums})
+    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained.urlencode(), "album_total": album_total})
     return render(request, "photographer_workspace/galleries/album_workspace.html", context)
 
 
@@ -2447,8 +2562,12 @@ def gallery_thumbnail_refresh(request, pk):
     photos = _accessible_photos(request).filter(
         gallery=gallery, pk__in=ids, status=GalleryPhoto.Status.COMPLETED
     )
+    photos = list(photos)
+    for photo in photos:
+        photo.gallery = gallery
+    preview = request.GET.get("variant") == "preview"
     response = JsonResponse({"photos": {
-        str(photo.pk): photo.thumbnail_url for photo in photos if photo.file
+        str(photo.pk): (photo.delivery_url if preview else photo.thumbnail_url) for photo in photos if photo.file
     }})
     response["Cache-Control"] = "private, no-store"
     return response
@@ -4142,7 +4261,7 @@ def schedule(request):
         all_profile_sessions = all_profile_sessions.filter(assigned_members=request.studio_access.membership)
     session_types = list(all_profile_sessions.exclude(session_type="").values_list("session_type", flat=True).distinct().order_by("session_type"))
     locations = list(all_profile_sessions.exclude(location="").values_list("location", flat=True).distinct().order_by("location"))
-    sessions = list(sessions_queryset.select_related("client").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
+    sessions = list(sessions_queryset.select_related("client", "photographer", "platform_booking").prefetch_related("invoices", "assigned_members__user", "contracts__photographer_signature").order_by("starts_at"))
     owner = profile.user.full_name or "Studio photographer"
 
     events = _schedule_booking_events(sessions, owner, can_view_financials=request.studio_access.allows_view("financials"), can_view_contracts=request.studio_access.membership is None)

@@ -192,6 +192,18 @@ def _format_pricing_catalog(plans, *, include_comparison=False):
     return catalog
 
 
+# Audited workspace/client documents do not render the marketing catalog.
+# Do not apply a namespace-wide rule: billing and unknown legacy templates
+# retain their existing context contract.
+NON_CATALOG_DOCUMENTS = frozenset({
+    "photographer_workspace:dashboard", "photographer_workspace:galleries",
+    "photographer_workspace:all_galleries", "photographer_workspace:gallery_workspace",
+    "photographer_workspace:clients", "photographer_workspace:schedule",
+    "clients:dashboard", "internal_ops:dashboard",
+    "galleries:client_gallery_access", "galleries:stable_gallery_access",
+})
+
+
 @measure_public_phase("pricing")
 def marketing_pricing(request):
     route = getattr(getattr(request, "resolver_match", None), "view_name", "") or ""
@@ -201,6 +213,7 @@ def marketing_pricing(request):
     # an authorization boundary and does not cache commercial data globally.
     if not include_comparison and (
         premium_navigation(request)["enabled"] or route == "photographers:public-theme-demo"
+        or route in NON_CATALOG_DOCUMENTS
     ):
         return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     try:
@@ -224,6 +237,11 @@ def studio_navigation(request):
     from apps.dashboard.access import available_studio_accesses
     from apps.dashboard.studio_urls import studio_url
     from apps.dashboard.workspace_selection import preferred_access, studio_destination
+
+    # Standalone delivered galleries and the command center have no workspace
+    # switcher. Only views rendering these audited shells opt in.
+    if getattr(request, "_standalone_presentation", False):
+        return {"studio_nav_access": False, "workspace_choices": []}
 
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated or not user.can_login:

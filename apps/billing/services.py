@@ -107,7 +107,15 @@ def has_entitlement(photographer, code):
 
 
 def get_allowance(photographer, key):
-    subscription = ensure_subscription(photographer)
+    return get_subscription_allowance(ensure_subscription(photographer), key)
+
+
+def get_subscription_allowance(subscription, key):
+    """Resolve a display allowance from an already loaded subscription.
+
+    Callers doing authoritative entitlement checks still use get_allowance.
+    Do not cache the subscription across requests or use this for mutations.
+    """
     try:
         allowance = subscription.plan.allowances.get(key=key)
     except PlanAllowance.DoesNotExist as exc:

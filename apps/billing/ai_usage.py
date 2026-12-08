@@ -70,8 +70,12 @@ def _allowance_snapshot(photographer):
 
 
 def get_or_create_usage_period(photographer, *, moment=None, lock=False):
-    starts_at, ends_at = _month_bounds(moment)
     account = get_or_create_usage_account(photographer)
+    return _usage_period_for_account(photographer, account, moment=moment, lock=lock)
+
+
+def _usage_period_for_account(photographer, account, *, moment=None, lock=False):
+    starts_at, ends_at = _month_bounds(moment)
     queryset = AIUsagePeriod.objects
     if lock:
         queryset = queryset.select_for_update()
@@ -97,7 +101,7 @@ def get_or_create_usage_period(photographer, *, moment=None, lock=False):
 
 def get_usage_balance(photographer, *, moment=None):
     account = get_or_create_usage_account(photographer)
-    period = get_or_create_usage_period(photographer, moment=moment)
+    period = _usage_period_for_account(photographer, account, moment=moment)
     included_remaining = period.included_remaining
     purchased_available = max(account.purchased_balance - period.purchased_reserved, 0)
     return AIUsageBalance(

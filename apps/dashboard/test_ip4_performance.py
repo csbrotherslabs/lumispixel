@@ -1,0 +1,199 @@
+"""IP4 bounded rendering and permission regression contracts."""
+import json
+from urllib.parse import parse_qs, urlsplit
+
+from django.test import TestCase, override_settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from apps.accounts.models import PhotographerProfile
+from apps.dashboard.test_dashboard import make_user
+from apps.galleries.models import (
+    AccessToken, Album, AlbumPhoto, Gallery, GalleryAnalyticsEvent, GalleryInvitation,
+    GalleryPhoto, GallerySettings,
+)
+from apps.galleries.tests import TEST_MEDIA_DELIVERY_SETTINGS
+
+
+@override_settings(**TEST_MEDIA_DELIVERY_SETTINGS)
+class GalleryPagingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = make_user("ip4-owner@example.com")
+        cls.studio = PhotographerProfile.objects.create(
+            user=cls.owner, slug="ip4-owner", onboarding_completed=True,
+        )
+        cls.gallery = Gallery.objects.create(
+            photographer=cls.studio, name="Large gallery", slug="ip4-gallery",
+            status=Gallery.Status.PUBLISHED, visibility=Gallery.Visibility.PUBLIC,
+        )
+        cls.photos = GalleryPhoto.objects.bulk_create([
+            GalleryPhoto(gallery=cls.gallery, photographer=cls.studio,
+                file=f"galleries/{cls.studio.pk}/{cls.gallery.pk}/originals/{i:03}.jpg",
+                original_name=f"photo-{i:03}.jpg", status=GalleryPhoto.Status.COMPLETED)
+            for i in range(65)
+        ])
+        cls.album = Album.objects.create(gallery=cls.gallery, name="All album", visibility=Album.Visibility.PUBLIC)
+        AlbumPhoto.objects.bulk_create([AlbumPhoto(album=cls.album, photo=photo) for photo in cls.photos])
+        cls.last_album = Album.objects.create(gallery=cls.gallery, name="Last album", visibility=Album.Visibility.PUBLIC)
+        AlbumPhoto.objects.create(album=cls.last_album, photo=cls.photos[-1])
+        cls.hidden_album = Album.objects.create(gallery=cls.gallery, name="Hidden album", visibility=Album.Visibility.HIDDEN)
+        AlbumPhoto.objects.create(album=cls.hidden_album, photo=cls.photos[-1])
+        cls.other_user = make_user("ip4-other@example.com")
+        cls.other = PhotographerProfile.objects.create(user=cls.other_user, slug="ip4-other", onboarding_completed=True)
+        cls.other_gallery = Gallery.objects.create(photographer=cls.other, name="Other", slug="ip4-other")
+        cls.foreign_photo = GalleryPhoto.objects.create(
+            photographer=cls.other, gallery=cls.other_gallery, original_name="foreign.jpg",
+            status=GalleryPhoto.Status.COMPLETED,
+        )
+        cls.workspace = reverse("photographer_workspace:gallery_workspace", args=[cls.gallery.pk])
+        cls.stable = reverse("galleries:stable_gallery_access", args=[cls.gallery.public_id])
+
+    def test_workspace_pages_and_filter_selection(self):
+        self.client.force_login(self.owner)
+        first = self.client.get(self.workspace, {"tab": "photos", "sort": "name"})
+        second = self.client.get(self.workspace, {"tab": "photos", "sort": "name", "page": 2})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(first.context["photos"]), 60)
+        self.assertEqual(len(second.context["photos"]), 5)
+        self.assertEqual(first.context["photo_page"].paginator.count, 65)
+        self.assertContains(first, "page=2")
+        first_ids = {photo.pk for photo in first.context["photos"]}
+        second_ids = {photo.pk for photo in second.context["photos"]}
+        self.assertFalse(first_ids & second_ids)
+        result = self.client.get(self.workspace, {"tab": "photos", "selection": "ids", "q": "photo-06"})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(set(result.json()["ids"]), {str(photo.pk) for photo in self.photos[60:]})
+        self.assertIn("no-store", result["Cache-Control"])
+
+    def test_selection_requires_current_gallery_authorization(self):
+        self.client.force_login(self.other_user)
+        response = self.client.get(self.workspace, {"tab": "photos", "selection": "ids"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_bulk_mutation_across_pages_and_foreign_id_rejection(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:gallery_photo_bulk_action", args=[self.gallery.pk])
+        ids = [str(self.photos[0].pk), str(self.photos[-1].pk)]
+        result = self.client.post(url, json.dumps({"action": "visibility", "visible": False, "photo_ids": ids}), content_type="application/json")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(GalleryPhoto.objects.filter(pk__in=ids, is_visible=False).count(), 2)
+        result = self.client.post(url, json.dumps({"action": "visibility", "visible": False, "photo_ids": [str(self.foreign_photo.pk)]}), content_type="application/json")
+        self.assertEqual(result.status_code, 400)
+        self.foreign_photo.refresh_from_db()
+        self.assertTrue(self.foreign_photo.is_visible)
+
+    def test_album_workspace_is_bounded(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        first = self.client.get(url)
+        second = self.client.get(url, {"page": 2})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(first.context["memberships"]), 60)
+        self.assertEqual(len(second.context["memberships"]), 5)
+        self.assertEqual(first.context["album_total"], 65)
+
+    def test_all_four_delivered_designs_and_preview_have_real_page_links(self):
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                self.client.logout()
+                first = self.client.get(self.stable)
+                second = self.client.get(self.stable, {"page": 2})
+                self.assertEqual(first.status_code, 200)
+                self.assertEqual(second.status_code, 200)
+                self.assertEqual(len(first.context["photos"]), 60)
+                self.assertEqual(len(second.context["photos"]), 5)
+                self.assertContains(first, "page=2")
+                self.assertContains(second, "page=1")
+                self.client.force_login(self.owner)
+                preview = self.client.get(reverse("photographer_workspace:gallery_preview", args=[self.gallery.pk]), {"page": 2})
+                self.assertEqual(preview.status_code, 200)
+                self.assertEqual(len(preview.context["photos"]), 5)
+
+    def test_album_filter_spans_all_photos_but_excludes_hidden_album_and_photo(self):
+        response = self.client.get(self.stable, {"album": self.last_album.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([p.pk for p in response.context["photos"]], [self.photos[-1].pk])
+        response = self.client.get(self.stable, {"album": self.hidden_album.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["photos"], [])
+        GalleryPhoto.objects.filter(pk=self.photos[-1].pk).update(is_visible=False)
+        response = self.client.get(self.stable, {"album": self.last_album.pk})
+        self.assertEqual(response.context["photos"], [])
+
+    def test_invited_favorite_filter_does_not_expose_other_recipient_or_change_download_limit(self):
+        invite = GalleryInvitation.objects.create(gallery=self.gallery, client_name="Guest", email="ip4-guest@example.com", status=GalleryInvitation.Status.ACTIVE)
+        token, raw = AccessToken.issue(invite)
+        GalleryAnalyticsEvent.objects.create(gallery=self.gallery, photographer=self.studio,
+            visitor_identifier=token.token_hash, related_photo=self.photos[-1], event_type=GalleryAnalyticsEvent.EventType.FAVORITE)
+        GalleryAnalyticsEvent.objects.create(gallery=self.gallery, photographer=self.studio,
+            visitor_identifier="another-recipient", related_photo=self.photos[0], event_type=GalleryAnalyticsEvent.EventType.FAVORITE)
+        GallerySettings.objects.create(gallery=self.gallery, gallery_url=self.gallery.slug, download_limit=1)
+        url = reverse("galleries:client_gallery_access", args=[raw])
+        response = self.client.get(url, {"favorites": "1"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([p.pk for p in response.context["photos"]], [self.photos[-1].pk])
+        self.assertTrue(response.context["can_download"])
+        self.assertFalse(response.context["can_download_gallery"])
+
+    def test_preview_refresh_never_issues_original_and_omits_hidden_foreign_photos(self):
+        GalleryPhoto.objects.filter(pk=self.photos[1].pk).update(is_visible=False)
+        response = self.client.get(self.stable, {"thumbnail_refresh": "1", "variant": "preview",
+            "id": [self.photos[0].pk, self.photos[1].pk, self.foreign_photo.pk]})
+        self.assertEqual(response.status_code, 200)
+        urls = response.json()["photos"]
+        self.assertEqual(set(urls), {str(self.photos[0].pk)})
+        self.assertEqual(parse_qs(urlsplit(urls[str(self.photos[0].pk)]).query)["variant"], ["preview"])
+        self.assertIn("no-store", response["Cache-Control"])
+
+    @override_settings(GALLERY_STORAGE_BACKEND="b2")
+    def test_directory_uses_signed_thumbnail_not_original_proxy_as_primary(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("photographer_workspace:all_galleries"))
+        self.assertEqual(response.status_code, 200)
+        card = response.context["gallery_page"].object_list[0]
+        self.assertEqual(parse_qs(urlsplit(card.card_thumbnail_url).query)["variant"], ["thumbnail"])
+        self.assertContains(response, "data-gallery-fallback-url")
+
+    def test_ten_thousand_photo_metadata_fixture_remains_bounded(self):
+        """No storage I/O: validates ORM/render scaling, not actual media transfer."""
+        self.client.force_login(self.owner)
+        params = {"tab": "photos", "sort": "name"}
+        with CaptureQueriesContext(connection) as small:
+            first = self.client.get(self.workspace, params)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(len(first.context["photos"]), 60)
+        GalleryPhoto.objects.bulk_create([
+            GalleryPhoto(gallery=self.gallery, photographer=self.studio,
+                file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/large-{i:05}.jpg",
+                original_name=f"large-{i:05}.jpg", status=GalleryPhoto.Status.COMPLETED)
+            for i in range(9935)
+        ], batch_size=500)
+        with CaptureQueriesContext(connection) as large:
+            first_large = self.client.get(self.workspace, params)
+        self.assertEqual(first_large.status_code, 200)
+        self.assertEqual(first_large.context["photo_page"].paginator.count, 10000)
+        self.assertEqual(len(first_large.context["photos"]), 60)
+        self.assertLessEqual(len(large), len(small) + 2)
+        # A far page and a complete selection must remain reachable.
+        last = self.client.get(self.workspace, {**params, "page": 167})
+        self.assertEqual(last.status_code, 200)
+        self.assertEqual(len(last.context["photos"]), 40)
+        selection = self.client.get(self.workspace, {"tab": "photos", "selection": "ids"})
+        self.assertEqual(selection.status_code, 200)
+        self.assertEqual(len(set(selection.json()["ids"])), 10000)
+        GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.studio,
+            original_name="over-limit.jpg", status=GalleryPhoto.Status.COMPLETED)
+        self.assertEqual(self.client.get(self.workspace, {"tab": "photos", "selection": "ids"}).status_code, 400)
+        self.client.logout()
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                delivered = self.client.get(self.stable, {"page": 167})
+                self.assertEqual(delivered.status_code, 200)
+                self.assertEqual(delivered.context["photo_page"].paginator.count, 10001)
+                self.assertEqual(len(delivered.context["photos"]), 41)

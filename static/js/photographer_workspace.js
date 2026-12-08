@@ -227,11 +227,20 @@
   document.querySelectorAll('[data-copy-link]').forEach(function (button) { button.addEventListener('click', function () { navigator.clipboard.writeText(new URL(button.dataset.copyLink, window.location.origin).href); button.innerHTML = '<i class="bi bi-check2"></i>Link copied'; }); });
 
   document.querySelectorAll('[data-gallery-image]').forEach(function (image) {
-    image.addEventListener('error', function () {
+    function imageFailed() {
+      // Only retry once, through the existing authorized media route.
+      if (image.dataset.galleryFallbackUrl) {
+        const url = image.dataset.galleryFallbackUrl;
+        delete image.dataset.galleryFallbackUrl;
+        image.src = url;
+        return;
+      }
       const fallback = image.parentElement.querySelector('.lpw-gallery-image-error');
       image.hidden = true;
       if (fallback) fallback.hidden = false;
-    });
+    }
+    image.addEventListener('error', imageFailed);
+    if (image.complete && !image.naturalWidth && image.getAttribute('src')) imageFailed();
   });
   document.querySelectorAll('.lpw-gallery-menu').forEach(function (menu) {
     menu.addEventListener('keydown', function (event) {

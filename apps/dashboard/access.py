@@ -43,6 +43,13 @@ class StudioAccess:
     membership: StudioMembership | None = None
 
     @cached_property
+    def configured_grants(self):
+        """One consistent grant snapshot for this already resolved access object."""
+        if self.membership is None or not self.membership.access_role_id:
+            return {}
+        return dict(self.membership.access_role.grants.values_list("permission", "scope"))
+
+    @cached_property
     def grants(self):
         if self.membership is None:
             return {p: "all" for p in PERMISSIONS}
@@ -59,7 +66,7 @@ class StudioAccess:
         # legacy access. Full custom-role activation follows endpoint auditing.
         legacy = ROLE_PERMISSIONS.get(self.role, ())
         expected = "assigned" if self.role == StudioMembership.Role.PHOTOGRAPHER else "all"
-        configured = dict(role.grants.values_list("permission", "scope"))
+        configured = self.configured_grants
         if getattr(role, "explicit_authorization", False):
             grants = {p: scope for p, scope in configured.items()
                       if p in DELEGABLE_SCOPES and scope in DELEGABLE_SCOPES[p]}
@@ -85,7 +92,7 @@ class StudioAccess:
         if self.membership is None or not self.membership.access_role_id:
             return frozenset()
         return frozenset(p.split(".", 1)[0] for p in
-                         self.membership.access_role.grants.values_list("permission", flat=True)
+                         self.configured_grants
                          if p in ACTIONS)
 
     def allows_action(self, permission):
