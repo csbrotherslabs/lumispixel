@@ -5,15 +5,13 @@ from apps.internal_ops.models import SupportTicket
 
 class SupportTicketIntakeForm(forms.ModelForm):
     category = forms.ChoiceField(
-        choices=[("", "Choose an issue category")] + list(SupportTicket.Category.choices),
-        widget=forms.Select(
-            attrs={
-                "class": "hc-field hc-select",
-                "aria-describedby": "category-help",
-            }
-        ),
+        choices=SupportTicket.Category.choices,
+        widget=forms.RadioSelect(),
         error_messages={"required": "Choose the category that best matches your issue."},
     )
+
+    # Keep compatibility with existing integrations that submit a subject.
+    subject = forms.CharField(max_length=180, required=False)
 
     class Meta:
         model = SupportTicket
@@ -29,8 +27,9 @@ class SupportTicketIntakeForm(forms.ModelForm):
             "description": forms.Textarea(
                 attrs={
                     "class": "hc-field",
-                    "rows": 7,
-                    "placeholder": "Tell us what happened, what you expected to happen, and any troubleshooting steps you already tried.",
+                    "rows": 5,
+                    "maxlength": 12000,
+                    "placeholder": "Describe the issue you are experiencing...",
                 }
             ),
             "related_url": forms.URLInput(
@@ -49,3 +48,17 @@ class SupportTicketIntakeForm(forms.ModelForm):
         if category not in valid_categories:
             raise forms.ValidationError("Choose a valid issue category.")
         return category
+
+    def clean_description(self):
+        description = self.cleaned_data["description"]
+        if len(description) > 12000:
+            raise forms.ValidationError("Please keep your description within 12,000 characters.")
+        return description
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("subject") and cleaned.get("description"):
+            # Do not copy potentially sensitive issue text into email subjects.
+            label = dict(SupportTicket.Category.choices).get(cleaned.get("category"), "Support")
+            cleaned["subject"] = f"{label} request"
+        return cleaned
