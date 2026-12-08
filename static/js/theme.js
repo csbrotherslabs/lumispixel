@@ -177,7 +177,9 @@ Description: Kimono - Photography Agency
         });
 
         // Sticky Header
-        var header = $("header").not("[data-lpp-navigation]");
+        var isClientDashboard = document.body.classList.contains("lumis-client-dashboard-page");
+        // The client hub has a semantic content header, not another site navbar.
+        var header = $(isClientDashboard ? "header.header" : "header").not("[data-lpp-navigation]");
         var body = $("body");
         var usesTransparentHeroNav = body.hasClass("page-home");
         function setNavbarState() {
@@ -198,6 +200,17 @@ Description: Kimono - Photography Agency
         }
         setNavbarState();
         $(window).scroll(setNavbarState);
+
+        // Client dashboard needs navigation/account controls above, but has
+        // no marketing carousel, countdown, masonry, datepicker or cart.
+        // Keep the shared scroll handler and accessible back-to-top action.
+        if (isClientDashboard) {
+            $(".totop a").on("click", function(e) {
+                e.preventDefault();
+                window.scrollTo({top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+            });
+            return;
+        }
 
 
         // Do not start decorative reveal animations for public visitors
