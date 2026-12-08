@@ -2610,8 +2610,8 @@ def gallery_photo_bulk_action(request, pk):
 
     action = payload.get("action")
     from .route_permissions import require_dispatch_action
-    if request.studio_access.membership is not None and action in {"delete":"delete","visibility":"update","move":"update"}:
-        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","visibility":"update","move":"update"})
+    if request.studio_access.membership is not None and action in {"delete":"delete","visibility":"update","move":"update","add_to_album":"update"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","visibility":"update","move":"update","add_to_album":"update"})
     if action == "delete":
         total_size = sum(photo.file_size for photo in photos)
         deleted_ids = [photo.pk for photo in photos]
@@ -2641,6 +2641,20 @@ def gallery_photo_bulk_action(request, pk):
             return JsonResponse({"error": "Choose visible or hidden."}, status=400)
         GalleryPhoto.objects.filter(pk__in=photo_ids).update(is_visible=visible)
         return JsonResponse({"ok": True, "updated": photo_ids, "visible": visible})
+
+    if action == "add_to_album":
+        # The library is not a source album. Adding a membership must not
+        # delete any existing memberships or duplicate the underlying file.
+        album_id = payload.get("album_id")
+        with transaction.atomic():
+            album = get_object_or_404(_accessible_albums(request).filter(gallery=gallery).select_for_update(of=("self",)), pk=album_id)
+            existing = set(AlbumPhoto.objects.filter(album=album, photo_id__in=photo_ids).values_list("photo_id", flat=True))
+            next_position = (AlbumPhoto.objects.filter(album=album).aggregate(value=Max("position"))["value"] or 0) + 1
+            AlbumPhoto.objects.bulk_create([
+                AlbumPhoto(album=album, photo=photo, position=next_position + index)
+                for index, photo in enumerate(photos) if photo.pk not in existing
+            ], ignore_conflicts=True)
+        return JsonResponse({"ok": True, "album": album.pk, "photo_ids": photo_ids})
 
     if action == "move":
         album_id = payload.get("album_id")
