@@ -2451,6 +2451,16 @@ def album_workspace(request, pk):
     query = request.GET.get("q", "").strip()
     if query:
         memberships = memberships.filter(photo__original_name__icontains=query)
+    if request.GET.get("selection") == "ids":
+        if not can_manage_album:
+            raise PermissionDenied
+        ids = list(memberships.order_by("pk").values_list("photo_id", flat=True)[:901])
+        if len(ids) > 900:
+            response = JsonResponse({"error": "Choose up to 900 photos per operation; narrow your search."}, status=400)
+        else:
+            response = JsonResponse({"ids": [str(value) for value in ids]})
+        response["Cache-Control"] = "private, no-store"
+        return response
     ordering = {"newest": "-photo__created_at", "name": "photo__original_name", "order": "position"}
     sort = request.GET.get("sort", "order")
     if sort not in ordering:
@@ -2562,28 +2572,61 @@ def album_photo_action(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
     if request.POST.get("action") == "add":
         return _add_existing_album_photos(request, album)
-    photo_ids = request.POST.getlist("photo_ids")
-    photos = _accessible_photos(request).filter(gallery=album.gallery, pk__in=photo_ids)
-    if photos.count() != len(set(photo_ids)):
-        raise PermissionDenied
     action = request.POST.get("action")
+    if action not in {"remove", "cover", "move"}:
+        return JsonResponse({"error": "Unsupported album action."}, status=400)
     from .route_permissions import require_dispatch_action
-    if request.studio_access.membership is not None and action in {"remove":"update","cover":"update","move":"update"}:
-        require_dispatch_action(request.studio_access, "galleries", action, {"remove":"update","cover":"update","move":"update"})
-    if action == "remove":
-        album.album_photos.filter(photo__in=photos).delete()
-    elif action == "cover" and photos.count() == 1:
-        album.cover_photo = photos.first()
-        album.save(update_fields=["cover_photo", "updated_at"])
-    elif action == "move":
-        target = get_object_or_404(album.gallery.albums, pk=request.POST.get("target_album"))
-        with transaction.atomic():
-            existing = set(target.photos.filter(pk__in=photo_ids).values_list("pk", flat=True))
-            start = target.album_photos.aggregate(Max("position"))["position__max"] or 0
-            AlbumPhoto.objects.bulk_create([AlbumPhoto(album=target, photo=photo, position=start + index) for index, photo in enumerate(photos, 1) if photo.pk not in existing])
-            album.album_photos.filter(photo__in=photos).delete()
-    else:
-        return JsonResponse({"error": "Choose valid photos and an action."}, status=400)
+    from .tenant_integrity import consistent
+    require_dispatch_action(request.studio_access, "galleries", action,
+                            {"remove": "update", "cover": "update", "move": "update"})
+    raw_ids = request.POST.getlist("photo_ids")
+    if not raw_ids or len(raw_ids) > 900:
+        return JsonResponse({"error": "Choose between 1 and 900 photos."}, status=400)
+    try:
+        ids = set(int(value) for value in raw_ids)
+        if any(not 0 < value <= 9223372036854775807 for value in ids):
+            raise ValueError
+        target_id = int(request.POST.get("target_album", "")) if action == "move" else None
+        if target_id is not None and (not 0 < target_id <= 9223372036854775807 or target_id == album.pk):
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
+        return JsonResponse({"error": "Invalid photo selection or destination album."}, status=400)
+    if action == "cover" and len(ids) != 1:
+        return JsonResponse({"error": "Select exactly one cover photo."}, status=400)
+
+    with transaction.atomic():
+        album_ids = [album.pk] if target_id is None else [album.pk, target_id]
+        # Lock both albums in a stable order to serialize opposing moves.
+        allowed = _accessible_albums(request).filter(gallery_id=album.gallery_id, pk__in=album_ids)
+        locked = {item.pk: item for item in Album.objects.filter(
+            pk__in=allowed.values("pk")).order_by("pk").select_for_update()}
+        if len(locked) != len(album_ids):
+            raise PermissionDenied
+        source = locked[album.pk]
+        selected = consistent(AlbumPhoto.objects.filter(album=source, photo_id__in=ids,
+            photo_id__in=_accessible_photos(request).filter(gallery_id=source.gallery_id).values("pk")))
+        members = list(selected.order_by("position", "pk").values_list("photo_id", flat=True))
+        if len(members) != len(ids):
+            raise PermissionDenied
+        now = timezone.now()
+        if action == "cover":
+            Album.objects.filter(pk=source.pk).update(cover_photo_id=members[0], updated_at=now)
+        else:
+            if action == "move":
+                target = locked[target_id]
+                existing = set(target.album_photos.filter(photo_id__in=ids).values_list("photo_id", flat=True))
+                position = target.album_photos.aggregate(value=Max("position"))["value"] or 0
+                AlbumPhoto.objects.bulk_create([
+                    AlbumPhoto(album=target, photo_id=photo_id, position=position + index)
+                    for index, photo_id in enumerate(members, 1) if photo_id not in existing
+                ], ignore_conflicts=True)
+                Album.objects.filter(pk=target.pk).update(updated_at=now)
+            selected.delete()
+            updates = {"updated_at": now}
+            if source.cover_photo_id in ids:
+                updates["cover_photo_id"] = None
+            Album.objects.filter(pk=source.pk).update(**updates)
+
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({"ok": True})
     messages.success(request, "Album photos updated.")
