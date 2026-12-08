@@ -4455,3 +4455,6 @@ img, svg, video { max-width: 100%; height: auto; }
 .lumis-password-control .lumis-password-toggle:hover{background:#ffe5e7;color:#9b1621}
 .lumis-password-control .lumis-password-toggle:focus-visible{outline:2px solid #d70006;outline-offset:1px}
 .lumis-password-toggle i{color:inherit;pointer-events:none}
+
+/* Shared form required-field indicator; field labels retain their own color. */
+:is(label, legend) :is(.required-mark, .required-asterisk, .required-star, .asterisk, .asteriskField, .lp-required-mark, .password-reset-editor__required) { color: #c61b29 !important; }
