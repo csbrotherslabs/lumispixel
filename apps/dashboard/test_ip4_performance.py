@@ -184,6 +184,7 @@ class GalleryPagingTests(TestCase):
         response = self.client.get(reverse("photographer_workspace:album_workspace", args=[blank.pk]))
         self.assertContains(response, "No photos in this album")
 
+    @override_settings(GALLERY_STORAGE_BACKEND="b2")
     def test_al3_shared_cards_show_same_photo_metrics_and_scoped_actions(self):
         photo = self.photos[-1]
         for kind in (GalleryAnalyticsEvent.EventType.FAVORITE,
@@ -225,6 +226,21 @@ class GalleryPagingTests(TestCase):
         feedback = self.client.get(reverse("photographer_workspace:gallery_photo_comments", args=[photo.pk]))
         self.assertContains(feedback, "First comment")
         self.assertContains(feedback, "Second comment")
+
+    @override_settings(GALLERY_STORAGE_BACKEND="local")
+    def test_al3_album_card_preserves_authorized_local_media_fallback(self):
+        self.client.force_login(self.owner)
+        photo = self.photos[-1]
+        url = reverse("photographer_workspace:album_workspace", args=[self.last_album.pk])
+        media = reverse("photographer_workspace:gallery_photo_media", args=[photo.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'<img src="{media}"')
+        self.assertContains(response, f'data-preview-url="{media}"')
+        self.assertContains(response, f'data-preview-photo-id="{photo.pk}"')
+        self.assertNotContains(response, "data-gallery-thumbnail=")
+        self.assertNotContains(response, "variant=preview")
+        self.assertNotContains(response, 'data-photo-action="delete"')
 
     def test_al3_album_metrics_do_not_add_per_photo_queries(self):
         self.client.force_login(self.owner)
