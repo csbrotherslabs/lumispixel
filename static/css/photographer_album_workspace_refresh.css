@@ -172,3 +172,7 @@
 /* Album hero order: use the saved order, not the current sorting position. */
 .lp-al2-heading .lp-al2-display-order{display:inline-flex;align-items:center;gap:4px;width:fit-content;max-width:100%;padding:4px 8px;margin:0 0 5px;border:1px solid currentColor;border-radius:6px;color:inherit;opacity:.9;font-size:10px;font-weight:650;line-height:1.4;letter-spacing:.055em;white-space:nowrap}
 .lp-al2-display-order strong{font-weight:800;font-variant-numeric:tabular-nums}
+
+.lp-al2-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
+.lp-al2-title-row>h1{min-width:0;overflow-wrap:anywhere;margin:0}
+.lp-al2-title-row .lp-al2-display-order{flex:none;margin:0}
