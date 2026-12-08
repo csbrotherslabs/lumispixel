@@ -328,13 +328,70 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "data-al4-open-picker")
         self.assertNotContains(response, "data-al4-open-details")
+        self.assertNotContains(response, "data-album-photo-check")
+        self.assertNotContains(response, "data-album-single")
+        self.assertNotContains(response, "data-album-bulk")
+        self.assertEqual(self.client.get(url, {"selection": "ids"}).status_code, 403)
         self.assertEqual(self.client.get(url, {"picker":"1"}).status_code, 403)
         edit = reverse("photographer_workspace:edit_album", args=[self.last_album.pk]) + "?drawer=1"
         self.assertEqual(self.client.get(edit).status_code, 403)
         self.assertEqual(self.client.post(edit, {"name":"Forbidden"}).status_code, 403)
         action = reverse("photographer_workspace:album_photo_action", args=[self.last_album.pk])
         self.assertEqual(self.client.post(action, {"action":"add","photo_ids":[self.photos[0].pk]}).status_code, 403)
+        for operation in ("cover", "remove", "move"):
+            self.assertEqual(self.client.post(action, {"action": operation, "photo_ids": [self.photos[-1].pk],
+                                                       "target_album": self.hidden_album.pk}).status_code, 403)
         self.assertEqual(self.last_album.photos.count(), 1)
+
+    def test_al5_matching_selection_is_album_scoped(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_workspace", args=[self.album.pk])
+        response = self.client.get(url)
+        self.assertContains(response, "Select all photos (65)")
+        result = self.client.get(url, {"selection": "ids", "q": "photo-06"})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(set(result.json()["ids"]), {str(photo.pk) for photo in self.photos[60:]})
+        self.assertIn("no-store", result["Cache-Control"])
+        small = reverse("photographer_workspace:album_workspace", args=[self.last_album.pk])
+        self.assertEqual(self.client.get(small, {"selection": "ids"}).json()["ids"], [str(self.photos[-1].pk)])
+
+    def test_al5_rejects_nonmembers_and_invalid_moves_without_mutation(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:album_photo_action", args=[self.last_album.pk])
+        before = set(AlbumPhoto.objects.values_list("album_id", "photo_id"))
+        for action in ("remove", "cover", "move"):
+            result = self.client.post(url, {"action": action, "photo_ids": [self.photos[0].pk],
+                                          "target_album": self.hidden_album.pk})
+            self.assertEqual(result.status_code, 403)
+        for target in (self.last_album.pk, "invalid"):
+            self.assertEqual(self.client.post(url, {"action": "move", "photo_ids": [self.photos[-1].pk],
+                                                   "target_album": target}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"action": "remove", "photo_ids": ["invalid"]}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"action": "remove", "photo_ids": [self.photos[-1].pk] * 901}).status_code, 400)
+        self.assertEqual(set(AlbumPhoto.objects.values_list("album_id", "photo_id")), before)
+
+    def test_al5_move_and_remove_preserve_files_and_other_memberships(self):
+        self.client.force_login(self.owner)
+        photo = self.photos[-1]
+        Album.objects.filter(pk=self.last_album.pk).update(cover_photo=photo)
+        url = reverse("photographer_workspace:album_photo_action", args=[self.last_album.pk])
+        response = self.client.post(url, {"action": "move", "photo_ids": [photo.pk],
+                                         "target_album": self.hidden_album.pk}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(response.status_code, 200)
+        self.last_album.refresh_from_db()
+        self.assertIsNone(self.last_album.cover_photo_id)
+        self.assertFalse(self.last_album.photos.exists())
+        self.assertEqual(self.hidden_album.photos.filter(pk=photo.pk).count(), 1)
+        self.assertTrue(self.album.photos.filter(pk=photo.pk).exists())
+        self.assertTrue(GalleryPhoto.objects.filter(pk=photo.pk, file=photo.file.name).exists())
+        url = reverse("photographer_workspace:album_photo_action", args=[self.hidden_album.pk])
+        self.assertEqual(self.client.post(url, {"action": "cover", "photo_ids": [photo.pk]},
+                                         HTTP_X_REQUESTED_WITH="XMLHttpRequest").status_code, 200)
+        self.assertEqual(self.client.post(url, {"action": "remove", "photo_ids": [photo.pk]},
+                                         HTTP_X_REQUESTED_WITH="XMLHttpRequest").status_code, 200)
+        self.hidden_album.refresh_from_db()
+        self.assertIsNone(self.hidden_album.cover_photo_id)
+        self.assertTrue(self.album.photos.filter(pk=photo.pk).exists())
 
     def test_al4_drawer_uses_existing_form_and_validates_in_place(self):
         self.client.force_login(self.owner)
