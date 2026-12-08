@@ -70,20 +70,13 @@
       </div>
       <div class="lp-photo-grid lp-photo-cards lp-album-photo-grid lp-al2-grid" data-photo-grid data-thumbnail-refresh-url="{% url 'photographer_workspace:gallery_thumbnail_refresh' gallery.pk %}">
         {% for membership in memberships %}
-          <article class="lp-photo-card" draggable="true" data-album-photo="{{ membership.photo.pk }}">
-            <div class="lp-photo-card__media">
-              <img src="{% if membership.thumbnail_url %}{{ membership.thumbnail_url }}{% else %}{% url 'photographer_workspace:gallery_photo_media' membership.photo.pk %}{% endif %}" alt="{{ membership.photo.original_name }}" loading="{% if forloop.counter <= 4 %}eager{% else %}lazy{% endif %}" decoding="async"{% if forloop.first %} fetchpriority="high"{% endif %}{% if membership.thumbnail_url %} data-gallery-thumbnail="{{ membership.photo.pk }}"{% endif %}>
-              <span class="lp-thumbnail-status" data-thumbnail-status hidden role="status">Preparing photo…</span>
-              <input class="lp-photo-card__check" type="checkbox" name="photo_ids" value="{{ membership.photo.pk }}" data-album-photo-check aria-label="Select {{ membership.photo.original_name }}">
-              {% if album.cover_photo_id == membership.photo_id %}<span class="lp-photo-card__cover"><i class="bi bi-star-fill" aria-hidden="true"></i>Cover</span>{% endif %}
-            </div>
-            <footer><div class="lp-photo-card__meta"><strong title="{{ membership.photo.original_name }}">{{ membership.photo.original_name }}</strong><span>{{ membership.photo.file_size|filesizeformat }}</span></div></footer>
-          </article>
+          {% include "photographer_workspace/galleries/components/photo_card.html" with photo=membership.photo album_mode=True thumbnail_url=membership.thumbnail_url %}
         {% empty %}
           <div class="lp-album-empty"><span><i class="bi {% if album_total %}bi-search{% else %}bi-images{% endif %}" aria-hidden="true"></i></span>{% if album_total %}<h3>No matching photos</h3><p>Try a different file name or clear your search.</p><a class="lp-button lp-button--secondary lp-button--md" href="?">Clear filters</a>{% else %}<h3>No photos in this album</h3><p>Add photos from the parent gallery to begin curating this collection.</p><a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos">Browse gallery photos</a>{% endif %}</div>
         {% endfor %}
       </div>
     </form>
+    {% include "photographer_workspace/galleries/components/photo_preview.html" %}
     {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query %}
   </section>
 </div>
