@@ -1,3 +1,4 @@
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -255,11 +256,16 @@ class SimplifiedHelpCenterTests(TestCase):
     def test_hc4_reply_updates_activity_and_reopens_waiting_or_resolved(self, notify):
         for status in (SupportTicket.Status.OPEN, SupportTicket.Status.WAITING_CUSTOMER, SupportTicket.Status.RESOLVED):
             ticket = self._hc4_ticket(status=status, resolved_at=timezone.now() if status == SupportTicket.Status.RESOLVED else None)
-            before = ticket.updated_at
+            # Windows clock granularity can give creation and reply the same
+            # timestamp. Seed historical activity instead of relying on elapsed
+            # wall-clock time between two immediately consecutive operations.
+            before = timezone.now() - timedelta(minutes=5)
+            SupportTicket.objects.filter(pk=ticket.pk).update(updated_at=before)
             detail = reverse("support_ticket_detail", args=[ticket.reference])
             self.assertEqual(self.client.post(detail, {"body": "Here are more details"}).status_code, 302)
             ticket.refresh_from_db()
             self.assertGreater(ticket.updated_at, before)
+            self.assertGreaterEqual(ticket.updated_at, ticket.comments.get().created_at)
             self.assertEqual(ticket.status, SupportTicket.Status.OPEN)
             self.assertIsNone(ticket.resolved_at)
             self.assertEqual(ticket.comments.get().author_user_id, self.user.pk)
