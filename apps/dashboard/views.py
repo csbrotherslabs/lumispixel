@@ -2406,7 +2406,7 @@ def create_album(request, gallery_pk):
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
 def edit_album(request, pk):
-    album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
+    album = get_object_or_404(_accessible_albums(request).select_related("gallery", "cover_photo"), pk=pk)
     drawer = request.GET.get("drawer") == "1"
     form = AlbumForm(request.POST if request.method == "POST" else None,
                      request.FILES if request.method == "POST" else None,
@@ -2426,8 +2426,15 @@ def edit_album(request, pk):
     if drawer:
         if request.method == "POST":
             return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
+        cover_url = ""
+        if album.cover_image:
+            cover_url = album.cover_image.url
+        elif album.cover_photo_id:
+            album.cover_photo.gallery = album.gallery
+            cover_url = (album.cover_photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2"
+                         else reverse("photographer_workspace:gallery_photo_media", args=[album.cover_photo_id]))
         response = render(request, "photographer_workspace/galleries/components/album_details_form.html",
-                          {"form": form, "album": album})
+                          {"form": form, "album": album, "current_cover_url": cover_url})
         response["Cache-Control"] = "private, no-store"
         return response
     context = _dashboard_context(request, "all_galleries", "Edit Album")
