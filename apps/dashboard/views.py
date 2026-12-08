@@ -2603,8 +2603,13 @@ def album_photo_action(request, pk):
         if len(locked) != len(album_ids):
             raise PermissionDenied
         source = locked[album.pk]
-        selected = consistent(AlbumPhoto.objects.filter(album=source, photo_id__in=ids,
-            photo_id__in=_accessible_photos(request).filter(gallery_id=source.gallery_id).values("pk")))
+        selected = consistent(
+            AlbumPhoto.objects.filter(album=source, photo_id__in=ids).filter(
+                photo_id__in=_accessible_photos(request).filter(
+                    gallery_id=source.gallery_id
+                ).values("pk")
+            )
+        )
         members = list(selected.order_by("position", "pk").values_list("photo_id", flat=True))
         if len(members) != len(ids):
             raise PermissionDenied
