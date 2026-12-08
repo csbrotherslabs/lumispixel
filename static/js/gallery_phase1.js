@@ -502,7 +502,7 @@
       if (count) count.textContent = selection.size;
       const visible=checks.filter(item=>selection.has(item.value)).length;
       if(selectPage){selectPage.checked=!!checks.length&&visible===checks.length;selectPage.indeterminate=visible>0&&visible<checks.length;selectPage.disabled=busy;}
-      if(selectMatching){selectMatching.checked=selection.size===Number(selectMatching.dataset.total);selectMatching.indeterminate=selection.size>0&&!selectMatching.checked;selectMatching.disabled=busy;}
+      if(selectMatching){selectMatching.checked=selection.size===Number(selectMatching.dataset.total);selectMatching.indeterminate=selection.size>0&&!selectMatching.checked;selectMatching.disabled=busy||Number(selectMatching.dataset.total)>limit;}
       form.querySelectorAll('button[name=action], [data-album-single], [data-album-clear]').forEach(button=>{
         button.disabled=busy || (button.name==='action' && (button.value==='cover' ? selection.size!==1 : button.value==='move' ? !selection.size||!target?.value : !selection.size));
       });
@@ -520,7 +520,7 @@
       refresh();
     });
     selectMatching?.addEventListener('change',async()=>{
-      if(busy)return;
+      if(busy||Number(selectMatching.dataset.total)>limit)return;
       if(!selectMatching.checked){selection.clear();refresh();return;}
       busy=true;refresh();
       try{
