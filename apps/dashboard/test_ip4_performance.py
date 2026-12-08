@@ -404,6 +404,28 @@ class GalleryPagingTests(TestCase):
         self.assertIsNone(self.hidden_album.cover_photo_id)
         self.assertTrue(self.album.photos.filter(pk=photo.pk).exists())
 
+    def test_album_form_redesign_shares_fields_and_preserves_cover(self):
+        self.client.force_login(self.owner)
+        photo = self.photos[-1]
+        Album.objects.filter(pk=self.last_album.pk).update(cover_photo=photo)
+        create_url = reverse("photographer_workspace:create_album", args=[self.gallery.pk])
+        edit_url = reverse("photographer_workspace:edit_album", args=[self.last_album.pk])
+        for url in (create_url, edit_url, edit_url + "?drawer=1"):
+            response = self.client.get(url)
+            self.assertContains(response, "data-album-cover-editor")
+            self.assertContains(response, 'name="cover_image"', count=1)
+            self.assertContains(response, 'name="display_order"', count=1)
+            self.assertContains(response, 'class="required-mark"')
+            if url == create_url:
+                self.assertNotContains(response, "data-cover-original")
+            else:
+                self.assertContains(response, "data-cover-original")
+        payload = {"name": "Updated album", "description": "", "visibility": "public", "display_order": 2}
+        self.assertEqual(self.client.post(edit_url, payload).status_code, 302)
+        self.last_album.refresh_from_db()
+        self.assertEqual(self.last_album.cover_photo_id, photo.pk)
+        self.assertEqual(self.last_album.display_order, 2)
+
     def test_al4_drawer_uses_existing_form_and_validates_in_place(self):
         self.client.force_login(self.owner)
         url = reverse("photographer_workspace:edit_album", args=[self.last_album.pk]) + "?drawer=1"
