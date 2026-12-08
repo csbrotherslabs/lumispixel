@@ -176,3 +176,7 @@
 .lp-al2-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
 .lp-al2-title-row>h1{min-width:0;overflow-wrap:anywhere;margin:0}
 .lp-al2-title-row .lp-al2-display-order{flex:none;margin:0}
+
+/* Original chapter-style album number, preceding the album name. */
+.lp-al2-title-row .lp-al2-display-order{display:inline-grid;place-items:center;box-sizing:border-box;min-width:38px;min-height:38px;padding:5px 9px;border:1px solid rgba(255,255,255,.3);border-radius:8px;background:rgba(255,255,255,.1);color:inherit;opacity:1;font-size:18px;font-weight:750;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.2}
+.lp-al2-title-row{flex-wrap:nowrap}
