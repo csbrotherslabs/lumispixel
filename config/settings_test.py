@@ -84,6 +84,17 @@ PUBLIC_BASE_URL = "https://lumispixel.example"
 USER_UPLOAD_STORAGE_BACKEND = "local"
 CELERY_BROKER_URL = "memory://"
 CELERY_RESULT_BACKEND = "cache+memory://"
+# Celery Settings resolves these environment variables ahead of configured
+# Django values. settings.py loads .env before these test overrides run.
+# Pin every broker endpoint in the test process so neither task producers
+# nor consumers can accidentally connect to a developer/production broker.
+CELERY_BROKER_READ_URL = CELERY_BROKER_WRITE_URL = CELERY_BROKER_URL
+os.environ.update({
+    "CELERY_BROKER_URL": CELERY_BROKER_URL,
+    "CELERY_BROKER_READ_URL": CELERY_BROKER_READ_URL,
+    "CELERY_BROKER_WRITE_URL": CELERY_BROKER_WRITE_URL,
+    "CELERY_RESULT_BACKEND": CELERY_RESULT_BACKEND,
+})
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 VISUAL_SEARCH_DATABASE_URL = ""
 
