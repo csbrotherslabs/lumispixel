@@ -280,3 +280,22 @@ class SimplifiedHelpCenterTests(TestCase):
         self.assertEqual(response.context["reply_body"], "My draft")
         self.assertEqual(ticket.comments.count(), 0)
         notify.assert_not_called()
+
+
+    def test_premium_help_center_preserves_native_form_controls(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, "hc-premium-page")
+        self.assertContains(response, "help_center_premium.css")
+        self.assertContains(response, 'class="hc-premium-category-icon"', count=10)
+        self.assertContains(response, 'name="submission_token"')
+        self.assertContains(response, 'name="category"', count=10)
+        self.assertContains(response, 'name="description"', count=1)
+        self.assertContains(response, 'name="attachment"', count=1)
+        history = self.client.get(self.url, {"tab": "requests"})
+        self.assertContains(history, '<select id="hc4-status" name="status">')
+        self.assertContains(history, "No requests yet")
+        ticket = SupportTicket.objects.create(requester=self.user, category="technical",
+            subject="Need help", description="Issue")
+        detail = self.client.get(reverse("support_ticket_detail", args=[ticket.reference]))
+        self.assertContains(detail, "help_center_premium.css")
+        self.assertContains(detail, 'name="body"')
