@@ -33,7 +33,7 @@
       <button type="button" class="lp-button lp-button--secondary lp-button--md" data-al4-open-details aria-haspopup="dialog"><i class="bi bi-sliders" aria-hidden="true"></i><span>Album Details</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
     </div>{% endif %}
   </header>
-  {% if can_manage_album and other_albums %}<details class="lp-al2-details" data-album-details><summary><i class="bi bi-folder-symlink" aria-hidden="true"></i><span>Move targets</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="lp-al2-details-body">{% if other_albums %}<section class="lp-album-drop-list lp-al2-drop-list"><h2>Move to another album</h2><p>Drag selected photos onto a collection, or choose a destination in the selection toolbar.</p><div class="lp-al2-drop-targets">{% for target in other_albums %}<div data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection" aria-hidden="true"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</div></section>{% endif %}
+  {% if can_manage_album and other_albums %}<details class="lp-al2-details" data-album-details><summary><i class="bi bi-folder-symlink" aria-hidden="true"></i><span>Move targets</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="lp-al2-details-body">{% if other_albums %}<section class="lp-album-drop-list lp-al2-drop-list"><h2>Move to another album</h2><p>Drag selected photos onto a collection, or choose a destination in the selection toolbar.</p><div class="lp-al2-drop-targets">{% for target in other_albums %}<div data-album-target-id="{{ target.pk }}" data-album-drop-url="{% url 'photographer_workspace:album_photo_action' target.pk %}"><i class="bi bi-collection" aria-hidden="true"></i><span>{{ target.name }}<small>{{ target.photo_count }} photos</small></span></div>{% endfor %}</div></section>{% endif %}
     </div></div></details>{% endif %}
   <section class="lp-al2-photo-area" aria-labelledby="album-photos-heading">
     <header class="lp-al2-section-heading"><div><span class="lp-contract-eyebrow">Photo library</span><h2 id="album-photos-heading">Album Photos</h2><p>Review and organize photographs in this collection.</p></div><span>{{ photo_page.paginator.count }} matching photo{{ photo_page.paginator.count|pluralize }}</span></header>
@@ -41,15 +41,15 @@
       {% include "photographer_workspace/galleries/components/photo_filter.html" with album_mode=True filter_q=album_photo_q filter_sort=album_photo_sort %}
       <div class="lp-photo-controlbar__view">
         <div class="lp-photo-controlbar__selection-group">
-          {% if memberships %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-all><span>{% if photo_page.has_other_pages %}Select this page{% elif album_photo_q %}Select all matching photos{% else %}Select all{% endif %} ({{ memberships|length }})</span></label>{% endif %}
-          {% if photo_page.has_other_pages %}<small class="lp-al2-selection-hint">Selection is retained across pages.</small>{% endif %}
+          {% if can_manage_album and memberships %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-all><span>{% if photo_page.has_other_pages %}Select this page{% elif album_photo_q %}Select all matching photos{% else %}Select all{% endif %} ({{ memberships|length }})</span></label>{% endif %}
+          {% if can_manage_album and photo_page.has_other_pages %}<label class="lp-photo-controlbar__select"><input type="checkbox" data-album-select-matching data-total="{{ photo_page.paginator.count }}"><span>{% if album_photo_q %}Select all matching photos{% else %}Select all photos{% endif %} ({{ photo_page.paginator.count }})</span></label><small class="lp-al2-selection-hint">Up to 900 photos per operation. Selection is retained across pages.</small>{% endif %}
         </div>
         {% include "photographer_workspace/galleries/components/photo_size.html" %}
       </div>
     </div>
-    <form method="post" action="{% url 'photographer_workspace:album_photo_action' album.pk %}" data-album-photos data-selection-scope="{{ request.user.pk }}:{{ album.pk }}:{{ album_photo_q|urlencode }}">
+    <form method="post" action="{% url 'photographer_workspace:album_photo_action' album.pk %}" {% if can_manage_album %}data-album-photos{% endif %} data-selection-scope="{{ request.user.pk }}:{{ album.pk }}:{{ album_photo_q|urlencode }}">
       {% csrf_token %}
-      <div class="lp-photo-bulkbar lp-al2-bulkbar" data-album-bulk hidden>
+      {% if can_manage_album %}<div class="lp-photo-bulkbar lp-al2-bulkbar" data-album-bulk hidden>
         <div class="lp-photo-bulkbar__selection"><span class="lp-photo-bulkbar__check" aria-hidden="true"><i class="bi bi-check-lg"></i></span><strong class="lp-photo-bulkbar__count"><span aria-live="polite">0</span><small>selected</small></strong><span class="lp-photo-bulkbar__selection-divider" aria-hidden="true"></span><button type="button" class="lp-photo-bulkbar__text-action" data-album-clear>Clear</button></div>
         <div class="lp-photo-bulkbar__actions">
           {% if other_albums %}<label class="lp-al2-target"><span class="sr-only">Destination album</span><select name="target_album"><option value="">Choose album…</option>{% for target in other_albums %}<option value="{{ target.pk }}">{{ target.name }}</option>{% endfor %}</select></label><button type="submit" class="lp-photo-bulkbar__button" name="action" value="move"><i class="bi bi-folder-symlink" aria-hidden="true"></i>Move to Album</button>{% endif %}
@@ -57,7 +57,7 @@
           <button type="submit" class="lp-photo-bulkbar__button is-danger" name="action" value="remove"><i class="bi bi-folder-minus" aria-hidden="true"></i>Remove from Album</button>
         </div>
       </div>
-      <div class="lp-photo-grid lp-photo-cards lp-album-photo-grid lp-al2-grid" data-photo-grid data-thumbnail-refresh-url="{% url 'photographer_workspace:gallery_thumbnail_refresh' gallery.pk %}">
+      {% endif %}<div class="lp-photo-grid lp-photo-cards lp-album-photo-grid lp-al2-grid" data-photo-grid data-thumbnail-refresh-url="{% url 'photographer_workspace:gallery_thumbnail_refresh' gallery.pk %}">
         {% for membership in memberships %}
           {% include "photographer_workspace/galleries/components/photo_card.html" with photo=membership.photo album_mode=True thumbnail_url=membership.thumbnail_url %}
         {% empty %}
