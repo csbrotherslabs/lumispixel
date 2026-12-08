@@ -1,4 +1,3 @@
-import logging
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -17,7 +16,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from apps.internal_ops.models import Department, EmployeeProfile, InternalAuditEvent, SupportTicket, SupportTicketAttachment, SupportTicketComment
+from apps.internal_ops.models import Department, InternalAuditEvent, SupportTicket, SupportTicketAttachment, SupportTicketComment
 from apps.internal_ops.support_permissions import can_access_ticket
 from apps.internal_ops.support_notification_events import record_event, attempt_event
 from apps.internal_ops.support_attachments import create_support_attachment, validate_support_attachment
@@ -26,30 +25,12 @@ from apps.internal_ops.support_notifications import notify_customer_reply, notif
 from .support_forms import SupportTicketIntakeForm
 from .support_context import diagnostics, new_submission_token, safe_related_url, submission_key
 
-logger = logging.getLogger(__name__)
-
-
-def _notify_safely(callback, *args):
-    try:
-        callback(*args)
-    except Exception:
-        # Never log customer descriptions, attachments, or exception payloads.
-        logger.error("Support notification failed after persistence")
-
-
 def _requester_type(user):
     if hasattr(user, "photographer_profile"):
         return "photographer"
     if hasattr(user, "client_profile"):
         return "client"
     return "customer"
-
-
-def _has_internal_support_access(user):
-    if user.is_superuser:
-        return True
-    employee = getattr(user, "employee_profile", None)
-    return bool(employee and employee.can_access_internal)
 
 
 @never_cache
