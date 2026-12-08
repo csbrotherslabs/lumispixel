@@ -51,9 +51,6 @@
 .lp-al2-target select{min-height:42px;max-width:220px;border:1px solid #666;border-radius:9px;padding:0 30px 0 10px;background:#fff;color:#242424;font-size:12px}
 .lp-album-workspace--al2.lp-gallery-workspace-v2 .lp-al2-grid{margin:0;padding:0;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--photo-size,320px)),1fr))}
 .lp-album-workspace--al2 .lp-al2-grid .lp-photo-card__media{background:var(--lp-color-surface-elevated)}
-.lp-album-workspace--al2 .lp-al2-grid .lp-photo-card footer{padding:12px;display:block;white-space:normal}
-.lp-album-workspace--al2 .lp-al2-grid .lp-photo-card__meta{width:100%;gap:10px}
-.lp-album-workspace--al2 .lp-al2-grid .lp-photo-card__meta strong{font-size:12px}
 .lp-album-workspace--al2 .lp-al2-grid .lp-photo-card:has([data-album-photo-check]:checked){outline:2px solid var(--lp-color-brand);outline-offset:-2px}
 .lp-album-workspace--al2 .lp-al2-grid .lp-album-empty{min-height:220px;padding:28px}
 .lp-album-workspace--al2 .lp-al2-grid .lp-album-empty h3{font-size:18px;margin:14px 0 6px}
