@@ -1,0 +1,5 @@
+{# Shared presentation only; callers supply already resolved names and roles. #}
+<span class="lp-account-copy{% if copy_class %} {{ copy_class }}{% endif %}">
+  <strong class="lp-account-name">{{ account_name }}</strong>
+  <small class="lp-account-role">{% if account_role %}{{ account_role }}{% elif workspace_current.kind == 'studio' %}{{ workspace_current.role|default:"Studio member" }}{% elif workspace_current.kind == 'client' %}Client{% elif workspace_current.kind == 'professional' %}Professional{% elif request.user.is_photographer %}Photographer{% elif request.user.is_client %}Client{% else %}Account{% endif %}</small>
+</span>
