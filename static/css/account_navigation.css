@@ -68,3 +68,14 @@
  .lpw-topbar:has(.lp-switcher--topbar){grid-template-columns:minmax(0,1fr) 40px max-content}
 }
 @media(prefers-reduced-motion:reduce){.lp-account-cluster *{transition:none!important}}
+
+/* Retain explicit text contrast when legacy nav styles target descendants. */
+.lp-account-cluster .lp-account-trigger .lp-account-name,.lp-account-cluster .lp-account-trigger .lp-account-role{color:var(--ac-text)}
+.lp-account-cluster .lp-account-trigger .lp-account-role{color:var(--ac-muted)}
+.lp-account-cluster--mobile .lp-account-copy{min-width:0}
+.lp-account-cluster--mobile .lp-account-name,.lp-account-cluster--mobile .lp-account-role{color:var(--ac-text)}
+.lp-account-cluster--mobile .lp-account-role{color:var(--ac-muted)}
+.lpw-top-actions .lp-account-cluster .lp-account-trigger{width:auto;min-width:44px}
+.lpw-top-actions .lp-account-cluster .lpw-profile-trigger[aria-expanded="true"]{background:var(--ac-hover)}
+@media(min-width:1280px) and (max-width:1439px){.lpp-nav.lpp-public .lp-account-cluster .lp-account-name,.lpp-nav.lpp-public .lp-account-cluster .lp-account-role{max-width:90px}}
+@media(max-width:480px){.lpw-top-actions .lp-account-cluster .lp-account-trigger{padding:2px 3px}}
