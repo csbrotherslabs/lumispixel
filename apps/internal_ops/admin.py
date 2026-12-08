@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from .support_permissions import visible_audit_events
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent, InternalRole, SupportTicket, SupportTicketAttachment, SupportTicketComment, SystemAlert
 
 
@@ -25,15 +26,33 @@ class EmployeeProfileAdmin(admin.ModelAdmin):
     autocomplete_fields = ("user", "manager")
 
 
+class ReadOnlySupportAdmin(admin.ModelAdmin):
+    # Workflow mutations must pass through audited internal ticket services.
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 class SupportTicketCommentInline(admin.TabularInline):
     model = SupportTicketComment
     extra = 0
     readonly_fields = ("author_employee", "author_user", "body", "is_internal", "created_at")
     can_delete = False
 
+    def has_add_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(SupportTicket)
-class SupportTicketAdmin(admin.ModelAdmin):
+class SupportTicketAdmin(ReadOnlySupportAdmin):
     list_display = ("reference", "subject", "requester", "status", "priority", "queue", "assignee", "updated_at")
     search_fields = ("reference", "subject", "requester__email", "requester__first_name", "requester__last_name")
     list_filter = ("status", "priority", "category", "queue", "created_at")
@@ -43,11 +62,12 @@ class SupportTicketAdmin(admin.ModelAdmin):
 
 
 @admin.register(SupportTicketAttachment)
-class SupportTicketAttachmentAdmin(admin.ModelAdmin):
+class SupportTicketAttachmentAdmin(ReadOnlySupportAdmin):
+    exclude = ("file",)
     list_display = ("original_name", "ticket", "is_internal", "size_bytes", "created_at")
     search_fields = ("original_name", "ticket__reference", "ticket__requester__email")
     list_filter = ("is_internal", "created_at")
-    readonly_fields = ("ticket", "comment", "file", "original_name", "content_type", "size_bytes", "uploaded_by_user", "uploaded_by_employee", "is_internal", "created_at")
+    readonly_fields = ("ticket", "comment", "original_name", "content_type", "size_bytes", "uploaded_by_user", "uploaded_by_employee", "is_internal", "created_at")
 
     def has_add_permission(self, request):
         return False
@@ -96,6 +116,9 @@ class SystemAlertAdmin(admin.ModelAdmin):
 
 @admin.register(InternalAuditEvent)
 class InternalAuditEventAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        return visible_audit_events(request.user, super().get_queryset(request))
+
     list_display = ("created_at", "category", "action", "actor", "summary")
     search_fields = ("action", "summary", "target_id", "actor__user__email")
     list_filter = ("category", "created_at")

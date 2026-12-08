@@ -14,11 +14,32 @@ ALLOWED_SUPPORT_ATTACHMENT_EXTENSIONS = {
 def validate_support_attachment(upload):
     if not upload:
         return
+    if upload.size <= 0:
+        raise ValidationError("Choose a non-empty attachment.")
     if upload.size > MAX_SUPPORT_ATTACHMENT_BYTES:
         raise ValidationError("Attachments must be 10 MB or smaller.")
     extension = os.path.splitext(upload.name)[1].lower()
     if extension not in ALLOWED_SUPPORT_ATTACHMENT_EXTENSIONS:
         raise ValidationError("Unsupported attachment type. Use an image, PDF, text/log, CSV, Word document, or WebP file.")
+
+    # Reject common extension spoofing without decoding images or extracting archives.
+    # This is not a malware scanner; all downloads remain forced attachments.
+    position = upload.tell()
+    try:
+        upload.seek(0)
+        header = upload.read(1024)
+    finally:
+        upload.seek(position)
+    signatures = {
+        ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+        ".png": (b"\x89PNG\r\n\x1a\n",), ".gif": (b"GIF87a", b"GIF89a"),
+        ".pdf": (b"%PDF-",), ".doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+        ".docx": (b"PK\x03\x04",),
+    }
+    if extension in signatures and not header.startswith(signatures[extension]):
+        raise ValidationError("The attachment contents do not match its file type.")
+    if extension == ".webp" and not (header.startswith(b"RIFF") and header[8:12] == b"WEBP"):
+        raise ValidationError("The attachment contents do not match its file type.")
 
 
 def create_support_attachment(*, ticket, upload, comment=None, user=None, employee=None, is_internal=False):

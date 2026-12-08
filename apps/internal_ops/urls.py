@@ -1,7 +1,7 @@
 from django.urls import path
 
 from . import views
-from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider
+from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider, support_notification_retry
 from .customer_views import customer_detail, customer_list
 from .employee_views import employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
@@ -18,6 +18,7 @@ urlpatterns = [
     path('automation/email/operations/', email_operations, name='email_operations'),
     path('automation/email/', email_exceptions, name='email_exceptions'),
     path('automation/email/<int:delivery_id>/resolve/', email_resolve, name='email_resolve'),
+    path("automation/support/<int:event_id>/retry/", support_notification_retry, name="support_notification_retry"),
     path("automation/", automation_center, name="automation_center"),
     path("automation/<int:job_id>/retry/", automation_retry, name="automation_retry"),
     path("", views.dashboard, name="dashboard"),

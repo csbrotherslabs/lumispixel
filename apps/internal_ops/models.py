@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .support_storage import SupportAttachmentStorage
+
 
 def support_ticket_reference():
     return f"LP-{uuid.uuid4().hex[:8].upper()}"
@@ -209,6 +211,9 @@ class SupportTicket(models.Model):
     assignee = models.ForeignKey(EmployeeProfile, on_delete=models.SET_NULL, related_name="assigned_tickets", null=True, blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    customer_last_read_at = models.DateTimeField(null=True, blank=True)
+    customer_last_read_comment_id = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
+    submission_nonce = models.CharField(max_length=32, null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -218,7 +223,10 @@ class SupportTicket(models.Model):
             models.Index(fields=("status", "priority", "created_at"), name="support_ticket_queue_idx"),
             models.Index(fields=("assignee", "status"), name="support_ticket_owner_idx"),
             models.Index(fields=("requester", "created_at"), name="support_ticket_req_idx"),
+            models.Index(fields=("requester", "-updated_at", "-id"), name="support_ticket_activity_idx"),
+            models.Index(fields=("-updated_at", "-id"), name="support_ticket_recent_idx"),
         ]
+        constraints = [models.UniqueConstraint(fields=("requester", "submission_nonce"), name="support_intake_nonce_unique")]
 
     def __str__(self):
         return f"{self.reference} — {self.subject}"
@@ -229,21 +237,49 @@ class SupportTicketComment(models.Model):
     author_employee = models.ForeignKey(EmployeeProfile, on_delete=models.SET_NULL, related_name="ticket_comments", null=True, blank=True)
     author_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="support_ticket_comments", null=True, blank=True)
     body = models.TextField()
+    submission_nonce = models.CharField(max_length=32, null=True, blank=True, editable=False)
     is_internal = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ("created_at",)
+        indexes = [models.Index(fields=("ticket", "is_internal", "-created_at", "-id"), name="support_comment_page_idx")]
+        constraints = [models.UniqueConstraint(fields=("ticket", "submission_nonce"), name="support_reply_nonce_unique")]
 
     def __str__(self):
         return f"Comment on {self.ticket.reference}"
+
+
+class SupportNotificationEvent(models.Model):
+    """Durable platform-level support notification obligation."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RETRY = "retry", "Retry"
+        QUEUED = "queued", "Queued"
+        FAILED = "failed", "Failed"
+        SUPERSEDED = "superseded", "Superseded"
+
+    ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="notification_events")
+    kind = models.CharField(max_length=24)
+    comment = models.ForeignKey(SupportTicketComment, on_delete=models.CASCADE, null=True, blank=True)
+    context = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveIntegerField(default=0)
+    max_attempts = models.PositiveIntegerField(default=5)
+    available_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    error_code = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "available_at"), name="support_notify_due_idx")]
 
 
 class SupportTicketAttachment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="attachments")
     comment = models.ForeignKey(SupportTicketComment, on_delete=models.CASCADE, related_name="attachments", null=True, blank=True)
-    file = models.FileField(upload_to=support_attachment_upload_to)
+    file = models.FileField(upload_to=support_attachment_upload_to, storage=SupportAttachmentStorage())
     original_name = models.CharField(max_length=255)
     content_type = models.CharField(max_length=120, blank=True)
     size_bytes = models.PositiveBigIntegerField(default=0)

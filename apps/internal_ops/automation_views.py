@@ -16,13 +16,16 @@ def automation_center(request):
     if not request.user.is_superuser or not request.user.is_active:
         raise PermissionDenied
     from apps.dashboard.financial_automation import financial_metrics
+    from .models import SupportNotificationEvent
+    from .support_notification_events import snapshot as support_snapshot
     jobs = AutomationJob.objects.order_by("-created_at", "-pk")
     status = request.GET.get("status", "")
     if status in AutomationJob.Status.values:
         jobs = jobs.filter(status=status)
     return render(request, "internal_ops/automation/center.html", {
         "employee": request.employee_profile, "is_internal_superuser": True,
-        "financial_metrics": financial_metrics(), "metrics": snapshot(), "jobs": Paginator(jobs, 50).get_page(request.GET.get("page")),
+        "financial_metrics": financial_metrics(), "support_metrics": support_snapshot(),
+        "support_failures": SupportNotificationEvent.objects.filter(status="failed").select_related("ticket").order_by("-created_at", "-pk")[:50], "metrics": snapshot(), "jobs": Paginator(jobs, 50).get_page(request.GET.get("page")),
         "statuses": AutomationJob.Status.choices, "selected_status": status,
     })
 
@@ -185,3 +188,20 @@ def email_reconcile_provider(request, delivery_id):
         else:
             messages.success(request, f"Matched {count} provider events. No email was submitted.")
     return redirect("internal_ops:email_delivery_detail", delivery_id=delivery.pk)
+
+
+@internal_employee_required
+@require_POST
+def support_notification_retry(request, event_id):
+    if not request.user.is_superuser or not request.user.is_active:
+        raise PermissionDenied
+    from .models import SupportNotificationEvent
+    from .support_notification_events import retry_failed
+    get_object_or_404(SupportNotificationEvent, pk=event_id)
+    try:
+        retry_failed(event_id, request.user, request.POST.get("reason"))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, "Support notification queued for recovery. No email sent directly.")
+    return redirect("internal_ops:automation_center")

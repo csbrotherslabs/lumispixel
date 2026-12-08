@@ -40,7 +40,7 @@ class Command(BaseCommand):
             for field in model._meta.fields:
                 if not isinstance(field, FileField):
                     continue
-                private_document = model._meta.label_lower == "clients.signedcontractdocument"
+                private_document = model._meta.label_lower in {"clients.signedcontractdocument", "internal_ops.supportticketattachment"}
                 root = Path(options["private_source_root"] if private_document else options["source_root"]).resolve()
                 for name in model.objects.exclude(**{field.name: ""}).exclude(
                     **{f"{field.name}__isnull": True}

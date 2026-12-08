@@ -29,3 +29,9 @@ def reconcile_jobs():
     result = reconcile()
     result['booking_reminders_queued'] = scan_booking_reminders()
     return result
+
+
+@shared_task
+def reconcile_support_notifications():
+    from apps.internal_ops.support_notification_events import scan_due_events
+    return scan_due_events()

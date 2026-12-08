@@ -8,6 +8,7 @@ from apps.galleries.models import Gallery
 
 from .decorators import internal_employee_required
 from .models import InternalAuditEvent, SupportTicket
+from .support_permissions import visible_tickets
 
 
 User = get_user_model()
@@ -106,7 +107,7 @@ def customer_detail(request, user_id):
         "gallery_count": gallery_count,
         "storage_used": _format_bytes(storage_used),
         "ai_summary": ai_summary,
-        "support_tickets": SupportTicket.objects.filter(requester=customer).select_related("assignee__user")[:8],
-        "open_ticket_count": SupportTicket.objects.filter(requester=customer).exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
+        "support_tickets": visible_tickets(request.user).filter(requester=customer).select_related("assignee__user")[:8],
+        "open_ticket_count": visible_tickets(request.user).filter(requester=customer).exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
         "recent_customer_activity": InternalAuditEvent.objects.filter(target_type="accounts.User", target_id=str(customer.pk)).select_related("actor__user")[:10],
     })
