@@ -171,17 +171,45 @@ def summarize(case, samples):
         result["historical_descriptive_reduction_pct"]=round(100*(1-actual/old),1)
     return result
 
-def capture(page, case):
-    print("\n"+case+": navigate in the browser to the indicated synthetic page.")
-    print("Use the same tab, account and fixture as IP1 if available. Enter = capture; s = skip.")
+def capture(context, page, case):
+    """Capture a settled loopback document without evaluating a navigating page.
+
+    Sync Playwright does not dispatch all pending browser events while CMD
+    input blocks. Pump events before reading the URL and recover from a
+    closed/replaced tab or a transient navigation rather than aborting the run.
+    """
+    print("\n"+case+": navigate in the automation browser to the requested synthetic page.",flush=True)
+    print("Wait for it to finish loading. Enter = capture; s = skip.",flush=True)
     while True:
         answer=input("> ").strip().lower()
         if answer=="s":
-            return None
-        url=page.evaluate("location.href")
-        if allowed_url(url):
-            return url
-        print("Only the loopback diagnostic server is permitted. Navigate there or skip.")
+            return page, None
+        try:
+            # Dispatch queued page creation, closure and navigation events.
+            # BrowserContext cookies() works independently of a document's JS
+            # execution context. Values are discarded, never logged or stored.
+            context.cookies([ORIGIN])
+            candidates=[p for p in context.pages if not p.is_closed()]
+            if not candidates:
+                page=context.new_page()
+                page.goto(ORIGIN,wait_until="domcontentloaded",timeout=90000)
+                print("The previous tab was closed. Navigate in the new tab and press Enter.",flush=True)
+                continue
+            if len(candidates)>1:
+                # Explicitly choose, rather than silently benchmarking a stale
+                # tab. No tab URLs, titles or credentials are printed.
+                print("Multiple tabs are open. Close extra tabs (keep the desired page) and press Enter again.",flush=True)
+                continue
+            page=candidates[0]
+            page.wait_for_load_state("domcontentloaded",timeout=30000)
+            page.wait_for_timeout(500)
+            url=page.url
+            if allowed_url(url):
+                return page, url
+            print("Only the loopback diagnostic server is permitted. Navigate there or skip.",flush=True)
+        except Exception:
+            print("The browser tab was unavailable or still navigating. Keep one tab open, wait for the page, and press Enter again (or s to skip).",flush=True)
+
 
 def sample(page, url, routes, tab, design, log, index, settle_ms):
     offset=log.stat().st_size
@@ -384,20 +412,27 @@ def main():
                         page.goto(ORIGIN,wait_until="domcontentloaded",timeout=90000)
                         last_role=role
                     stage="case_capture"
-                    url=capture(page,case)
+                    page,url=capture(context,page,case)
                     if url is None:
                         report["cases"][case]={"skipped":True};save();continue
                     stage="case_measurement"
                     samples=[]
+                    report["cases"][case]={"samples":samples,"summary":summarize(case,samples),"status":"measuring"}
+                    save()
                     for i in range(1,args.samples+1):
                         item=sample(page,url,routes,tab,design,log,i,args.settle_ms)
                         samples.append(item)
+                        report["cases"][case]["summary"]=summarize(case,samples)
+                        save()
                         print(f"  {case} sample {i}: "+("OK" if item["ok"] else item["reason"]))
                         if not item["ok"] and i==1: break
-                    entry={"samples":samples,"summary":summarize(case,samples)}
+                    entry=report["cases"][case]
+                    entry["status"]="measured"
+                    save()
                     if any(s.get("ok") for s in samples):
+                        stage="case_smoke"
                         entry["smoke"]=gallery_smoke(page,case)
-                    report["cases"][case]=entry
+                    entry["status"]="finished"
                     save()
                 stage="browser_cleanup"
                 if context: context.close()
