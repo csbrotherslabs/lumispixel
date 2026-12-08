@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from .decorators import internal_employee_required
 from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, mark_approval_executed, parse_proposed_changes, record_audit
+from .support_permissions import visible_audit_events
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent
 
 
@@ -18,7 +19,7 @@ def _superuser_flag(request):
 
 @internal_employee_required
 def audit_trail(request):
-    events = InternalAuditEvent.objects.select_related("actor__user")
+    events = visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))
     q = request.GET.get("q", "").strip()
     category = request.GET.get("category", "all")
     actor_id = request.GET.get("actor", "")
@@ -44,8 +45,8 @@ def audit_trail(request):
         "action_query": action,
         "category_choices": InternalAuditEvent.Category.choices,
         "employees": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).select_related("user").order_by("user__first_name", "user__last_name"),
-        "event_count": InternalAuditEvent.objects.count(),
-        "security_count": InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.SECURITY).count(),
+        "event_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).count(),
+        "security_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(category=InternalAuditEvent.Category.SECURITY).count(),
         "approval_count": InternalAuditEvent.objects.filter(action__startswith="approval.request.").count(),
     }
     return render(request, "internal_ops/governance/audit_list.html", context)
@@ -53,7 +54,7 @@ def audit_trail(request):
 
 @internal_employee_required
 def audit_event_detail(request, event_id):
-    event = get_object_or_404(InternalAuditEvent.objects.select_related("actor__user"), pk=event_id)
+    event = get_object_or_404(visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user")), pk=event_id)
     return render(request, "internal_ops/governance/audit_detail.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
@@ -65,7 +66,7 @@ def audit_event_detail(request, event_id):
 
 @internal_employee_required
 def audit_export_csv(request):
-    events = InternalAuditEvent.objects.select_related("actor__user")[:5000]
+    events = visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))[:5000]
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="lumispixel-audit-export.csv"'
     writer = csv.writer(response)
