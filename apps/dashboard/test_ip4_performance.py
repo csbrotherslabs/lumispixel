@@ -309,6 +309,33 @@ class GalleryPagingTests(TestCase):
         foreign_action = reverse("photographer_workspace:album_photo_action", args=[foreign.pk])
         self.assertEqual(self.client.post(foreign_action, {"action":"add","photo_ids":[self.photos[0].pk]}).status_code, 404)
 
+    def test_al4_read_only_assigned_member_cannot_open_or_submit_new_workflows(self):
+        from apps.dashboard.models import StudioMembership, StudioRole, StudioRolePermission
+        worker = make_user("al4-read-only@example.com")
+        role = StudioRole.objects.create(studio=self.studio, code="al4-viewer",
+                                        name="Gallery Viewer", explicit_authorization=True)
+        StudioRolePermission.objects.bulk_create([
+            StudioRolePermission(role=role, permission=permission, scope="assigned")
+            for permission in ("galleries", "galleries.view")
+        ])
+        member = StudioMembership.objects.create(studio=self.studio, user=worker,
+            role=StudioMembership.Role.PHOTOGRAPHER, status=StudioMembership.Status.ACTIVE,
+            access_role=role)
+        self.gallery.assigned_members.add(member)
+        self.client.force_login(worker)
+        url = reverse("photographer_workspace:album_workspace", args=[self.last_album.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "data-al4-open-picker")
+        self.assertNotContains(response, "data-al4-open-details")
+        self.assertEqual(self.client.get(url, {"picker":"1"}).status_code, 403)
+        edit = reverse("photographer_workspace:edit_album", args=[self.last_album.pk]) + "?drawer=1"
+        self.assertEqual(self.client.get(edit).status_code, 403)
+        self.assertEqual(self.client.post(edit, {"name":"Forbidden"}).status_code, 403)
+        action = reverse("photographer_workspace:album_photo_action", args=[self.last_album.pk])
+        self.assertEqual(self.client.post(action, {"action":"add","photo_ids":[self.photos[0].pk]}).status_code, 403)
+        self.assertEqual(self.last_album.photos.count(), 1)
+
     def test_al4_drawer_uses_existing_form_and_validates_in_place(self):
         self.client.force_login(self.owner)
         url = reverse("photographer_workspace:edit_album", args=[self.last_album.pk]) + "?drawer=1"
