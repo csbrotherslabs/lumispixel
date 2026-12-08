@@ -68,6 +68,53 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(set(result.json()["ids"]), {str(photo.pk) for photo in self.photos[60:]})
         self.assertIn("no-store", result["Cache-Control"])
 
+    def test_selection_labels_are_distinct_and_redundant_controls_hidden(self):
+        self.client.force_login(self.owner)
+        first = self.client.get(self.workspace, {"tab": "photos", "sort": "name"})
+        self.assertContains(first, "Select this page (60)")
+        self.assertContains(first, "Select all photos (65)")
+        self.assertContains(first, "data-select-matching", count=1)
+        self.assertNotContains(first, "data-bulk-select-all")
+        second = self.client.get(self.workspace, {"tab": "photos", "page": 2})
+        self.assertContains(second, "Select this page (5)")
+        filtered = self.client.get(self.workspace, {"tab": "photos", "q": "photo-06"})
+        self.assertContains(filtered, "Select all matching photos (5)")
+        self.assertNotContains(filtered, "data-select-matching")
+        self.assertNotContains(filtered, "data-bulk-select-all")
+        empty = self.client.get(self.workspace, {"tab": "photos", "q": "not-found"})
+        self.assertNotContains(empty, "data-photo-select-all")
+        self.assertNotContains(empty, "data-select-matching")
+        self.assertContains(first, "Add to Album")
+        self.assertContains(first, "Photos stay in the gallery and in any existing albums.")
+
+    def test_add_to_album_preserves_existing_memberships_and_is_idempotent(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:gallery_photo_bulk_action", args=[self.gallery.pk])
+        ids = [str(self.photos[0].pk), str(self.photos[-1].pk)]
+        payload = {"action": "add_to_album", "photo_ids": ids, "album_id": self.last_album.pk}
+        before = set(AlbumPhoto.objects.filter(photo_id__in=ids).values_list("album_id", "photo_id"))
+        before_count = GalleryPhoto.objects.filter(gallery=self.gallery).count()
+        for _ in range(2):
+            response = self.client.post(url, json.dumps(payload), content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+        after = set(AlbumPhoto.objects.filter(photo_id__in=ids).values_list("album_id", "photo_id"))
+        self.assertEqual(after, before | {(self.last_album.pk, self.photos[0].pk)})
+        self.assertEqual(AlbumPhoto.objects.filter(album=self.last_album, photo_id__in=ids).count(), 2)
+        self.assertEqual(GalleryPhoto.objects.filter(gallery=self.gallery).count(), before_count)
+
+    def test_add_to_album_rejects_foreign_album_and_photo(self):
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:gallery_photo_bulk_action", args=[self.gallery.pk])
+        foreign_album = Album.objects.create(gallery=self.other_gallery, name="Foreign")
+        before = AlbumPhoto.objects.count()
+        payload = {"action": "add_to_album", "photo_ids": [str(self.photos[0].pk)], "album_id": foreign_album.pk}
+        self.assertEqual(self.client.post(url, json.dumps(payload), content_type="application/json").status_code, 404)
+        payload.update(photo_ids=[str(self.foreign_photo.pk)], album_id=self.last_album.pk)
+        self.assertEqual(self.client.post(url, json.dumps(payload), content_type="application/json").status_code, 400)
+        payload.update(photo_ids=[str(self.photos[0].pk)], album_id="invalid")
+        self.assertEqual(self.client.post(url, json.dumps(payload), content_type="application/json").status_code, 400)
+        self.assertEqual(AlbumPhoto.objects.count(), before)
+
     def test_selection_requires_current_gallery_authorization(self):
         self.client.force_login(self.other_user)
         response = self.client.get(self.workspace, {"tab": "photos", "selection": "ids"})
