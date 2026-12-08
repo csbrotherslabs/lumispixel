@@ -4476,3 +4476,20 @@ img, svg, video { max-width: 100%; height: auto; }
 .lp-album-cover-reset{justify-self:start;border:0;background:transparent;color:#a71929;font-size:12px;font-weight:700;padding:6px;cursor:pointer}
 .lp-album-cover-editor :focus-visible{outline:2px solid #a71929;outline-offset:2px}
 .lp-al4-drawer .lp-album-cover-stage{max-height:190px}
+
+/* Album form columns are independent so a cover never stretches text fields. */
+.lp-album-fields-main,.lp-album-fields-cover{min-width:0;display:grid;align-content:start;gap:16px}
+.lp-album-fields-pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+.lp-album-fields-pair>*{min-width:0}
+.lp-album-cover-input{position:relative}
+.lp-album-cover-input input[type=file]{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden;clip-path:inset(50%);opacity:0}
+.lp-album-cover-browse{display:flex!important;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;width:100%;padding:9px 12px;border:1px solid #c6bfba;border-radius:9px;background:#fff;color:#302925!important;font-size:13px!important;font-weight:700;cursor:pointer;text-align:center}
+.lp-album-cover-input:focus-within .lp-album-cover-browse{outline:2px solid #a71929;outline-offset:2px}
+.lp-album-cover-browse:hover{border-color:#a71929;color:#a71929!important}
+.lp-al4-drawer .lp-al4-form-fields{display:block}
+.lp-al4-drawer .lp-album-fields-cover{margin-top:16px;padding:12px;border:1px solid #e5ddd7;border-radius:12px;background:#faf8f7}
+.lp-al4-drawer .lp-album-cover-stage{height:150px;aspect-ratio:auto}
+.lp-al4-drawer .lp-album-fields-main .lp-al4-field{grid-column:auto;grid-row:auto}
+.lp-al4-drawer .lp-album-fields-cover .lp-al4-field{grid-column:auto;grid-row:auto}
+@media(max-width:640px){.lp-al4-drawer .lp-al4-field :is(input:not([type=file]),select,textarea){font-size:16px}.lp-album-fields-pair{gap:10px}}
+@media(max-width:350px){.lp-album-fields-pair{grid-template-columns:minmax(0,1fr)}}
