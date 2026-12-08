@@ -22,6 +22,7 @@
       <div class="lp-al2-identity">
         <div class="lp-al2-cover">{% if album_header_cover %}<img src="{{ album_header_cover }}" alt="" width="88" height="88" decoding="async">{% else %}<i class="bi bi-collection" aria-hidden="true"></i>{% endif %}</div>
         <div class="lp-al2-heading">
+          <span class="lp-al2-display-order" data-album-display-order>DISPLAY ORDER - <strong>{{ album.display_order|stringformat:"02d" }}</strong></span>
           <h1 id="workspace-page-title" class="lp-page-title">{{ album.name }}</h1>
           <div class="lp-al2-meta"><span><i class="bi bi-images" aria-hidden="true"></i>{{ album_total }} photo{{ album_total|pluralize }}</span><span class="lp-al2-visibility is-{{ album.visibility }}"><i class="bi {% if album.visibility == 'public' %}bi-globe2{% elif album.visibility == 'hidden' %}bi-eye-slash{% else %}bi-lock{% endif %}" aria-hidden="true"></i>{{ album.get_visibility_display }}</span></div>
           {% if album.description %}<p class="lp-page-description">{{ album.description }}</p>{% endif %}
