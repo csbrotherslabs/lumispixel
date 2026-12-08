@@ -15,7 +15,8 @@
     image.style.transform = `scale(${zoom})`;
     const unavailable = () => {
       image.hidden = true;
-      image.parentElement.querySelector('.client-hub__gallery-placeholder').hidden = false;
+      const placeholder = image.parentElement?.querySelector('.client-hub__gallery-placeholder');
+      if (placeholder) placeholder.hidden = false;
     };
     image.addEventListener('error', unavailable);
     if (image.complete && !image.naturalWidth) unavailable();
