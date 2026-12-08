@@ -129,6 +129,22 @@ class SupportHardeningTests(TestCase):
         self.assertEqual(response.context["ticket_page"].paginator.count, 201)
         self.assertLessEqual(len(expanded), len(baseline) + 3)
 
+    def test_unread_replies_with_equal_timestamps(self):
+        case = ticket(self.owner)
+        staff = get_user_model().objects.create_superuser(email="hc6-watermark@example.com", password="test-password")
+        first = SupportTicketComment.objects.create(ticket=case, author_user=staff, body="First")
+        url = reverse("support_ticket_detail", args=[case.reference])
+        self.client.get(url)
+        second = SupportTicketComment.objects.create(ticket=case, author_user=staff, body="Second")
+        SupportTicketComment.objects.filter(pk=second.pk).update(created_at=first.created_at)
+        history = self.client.get(reverse("support_help_center"), {"tab": "requests"})
+        self.assertTrue(history.context["recent_tickets"][0].has_unread)
+        self.client.get(url)
+        case.refresh_from_db()
+        self.assertEqual(case.customer_last_read_comment_id, second.pk)
+        history = self.client.get(reverse("support_help_center"), {"tab": "requests"})
+        self.assertFalse(history.context["recent_tickets"][0].has_unread)
+
     def test_csrf_is_required_for_ticket_and_reply_mutation(self):
         case = ticket(self.owner)
         client = Client(enforce_csrf_checks=True)
