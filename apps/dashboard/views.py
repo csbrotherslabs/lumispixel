@@ -2407,13 +2407,23 @@ def create_album(request, gallery_pk):
 @require_http_methods(["GET", "POST"])
 def edit_album(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
+    drawer = request.GET.get("drawer") == "1"
     form = AlbumForm(request.POST or None, request.FILES or None, instance=album, gallery=album.gallery)
     if request.method == "POST" and form.is_valid():
         form.save()
         log_gallery_activity(gallery=album.gallery, event_type=GalleryActivity.EventType.ALBUM_UPDATED,
                              description=f"The album {album.name} was updated.", actor=request.user, related_object=album)
+        if drawer:
+            return JsonResponse({"ok": True})
         messages.success(request, "Album updated.")
         return redirect("photographer_workspace:album_workspace", pk=album.pk)
+    if drawer:
+        if request.method == "POST":
+            return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
+        response = render(request, "photographer_workspace/galleries/components/album_details_form.html",
+                          {"form": form, "album": album})
+        response["Cache-Control"] = "private, no-store"
+        return response
     context = _dashboard_context(request, "all_galleries", "Edit Album")
     context.update({"form": form, "gallery": album.gallery, "album": album, "form_title": "Edit Album", "submit_label": "Save Changes"})
     return render(request, "photographer_workspace/galleries/album_form.html", context)
@@ -2425,6 +2435,11 @@ def album_workspace(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery", "cover_photo"), pk=pk)
     from .tenant_integrity import consistent
     gallery = album.gallery
+    can_manage_album = request.studio_access.allows_action("galleries.update")
+    if request.GET.get("picker") == "1":
+        if not can_manage_album:
+            raise PermissionDenied
+        return _album_picker_response(request, album)
     memberships = consistent(album.album_photos.all()).select_related("photo")
     album_total = memberships.count()
     query = request.GET.get("q", "").strip()
@@ -2450,7 +2465,7 @@ def album_workspace(request, pk):
         album_header_cover = album.cover_photo.thumbnail_url
     retained = urlencode({"q": query, "sort": sort})
     context = _dashboard_context(request, "all_galleries", album.name)
-    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained, "album_total": album_total, "album_header_cover": album_header_cover, "album_photo_q": query, "album_photo_sort": sort})
+    context.update({"album": album, "gallery": album.gallery, "memberships": memberships, "other_albums": other_albums, "photo_page": photo_page, "photo_query": retained, "album_total": album_total, "album_header_cover": album_header_cover, "album_photo_q": query, "album_photo_sort": sort, "can_manage_album": can_manage_album})
     return render(request, "photographer_workspace/galleries/album_workspace.html", context)
 
 
@@ -2480,10 +2495,67 @@ def album_action(request, pk):
     return JsonResponse({"error": "Unsupported action."}, status=400)
 
 
+def _album_picker_response(request, album):
+    """Only fetch one page of eligible, not-yet-added photos on demand."""
+    from django.db.models import Exists
+    query = request.GET.get("q", "").strip()[:200]
+    photos = _accessible_photos(request).filter(
+        gallery_id=album.gallery_id, status=GalleryPhoto.Status.COMPLETED,
+    ).exclude(file="").filter(~Exists(AlbumPhoto.objects.filter(
+        album_id=album.pk, photo_id=OuterRef("pk"),
+    )))
+    if query:
+        photos = photos.filter(original_name__icontains=query)
+    page = Paginator(photos.order_by("original_name", "pk"), 60).get_page(request.GET.get("page"))
+    rows = []
+    for photo in page.object_list:
+        photo.gallery = album.gallery
+        url = photo.thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else reverse(
+            "photographer_workspace:gallery_photo_media", args=[photo.pk])
+        rows.append({"id": str(photo.pk), "name": photo.original_name, "thumbnail": url})
+    response = JsonResponse({"photos": rows, "page": page.number,
+        "pages": page.paginator.num_pages, "total": page.paginator.count})
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _add_existing_album_photos(request, album):
+    """Add memberships only; never change the source file or other albums."""
+    from .route_permissions import require_dispatch_action
+    require_dispatch_action(request.studio_access, "galleries", "add", {"add": "update"})
+    raw_ids = request.POST.getlist("photo_ids")
+    if not raw_ids or len(raw_ids) > 900:
+        return JsonResponse({"error": "Choose between 1 and 900 photos."}, status=400)
+    try:
+        ids = list(dict.fromkeys(int(value) for value in raw_ids))
+        if any(not 0 < value <= 9223372036854775807 for value in ids):
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
+        return JsonResponse({"error": "Invalid photo selection."}, status=400)
+    with transaction.atomic():
+        locked = get_object_or_404(Album.objects.filter(gallery_id=album.gallery_id).select_for_update(), pk=album.pk)
+        photos = list(_accessible_photos(request).filter(gallery_id=album.gallery_id,
+            pk__in=ids, status=GalleryPhoto.Status.COMPLETED).exclude(file="").order_by("pk"))
+        if len(photos) != len(ids):
+            return JsonResponse({"error": "One or more photos are unavailable."}, status=400)
+        existing = set(AlbumPhoto.objects.filter(album=locked, photo_id__in=ids).values_list("photo_id", flat=True))
+        new = [photo for photo in photos if photo.pk not in existing]
+        if new:
+            start = AlbumPhoto.objects.filter(album=locked).aggregate(value=Max("position"))["value"] or 0
+            AlbumPhoto.objects.bulk_create([
+                AlbumPhoto(album=locked, photo=photo, position=start + index)
+                for index, photo in enumerate(new, 1)
+            ], ignore_conflicts=True)
+            Album.objects.filter(pk=locked.pk).update(updated_at=timezone.now())
+    return JsonResponse({"ok": True, "selected": len(ids)})
+
+
 @photographer_workspace_required
 @require_POST
 def album_photo_action(request, pk):
     album = get_object_or_404(_accessible_albums(request).select_related("gallery"), pk=pk)
+    if request.POST.get("action") == "add":
+        return _add_existing_album_photos(request, album)
     photo_ids = request.POST.getlist("photo_ids")
     photos = _accessible_photos(request).filter(gallery=album.gallery, pk__in=photo_ids)
     if photos.count() != len(set(photo_ids)):
