@@ -113,7 +113,7 @@ def ticket_list(request):
     })
 
 
-@internal_employee_required
+@internal_employee_required(conceal_ineligible_assignment=True)
 @never_cache
 @require_http_methods(["GET", "POST"])
 def ticket_detail(request, reference):

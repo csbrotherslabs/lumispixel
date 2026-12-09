@@ -1,12 +1,23 @@
-from functools import wraps
+from functools import partial, wraps
 
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 
 from .access import can_enter_internal, has_capability
 
 
-def internal_employee_required(view_func):
+def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=False):
+    """Enforce entry before view work, optionally conceal scoped detail records.
+
+    Preserve existing authentication and workspace-level 403 responses. Scoped
+    ticket detail may conceal an active employee's revoked organizational
+    assignment with a 404, before any lookup of the requested record.
+    """
+    if view_func is None:
+        return partial(internal_employee_required,
+                       conceal_ineligible_assignment=conceal_ineligible_assignment)
+
     @wraps(view_func)
     def wrapped(request, *args, **kwargs):
         if not request.user.is_authenticated:
@@ -38,6 +49,9 @@ def internal_employee_required(view_func):
                     request._notification_unread = (user.pk, snapshot.nav_unread)
         profile = getattr(user, "employee_profile", None)
         if not can_enter_internal(user, profile):
+            if (conceal_ineligible_assignment and profile is not None
+                    and profile.user_id == user.pk and profile.can_access_internal):
+                raise Http404("Record not found.")
             raise PermissionDenied("Active LumisPixel employee access is required.")
 
         request.employee_profile = profile

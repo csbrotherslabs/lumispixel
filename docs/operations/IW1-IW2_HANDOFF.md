@@ -32,3 +32,6 @@ New tests are unexecuted. Run in isolated PostgreSQL:
 python manage.py test apps.internal_ops.test_capabilities apps.internal_ops.tests_system_monitoring apps.internal_ops.tests_employees apps.internal_ops.test_email_operations_gate apps.internal_ops.tests_support_hc5 --settings=config.settings_test --noinput
 ```
 Consolidate full internal, shared performance and cross-app regression before approval. No schema changes.
+
+### IW2.2 correction: HC5 record concealment
+Owner reported 37/38 focused tests passed (63.902 seconds), one failure: revoked specialist detail returned 403 instead of HC5's established 404. Do not relax entry eligibility or change the original expected 404. Opt in to concealment on the ticket detail decorator only: an otherwise active employee with revoked/missing/inconsistent organizational assignment receives 404 before record lookup; nonemployees/suspended employees retain 403, anonymous requests retain login redirect. All workspace lists/dashboard retain 403. Added two tests for GET/POST denial on existing and nonexistent references, no comments/audit writes, and authentication boundaries. Re-run focused suite (now 40 tests expected), then full regression. Correction not yet executed.

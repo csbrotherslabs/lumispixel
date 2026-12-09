@@ -63,6 +63,32 @@ class SupportOperationsHC5Tests(TestCase):
         self.specialist.role.is_active = False
         self.specialist.role.save(update_fields=["is_active"])
         self.assertEqual(self.client.get(self.detail).status_code, 404)
+        self.assertEqual(self.client.get(reverse("internal_ops:tickets")).status_code, 403)
+
+    def test_revoked_assignment_conceals_ticket_without_writes(self):
+        self.ticket.queue = self.engineering
+        self.ticket.assignee = self.specialist
+        self.ticket.save(update_fields=["queue", "assignee"])
+        self.client.force_login(self.specialist.user)
+        self.assertEqual(self.client.get(self.detail).status_code, 200)
+        InternalRole.objects.filter(pk=self.specialist.role_id).update(is_active=False)
+        missing = reverse("internal_ops:ticket_detail", args=["LP-NOTFOUND"])
+        before = InternalAuditEvent.objects.count()
+        for url in (self.detail, missing):
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.post(url, {"action": "note", "body": "Denied"}).status_code, 404)
+        self.assertEqual(self.ticket.comments.count(), 0)
+        self.assertEqual(InternalAuditEvent.objects.count(), before)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+
+    def test_ticket_detail_preserves_workspace_authentication_boundary(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.detail).status_code, 302)
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(self.detail).status_code, 403)
+        self.client.force_login(self.specialist.user)
+        EmployeeProfile.objects.filter(pk=self.specialist.pk).update(status=EmployeeProfile.Status.SUSPENDED)
+        self.assertEqual(self.client.get(self.detail).status_code, 403)
 
     def test_invalid_assignment_and_due_date_are_rejected_atomically(self):
         for payload in (self.payload(assignee=str(self.specialist.pk)), self.payload(due_at="not-a-date")):
