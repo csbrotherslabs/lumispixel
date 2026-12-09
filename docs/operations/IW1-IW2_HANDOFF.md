@@ -63,3 +63,10 @@ Owner reported IW2.3C **63/63 passed (87.026 seconds)**. Active create/update re
 ```cmd
 python manage.py test apps.internal_ops.test_employee_security apps.internal_ops.tests_employees apps.internal_ops.test_employee_invitation_lifecycle apps.internal_ops.test_record_scope apps.notifications.test_email_lifecycle apps.accounts.test_password_recovery --settings=config.settings_test --noinput
 ```
+
+## IW2.4B — purpose-bound employee password setup
+Owner reported IW2.4A **39/39 passed (33.080 seconds)**. New setup links use a separate signed 24-hour token tied to employee/account/assignment state, delivery event and current supersession pointer. Redemption requires eligible employee, unusable password, matching recipient and current unexpired sent/sending/uncertain delivery. Survives normal sensitive payload purge. POST locks employee/user and rechecks token; password setup invalidates the link and does not authenticate the session. General recovery refuses unusable-password accounts (legacy setup links require fresh invitation). Existing-account linking requires verified email, usable password and eligible sign-in. Django User admin is restricted to active superusers. Existing verified accounts still receive immediate employee access as before; separate acceptance is not implemented. Trusted superuser/bootstrap writers remain outside workspace locking; historical role/department toggles without timestamp updates are not guaranteed to invalidate links once eligibility is restored. Concurrent and provider acceptance tests remain outstanding. No migrations. Seven new tests; not executed. Release note: resend unused legacy setup links after deployment; no automatic production changes.
+
+```cmd
+python manage.py test apps.internal_ops.test_employee_setup apps.internal_ops.test_employee_invitation_lifecycle apps.internal_ops.test_employee_security apps.internal_ops.tests_employees apps.accounts.test_password_recovery apps.notifications.test_email_lifecycle --settings=config.settings_test --noinput
+```

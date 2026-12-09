@@ -7,7 +7,8 @@ from apps.dashboard.professional import professional_dashboard
 from apps.dashboard.professional_schedule import professional_schedule
 from apps.dashboard.professional_assignments import professional_assignments
 from .account_settings import account_settings
-from .recovery import RateLimitedPasswordResetView
+from .recovery import ExistingPasswordResetConfirmView, RateLimitedPasswordResetView
+from apps.internal_ops.employee_setup import EmployeeSetupConfirmView
 
 app_name = "accounts"
 
@@ -41,11 +42,19 @@ urlpatterns = [
     ),
     path(
         "accounts/reset/<uidb64>/<token>/",
-        auth_views.PasswordResetConfirmView.as_view(
+        ExistingPasswordResetConfirmView.as_view(
             template_name="accounts/password_reset_confirm.html",
             success_url=reverse_lazy("accounts:password-reset-complete"),
         ),
         name="password-reset-confirm",
+    ),
+    path(
+        "accounts/employee-setup/<uidb64>/<token>/",
+        EmployeeSetupConfirmView.as_view(
+            template_name="accounts/password_reset_confirm.html",
+            success_url=reverse_lazy("accounts:password-reset-complete"),
+        ),
+        name="employee-setup-confirm",
     ),
     path(
         "accounts/reset/done/",

@@ -5,7 +5,6 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.tokens import default_token_generator
 from apps.notifications.email_delivery import public_url, queue_transactional_email
 from apps.accounts.recovery import password_reset_state
 from django.db import transaction
@@ -131,8 +130,8 @@ def create_employee(*, actor_user, actor_employee, email, first_name, last_name,
                 raise PermissionError("You cannot provision your own employee access.")
             if (user.is_superuser or user.is_staff) and not actor_user.is_superuser:
                 raise PermissionError("Only a superuser may link an administrative account.")
-            if not user.can_login:
-                raise EmployeeManagementError("This account is not eligible to sign in.")
+            if not user.can_login or not user.email_verified or not user.has_usable_password():
+                raise EmployeeManagementError("Existing accounts must have a verified email, usable password and eligible sign-in status before linking.")
             if hasattr(user, "employee_profile"):
                 raise EmployeeManagementError("This LumisPixel account is already linked to an employee.")
             changed = []
@@ -218,9 +217,10 @@ def _queue_employee_invitation(request, employee, *, event_key, recipient):
     setup = not user.has_usable_password()
     deadline = timezone.now() + timedelta(hours=24)
     if setup:
-        uidb64 = urlsafe_base64_encode(force_bytes(user.pk)); token = default_token_generator.make_token(user)
-        action_url = public_url(reverse("accounts:password-reset-confirm", kwargs={"uidb64": uidb64, "token": token}))
-        deadline = min(deadline, timezone.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT - 1))
+        from .employee_setup import make_setup_token
+        uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
+        token = make_setup_token(employee, event_key)
+        action_url = public_url(reverse("accounts:employee-setup-confirm", kwargs={"uidb64": uidb64, "token": token}))
         action_label = "Set your password"; guidance = "Use the secure link below to choose a password, then sign in to LumisPixel Internal."
     else:
         action_url = public_url(reverse("accounts:login")); action_label = "Sign in to LumisPixel"; guidance = "Your existing LumisPixel account now has employee access. Sign in with your current credentials."
