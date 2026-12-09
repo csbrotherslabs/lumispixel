@@ -199,27 +199,9 @@ def cancel_approval(*, approval, requester_user, requester_employee, reason):
     return approval
 
 
-@transaction.atomic
 def mark_approval_executed(*, approval, executor_user, executor_employee, execution_note, execution_metadata=None):
-    approval = ApprovalRequest.objects.select_for_update().get(pk=approval.pk)
-    if approval.status != ApprovalRequest.Status.APPROVED:
-        raise ValueError("Only approved requests can be marked executed.")
-    if approval.requester_user_id == executor_user.pk:
-        raise PermissionError("The requester cannot execute their own approved request.")
-    approval.status = ApprovalRequest.Status.EXECUTED
-    approval.executed_at = timezone.now()
-    approval.save(update_fields=["status", "executed_at", "updated_at"])
-    record_audit(
-        actor=executor_employee,
-        category=InternalAuditEvent.Category.SECURITY,
-        action="approval.request.executed",
-        target_type="approval_request",
-        target_id=approval.reference,
-        summary=f"Marked approval request {approval.reference} executed",
-        reason=execution_note,
-        metadata={"executor_user_id": str(executor_user.pk), "execution": execution_metadata or {}},
-    )
-    return approval
+    """Fail closed for legacy callers; execution belongs to domain services."""
+    raise PermissionError("An approval can only be executed by its authorized domain operation.")
 
 
 def parse_proposed_changes(raw):

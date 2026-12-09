@@ -15,7 +15,7 @@ from apps.billing.services import ensure_subscription
 from apps.galleries.models import Gallery
 
 from .access import Capability
-from .approval_permissions import visible_approvals, can_open_resource_control
+from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
 from .decorators import internal_capability_required, internal_employee_required
 from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
@@ -200,20 +200,6 @@ def request_plan_override(request):
     return redirect("internal_ops:approval_detail", reference=approval.reference)
 
 
-def _can_execute_domain(request, approval):
-    if approval.requester_user_id == request.user.pk:
-        return False
-    if request.user.is_superuser:
-        return True
-    employee = actor_for_request(request)
-    if not employee or not employee.department:
-        return False
-    allowed = {"finance", "executive"}
-    if approval.kind == ApprovalRequest.Kind.AI_CREDITS:
-        allowed.add("ai-operations")
-    return employee.department.code in allowed
-
-
 @internal_employee_required
 @require_http_methods(["GET", "POST"])
 def approved_operation(request, reference):
@@ -224,7 +210,7 @@ def approved_operation(request, reference):
     if not can_open_resource_control(request.user, approval, actor_for_request(request)):
         raise PermissionDenied("Resource operation access is required.")
     photographer = get_object_or_404(PhotographerProfile.objects.select_related("user"), pk=approval.target_id)
-    can_execute = approval.status == ApprovalRequest.Status.APPROVED and _can_execute_domain(request, approval)
+    can_execute = can_execute_resource(request.user, actor_for_request(request), approval)
     if request.method == "POST":
         if not can_execute:
             messages.error(request, "You are not permitted to execute this approved operation.")

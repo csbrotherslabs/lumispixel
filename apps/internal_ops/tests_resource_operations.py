@@ -5,7 +5,8 @@ from django.urls import reverse
 from apps.accounts.models import PhotographerProfile
 from apps.billing.models import AIUsageAccount, AIUsageTransaction, Plan, Subscription
 
-from .governance import decide_approval
+from .governance import decide_approval, mark_approval_executed
+from .resource_operations import execute_ai_credit_grant, execute_plan_override
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent, InternalRole
 
 
@@ -124,3 +125,89 @@ class InternalResourceOperationsTests(TestCase):
         self.assertEqual(current.plan.code, "pro")
         self.assertEqual(current.provider, Subscription.Provider.NONE)
         self.assertTrue(InternalAuditEvent.objects.filter(action="internal.billing.plan_override.execute", target_id=str(self.photographer.pk)).exists())
+
+
+
+    def _approved_resource(self, kind=ApprovalRequest.Kind.AI_CREDITS, changes=None):
+        if changes is None:
+            changes = {"purchased_units": 100}
+        approval = ApprovalRequest.objects.create(
+            requester=self.requester, requester_user=self.requester_user,
+            kind=kind, risk_level=ApprovalRequest.Risk.HIGH, title="Execution security test",
+            reason="Test", target_type="photographer_profile", target_id=str(self.photographer.pk),
+            proposed_changes=changes, approver_department=self.finance_department,
+        )
+        return decide_approval(approval=approval, reviewer_user=self.finance_user,
+            reviewer_employee=self.finance, decision=ApprovalRequest.Status.APPROVED, note="Reviewed")
+
+    def _execute_credit(self, approval, **kwargs):
+        params = dict(approval=approval, photographer=self.photographer, executor_user=self.finance_user,
+                      executor_employee=self.finance, note="Execute")
+        params.update(kwargs)
+        return execute_ai_credit_grant(**params)
+
+    def test_legacy_finalizer_cannot_forge_execution_evidence(self):
+        approval = self._approved_resource()
+        with self.assertRaises(PermissionError):
+            mark_approval_executed(approval=approval, executor_user=self.finance_user,
+                executor_employee=self.finance, execution_note="Fake", execution_metadata={"ai_transaction_id": 1})
+        approval.refresh_from_db()
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertFalse(AIUsageTransaction.objects.filter(source_reference=approval.reference).exists())
+
+    def test_direct_executor_rechecks_revoked_actor_and_self_execution(self):
+        approval = self._approved_resource()
+        with self.assertRaises(PermissionError):
+            self._execute_credit(approval, executor_user=self.requester_user, executor_employee=self.requester)
+        InternalRole.objects.filter(pk=self.finance_role.pk).update(is_active=False)
+        with self.assertRaises(PermissionError):
+            self._execute_credit(approval)
+        self.assertFalse(AIUsageTransaction.objects.filter(source_reference=approval.reference).exists())
+
+    def test_invalid_amounts_and_missing_reviewer_cannot_execute(self):
+        for amount in (True, 1.5, "100", 0, -1, 2**63):
+            approval = self._approved_resource(changes={"purchased_units": amount})
+            with self.subTest(amount=amount), self.assertRaises(ValueError):
+                self._execute_credit(approval)
+        approval = self._approved_resource()
+        ApprovalRequest.objects.filter(pk=approval.pk).update(reviewed_by_user=None)
+        with self.assertRaises(PermissionError):
+            self._execute_credit(approval)
+        self.assertFalse(AIUsageTransaction.objects.filter(kind=AIUsageTransaction.Kind.PURCHASE_GRANT).exists())
+
+    def test_replay_cannot_grant_credits_twice(self):
+        approval = self._approved_resource()
+        tx = self._execute_credit(approval)
+        with self.assertRaises(ValueError):
+            self._execute_credit(approval)
+        self.assertEqual(AIUsageTransaction.objects.filter(source_reference=approval.reference).count(), 1)
+        self.assertEqual(AIUsageAccount.objects.get(photographer=self.photographer).purchased_balance, 100)
+        event = InternalAuditEvent.objects.get(action="approval.request.executed", target_id=approval.reference)
+        self.assertEqual(event.metadata["execution"]["ai_transaction_id"], tx.pk)
+
+    def test_audit_failure_rolls_back_credit_grant_and_execution(self):
+        from unittest.mock import patch
+        approval = self._approved_resource()
+        with patch("apps.internal_ops.resource_operations.record_audit", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                self._execute_credit(approval)
+        approval.refresh_from_db()
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertFalse(AIUsageTransaction.objects.filter(source_reference=approval.reference).exists())
+        self.assertFalse(AIUsageAccount.objects.filter(photographer=self.photographer, purchased_balance__gt=0).exists())
+
+    def test_stale_plan_or_provider_managed_subscription_cannot_be_overridden(self):
+        subscription = Subscription.objects.get(photographer=self.photographer)
+        for previous_code in ("not-current", subscription.plan.code):
+            approval = self._approved_resource(ApprovalRequest.Kind.PLAN_OVERRIDE,
+                {"plan_code": "pro", "previous_plan_code": previous_code})
+            if previous_code == subscription.plan.code:
+                Subscription.objects.filter(pk=subscription.pk).update(provider=Subscription.Provider.STRIPE,
+                    provider_subscription_id="synthetic-provider-id")
+            with self.assertRaises(ValueError):
+                execute_plan_override(approval=approval, photographer=self.photographer,
+                    executor_user=self.finance_user, executor_employee=self.finance, note="Execute")
+            approval.refresh_from_db()
+            self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.provider_subscription_id, "synthetic-provider-id")

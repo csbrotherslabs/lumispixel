@@ -73,3 +73,10 @@ python manage.py test apps.internal_ops.test_employee_setup apps.internal_ops.te
 
 ### IW2.4B.1 — delegated staff regression fixture correction
 Owner reported 39/40 tests passed (31.407 seconds); one fixture raised ValueError before reaching the admin authorization assertion because UserManager.create_user prohibits is_staff=True. Corrected only the test fixture: create an ordinary account, simulate explicitly delegated/legacy staff state in the isolated test database, and assert staff/non-superuser and change_user permission before checking the 403. No production account policy or implementation changes. Rerun the same 40-test suite; correction not yet executed.
+
+## IW2.5A — execution integrity
+Owner reported corrected IW2.4B **40/40 passed (31.775 seconds)**. Remove generic mark-executed POST and manual UI. Legacy finalizer fails closed. Only implemented AI credit and managed plan services complete approvals after domain mutation and audit in one transaction. Other approved action kinds stay approved until a dedicated executor exists. Execution rechecks fresh identity, different requester/reviewer, recorded review, target type, allowed operating department, Finance routing and note. Existing two-person control allows reviewer to execute; no third independent actor requirement. Reject invalid credit payload, overflow, underclassified large grants, conflicting ledger entries, stale previous plan and provider-managed subscription overrides. No schema changes. Six new tests, prior generic execution test deliberately reverses insecure assertion. Creation/routing validation and reviewer provenance hardening are IW2.5B; legacy approvals may require replacement; concurrent acceptance pending. Tests not executed.
+
+```cmd
+python manage.py test apps.internal_ops.tests_resource_operations apps.internal_ops.tests_governance apps.internal_ops.test_approval_scope apps.internal_ops.test_module_access apps.internal_ops.test_capabilities --settings=config.settings_test --noinput
+```

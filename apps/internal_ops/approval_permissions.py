@@ -63,3 +63,28 @@ def can_open_resource_control(user, approval, profile=None):
     else:
         return False
     return has_capability(user, capability, profile)
+
+
+
+def can_execute_resource(user, employee, approval):
+    """Visibility is not execution authority. Preserve two-person control."""
+    if not can_enter_internal(user, employee):
+        return False
+    if approval.status != ApprovalRequest.Status.APPROVED:
+        return False
+    if not approval.requester_user_id or not approval.reviewed_by_user_id or not approval.reviewed_at:
+        return False
+    if approval.requester_user_id == approval.reviewed_by_user_id:
+        return False
+    if approval.requester_user_id == user.pk or (employee and approval.requester_id == employee.pk):
+        return False
+    if approval.target_type != "photographer_profile":
+        return False
+    if not can_open_resource_control(user, approval, employee):
+        return False
+    if user.is_superuser:
+        return True
+    allowed = {"finance", "executive"}
+    if approval.kind == ApprovalRequest.Kind.AI_CREDITS:
+        allowed.add("ai-operations")
+    return employee.department.code in allowed

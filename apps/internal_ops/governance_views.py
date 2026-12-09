@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from .approval_permissions import can_open_resource_control, own_approval_condition, visible_approvals
 from .decorators import internal_employee_required
-from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, mark_approval_executed, parse_proposed_changes, record_audit
+from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, parse_proposed_changes, record_audit
 from .support_permissions import visible_audit_events
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent
 
@@ -190,9 +190,7 @@ def approval_detail(request, reference):
                     raise ValueError("A cancellation reason is required.")
                 cancel_approval(approval=approval, requester_user=request.user, requester_employee=employee, reason=note)
             elif action == "executed":
-                if not note:
-                    raise ValueError("An execution note is required.")
-                mark_approval_executed(approval=approval, executor_user=request.user, executor_employee=employee, execution_note=note)
+                raise PermissionError("Execution is only available through an authorized domain operation.")
             else:
                 raise ValueError("Unknown approval action.")
         except (ValueError, PermissionError) as exc:
@@ -209,7 +207,7 @@ def approval_detail(request, reference):
         "approval": approval,
         "can_review": can_review_approval(request.user, employee, approval) and approval.status == ApprovalRequest.Status.PENDING,
         "can_cancel": approval.status == ApprovalRequest.Status.PENDING and (approval.requester_user_id == request.user.pk or request.user.is_superuser),
-        "can_execute": approval.status == ApprovalRequest.Status.APPROVED and (request.user.is_superuser or approval.requester_user_id != request.user.pk),
+        "can_execute": False,
         "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
         "related_audit": related_audit,

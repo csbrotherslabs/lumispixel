@@ -164,7 +164,7 @@ class GovernanceTests(TestCase):
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
 
-    def test_different_employee_can_mark_approved_request_executed_and_audit_it(self):
+    def test_different_employee_cannot_manually_mark_approved_request_executed(self):
         approval = self._create_approval_via_view()
         approval.status = ApprovalRequest.Status.APPROVED
         approval.reviewed_by = self.approver
@@ -177,11 +177,11 @@ class GovernanceTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         approval.refresh_from_db()
-        self.assertEqual(approval.status, ApprovalRequest.Status.EXECUTED)
-        self.assertTrue(approval.executed_at)
-        self.assertTrue(
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertIsNone(approval.executed_at)
+        self.assertFalse(
             InternalAuditEvent.objects.filter(
-                action="approval.request.executed", target_id=approval.reference, actor=self.approver
+                action="approval.request.executed", target_id=approval.reference
             ).exists()
         )
 

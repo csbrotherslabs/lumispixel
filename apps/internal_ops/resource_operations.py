@@ -1,10 +1,13 @@
-from django.db import transaction
+from django.contrib.auth import get_user_model
+from django.db import connection, transaction
+from django.utils import timezone
 
 from apps.billing.models import AIUsageAccount, AIUsageTransaction, Plan, Subscription
 from apps.billing.services import select_plan
 
-from .governance import mark_approval_executed, record_audit
-from .models import ApprovalRequest, InternalAuditEvent
+from .approval_permissions import can_execute_resource
+from .governance import record_audit
+from .models import ApprovalRequest, EmployeeProfile, InternalAuditEvent
 
 
 def _assert_approved(approval, *, kind, target_type, target_id):
@@ -16,6 +19,36 @@ def _assert_approved(approval, *, kind, target_type, target_id):
         raise ValueError("Approval target does not match this operation.")
 
 
+def _authorize_execution(approval, user, employee, note):
+    # Reload identity instead of trusting a caller's cached role or department.
+    user = get_user_model().objects.get(pk=user.pk)
+    profile = EmployeeProfile.objects.select_related("user", "role", "department").filter(user_id=user.pk).first()
+    if employee is not None and (profile is None or profile.pk != employee.pk):
+        raise PermissionError("Executor identity does not match the employee record.")
+    if not can_execute_resource(user, profile, approval):
+        raise PermissionError("This approval is not eligible for execution by this employee.")
+    if not isinstance(note, str) or not note.strip():
+        raise ValueError("An execution note is required.")
+    # Finance must be the designated reviewer group for both resource kinds.
+    # Existing incorrectly routed approvals need a replacement request.
+    if not approval.approver_department_id or approval.approver_department.code != "finance":
+        raise ValueError("Resource approvals must be routed to Finance.")
+    return user, profile
+
+
+def _complete_execution(approval, user, employee, note, evidence):
+    """Private finalizer; invoked only after the domain mutation and audit."""
+    approval.status = ApprovalRequest.Status.EXECUTED
+    approval.executed_at = timezone.now()
+    approval.save(update_fields=["status", "executed_at", "updated_at"])
+    record_audit(
+        actor=employee, category=InternalAuditEvent.Category.SECURITY,
+        action="approval.request.executed", target_type="approval_request",
+        target_id=approval.reference, summary=f"Executed approval request {approval.reference}",
+        reason=note.strip(), metadata={"executor_user_id": str(user.pk), "execution": evidence},
+    )
+
+
 @transaction.atomic
 def execute_ai_credit_grant(*, approval, photographer, executor_user, executor_employee, note):
     approval = ApprovalRequest.objects.select_for_update().get(pk=approval.pk)
@@ -25,17 +58,24 @@ def execute_ai_credit_grant(*, approval, photographer, executor_user, executor_e
         target_type="photographer_profile",
         target_id=photographer.pk,
     )
-    units = int((approval.proposed_changes or {}).get("purchased_units", 0))
-    if units <= 0:
-        raise ValueError("Approved AI credit grants must contain a positive purchased_units value.")
+    executor_user, executor_employee = _authorize_execution(approval, executor_user, executor_employee, note)
+    changes = approval.proposed_changes
+    units = changes.get("purchased_units") if isinstance(changes, dict) else None
+    max_balance = connection.ops.integer_field_range("PositiveBigIntegerField")[1]
+    if type(units) is not int or units <= 0 or units > max_balance:
+        raise ValueError("Approved AI credit grants must contain a valid positive integer amount.")
+    if units >= 10000 and approval.risk_level not in (ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL):
+        raise ValueError("Large AI credit grants require a high-risk approval.")
 
     key = f"approval:{approval.reference}:ai-credit-grant"
     existing = AIUsageTransaction.objects.filter(idempotency_key=key).first()
     if existing:
-        return existing
+        raise ValueError("An existing ledger entry requires reconciliation; execution was not repeated.")
 
     account, _ = AIUsageAccount.objects.get_or_create(photographer=photographer)
     account = AIUsageAccount.objects.select_for_update().get(pk=account.pk)
+    if account.purchased_balance > max_balance - units:
+        raise ValueError("The credit grant would exceed the supported balance range.")
     account.purchased_balance += units
     account.save(update_fields=["purchased_balance", "updated_at"])
 
@@ -60,13 +100,8 @@ def execute_ai_credit_grant(*, approval, photographer, executor_user, executor_e
         reason=note,
         metadata={"approval_reference": approval.reference, "units": units, "transaction_id": tx.pk},
     )
-    mark_approval_executed(
-        approval=approval,
-        executor_user=executor_user,
-        executor_employee=executor_employee,
-        execution_note=note,
-        execution_metadata={"ai_transaction_id": tx.pk, "units": units},
-    )
+    _complete_execution(approval, executor_user, executor_employee, note,
+                        {"ai_transaction_id": tx.pk, "units": units})
     return tx
 
 
@@ -79,15 +114,26 @@ def execute_plan_override(*, approval, photographer, executor_user, executor_emp
         target_type="photographer_profile",
         target_id=photographer.pk,
     )
-    plan_code = str((approval.proposed_changes or {}).get("plan_code", "")).strip().lower()
-    if not plan_code:
-        raise ValueError("Approved plan overrides must contain plan_code.")
-    plan = Plan.objects.filter(code=plan_code, is_active=True).first()
+    executor_user, executor_employee = _authorize_execution(approval, executor_user, executor_employee, note)
+    if approval.risk_level not in (ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL):
+        raise ValueError("Managed plan overrides require a high-risk approval.")
+    changes = approval.proposed_changes
+    if not isinstance(changes, dict):
+        raise ValueError("Invalid approved plan payload.")
+    plan_code = changes.get("plan_code")
+    previous_plan_code = changes.get("previous_plan_code")
+    if not isinstance(plan_code, str) or not plan_code or not isinstance(previous_plan_code, str):
+        raise ValueError("Approved plan overrides must specify the current and requested plans.")
+    plan = Plan.objects.select_for_update().filter(code=plan_code, is_active=True).first()
     if plan is None:
         raise ValueError("The approved plan is no longer active.")
 
-    previous = Subscription.objects.filter(photographer=photographer).select_related("plan").first()
+    previous = Subscription.objects.select_for_update().filter(photographer=photographer).first()
     previous_code = previous.plan.code if previous else None
+    if previous is None or previous_code != previous_plan_code:
+        raise ValueError("The current plan has changed; submit a new approval.")
+    if previous.provider != Subscription.Provider.NONE or previous.provider_customer_id or previous.provider_subscription_id:
+        raise ValueError("Provider-managed subscriptions require a dedicated billing workflow.")
     subscription = select_plan(photographer, plan_code, enforce_customer_selectable=False)
     record_audit(
         actor=executor_employee,
@@ -99,11 +145,7 @@ def execute_plan_override(*, approval, photographer, executor_user, executor_emp
         reason=note,
         metadata={"approval_reference": approval.reference, "before_plan": previous_code, "after_plan": subscription.plan.code},
     )
-    mark_approval_executed(
-        approval=approval,
-        executor_user=executor_user,
-        executor_employee=executor_employee,
-        execution_note=note,
-        execution_metadata={"before_plan": previous_code, "after_plan": subscription.plan.code},
-    )
+    _complete_execution(approval, executor_user, executor_employee, note,
+                        {"subscription_id": subscription.pk, "before_plan": previous_code,
+                         "after_plan": subscription.plan.code})
     return subscription
