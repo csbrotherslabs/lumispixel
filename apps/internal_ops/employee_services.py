@@ -17,6 +17,7 @@ from django.utils.http import urlsafe_base64_encode
 
 
 
+from .access import Capability, has_capability
 from .governance import record_audit
 from .models import EmployeeProfile, InternalAuditEvent
 
@@ -33,21 +34,11 @@ class EmployeeInvitationError(RuntimeError):
 
 
 def is_employee_manager(user, employee=None):
-    if user.is_superuser:
-        return True
-    employee = employee or getattr(user, "employee_profile", None)
-    if not employee or employee.status != EmployeeProfile.Status.ACTIVE:
-        return False
-    if employee.role_id and employee.role.is_executive:
-        return True
-    return bool(employee.department_id and employee.department.code in {"executive", "human-resources"})
+    return has_capability(user, Capability.EMPLOYEE_MANAGE, employee)
 
 
 def can_assign_executive_role(user, employee=None):
-    if user.is_superuser:
-        return True
-    employee = employee or getattr(user, "employee_profile", None)
-    return bool(employee and employee.status == EmployeeProfile.Status.ACTIVE and ((employee.role_id and employee.role.is_executive) or (employee.department_id and employee.department.code == "executive")))
+    return has_capability(user, Capability.EMPLOYEE_ASSIGN_EXECUTIVE, employee)
 
 
 def _employee_snapshot(employee):

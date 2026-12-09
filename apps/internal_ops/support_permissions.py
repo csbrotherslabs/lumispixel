@@ -1,7 +1,7 @@
 """Support-specific authorization, separate from general internal workspace access."""
 from django.db.models import Q
 
-from .access import eligible_employee
+from .access import Capability, eligible_employee, has_capability
 from .models import EmployeeProfile, SupportTicket
 
 
@@ -10,13 +10,7 @@ def eligible_profile(profile):
 
 
 def manages_support(user):
-    if not user.is_authenticated or not user.is_active:
-        return False
-    if user.is_superuser:
-        return True
-    profile = getattr(user, "employee_profile", None)
-    return bool(eligible_profile(profile) and
-                (profile.department.code == "customer-support" or profile.role.is_executive))
+    return has_capability(user, Capability.SUPPORT_MANAGE)
 
 
 def visible_tickets(user):

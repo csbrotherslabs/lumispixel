@@ -3,7 +3,7 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 
-from .access import can_enter_internal
+from .access import can_enter_internal, has_capability
 
 
 def internal_employee_required(view_func):
@@ -44,3 +44,18 @@ def internal_employee_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapped
+
+
+
+def internal_capability_required(capability):
+    """Authenticate first and enforce the named capability before view work."""
+    def decorate(view_func):
+        @internal_employee_required
+        @wraps(view_func)
+        def wrapped(request, *args, **kwargs):
+            if not has_capability(request.user, capability, request.employee_profile):
+                raise PermissionDenied("Internal operation access is required.")
+            return view_func(request, *args, **kwargs)
+
+        return wrapped
+    return decorate

@@ -1,8 +1,11 @@
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from .access import Capability, can_manage_system_alert, has_capability
 from .decorators import internal_employee_required
 from .models import InternalAuditEvent, SystemAlert
 from .system_monitoring import run_system_monitoring
@@ -17,7 +20,13 @@ def _actor(request):
 def system_monitor(request):
     checks = None
     actor = _actor(request)
-    if request.method == "POST" and request.POST.get("action") == "run_checks":
+    can_run_checks = has_capability(request.user, Capability.SYSTEM_RUN_CHECKS, actor)
+    if request.method == "POST":
+        if not can_run_checks:
+            raise PermissionDenied("System check access is required.")
+        if request.POST.get("action") != "run_checks":
+            messages.error(request, "Unsupported system action.")
+            return redirect("internal_ops:system")
         checks = run_system_monitoring()
         InternalAuditEvent.objects.create(
             actor=actor,
@@ -31,10 +40,14 @@ def system_monitor(request):
 
     alerts = SystemAlert.objects.select_related("acknowledged_by__user", "resolved_by__user")
     open_alerts = alerts.exclude(status=SystemAlert.Status.RESOLVED)
+    visible_alerts = list(alerts[:100])
+    for alert in visible_alerts:
+        alert.can_manage = can_manage_system_alert(request.user, alert, actor)
     context = {
         "employee": actor,
         "is_internal_superuser": request.user.is_superuser,
-        "alerts": alerts[:100],
+        "alerts": visible_alerts,
+        "can_run_checks": can_run_checks,
         "checks": checks,
         "open_count": open_alerts.count(),
         "critical_count": open_alerts.filter(severity=SystemAlert.Severity.CRITICAL).count(),
@@ -46,9 +59,12 @@ def system_monitor(request):
 
 @internal_employee_required
 @require_http_methods(["POST"])
+@transaction.atomic
 def system_alert_action(request, alert_id):
-    alert = get_object_or_404(SystemAlert, pk=alert_id)
+    alert = get_object_or_404(SystemAlert.objects.select_for_update(), pk=alert_id)
     actor = _actor(request)
+    if not can_manage_system_alert(request.user, alert, actor):
+        raise PermissionDenied("Alert action access is required.")
     action = request.POST.get("action")
     now = timezone.now()
 

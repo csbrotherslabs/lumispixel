@@ -4,7 +4,7 @@
 {% block content %}
 <section class="li-page-head">
   <div><span class="li-kicker">Operations health</span><h1>System monitoring & alerts</h1><p>Track support operations, platform configuration, and actionable internal alerts from one place.</p></div>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button" type="submit"><i class="bi bi-arrow-repeat"></i> Run checks</button></form>
+  {% if can_run_checks %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button" type="submit"><i class="bi bi-arrow-repeat"></i> Run checks</button></form>{% endif %}
 </section>
 
 <section class="li-metric-grid">
@@ -37,12 +37,12 @@
       <div class="li-alert-card__top"><div><span class="li-alert-severity">{{ alert.get_severity_display }}</span><strong>{{ alert.title }}</strong></div><span class="li-alert-status">{{ alert.get_status_display }}</span></div>
       <p>{{ alert.message }}</p>
       <div class="li-alert-meta"><span>{{ alert.component }}</span><span>First seen {{ alert.first_seen_at|date:"M j, Y g:i A" }}</span><span>Last seen {{ alert.last_seen_at|date:"M j, Y g:i A" }}</span></div>
-      <div class="li-alert-actions">
+      {% if alert.can_manage %}<div class="li-alert-actions">
         {% if alert.status == 'open' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}">{% csrf_token %}<input type="hidden" name="action" value="acknowledge"><button type="submit">Acknowledge</button></form>{% endif %}
         {% if alert.status != 'resolved' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}">{% csrf_token %}<input type="hidden" name="action" value="resolve"><button type="submit">Resolve</button></form>{% else %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button type="submit">Reopen</button></form>{% endif %}
-      </div>
+      </div>{% endif %}
     </article>
-    {% empty %}<div class="li-empty-state">No system alerts have been recorded yet. Run checks to establish the first health snapshot.</div>{% endfor %}
+    {% empty %}<div class="li-empty-state">No system alerts have been recorded yet.{% if can_run_checks %} Run checks to establish the first health snapshot.{% endif %}</div>{% endfor %}
   </div>
 </section>
 

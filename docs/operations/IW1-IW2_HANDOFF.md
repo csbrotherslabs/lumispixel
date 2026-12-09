@@ -9,7 +9,10 @@ Centralize entry eligibility in internal_ops/access.py; require active user, emp
 
 This is entry authorization only. It does not solve module permissions, approval execution, employee provisioning or escalation, or all record scopes. Existing invitation/provisioning rules are not changed by this slice; address those before release. Existing employees with missing/inactive/inconsistent assignments will no longer enter the internal workspace. Before release, an authorized administrator must inventory such employees in the intended environment and verify approved roles/departments. Never auto-assign privileged roles. Maintain an active superuser recovery path. No schema change or data migration in this slice.
 
-## Validation (not yet executed on this branch)
+## IW2.1 validation
+Owner reported 25/25 focused tests passed (29.706 seconds). Full regression remains pending.
+
+## Validation commands
 Windows activated environment, isolated loopback PostgreSQL:
 ```cmd
 python manage.py test apps.internal_ops.tests apps.internal_ops.tests_employees --settings=config.settings_test --noinput
@@ -17,3 +20,15 @@ python manage.py test apps.internal_ops apps.core.test_ip2_shared_performance --
 python manage.py makemigrations --check --dry-run --settings=config.settings_test
 ```
 Review role-less employee provisioning/invitation behavior and cross-workspace navigation before merge. No production test or mutation.
+
+
+## IW2.2 capability foundation
+Eleven named capabilities centralize existing employee-management, support-manager, automation and email rules. Unknown capabilities deny even superusers. Automation/email remain active-superuser only; the existing executive department/role employee-management rules are retained pending IW2.4 privilege escalation changes. No ordinary employee is granted automation/email access. Other module entry and record scopes are still pending IW2.3.
+
+New system action policy (proposed for owner review): Engineering and eligible executive staff can run all checks; support staff may manage support.* alerts, Engineering platform.* alerts, eligible executive staff and active superusers all alerts. Unknown alert namespaces are denied to ordinary teams. The monitor remains readable by eligible employees pending read-scope review; action buttons and POST authorization use the same policy. Alert mutation and audit write share a transaction, with a row lock on the manually changed alert. The periodic monitoring writer still needs concurrency review.
+
+New tests are unexecuted. Run in isolated PostgreSQL:
+```cmd
+python manage.py test apps.internal_ops.test_capabilities apps.internal_ops.tests_system_monitoring apps.internal_ops.tests_employees apps.internal_ops.test_email_operations_gate apps.internal_ops.tests_support_hc5 --settings=config.settings_test --noinput
+```
+Consolidate full internal, shared performance and cross-app regression before approval. No schema changes.
