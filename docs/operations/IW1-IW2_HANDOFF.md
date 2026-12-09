@@ -70,3 +70,6 @@ Owner reported IW2.4A **39/39 passed (33.080 seconds)**. New setup links use a s
 ```cmd
 python manage.py test apps.internal_ops.test_employee_setup apps.internal_ops.test_employee_invitation_lifecycle apps.internal_ops.test_employee_security apps.internal_ops.tests_employees apps.accounts.test_password_recovery apps.notifications.test_email_lifecycle --settings=config.settings_test --noinput
 ```
+
+### IW2.4B.1 — delegated staff regression fixture correction
+Owner reported 39/40 tests passed (31.407 seconds); one fixture raised ValueError before reaching the admin authorization assertion because UserManager.create_user prohibits is_staff=True. Corrected only the test fixture: create an ordinary account, simulate explicitly delegated/legacy staff state in the isolated test database, and assert staff/non-superuser and change_user permission before checking the 403. No production account policy or implementation changes. Rerun the same 40-test suite; correction not yet executed.

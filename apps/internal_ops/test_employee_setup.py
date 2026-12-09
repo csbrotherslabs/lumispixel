@@ -109,7 +109,14 @@ class EmployeeSetupTests(TestCase):
     def test_delegated_django_staff_cannot_manage_account_credentials(self):
         from django.contrib.auth.models import Permission
         staff = User.objects.create_user(email="iw24b-staff@example.com", password="test-pass-123",
-            is_staff=True, account_status=User.AccountStatus.ACTIVE, email_verified=True)
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        # Simulate a legacy or explicitly delegated Django staff account in the
+        # isolated test database; normal create_user must continue to reject it.
+        User.objects.filter(pk=staff.pk).update(is_staff=True)
+        staff.refresh_from_db()
         staff.user_permissions.add(Permission.objects.get(content_type__app_label="accounts", codename="change_user"))
+        self.assertTrue(staff.is_staff)
+        self.assertFalse(staff.is_superuser)
+        self.assertTrue(staff.has_perm("accounts.change_user"))
         self.client.force_login(staff)
         self.assertEqual(self.client.get(reverse("admin:accounts_user_change", args=[self.user.pk])).status_code, 403)
