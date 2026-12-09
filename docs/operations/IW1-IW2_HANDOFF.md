@@ -56,3 +56,10 @@ Owner reported IW2.3B **41/41 passed (76.596 seconds)**. Ordinary eligible emplo
 ```cmd
 python manage.py test apps.internal_ops.test_record_scope apps.internal_ops.tests_employees apps.internal_ops.tests_system_monitoring apps.internal_ops.tests apps.internal_ops.test_module_access apps.internal_ops.test_approval_scope apps.internal_ops.tests_governance --settings=config.settings_test --noinput
 ```
+
+## IW2.4A — provisioning and invitation eligibility
+Owner reported IW2.3C **63/63 passed (87.026 seconds)**. Active create/update requires active matching department and role; direct services recheck fresh actor, target privilege, sign-in eligibility and manager graph. HR cannot assign or manage HR/Executive privileges or staff/superuser targets; Executive can manage HR/Executive personnel but only superuser can manage administrative Django accounts. Self edits denied in management workflow. Workspace create/update serialize via seeded Executive department lock to prevent concurrent cooperating hierarchy changes; graph traversal rejects cycles. Invitations check full eligibility before intent, queue and worker dispatch, recheck request actor/target when provided. Trusted request=None path retained for internal callers. Django personnel admin restricted to active superuser (trusted bootstrap/repair still bypasses workspace service). No migration. Existing account linkage, token generation and email delivery lifecycle retained; no new invite-acceptance workflow. Before release inventory roleless accounts and review any other admin/command writers, existing-account linking policy, historical invite links and concurrency. Eight new service/view tests plus two invite revocation tests. Tests unexecuted.
+
+```cmd
+python manage.py test apps.internal_ops.test_employee_security apps.internal_ops.tests_employees apps.internal_ops.test_employee_invitation_lifecycle apps.internal_ops.test_record_scope apps.notifications.test_email_lifecycle apps.accounts.test_password_recovery --settings=config.settings_test --noinput
+```

@@ -17,9 +17,9 @@ from django.utils.http import urlsafe_base64_encode
 
 
 
-from .access import Capability, has_capability
+from .access import Capability, eligible_employee, has_capability
 from .governance import record_audit
-from .models import EmployeeProfile, InternalAuditEvent
+from .models import Department, EmployeeProfile, InternalAuditEvent, InternalRole
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -41,6 +41,71 @@ def can_assign_executive_role(user, employee=None):
     return has_capability(user, Capability.EMPLOYEE_ASSIGN_EXECUTIVE, employee)
 
 
+def _privileged_assignment(department, role):
+    return bool((department and department.code in {"executive", "human-resources"})
+                or (role and (role.is_executive or
+                    (role.department_id and role.department.code in {"executive", "human-resources"}))))
+
+
+def can_manage_employee_target(user, target, actor=None):
+    if not is_employee_manager(user, actor) or target.user_id == user.pk:
+        return False
+    if user.is_superuser:
+        return True
+    if target.user.is_superuser or target.user.is_staff:
+        return False
+    return (not _privileged_assignment(target.department, target.role)
+            or can_assign_executive_role(user, actor))
+
+
+def _fresh_manager(user, actor):
+    fresh = User.objects.get(pk=user.pk)
+    profile = EmployeeProfile.objects.select_related("user", "department", "role").filter(user_id=fresh.pk).first()
+    if actor is not None and (profile is None or profile.pk != actor.pk):
+        raise PermissionError("Employee actor does not match the authenticated account.")
+    if not is_employee_manager(fresh, profile):
+        raise PermissionError("Employee management access is required.")
+    return fresh, profile
+
+
+def _lock_provisioning():
+    # Serialize cooperating workspace provisioning commands, including graph
+    # changes. The seeded Executive department is the stable lock row.
+    # Administrative/bootstrap writers outside this service are not covered.
+    if not Department.objects.select_for_update().filter(code="executive").first():
+        raise EmployeeManagementError("Employee provisioning is unavailable: missing organization configuration.")
+
+
+def _assignment(department, role, *, active, actor_user, actor_employee):
+    department = Department.objects.filter(pk=getattr(department, "pk", None)).first()
+    role = InternalRole.objects.select_related("department").filter(pk=getattr(role, "pk", None)).first()
+    if active and (not department or not role or not department.is_active or not role.is_active):
+        raise EmployeeManagementError("Active employees require an active department and internal role.")
+    if role and role.department_id and role.department_id != getattr(department, "pk", None):
+        raise EmployeeManagementError("The role belongs to a different department.")
+    if _privileged_assignment(department, role) and not can_assign_executive_role(actor_user, actor_employee):
+        raise PermissionError("Only Executive or a superuser may assign Executive or HR privileges.")
+    return department, role
+
+
+def _manager_assignment(manager, employee_id=None):
+    if manager is None:
+        return None
+    manager = EmployeeProfile.objects.select_related("user", "role", "department").filter(pk=manager.pk).first()
+    if not eligible_employee(manager):
+        raise EmployeeManagementError("Choose an eligible active manager.")
+    # Follow the entire existing chain; reject both new and preexisting cycles.
+    links = dict(EmployeeProfile.objects.order_by().values_list("pk", "manager_id"))
+    seen = {employee_id} if employee_id is not None else set()
+    current = manager.pk
+    while current is not None:
+        if current in seen:
+            raise EmployeeManagementError("This reporting relationship would create or extend a management cycle.")
+        seen.add(current)
+        current = links.get(current)
+    return manager
+
+
 def _employee_snapshot(employee):
     return {"employee_id": employee.employee_id, "email": employee.user.email, "first_name": employee.user.first_name, "last_name": employee.user.last_name, "title": employee.title, "department": employee.department.code if employee.department_id else None, "role": employee.role.code if employee.role_id else None, "manager": employee.manager.employee_id if employee.manager_id else None, "status": employee.status, "hire_date": employee.hire_date.isoformat() if employee.hire_date else None}
 
@@ -49,9 +114,12 @@ def create_employee(*, actor_user, actor_employee, email, first_name, last_name,
     email = User.objects.normalize_email(email)
     if not email:
         raise EmployeeManagementError("Email is required.")
-    if role and role.is_executive and not can_assign_executive_role(actor_user, actor_employee):
-        raise PermissionError("Only a superuser or Executive may assign an Executive role.")
     with transaction.atomic():
+        _lock_provisioning()
+        actor_user, actor_employee = _fresh_manager(actor_user, actor_employee)
+        department, role = _assignment(department, role, active=True,
+            actor_user=actor_user, actor_employee=actor_employee)
+        manager = _manager_assignment(manager)
         user = User.objects.select_for_update().filter(email__iexact=email).first()
         created_user = user is None
         if user is None:
@@ -59,6 +127,12 @@ def create_employee(*, actor_user, actor_employee, email, first_name, last_name,
             user.set_unusable_password()
             user.save()
         else:
+            if user.pk == actor_user.pk:
+                raise PermissionError("You cannot provision your own employee access.")
+            if (user.is_superuser or user.is_staff) and not actor_user.is_superuser:
+                raise PermissionError("Only a superuser may link an administrative account.")
+            if not user.can_login:
+                raise EmployeeManagementError("This account is not eligible to sign in.")
             if hasattr(user, "employee_profile"):
                 raise EmployeeManagementError("This LumisPixel account is already linked to an employee.")
             changed = []
@@ -74,21 +148,28 @@ def create_employee(*, actor_user, actor_employee, email, first_name, last_name,
 
 
 def update_employee(*, employee, actor_user, actor_employee, first_name, last_name, title, department, role, manager, status, hire_date, reason):
-    if role and role.is_executive and not can_assign_executive_role(actor_user, actor_employee):
-        raise PermissionError("Only a superuser or Executive may assign an Executive role.")
-    if employee.user_id == actor_user.pk and status in {EmployeeProfile.Status.SUSPENDED, EmployeeProfile.Status.TERMINATED}:
-        raise EmployeeManagementError("You cannot suspend or terminate your own employee access.")
-    if employee.pk == getattr(manager, "pk", None):
-        raise EmployeeManagementError("An employee cannot be their own manager.")
     if not reason.strip():
         raise EmployeeManagementError("A reason for the employee change is required.")
     with transaction.atomic():
+        _lock_provisioning()
+        actor_user, actor_employee = _fresh_manager(actor_user, actor_employee)
         # Lock only the EmployeeProfile row. PostgreSQL rejects FOR UPDATE when
         # select_related() adds LEFT OUTER JOINs for nullable relations such as
         # department, role, or manager. Related objects can be loaded after the
         # row lock without attempting to lock the nullable side of those joins.
         locked = EmployeeProfile.objects.select_for_update().get(pk=employee.pk)
         locked = EmployeeProfile.objects.select_related("user", "department", "role", "manager").get(pk=locked.pk)
+        if locked.user_id == actor_user.pk:
+            raise EmployeeManagementError("You cannot modify your own employee record through personnel management.")
+        if not can_manage_employee_target(actor_user, locked, actor_employee):
+            raise PermissionError("You are not authorized to manage this employee.")
+        if status not in EmployeeProfile.Status.values:
+            raise EmployeeManagementError("Invalid employee status.")
+        department, role = _assignment(department, role, active=status == EmployeeProfile.Status.ACTIVE,
+            actor_user=actor_user, actor_employee=actor_employee)
+        if status == EmployeeProfile.Status.ACTIVE and not locked.user.can_login:
+            raise EmployeeManagementError("This account is not eligible to sign in.")
+        manager = _manager_assignment(manager, locked.pk)
         before = _employee_snapshot(locked)
         user = locked.user; user.first_name = first_name; user.last_name = last_name; user.save(update_fields=["first_name", "last_name", "updated_at"])
         locked.title = title; locked.department = department; locked.role = role; locked.manager = manager; locked.status = status; locked.hire_date = hire_date
@@ -98,13 +179,25 @@ def update_employee(*, employee, actor_user, actor_employee, first_name, last_na
         return locked
 
 
+def _check_invitation(request, employee):
+    if not eligible_employee(employee):
+        raise EmployeeInvitationError("Only active, eligible employees can receive access invitations.")
+    if request is not None:
+        try:
+            user, actor = _fresh_manager(request.user, getattr(request, "employee_profile", None))
+        except PermissionError as exc:
+            raise EmployeeInvitationError("Employee management access is required.") from exc
+        if not can_manage_employee_target(user, employee, actor):
+            raise EmployeeInvitationError("You are not authorized to invite this employee.")
+
+
 def send_employee_invitation(request, employee, *, created_user=False):
     """Persist the requested communication before attempting rendering/queueing."""
     from apps.notifications.intents import require_email
     with transaction.atomic():
-        employee = EmployeeProfile.objects.select_for_update().select_related("user").get(pk=employee.pk)
-        if not employee.can_access_internal or not employee.user.is_active:
-            raise EmployeeInvitationError("Only active, eligible employees can receive access invitations.")
+        employee = EmployeeProfile.objects.select_for_update().get(pk=employee.pk)
+        employee = EmployeeProfile.objects.select_related("user", "department", "role").get(pk=employee.pk)
+        _check_invitation(request, employee)
         event_key = f"employee.invite:{employee.pk}:{uuid4().hex}"
         recipient = employee.user.email
         require_email(event_key=event_key, recipients=[recipient], kind="employee.invite")
@@ -116,10 +209,10 @@ def send_employee_invitation(request, employee, *, created_user=False):
 
 @transaction.atomic
 def _queue_employee_invitation(request, employee, *, event_key, recipient):
-    employee = EmployeeProfile.objects.select_for_update().select_related("user").get(pk=employee.pk)
+    employee = EmployeeProfile.objects.select_for_update().get(pk=employee.pk)
+    employee = EmployeeProfile.objects.select_related("user", "department", "role").get(pk=employee.pk)
+    _check_invitation(request, employee)
     user = employee.user
-    if not employee.can_access_internal or not user.is_active:
-        raise EmployeeInvitationError("Only active, eligible employees can receive access invitations.")
     if user.email.casefold() != recipient.casefold():
         raise EmployeeInvitationError("Employee recipient changed; request a new invitation.")
     setup = not user.has_usable_password()

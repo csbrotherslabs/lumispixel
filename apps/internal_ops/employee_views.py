@@ -10,6 +10,7 @@ from .employee_services import (
     EmployeeInvitationError,
     EmployeeManagementError,
     create_employee,
+    can_manage_employee_target,
     is_employee_manager,
     send_employee_invitation,
     update_employee,
@@ -69,6 +70,7 @@ def employee_detail(request, employee_id):
         audit_events = InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id).select_related("actor__user")[:30]
     context.update({
         "target_employee": target,
+        "can_manage_target": can_manage_employee_target(request.user, target, request.employee_profile),
         "direct_reports": visible_employees(request.user).filter(manager=target).select_related("user", "department", "role").order_by("user__last_name", "user__first_name")[:50],
         "show_private_access": can_view_employee_private(request.user, target, request.employee_profile),
         "show_manager": directory_manager_visible(request.user, target.manager, request.employee_profile),
@@ -110,6 +112,8 @@ def employee_edit(request, employee_id):
     if not is_employee_manager(request.user, actor):
         return HttpResponseForbidden("You do not have permission to manage LumisPixel employees.")
     target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role", "manager__user"), employee_id=employee_id)
+    if not can_manage_employee_target(request.user, target, actor):
+        return HttpResponseForbidden("You do not have permission to manage this employee.")
     initial = {
         "first_name": target.user.first_name, "last_name": target.user.last_name, "title": target.title,
         "department": target.department_id, "role": target.role_id, "manager": target.manager_id,
@@ -135,7 +139,9 @@ def employee_resend_invitation(request, employee_id):
     actor = actor_for_request(request)
     if not is_employee_manager(request.user, actor):
         return HttpResponseForbidden("You do not have permission to manage LumisPixel employees.")
-    target = get_object_or_404(EmployeeProfile.objects.select_related("user"), employee_id=employee_id)
+    target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role"), employee_id=employee_id)
+    if not can_manage_employee_target(request.user, target, actor):
+        return HttpResponseForbidden("You do not have permission to invite this employee.")
     try:
         delivery = send_employee_invitation(request, target, created_user=not target.user.has_usable_password())
     except EmployeeInvitationError as exc:

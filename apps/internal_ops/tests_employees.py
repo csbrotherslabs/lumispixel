@@ -92,7 +92,7 @@ class EmployeeManagementTests(TestCase):
             "employee_id": "lp-cs-101",
             "title": "Support Specialist",
             "department": self.engineering_department.pk,
-            "role": "",
+            "role": self.regular_employee.role_id,
             "manager": "",
             "hire_date": "2026-09-15",
         })
@@ -115,7 +115,7 @@ class EmployeeManagementTests(TestCase):
             "employee_id": "LP-OPS-202",
             "title": "Operations Analyst",
             "department": self.engineering_department.pk,
-            "role": "",
+            "role": self.regular_employee.role_id,
             "manager": "",
             "hire_date": "",
         })
@@ -183,7 +183,7 @@ class EmployeeManagementTests(TestCase):
             last_name="Engineer",
             title="Senior Engineer",
             department=self.engineering_department,
-            role=None,
+            role=self.regular_employee.role,
             manager=self.executive_employee,
             status=EmployeeProfile.Status.ACTIVE,
             hire_date=None,
