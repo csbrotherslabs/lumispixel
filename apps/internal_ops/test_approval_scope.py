@@ -99,10 +99,12 @@ class ApprovalScopeTests(TestCase):
         self.assertEqual(self.client.get(reverse("internal_ops:audit")).context["approval_count"], 0)
         for event in (self.audit, self.domain_audit):
             self.assertEqual(self.client.get(reverse("internal_ops:audit_detail", args=[event.pk])).status_code, 404)
-            self.assertNotContains(self.client.get(reverse("internal_ops:audit_export")), event.summary)
+            self.assertEqual(self.client.post(reverse("internal_ops:audit_export"), {"reason": "Denied"}).status_code, 403)
         self.login("finance")
         for event in (self.audit, self.domain_audit):
-            self.assertContains(self.client.get(reverse("internal_ops:audit_detail", args=[event.pk])), event.summary)
+            response = self.client.get(reverse("internal_ops:audit_detail", args=[event.pk]))
+            self.assertContains(response, event.action)
+            self.assertNotContains(response, event.summary)
 
     def test_legacy_requester_and_revocation(self):
         user, profile = self.staff["engineering"]

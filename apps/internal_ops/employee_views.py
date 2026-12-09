@@ -16,6 +16,7 @@ from .employee_services import (
     update_employee,
 )
 from .governance import actor_for_request, record_audit
+from .audit_permissions import project_events, visible_audit_events
 from .models import Department, EmployeeProfile, InternalAuditEvent
 from .record_permissions import (can_view_employee_private, directory_manager_visible, visible_employees)
 from .access import eligible_employee
@@ -67,7 +68,7 @@ def employee_detail(request, employee_id):
     context = _base_context(request)
     audit_events = []
     if context["can_manage_employees"]:
-        audit_events = InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id).select_related("actor__user")[:30]
+        audit_events = project_events(visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id)[:30])
     context.update({
         "target_employee": target,
         "can_manage_target": can_manage_employee_target(request.user, target, request.employee_profile),

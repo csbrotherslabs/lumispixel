@@ -5,11 +5,14 @@ from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_GET, require_POST
+from django.core.exceptions import PermissionDenied
+from .access import Capability, has_capability
+from .audit_permissions import CONTRACTS, csv_cell, known_event_condition, project_event, project_events
 
 from .approval_permissions import can_open_resource_control, own_approval_condition, visible_approvals
 from .approval_validation import RESOURCE_KINDS
-from .decorators import internal_employee_required
+from .decorators import internal_employee_required, internal_capability_required
 from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, parse_proposed_changes, record_audit
 from .support_permissions import visible_audit_events
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent
@@ -19,75 +22,88 @@ def _superuser_flag(request):
     return request.user.is_superuser
 
 
-@internal_employee_required
-def audit_trail(request):
-    events = visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))
-    q = request.GET.get("q", "").strip()
-    category = request.GET.get("category", "all")
-    actor_id = request.GET.get("actor", "")
-    action = request.GET.get("action", "").strip()
-
-    if q:
-        events = events.filter(Q(summary__icontains=q) | Q(target_id__icontains=q) | Q(reason__icontains=q) | Q(actor__user__email__icontains=q))
+def _audit_filters(events, data):
+    query = data.get("q", "").strip()[:100]
+    category = data.get("category", "all")
+    actor = data.get("actor", "").strip()[:30]
+    action = data.get("action", "").strip()[:120]
+    if query:
+        # Do not turn hidden summary/reason/metadata/email into a search oracle.
+        predicate = Q(target_id=query) & known_event_condition()
+        if query.isascii() and query.isdecimal() and len(query) <= 18:
+            predicate |= Q(pk=int(query))
+        events = events.filter(predicate)
     if category != "all":
-        events = events.filter(category=category)
-    if actor_id:
-        events = events.filter(actor_id=actor_id)
+        events = events.filter(category=category) if category in InternalAuditEvent.Category.values else events.none()
+    if actor:
+        events = events.filter(actor_id=int(actor)) if actor.isascii() and actor.isdecimal() and len(actor) <= 18 else events.none()
     if action:
-        events = events.filter(action__icontains=action)
+        names = [name for name in CONTRACTS if action.casefold() in name.casefold()]
+        events = events.filter(known_event_condition(), action__in=names)
+    return events, {"query": query, "selected_category": category, "selected_actor": actor, "action_query": action}
 
+
+@internal_employee_required
+@require_GET
+def audit_trail(request):
+    scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
+    events, filters = _audit_filters(scope, request.GET)
     context = {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "audit",
-        "events": events[:250],
-        "query": q,
-        "selected_category": category,
-        "selected_actor": actor_id,
-        "action_query": action,
+        "events": project_events(events.order_by("-created_at", "-pk")[:250]),
+        **filters,
         "category_choices": InternalAuditEvent.Category.choices,
-        "employees": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).select_related("user").order_by("user__first_name", "user__last_name"),
-        "event_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).count(),
-        "security_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(category=InternalAuditEvent.Category.SECURITY).count(),
-        "approval_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(action__startswith="approval.request.").count(),
+        "can_export_audit": has_capability(request.user, Capability.AUDIT_EXPORT, request.employee_profile),
+        "event_count": scope.count(),
+        "security_count": scope.filter(category=InternalAuditEvent.Category.SECURITY).count(),
+        "approval_count": scope.filter(action__startswith="approval.request.").count(),
     }
     return render(request, "internal_ops/governance/audit_list.html", context)
 
 
 @internal_employee_required
+@require_GET
 def audit_event_detail(request, event_id):
-    event = get_object_or_404(visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user")), pk=event_id)
+    event = project_event(get_object_or_404(visible_audit_events(request.user, InternalAuditEvent.objects.all()), pk=event_id))
     return render(request, "internal_ops/governance/audit_detail.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "audit",
         "event": event,
-        "metadata_pretty": json.dumps(event.metadata, indent=2, sort_keys=True),
+        "metadata_pretty": json.dumps(event["metadata"], indent=2, sort_keys=True),
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AUDIT_EXPORT)
+@require_POST
 def audit_export_csv(request):
-    events = visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))[:5000]
+    reason = request.POST.get("reason", "").strip()
+    if not reason or len(reason) > 500:
+        from django.http import HttpResponseBadRequest
+        return HttpResponseBadRequest("An export reason of at most 500 characters is required.")
+    scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
+    events, _ = _audit_filters(scope, request.POST)
+    rows = project_events(events.order_by("-created_at", "-pk")[:5001])
+    truncated = len(rows) > 5000
+    rows = rows[:5000]
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="lumispixel-audit-export.csv"'
-    writer = csv.writer(response)
-    writer.writerow(["timestamp", "category", "action", "actor_email", "target_type", "target_id", "summary", "reason"])
-    for event in events:
-        writer.writerow([
-            event.created_at.isoformat(), event.category, event.action,
-            event.actor.user.email if event.actor else "system/superuser",
-            event.target_type, event.target_id, event.summary, event.reason,
-        ])
-    record_audit(
-        actor=actor_for_request(request),
-        category=InternalAuditEvent.Category.SECURITY,
-        action="audit.export.csv",
-        target_type="internal_audit_event",
-        summary="Exported internal audit trail to CSV",
-        reason="Operational audit export",
-        metadata={"row_limit": 5000, "user_id": str(request.user.pk), "superuser": request.user.is_superuser},
-    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["X-Audit-Export-Truncated"] = "true" if truncated else "false"
+    writer = csv.writer(response, quoting=csv.QUOTE_ALL)
+    writer.writerow(["event_id", "timestamp", "category", "action", "actor", "target_type", "target_id", "summary"])
+    for row in rows:
+        writer.writerow([csv_cell(value) for value in (
+            row["pk"], row["created_at"].isoformat(), row["category"], row["action"],
+            row["actor_label"], row["target_type"], row["target_id"], row["summary"])])
+    # No successful response is returned unless the export evidence is recorded.
+    record_audit(actor=actor_for_request(request), category=InternalAuditEvent.Category.SECURITY,
+        action="audit.export.csv", target_type="internal_audit_event",
+        summary="Exported internal audit trail to CSV", reason=reason,
+        metadata={"row_limit": 5000, "row_count": len(rows), "truncated": truncated,
+                  "user_id": str(request.user.pk), "superuser": request.user.is_superuser})
     return response
 
 
@@ -201,5 +217,5 @@ def approval_detail(request, reference):
         "can_execute": False,
         "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
-        "related_audit": related_audit,
+        "related_audit": project_events(related_audit),
     })

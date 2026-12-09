@@ -50,6 +50,7 @@ class Capability(StrEnum):
     STORAGE_READ = "storage.read"
     BILLING_READ = "billing.read"
     APPROVAL_READ_ALL = "approval.read_all"
+    AUDIT_EXPORT = "audit.export"
 
 
 # Preserve the existing superuser-only automation/email boundary. Unknown
@@ -62,14 +63,14 @@ _DEPARTMENT_GRANTS = {
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
                             Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
-                            Capability.APPROVAL_READ_ALL}),
+                            Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
     Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
     Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
-    Capability.APPROVAL_READ_ALL,
+    Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
 })
 
 

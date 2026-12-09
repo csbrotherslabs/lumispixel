@@ -1,0 +1,123 @@
+"""Positive audit event visibility and minimal display projection.
+
+Raw evidence is retained, but only the trusted superuser maintenance surface
+can inspect it. This is application authorization, not database immutability.
+"""
+from django.db.models import Q
+
+from .access import Capability, can_enter_internal, has_capability, can_view_system
+from .approval_permissions import scope_approval_audit
+from .record_permissions import scope_employee_system_audit
+from .models import InternalAuditEvent
+
+
+# Exact action/category/target contracts. New writers require explicit review.
+CONTRACTS = {
+    "internal.dashboard.view": ("access", "internal_workspace", "Opened LumisPixel Internal"),
+    "internal.customer.view": ("customer", "accounts.User", "Viewed customer account"),
+    "employee.created": ("employee", "employee_profile", "Created employee"),
+    "employee.updated": ("employee", "employee_profile", "Updated employee"),
+    "employee.invitation.queued": ("employee", "employee_profile", "Queued employee access email"),
+    "approval.request.create": ("security", "approval_request", "Created approval request"),
+    "approval.request.approved": ("security", "approval_request", "Approved request"),
+    "approval.request.rejected": ("security", "approval_request", "Rejected request"),
+    "approval.request.cancelled": ("security", "approval_request", "Cancelled request"),
+    "approval.request.executed": ("security", "approval_request", "Executed approval request"),
+    "internal.ai.credit_grant.execute": ("ai", "photographer_profile", "Granted purchased AI credits"),
+    "internal.billing.plan_override.execute": ("billing", "photographer_profile", "Changed managed subscription plan"),
+    "support.intake.created": ("support", "support_ticket", "Created support ticket"),
+    "internal.ticket.view": ("support", "support_ticket", "Viewed support ticket"),
+    "internal.ticket.update": ("support", "support_ticket", "Updated support ticket"),
+    "internal.ticket.note": ("support", "support_ticket", "Added internal support note"),
+    "internal.ticket.reply": ("support", "support_ticket", "Replied to support ticket"),
+    "support.notification.retry": ("support", "support_ticket", "Authorized support notification retry"),
+    "internal.system.checks.run": ("system", "system_monitor", "Ran system monitoring checks"),
+    "internal.system.alert.acknowledge": ("system", "system_alert", "Acknowledged system alert"),
+    "internal.system.alert.resolve": ("system", "system_alert", "Resolved system alert"),
+    "internal.system.alert.reopen": ("system", "system_alert", "Reopened system alert"),
+    "automation.retry": ("system", "automation_job", "Authorized automation retry"),
+    "automation.email.resolve": ("system", "email_delivery", "Recorded email outcome"),
+    "automation.email.provider_lookup": ("system", "email_delivery", "Requested provider evidence lookup"),
+    "audit.export.csv": ("security", "internal_audit_event", "Exported audit trail"),
+}
+
+
+def known_event_condition():
+    condition = Q(pk__in=[])
+    for action, (category, target, _) in CONTRACTS.items():
+        condition |= Q(action=action, category=category, target_type=target)
+    return condition
+
+
+def visible_audit_events(user, events):
+    profile = getattr(user, "employee_profile", None)
+    if not can_enter_internal(user, profile):
+        return events.none()
+    if user.is_superuser:
+        return events
+    # Keep the earlier record scopes, then positively authorize known events.
+    events = scope_employee_system_audit(user, scope_approval_audit(user, events))
+    allowed = Q(category="access", actor_id=profile.pk)
+    if has_capability(user, Capability.APPROVAL_READ_ALL, profile):
+        allowed |= Q(category="access")
+    allowed |= Q(category="security", target_type="approval_request")
+    for cap, category in ((Capability.CUSTOMER_READ, "customer"),
+                          (Capability.EMPLOYEE_MANAGE, "employee"),
+                          (Capability.SUPPORT_MANAGE, "support"),
+                          (Capability.AI_READ, "ai"), (Capability.BILLING_READ, "billing")):
+        if has_capability(user, cap, profile):
+            allowed |= Q(category=category)
+    if can_view_system(user, profile):
+        allowed |= Q(category="system", target_type__in=("system_alert", "system_monitor"))
+    if has_capability(user, Capability.AUDIT_EXPORT, profile):
+        allowed |= Q(category="security", action="audit.export.csv")
+    return events.filter(known_event_condition() & allowed)
+
+
+SAFE_NUMERIC_FIELDS = ("units", "transaction_id", "delivery_id", "comment_id", "event_id",
+                       "attempt", "attempts", "check_count", "row_count", "row_limit")
+SAFE_BOOLEAN_FIELDS = ("superuser", "attachment", "created_user_account", "truncated")
+
+
+def project_event(event):
+    contract = CONTRACTS.get(event.action)
+    known = bool(contract and (event.category, event.target_type) == contract[:2])
+    metadata = event.metadata if isinstance(event.metadata, dict) else {}
+    safe = {}
+    if known:
+        for key in SAFE_NUMERIC_FIELDS:
+            value = metadata.get(key)
+            if type(value) is int and 0 <= value <= 2**63 - 1:
+                safe[key] = value
+        for key in SAFE_BOOLEAN_FIELDS:
+            value = metadata.get(key)
+            if type(value) is bool:
+                safe[key] = value
+        # Keep only the executor's recorded domain numeric evidence, not
+        # arbitrary historical JSON, recipient identifiers, notes or hashes.
+        evidence = metadata.get("execution")
+        if event.action == "approval.request.executed" and isinstance(evidence, dict):
+            safe["execution"] = {key: value for key, value in evidence.items()
+                if key in ("ai_transaction_id", "subscription_id", "units")
+                and type(value) is int and 0 <= value <= 2**63 - 1}
+    category = event.category if event.category in InternalAuditEvent.Category.values else "unknown"
+    return {"pk": event.pk, "category": category,
+            "category_label": dict(InternalAuditEvent.Category.choices).get(category, "Unclassified"),
+            "action": event.action if known else "unclassified",
+            "summary": contract[2] if known else "Unclassified audit event",
+            "target_type": event.target_type if known else "",
+            "target_id": event.target_id if known else "",
+            "actor_label": f"Employee record {event.actor_id}" if event.actor_id else "System / administrator",
+            "actor_id": event.actor_id, "created_at": event.created_at, "metadata": safe}
+
+
+def project_events(events):
+    return [project_event(event) for event in events]
+
+
+def csv_cell(value):
+    """Neutralize spreadsheet formulas, including leading whitespace/control chars."""
+    value = "" if value is None else str(value)
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+        return "'" + value
+    return value

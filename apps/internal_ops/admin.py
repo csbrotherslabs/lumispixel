@@ -95,7 +95,7 @@ class SupportTicketAttachmentAdmin(ReadOnlySupportAdmin):
 
 
 @admin.register(ApprovalRequest)
-class ApprovalRequestAdmin(admin.ModelAdmin):
+class ApprovalRequestAdmin(ReadOnlySupportAdmin):
     list_display = ("reference", "kind", "risk_level", "status", "requester_user", "approver_department", "created_at")
     search_fields = ("reference", "title", "target_id", "requester_user__email")
     list_filter = ("status", "risk_level", "kind", "approver_department", "created_at")
@@ -116,7 +116,7 @@ class ApprovalRequestAdmin(admin.ModelAdmin):
 
 
 @admin.register(SystemAlert)
-class SystemAlertAdmin(admin.ModelAdmin):
+class SystemAlertAdmin(ReadOnlySupportAdmin):
     list_display = ("key", "component", "severity", "status", "last_seen_at")
     search_fields = ("key", "component", "title", "message")
     list_filter = ("severity", "status", "component")
@@ -133,7 +133,7 @@ class SystemAlertAdmin(admin.ModelAdmin):
 
 
 @admin.register(InternalAuditEvent)
-class InternalAuditEventAdmin(admin.ModelAdmin):
+class InternalAuditEventAdmin(ReadOnlySupportAdmin):
     def get_queryset(self, request):
         return visible_audit_events(request.user, super().get_queryset(request))
 

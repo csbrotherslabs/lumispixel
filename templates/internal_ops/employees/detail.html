@@ -14,7 +14,7 @@
         </div>
         <aside class="emp-page">
             <section class="emp-card"><div class="emp-section-title"><h2>Access policy</h2></div><p class="emp-notice">Ordinary employee access requires an <strong>active</strong> employee and user account, active role and department, and a consistent organizational assignment. Suspending or terminating an employee immediately disables Internal access without deleting their audit history.</p></section>
-            {% if can_manage_employees %}<section class="emp-card"><div class="emp-section-title"><h2>Employee audit history</h2></div><div class="emp-audit">{% for event in audit_events %}<article><div><strong>{{ event.summary }}</strong><p>{{ event.action }}{% if event.actor %} · {{ event.actor.user.display_name }}{% endif %}{% if event.reason %}<br>{{ event.reason }}{% endif %}</p></div><time>{{ event.created_at|date:"M j, g:i A" }}</time></article>{% empty %}<div class="emp-empty">No employee changes recorded yet.</div>{% endfor %}</div></section>{% endif %}
+            {% if can_manage_employees %}<section class="emp-card"><div class="emp-section-title"><h2>Employee audit history</h2></div><div class="emp-audit">{% for event in audit_events %}<article><div><strong>{{ event.summary }}</strong><p>{{ event.action }} · {{ event.actor_label }}</p></div><time>{{ event.created_at|date:"M j, g:i A" }}</time></article>{% empty %}<div class="emp-empty">No employee changes recorded yet.</div>{% endfor %}</div></section>{% endif %}
         </aside>
     </div>
 </div>

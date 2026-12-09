@@ -73,7 +73,8 @@ class RecordScopeTests(TestCase):
         self.assertEqual(response.context["suspended_count"], 1)
         response = self.client.get(reverse("internal_ops:employee_detail", args=[self.suspended.employee_id]))
         self.assertContains(response, "Hire date")
-        self.assertContains(response, self.employee_audit.summary)
+        self.assertContains(response, "Updated employee")
+        self.assertNotContains(response, self.employee_audit.summary)
 
     def test_system_alerts_counts_and_navigation_are_scoped(self):
         for code, expected in (("customer-support", {"support"}), ("engineering", {"platform"}),
@@ -101,18 +102,19 @@ class RecordScopeTests(TestCase):
 
     def test_employee_and_system_audits_are_scoped_in_dashboard_detail_and_export(self):
         self.login("customer-support")
-        for route in ("dashboard", "audit", "audit_export"):
+        for route in ("dashboard", "audit"):
             response = self.client.get(reverse(f"internal_ops:{route}"))
             for event in (self.employee_audit, self.system_audit):
                 self.assertNotContains(response, event.summary)
         for event in (self.employee_audit, self.system_audit):
             self.assertEqual(self.client.get(reverse("internal_ops:audit_detail", args=[event.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("internal_ops:audit_export"), {"reason": "Denied"}).status_code, 403)
         self.login("human-resources")
         self.assertContains(self.client.get(reverse("internal_ops:audit_detail", args=[self.employee_audit.pk])),
-                            self.employee_audit.summary)
+                            "Updated employee")
         self.login("engineering")
         self.assertContains(self.client.get(reverse("internal_ops:audit_detail", args=[self.system_audit.pk])),
-                            self.system_audit.summary)
+                            "Resolved system alert")
 
     def test_inactive_role_excluded_from_directory(self):
         peer = self.staff["marketing"][1]

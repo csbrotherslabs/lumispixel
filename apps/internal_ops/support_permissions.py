@@ -1,9 +1,7 @@
 """Support-specific authorization, separate from general internal workspace access."""
-from django.db.models import Q
-
 from .access import Capability, eligible_employee, has_capability
-from .approval_permissions import scope_approval_audit
-from .record_permissions import scope_employee_system_audit
+from .audit_permissions import visible_audit_events
+from .record_permissions import directory_eligibility
 from .models import EmployeeProfile, SupportTicket
 
 
@@ -35,13 +33,5 @@ def can_access_ticket(user, ticket):
 
 
 def eligible_assignees():
-    return EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE,
-        user__is_active=True, role__is_active=True, department__is_active=True).select_related("user", "role", "department")
+    return EmployeeProfile.objects.filter(directory_eligibility()).select_related("user", "role", "department")
 
-
-def visible_audit_events(user, events):
-    events = scope_employee_system_audit(user, scope_approval_audit(user, events))
-    if manages_support(user):
-        return events
-    return events.filter(~Q(target_type="support_ticket") &
-                         ~Q(category="support"))

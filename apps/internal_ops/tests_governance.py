@@ -189,18 +189,19 @@ class GovernanceTests(TestCase):
         InternalAuditEvent.objects.create(
             actor=self.requester,
             category=InternalAuditEvent.Category.SUPPORT,
-            action="test.audit.event",
-            target_type="test",
+            action="internal.ticket.view",
+            target_type="support_ticket",
             target_id="123",
             summary="Test audit export row",
         )
-        self.client.force_login(self.requester_user)
-        response = self.client.get(reverse("internal_ops:audit_export"))
+        admin = User.objects.create_superuser(email="audit-export-admin@example.com", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.post(reverse("internal_ops:audit_export"), {"reason": "Compliance review"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/csv")
-        self.assertIn(b"test.audit.event", response.content)
+        self.assertIn(b"internal.ticket.view", response.content)
         self.assertTrue(
-            InternalAuditEvent.objects.filter(action="audit.export.csv", actor=self.requester).exists()
+            InternalAuditEvent.objects.filter(action="audit.export.csv", metadata__user_id=str(admin.pk)).exists()
         )
 
     def test_profileless_superuser_can_view_governance_but_cannot_self_approve(self):
