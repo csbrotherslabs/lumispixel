@@ -3,6 +3,7 @@ from django.db.models import Q
 
 from .access import Capability, eligible_employee, has_capability
 from .approval_permissions import scope_approval_audit
+from .record_permissions import scope_employee_system_audit
 from .models import EmployeeProfile, SupportTicket
 
 
@@ -39,7 +40,7 @@ def eligible_assignees():
 
 
 def visible_audit_events(user, events):
-    events = scope_approval_audit(user, events)
+    events = scope_employee_system_audit(user, scope_approval_audit(user, events))
     if manages_support(user):
         return events
     return events.filter(~Q(target_type="support_ticket") &

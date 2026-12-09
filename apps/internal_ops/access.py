@@ -90,14 +90,30 @@ def has_capability(user, capability, profile=None):
     return capability in _DEPARTMENT_GRANTS.get(profile.department.code, ())
 
 
-def can_manage_system_alert(user, alert, profile=None):
+def system_alert_prefixes(user, profile=None):
+    """None means all namespaces; an empty tuple means none."""
     if has_capability(user, Capability.SYSTEM_ALERT_ANY, profile):
-        return True
-    if alert.key.startswith("support."):
-        return has_capability(user, Capability.SYSTEM_ALERT_SUPPORT, profile)
-    if alert.key.startswith("platform."):
-        return has_capability(user, Capability.SYSTEM_ALERT_PLATFORM, profile)
-    return False
+        return None
+    prefixes = []
+    if has_capability(user, Capability.SYSTEM_ALERT_SUPPORT, profile):
+        prefixes.append("support.")
+    if has_capability(user, Capability.SYSTEM_ALERT_PLATFORM, profile):
+        prefixes.append("platform.")
+    return tuple(prefixes)
+
+
+def can_view_system_key(user, key, profile=None):
+    prefixes = system_alert_prefixes(user, profile)
+    return prefixes is None or (isinstance(key, str) and key.startswith(prefixes))
+
+
+def can_manage_system_alert(user, alert, profile=None):
+    return can_view_system_key(user, alert.key, profile)
+
+
+def can_view_system(user, profile=None):
+    prefixes = system_alert_prefixes(user, profile)
+    return prefixes is None or bool(prefixes)
 
 
 
@@ -112,5 +128,7 @@ MODULE_CAPABILITIES = {
 
 
 def module_access(user, profile):
-    return {name: has_capability(user, cap, profile)
-            for name, cap in MODULE_CAPABILITIES.items()}
+    grants = {name: has_capability(user, cap, profile)
+              for name, cap in MODULE_CAPABILITIES.items()}
+    grants["system"] = can_view_system(user, profile)
+    return grants

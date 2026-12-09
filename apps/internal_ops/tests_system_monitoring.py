@@ -164,7 +164,7 @@ class SystemMonitoringTests(TestCase):
         self.client.force_login(self.staff_user)
         self.assertNotContains(self.client.get(reverse("internal_ops:system")), url)
         for action in ("acknowledge", "resolve", "reopen"):
-            self.assertEqual(self.client.post(url, {"action": action}).status_code, 403)
+            self.assertEqual(self.client.post(url, {"action": action}).status_code, 404)
         alert.refresh_from_db()
         self.assertEqual(alert.status, SystemAlert.Status.OPEN)
         self.assertFalse(InternalAuditEvent.objects.filter(target_type="system_alert", target_id=str(alert.pk)).exists())
@@ -172,6 +172,6 @@ class SystemMonitoringTests(TestCase):
     def test_engineering_cannot_change_support_alert(self):
         alert = SystemAlert.objects.create(key="support.iw2-test", component="Support", title="Test", message="Test")
         self.client.force_login(self._engineering_user())
-        self.assertEqual(self.client.post(reverse("internal_ops:system_alert_action", args=[alert.pk]), {"action": "resolve"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("internal_ops:system_alert_action", args=[alert.pk]), {"action": "resolve"}).status_code, 404)
         alert.refresh_from_db()
         self.assertEqual(alert.status, SystemAlert.Status.OPEN)

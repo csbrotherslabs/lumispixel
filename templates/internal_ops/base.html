@@ -55,7 +55,9 @@
             <span class="li-nav__section">Governance</span>
             <a class="{% if request.resolver_match.url_name == 'approvals' or request.resolver_match.url_name == 'approval_create' or request.resolver_match.url_name == 'approval_detail' or request.resolver_match.url_name == 'approved_operation' %}is-active{% endif %}" href="{% url 'internal_ops:approvals' %}" title="Approvals"><i class="bi bi-check2-square"></i><span>Approvals</span></a>
             <a class="{% if request.resolver_match.url_name == 'audit' or request.resolver_match.url_name == 'audit_detail' or request.resolver_match.url_name == 'audit_export' %}is-active{% endif %}" href="{% url 'internal_ops:audit' %}" title="Audit"><i class="bi bi-shield-check"></i><span>Audit</span></a>
+            {% if request.internal_module_access.system %}
             <a class="{% if request.resolver_match.url_name == 'system' or request.resolver_match.url_name == 'system_alert_action' %}is-active{% endif %}" href="{% url 'internal_ops:system' %}" title="System"><i class="bi bi-activity"></i><span>System</span></a>
+            {% endif %}
         </nav>
         <div class="li-sidebar__footer">
             <div class="li-sidebar__identity">

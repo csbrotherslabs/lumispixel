@@ -49,3 +49,10 @@ Owner reported IW2.3A **37/37 passed (49.379 seconds)**. New explicit approval.r
 ```cmd
 python manage.py test apps.internal_ops.test_approval_scope apps.internal_ops.tests_governance apps.internal_ops.tests_resource_operations apps.internal_ops.test_module_access apps.internal_ops.test_capabilities apps.internal_ops.tests_support_hc5 --settings=config.settings_test --noinput
 ```
+
+## IW2.3C — personnel and system record scopes
+Owner reported IW2.3B **41/41 passed (76.596 seconds)**. Ordinary eligible employees retain a company directory limited to active consistent assignments and contact/reporting information; private hire/access details are displayed only for self or personnel managers. HR/executive/superusers retain personnel records including inactive profiles and audit histories. Employee detail and direct reports use the scoped directory. System Monitor is limited to support (support.*), Engineering (platform.*), executive/superusers (all); other departments denied and navigation hidden. Lists and counts share the same scope; cross-scope action lookups return 404; Engineering still runs the existing full check routine but receives platform results only. Executive system summaries may include automation counts but automation/email endpoints remain superuser-only. Employee/system audit entries scoped across existing audit surfaces, new system notifications require eligibility and visibility. Other audit categories, prior notifications, aggregate organization dashboard counts, employee provisioning and full field-level projection remain pending. Proposed policy for owner review; no schema changes. Six new regression tests. Tests not yet run.
+
+```cmd
+python manage.py test apps.internal_ops.test_record_scope apps.internal_ops.tests_employees apps.internal_ops.tests_system_monitoring apps.internal_ops.tests apps.internal_ops.test_module_access apps.internal_ops.test_approval_scope apps.internal_ops.tests_governance --settings=config.settings_test --noinput
+```

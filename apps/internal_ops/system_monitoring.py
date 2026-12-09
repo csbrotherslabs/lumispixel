@@ -9,6 +9,7 @@ from apps.galleries.storage import gallery_photo_storage
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
 
+from .access import eligible_employee, can_view_system_key
 from .models import EmployeeProfile, SupportTicket, SystemAlert
 
 
@@ -27,14 +28,16 @@ def _internal_users(department_codes, include_executive=False):
             department__code__in=codes,
             department__is_active=True,
             user__is_active=True,
-        ).select_related("user", "department")
-        if profile.user.email
+        ).select_related("user", "department", "role")
+        if profile.user.email and eligible_employee(profile)
     ]
 
 
 def _notify_alert(alert, department_codes):
     recipients = _internal_users(department_codes, include_executive=alert.severity == SystemAlert.Severity.CRITICAL)
     for user in recipients:
+        if not can_view_system_key(user, alert.key):
+            continue
         notify_user(
             recipient=user,
             category=Notification.Category.SYSTEM,

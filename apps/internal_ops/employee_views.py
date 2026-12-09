@@ -16,6 +16,8 @@ from .employee_services import (
 )
 from .governance import actor_for_request, record_audit
 from .models import Department, EmployeeProfile, InternalAuditEvent
+from .record_permissions import (can_view_employee_private, directory_manager_visible, visible_employees)
+from .access import eligible_employee
 
 
 def _base_context(request, active_nav="employees"):
@@ -30,7 +32,8 @@ def _base_context(request, active_nav="employees"):
 
 @internal_employee_required
 def employee_list(request):
-    employees = EmployeeProfile.objects.select_related("user", "department", "role", "manager__user")
+    scope = visible_employees(request.user)
+    employees = scope.select_related("user", "department", "role", "manager__user", "manager__department", "manager__role")
     q = request.GET.get("q", "").strip()
     department = request.GET.get("department", "all")
     status = request.GET.get("status", "all")
@@ -41,28 +44,35 @@ def employee_list(request):
     if status != "all":
         employees = employees.filter(status=status)
     context = _base_context(request)
+    rows = list(employees[:250])
+    for row in rows:
+        row.show_private_access = can_view_employee_private(request.user, row, request.employee_profile)
+        row.show_manager = directory_manager_visible(request.user, row.manager, request.employee_profile)
     context.update({
-        "employees": employees[:250], "query": q, "selected_department": department, "selected_status": status,
-        "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees")).order_by("name"),
+        "employees": rows, "query": q, "selected_department": department, "selected_status": status,
+        "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees", filter=Q(employees__in=scope))).order_by("name"),
         "status_choices": EmployeeProfile.Status.choices,
-        "total_count": EmployeeProfile.objects.count(),
-        "active_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).count(),
-        "invited_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.INVITED).count(),
-        "suspended_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.SUSPENDED).count(),
+        "total_count": scope.count(),
+        "active_count": scope.filter(status=EmployeeProfile.Status.ACTIVE).count(),
+        "invited_count": scope.filter(status=EmployeeProfile.Status.INVITED).count() if context["can_manage_employees"] else None,
+        "suspended_count": scope.filter(status=EmployeeProfile.Status.SUSPENDED).count() if context["can_manage_employees"] else None,
     })
     return render(request, "internal_ops/employees/list.html", context)
 
 
 @internal_employee_required
 def employee_detail(request, employee_id):
-    target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role", "manager__user"), employee_id=employee_id)
+    target = get_object_or_404(visible_employees(request.user).select_related("user", "department", "role", "manager__user", "manager__department", "manager__role"), employee_id=employee_id)
     context = _base_context(request)
     audit_events = []
     if context["can_manage_employees"]:
         audit_events = InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id).select_related("actor__user")[:30]
     context.update({
         "target_employee": target,
-        "direct_reports": target.direct_reports.select_related("user", "department", "role").order_by("user__last_name", "user__first_name")[:50],
+        "direct_reports": visible_employees(request.user).filter(manager=target).select_related("user", "department", "role").order_by("user__last_name", "user__first_name")[:50],
+        "show_private_access": can_view_employee_private(request.user, target, request.employee_profile),
+        "show_manager": directory_manager_visible(request.user, target.manager, request.employee_profile),
+        "target_has_internal_access": eligible_employee(target) or (target.user.is_superuser and target.user.is_active),
         "audit_events": audit_events,
     })
     return render(request, "internal_ops/employees/detail.html", context)

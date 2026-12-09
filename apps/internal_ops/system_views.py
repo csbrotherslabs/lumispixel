@@ -5,7 +5,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .access import Capability, can_manage_system_alert, has_capability
+from .access import Capability, can_manage_system_alert, can_view_system, can_view_system_key, has_capability
+from .record_permissions import visible_system_alerts
 from .decorators import internal_employee_required
 from .models import InternalAuditEvent, SystemAlert
 from .system_monitoring import run_system_monitoring
@@ -20,6 +21,8 @@ def _actor(request):
 def system_monitor(request):
     checks = None
     actor = _actor(request)
+    if not can_view_system(request.user, actor):
+        raise PermissionDenied("System monitor access is required.")
     can_run_checks = has_capability(request.user, Capability.SYSTEM_RUN_CHECKS, actor)
     if request.method == "POST":
         if not can_run_checks:
@@ -27,18 +30,19 @@ def system_monitor(request):
         if request.POST.get("action") != "run_checks":
             messages.error(request, "Unsupported system action.")
             return redirect("internal_ops:system")
-        checks = run_system_monitoring()
+        all_checks = run_system_monitoring()
+        checks = [check for check in all_checks if can_view_system_key(request.user, check["key"], actor)]
         InternalAuditEvent.objects.create(
             actor=actor,
             category=InternalAuditEvent.Category.SYSTEM,
             action="internal.system.checks.run",
             target_type="system_monitor",
             summary="Ran internal system monitoring checks",
-            metadata={"check_count": len(checks), "superuser": request.user.is_superuser},
+            metadata={"check_count": len(all_checks), "superuser": request.user.is_superuser},
         )
         messages.success(request, "System checks completed.")
 
-    alerts = SystemAlert.objects.select_related("acknowledged_by__user", "resolved_by__user")
+    alerts = visible_system_alerts(request.user, actor).select_related("acknowledged_by__user", "resolved_by__user")
     open_alerts = alerts.exclude(status=SystemAlert.Status.RESOLVED)
     visible_alerts = list(alerts[:100])
     for alert in visible_alerts:
@@ -61,8 +65,10 @@ def system_monitor(request):
 @require_http_methods(["POST"])
 @transaction.atomic
 def system_alert_action(request, alert_id):
-    alert = get_object_or_404(SystemAlert.objects.select_for_update(), pk=alert_id)
     actor = _actor(request)
+    if not can_view_system(request.user, actor):
+        raise PermissionDenied("System monitor access is required.")
+    alert = get_object_or_404(visible_system_alerts(request.user, actor).select_for_update(), pk=alert_id)
     if not can_manage_system_alert(request.user, alert, actor):
         raise PermissionDenied("Alert action access is required.")
     action = request.POST.get("action")
