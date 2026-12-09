@@ -1,0 +1,94 @@
+"""Department module boundaries, including direct requests and navigation."""
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.accounts.models import ClientProfile, PhotographerProfile
+from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent, InternalRole
+
+User = get_user_model()
+MODULES = ("customers", "ai_operations", "storage_operations", "billing_operations")
+
+
+class InternalModuleAccessTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = {}
+        for code in ("customer-support", "ai-operations", "engineering", "finance",
+                     "human-resources", "marketing", "executive"):
+            department = Department.objects.get(code=code)
+            role = InternalRole.objects.create(name=f"IW2 {code}", code=f"iw23-{code}", department=department)
+            user = User.objects.create_user(email=f"iw23-{code}@example.com", password="test-pass-123",
+                account_status=User.AccountStatus.ACTIVE, email_verified=True)
+            EmployeeProfile.objects.create(user=user, employee_id=f"IW23-{code}", department=department,
+                role=role, status=EmployeeProfile.Status.ACTIVE)
+            cls.staff[code] = user
+        cls.admin = User.objects.create_superuser(email="iw23-admin@example.com", password="test-pass-123")
+        cls.customer = User.objects.create_user(email="iw23-customer@example.com", password="test-pass-123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        ClientProfile.objects.create(user=cls.customer, display_name="IW23 Customer")
+        cls.photographer_user = User.objects.create_user(email="iw23-studio@example.com", password="test-pass-123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True)
+        cls.photographer = PhotographerProfile.objects.create(user=cls.photographer_user,
+            display_name="IW23 Studio", business_name="IW23 Studio", slug="iw23-studio")
+        cls.approval = ApprovalRequest.objects.create(
+            requester_user=cls.staff["ai-operations"], kind=ApprovalRequest.Kind.AI_CREDITS,
+            risk_level=ApprovalRequest.Risk.MEDIUM, title="IW23 credit", reason="Test",
+            target_type="photographer_profile", target_id=str(cls.photographer.pk),
+            proposed_changes={"purchased_units": 100})
+
+    def test_department_matrix_and_navigation(self):
+        grants = {
+            "customer-support": {"customers"},
+            "ai-operations": {"ai_operations", "storage_operations"},
+            "engineering": {"storage_operations"},
+            "finance": {"ai_operations", "billing_operations"},
+            "human-resources": set(), "marketing": set(),
+            "executive": set(MODULES),
+        }
+        for code, allowed in grants.items():
+            self.client.force_login(self.staff[code])
+            dashboard = self.client.get(reverse("internal_ops:dashboard"))
+            self.assertEqual(dashboard.status_code, 200)
+            for name in MODULES:
+                with self.subTest(department=code, module=name):
+                    url = reverse(f"internal_ops:{name}")
+                    if name in allowed:
+                        self.assertContains(dashboard, url)
+                        self.assertEqual(self.client.get(url).status_code, 200)
+                    else:
+                        self.assertNotContains(dashboard, url)
+                        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_unrelated_staff_cannot_lookup_customer_details_or_create_view_audit(self):
+        self.client.force_login(self.staff["marketing"])
+        url = reverse("internal_ops:customer_detail", args=[self.customer.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertFalse(InternalAuditEvent.objects.filter(action="internal.customer.view",
+            target_id=str(self.customer.pk)).exists())
+
+    @patch("apps.internal_ops.resource_views.create_approval")
+    def test_direct_resource_request_posts_denied_before_service(self, create):
+        self.client.force_login(self.staff["marketing"])
+        for name in ("request_ai_credit_grant", "request_plan_override"):
+            response = self.client.post(reverse(f"internal_ops:{name}"), {
+                "photographer": self.photographer.pk, "units": 100, "plan": "pro", "reason": "Denied"})
+            self.assertEqual(response.status_code, 403)
+        create.assert_not_called()
+
+    @patch("apps.internal_ops.resource_views.ensure_subscription")
+    @patch("apps.internal_ops.resource_views.execute_ai_credit_grant")
+    def test_unrelated_staff_cannot_open_or_execute_resource_control(self, execute, ensure):
+        self.client.force_login(self.staff["marketing"])
+        url = reverse("internal_ops:approved_operation", args=[self.approval.reference])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {"note": "Denied"}).status_code, 403)
+        ensure.assert_not_called()
+        execute.assert_not_called()
+
+    def test_superuser_preserves_all_module_access(self):
+        self.client.force_login(self.admin)
+        for name in MODULES:
+            self.assertEqual(self.client.get(reverse(f"internal_ops:{name}")).status_code, 200)

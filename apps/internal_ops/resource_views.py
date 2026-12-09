@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,7 +14,8 @@ from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, Subscri
 from apps.billing.services import ensure_subscription
 from apps.galleries.models import Gallery
 
-from .decorators import internal_employee_required
+from .access import Capability, has_capability
+from .decorators import internal_capability_required, internal_employee_required
 from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
@@ -76,7 +78,7 @@ def _photographer_rows(query="", limit=100):
     return rows
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AI_READ)
 def ai_operations(request):
     q = request.GET.get("q", "").strip()
     jobs = AIJob.objects.select_related("photographer__user", "gallery", "usage_reservation")
@@ -97,7 +99,7 @@ def ai_operations(request):
     return render(request, "internal_ops/resources/ai_operations.html", context)
 
 
-@internal_employee_required
+@internal_capability_required(Capability.STORAGE_READ)
 def storage_operations(request):
     q = request.GET.get("q", "").strip()
     galleries = Gallery.objects.select_related("photographer__user")
@@ -118,7 +120,7 @@ def storage_operations(request):
     return render(request, "internal_ops/resources/storage_operations.html", context)
 
 
-@internal_employee_required
+@internal_capability_required(Capability.BILLING_READ)
 def billing_operations(request):
     q = request.GET.get("q", "").strip()
     subscriptions = Subscription.objects.select_related("photographer__user", "plan")
@@ -141,7 +143,7 @@ def billing_operations(request):
     return render(request, "internal_ops/resources/billing_operations.html", context)
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AI_READ)
 @require_POST
 def request_ai_credit_grant(request):
     photographer = get_object_or_404(PhotographerProfile.objects.select_related("user"), pk=request.POST.get("photographer"))
@@ -170,7 +172,7 @@ def request_ai_credit_grant(request):
     return redirect("internal_ops:approval_detail", reference=approval.reference)
 
 
-@internal_employee_required
+@internal_capability_required(Capability.BILLING_READ)
 @require_POST
 def request_plan_override(request):
     photographer = get_object_or_404(PhotographerProfile.objects.select_related("user"), pk=request.POST.get("photographer"))
@@ -218,6 +220,10 @@ def approved_operation(request, reference):
     if approval.kind not in {ApprovalRequest.Kind.AI_CREDITS, ApprovalRequest.Kind.PLAN_OVERRIDE}:
         messages.error(request, "This approval is not executed through AI/billing operations.")
         return redirect("internal_ops:approval_detail", reference=approval.reference)
+    capability = (Capability.AI_READ if approval.kind == ApprovalRequest.Kind.AI_CREDITS
+                  else Capability.BILLING_READ)
+    if not has_capability(request.user, capability, actor_for_request(request)):
+        raise PermissionDenied("Resource operation access is required.")
     photographer = get_object_or_404(PhotographerProfile.objects.select_related("user"), pk=approval.target_id)
     can_execute = approval.status == ApprovalRequest.Status.APPROVED and _can_execute_domain(request, approval)
     if request.method == "POST":

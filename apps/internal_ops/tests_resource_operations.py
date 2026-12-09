@@ -30,8 +30,13 @@ class InternalResourceOperationsTests(TestCase):
         for name in ("internal_ops:ai_operations", "internal_ops:storage_operations", "internal_ops:billing_operations"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 403)
         self.client.force_login(self.requester_user)
-        for name in ("internal_ops:ai_operations", "internal_ops:storage_operations", "internal_ops:billing_operations"):
+        for name in ("internal_ops:ai_operations", "internal_ops:storage_operations"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        self.assertEqual(self.client.get(reverse("internal_ops:billing_operations")).status_code, 403)
+        self.client.force_login(self.finance_user)
+        for name in ("internal_ops:ai_operations", "internal_ops:billing_operations"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        self.assertEqual(self.client.get(reverse("internal_ops:storage_operations")).status_code, 403)
 
     def test_ai_credit_request_requires_approval_before_balance_changes(self):
         account, _ = AIUsageAccount.objects.get_or_create(photographer=self.photographer)

@@ -44,20 +44,28 @@ class Capability(StrEnum):
     SYSTEM_ALERT_SUPPORT = "system.alert.support"
     SYSTEM_ALERT_PLATFORM = "system.alert.platform"
     SYSTEM_ALERT_ANY = "system.alert.any"
+    CUSTOMER_READ = "customer.read"
+    AI_READ = "ai.read"
+    STORAGE_READ = "storage.read"
+    BILLING_READ = "billing.read"
 
 
 # Preserve the existing superuser-only automation/email boundary. Unknown
 # capabilities never receive a grant, even for a superuser.
 _DEPARTMENT_GRANTS = {
-    "customer-support": frozenset({Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT}),
+    "customer-support": frozenset({Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ}),
+    "ai-operations": frozenset({Capability.AI_READ, Capability.STORAGE_READ}),
+    "finance": frozenset({Capability.AI_READ, Capability.BILLING_READ}),
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
-                            Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY}),
-    "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM}),
+                            Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
+                            Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ}),
+    "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
     Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
+    Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
 })
 
 
@@ -87,3 +95,19 @@ def can_manage_system_alert(user, alert, profile=None):
     if alert.key.startswith("platform."):
         return has_capability(user, Capability.SYSTEM_ALERT_PLATFORM, profile)
     return False
+
+
+
+# Presentation and server-side module gates use the same capability identifiers.
+MODULE_CAPABILITIES = {
+    "customers": Capability.CUSTOMER_READ,
+    "ai_operations": Capability.AI_READ,
+    "storage_operations": Capability.STORAGE_READ,
+    "billing_operations": Capability.BILLING_READ,
+    "automation_center": Capability.AUTOMATION_READ,
+}
+
+
+def module_access(user, profile):
+    return {name: has_capability(user, cap, profile)
+            for name, cap in MODULE_CAPABILITIES.items()}

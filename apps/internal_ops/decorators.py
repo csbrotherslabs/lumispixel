@@ -4,7 +4,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 
-from .access import can_enter_internal, has_capability
+from .access import can_enter_internal, has_capability, module_access
 
 
 def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=False):
@@ -55,6 +55,7 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
             raise PermissionDenied("Active LumisPixel employee access is required.")
 
         request.employee_profile = profile
+        request.internal_module_access = module_access(user, profile)
         return view_func(request, *args, **kwargs)
 
     return wrapped

@@ -6,7 +6,8 @@ from apps.billing.ai_usage import get_usage_balance
 from apps.billing.models import Subscription
 from apps.galleries.models import Gallery
 
-from .decorators import internal_employee_required
+from .access import Capability
+from .decorators import internal_capability_required
 from .models import InternalAuditEvent, SupportTicket
 from .support_permissions import visible_tickets
 
@@ -31,7 +32,7 @@ def _customer_queryset():
     return User.objects.filter(Q(client_profile__isnull=False) | Q(photographer_profile__isnull=False)).distinct().order_by("-date_joined")
 
 
-@internal_employee_required
+@internal_capability_required(Capability.CUSTOMER_READ)
 def customer_list(request):
     query = request.GET.get("q", "").strip()
     account_type = request.GET.get("type", "all").strip().lower()
@@ -63,7 +64,7 @@ def customer_list(request):
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.CUSTOMER_READ)
 def customer_detail(request, user_id):
     customer = get_object_or_404(_customer_queryset(), pk=user_id)
     photographer = getattr(customer, "photographer_profile", None)

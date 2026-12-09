@@ -50,8 +50,10 @@ class InternalWorkspaceTests(TestCase):
     def test_command_center_shows_workspace_modules_and_activity_metric(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("internal_ops:dashboard"))
-        for module in ["Customers", "Tickets", "Employees", "AI Operations", "Billing &amp; Usage", "Reports", "Audit", "System"]:
+        for module in ["Customers", "Tickets", "Employees", "Reports", "Audit", "System"]:
             self.assertContains(response, module)
+        for name in ("ai_operations", "storage_operations", "billing_operations", "automation_center"):
+            self.assertNotContains(response, reverse(f"internal_ops:{name}"))
         self.assertContains(response, "Activity today")
         self.assertContains(response, "Workspace status")
 

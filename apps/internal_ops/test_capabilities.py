@@ -22,7 +22,7 @@ class InternalCapabilityTests(TestCase):
         for cap in Capability:
             with self.subTest(capability=cap):
                 self.assertEqual(has_capability(self.user, cap, self.profile),
-                    cap in {Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM})
+                    cap in {Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ})
         self.assertFalse(has_capability(self.user, "unknown", self.profile))
 
     def test_executive_role_does_not_grant_automation_or_email_access(self):
