@@ -78,7 +78,7 @@ class InternalModuleAccessTests(TestCase):
             self.assertEqual(response.status_code, 403)
         create.assert_not_called()
 
-    @patch("apps.internal_ops.resource_views.ensure_subscription")
+    @patch("apps.internal_ops.resource_views.read_ai_balance")
     @patch("apps.internal_ops.resource_views.execute_ai_credit_grant")
     def test_unrelated_staff_cannot_open_or_execute_resource_control(self, execute, ensure):
         self.client.force_login(self.staff["marketing"])

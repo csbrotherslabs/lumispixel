@@ -2,14 +2,14 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, render
 
-from apps.billing.ai_usage import get_usage_balance
 from apps.billing.models import Subscription
 from apps.galleries.models import Gallery
 
-from .access import Capability
+from .access import Capability, has_capability
+from .data_projection import read_ai_balance
 from .decorators import internal_capability_required
 from .models import InternalAuditEvent, SupportTicket
-from .support_permissions import visible_tickets
+from .support_permissions import visible_tickets, visible_audit_events
 
 
 User = get_user_model()
@@ -80,8 +80,12 @@ def customer_detail(request, user_id):
         gallery_count = gallery_qs.count()
         storage_used = gallery_qs.aggregate(total=Sum("storage_used"))["total"] or 0
         if subscription:
-            balance = get_usage_balance(photographer)
-            ai_summary = {"used": balance.included_consumed, "reserved": balance.included_reserved, "remaining": balance.included_remaining, "allowance": balance.included_allowance, "purchased": balance.purchased_available, "limit_type": balance.allowance_limit_type, "period_end": balance.period_ends_at}
+            balance = read_ai_balance(photographer.pk)
+            if balance:
+                ai_summary = {"used": balance["included_consumed"], "reserved": balance["included_reserved"],
+                    "remaining": balance["included_remaining"], "allowance": balance["included_allowance"],
+                    "purchased": balance["purchased_available"], "limit_type": balance["allowance_limit_type"],
+                    "period_end": balance["period_ends_at"]}
 
     InternalAuditEvent.objects.create(
         actor=request.employee_profile,
@@ -89,8 +93,8 @@ def customer_detail(request, user_id):
         action="internal.customer.view",
         target_type="accounts.User",
         target_id=str(customer.pk),
-        summary=f"Viewed customer account {customer.email}",
-        metadata={"customer_email": customer.email, "superuser": request.user.is_superuser},
+        summary="Viewed customer account",
+        metadata={"superuser": request.user.is_superuser},
     )
 
     account_types = []
@@ -101,6 +105,7 @@ def customer_detail(request, user_id):
 
     return render(request, "internal_ops/customers/detail.html", {
         "customer": customer,
+        "show_customer_private": has_capability(request.user, Capability.CUSTOMER_PRIVATE_READ, request.employee_profile),
         "photographer": photographer,
         "client_profile": client,
         "subscription": subscription,
@@ -110,5 +115,5 @@ def customer_detail(request, user_id):
         "ai_summary": ai_summary,
         "support_tickets": visible_tickets(request.user).filter(requester=customer).select_related("assignee__user")[:8],
         "open_ticket_count": visible_tickets(request.user).filter(requester=customer).exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
-        "recent_customer_activity": InternalAuditEvent.objects.filter(target_type="accounts.User", target_id=str(customer.pk)).select_related("actor__user")[:10],
+        "recent_customer_activity": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(target_type="accounts.User", target_id=str(customer.pk), category=InternalAuditEvent.Category.CUSTOMER, action="internal.customer.view").select_related("actor__user")[:10],
     })

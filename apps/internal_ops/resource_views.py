@@ -2,21 +2,20 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, DecimalField, Q, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import CharField, Count, DecimalField, Q, Sum, Value
+from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.models import PhotographerProfile
 from apps.ai_engine.models import AIJob
-from apps.billing.ai_usage import get_usage_balance
 from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, Subscription
-from apps.billing.services import ensure_subscription
 from apps.galleries.models import Gallery
 
 from .access import Capability
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
 from .decorators import internal_capability_required, internal_employee_required
+from .data_projection import job_display, ledger_display, read_ai_balance, workspace_label
 from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
@@ -46,45 +45,40 @@ def _base_context(request, nav):
     }
 
 
-def _photographer_rows(query="", limit=100):
-    profiles = PhotographerProfile.objects.select_related("user")
+def _photographer_rows(query="", limit=100, *, purpose):
+    if purpose not in {"ai", "storage"}:
+        raise ValueError("Unknown operational projection.")
+    profiles = PhotographerProfile.objects.order_by("pk")
     if query:
-        profiles = profiles.filter(
-            Q(user__email__icontains=query)
-            | Q(display_name__icontains=query)
-            | Q(business_name__icontains=query)
-            | Q(slug__icontains=query)
-        )
+        profiles = profiles.annotate(_search_id=Cast("pk", CharField())).filter(_search_id__icontains=query)
     rows = []
-    for profile in profiles[:limit]:
-        subscription = ensure_subscription(profile)
-        storage = Gallery.objects.for_photographer(profile).aggregate(
-            total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField())
-        )["total"]
-        ai = get_usage_balance(profile)
-        storage_allowance = subscription.plan.allowances.filter(key="storage_bytes").first()
-        storage_limit = None
-        if storage_allowance and storage_allowance.limit_type == PlanAllowance.LimitType.NUMERIC:
-            storage_limit = int(storage_allowance.value or 0)
-        rows.append({
-            "profile": profile,
-            "subscription": subscription,
-            "storage_bytes": int(storage or 0),
-            "storage_display": _format_bytes(storage),
-            "storage_limit": storage_limit,
-            "storage_limit_display": _format_bytes(storage_limit) if storage_limit is not None else (storage_allowance.get_limit_type_display() if storage_allowance else "Not configured"),
-            "storage_percent": round((Decimal(storage or 0) / Decimal(storage_limit)) * 100) if storage_limit else None,
-            "ai": ai,
-        })
+    for pk in profiles.values_list("pk", flat=True)[:limit]:
+        subscription = Subscription.objects.select_related("plan").filter(photographer_id=pk).first()
+        row = {"workspace_id": pk, "workspace": workspace_label(pk),
+               "plan_name": subscription.plan.name if subscription else "Not provisioned"}
+        if purpose == "ai":
+            row["ai"] = read_ai_balance(pk)
+        else:
+            storage = Gallery.objects.filter(photographer_id=pk).aggregate(
+                total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField())
+            )["total"]
+            allowance = subscription.plan.allowances.filter(key="storage_bytes").first() if subscription else None
+            limit_bytes = int(allowance.value or 0) if allowance and allowance.limit_type == PlanAllowance.LimitType.NUMERIC else None
+            row.update(storage_bytes=int(storage or 0), storage_display=_format_bytes(storage),
+                storage_limit_display=_format_bytes(limit_bytes) if limit_bytes is not None else
+                    (allowance.get_limit_type_display() if allowance else "Not configured"),
+                storage_percent=round((Decimal(storage or 0) / Decimal(limit_bytes)) * 100) if limit_bytes else None)
+        rows.append(row)
     return rows
 
 
 @internal_capability_required(Capability.AI_READ)
 def ai_operations(request):
     q = request.GET.get("q", "").strip()
-    jobs = AIJob.objects.select_related("photographer__user", "gallery", "usage_reservation")
+    jobs = AIJob.objects.all()
     if q:
-        jobs = jobs.filter(Q(photographer__user__email__icontains=q) | Q(gallery__name__icontains=q) | Q(error_summary__icontains=q))
+        jobs = jobs.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("gallery_id", CharField())).filter(
+            Q(_workspace__icontains=q) | Q(_gallery__icontains=q) | Q(task_type__icontains=q) | Q(status__icontains=q))
     context = _base_context(request, "ai_operations")
     context.update({
         "query": q,
@@ -92,9 +86,11 @@ def ai_operations(request):
         "running_count": AIJob.objects.filter(status=AIJob.Status.RUNNING).count(),
         "failed_count": AIJob.objects.filter(status=AIJob.Status.FAILED).count(),
         "completed_count": AIJob.objects.filter(status=AIJob.Status.COMPLETED).count(),
-        "recent_jobs": jobs[:100],
-        "recent_transactions": AIUsageTransaction.objects.select_related("account__photographer__user", "operation")[:100],
-        "workspace_rows": _photographer_rows(q, limit=75),
+        "recent_jobs": [job_display(row) for row in jobs.values("photographer_id", "gallery_id",
+            "task_type", "status", "attempts", "queued_at")[:100]],
+        "recent_transactions": [ledger_display(row) for row in AIUsageTransaction.objects.values("pk",
+            "account__photographer_id", "kind", "included_units", "purchased_units", "operation__name", "created_at")[:100]],
+        "workspace_rows": _photographer_rows(q, limit=75, purpose="ai"),
         "pending_ai_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
     })
     return render(request, "internal_ops/resources/ai_operations.html", context)
@@ -103,9 +99,10 @@ def ai_operations(request):
 @internal_capability_required(Capability.STORAGE_READ)
 def storage_operations(request):
     q = request.GET.get("q", "").strip()
-    galleries = Gallery.objects.select_related("photographer__user")
+    galleries = Gallery.objects.all()
     if q:
-        galleries = galleries.filter(Q(name__icontains=q) | Q(photographer__user__email__icontains=q))
+        galleries = galleries.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("pk", CharField())).filter(
+            Q(_workspace__icontains=q) | Q(_gallery__icontains=q))
     totals = Gallery.objects.aggregate(
         total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()),
         galleries=Count("pk"),
@@ -115,8 +112,10 @@ def storage_operations(request):
         "query": q,
         "total_storage": _format_bytes(totals["total"]),
         "gallery_count": totals["galleries"],
-        "largest_galleries": galleries.order_by("-storage_used")[:100],
-        "workspace_rows": sorted(_photographer_rows(q, limit=100), key=lambda item: item["storage_bytes"], reverse=True),
+        "largest_galleries": [{"gallery_id": row["pk"], "workspace": workspace_label(row["photographer_id"]),
+            "storage_used": row["storage_used"], "image_count": row["image_count"], "updated_at": row["updated_at"]}
+            for row in galleries.order_by("-storage_used").values("pk", "photographer_id", "storage_used", "image_count", "updated_at")[:100]],
+        "workspace_rows": sorted(_photographer_rows(q, limit=100, purpose="storage"), key=lambda item: item["storage_bytes"], reverse=True),
     })
     return render(request, "internal_ops/resources/storage_operations.html", context)
 
@@ -163,7 +162,7 @@ def request_ai_credit_grant(request):
             requester_employee=actor_for_request(request),
             kind=ApprovalRequest.Kind.AI_CREDITS,
             risk_level=ApprovalRequest.Risk.HIGH if units >= 10000 else ApprovalRequest.Risk.MEDIUM,
-            title=f"Grant {units:,} AI credits to {photographer.business_name or photographer.user.email}",
+            title=f"Grant {units:,} AI credits to {workspace_label(photographer.pk)}",
             reason=reason,
             target_type="photographer_profile",
             target_id=str(photographer.pk),
@@ -256,9 +255,11 @@ def approved_operation(request, reference):
     context = _base_context(request, "approvals")
     context.update({
         "approval": approval,
-        "photographer": photographer,
+        "workspace_label": workspace_label(photographer.pk),
         "can_execute": can_execute,
-        "subscription": ensure_subscription(photographer),
-        "ai_balance": get_usage_balance(photographer),
+        "is_ai_operation": approval.kind == ApprovalRequest.Kind.AI_CREDITS,
+        "plan_name": (Subscription.objects.filter(photographer=photographer).values_list("plan__name", flat=True).first()
+                      if approval.kind == ApprovalRequest.Kind.PLAN_OVERRIDE else None),
+        "ai_balance": read_ai_balance(photographer.pk) if approval.kind == ApprovalRequest.Kind.AI_CREDITS else None,
     })
     return render(request, "internal_ops/resources/approved_operation.html", context)

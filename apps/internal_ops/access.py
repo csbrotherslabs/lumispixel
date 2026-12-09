@@ -45,6 +45,7 @@ class Capability(StrEnum):
     SYSTEM_ALERT_PLATFORM = "system.alert.platform"
     SYSTEM_ALERT_ANY = "system.alert.any"
     CUSTOMER_READ = "customer.read"
+    CUSTOMER_PRIVATE_READ = "customer.private_read"
     AI_READ = "ai.read"
     STORAGE_READ = "storage.read"
     BILLING_READ = "billing.read"
@@ -60,14 +61,14 @@ _DEPARTMENT_GRANTS = {
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
-                            Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+                            Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
                             Capability.APPROVAL_READ_ALL}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
     Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
-    Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+    Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
     Capability.APPROVAL_READ_ALL,
 })
 
