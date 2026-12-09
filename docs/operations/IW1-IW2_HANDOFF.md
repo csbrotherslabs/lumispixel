@@ -80,3 +80,10 @@ Owner reported corrected IW2.4B **40/40 passed (31.775 seconds)**. Remove generi
 ```cmd
 python manage.py test apps.internal_ops.tests_resource_operations apps.internal_ops.tests_governance apps.internal_ops.test_approval_scope apps.internal_ops.test_module_access apps.internal_ops.test_capabilities --settings=config.settings_test --noinput
 ```
+
+## IW2.5B — approval validation and review evidence
+Owner reported IW2.5A **36/36 passed (59.386 seconds)**. Typed resource creation requires fresh eligible requester with relevant capability, valid photographer, active Finance routing, strict payload and minimum risk (medium AI grants below 10,000; high at/above 10,000 and managed plans). Generic UI rejects typed resource kinds. Sensitive review-only account/employee/export kinds require high/critical risk and Executive review; OTHER remains review-only with chosen active department. Review/cancellation reload actor; approval validates current requester and request contract; approved audit includes digest and review timestamp. Domain execution requires matching review evidence and active Finance. Existing approved resources lacking digest need replacement review/request, not automatic backfill. Two-person control retained; no migration. Existing generic OTHER remains flexible but cannot execute. Six new validation tests and two execution evidence tests; fixtures updated to reflect the new contract. No concurrent acceptance yet. Tests not run.
+
+```cmd
+python manage.py test apps.internal_ops.test_approval_validation apps.internal_ops.tests_resource_operations apps.internal_ops.tests_governance apps.internal_ops.test_approval_scope apps.internal_ops.test_module_access apps.internal_ops.test_capabilities --settings=config.settings_test --noinput
+```

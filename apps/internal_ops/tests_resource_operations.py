@@ -104,9 +104,9 @@ class InternalResourceOperationsTests(TestCase):
         target = Plan.objects.get(code="pro")
         current = Subscription.objects.get(photographer=self.photographer)
         self.assertNotEqual(current.plan, target)
+        requester_admin = User.objects.create_superuser(email="plan-request-admin@example.com", password="test-pass-123")
         approval = ApprovalRequest.objects.create(
-            requester=self.requester,
-            requester_user=self.requester_user,
+            requester_user=requester_admin,
             kind=ApprovalRequest.Kind.PLAN_OVERRIDE,
             risk_level=ApprovalRequest.Risk.HIGH,
             title="Managed Pro override",
@@ -131,8 +131,12 @@ class InternalResourceOperationsTests(TestCase):
     def _approved_resource(self, kind=ApprovalRequest.Kind.AI_CREDITS, changes=None):
         if changes is None:
             changes = {"purchased_units": 100}
+        requester_user, requester = self.requester_user, self.requester
+        if kind == ApprovalRequest.Kind.PLAN_OVERRIDE:
+            requester_user = User.objects.filter(email="plan-helper-admin@example.com").first() or User.objects.create_superuser(email="plan-helper-admin@example.com", password="test-pass-123")
+            requester = None
         approval = ApprovalRequest.objects.create(
-            requester=self.requester, requester_user=self.requester_user,
+            requester=requester, requester_user=requester_user,
             kind=kind, risk_level=ApprovalRequest.Risk.HIGH, title="Execution security test",
             reason="Test", target_type="photographer_profile", target_id=str(self.photographer.pk),
             proposed_changes=changes, approver_department=self.finance_department,
@@ -166,9 +170,8 @@ class InternalResourceOperationsTests(TestCase):
 
     def test_invalid_amounts_and_missing_reviewer_cannot_execute(self):
         for amount in (True, 1.5, "100", 0, -1, 2**63):
-            approval = self._approved_resource(changes={"purchased_units": amount})
             with self.subTest(amount=amount), self.assertRaises(ValueError):
-                self._execute_credit(approval)
+                self._approved_resource(changes={"purchased_units": amount})
         approval = self._approved_resource()
         ApprovalRequest.objects.filter(pk=approval.pk).update(reviewed_by_user=None)
         with self.assertRaises(PermissionError):
@@ -211,3 +214,19 @@ class InternalResourceOperationsTests(TestCase):
             self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
         subscription.refresh_from_db()
         self.assertEqual(subscription.provider_subscription_id, "synthetic-provider-id")
+
+
+
+    def test_post_review_payload_change_blocks_execution(self):
+        approval = self._approved_resource()
+        ApprovalRequest.objects.filter(pk=approval.pk).update(proposed_changes={"purchased_units": 200})
+        with self.assertRaises(ValueError):
+            self._execute_credit(approval)
+        self.assertFalse(AIUsageTransaction.objects.filter(source_reference=approval.reference).exists())
+
+    def test_forged_approved_status_without_review_evidence_cannot_execute(self):
+        approval = self._approved_resource()
+        InternalAuditEvent.objects.filter(action="approval.request.approved", target_id=approval.reference).delete()
+        with self.assertRaises(ValueError):
+            self._execute_credit(approval)
+        self.assertFalse(AIUsageTransaction.objects.filter(source_reference=approval.reference).exists())

@@ -157,18 +157,22 @@ def request_ai_credit_grant(request):
         messages.error(request, "A positive credit amount and business reason are required.")
         return redirect("internal_ops:ai_operations")
     finance = Department.objects.filter(code="finance", is_active=True).first()
-    approval = create_approval(
-        requester_user=request.user,
-        requester_employee=actor_for_request(request),
-        kind=ApprovalRequest.Kind.AI_CREDITS,
-        risk_level=ApprovalRequest.Risk.HIGH if units >= 10000 else ApprovalRequest.Risk.MEDIUM,
-        title=f"Grant {units:,} AI credits to {photographer.business_name or photographer.user.email}",
-        reason=reason,
-        target_type="photographer_profile",
-        target_id=str(photographer.pk),
-        proposed_changes={"purchased_units": units},
-        approver_department=finance,
-    )
+    try:
+        approval = create_approval(
+            requester_user=request.user,
+            requester_employee=actor_for_request(request),
+            kind=ApprovalRequest.Kind.AI_CREDITS,
+            risk_level=ApprovalRequest.Risk.HIGH if units >= 10000 else ApprovalRequest.Risk.MEDIUM,
+            title=f"Grant {units:,} AI credits to {photographer.business_name or photographer.user.email}",
+            reason=reason,
+            target_type="photographer_profile",
+            target_id=str(photographer.pk),
+            proposed_changes={"purchased_units": units},
+            approver_department=finance,
+        )
+    except (ValueError, PermissionError):
+        messages.error(request, "Invalid resource approval request. Check the amount, target and Finance routing.")
+        return redirect("internal_ops:ai_operations")
     messages.success(request, f"Approval request {approval.reference} created.")
     return redirect("internal_ops:approval_detail", reference=approval.reference)
 
@@ -182,20 +186,27 @@ def request_plan_override(request):
     if not reason:
         messages.error(request, "A business reason is required.")
         return redirect("internal_ops:billing_operations")
-    current = ensure_subscription(photographer)
+    current = Subscription.objects.filter(photographer=photographer).select_related("plan").first()
+    if current is None or current.provider != Subscription.Provider.NONE or current.provider_customer_id or current.provider_subscription_id:
+        messages.error(request, "An existing unmanaged subscription is required for this workflow.")
+        return redirect("internal_ops:billing_operations")
     finance = Department.objects.filter(code="finance", is_active=True).first()
-    approval = create_approval(
-        requester_user=request.user,
-        requester_employee=actor_for_request(request),
-        kind=ApprovalRequest.Kind.PLAN_OVERRIDE,
-        risk_level=ApprovalRequest.Risk.HIGH,
-        title=f"Managed plan override: {current.plan.name} → {plan.name}",
-        reason=reason,
-        target_type="photographer_profile",
-        target_id=str(photographer.pk),
-        proposed_changes={"plan_code": plan.code, "previous_plan_code": current.plan.code},
-        approver_department=finance,
-    )
+    try:
+        approval = create_approval(
+            requester_user=request.user,
+            requester_employee=actor_for_request(request),
+            kind=ApprovalRequest.Kind.PLAN_OVERRIDE,
+            risk_level=ApprovalRequest.Risk.HIGH,
+            title=f"Managed plan override: {current.plan.name} → {plan.name}",
+            reason=reason,
+            target_type="photographer_profile",
+            target_id=str(photographer.pk),
+            proposed_changes={"plan_code": plan.code, "previous_plan_code": current.plan.code},
+            approver_department=finance,
+        )
+    except (ValueError, PermissionError):
+        messages.error(request, "Invalid resource approval request. Check the amount, target and Finance routing.")
+        return redirect("internal_ops:billing_operations")
     messages.success(request, f"Approval request {approval.reference} created.")
     return redirect("internal_ops:approval_detail", reference=approval.reference)
 

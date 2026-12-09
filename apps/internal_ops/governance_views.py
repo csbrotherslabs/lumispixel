@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from .approval_permissions import can_open_resource_control, own_approval_condition, visible_approvals
+from .approval_validation import RESOURCE_KINDS
 from .decorators import internal_employee_required
 from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, parse_proposed_changes, record_audit
 from .support_permissions import visible_audit_events
@@ -135,37 +136,27 @@ def approval_create(request):
         target_type = request.POST.get("target_type", "").strip()
         target_id = request.POST.get("target_id", "").strip()
         department_id = request.POST.get("approver_department", "")
-        department = Department.objects.filter(pk=department_id, is_active=True).first() if department_id else None
         try:
+            if kind in RESOURCE_KINDS:
+                raise ValueError("Submit AI and plan requests through their dedicated operations pages.")
+            department = Department.objects.filter(pk=int(department_id), is_active=True).first() if department_id else None
+            if department_id and department is None:
+                raise ValueError("Invalid approver department.")
             proposed = parse_proposed_changes(request.POST.get("proposed_changes", ""))
-        except (ValueError, json.JSONDecodeError) as exc:
-            messages.error(request, f"Invalid proposed changes JSON: {exc}")
+            approval = create_approval(requester_user=request.user, requester_employee=actor_for_request(request),
+                kind=kind, risk_level=risk, title=title, reason=reason, target_type=target_type,
+                target_id=target_id, proposed_changes=proposed, approver_department=department)
+        except (ValueError, PermissionError, OverflowError):
+            messages.error(request, "Invalid approval request. Check the action, risk, routing and proposed changes.")
         else:
-            valid_kinds = {value for value, _ in ApprovalRequest.Kind.choices}
-            valid_risks = {value for value, _ in ApprovalRequest.Risk.choices}
-            if kind not in valid_kinds or risk not in valid_risks or not title or not reason:
-                messages.error(request, "Kind, risk, title, and business reason are required.")
-            else:
-                approval = create_approval(
-                    requester_user=request.user,
-                    requester_employee=actor_for_request(request),
-                    kind=kind,
-                    risk_level=risk,
-                    title=title,
-                    reason=reason,
-                    target_type=target_type,
-                    target_id=target_id,
-                    proposed_changes=proposed,
-                    approver_department=department,
-                )
-                messages.success(request, f"Approval request {approval.reference} created.")
-                return redirect("internal_ops:approval_detail", reference=approval.reference)
+            messages.success(request, f"Approval request {approval.reference} created.")
+            return redirect("internal_ops:approval_detail", reference=approval.reference)
 
     return render(request, "internal_ops/governance/approval_create.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "approvals",
-        "kind_choices": ApprovalRequest.Kind.choices,
+        "kind_choices": [(value, label) for value, label in ApprovalRequest.Kind.choices if value not in RESOURCE_KINDS],
         "risk_choices": ApprovalRequest.Risk.choices,
         "departments": Department.objects.filter(is_active=True).order_by("name"),
     })

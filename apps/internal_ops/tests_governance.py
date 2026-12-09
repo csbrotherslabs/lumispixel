@@ -57,7 +57,7 @@ class GovernanceTests(TestCase):
         response = self.client.post(
             reverse("internal_ops:approval_create"),
             {
-                "kind": ApprovalRequest.Kind.AI_CREDITS,
+                "kind": ApprovalRequest.Kind.OTHER,
                 "risk_level": ApprovalRequest.Risk.HIGH,
                 "title": "Grant 20,000 complimentary AI credits",
                 "reason": "Customer recovery after a verified service incident.",

@@ -80,6 +80,8 @@ def can_execute_resource(user, employee, approval):
         return False
     if approval.target_type != "photographer_profile":
         return False
+    if not approval.approver_department_id or not approval.approver_department.is_active or approval.approver_department.code != "finance":
+        return False
     if not can_open_resource_control(user, approval, employee):
         return False
     if user.is_superuser:

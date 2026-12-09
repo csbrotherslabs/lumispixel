@@ -6,6 +6,7 @@ from apps.billing.models import AIUsageAccount, AIUsageTransaction, Plan, Subscr
 from apps.billing.services import select_plan
 
 from .approval_permissions import can_execute_resource
+from .approval_validation import has_review_evidence
 from .governance import record_audit
 from .models import ApprovalRequest, EmployeeProfile, InternalAuditEvent
 
@@ -31,8 +32,10 @@ def _authorize_execution(approval, user, employee, note):
         raise ValueError("An execution note is required.")
     # Finance must be the designated reviewer group for both resource kinds.
     # Existing incorrectly routed approvals need a replacement request.
-    if not approval.approver_department_id or approval.approver_department.code != "finance":
-        raise ValueError("Resource approvals must be routed to Finance.")
+    if not approval.approver_department_id or not approval.approver_department.is_active or approval.approver_department.code != "finance":
+        raise ValueError("Resource approvals must be routed to active Finance.")
+    if not has_review_evidence(approval):
+        raise ValueError("The reviewed request has changed or lacks review evidence; submit a replacement request.")
     return user, profile
 
 
