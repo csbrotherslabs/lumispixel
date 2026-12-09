@@ -134,3 +134,17 @@ Owner acceptance results: gate 1 187/187 passed (253.290s), gate 2 301 tests wit
 
 ### IW2.8.2 — public avatar regression contract
 Owner reported IW2.8.1 focused suite 11/11 passed (3.455s); complete shared gate 303 tests with one failure (208.385s). The remaining traceback identifies test_authenticated_public_navigation_defers_profile_photo_and_uses_subset: expected 32x32 but rendered 36x36. Verified both the pinned IW1 baseline template and current template use 36x36, with current account_navigation.css reserving the same size; the 32x32 test expectation already predates IW2. Update only the assertion to match the 36x36 dimensions on the deferred avatar itself. Preserve assertions that the actual profile photo is not eagerly loaded and that icon subset, notification drawer and account controls remain present. No production code or schema changes. Focused test and complete 303-test shared gate remain unexecuted after this correction. Other five acceptance gates previously passed. Keep IW2.8 open pending successful shared gate.
+
+### IW2.8 final acceptance — validated
+Owner reported final focused avatar test **1/1 passed (0.853s)** and complete shared gate **303/303 passed (219.210s)** after IW2.8.2. All six acceptance gates now passed based on owner-provided local results:
+
+| Gate | Result | Duration |
+|---|---|---:|
+| Internal Workspace regression | 187/187 passed | 253.290s |
+| Shared application compatibility | 303/303 passed | 219.210s |
+| PostgreSQL concurrency | 1/1 passed | 4.101s |
+| Browser acceptance | 1/1 passed | 27.609s |
+| Background worker acceptance | 1/1 passed | 8.319s |
+| Schema consistency | No changes detected | — |
+
+493 tests across successful final acceptance suites, excluding repeated focused runs. IW2.8.1 and IW2.8.2 changed only tests and documentation after the other gates passed. IW2 implementation and local integrated acceptance are complete. No independent runtime execution by the assistant, no production readiness certification. Release conditions listed above remain open, including legacy remediation, queued support email eligibility, other concurrency races, historical diagnostic handling, staging storage/broker/provider isolation, branch protection/CI and audit retention requirements. Keep PR #1187 draft and the feature branch unmerged. Await explicit owner approval to start IW3. Carry forward IW1 performance baseline and targets, measure current post-IW2 behavior before optimization, and preserve the security regression contracts. This closeout changes documentation only.
