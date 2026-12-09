@@ -1,3 +1,4 @@
+from django import forms
 from django.test import SimpleTestCase
 
 from apps.internal_ops.models import SupportTicket
@@ -6,15 +7,16 @@ from .support_forms import SupportTicketIntakeForm
 
 
 class HelpCenterSupportFormTests(SimpleTestCase):
-    def test_category_dropdown_exposes_all_support_ticket_categories(self):
+    def test_category_radio_group_exposes_all_support_ticket_categories(self):
         form = SupportTicketIntakeForm()
         choices = list(form.fields["category"].choices)
 
-        self.assertEqual(choices[0], ("", "Choose an issue category"))
-        self.assertEqual(choices[1:], list(SupportTicket.Category.choices))
-        self.assertEqual(len(choices) - 1, 10)
+        self.assertIsInstance(form.fields["category"].widget, forms.RadioSelect)
+        self.assertTrue(form.fields["category"].required)
+        self.assertEqual(choices, list(SupportTicket.Category.choices))
+        self.assertEqual(len(choices), 10)
 
-    def test_category_dropdown_contains_expected_labels(self):
+    def test_category_radio_group_contains_expected_labels(self):
         form = SupportTicketIntakeForm()
         labels = [label for value, label in form.fields["category"].choices if value]
 
@@ -44,5 +46,10 @@ class HelpCenterSupportFormTests(SimpleTestCase):
             }
         )
 
+        self.assertFalse(form.is_valid())
+        self.assertIn("category", form.errors)
+
+    def test_category_requires_explicit_selection(self):
+        form = SupportTicketIntakeForm(data={"category": "", "description": "Need help with my account."})
         self.assertFalse(form.is_valid())
         self.assertIn("category", form.errors)
