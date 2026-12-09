@@ -42,3 +42,10 @@ Owner reported corrected IW2.2 focused suite **40/40 passed (71.728 seconds)**. 
 ```cmd
 python manage.py test apps.internal_ops.test_module_access apps.internal_ops.test_capabilities apps.internal_ops.tests apps.internal_ops.tests_customer_operations apps.internal_ops.tests_resource_operations --settings=config.settings_test --noinput
 ```
+
+## IW2.3B — approval record scope
+Owner reported IW2.3A **37/37 passed (49.379 seconds)**. New explicit approval.read_all capability for executive and active superuser. Ordinary staff see own approvals (authoritative requester_user, legacy employee fallback only when null), active assigned approver department, plus typed photographer resource records needed by Finance/AI Operations. Scope applies to queue rows/search/counts, approval detail and POST, resource approval panels and execution-control lookup. Unrelated record references return 404. Scope approval-linked audit entries in existing audit list/detail/export and dashboard; known domain audit actions require linked reference. Notifications only dispatched to recipients who can currently view the approval. Review eligibility uses centralized active assignment check. Read access does not authorize review or execution. Existing generic approval creation and mark-executed vulnerabilities remain for IW2.5; nonapproval audit scope, employee record scoping, system read scope and field masking remain pending. New tests not yet run. No migrations.
+
+```cmd
+python manage.py test apps.internal_ops.test_approval_scope apps.internal_ops.tests_governance apps.internal_ops.tests_resource_operations apps.internal_ops.test_module_access apps.internal_ops.test_capabilities apps.internal_ops.tests_support_hc5 --settings=config.settings_test --noinput
+```

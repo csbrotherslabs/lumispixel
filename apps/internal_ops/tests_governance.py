@@ -119,10 +119,11 @@ class GovernanceTests(TestCase):
     def test_wrong_department_cannot_review_request(self):
         approval = self._create_approval_via_view()
         self.client.force_login(self.other_user)
-        self.client.post(
+        response = self.client.post(
             reverse("internal_ops:approval_detail", args=[approval.reference]),
             {"action": "approved", "note": "Engineering should not approve a Finance-routed request."},
         )
+        self.assertEqual(response.status_code, 404)
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.PENDING)
 

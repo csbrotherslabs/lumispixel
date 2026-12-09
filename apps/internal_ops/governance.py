@@ -6,6 +6,8 @@ from django.utils import timezone
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
 
+from .access import can_enter_internal
+from .approval_permissions import visible_approvals
 from .models import ApprovalRequest, EmployeeProfile, InternalAuditEvent
 
 
@@ -56,6 +58,8 @@ def _notify(users, *, title, message, approval):
         if not user or user.pk in seen:
             continue
         seen.add(user.pk)
+        if not visible_approvals(user).filter(pk=approval.pk).exists():
+            continue
         notify_user(
             recipient=user,
             category=Notification.Category.SYSTEM,
@@ -72,10 +76,10 @@ def can_review_approval(user, employee, approval):
         return False
     if approval.requester_id and employee and approval.requester_id == employee.pk:
         return False
+    if not can_enter_internal(user, employee):
+        return False
     if user.is_superuser:
         return True
-    if not employee or employee.status != EmployeeProfile.Status.ACTIVE:
-        return False
     if employee.role and employee.role.is_executive:
         return True
     if employee.department and employee.department.code == "executive":

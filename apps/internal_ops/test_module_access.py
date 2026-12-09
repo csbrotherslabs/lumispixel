@@ -83,8 +83,8 @@ class InternalModuleAccessTests(TestCase):
     def test_unrelated_staff_cannot_open_or_execute_resource_control(self, execute, ensure):
         self.client.force_login(self.staff["marketing"])
         url = reverse("internal_ops:approved_operation", args=[self.approval.reference])
-        self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertEqual(self.client.post(url, {"note": "Denied"}).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, {"note": "Denied"}).status_code, 404)
         ensure.assert_not_called()
         execute.assert_not_called()
 

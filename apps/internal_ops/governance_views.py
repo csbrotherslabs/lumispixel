@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from .approval_permissions import can_open_resource_control, own_approval_condition, visible_approvals
 from .decorators import internal_employee_required
 from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, mark_approval_executed, parse_proposed_changes, record_audit
 from .support_permissions import visible_audit_events
@@ -47,7 +48,7 @@ def audit_trail(request):
         "employees": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).select_related("user").order_by("user__first_name", "user__last_name"),
         "event_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).count(),
         "security_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(category=InternalAuditEvent.Category.SECURITY).count(),
-        "approval_count": InternalAuditEvent.objects.filter(action__startswith="approval.request.").count(),
+        "approval_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(action__startswith="approval.request.").count(),
     }
     return render(request, "internal_ops/governance/audit_list.html", context)
 
@@ -91,7 +92,8 @@ def audit_export_csv(request):
 
 @internal_employee_required
 def approval_list(request):
-    approvals = ApprovalRequest.objects.select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user")
+    scope = visible_approvals(request.user)
+    approvals = scope.select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user")
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "all")
     risk = request.GET.get("risk", "all")
@@ -103,7 +105,7 @@ def approval_list(request):
     if risk != "all":
         approvals = approvals.filter(risk_level=risk)
     if mine:
-        approvals = approvals.filter(requester_user=request.user)
+        approvals = approvals.filter(own_approval_condition(request.user, actor_for_request(request)))
 
     return render(request, "internal_ops/governance/approval_list.html", {
         "employee": actor_for_request(request),
@@ -116,9 +118,9 @@ def approval_list(request):
         "mine": mine,
         "status_choices": ApprovalRequest.Status.choices,
         "risk_choices": ApprovalRequest.Risk.choices,
-        "pending_count": ApprovalRequest.objects.filter(status=ApprovalRequest.Status.PENDING).count(),
-        "high_risk_count": ApprovalRequest.objects.filter(status=ApprovalRequest.Status.PENDING, risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL]).count(),
-        "my_pending_count": ApprovalRequest.objects.filter(status=ApprovalRequest.Status.PENDING, requester_user=request.user).count(),
+        "pending_count": scope.filter(status=ApprovalRequest.Status.PENDING).count(),
+        "high_risk_count": scope.filter(status=ApprovalRequest.Status.PENDING, risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL]).count(),
+        "my_pending_count": scope.filter(own_approval_condition(request.user, actor_for_request(request)), status=ApprovalRequest.Status.PENDING).count(),
     })
 
 
@@ -173,7 +175,7 @@ def approval_create(request):
 @require_http_methods(["GET", "POST"])
 def approval_detail(request, reference):
     approval = get_object_or_404(
-        ApprovalRequest.objects.select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user"),
+        visible_approvals(request.user).select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user"),
         reference=reference,
     )
     employee = actor_for_request(request)
@@ -199,7 +201,7 @@ def approval_detail(request, reference):
             messages.success(request, "Approval workflow updated.")
         return redirect("internal_ops:approval_detail", reference=approval.reference)
 
-    related_audit = InternalAuditEvent.objects.filter(target_type="approval_request", target_id=approval.reference).select_related("actor__user")[:30]
+    related_audit = visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(target_type="approval_request", target_id=approval.reference).select_related("actor__user")[:30]
     return render(request, "internal_ops/governance/approval_detail.html", {
         "employee": employee,
         "is_internal_superuser": _superuser_flag(request),
@@ -208,6 +210,7 @@ def approval_detail(request, reference):
         "can_review": can_review_approval(request.user, employee, approval) and approval.status == ApprovalRequest.Status.PENDING,
         "can_cancel": approval.status == ApprovalRequest.Status.PENDING and (approval.requester_user_id == request.user.pk or request.user.is_superuser),
         "can_execute": approval.status == ApprovalRequest.Status.APPROVED and (request.user.is_superuser or approval.requester_user_id != request.user.pk),
+        "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
         "related_audit": related_audit,
     })

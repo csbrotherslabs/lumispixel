@@ -14,7 +14,8 @@ from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, Subscri
 from apps.billing.services import ensure_subscription
 from apps.galleries.models import Gallery
 
-from .access import Capability, has_capability
+from .access import Capability
+from .approval_permissions import visible_approvals, can_open_resource_control
 from .decorators import internal_capability_required, internal_employee_required
 from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
@@ -94,7 +95,7 @@ def ai_operations(request):
         "recent_jobs": jobs[:100],
         "recent_transactions": AIUsageTransaction.objects.select_related("account__photographer__user", "operation")[:100],
         "workspace_rows": _photographer_rows(q, limit=75),
-        "pending_ai_approvals": ApprovalRequest.objects.filter(kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
+        "pending_ai_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
     })
     return render(request, "internal_ops/resources/ai_operations.html", context)
 
@@ -138,7 +139,7 @@ def billing_operations(request):
         "active_count": Subscription.objects.filter(status=Subscription.Status.ACTIVE).count(),
         "past_due_count": Subscription.objects.filter(status=Subscription.Status.PAST_DUE).count(),
         "provider_none_count": Subscription.objects.filter(provider=Subscription.Provider.NONE).count(),
-        "pending_plan_approvals": ApprovalRequest.objects.filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
+        "pending_plan_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
     })
     return render(request, "internal_ops/resources/billing_operations.html", context)
 
@@ -216,13 +217,11 @@ def _can_execute_domain(request, approval):
 @internal_employee_required
 @require_http_methods(["GET", "POST"])
 def approved_operation(request, reference):
-    approval = get_object_or_404(ApprovalRequest, reference=reference)
+    approval = get_object_or_404(visible_approvals(request.user), reference=reference)
     if approval.kind not in {ApprovalRequest.Kind.AI_CREDITS, ApprovalRequest.Kind.PLAN_OVERRIDE}:
         messages.error(request, "This approval is not executed through AI/billing operations.")
         return redirect("internal_ops:approval_detail", reference=approval.reference)
-    capability = (Capability.AI_READ if approval.kind == ApprovalRequest.Kind.AI_CREDITS
-                  else Capability.BILLING_READ)
-    if not has_capability(request.user, capability, actor_for_request(request)):
+    if not can_open_resource_control(request.user, approval, actor_for_request(request)):
         raise PermissionDenied("Resource operation access is required.")
     photographer = get_object_or_404(PhotographerProfile.objects.select_related("user"), pk=approval.target_id)
     can_execute = approval.status == ApprovalRequest.Status.APPROVED and _can_execute_domain(request, approval)

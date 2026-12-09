@@ -48,6 +48,7 @@ class Capability(StrEnum):
     AI_READ = "ai.read"
     STORAGE_READ = "storage.read"
     BILLING_READ = "billing.read"
+    APPROVAL_READ_ALL = "approval.read_all"
 
 
 # Preserve the existing superuser-only automation/email boundary. Unknown
@@ -59,13 +60,15 @@ _DEPARTMENT_GRANTS = {
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
-                            Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ}),
+                            Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+                            Capability.APPROVAL_READ_ALL}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
     Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
     Capability.CUSTOMER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+    Capability.APPROVAL_READ_ALL,
 })
 
 
