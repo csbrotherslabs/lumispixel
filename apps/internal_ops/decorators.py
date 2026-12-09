@@ -3,12 +3,17 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 
+from .access import can_enter_internal
+
 
 def internal_employee_required(view_func):
     @wraps(view_func)
     def wrapped(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
+
+        if not request.user.is_active:
+            raise PermissionDenied("Active LumisPixel employee access is required.")
 
         # Combine the existing employee relation read with the presentation
         # count on GET/HEAD. Keep the authenticated instance and permission checks.
@@ -22,7 +27,7 @@ def internal_employee_required(view_func):
             relation = User._meta.get_field("employee_profile")
             if not relation.is_cached(actual):
                 unread = Notification.objects.filter(recipient_id=OuterRef("pk"), is_read=False).order_by().values("recipient_id").annotate(total=Count("pk")).values("total")
-                snapshot = User.objects.filter(pk=user.pk).select_related("employee_profile").annotate(
+                snapshot = User.objects.filter(pk=user.pk).select_related("employee_profile", "employee_profile__role", "employee_profile__department").annotate(
                     nav_unread=Coalesce(Subquery(unread, output_field=IntegerField()), Value(0))
                 ).first()
                 if snapshot is not None:
@@ -32,11 +37,7 @@ def internal_employee_required(view_func):
                         relation.field.set_cached_value(profile, actual)
                     request._notification_unread = (user.pk, snapshot.nav_unread)
         profile = getattr(user, "employee_profile", None)
-        if request.user.is_superuser:
-            request.employee_profile = profile
-            return view_func(request, *args, **kwargs)
-
-        if profile is None or not profile.can_access_internal:
+        if not can_enter_internal(user, profile):
             raise PermissionDenied("Active LumisPixel employee access is required.")
 
         request.employee_profile = profile

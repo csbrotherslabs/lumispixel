@@ -30,6 +30,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-HR-001",
             title="People Operations",
             department=self.hr_department,
+            role=InternalRole.objects.create(name="HR operator", code="iw2-test-hr", department=self.hr_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
         self.executive_user = self._user("exec@lumispixel.test", "Evan", "Executive")
@@ -38,6 +39,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-EX-001",
             title="COO",
             department=self.executive_department,
+            role=InternalRole.objects.create(name="Executive operator", code="iw2-test-exec", department=self.executive_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
         self.regular_user = self._user("engineer@lumispixel.test", "Riley", "Engineer")
@@ -46,6 +48,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-EN-001",
             title="Engineer",
             department=self.engineering_department,
+            role=InternalRole.objects.create(name="Engineering operator", code="iw2-test-eng", department=self.engineering_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
 

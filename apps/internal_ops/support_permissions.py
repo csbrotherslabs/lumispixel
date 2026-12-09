@@ -1,13 +1,12 @@
 """Support-specific authorization, separate from general internal workspace access."""
 from django.db.models import Q
 
+from .access import eligible_employee
 from .models import EmployeeProfile, SupportTicket
 
 
 def eligible_profile(profile):
-    return bool(profile and profile.can_access_internal and profile.role_id
-                and profile.role.is_active and profile.department_id and profile.department.is_active
-                and (profile.role.department_id is None or profile.role.department_id == profile.department_id))
+    return eligible_employee(profile)
 
 
 def manages_support(user):
