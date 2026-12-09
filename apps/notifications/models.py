@@ -46,6 +46,43 @@ class Notification(models.Model):
             self.save(update_fields=("is_read", "read_at"))
 
     @property
+    def internal_notice_kind(self):
+        metadata = self.metadata if isinstance(self.metadata, dict) else {}
+        if self.action_url.startswith("/internal/approvals/") and "approval_reference" in metadata:
+            return "approval"
+        if self.action_url.startswith("/internal/tickets/") and metadata.get("internal_support") is True:
+            return "support"
+        if self.action_url == "/internal/system/" and "system_alert_key" in metadata:
+            return "system"
+        return ""
+
+    @property
+    def display_title(self):
+        return {"approval": "Internal approval update", "support": "Internal support update",
+                "system": "System monitoring update"}.get(self.internal_notice_kind, self.title)
+
+    @property
+    def display_message(self):
+        return ("Open the authorized internal workspace to view the latest details."
+                if self.internal_notice_kind else self.message)
+
+    @property
+    def display_action_label(self):
+        return "View internal record" if self.internal_notice_kind else self.action_label
+
+    @property
+    def display_action_url(self):
+        from django.urls import reverse
+        kind = self.internal_notice_kind
+        if kind == "approval":
+            return reverse("internal_ops:approval_detail", args=[self.metadata["approval_reference"]])
+        if kind == "support":
+            return reverse("internal_ops:ticket_detail", args=[self.metadata["support_ticket_reference"]])
+        if kind == "system":
+            return reverse("internal_ops:system")
+        return self.safe_action_url
+
+    @property
     def safe_action_url(self):
         return self.action_url if self.action_url.startswith("/") and not self.action_url.startswith("//") else ""
 

@@ -48,11 +48,12 @@ class SharedPresentationTests(SimpleTestCase):
             self.assertFalse(internal_workspace(request)["can_access_internal_workspace"])
             accesses.assert_not_called()
 
-    def test_notification_reuse_is_request_and_user_local(self):
+    @patch("apps.notifications.templatetags.notification_tags.visible_notifications")
+    def test_notification_reuse_is_request_and_user_local(self, visible):
         request = self.factory.get("/")
         user = Mock(pk=10, is_authenticated=True)
         request.user = user
-        query = user.notifications.filter.return_value
+        query = visible.return_value.filter.return_value
         query.count.return_value = 7
         self.assertEqual(unread_notifications({"request": request}), 7)
         self.assertEqual(unread_notifications({"request": request}), 7)
@@ -66,10 +67,11 @@ class SharedPresentationTests(SimpleTestCase):
         self.assertEqual(unread_notifications({"request": other}), 2)
         self.assertEqual(query.count.call_count, 3)
 
-    def test_post_notification_counts_are_not_cached(self):
+    @patch("apps.notifications.templatetags.notification_tags.visible_notifications")
+    def test_post_notification_counts_are_not_cached(self, visible):
         request = self.factory.post("/")
         request.user = Mock(pk=10, is_authenticated=True)
-        count = request.user.notifications.filter.return_value.count
+        count = visible.return_value.filter.return_value.count
         count.side_effect = [5, 4]
         self.assertEqual(unread_notifications({"request": request}), 5)
         self.assertEqual(unread_notifications({"request": request}), 4)

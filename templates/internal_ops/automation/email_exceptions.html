@@ -7,7 +7,7 @@
 {% for delivery in deliveries %}
 <article style="padding:16px;border-bottom:1px solid #ddd">
 <strong>Delivery #{{ delivery.pk }} · {{ delivery.get_status_display }}</strong>
-<p>Attempts {{ delivery.attempt_count }} · Last attempt {{ delivery.last_attempt_at }} · {{ delivery.last_error|truncatechars:100 }}</p>
+<p>Attempts {{ delivery.attempt_count }} · Last attempt {{ delivery.last_attempt_at }} · {% if delivery.last_error %}Delivery exception recorded{% else %}No error recorded{% endif %}</p>
 {% if delivery.status == 'uncertain' %}
 <form method="post" action="{% url 'internal_ops:email_resolve' delivery.pk %}">{% csrf_token %}
 <label for="outcome-{{ delivery.pk }}">Verified provider outcome</label>

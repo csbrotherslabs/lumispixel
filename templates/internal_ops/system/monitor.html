@@ -34,7 +34,7 @@
   <div class="li-alert-list">
     {% for alert in alerts %}
     <article class="li-alert-card is-{{ alert.severity }}">
-      <div class="li-alert-card__top"><div><span class="li-alert-severity">{{ alert.get_severity_display }}</span><strong>{{ alert.title }}</strong></div><span class="li-alert-status">{{ alert.get_status_display }}</span></div>
+      <div class="li-alert-card__top"><div><span class="li-alert-severity">{{ alert.severity_label }}</span><strong>{{ alert.title }}</strong></div><span class="li-alert-status">{{ alert.status_label }}</span></div>
       <p>{{ alert.message }}</p>
       <div class="li-alert-meta"><span>{{ alert.component }}</span><span>First seen {{ alert.first_seen_at|date:"M j, Y g:i A" }}</span><span>Last seen {{ alert.last_seen_at|date:"M j, Y g:i A" }}</span></div>
       {% if alert.can_manage %}<div class="li-alert-actions">

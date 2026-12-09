@@ -142,7 +142,7 @@ def create_approval(*, requester_user, requester_employee, kind, risk_level, tit
     _notify(
         reviewers,
         title=f"Approval needed: {approval.reference}",
-        message=f"{approval.get_risk_level_display()} risk — {approval.title}",
+        message="An internal approval is awaiting review.",
         approval=approval,
     )
     return approval
@@ -196,7 +196,7 @@ def decide_approval(*, approval, reviewer_user, reviewer_employee, decision, not
         _notify(
             [approval.requester_user],
             title=f"Approval {approval.get_status_display().lower()}: {approval.reference}",
-            message=approval.decision_note,
+            message="An internal approval has been reviewed.",
             approval=approval,
         )
     return approval

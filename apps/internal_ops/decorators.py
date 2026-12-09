@@ -3,6 +3,7 @@ from functools import partial, wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
+from django.utils.cache import add_never_cache_headers
 
 from .access import can_enter_internal, has_capability, module_access
 
@@ -26,27 +27,21 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
         if not request.user.is_active:
             raise PermissionDenied("Active LumisPixel employee access is required.")
 
-        # Combine the existing employee relation read with the presentation
-        # count on GET/HEAD. Keep the authenticated instance and permission checks.
+        # Load the employee relation in one query. Notification counts must
+        # use the same current record scope as the inbox, never a raw count.
         user = request.user
         if request.method in ("GET", "HEAD"):
-            from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
-            from django.db.models.functions import Coalesce
             from apps.accounts.models import User
-            from apps.notifications.models import Notification
             actual = getattr(request, "_cached_user", user)
             relation = User._meta.get_field("employee_profile")
             if not relation.is_cached(actual):
-                unread = Notification.objects.filter(recipient_id=OuterRef("pk"), is_read=False).order_by().values("recipient_id").annotate(total=Count("pk")).values("total")
-                snapshot = User.objects.filter(pk=user.pk).select_related("employee_profile", "employee_profile__role", "employee_profile__department").annotate(
-                    nav_unread=Coalesce(Subquery(unread, output_field=IntegerField()), Value(0))
-                ).first()
+                snapshot = User.objects.filter(pk=user.pk).select_related(
+                    "employee_profile", "employee_profile__role", "employee_profile__department").first()
                 if snapshot is not None:
                     profile = relation.get_cached_value(snapshot)
                     relation.set_cached_value(actual, profile)
                     if profile is not None:
                         relation.field.set_cached_value(profile, actual)
-                    request._notification_unread = (user.pk, snapshot.nav_unread)
         profile = getattr(user, "employee_profile", None)
         if not can_enter_internal(user, profile):
             if (conceal_ineligible_assignment and profile is not None
@@ -56,7 +51,9 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
 
         request.employee_profile = profile
         request.internal_module_access = module_access(user, profile)
-        return view_func(request, *args, **kwargs)
+        response = view_func(request, *args, **kwargs)
+        add_never_cache_headers(response)
+        return response
 
     return wrapped
 

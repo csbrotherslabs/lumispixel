@@ -1,5 +1,6 @@
 from django import template
 from apps.core.public_performance import public_phase
+from apps.notifications.visibility import visible_notifications
 
 register = template.Library()
 
@@ -16,7 +17,7 @@ def unread_notifications(context):
         cached = getattr(request, "_notification_unread", None)
         if request.method in ("GET", "HEAD") and cached is not None and cached[0] == request.user.pk:
             return cached[1]
-        unread = request.user.notifications.filter(is_read=False).count()
+        unread = visible_notifications(request.user).filter(is_read=False).count()
         if request.method in ("GET", "HEAD"):
             request._notification_unread = (request.user.pk, unread)
         return unread

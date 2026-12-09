@@ -7,6 +7,7 @@ from django.views.decorators.http import require_http_methods
 
 from .access import Capability, can_manage_system_alert, can_view_system, can_view_system_key, has_capability
 from .record_permissions import visible_system_alerts
+from .safe_diagnostics import project_alert
 from .decorators import internal_employee_required
 from .models import InternalAuditEvent, SystemAlert
 from .system_monitoring import run_system_monitoring
@@ -42,7 +43,7 @@ def system_monitor(request):
         )
         messages.success(request, "System checks completed.")
 
-    alerts = visible_system_alerts(request.user, actor).select_related("acknowledged_by__user", "resolved_by__user")
+    alerts = visible_system_alerts(request.user, actor)
     open_alerts = alerts.exclude(status=SystemAlert.Status.RESOLVED)
     visible_alerts = list(alerts[:100])
     for alert in visible_alerts:
@@ -50,7 +51,7 @@ def system_monitor(request):
     context = {
         "employee": actor,
         "is_internal_superuser": request.user.is_superuser,
-        "alerts": visible_alerts,
+        "alerts": [project_alert(alert) for alert in visible_alerts],
         "can_run_checks": can_run_checks,
         "checks": checks,
         "open_count": open_alerts.count(),
