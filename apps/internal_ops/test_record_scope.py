@@ -81,7 +81,7 @@ class RecordScopeTests(TestCase):
             self.login(code)
             response = self.client.get(reverse("internal_ops:system"))
             self.assertEqual(response.context["open_count"], len(expected))
-            self.assertEqual({alert.pk for alert in response.context["alerts"]},
+            self.assertEqual({alert["pk"] for alert in response.context["alerts"]},
                              {self.alerts[k].pk for k in expected})
         self.login("marketing")
         self.assertNotContains(self.client.get(reverse("internal_ops:dashboard")), reverse("internal_ops:system"))
