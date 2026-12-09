@@ -114,3 +114,17 @@ Eight new security tests cover audit visibility, hidden-field search, export per
 ```cmd
 python manage.py test apps.internal_ops.test_audit_security apps.internal_ops.tests_governance apps.internal_ops.test_approval_scope apps.internal_ops.test_record_scope apps.internal_ops.tests_customer_operations apps.internal_ops.test_data_projection apps.internal_ops.tests_support_hc5 apps.internal_ops.tests apps.internal_ops.test_capabilities --settings=config.settings_test --noinput
 ```
+
+## IW2.8 — integrated security acceptance gate
+Owner reported IW2.7 **74/74 passed (113.666 seconds)**. All 14 implementation milestones have targeted owner-reported green results. Add two cross-module HTTP acceptance cases (request/review/execution/replay/notification/audit/export, and revocation of existing sessions) plus an explicit PostgreSQL concurrent credit execution gate. No production logic or schema change in this acceptance commit. Neither new tests nor consolidated regression have run yet. Use local config.settings_test only; do not run against remote data. The concurrency test must actually run on PostgreSQL; a skipped test is not evidence. Browser and worker gates are isolated existing HC6 checks. Run these commands separately to avoid TransactionTestCase flush interference with seeded fixtures and to identify failures.
+
+```cmd
+python manage.py test apps.internal_ops --settings=config.settings_test --noinput
+python manage.py test apps.accounts apps.notifications apps.automation apps.core.tests_help_center apps.core.test_help_center_v2 apps.core.test_account_navigation apps.core.test_public_rendering_performance apps.core.test_internal_performance apps.core.test_ip1_targets apps.core.test_ip2_shared_performance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.security_concurrency_acceptance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.support_browser_acceptance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.support_worker_acceptance --settings=config.settings_test --noinput
+python manage.py makemigrations --check --dry-run --settings=config.settings_test
+```
+
+Acceptance conditions: zero failures/errors; review skips (explicit PostgreSQL and Chromium gates must not skip); no migrations; verify no unauthorized mutation, duplicate credits, raw audit/notification exposure or regressions in shared authentication/email/Help Center. Do not infer production security from local green tests. Before release: review and replace old unredeemed employee setup links and legacy approved resources lacking review digest; inventory invalid employee assignments and admin/bootstrap writers; assess pending support email authorization at dispatch and historical logs; test concurrent setup redemption, hierarchy edits and role/department revocation races; test deployed B2 private attachment isolation and production-like Redis/Beat/email provider in staging; inspect branch protection and CI; agree audit retention/append-only requirements. Keep unresolved release checks documented for later IW16/IW17/IW18; no automatic merge, deployment, data migration or production changes. Owner approval required before IW3, and release remains blocked until outstanding checks are resolved or explicitly risk-accepted.
