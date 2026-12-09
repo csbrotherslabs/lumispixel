@@ -11,6 +11,7 @@ from apps.accounts.models import PhotographerProfile
 from apps.ai_engine.models import AIJob
 from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, Subscription
 from apps.galleries.models import Gallery
+from apps.dashboard.tenant_integrity import consistent
 
 from .access import Capability
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
@@ -59,7 +60,7 @@ def _photographer_rows(query="", limit=100, *, purpose):
         if purpose == "ai":
             row["ai"] = read_ai_balance(pk)
         else:
-            storage = Gallery.objects.filter(photographer_id=pk).aggregate(
+            storage = consistent(Gallery.objects.filter(photographer_id=pk)).aggregate(
                 total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField())
             )["total"]
             allowance = subscription.plan.allowances.filter(key="storage_bytes").first() if subscription else None
