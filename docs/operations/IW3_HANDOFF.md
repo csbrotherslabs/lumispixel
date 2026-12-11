@@ -1,6 +1,6 @@
 # IW3 — Internal Workspace performance modernization
 
-Status: implementation candidate, not runtime validated. Owner approved continuous IW3.1–IW3.10 implementation with one consolidated IW3.11 acceptance process. PR #1187 remains draft on feat/internal-workspace-modernization, based on dev. No merge, deployment, production migration or live configuration change is authorized. IW2 local acceptance was 493 tests across six gates; retain those contracts.
+Status: IW3 development acceptance approved with two p95 exceptions on 2026-12-11. Owner authorized PR #1187 merge into dev and a separate IW4 branch; no production deployment, live migration or connection-policy change authorized. IW2 local acceptance was 493 tests across six gates; retain those contracts.
 
 ## Baseline and measurement (IW3.1)
 Pinned post-IW2 baseline: 3509ea91bd79b1dece4a766ee494a89e52d574e7. Historical IW1 fetch mean was 908.3 ms across 13 pages × 6 samples; server profiling on three pages attributed ~95% of measured app time to SQL execution and DB connection establishment. These are historical measurements, not the current baseline. No post-IW2 measurements were collected before implementation because the owner deferred local runs and the connector cannot execute the application's local runtime. Preserve the pinned commit and capture a matched baseline in a separate detached worktree or disposable copy before claiming any improvement.
@@ -25,7 +25,7 @@ For production-like synchronous WSGI topology, separately validate worker/thread
 
 | Milestone | Candidate implementation |
 |---|---|
-| IW3.1 | Pinned comparison protocol, sanitized browser collector and server report; actual matched runs pending |
+| IW3.1 | Pinned comparison protocol, sanitized browser collector and server report; sequential remote comparison completed; see final acceptance below |
 | IW3.2 | Bounded opt-in transaction-pool client connection reuse; default unchanged |
 | IW3.3 | Internal shell bypasses unused marketing catalog and studio navigation; public employee relation joins role and department; permission and unread visibility remain current |
 | IW3.4 | Customer list/detail joins one-to-one profiles/subscription/plan; customer and employee counts consolidated; gallery count/sum combined; bounded pages |
@@ -62,5 +62,30 @@ Optional matched latency evidence as part of the same runner:
 
 Runner executes internal, shared, domain, PostgreSQL concurrency, browser, worker, scale and schema gates separately inside one invocation. Saves stdout/stderr and summary.json in ignored iw3-acceptance-* directory. Explicit concurrency/browser/worker/scale may not skip. Latency gate is explicitly null/not run if logs are absent; green automated suites alone do not establish latency success. The domain suite extends IW2 tests to billing/AI/financial automation and storage. No exact overall test count asserted until discovery/runtime. Report complete failure logs if any; no partial result misrepresented as accepted.
 
-## Outstanding
-No Django tests, migrations, browser measurement, or synthetic scale run has been executed by the assistant. New indexes, query counts, rendered navigation, compatibility of ORM window/prefetch queries, PowerShell runner behavior and performance effects need local validation. No production data touched. Preserve all IW2 open release conditions. Do not merge/deploy or begin IW4 without owner approval.
+## IW3.11 — final development acceptance (2026-12-11)
+
+Owner-reported local acceptance: internal 194, shared 310, domain 52, concurrency 1, browser 1, worker 1, scale 1 (560 tests passed); schema check passed. Eight pre-latency gates passed. Moderate local PostgreSQL scale fixture: 10,000 customers (1,000 photographer workspaces), 10,000 audit events. Runtime tests executed by owner, not connector.
+
+Owner supplied `iw3-latency-report.json` for candidate `e563ba9f75fc312f700d06c87c800ae4c89111a8` against pinned post-IW2 baseline. Revised protocol: same disposable remote PostgreSQL database sequentially, baseline measured before candidate index migrations, local media, synthetic administrator, normal Django form login, authenticated HTTP-only loopback requests, single-threaded diagnostic server, transaction pool, connection max age 0 vs 60 seconds, health checks enabled. 31 samples per route per version, first discarded: 806 requests, 780 warm observations. Synthetic cohort 10,000 customers, 1,000 workspaces, 10,000 seed audit events; login may add normal audit rows, so not byte-identical data. No browser LCP/INP or deployed throughput measurement. Original browser/clone protocol superseded for this development acceptance only. Raw report and timing evidence retained by owner locally; aggregate evidence below.
+
+| Route | Baseline mean ms | Candidate mean ms | Baseline p95 ms | Candidate p95 ms | Max queries before → after | p95 target ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Dashboard | 621.89 | 379.84 | 750.52 | 423.30 | 9 → 9 | 400 |
+| Customers | 8409.45 | 311.97 | 9126.72 | 364.51 | 215 → 6 | 400 |
+| Employees | 967.02 | 332.43 | 1113.10 | 371.68 | 17 → 7 | 400 |
+| Tickets | 829.84 | 314.72 | 1034.26 | 335.53 | 14 → 7 | 400 |
+| AI operations | 9367.36 | 474.71 | 10961.52 | 489.50 | 244 → 11 | 800 |
+| Storage operations | 12582.38 | 452.90 | 13335.62 | 528.20 | 314 → 10 | 800 |
+| Billing operations | 1174.87 | 503.22 | 1227.31 | 801.29 | 20 → 11 | 800 |
+| Automation center | 1115.21 | 476.63 | 1304.82 | 489.07 | 23 → 11 | 800 |
+| Email exceptions | 695.74 | 231.98 | 722.15 | 263.60 | 12 → 5 | 400 |
+| Email operations | 1096.32 | 560.66 | 1140.46 | 616.49 | 22 → 13 | 800 |
+| Approvals | 834.37 | 264.80 | 904.33 | 272.99 | 15 → 6 | 400 |
+| Audit | 934.74 | 279.22 | 1031.52 | 289.27 | 15 → 6 | 400 |
+| System | 858.29 | 266.37 | 930.70 | 284.94 | 16 → 6 | 400 |
+
+Equal-route-weight mean 3037.50 → 373.03 ms (87.72% reduction, target >=50% passed). All 13 query ceilings passed; sum of route maxima 936 → 108 (88.46% reduction; not a traffic-weighted workload metric). Candidate median connection establishment time 0 ms for all routes, not every request. Eleven of 13 p95 targets passed. Dashboard exceeds 400 ms by 23.30 ms; billing exceeds 800 ms by 1.29 ms. Strict report `targets_met: false` remains unchanged. Owner explicitly accepted these exceptions for dev merge, not a full strict pass. Revisit both routes in milestone performance acceptance.
+
+## Outstanding production release conditions
+
+Development acceptance only. Preserve IW2 open release conditions. No production data or settings changed by this work. Keep `DB_POOL_CLIENT_CONN_MAX_AGE=0` in production until targeted WSGI worker/thread and pool capacity, reconnection/failure behavior, concurrent workloads and infrastructure checks are validated and release approval is obtained. Review live index migration locks, space, backup and deployment sequence. Full-scale optional fixture, deployed storage/provider/broker behavior, real browser field performance, and production load remain unverified. Do not deploy or run production migrations without separate approval. No new automated test run claimed for this documentation-only update.
