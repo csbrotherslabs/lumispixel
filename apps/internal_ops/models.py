@@ -111,7 +111,7 @@ class InternalAuditEvent(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
-        indexes = [models.Index(fields=("category", "created_at"), name="internal_audit_cat_idx"), models.Index(fields=("actor", "created_at"), name="internal_audit_actor_idx")]
+        indexes = [models.Index(fields=["target_id","-created_at","-id"], name="iw3_audit_target_idx"), models.Index(fields=["-created_at","-id"], name="iw3_audit_recent_idx"), models.Index(fields=("category", "created_at"), name="internal_audit_cat_idx"), models.Index(fields=("actor", "created_at"), name="internal_audit_actor_idx")]
 
     def __str__(self):
         return f"{self.get_category_display()}: {self.summary}"
@@ -162,7 +162,7 @@ class ApprovalRequest(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
-        indexes = [
+        indexes = [models.Index(fields=["-created_at","-id"], name="iw3_approval_recent_idx"), 
             models.Index(fields=("status", "risk_level", "created_at"), name="approval_state_risk_idx"),
             models.Index(fields=("approver_department", "status"), name="approval_dept_state_idx"),
             models.Index(fields=("target_type", "target_id"), name="approval_target_idx"),
@@ -323,7 +323,7 @@ class SystemAlert(models.Model):
 
     class Meta:
         ordering = ("-last_seen_at",)
-        indexes = [
+        indexes = [models.Index(fields=["-last_seen_at","-id"], name="iw3_alert_recent_idx"), 
             models.Index(fields=("status", "severity", "last_seen_at"), name="system_alert_state_idx"),
             models.Index(fields=("component", "last_seen_at"), name="system_alert_comp_idx"),
         ]

@@ -64,6 +64,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     REQUIRED_FIELDS = []
 
     class Meta:
+        indexes = [models.Index(fields=["-date_joined","-id"], name="iw3_user_recent_idx")]
         constraints = [models.UniqueConstraint(models.functions.Lower("email"), name="accounts_user_email_lower_unique")]
         ordering = ["email"]
 

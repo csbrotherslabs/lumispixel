@@ -142,7 +142,7 @@ class EmailDelivery(models.Model):
 
     class Meta:
         ordering = ("created_at", "pk")
-        indexes = [
+        indexes = [models.Index(fields=["-created_at","-id"], name="iw3_email_recent_idx"), 
             models.Index(fields=("status", "created_at"), name="email_delivery_queue"),
             models.Index(fields=("status", "next_attempt_at"), name="email_delivery_retry"),
         ]

@@ -63,7 +63,7 @@ class AIJob(models.Model):
 
     class Meta:
         ordering = ["-queued_at"]
-        indexes = [
+        indexes = [models.Index(fields=["-queued_at","-id"], name="iw3_ai_job_recent_idx"), 
             models.Index(fields=["photographer", "status", "-queued_at"], name="ai_job_owner_status"),
             models.Index(fields=["gallery", "task_type", "status"], name="ai_job_gallery_task"),
         ]
