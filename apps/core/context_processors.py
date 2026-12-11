@@ -213,7 +213,7 @@ def marketing_pricing(request):
     # an authorization boundary and does not cache commercial data globally.
     if not include_comparison and (
         premium_navigation(request)["enabled"] or route == "photographers:public-theme-demo"
-        or route in NON_CATALOG_DOCUMENTS
+        or route in NON_CATALOG_DOCUMENTS or getattr(request, "_internal_shell", False)
     ):
         return {"marketing_pricing_plans": [], "marketing_pricing_comparison": []}
     try:
@@ -240,7 +240,7 @@ def studio_navigation(request):
 
     # Standalone delivered galleries and the command center have no workspace
     # switcher. Only views rendering these audited shells opt in.
-    if getattr(request, "_standalone_presentation", False):
+    if getattr(request, "_standalone_presentation", False) or getattr(request, "_internal_shell", False):
         return {"studio_nav_access": False, "workspace_choices": []}
 
     user = getattr(request, "user", None)

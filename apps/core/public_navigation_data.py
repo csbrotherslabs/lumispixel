@@ -30,7 +30,8 @@ def load_public_navigation(request):
               .order_by().values("recipient_id").annotate(total=Count("pk")).values("total"))
     eligible = studio_account_eligible(user)
     query = (User.objects.filter(pk=user.pk)
-             .select_related("client_profile", "photographer_profile", "employee_profile")
+             .select_related("client_profile", "photographer_profile", "employee_profile",
+                             "employee_profile__role", "employee_profile__department")
              .annotate(nav_unread=Coalesce(Subquery(unread, output_field=IntegerField()), Value(0))))
     if eligible:
         query = query.annotate(nav_invited=Exists(pending_invitations(user)))

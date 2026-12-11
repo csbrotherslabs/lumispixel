@@ -16,7 +16,7 @@ from apps.dashboard.tenant_integrity import consistent
 from .access import Capability
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
 from .decorators import internal_capability_required, internal_employee_required
-from .data_projection import job_display, ledger_display, read_ai_balance, workspace_label
+from .data_projection import job_display, ledger_display, read_ai_balance, read_ai_balances, workspace_label
 from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
@@ -52,23 +52,32 @@ def _photographer_rows(query="", limit=100, *, purpose):
     profiles = PhotographerProfile.objects.order_by("pk")
     if query:
         profiles = profiles.annotate(_search_id=Cast("pk", CharField())).filter(_search_id__icontains=query)
+    ids = list(profiles.values_list("pk", flat=True)[:limit])
+    subscriptions = {sub.photographer_id: sub for sub in
+        Subscription.objects.filter(photographer_id__in=ids).select_related("plan")}
+    balances = read_ai_balances(ids) if purpose == "ai" else {}
+    storage_by_id, allowances = {}, {}
+    if purpose == "storage":
+        storage_by_id = {row["photographer_id"]: row["total"] for row in
+            consistent(Gallery.objects.filter(photographer_id__in=ids)).order_by()
+            .values("photographer_id").annotate(total=Sum("storage_used"))}
+        allowances = {row.plan_id: row for row in PlanAllowance.objects.filter(
+            plan_id__in={sub.plan_id for sub in subscriptions.values()}, key="storage_bytes")}
     rows = []
-    for pk in profiles.values_list("pk", flat=True)[:limit]:
-        subscription = Subscription.objects.select_related("plan").filter(photographer_id=pk).first()
+    for pk in ids:
+        subscription = subscriptions.get(pk)
         row = {"workspace_id": pk, "workspace": workspace_label(pk),
                "plan_name": subscription.plan.name if subscription else "Not provisioned"}
         if purpose == "ai":
-            row["ai"] = read_ai_balance(pk)
+            row["ai"] = balances.get(pk)
         else:
-            storage = consistent(Gallery.objects.filter(photographer_id=pk)).aggregate(
-                total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField())
-            )["total"]
-            allowance = subscription.plan.allowances.filter(key="storage_bytes").first() if subscription else None
+            storage = storage_by_id.get(pk, 0) or 0
+            allowance = allowances.get(subscription.plan_id) if subscription else None
             limit_bytes = int(allowance.value or 0) if allowance and allowance.limit_type == PlanAllowance.LimitType.NUMERIC else None
-            row.update(storage_bytes=int(storage or 0), storage_display=_format_bytes(storage),
+            row.update(storage_bytes=int(storage), storage_display=_format_bytes(storage),
                 storage_limit_display=_format_bytes(limit_bytes) if limit_bytes is not None else
                     (allowance.get_limit_type_display() if allowance else "Not configured"),
-                storage_percent=round((Decimal(storage or 0) / Decimal(limit_bytes)) * 100) if limit_bytes else None)
+                storage_percent=round((Decimal(storage) / Decimal(limit_bytes)) * 100) if limit_bytes else None)
         rows.append(row)
     return rows
 
@@ -80,13 +89,12 @@ def ai_operations(request):
     if q:
         jobs = jobs.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("gallery_id", CharField())).filter(
             Q(_workspace__icontains=q) | Q(_gallery__icontains=q) | Q(task_type__icontains=q) | Q(status__icontains=q))
+    counts = AIJob.objects.aggregate(**{f"{status}_count": Count("pk", filter=Q(status=status))
+        for status in (AIJob.Status.QUEUED, AIJob.Status.RUNNING, AIJob.Status.FAILED, AIJob.Status.COMPLETED)})
     context = _base_context(request, "ai_operations")
     context.update({
         "query": q,
-        "queued_count": AIJob.objects.filter(status=AIJob.Status.QUEUED).count(),
-        "running_count": AIJob.objects.filter(status=AIJob.Status.RUNNING).count(),
-        "failed_count": AIJob.objects.filter(status=AIJob.Status.FAILED).count(),
-        "completed_count": AIJob.objects.filter(status=AIJob.Status.COMPLETED).count(),
+        **counts,
         "recent_jobs": [job_display(row) for row in jobs.values("photographer_id", "gallery_id",
             "task_type", "status", "attempts", "queued_at")[:100]],
         "recent_transactions": [ledger_display(row) for row in AIUsageTransaction.objects.values("pk",
@@ -130,15 +138,16 @@ def billing_operations(request):
     plan_counts = list(
         Subscription.objects.values("plan__name", "plan__code").annotate(total=Count("pk")).order_by("plan__sort_order")
     )
+    counts = Subscription.objects.aggregate(active_count=Count("pk", filter=Q(status=Subscription.Status.ACTIVE)),
+        past_due_count=Count("pk", filter=Q(status=Subscription.Status.PAST_DUE)),
+        provider_none_count=Count("pk", filter=Q(provider=Subscription.Provider.NONE)))
     context = _base_context(request, "billing_operations")
     context.update({
         "query": q,
         "subscriptions": subscriptions[:150],
         "plans": Plan.objects.filter(is_active=True).prefetch_related("prices", "allowances").order_by("sort_order"),
         "plan_counts": plan_counts,
-        "active_count": Subscription.objects.filter(status=Subscription.Status.ACTIVE).count(),
-        "past_due_count": Subscription.objects.filter(status=Subscription.Status.PAST_DUE).count(),
-        "provider_none_count": Subscription.objects.filter(provider=Subscription.Provider.NONE).count(),
+        **counts,
         "pending_plan_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
     })
     return render(request, "internal_ops/resources/billing_operations.html", context)

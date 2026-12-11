@@ -6,33 +6,42 @@ into AI/storage display rows.
 """
 from django.utils import timezone
 
-from apps.billing.models import AIUsageAccount, AIUsagePeriod
+from apps.billing.models import AIUsagePeriod
 
 
 def workspace_label(pk):
     return f"Workspace {pk}"
 
 
+def read_ai_balances(photographer_ids, *, now=None):
+    """One bounded read of current periods, including their account balances."""
+    ids = list(photographer_ids)
+    if not ids:
+        return {}
+    now = now or timezone.now()
+    periods = AIUsagePeriod.objects.filter(account__photographer_id__in=ids,
+        starts_at__lte=now, ends_at__gt=now).select_related("account").order_by("-starts_at", "-pk")
+    balances = {}
+    for period in periods:
+        # Preserve the latest active period if legacy periods overlap.
+        key = period.account.photographer_id
+        if key in balances:
+            continue
+        balances[key] = {
+            "included_allowance": period.included_allowance,
+            "included_consumed": period.included_consumed,
+            "included_reserved": period.included_reserved,
+            "included_remaining": period.included_remaining,
+            "purchased_available": max(period.account.purchased_balance - period.purchased_reserved, 0),
+            "allowance_limit_type": period.allowance_limit_type,
+            "period_ends_at": period.ends_at,
+        }
+    return balances
+
+
 def read_ai_balance(photographer_id):
     """Existing persisted usage only; missing data is unknown, not zero."""
-    account = AIUsageAccount.objects.filter(photographer_id=photographer_id).values(
-        "pk", "purchased_balance").first()
-    if not account:
-        return None
-    now = timezone.now()
-    period = AIUsagePeriod.objects.filter(account_id=account["pk"],
-        starts_at__lte=now, ends_at__gt=now).first()
-    if period is None:
-        return None
-    return {
-        "included_allowance": period.included_allowance,
-        "included_consumed": period.included_consumed,
-        "included_reserved": period.included_reserved,
-        "included_remaining": period.included_remaining,
-        "purchased_available": max(account["purchased_balance"] - period.purchased_reserved, 0),
-        "allowance_limit_type": period.allowance_limit_type,
-        "period_ends_at": period.ends_at,
-    }
+    return read_ai_balances([photographer_id]).get(photographer_id)
 
 
 def job_display(row):

@@ -51,6 +51,8 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
 
         request.employee_profile = profile
         request.internal_module_access = module_access(user, profile)
+        # Every internal document uses its own navigation and no marketing catalog.
+        request._internal_shell = True
         response = view_func(request, *args, **kwargs)
         add_never_cache_headers(response)
         return response

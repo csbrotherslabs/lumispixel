@@ -46,6 +46,12 @@ def employee_list(request):
     if status != "all":
         employees = employees.filter(status=status)
     context = _base_context(request)
+    totals = scope.aggregate(total_count=Count("pk"),
+        active_count=Count("pk", filter=Q(status=EmployeeProfile.Status.ACTIVE)),
+        invited_count=Count("pk", filter=Q(status=EmployeeProfile.Status.INVITED)),
+        suspended_count=Count("pk", filter=Q(status=EmployeeProfile.Status.SUSPENDED)))
+    if not context["can_manage_employees"]:
+        totals["invited_count"] = totals["suspended_count"] = None
     rows = list(employees[:250])
     for row in rows:
         row.show_private_access = can_view_employee_private(request.user, row, request.employee_profile)
@@ -54,10 +60,7 @@ def employee_list(request):
         "employees": rows, "query": q, "selected_department": department, "selected_status": status,
         "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees", filter=Q(employees__in=scope))).order_by("name"),
         "status_choices": EmployeeProfile.Status.choices,
-        "total_count": scope.count(),
-        "active_count": scope.filter(status=EmployeeProfile.Status.ACTIVE).count(),
-        "invited_count": scope.filter(status=EmployeeProfile.Status.INVITED).count() if context["can_manage_employees"] else None,
-        "suspended_count": scope.filter(status=EmployeeProfile.Status.SUSPENDED).count() if context["can_manage_employees"] else None,
+        **totals,
     })
     return render(request, "internal_ops/employees/list.html", context)
 

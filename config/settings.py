@@ -75,7 +75,9 @@ if DATABASE_URL:
         db = DATABASES["default"]
         if db["ENGINE"] != "django.db.backends.postgresql":
             raise RuntimeError("Transaction pooling requires PostgreSQL.")
-        db["CONN_MAX_AGE"] = 0
+        from .db_connection_policy import pool_client_age
+        # Opt in only after validating synchronous WSGI worker/pool capacity.
+        db["CONN_MAX_AGE"] = pool_client_age(os.environ)
         db["DISABLE_SERVER_SIDE_CURSORS"] = True
         db["OPTIONS"]["prepare_threshold"] = None
 elif DEBUG:
