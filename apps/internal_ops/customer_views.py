@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from apps.galleries.models import Gallery
 
 from .access import Capability, has_capability
+from .pagination import window
 from .data_projection import read_ai_balance
 from .decorators import internal_capability_required
 from .models import InternalAuditEvent, SupportTicket
@@ -50,13 +51,15 @@ def customer_list(request):
         photographer_count=Count("pk", filter=Q(photographer_profile__isnull=False)),
         client_count=Count("pk", filter=Q(client_profile__isnull=False)))
     customer_rows = []
-    for customer in customers[:100]:
+    page_rows, navigation = window(request, customers, ("-date_joined", "-pk"))
+    for customer in page_rows:
         photographer = getattr(customer, "photographer_profile", None)
         subscription = getattr(photographer, "billing_subscription", None) if photographer else None
         customer_rows.append({"user": customer, "photographer": photographer, "client": getattr(customer, "client_profile", None), "subscription": subscription})
 
     return render(request, "internal_ops/customers/list.html", {
         "customer_rows": customer_rows,
+        "navigation": navigation,
         "query": query,
         "account_type": account_type,
         "status_filter": status,

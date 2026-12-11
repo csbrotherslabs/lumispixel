@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods
 from .access import Capability, can_manage_system_alert, can_view_system, can_view_system_key, has_capability
 from .record_permissions import visible_system_alerts
 from .safe_diagnostics import project_alert
+from .pagination import window
 from .decorators import internal_employee_required
 from .models import InternalAuditEvent, SystemAlert
 from .system_monitoring import run_system_monitoring
@@ -50,13 +51,13 @@ def system_monitor(request):
         critical_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.CRITICAL)),
         warning_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.WARNING)),
         resolved_count=Count("pk", filter=Q(status=SystemAlert.Status.RESOLVED)))
-    visible_alerts = list(alerts[:100])
+    visible_alerts, navigation = window(request, alerts, ("-last_seen_at", "-pk"))
     for alert in visible_alerts:
         alert.can_manage = can_manage_system_alert(request.user, alert, actor)
     context = {
         "employee": actor,
         "is_internal_superuser": request.user.is_superuser,
-        "alerts": [project_alert(alert) for alert in visible_alerts],
+        "alerts": [project_alert(alert) for alert in visible_alerts], "navigation": navigation,
         "can_run_checks": can_run_checks,
         "checks": checks,
         **totals,

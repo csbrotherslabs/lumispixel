@@ -8,7 +8,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_GET, require_POST
 from django.core.exceptions import PermissionDenied
 from .access import Capability, has_capability
-from .audit_permissions import CONTRACTS, csv_cell, known_event_condition, project_event, project_events
+from .audit_permissions import CONTRACTS, csv_cell, known_event_condition, project_event, project_events, summary_rows
+from .pagination import window
 
 from .approval_permissions import can_open_resource_control, own_approval_condition, visible_approvals
 from .approval_validation import RESOURCE_KINDS
@@ -51,11 +52,12 @@ def audit_trail(request):
     totals = scope.aggregate(event_count=Count("pk"),
         security_count=Count("pk", filter=Q(category=InternalAuditEvent.Category.SECURITY)),
         approval_count=Count("pk", filter=Q(action__startswith="approval.request.")))
+    page_rows, navigation = window(request, summary_rows(events), ("-created_at", "-pk"))
     context = {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "audit",
-        "events": project_events(events.order_by("-created_at", "-pk")[:250]),
+        "events": project_events(page_rows), "navigation": navigation,
         **filters,
         "category_choices": InternalAuditEvent.Category.choices,
         "can_export_audit": has_capability(request.user, Capability.AUDIT_EXPORT, request.employee_profile),
@@ -86,7 +88,7 @@ def audit_export_csv(request):
         return HttpResponseBadRequest("An export reason of at most 500 characters is required.")
     scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
     events, _ = _audit_filters(scope, request.POST)
-    rows = project_events(events.order_by("-created_at", "-pk")[:5001])
+    rows = project_events(summary_rows(events).order_by("-created_at", "-pk")[:5001])
     truncated = len(rows) > 5000
     rows = rows[:5000]
     response = HttpResponse(content_type="text/csv")
@@ -129,11 +131,12 @@ def approval_list(request):
     totals = scope.aggregate(pending_count=Count("pk", filter=pending),
         high_risk_count=Count("pk", filter=pending & Q(risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL])),
         my_pending_count=Count("pk", filter=pending & own_approval_condition(request.user, actor_for_request(request))))
+    page_rows, navigation = window(request, approvals, ("-created_at", "-pk"))
     return render(request, "internal_ops/governance/approval_list.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "approvals",
-        "approvals": approvals[:200],
+        "approvals": page_rows, "navigation": navigation,
         "query": q,
         "selected_status": status,
         "selected_risk": risk,

@@ -20,6 +20,7 @@ from .audit_permissions import project_events, visible_audit_events
 from .models import Department, EmployeeProfile, InternalAuditEvent
 from .record_permissions import (can_view_employee_private, directory_manager_visible, visible_employees)
 from .access import eligible_employee
+from .pagination import window
 
 
 def _base_context(request, active_nav="employees"):
@@ -52,12 +53,12 @@ def employee_list(request):
         suspended_count=Count("pk", filter=Q(status=EmployeeProfile.Status.SUSPENDED)))
     if not context["can_manage_employees"]:
         totals["invited_count"] = totals["suspended_count"] = None
-    rows = list(employees[:250])
+    rows, navigation = window(request, employees, ("pk",))
     for row in rows:
         row.show_private_access = can_view_employee_private(request.user, row, request.employee_profile)
         row.show_manager = directory_manager_visible(request.user, row.manager, request.employee_profile)
     context.update({
-        "employees": rows, "query": q, "selected_department": department, "selected_status": status,
+        "employees": rows, "navigation": navigation, "query": q, "selected_department": department, "selected_status": status,
         "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees", filter=Q(employees__in=scope))).order_by("name"),
         "status_choices": EmployeeProfile.Status.choices,
         **totals,

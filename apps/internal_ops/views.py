@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from .decorators import internal_employee_required
 from .support_permissions import visible_audit_events
-from .audit_permissions import project_events
+from .audit_permissions import project_events, summary_rows
 from .models import Department, EmployeeProfile, InternalAuditEvent
 
 
@@ -65,7 +65,7 @@ def dashboard(request):
         "employee_count": active_employees.count(),
         "department_count": len(department_cards),
         "department_cards": department_cards,
-        "recent_activity": project_events(activity.order_by("-created_at", "-pk")[:8]),
+        "recent_activity": project_events(summary_rows(activity).order_by("-created_at", "-pk")[:8]),
         "activity_today": activity.filter(created_at__gte=start, created_at__lt=end).count(),
         "modules": modules + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.internal_module_access["automation_center"] else []),
     }

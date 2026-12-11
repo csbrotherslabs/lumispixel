@@ -14,6 +14,7 @@ from apps.galleries.models import Gallery
 from apps.dashboard.tenant_integrity import consistent
 
 from .access import Capability
+from .pagination import window
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
 from .decorators import internal_capability_required, internal_employee_required
 from .data_projection import job_display, ledger_display, read_ai_balance, read_ai_balances, workspace_label
@@ -46,13 +47,18 @@ def _base_context(request, nav):
     }
 
 
-def _photographer_rows(query="", limit=100, *, purpose):
-    if purpose not in {"ai", "storage"}:
-        raise ValueError("Unknown operational projection.")
-    profiles = PhotographerProfile.objects.order_by("pk")
+def _workspace_profiles(query=""):
+    profiles = PhotographerProfile.objects.all()
     if query:
         profiles = profiles.annotate(_search_id=Cast("pk", CharField())).filter(_search_id__icontains=query)
-    ids = list(profiles.values_list("pk", flat=True)[:limit])
+    return profiles
+
+
+def _photographer_rows(query="", limit=100, *, purpose, ids=None):
+    if purpose not in {"ai", "storage"}:
+        raise ValueError("Unknown operational projection.")
+    if ids is None:
+        ids = list(_workspace_profiles(query).order_by("pk").values_list("pk", flat=True)[:limit])
     subscriptions = {sub.photographer_id: sub for sub in
         Subscription.objects.filter(photographer_id__in=ids).select_related("plan")}
     balances = read_ai_balances(ids) if purpose == "ai" else {}
@@ -91,15 +97,19 @@ def ai_operations(request):
             Q(_workspace__icontains=q) | Q(_gallery__icontains=q) | Q(task_type__icontains=q) | Q(status__icontains=q))
     counts = AIJob.objects.aggregate(**{f"{status}_count": Count("pk", filter=Q(status=status))
         for status in (AIJob.Status.QUEUED, AIJob.Status.RUNNING, AIJob.Status.FAILED, AIJob.Status.COMPLETED)})
+    workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
+    job_rows, job_nav = window(request, jobs.values("pk", "photographer_id", "gallery_id", "task_type",
+        "status", "attempts", "queued_at"), ("-queued_at", "-pk"), key="cursor_job")
+    ledger_rows, ledger_nav = window(request, AIUsageTransaction.objects.values("pk", "account__photographer_id",
+        "kind", "included_units", "purchased_units", "operation__name", "created_at"), ("-created_at", "-pk"), key="cursor_ledger")
     context = _base_context(request, "ai_operations")
     context.update({
         "query": q,
         **counts,
-        "recent_jobs": [job_display(row) for row in jobs.values("photographer_id", "gallery_id",
-            "task_type", "status", "attempts", "queued_at")[:100]],
-        "recent_transactions": [ledger_display(row) for row in AIUsageTransaction.objects.values("pk",
-            "account__photographer_id", "kind", "included_units", "purchased_units", "operation__name", "created_at")[:100]],
-        "workspace_rows": _photographer_rows(q, limit=75, purpose="ai"),
+        "recent_jobs": [job_display(row) for row in job_rows],
+        "recent_transactions": [ledger_display(row) for row in ledger_rows],
+        "workspace_rows": _photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),
+        "workspace_nav": workspace_nav, "job_nav": job_nav, "ledger_nav": ledger_nav,
         "pending_ai_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
     })
     return render(request, "internal_ops/resources/ai_operations.html", context)
@@ -116,6 +126,9 @@ def storage_operations(request):
         total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()),
         galleries=Count("pk"),
     )
+    workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
+    gallery_rows, gallery_nav = window(request, galleries.values("pk", "photographer_id", "storage_used", "image_count", "updated_at"),
+        ("-storage_used", "-pk"), key="cursor_gallery")
     context = _base_context(request, "storage_operations")
     context.update({
         "query": q,
@@ -123,8 +136,9 @@ def storage_operations(request):
         "gallery_count": totals["galleries"],
         "largest_galleries": [{"gallery_id": row["pk"], "workspace": workspace_label(row["photographer_id"]),
             "storage_used": row["storage_used"], "image_count": row["image_count"], "updated_at": row["updated_at"]}
-            for row in galleries.order_by("-storage_used").values("pk", "photographer_id", "storage_used", "image_count", "updated_at")[:100]],
-        "workspace_rows": sorted(_photographer_rows(q, limit=100, purpose="storage"), key=lambda item: item["storage_bytes"], reverse=True),
+            for row in gallery_rows],
+        "workspace_rows": sorted(_photographer_rows(purpose="storage", ids=[row["pk"] for row in workspace_ids]), key=lambda item: item["storage_bytes"], reverse=True),
+        "workspace_nav": workspace_nav, "gallery_nav": gallery_nav,
     })
     return render(request, "internal_ops/resources/storage_operations.html", context)
 
@@ -141,10 +155,11 @@ def billing_operations(request):
     counts = Subscription.objects.aggregate(active_count=Count("pk", filter=Q(status=Subscription.Status.ACTIVE)),
         past_due_count=Count("pk", filter=Q(status=Subscription.Status.PAST_DUE)),
         provider_none_count=Count("pk", filter=Q(provider=Subscription.Provider.NONE)))
+    subscriptions, navigation = window(request, subscriptions, ("-created_at", "-pk"))
     context = _base_context(request, "billing_operations")
     context.update({
         "query": q,
-        "subscriptions": subscriptions[:150],
+        "subscriptions": subscriptions, "navigation": navigation,
         "plans": Plan.objects.filter(is_active=True).prefetch_related("prices", "allowances").order_by("sort_order"),
         "plan_counts": plan_counts,
         **counts,
