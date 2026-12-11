@@ -47,3 +47,38 @@ class InternalSidebarShellTests(TestCase):
         response = self.client.get(reverse("internal_ops:employees"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'aria-current="location"', count=1)
+
+
+    def test_iw4_main_routes_have_shared_header_and_navigation(self):
+        for route in ("dashboard", "customers", "employees", "tickets", "ai_operations",
+                      "storage_operations", "billing_operations", "automation_center",
+                      "email_exceptions", "email_operations", "approvals", "audit", "system"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse("internal_ops:" + route))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "internal_workspace_components.css")
+                self.assertContains(response, "lp-internal-header--hero")
+                self.assertContains(response, 'aria-current="location"', count=1)
+
+    def test_iw4_customer_table_and_metrics_have_shared_contract(self):
+        response = self.client.get(reverse("internal_ops:customers"), {"q": "unmatched-record"})
+        self.assertContains(response, "lp-internal-metrics")
+        self.assertContains(response, "lp-kpi-card")
+        self.assertContains(response, 'aria-label="Customer accounts table scroll area" tabindex="0"')
+        self.assertContains(response, 'scope="col"')
+        self.assertContains(response, 'name="q" value="unmatched-record"')
+        self.assertContains(response, "No customer accounts match these filters.")
+
+    def test_iw4_keyset_navigation_preserves_signed_links(self):
+        from django.template.loader import render_to_string
+        html = render_to_string("internal_ops/components/keyset_navigation.html", {
+            "navigation": {"first_url": "?q=studio", "next_url": "?q=studio&cursor=signed-token"},
+            "page_label": "Workspace pages",
+        })
+        self.assertIn('aria-label="Workspace pages"', html)
+        self.assertIn('href="?q=studio&amp;cursor=signed-token"', html)
+        self.assertIn("First page", html)
+        self.assertIn("Next page", html)
+        self.assertEqual(render_to_string("internal_ops/components/keyset_navigation.html", {
+            "navigation": {}, "page_label": "Workspace pages",
+        }).strip(), "")
