@@ -33,3 +33,17 @@ class InternalSidebarShellTests(TestCase):
         response = self.client.get(reverse("internal_ops:dashboard"))
         self.assertContains(response, reverse("internal_ops:employees"))
         self.assertContains(response, "Employees")
+
+
+    def test_shared_shell_accessibility_contract(self):
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertContains(response, "workspace_design_system.css")
+        self.assertContains(response, 'href="#internalMainContent"')
+        self.assertContains(response, 'id="internalMainContent" tabindex="-1"')
+        self.assertContains(response, 'aria-controls="internalSidebar"', count=2)
+        self.assertContains(response, 'aria-current="location"', count=1)
+        self.assertContains(response, 'class="li-nav__placeholder" aria-disabled="true"')
+        self.assertNotContains(response, 'href="#" title="Reports"')
+        response = self.client.get(reverse("internal_ops:employees"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'aria-current="location"', count=1)

@@ -1,84 +1,120 @@
 (() => {
     const body = document.body;
     const sidebar = document.getElementById('internalSidebar');
-    if (!sidebar) return;
+    const main = document.getElementById('internalMainShell');
+    if (!sidebar || !main) return;
 
     const desktopQuery = window.matchMedia('(min-width: 901px)');
     const toggles = [...document.querySelectorAll('[data-sidebar-toggle]')];
     const closers = [...document.querySelectorAll('[data-sidebar-close]')];
+    const desktopToggle = sidebar.querySelector('[data-sidebar-toggle]');
+    const mobileToggle = main.querySelector('[data-sidebar-toggle]');
+    const mobileClose = sidebar.querySelector('[data-sidebar-close]');
     const nav = sidebar.querySelector('[data-sidebar-nav]');
+    const account = document.querySelector('[data-internal-account]');
     const storageKey = 'lumispixel.internal.sidebar.collapsed';
+    let collapsed = false;
+    let opener = null;
+    try { collapsed = window.localStorage.getItem(storageKey) === 'true'; } catch (_) {}
 
     const setExpandedState = (expanded) => {
-        toggles.forEach((button) => button.setAttribute('aria-expanded', expanded ? 'true' : 'false'));
-    };
-
-    const setMobileAccessibility = (open) => {
-        if (desktopQuery.matches) {
-            sidebar.removeAttribute('aria-hidden');
-            sidebar.inert = false;
-            return;
+        toggles.forEach(button => button.setAttribute('aria-expanded', String(expanded)));
+        if (desktopToggle) {
+            const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
+            desktopToggle.setAttribute('aria-label', label);
+            desktopToggle.title = label;
         }
-        sidebar.setAttribute('aria-hidden', open ? 'false' : 'true');
-        sidebar.inert = !open;
     };
 
-    const applyDesktopPreference = () => {
-        if (!desktopQuery.matches) return;
-        const collapsed = window.localStorage.getItem(storageKey) === 'true';
+    const setDesktop = () => {
+        body.classList.remove('is-mobile-nav-open');
         body.classList.toggle('is-sidebar-collapsed', collapsed);
-        body.classList.remove('is-mobile-nav-open');
+        sidebar.removeAttribute('aria-hidden');
+        sidebar.removeAttribute('aria-modal');
+        sidebar.removeAttribute('role');
+        sidebar.inert = false;
+        main.inert = false;
         setExpandedState(!collapsed);
-        setMobileAccessibility(true);
+        opener = null;
     };
 
-    const closeMobile = () => {
-        body.classList.remove('is-mobile-nav-open');
-        if (!desktopQuery.matches) {
-            setExpandedState(false);
-            setMobileAccessibility(false);
+    const closeMobile = (restoreFocus = true) => {
+        if (desktopQuery.matches) return;
+        body.classList.remove('is-mobile-nav-open', 'is-sidebar-collapsed');
+        main.inert = false;
+        if (restoreFocus || sidebar.contains(document.activeElement)) {
+            (opener || mobileToggle)?.focus();
         }
+        sidebar.setAttribute('aria-hidden', 'true');
+        sidebar.removeAttribute('aria-modal');
+        sidebar.removeAttribute('role');
+        sidebar.inert = true;
+        setExpandedState(false);
+        opener = null;
     };
 
-    const toggleSidebar = () => {
+    const openMobile = (button) => {
+        opener = button;
+        if (account) account.open = false;
+        body.classList.add('is-mobile-nav-open');
+        sidebar.removeAttribute('aria-hidden');
+        sidebar.setAttribute('role', 'dialog');
+        sidebar.setAttribute('aria-modal', 'true');
+        sidebar.inert = false;
+        setExpandedState(true);
+        mobileClose?.focus();
+        main.inert = true;
+    };
+
+    toggles.forEach(button => button.addEventListener('click', () => {
         if (desktopQuery.matches) {
-            const collapsed = !body.classList.contains('is-sidebar-collapsed');
-            body.classList.toggle('is-sidebar-collapsed', collapsed);
-            window.localStorage.setItem(storageKey, collapsed ? 'true' : 'false');
-            setExpandedState(!collapsed);
-            return;
+            collapsed = !collapsed;
+            try { window.localStorage.setItem(storageKey, String(collapsed)); } catch (_) {}
+            setDesktop();
+        } else if (body.classList.contains('is-mobile-nav-open')) {
+            closeMobile();
+        } else {
+            openMobile(button);
         }
-        const open = !body.classList.contains('is-mobile-nav-open');
-        body.classList.toggle('is-mobile-nav-open', open);
-        setExpandedState(open);
-        setMobileAccessibility(open);
-    };
-
-    toggles.forEach((button) => button.addEventListener('click', toggleSidebar));
-    closers.forEach((button) => button.addEventListener('click', closeMobile));
-
-    nav?.addEventListener('click', (event) => {
-        if (!desktopQuery.matches && event.target.closest('a')) closeMobile();
+    }));
+    closers.forEach(button => button.addEventListener('click', () => closeMobile()));
+    nav?.addEventListener('click', event => {
+        if (!desktopQuery.matches && event.target.closest('a')) closeMobile(false);
     });
 
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && body.classList.contains('is-mobile-nav-open')) closeMobile();
+    document.addEventListener('keydown', event => {
+        if (!body.classList.contains('is-mobile-nav-open')) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeMobile();
+        }
+        if (event.key === 'Tab') {
+            const focusable = [...sidebar.querySelectorAll('a[href], button:not([disabled])')]
+                .filter(element => element.getClientRects().length && element.tabIndex >= 0);
+            const first = focusable[0], last = focusable[focusable.length - 1];
+            if (!first) return;
+            if (event.shiftKey && (document.activeElement === first || !sidebar.contains(document.activeElement))) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && (document.activeElement === last || !sidebar.contains(document.activeElement))) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
     });
 
     const handleBreakpointChange = () => {
         if (desktopQuery.matches) {
-            applyDesktopPreference();
+            const focusedMobile = document.activeElement === mobileClose || document.activeElement === mobileToggle;
+            setDesktop();
+            if (focusedMobile) desktopToggle?.focus();
         } else {
-            body.classList.remove('is-sidebar-collapsed', 'is-mobile-nav-open');
-            setExpandedState(false);
-            setMobileAccessibility(false);
+            closeMobile(false);
         }
     };
-
     if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', handleBreakpointChange);
     else desktopQuery.addListener(handleBreakpointChange);
 
-    const account = document.querySelector('[data-internal-account]');
     if (account) {
         document.addEventListener('click', event => {
             if (account.open && !account.contains(event.target)) account.open = false;
