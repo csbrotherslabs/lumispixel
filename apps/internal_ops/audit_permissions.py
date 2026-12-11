@@ -117,7 +117,7 @@ def project_events(events, *, include_metadata=True):
 
 def summary_rows(events):
     """List projection avoids transferring large historical reasons and summaries."""
-    return events.only("pk", "category", "action", "target_type", "target_id", "actor_id", "created_at")
+    return events.select_related(None).only("pk", "category", "action", "target_type", "target_id", "actor_id", "created_at")
 
 
 def csv_cell(value):
