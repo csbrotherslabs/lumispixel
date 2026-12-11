@@ -2,7 +2,7 @@
 {% block title %}Email Exceptions | LumisPixel Internal{% endblock %}
 {% block page_title %}Email Exceptions{% endblock %}
 {% block content %}
-<section class="li-page-head"><div><h1>Email delivery exceptions</h1><p>Verify acceptance in the provider logs before recording an outcome. Do not enter credentials or message content.</p><a href="{% url 'internal_ops:automation_center' %}">Automation Center</a></div></section>
+<section class="li-page-head lp-internal-header lp-internal-header--hero"><div><h1>Email delivery exceptions</h1><p>Verify acceptance in the provider logs before recording an outcome. Do not enter credentials or message content.</p><a href="{% url 'internal_ops:automation_center' %}">Automation Center</a></div></section>
 <section class="li-panel">
 {% for delivery in deliveries %}
 <article style="padding:16px;border-bottom:1px solid #ddd">
@@ -17,6 +17,6 @@
 {% endif %}
 </article>
 {% empty %}<p>No delivery exceptions.</p>{% endfor %}
-<nav>{% if deliveries.has_previous %}<a href="?page={{ deliveries.previous_page_number }}">Previous</a>{% endif %} Page {{ deliveries.number }} of {{ deliveries.paginator.num_pages }} {% if deliveries.has_next %}<a href="?page={{ deliveries.next_page_number }}">Next</a>{% endif %}</nav>
+<nav class="lp-internal-pagination" aria-label="Delivery exception pages">{% if deliveries.has_previous %}<a href="?page={{ deliveries.previous_page_number }}">Previous</a>{% endif %} Page {{ deliveries.number }} of {{ deliveries.paginator.num_pages }} {% if deliveries.has_next %}<a href="?page={{ deliveries.next_page_number }}">Next</a>{% endif %}</nav>
 </section>
 {% endblock %}

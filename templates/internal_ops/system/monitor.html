@@ -2,12 +2,12 @@
 {% block title %}System Monitor | LumisPixel Internal{% endblock %}
 {% block page_title %}System Monitor{% endblock %}
 {% block content %}
-<section class="li-page-head">
+<section class="li-page-head lp-internal-header lp-internal-header--hero">
   <div><span class="li-kicker">Operations health</span><h1>System monitoring & alerts</h1><p>Track support operations, platform configuration, and actionable internal alerts from one place.</p></div>
-  {% if can_run_checks %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button" type="submit"><i class="bi bi-arrow-repeat"></i> Run checks</button></form>{% endif %}
+  {% if can_run_checks %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Run checks</button></form>{% endif %}
 </section>
 
-<section class="li-metric-grid">
+<section class="li-metric-grid lp-internal-metrics">
   <article><span>Open alerts</span><strong>{{ open_count }}</strong></article>
   <article><span>Critical</span><strong>{{ critical_count }}</strong></article>
   <article><span>Warnings</span><strong>{{ warning_count }}</strong></article>
@@ -20,7 +20,7 @@
   <div class="li-health-list">
     {% for check in checks %}
     <article class="li-health-item {% if check.healthy %}is-healthy{% else %}is-{{ check.severity }}{% endif %}">
-      <div class="li-health-icon"><i class="bi {% if check.healthy %}bi-check-circle{% elif check.severity == 'critical' %}bi-exclamation-octagon{% else %}bi-exclamation-triangle{% endif %}"></i></div>
+      <div class="li-health-icon"><i class="bi {% if check.healthy %}bi-check-circle{% elif check.severity == 'critical' %}bi-exclamation-octagon{% else %}bi-exclamation-triangle{% endif %}" aria-hidden="true"></i></div>
       <div><strong>{{ check.label }}</strong><span>{{ check.component }}</span><p>{{ check.detail }}</p></div>
       <em>{% if check.healthy %}Healthy{% else %}{{ check.severity|title }}{% endif %}</em>
     </article>
