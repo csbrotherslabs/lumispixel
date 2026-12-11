@@ -72,3 +72,16 @@ class EmailOperationsGateTests(TestCase):
         client.force_login(self.admin)
         self.assertEqual(client.post(self.lookup).status_code, 403)
         fetch.assert_not_called()
+
+
+    def test_historical_error_strings_not_rendered(self):
+        marker = "PRIVATE-DIAGNOSTIC-IW26B"
+        EmailDelivery.objects.filter(pk=self.delivery.pk).update(status="uncertain", last_error=marker)
+        EmailAttempt.objects.filter(pk=self.attempt.pk).update(error_code=marker)
+        self.client.force_login(self.admin)
+        for url in (self.detail, self.dashboard, reverse("internal_ops:email_exceptions")):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, marker)
+                self.assertIn("no-store", response.headers["Cache-Control"])

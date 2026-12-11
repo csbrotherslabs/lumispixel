@@ -33,21 +33,31 @@
         <nav class="li-nav" aria-label="LumisPixel Internal navigation" data-sidebar-nav>
             <a class="{% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}" href="{% url 'internal_ops:dashboard' %}" title="Command Center"><i class="bi bi-grid-1x2"></i><span>Command Center</span></a>
             <span class="li-nav__section">Operations</span>
+            {% if request.internal_module_access.customers %}
             <a class="{% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'customer_detail' %}is-active{% endif %}" href="{% url 'internal_ops:customers' %}" title="Customers"><i class="bi bi-people"></i><span>Customers</span></a>
+            {% endif %}
             <a class="{% if request.resolver_match.url_name == 'tickets' or request.resolver_match.url_name == 'ticket_detail' %}is-active{% endif %}" href="{% url 'internal_ops:tickets' %}" title="Tickets"><i class="bi bi-ticket-perforated"></i><span>Tickets</span></a>
             <a class="{% if request.resolver_match.url_name == 'employees' or request.resolver_match.url_name == 'employee_create' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' %}is-active{% endif %}" href="{% url 'internal_ops:employees' %}" title="Employees"><i class="bi bi-person-badge"></i><span>Employees</span></a>
             <span class="li-nav__section">Intelligence</span>
+            {% if request.internal_module_access.ai_operations %}
             <a class="{% if request.resolver_match.url_name == 'ai_operations' %}is-active{% endif %}" href="{% url 'internal_ops:ai_operations' %}" title="AI Operations"><i class="bi bi-stars"></i><span>AI Operations</span></a>
+            {% endif %}
+            {% if request.internal_module_access.storage_operations %}
             <a class="{% if request.resolver_match.url_name == 'storage_operations' %}is-active{% endif %}" href="{% url 'internal_ops:storage_operations' %}" title="Storage"><i class="bi bi-hdd-stack"></i><span>Storage</span></a>
+            {% endif %}
+            {% if request.internal_module_access.billing_operations %}
             <a class="{% if request.resolver_match.url_name == 'billing_operations' %}is-active{% endif %}" href="{% url 'internal_ops:billing_operations' %}" title="Billing & Usage"><i class="bi bi-credit-card"></i><span>Billing & Usage</span></a>
+            {% endif %}
             <a href="#" title="Reports"><i class="bi bi-graph-up-arrow"></i><span>Reports</span><em>Soon</em></a>
-            {% if request.user.is_superuser and request.user.is_active %}
+            {% if request.internal_module_access.automation_center %}
             <a class="{% if request.resolver_match.url_name == 'automation_center' or request.resolver_match.url_name == 'email_operations' or request.resolver_match.url_name == 'email_exceptions' or request.resolver_match.url_name == 'email_delivery_detail' %}is-active{% endif %}" href="{% url 'internal_ops:automation_center' %}" title="Automation Center"><i class="bi bi-gear-wide-connected"></i><span>Automation Center</span></a>
             {% endif %}
             <span class="li-nav__section">Governance</span>
             <a class="{% if request.resolver_match.url_name == 'approvals' or request.resolver_match.url_name == 'approval_create' or request.resolver_match.url_name == 'approval_detail' or request.resolver_match.url_name == 'approved_operation' %}is-active{% endif %}" href="{% url 'internal_ops:approvals' %}" title="Approvals"><i class="bi bi-check2-square"></i><span>Approvals</span></a>
             <a class="{% if request.resolver_match.url_name == 'audit' or request.resolver_match.url_name == 'audit_detail' or request.resolver_match.url_name == 'audit_export' %}is-active{% endif %}" href="{% url 'internal_ops:audit' %}" title="Audit"><i class="bi bi-shield-check"></i><span>Audit</span></a>
+            {% if request.internal_module_access.system %}
             <a class="{% if request.resolver_match.url_name == 'system' or request.resolver_match.url_name == 'system_alert_action' %}is-active{% endif %}" href="{% url 'internal_ops:system' %}" title="System"><i class="bi bi-activity"></i><span>System</span></a>
+            {% endif %}
         </nav>
         <div class="li-sidebar__footer">
             <div class="li-sidebar__identity">

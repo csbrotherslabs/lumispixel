@@ -5,9 +5,10 @@ from django.utils.dateparse import parse_datetime
 
 def reconciliation_health(backlog, now=None):
     now = now or timezone.now()
-    finished = cache.get("email:reconcile:last_finished")
+    heartbeat = cache.get_many(("email:reconcile:last_finished", "email:reconcile:last_result"))
+    finished = heartbeat.get("email:reconcile:last_finished")
     stamp = parse_datetime(finished) if isinstance(finished, str) else None
-    result = cache.get("email:reconcile:last_result")
+    result = heartbeat.get("email:reconcile:last_result")
     if not stamp or timezone.is_naive(stamp):
         state = "Unknown"
     elif now - stamp > timedelta(minutes=5):

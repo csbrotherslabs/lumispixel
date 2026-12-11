@@ -131,7 +131,7 @@ class Gallery(models.Model):
                 name="gallery_expiry_after_publish",
             ),
         ]
-        indexes = [
+        indexes = [models.Index(fields=["-storage_used","-id"], name="iw3_gallery_storage_idx"), 
             models.Index(fields=["photographer", "status", "-created_at"], name="gallery_owner_status_created"),
             models.Index(fields=["photographer", "deleted_at", "archived_at", "-created_at"], name="gallery_owner_active_date"),
         ]

@@ -49,12 +49,12 @@
         </span>
         <div class="notification-card__body">
           <div class="notification-card__meta"><span>{{ notification.get_category_display }}</span><time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|timesince }} ago</time>{% if not notification.is_read %}<b>New</b>{% endif %}</div>
-          <h2>{{ notification.title }}</h2><p>{{ notification.message }}</p>
-          {% if notification.safe_action_url %}<a class="notification-card__action" href="{{ notification.safe_action_url }}">{{ notification.action_label|default:"View details" }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+          <h2>{{ notification.display_title }}</h2><p>{{ notification.display_message }}</p>
+          {% if notification.display_action_url %}<a class="notification-card__action" href="{{ notification.display_action_url }}">{{ notification.display_action_label|default:"View details" }} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
         </div>
         <div class="notification-card__controls">
-          <form method="post" action="{% url 'notifications:mark-read' notification.pk %}">{% csrf_token %}<input type="hidden" name="return_query" value="{{ return_query }}">{% if notification.is_read %}<input type="hidden" name="state" value="unread"><button type="submit" title="Mark as unread" aria-label="Mark {{ notification.title }} as unread"><i class="bi bi-envelope" aria-hidden="true"></i></button>{% else %}<button type="submit" title="Mark as read" aria-label="Mark {{ notification.title }} as read"><i class="bi bi-check2" aria-hidden="true"></i></button>{% endif %}</form>
-          <form method="post" action="{% url 'notifications:dismiss' notification.pk %}">{% csrf_token %}<input type="hidden" name="return_query" value="{{ return_query }}"><button type="submit" title="Dismiss notification" aria-label="Dismiss {{ notification.title }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button></form>
+          <form method="post" action="{% url 'notifications:mark-read' notification.pk %}">{% csrf_token %}<input type="hidden" name="return_query" value="{{ return_query }}">{% if notification.is_read %}<input type="hidden" name="state" value="unread"><button type="submit" title="Mark as unread" aria-label="Mark {{ notification.display_title }} as unread"><i class="bi bi-envelope" aria-hidden="true"></i></button>{% else %}<button type="submit" title="Mark as read" aria-label="Mark {{ notification.display_title }} as read"><i class="bi bi-check2" aria-hidden="true"></i></button>{% endif %}</form>
+          <form method="post" action="{% url 'notifications:dismiss' notification.pk %}">{% csrf_token %}<input type="hidden" name="return_query" value="{{ return_query }}"><button type="submit" title="Dismiss notification" aria-label="Dismiss {{ notification.display_title }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button></form>
         </div>
       </article>
       {% empty %}

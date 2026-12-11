@@ -1,0 +1,1 @@
+{% if navigation.first_url or navigation.next_url %}<nav class="gov-actions" aria-label="{{ page_label|default:'Record pages' }}">{% if navigation.first_url %}<a href="{{ navigation.first_url }}">First page</a>{% endif %}{% if navigation.next_url %}<a href="{{ navigation.next_url }}">Next page</a>{% endif %}</nav>{% endif %}

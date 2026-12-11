@@ -7,7 +7,7 @@ from django.urls import reverse
 from apps.accounts.models import ClientProfile, PhotographerProfile, User
 from apps.dashboard.test_dashboard import make_user
 from apps.internal_ops.decorators import internal_employee_required
-from apps.internal_ops.models import EmployeeProfile
+from apps.internal_ops.models import Department, EmployeeProfile, InternalRole
 from apps.notifications.models import Notification
 from apps.notifications.templatetags.notification_tags import unread_notifications
 
@@ -22,9 +22,12 @@ class AccountNavigationTests(TestCase):
             user=cls.owner, slug="nav-owner", onboarding_completed=True,
         )
         cls.employee_user = make_user("nav-employee@example.com", User.PrimaryRole.CLIENT)
+        department = Department.objects.get(code="customer-support")
+        role = InternalRole.objects.create(name="Navigation support specialist",
+            code="nav-support-specialist", department=department)
         cls.employee = EmployeeProfile.objects.create(
             user=cls.employee_user, employee_id="NAV-01", title="Support Specialist",
-            status=EmployeeProfile.Status.ACTIVE,
+            department=department, role=role, status=EmployeeProfile.Status.ACTIVE,
         )
         Notification.objects.bulk_create([
             Notification(recipient=cls.customer, title="Synthetic", message="Test") for _ in range(12)
@@ -79,7 +82,7 @@ class AccountNavigationTests(TestCase):
         self.assertContains(response, 'class="lp-account-role">Administrator</small>')
         self.assertNotContains(response, 'aria-label="Notifications, 1 unread"')
 
-    def test_internal_count_shares_employee_relation_query(self):
+    def test_internal_count_uses_scoped_query_and_request_local_cache(self):
         request = RequestFactory().get("/internal/")
         request.user = User.objects.get(pk=self.employee_user.pk)
 
@@ -89,7 +92,8 @@ class AccountNavigationTests(TestCase):
             self.assertEqual(unread_notifications({"request": req}), 1)
             return HttpResponse("ok")
 
-        with self.assertNumQueries(1):
+        # One joined identity read plus one authorization-scoped unread count.
+        with self.assertNumQueries(2):
             self.assertEqual(endpoint(request).status_code, 200)
         with self.assertNumQueries(0):
             self.assertEqual(unread_notifications({"request": request}), 1)
@@ -101,3 +105,9 @@ class AccountNavigationTests(TestCase):
         self.assertIn('aria-label="Notifications"', html)
         self.assertNotIn("lp-notification-count", html)
         self.assertIn("data-notification-open", html)
+
+    def test_roleless_employee_cannot_enter_internal_but_keeps_customer_notifications(self):
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(role=None)
+        self.client.force_login(self.employee_user)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+        self.assertContains(self.client.get(reverse("core:index")), 'aria-label="Notifications, 1 unread"')

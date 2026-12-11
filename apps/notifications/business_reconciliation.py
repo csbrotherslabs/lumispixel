@@ -1,6 +1,6 @@
 """Read-only business-to-outbox checks; never reconstruct a secret or resend."""
 from datetime import timedelta
-from django.db.models import Exists, OuterRef, Value, CharField
+from django.db.models import Exists, OuterRef, Value, CharField, Count, Window
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 from apps.clients.models import ClientInvoice, Contract
@@ -44,5 +44,11 @@ def missing_email_queries():
     return results
 
 def snapshot():
-    return [{"kind": kind, "count": qs.count(), "sample_ids": list(qs.order_by("pk").values_list("pk", flat=True)[:25])}
-            for kind, qs in missing_email_queries().items()]
+    result = []
+    for kind, qs in missing_email_queries().items():
+        # Count matching records and sample their identifiers in a single query.
+        rows = list(qs.order_by("pk").annotate(_matching=Window(Count("pk")))
+                    .values_list("pk", "_matching")[:25])
+        result.append({"kind": kind, "count": rows[0][1] if rows else 0,
+                       "sample_ids": [pk for pk, _ in rows]})
+    return result

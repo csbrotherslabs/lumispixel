@@ -19,7 +19,7 @@
                 {% if not editing %}<label class="emp-label">Work email{{ form.email }}{{ form.email.errors }}<span class="emp-help">Existing LumisPixel accounts keep their current customer/photographer access.</span></label><label class="emp-label">Employee ID{{ form.employee_id }}{{ form.employee_id.errors }}<span class="emp-help">{{ form.employee_id.help_text }}</span></label>{% endif %}
                 <label class="emp-label">Job title{{ form.title }}{{ form.title.errors }}</label>
                 <label class="emp-label">Department{{ form.department }}{{ form.department.errors }}</label>
-                <label class="emp-label">Internal role{{ form.role }}{{ form.role.errors }}<span class="emp-help">Executive roles can only be assigned by a Superuser or Executive.</span></label>
+                <label class="emp-label">Internal role{{ form.role }}{{ form.role.errors }}<span class="emp-help">Active employees need a valid department and role. Executive and HR privileges can only be assigned by an Executive or Superuser.</span></label>
                 <label class="emp-label">Manager{{ form.manager }}{{ form.manager.errors }}</label>
                 <label class="emp-label">Hire date{{ form.hire_date }}{{ form.hire_date.errors }}</label>
                 {% if editing %}<label class="emp-label">Access / employment status{{ form.status }}{{ form.status.errors }}</label>{% endif %}

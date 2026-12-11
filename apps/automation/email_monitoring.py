@@ -81,10 +81,12 @@ def email_snapshot(days, now=None):
         retry=Count("pk", filter=Q(status="retry")),
         uncertain=Count("pk", filter=Q(status="uncertain")),
         dead=Count("pk", filter=Q(status__in=["dead", "failed"])),
+        brevo_accepted=Count("pk", filter=Q(status="sent", current_message_id__isnull=False)),
+        partial_delivery=Count("pk", filter=Q(delivered_count__gt=0, has_delivery=False)),
+        accepted_delivered=Count("pk", filter=Q(status="sent", has_delivery=True)),
     )
-    counts["brevo_accepted"] = rows.filter(status="sent", current_message_id__isnull=False).count()
-    counts["partial_delivery"] = rows.filter(delivered_count__gt=0, has_delivery=False).count()
-    counts["delivery_evidence_rate"] = round(100*rows.filter(status="sent", has_delivery=True).count()/counts["brevo_accepted"], 1) if counts["brevo_accepted"] else None
+    accepted_delivered = counts.pop("accepted_delivered")
+    counts["delivery_evidence_rate"] = round(100*accepted_delivered/counts["brevo_accepted"], 1) if counts["brevo_accepted"] else None
     events = BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now)
     event_counts = events.aggregate(total=Count("pk"), unmatched=Count("pk", filter=Q(delivery__isnull=True)))
     event_types = list(events.order_by("event").values("event").annotate(total=Count("pk")))

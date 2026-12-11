@@ -30,6 +30,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-HR-001",
             title="People Operations",
             department=self.hr_department,
+            role=InternalRole.objects.create(name="HR operator", code="iw2-test-hr", department=self.hr_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
         self.executive_user = self._user("exec@lumispixel.test", "Evan", "Executive")
@@ -38,6 +39,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-EX-001",
             title="COO",
             department=self.executive_department,
+            role=InternalRole.objects.create(name="Executive operator", code="iw2-test-exec", department=self.executive_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
         self.regular_user = self._user("engineer@lumispixel.test", "Riley", "Engineer")
@@ -46,6 +48,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-EN-001",
             title="Engineer",
             department=self.engineering_department,
+            role=InternalRole.objects.create(name="Engineering operator", code="iw2-test-eng", department=self.engineering_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
 
@@ -89,7 +92,7 @@ class EmployeeManagementTests(TestCase):
             "employee_id": "lp-cs-101",
             "title": "Support Specialist",
             "department": self.engineering_department.pk,
-            "role": "",
+            "role": self.regular_employee.role_id,
             "manager": "",
             "hire_date": "2026-09-15",
         })
@@ -112,7 +115,7 @@ class EmployeeManagementTests(TestCase):
             "employee_id": "LP-OPS-202",
             "title": "Operations Analyst",
             "department": self.engineering_department.pk,
-            "role": "",
+            "role": self.regular_employee.role_id,
             "manager": "",
             "hire_date": "",
         })
@@ -180,7 +183,7 @@ class EmployeeManagementTests(TestCase):
             last_name="Engineer",
             title="Senior Engineer",
             department=self.engineering_department,
-            role=None,
+            role=self.regular_employee.role,
             manager=self.executive_employee,
             status=EmployeeProfile.Status.ACTIVE,
             hire_date=None,

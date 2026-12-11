@@ -10,12 +10,17 @@ from .employee_services import (
     EmployeeInvitationError,
     EmployeeManagementError,
     create_employee,
+    can_manage_employee_target,
     is_employee_manager,
     send_employee_invitation,
     update_employee,
 )
 from .governance import actor_for_request, record_audit
+from .audit_permissions import project_events, summary_rows, visible_audit_events
 from .models import Department, EmployeeProfile, InternalAuditEvent
+from .record_permissions import (can_view_employee_private, directory_manager_visible, visible_employees)
+from .access import eligible_employee
+from .pagination import window
 
 
 def _base_context(request, active_nav="employees"):
@@ -30,7 +35,8 @@ def _base_context(request, active_nav="employees"):
 
 @internal_employee_required
 def employee_list(request):
-    employees = EmployeeProfile.objects.select_related("user", "department", "role", "manager__user")
+    scope = visible_employees(request.user)
+    employees = scope.select_related("user", "department", "role", "manager__user", "manager__department", "manager__role")
     q = request.GET.get("q", "").strip()
     department = request.GET.get("department", "all")
     status = request.GET.get("status", "all")
@@ -41,28 +47,39 @@ def employee_list(request):
     if status != "all":
         employees = employees.filter(status=status)
     context = _base_context(request)
+    totals = scope.aggregate(total_count=Count("pk"),
+        active_count=Count("pk", filter=Q(status=EmployeeProfile.Status.ACTIVE)),
+        invited_count=Count("pk", filter=Q(status=EmployeeProfile.Status.INVITED)),
+        suspended_count=Count("pk", filter=Q(status=EmployeeProfile.Status.SUSPENDED)))
+    if not context["can_manage_employees"]:
+        totals["invited_count"] = totals["suspended_count"] = None
+    rows, navigation = window(request, employees, ("pk",))
+    for row in rows:
+        row.show_private_access = can_view_employee_private(request.user, row, request.employee_profile)
+        row.show_manager = directory_manager_visible(request.user, row.manager, request.employee_profile)
     context.update({
-        "employees": employees[:250], "query": q, "selected_department": department, "selected_status": status,
-        "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees")).order_by("name"),
+        "employees": rows, "navigation": navigation, "query": q, "selected_department": department, "selected_status": status,
+        "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees", filter=Q(employees__in=scope))).order_by("name"),
         "status_choices": EmployeeProfile.Status.choices,
-        "total_count": EmployeeProfile.objects.count(),
-        "active_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).count(),
-        "invited_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.INVITED).count(),
-        "suspended_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.SUSPENDED).count(),
+        **totals,
     })
     return render(request, "internal_ops/employees/list.html", context)
 
 
 @internal_employee_required
 def employee_detail(request, employee_id):
-    target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role", "manager__user"), employee_id=employee_id)
+    target = get_object_or_404(visible_employees(request.user).select_related("user", "department", "role", "manager__user", "manager__department", "manager__role"), employee_id=employee_id)
     context = _base_context(request)
     audit_events = []
     if context["can_manage_employees"]:
-        audit_events = InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id).select_related("actor__user")[:30]
+        audit_events = project_events(summary_rows(visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id))[:30], include_metadata=False)
     context.update({
         "target_employee": target,
-        "direct_reports": target.direct_reports.select_related("user", "department", "role").order_by("user__last_name", "user__first_name")[:50],
+        "can_manage_target": can_manage_employee_target(request.user, target, request.employee_profile),
+        "direct_reports": visible_employees(request.user).filter(manager=target).select_related("user", "department", "role").order_by("user__last_name", "user__first_name")[:50],
+        "show_private_access": can_view_employee_private(request.user, target, request.employee_profile),
+        "show_manager": directory_manager_visible(request.user, target.manager, request.employee_profile),
+        "target_has_internal_access": eligible_employee(target) or (target.user.is_superuser and target.user.is_active),
         "audit_events": audit_events,
     })
     return render(request, "internal_ops/employees/detail.html", context)
@@ -100,6 +117,8 @@ def employee_edit(request, employee_id):
     if not is_employee_manager(request.user, actor):
         return HttpResponseForbidden("You do not have permission to manage LumisPixel employees.")
     target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role", "manager__user"), employee_id=employee_id)
+    if not can_manage_employee_target(request.user, target, actor):
+        return HttpResponseForbidden("You do not have permission to manage this employee.")
     initial = {
         "first_name": target.user.first_name, "last_name": target.user.last_name, "title": target.title,
         "department": target.department_id, "role": target.role_id, "manager": target.manager_id,
@@ -125,7 +144,9 @@ def employee_resend_invitation(request, employee_id):
     actor = actor_for_request(request)
     if not is_employee_manager(request.user, actor):
         return HttpResponseForbidden("You do not have permission to manage LumisPixel employees.")
-    target = get_object_or_404(EmployeeProfile.objects.select_related("user"), employee_id=employee_id)
+    target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role"), employee_id=employee_id)
+    if not can_manage_employee_target(request.user, target, actor):
+        return HttpResponseForbidden("You do not have permission to invite this employee.")
     try:
         delivery = send_employee_invitation(request, target, created_user=not target.user.has_usable_password())
     except EmployeeInvitationError as exc:

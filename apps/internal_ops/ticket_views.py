@@ -65,7 +65,7 @@ class TicketUpdateForm(forms.Form):
 @require_GET
 def ticket_list(request):
     scope = visible_tickets(request.user)
-    tickets = scope.select_related("requester", "assignee__user", "queue")
+    tickets = scope.select_related("requester", "assignee__user", "queue").defer("description")
     now = timezone.now()
     active = ~Q(status__in=FINAL)
     metrics = scope.aggregate(
@@ -113,7 +113,7 @@ def ticket_list(request):
     })
 
 
-@internal_employee_required
+@internal_employee_required(conceal_ineligible_assignment=True)
 @never_cache
 @require_http_methods(["GET", "POST"])
 def ticket_detail(request, reference):

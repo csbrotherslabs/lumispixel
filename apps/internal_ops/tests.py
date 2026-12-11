@@ -50,8 +50,10 @@ class InternalWorkspaceTests(TestCase):
     def test_command_center_shows_workspace_modules_and_activity_metric(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("internal_ops:dashboard"))
-        for module in ["Customers", "Tickets", "Employees", "AI Operations", "Billing &amp; Usage", "Reports", "Audit", "System"]:
+        for module in ["Customers", "Tickets", "Employees", "Reports", "Audit", "System"]:
             self.assertContains(response, module)
+        for name in ("ai_operations", "storage_operations", "billing_operations", "automation_center"):
+            self.assertNotContains(response, reverse(f"internal_ops:{name}"))
         self.assertContains(response, "Activity today")
         self.assertContains(response, "Workspace status")
 
@@ -91,3 +93,47 @@ class InternalWorkspaceTests(TestCase):
         superuser = User.objects.create_superuser(email="admin-nav@lumispixel.com", password="test-pass-123")
         self.client.force_login(superuser)
         self.assertContains(self.client.get(reverse("core:index")), "LumisPixel Internal")
+
+
+
+    def test_role_revocation_denies_existing_session_without_new_dashboard_audit(self):
+        self.client.force_login(self.user)
+        url = reverse("internal_ops:dashboard")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        before = InternalAuditEvent.objects.filter(action="internal.dashboard.view").count()
+        InternalRole.objects.filter(pk=self.role.pk).update(is_active=False)
+        for method in (self.client.get, self.client.head, self.client.post):
+            self.assertEqual(method(url).status_code, 403)
+        self.assertEqual(InternalAuditEvent.objects.filter(action="internal.dashboard.view").count(), before)
+
+    def test_inactive_department_denies_workspace_entry(self):
+        self.client.force_login(self.user)
+        Department.objects.filter(pk=self.department.pk).update(is_active=False)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+
+    def test_missing_role_denies_workspace_entry(self):
+        self.client.force_login(self.user)
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(role=None)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+
+    def test_missing_department_denies_workspace_entry(self):
+        self.client.force_login(self.user)
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(department=None)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+
+    def test_mismatched_department_denies_workspace_entry(self):
+        self.client.force_login(self.user)
+        other = Department.objects.get(code="engineering")
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(department=other)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+
+    def test_company_wide_active_role_with_active_department_can_enter(self):
+        self.client.force_login(self.user)
+        InternalRole.objects.filter(pk=self.role.pk).update(department=None)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 200)
+
+    def test_inactive_superuser_is_not_eligible_for_internal_entry(self):
+        from .access import can_enter_internal
+        admin = User.objects.create_superuser(email="inactive-admin@example.com", password="test-pass-123")
+        admin.is_active = False
+        self.assertFalse(can_enter_internal(admin))

@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -7,14 +7,14 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.automation.models import AutomationJob
 from apps.automation.monitoring import snapshot
 from apps.automation.recovery import retry_failed
-from .decorators import internal_employee_required
+from .access import Capability
+from .decorators import internal_capability_required
+from .pagination import window
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AUTOMATION_READ)
 @require_GET
 def automation_center(request):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from apps.dashboard.financial_automation import financial_metrics
     from .models import SupportNotificationEvent
     from .support_notification_events import snapshot as support_snapshot
@@ -30,11 +30,9 @@ def automation_center(request):
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AUTOMATION_RETRY)
 @require_POST
 def automation_retry(request, job_id):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     get_object_or_404(AutomationJob, pk=job_id)
     try:
         retry_failed(job_id=job_id, user=request.user, reason=request.POST.get("reason"))
@@ -45,24 +43,21 @@ def automation_retry(request, job_id):
     return redirect("internal_ops:automation_center")
 
 
-@internal_employee_required
+@internal_capability_required(Capability.EMAIL_READ)
 @require_GET
 def email_exceptions(request):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from apps.notifications.models import EmailDelivery
-    rows = EmailDelivery.objects.filter(status__in=["uncertain", "dead", "failed"]).order_by("-created_at", "-pk")
+    rows = EmailDelivery.objects.filter(status__in=["uncertain", "dead", "failed"]).only(
+        "pk", "status", "attempt_count", "last_attempt_at", "last_error", "created_at").order_by("-created_at", "-pk")
     return render(request, "internal_ops/automation/email_exceptions.html", {
         "employee": request.employee_profile, "is_internal_superuser": True,
         "deliveries": Paginator(rows, 50).get_page(request.GET.get("page")),
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.EMAIL_MANAGE)
 @require_POST
 def email_resolve(request, delivery_id):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from apps.notifications.models import EmailDelivery
     from apps.automation.email_recovery import resolve_email
     get_object_or_404(EmailDelivery, pk=delivery_id)
@@ -76,15 +71,14 @@ def email_resolve(request, delivery_id):
     return redirect("internal_ops:email_exceptions")
 
 
-@internal_employee_required
+@internal_capability_required(Capability.EMAIL_READ)
 @require_GET
 def email_operations(request):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from datetime import timedelta
     from django.utils import timezone
     from apps.automation.email_monitoring import PERIODS, FILTERS, delivery_rows, filtered_rows, email_snapshot
-    from apps.notifications.models import BrevoEmailEvent
+    from apps.notifications.models import BrevoEmailEvent, EmailAttempt
+    from django.db.models import Prefetch
     try:
         days = int(request.GET.get("days", 7))
     except (TypeError, ValueError):
@@ -97,7 +91,8 @@ def email_operations(request):
     now = timezone.now()
     metrics, events, event_types, backlog = email_snapshot(days, now)
     from apps.automation.email_health import reconciliation_health
-    rows = filtered_rows(delivery_rows(days, now), status).order_by("-created_at", "-pk")
+    rows = filtered_rows(delivery_rows(days, now), status).only("pk", "status", "created_at",
+        "lifecycle_kind", "attempt_count", "sent_at").order_by("-created_at", "-pk")
     query = request.GET.get("q", "").strip()[:80]
     if query:
         rows = rows.filter(pk=int(query)) if query.isascii() and query.isdecimal() and len(query) <= 18 else rows.none()
@@ -110,24 +105,24 @@ def email_operations(request):
         item["delivered_pct"] = round(100 * item["delivered"] / peak)
     from apps.notifications.business_reconciliation import snapshot as business_snapshot
     from apps.notifications.intents import missing_intents
+    intents = missing_intents()
     return render(request, "internal_ops/automation/email_operations.html", {
-        "missing_intents": missing_intents().order_by("created_at")[:25],
-        "missing_intent_count": missing_intents().count(),
+        "missing_intents": intents.order_by("created_at", "pk")[:25],
+        "missing_intent_count": intents.count(),
         "business_missing": business_snapshot(),
         "employee": request.employee_profile, "is_internal_superuser": True,
         "days": days, "periods": PERIODS, "selected_status": status, "filters": FILTERS,
         "query": query, "daily": daily, "reconciliation_health": reconciliation_health(backlog, now),
         "metrics": metrics, "events": events, "event_types": event_types, "backlog": backlog,
-        "deliveries": Paginator(rows.prefetch_related("attempt_history"), 50).get_page(request.GET.get("page")),
+        "deliveries": Paginator(rows.prefetch_related(Prefetch("attempt_history",
+            queryset=EmailAttempt.objects.order_by("-number")[:3], to_attr="preview_attempts")), 50).get_page(request.GET.get("page")),
         "recent_events": BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now).order_by("-received_at", "-pk")[:25],
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.EMAIL_MANAGE)
 @require_POST
 def email_intent_cancel(request, intent_id):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from apps.notifications.models import EmailIntent
     from apps.notifications.intents import cancel_missing_intent
     get_object_or_404(EmailIntent, pk=intent_id)
@@ -140,31 +135,31 @@ def email_intent_cancel(request, intent_id):
     return redirect("internal_ops:email_operations")
 
 
-@internal_employee_required
+@internal_capability_required(Capability.EMAIL_READ)
 @require_GET
 def email_delivery_detail(request, delivery_id):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from apps.notifications.models import EmailDelivery
     from apps.notifications.provider_lookup import recipient_outcomes
     from apps.notifications.brevo_webhook import digest
-    delivery = get_object_or_404(EmailDelivery, pk=delivery_id)
-    attempts = list(delivery.attempt_history.order_by("-number"))
+    delivery = get_object_or_404(EmailDelivery.objects.only("pk", "status", "lifecycle_kind",
+        "attempt_count", "recipients"), pk=delivery_id)
+    attempts, navigation = window(request, delivery.attempt_history.all(), ("-number", "-pk"))
     current = next((a for a in attempts if a.number == delivery.attempt_count), None)
+    if current is None:
+        current = delivery.attempt_history.filter(number=delivery.attempt_count).first()
     outcomes = recipient_outcomes(current) if current and current.transport == "brevo" else {}
     recipients = [{"number": i, "outcome": outcomes.get(digest(address.strip().casefold()), "unknown")}
                   for i, address in enumerate(delivery.recipients, 1)]
     return render(request, "internal_ops/automation/email_delivery_detail.html", {
         "employee": request.employee_profile, "is_internal_superuser": True,
         "delivery": delivery, "attempts": attempts, "current": current, "recipients": recipients,
+        "navigation": navigation,
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.EMAIL_MANAGE)
 @require_POST
 def email_reconcile_provider(request, delivery_id):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from django.core.cache import cache
     from apps.notifications.models import EmailDelivery
     from apps.notifications.provider_lookup import fetch_evidence
@@ -190,11 +185,9 @@ def email_reconcile_provider(request, delivery_id):
     return redirect("internal_ops:email_delivery_detail", delivery_id=delivery.pk)
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AUTOMATION_RETRY)
 @require_POST
 def support_notification_retry(request, event_id):
-    if not request.user.is_superuser or not request.user.is_active:
-        raise PermissionDenied
     from .models import SupportNotificationEvent
     from .support_notification_events import retry_failed
     get_object_or_404(SupportNotificationEvent, pk=event_id)

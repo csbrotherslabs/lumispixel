@@ -6,7 +6,10 @@ from django.utils import timezone
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
 
+from .access import can_enter_internal
+from .approval_permissions import visible_approvals
 from .models import ApprovalRequest, EmployeeProfile, InternalAuditEvent
+from .approval_validation import RESOURCE_KINDS, fresh_actor, request_digest, validate_request
 
 
 def actor_for_request(request):
@@ -56,6 +59,8 @@ def _notify(users, *, title, message, approval):
         if not user or user.pk in seen:
             continue
         seen.add(user.pk)
+        if not visible_approvals(user).filter(pk=approval.pk).exists():
+            continue
         notify_user(
             recipient=user,
             category=Notification.Category.SYSTEM,
@@ -72,19 +77,35 @@ def can_review_approval(user, employee, approval):
         return False
     if approval.requester_id and employee and approval.requester_id == employee.pk:
         return False
+    if not can_enter_internal(user, employee):
+        return False
     if user.is_superuser:
         return True
-    if not employee or employee.status != EmployeeProfile.Status.ACTIVE:
-        return False
     if employee.role and employee.role.is_executive:
         return True
     if employee.department and employee.department.code == "executive":
         return True
-    return bool(approval.approver_department_id and employee.department_id == approval.approver_department_id)
+    if approval.kind in RESOURCE_KINDS:
+        return bool(approval.approver_department_id and approval.approver_department.is_active
+                    and approval.approver_department.code == "finance" and employee.department.code == "finance")
+    if approval.kind != ApprovalRequest.Kind.OTHER:
+        return False
+    return bool(approval.approver_department_id and approval.approver_department.is_active
+                and employee.department_id == approval.approver_department_id)
 
 
 @transaction.atomic
 def create_approval(*, requester_user, requester_employee, kind, risk_level, title, reason, target_type="", target_id="", proposed_changes=None, approver_department=None):
+    requester_user, requester_employee = fresh_actor(requester_user, requester_employee)
+    if approver_department is not None:
+        from .models import Department
+        approver_department = Department.objects.filter(pk=approver_department.pk, is_active=True).first()
+        if approver_department is None:
+            raise ValueError("The approver department is no longer active.")
+    changes = {} if proposed_changes is None else proposed_changes
+    validate_request(user=requester_user, employee=requester_employee, kind=kind, risk=risk_level,
+        title=title, reason=reason, target_type=target_type, target_id=target_id,
+        changes=changes, department=approver_department)
     approval = ApprovalRequest.objects.create(
         requester=requester_employee,
         requester_user=requester_user,
@@ -94,7 +115,7 @@ def create_approval(*, requester_user, requester_employee, kind, risk_level, tit
         reason=reason,
         target_type=target_type,
         target_id=target_id,
-        proposed_changes=proposed_changes or {},
+        proposed_changes=changes,
         approver_department=approver_department,
     )
     record_audit(
@@ -117,11 +138,11 @@ def create_approval(*, requester_user, requester_employee, kind, risk_level, tit
     reviewers = _active_department_users(approver_department)
     if risk_level in {ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL} or not reviewers:
         reviewers += _executive_users()
-    reviewers = [user for user in reviewers if user.pk != requester_user.pk]
+    reviewers = [user for user in reviewers if can_review_approval(user, getattr(user, "employee_profile", None), approval)]
     _notify(
         reviewers,
         title=f"Approval needed: {approval.reference}",
-        message=f"{approval.get_risk_level_display()} risk — {approval.title}",
+        message="An internal approval is awaiting review.",
         approval=approval,
     )
     return approval
@@ -136,9 +157,17 @@ def decide_approval(*, approval, reviewer_user, reviewer_employee, decision, not
         raise ValueError("Invalid approval decision.")
     if not note.strip():
         raise ValueError("A decision note is required.")
+    reviewer_user, reviewer_employee = fresh_actor(reviewer_user, reviewer_employee)
     if not can_review_approval(reviewer_user, reviewer_employee, approval):
         raise PermissionError("You are not allowed to review this approval.")
 
+    if decision == ApprovalRequest.Status.APPROVED:
+        if approval.requester_user is None:
+            raise ValueError("Missing requester identity; submit a replacement request.")
+        requester, profile = fresh_actor(approval.requester_user, approval.requester)
+        validate_request(user=requester, employee=profile, kind=approval.kind, risk=approval.risk_level,
+            title=approval.title, reason=approval.reason, target_type=approval.target_type,
+            target_id=approval.target_id, changes=approval.proposed_changes, department=approval.approver_department)
     approval.status = decision
     approval.reviewed_by = reviewer_employee
     approval.reviewed_by_user = reviewer_user
@@ -156,6 +185,8 @@ def decide_approval(*, approval, reviewer_user, reviewer_employee, decision, not
         reason=approval.decision_note,
         metadata={
             "reviewer_user_id": str(reviewer_user.pk),
+            "request_digest": request_digest(approval) if decision == ApprovalRequest.Status.APPROVED else "",
+            "reviewed_at": approval.reviewed_at.isoformat(),
             "requester_user_id": str(approval.requester_user_id or ""),
             "risk_level": approval.risk_level,
             "kind": approval.kind,
@@ -165,7 +196,7 @@ def decide_approval(*, approval, reviewer_user, reviewer_employee, decision, not
         _notify(
             [approval.requester_user],
             title=f"Approval {approval.get_status_display().lower()}: {approval.reference}",
-            message=approval.decision_note,
+            message="An internal approval has been reviewed.",
             approval=approval,
         )
     return approval
@@ -176,7 +207,13 @@ def cancel_approval(*, approval, requester_user, requester_employee, reason):
     approval = ApprovalRequest.objects.select_for_update().get(pk=approval.pk)
     if approval.status != ApprovalRequest.Status.PENDING:
         raise ValueError("Only pending approvals can be cancelled.")
-    if approval.requester_user_id != requester_user.pk and not requester_user.is_superuser:
+    requester_user, requester_employee = fresh_actor(requester_user, requester_employee)
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError("A cancellation reason is required.")
+    own = approval.requester_user_id == requester_user.pk or (
+        approval.requester_user_id is None and requester_employee is not None
+        and approval.requester_id == requester_employee.pk)
+    if not own and not requester_user.is_superuser:
         raise PermissionError("Only the requester or a superuser can cancel this approval.")
     approval.status = ApprovalRequest.Status.CANCELLED
     approval.decision_note = reason.strip()
@@ -195,34 +232,23 @@ def cancel_approval(*, approval, requester_user, requester_employee, reason):
     return approval
 
 
-@transaction.atomic
 def mark_approval_executed(*, approval, executor_user, executor_employee, execution_note, execution_metadata=None):
-    approval = ApprovalRequest.objects.select_for_update().get(pk=approval.pk)
-    if approval.status != ApprovalRequest.Status.APPROVED:
-        raise ValueError("Only approved requests can be marked executed.")
-    if approval.requester_user_id == executor_user.pk:
-        raise PermissionError("The requester cannot execute their own approved request.")
-    approval.status = ApprovalRequest.Status.EXECUTED
-    approval.executed_at = timezone.now()
-    approval.save(update_fields=["status", "executed_at", "updated_at"])
-    record_audit(
-        actor=executor_employee,
-        category=InternalAuditEvent.Category.SECURITY,
-        action="approval.request.executed",
-        target_type="approval_request",
-        target_id=approval.reference,
-        summary=f"Marked approval request {approval.reference} executed",
-        reason=execution_note,
-        metadata={"executor_user_id": str(executor_user.pk), "execution": execution_metadata or {}},
-    )
-    return approval
+    """Fail closed for legacy callers; execution belongs to domain services."""
+    raise PermissionError("An approval can only be executed by its authorized domain operation.")
 
 
 def parse_proposed_changes(raw):
     raw = (raw or "").strip()
     if not raw:
         return {}
-    value = json.loads(raw)
+    if len(raw.encode("utf-8")) > 8192:
+        raise ValueError("Proposed changes exceed the supported size.")
+    def reject_constant(value):
+        raise ValueError("Nonfinite numbers are not valid JSON.")
+    try:
+        value = json.loads(raw, parse_constant=reject_constant)
+    except RecursionError as exc:
+        raise ValueError("Proposed changes are too deeply nested.") from exc
     if not isinstance(value, dict):
         raise ValueError("Proposed changes must be a JSON object.")
     return value

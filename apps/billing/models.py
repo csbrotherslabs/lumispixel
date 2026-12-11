@@ -156,7 +156,7 @@ class Subscription(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [
+        indexes = [models.Index(fields=["-created_at","-id"], name="iw3_subscription_recent_idx"), 
             models.Index(fields=["plan", "status"], name="billing_sub_plan_status"),
             models.Index(fields=["provider", "provider_subscription_id"], name="billing_sub_provider_id"),
         ]
@@ -285,7 +285,7 @@ class AIUsageTransaction(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
-        indexes = [
+        indexes = [models.Index(fields=["-created_at","-id"], name="iw3_ai_ledger_recent_idx"), 
             models.Index(fields=["account", "created_at"], name="ai_tx_acct_time_idx"),
             models.Index(fields=["kind", "created_at"], name="ai_tx_kind_time_idx"),
             models.Index(fields=["source_reference"], name="ai_tx_source_idx"),

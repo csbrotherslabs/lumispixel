@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from .decorators import internal_employee_required
 from .support_permissions import visible_audit_events
+from .audit_permissions import project_events, summary_rows
 from .models import Department, EmployeeProfile, InternalAuditEvent
 
 
@@ -33,7 +34,6 @@ def dashboard(request):
         summary="Opened LumisPixel Internal",
         metadata={
             "user_id": str(request.user.pk),
-            "user_email": request.user.email,
             "superuser": request.user.is_superuser,
         },
     )
@@ -53,15 +53,21 @@ def dashboard(request):
     ]
 
     today = timezone.localdate()
+    from datetime import datetime, time, timedelta
+    start = timezone.make_aware(datetime.combine(today, time.min))
+    end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
+    activity = visible_audit_events(request.user, InternalAuditEvent.objects.all())
+    modules = [module for module in COMMAND_CENTER_MODULES
+               if request.internal_module_access.get(module.get("url_name", "").split(":")[-1], True)]
     context = {
         "employee": profile,
         "is_internal_superuser": request.user.is_superuser,
         "employee_count": active_employees.count(),
         "department_count": len(department_cards),
         "department_cards": department_cards,
-        "recent_activity": visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))[:8],
-        "activity_today": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(created_at__date=today).count(),
-        "modules": COMMAND_CENTER_MODULES + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.user.is_superuser else []),
+        "recent_activity": project_events(summary_rows(activity).order_by("-created_at", "-pk")[:8], include_metadata=False),
+        "activity_today": activity.filter(created_at__gte=start, created_at__lt=end).count(),
+        "modules": modules + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.internal_module_access["automation_center"] else []),
     }
     request._standalone_presentation = True
     return render(request, "internal_ops/dashboard.html", context)

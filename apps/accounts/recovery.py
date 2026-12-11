@@ -92,3 +92,10 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
         if not _consume_reset_attempt(request, email):
             return HttpResponse("Too many password reset attempts. Please try again later.", status=429)
         return super().post(request, *args, **kwargs)
+
+
+class ExistingPasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    """General recovery cannot establish a password for an unused setup account."""
+    def get_user(self, uidb64):
+        user = super().get_user(uidb64)
+        return user if user is not None and user.has_usable_password() else None

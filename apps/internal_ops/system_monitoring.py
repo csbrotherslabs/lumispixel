@@ -9,6 +9,7 @@ from apps.galleries.storage import gallery_photo_storage
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
 
+from .access import eligible_employee, can_view_system_key
 from .models import EmployeeProfile, SupportTicket, SystemAlert
 
 
@@ -27,19 +28,21 @@ def _internal_users(department_codes, include_executive=False):
             department__code__in=codes,
             department__is_active=True,
             user__is_active=True,
-        ).select_related("user", "department")
-        if profile.user.email
+        ).select_related("user", "department", "role")
+        if profile.user.email and eligible_employee(profile)
     ]
 
 
 def _notify_alert(alert, department_codes):
     recipients = _internal_users(department_codes, include_executive=alert.severity == SystemAlert.Severity.CRITICAL)
     for user in recipients:
+        if not can_view_system_key(user, alert.key):
+            continue
         notify_user(
             recipient=user,
             category=Notification.Category.SYSTEM,
-            title=f"{alert.get_severity_display()}: {alert.title}",
-            message=alert.message,
+            title="System monitoring update",
+            message="Open System Monitor to review the current alert.",
             action_url="/internal/system/",
             action_label="Open System Monitor",
             metadata={"system_alert_id": alert.pk, "system_alert_key": alert.key, "severity": alert.severity},
@@ -97,7 +100,7 @@ def _dependency_result(*, results, key, component, label, check, healthy_detail,
     except Exception as exc:
         # Do not interpolate provider exceptions: they can contain URLs, credentials,
         # object keys, or other production-sensitive details.
-        logger.exception("Operational dependency check failed", extra={"dependency": component, "check_key": key})
+        logger.warning("Operational dependency check failed", extra={"dependency": component, "check_key": key})
         results.append(_result(key, component, False, label, f"{component} dependency check failed.", "critical"))
         try:
             _upsert_alert(
@@ -106,7 +109,7 @@ def _dependency_result(*, results, key, component, label, check, healthy_detail,
                 metadata={"error_type": exc.__class__.__name__}, departments=["engineering"],
             )
         except Exception:
-            logger.exception("Could not persist operational dependency alert", extra={"dependency": component, "check_key": key})
+            logger.error("Could not persist operational dependency alert", extra={"dependency": component, "check_key": key})
 
 
 def _check_database():

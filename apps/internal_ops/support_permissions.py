@@ -1,23 +1,16 @@
 """Support-specific authorization, separate from general internal workspace access."""
-from django.db.models import Q
-
+from .access import Capability, eligible_employee, has_capability
+from .audit_permissions import visible_audit_events
+from .record_permissions import directory_eligibility
 from .models import EmployeeProfile, SupportTicket
 
 
 def eligible_profile(profile):
-    return bool(profile and profile.can_access_internal and profile.role_id
-                and profile.role.is_active and profile.department_id and profile.department.is_active
-                and (profile.role.department_id is None or profile.role.department_id == profile.department_id))
+    return eligible_employee(profile)
 
 
 def manages_support(user):
-    if not user.is_authenticated or not user.is_active:
-        return False
-    if user.is_superuser:
-        return True
-    profile = getattr(user, "employee_profile", None)
-    return bool(eligible_profile(profile) and
-                (profile.department.code == "customer-support" or profile.role.is_executive))
+    return has_capability(user, Capability.SUPPORT_MANAGE)
 
 
 def visible_tickets(user):
@@ -40,12 +33,5 @@ def can_access_ticket(user, ticket):
 
 
 def eligible_assignees():
-    return EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE,
-        user__is_active=True, role__is_active=True, department__is_active=True).select_related("user", "role", "department")
+    return EmployeeProfile.objects.filter(directory_eligibility()).select_related("user", "role", "department")
 
-
-def visible_audit_events(user, events):
-    if manages_support(user):
-        return events
-    return events.filter(~Q(target_type="support_ticket") &
-                         ~Q(category="support"))

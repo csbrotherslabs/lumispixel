@@ -68,7 +68,7 @@
                 <tr><td colspan="6"><div class="li-empty">No customer accounts match these filters.</div></td></tr>
             {% endfor %}
             </tbody>
-        </table>
+        </table>{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Record pages" %}
     </div>
 </section>
 {% endblock %}

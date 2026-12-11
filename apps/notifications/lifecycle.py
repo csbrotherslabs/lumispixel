@@ -191,13 +191,14 @@ def eligible(delivery):
             return contract.status in (Contract.Status.SENT, Contract.Status.VIEWED) and not ContractSignature.objects.filter(contract=contract).exists()
         return contract.status == Contract.Status.SIGNED and ContractSignature.objects.filter(contract=contract, content_hash=digest).exists()
     if delivery.lifecycle_kind == "employee.invite":
+        from apps.internal_ops.access import eligible_employee
         from apps.internal_ops.models import EmployeeProfile
         from apps.accounts.recovery import password_reset_state
         from django.utils.crypto import constant_time_compare
         context = delivery.lifecycle_context
-        employee = EmployeeProfile.objects.select_related("user").filter(
+        employee = EmployeeProfile.objects.select_related("user", "role", "department").filter(
             pk=context.get("employee_id"), user_id=context.get("user_id")).first()
-        if not employee or not employee.can_access_internal or not employee.user.is_active:
+        if not eligible_employee(employee):
             return False
         user = employee.user
         return (

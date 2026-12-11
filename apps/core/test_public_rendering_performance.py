@@ -38,7 +38,11 @@ class PublicRenderingPerformanceTests(TestCase):
         self.assertContains(response, 'data-notification-drawer')
         self.assertContains(response, reverse("accounts:account-settings"))
         self.assertContains(response, reverse("accounts:logout"))
-        self.assertContains(response, 'width="32" height="32"')
+        # The shared account navigation reserves a 36px square avatar.
+        # Check the dimensions on the deferred profile image itself.
+        self.assertContains(response,
+            f'data-lpp-nav-image="{profile.profile_photo.url}" width="36" height="36"',
+            count=1)
 
     def test_authenticated_public_snapshot_reduces_queries_and_stays_fresh(self):
         from unittest.mock import patch

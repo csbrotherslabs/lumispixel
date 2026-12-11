@@ -97,12 +97,14 @@ class SystemMonitoringTests(TestCase):
         self.assertTrue(any(item["key"] == "support.overdue" and not item["healthy"] for item in results))
         self.assertTrue(SystemAlert.objects.filter(key="support.overdue", status=SystemAlert.Status.OPEN).exists())
 
-    def test_employee_can_run_checks_and_acknowledge_alert(self):
+    def test_engineering_runs_checks_and_support_acknowledges_support_alert(self):
         self._urgent_ticket()
-        self.client.force_login(self.staff_user)
+        engineer = self._engineering_user()
+        self.client.force_login(engineer)
         response = self.client.post(reverse("internal_ops:system"), {"action": "run_checks"})
         self.assertEqual(response.status_code, 200)
         alert = SystemAlert.objects.get(key="support.urgent_unassigned")
+        self.client.force_login(self.staff_user)
         response = self.client.post(reverse("internal_ops:system_alert_action", args=[alert.pk]), {"action": "acknowledge"})
         self.assertEqual(response.status_code, 302)
         alert.refresh_from_db()
@@ -132,3 +134,44 @@ class SystemMonitoringTests(TestCase):
         notification = Notification.objects.get(recipient=self.staff_user, metadata__support_ticket_reference=ticket.reference)
         self.assertEqual(notification.action_url, f"/internal/tickets/{ticket.reference}/")
         self.assertIn("New support ticket", notification.title)
+
+
+
+    def _engineering_user(self):
+        user = User.objects.create_user(
+            email="iw2-engineer@example.com", password="test-pass-123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        role = InternalRole.objects.create(name="IW2 Engineer", code="iw2-engineer", department=self.engineering_department)
+        EmployeeProfile.objects.create(
+            user=user, employee_id="IW2-ENG", role=role,
+            department=self.engineering_department, status=EmployeeProfile.Status.ACTIVE,
+        )
+        return user
+
+    @patch("apps.internal_ops.system_views.run_system_monitoring")
+    def test_support_cannot_run_platform_checks(self, run):
+        self.client.force_login(self.staff_user)
+        response = self.client.get(reverse("internal_ops:system"))
+        self.assertNotContains(response, 'name="action" value="run_checks"')
+        self.assertEqual(self.client.post(reverse("internal_ops:system"), {"action": "run_checks"}).status_code, 403)
+        run.assert_not_called()
+        self.assertFalse(InternalAuditEvent.objects.filter(action="internal.system.checks.run").exists())
+
+    def test_support_cannot_change_platform_alert(self):
+        alert = SystemAlert.objects.create(key="platform.iw2-test", component="Platform", title="Test", message="Test")
+        url = reverse("internal_ops:system_alert_action", args=[alert.pk])
+        self.client.force_login(self.staff_user)
+        self.assertNotContains(self.client.get(reverse("internal_ops:system")), url)
+        for action in ("acknowledge", "resolve", "reopen"):
+            self.assertEqual(self.client.post(url, {"action": action}).status_code, 404)
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, SystemAlert.Status.OPEN)
+        self.assertFalse(InternalAuditEvent.objects.filter(target_type="system_alert", target_id=str(alert.pk)).exists())
+
+    def test_engineering_cannot_change_support_alert(self):
+        alert = SystemAlert.objects.create(key="support.iw2-test", component="Support", title="Test", message="Test")
+        self.client.force_login(self._engineering_user())
+        self.assertEqual(self.client.post(reverse("internal_ops:system_alert_action", args=[alert.pk]), {"action": "resolve"}).status_code, 404)
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, SystemAlert.Status.OPEN)

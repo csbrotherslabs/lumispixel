@@ -43,7 +43,7 @@
             <div class="li-section__heading"><div><span class="li-kicker">Governance</span><h2>Recent activity</h2></div></div>
             <div class="li-activity-list">
                 {% for event in recent_activity %}
-                <article><div class="li-activity-icon"><i class="bi bi-shield-check"></i></div><div><strong>{{ event.summary }}</strong><span>{% if event.actor %}{{ event.actor.user.display_name }}{% elif event.metadata.superuser %}Administrator{% else %}System{% endif %} · {{ event.get_category_display }}</span><time>{{ event.created_at|date:"M j, g:i A" }}</time></div></article>
+                <article><div class="li-activity-icon"><i class="bi bi-shield-check"></i></div><div><strong>{{ event.summary }}</strong><span>{{ event.actor_label }} · {{ event.category_label }}</span><time>{{ event.created_at|date:"M j, g:i A" }}</time></div></article>
                 {% empty %}<div class="li-empty">Internal activity will appear here as the team uses the platform.</div>{% endfor %}
             </div>
         </section>

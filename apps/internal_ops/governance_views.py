@@ -2,13 +2,19 @@ import csv
 import json
 
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_GET, require_POST
+from django.core.exceptions import PermissionDenied
+from .access import Capability, has_capability
+from .audit_permissions import CONTRACTS, csv_cell, known_event_condition, project_event, project_events, summary_rows
+from .pagination import window
 
-from .decorators import internal_employee_required
-from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, mark_approval_executed, parse_proposed_changes, record_audit
+from .approval_permissions import can_open_resource_control, own_approval_condition, visible_approvals
+from .approval_validation import RESOURCE_KINDS
+from .decorators import internal_employee_required, internal_capability_required
+from .governance import actor_for_request, cancel_approval, can_review_approval, create_approval, decide_approval, parse_proposed_changes, record_audit
 from .support_permissions import visible_audit_events
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent
 
@@ -17,81 +23,97 @@ def _superuser_flag(request):
     return request.user.is_superuser
 
 
-@internal_employee_required
-def audit_trail(request):
-    events = visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))
-    q = request.GET.get("q", "").strip()
-    category = request.GET.get("category", "all")
-    actor_id = request.GET.get("actor", "")
-    action = request.GET.get("action", "").strip()
-
-    if q:
-        events = events.filter(Q(summary__icontains=q) | Q(target_id__icontains=q) | Q(reason__icontains=q) | Q(actor__user__email__icontains=q))
+def _audit_filters(events, data):
+    query = data.get("q", "").strip()[:100]
+    category = data.get("category", "all")
+    actor = data.get("actor", "").strip()[:30]
+    action = data.get("action", "").strip()[:120]
+    if query:
+        # Do not turn hidden summary/reason/metadata/email into a search oracle.
+        predicate = Q(target_id=query) & known_event_condition()
+        if query.isascii() and query.isdecimal() and len(query) <= 18:
+            predicate |= Q(pk=int(query))
+        events = events.filter(predicate)
     if category != "all":
-        events = events.filter(category=category)
-    if actor_id:
-        events = events.filter(actor_id=actor_id)
+        events = events.filter(category=category) if category in InternalAuditEvent.Category.values else events.none()
+    if actor:
+        events = events.filter(actor_id=int(actor)) if actor.isascii() and actor.isdecimal() and len(actor) <= 18 else events.none()
     if action:
-        events = events.filter(action__icontains=action)
+        names = [name for name in CONTRACTS if action.casefold() in name.casefold()]
+        events = events.filter(known_event_condition(), action__in=names)
+    return events, {"query": query, "selected_category": category, "selected_actor": actor, "action_query": action}
 
+
+@internal_employee_required
+@require_GET
+def audit_trail(request):
+    scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
+    events, filters = _audit_filters(scope, request.GET)
+    totals = scope.aggregate(event_count=Count("pk"),
+        security_count=Count("pk", filter=Q(category=InternalAuditEvent.Category.SECURITY)),
+        approval_count=Count("pk", filter=Q(action__startswith="approval.request.")))
+    page_rows, navigation = window(request, summary_rows(events), ("-created_at", "-pk"))
     context = {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "audit",
-        "events": events[:250],
-        "query": q,
-        "selected_category": category,
-        "selected_actor": actor_id,
-        "action_query": action,
+        "events": project_events(page_rows, include_metadata=False), "navigation": navigation,
+        **filters,
         "category_choices": InternalAuditEvent.Category.choices,
-        "employees": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).select_related("user").order_by("user__first_name", "user__last_name"),
-        "event_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).count(),
-        "security_count": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(category=InternalAuditEvent.Category.SECURITY).count(),
-        "approval_count": InternalAuditEvent.objects.filter(action__startswith="approval.request.").count(),
+        "can_export_audit": has_capability(request.user, Capability.AUDIT_EXPORT, request.employee_profile),
+        **totals,
     }
     return render(request, "internal_ops/governance/audit_list.html", context)
 
 
 @internal_employee_required
+@require_GET
 def audit_event_detail(request, event_id):
-    event = get_object_or_404(visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user")), pk=event_id)
+    event = project_event(get_object_or_404(visible_audit_events(request.user, InternalAuditEvent.objects.all()), pk=event_id))
     return render(request, "internal_ops/governance/audit_detail.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "audit",
         "event": event,
-        "metadata_pretty": json.dumps(event.metadata, indent=2, sort_keys=True),
+        "metadata_pretty": json.dumps(event["metadata"], indent=2, sort_keys=True),
     })
 
 
-@internal_employee_required
+@internal_capability_required(Capability.AUDIT_EXPORT)
+@require_POST
 def audit_export_csv(request):
-    events = visible_audit_events(request.user, InternalAuditEvent.objects.select_related("actor__user"))[:5000]
+    reason = request.POST.get("reason", "").strip()
+    if not reason or len(reason) > 500:
+        from django.http import HttpResponseBadRequest
+        return HttpResponseBadRequest("An export reason of at most 500 characters is required.")
+    scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
+    events, _ = _audit_filters(scope, request.POST)
+    rows = project_events(summary_rows(events).order_by("-created_at", "-pk")[:5001], include_metadata=False)
+    truncated = len(rows) > 5000
+    rows = rows[:5000]
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="lumispixel-audit-export.csv"'
-    writer = csv.writer(response)
-    writer.writerow(["timestamp", "category", "action", "actor_email", "target_type", "target_id", "summary", "reason"])
-    for event in events:
-        writer.writerow([
-            event.created_at.isoformat(), event.category, event.action,
-            event.actor.user.email if event.actor else "system/superuser",
-            event.target_type, event.target_id, event.summary, event.reason,
-        ])
-    record_audit(
-        actor=actor_for_request(request),
-        category=InternalAuditEvent.Category.SECURITY,
-        action="audit.export.csv",
-        target_type="internal_audit_event",
-        summary="Exported internal audit trail to CSV",
-        reason="Operational audit export",
-        metadata={"row_limit": 5000, "user_id": str(request.user.pk), "superuser": request.user.is_superuser},
-    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["X-Audit-Export-Truncated"] = "true" if truncated else "false"
+    writer = csv.writer(response, quoting=csv.QUOTE_ALL)
+    writer.writerow(["event_id", "timestamp", "category", "action", "actor", "target_type", "target_id", "summary"])
+    for row in rows:
+        writer.writerow([csv_cell(value) for value in (
+            row["pk"], row["created_at"].isoformat(), row["category"], row["action"],
+            row["actor_label"], row["target_type"], row["target_id"], row["summary"])])
+    # No successful response is returned unless the export evidence is recorded.
+    record_audit(actor=actor_for_request(request), category=InternalAuditEvent.Category.SECURITY,
+        action="audit.export.csv", target_type="internal_audit_event",
+        summary="Exported internal audit trail to CSV", reason=reason,
+        metadata={"row_limit": 5000, "row_count": len(rows), "truncated": truncated,
+                  "user_id": str(request.user.pk), "superuser": request.user.is_superuser})
     return response
 
 
 @internal_employee_required
 def approval_list(request):
-    approvals = ApprovalRequest.objects.select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user")
+    scope = visible_approvals(request.user)
+    approvals = scope.select_related("requester_user", "approver_department").defer("reason", "proposed_changes", "decision_note")
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "all")
     risk = request.GET.get("risk", "all")
@@ -103,22 +125,25 @@ def approval_list(request):
     if risk != "all":
         approvals = approvals.filter(risk_level=risk)
     if mine:
-        approvals = approvals.filter(requester_user=request.user)
+        approvals = approvals.filter(own_approval_condition(request.user, actor_for_request(request)))
 
+    pending = Q(status=ApprovalRequest.Status.PENDING)
+    totals = scope.aggregate(pending_count=Count("pk", filter=pending),
+        high_risk_count=Count("pk", filter=pending & Q(risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL])),
+        my_pending_count=Count("pk", filter=pending & own_approval_condition(request.user, actor_for_request(request))))
+    page_rows, navigation = window(request, approvals, ("-created_at", "-pk"))
     return render(request, "internal_ops/governance/approval_list.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "approvals",
-        "approvals": approvals[:200],
+        "approvals": page_rows, "navigation": navigation,
         "query": q,
         "selected_status": status,
         "selected_risk": risk,
         "mine": mine,
         "status_choices": ApprovalRequest.Status.choices,
         "risk_choices": ApprovalRequest.Risk.choices,
-        "pending_count": ApprovalRequest.objects.filter(status=ApprovalRequest.Status.PENDING).count(),
-        "high_risk_count": ApprovalRequest.objects.filter(status=ApprovalRequest.Status.PENDING, risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL]).count(),
-        "my_pending_count": ApprovalRequest.objects.filter(status=ApprovalRequest.Status.PENDING, requester_user=request.user).count(),
+        **totals,
     })
 
 
@@ -133,37 +158,27 @@ def approval_create(request):
         target_type = request.POST.get("target_type", "").strip()
         target_id = request.POST.get("target_id", "").strip()
         department_id = request.POST.get("approver_department", "")
-        department = Department.objects.filter(pk=department_id, is_active=True).first() if department_id else None
         try:
+            if kind in RESOURCE_KINDS:
+                raise ValueError("Submit AI and plan requests through their dedicated operations pages.")
+            department = Department.objects.filter(pk=int(department_id), is_active=True).first() if department_id else None
+            if department_id and department is None:
+                raise ValueError("Invalid approver department.")
             proposed = parse_proposed_changes(request.POST.get("proposed_changes", ""))
-        except (ValueError, json.JSONDecodeError) as exc:
-            messages.error(request, f"Invalid proposed changes JSON: {exc}")
+            approval = create_approval(requester_user=request.user, requester_employee=actor_for_request(request),
+                kind=kind, risk_level=risk, title=title, reason=reason, target_type=target_type,
+                target_id=target_id, proposed_changes=proposed, approver_department=department)
+        except (ValueError, PermissionError, OverflowError):
+            messages.error(request, "Invalid approval request. Check the action, risk, routing and proposed changes.")
         else:
-            valid_kinds = {value for value, _ in ApprovalRequest.Kind.choices}
-            valid_risks = {value for value, _ in ApprovalRequest.Risk.choices}
-            if kind not in valid_kinds or risk not in valid_risks or not title or not reason:
-                messages.error(request, "Kind, risk, title, and business reason are required.")
-            else:
-                approval = create_approval(
-                    requester_user=request.user,
-                    requester_employee=actor_for_request(request),
-                    kind=kind,
-                    risk_level=risk,
-                    title=title,
-                    reason=reason,
-                    target_type=target_type,
-                    target_id=target_id,
-                    proposed_changes=proposed,
-                    approver_department=department,
-                )
-                messages.success(request, f"Approval request {approval.reference} created.")
-                return redirect("internal_ops:approval_detail", reference=approval.reference)
+            messages.success(request, f"Approval request {approval.reference} created.")
+            return redirect("internal_ops:approval_detail", reference=approval.reference)
 
     return render(request, "internal_ops/governance/approval_create.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "approvals",
-        "kind_choices": ApprovalRequest.Kind.choices,
+        "kind_choices": [(value, label) for value, label in ApprovalRequest.Kind.choices if value not in RESOURCE_KINDS],
         "risk_choices": ApprovalRequest.Risk.choices,
         "departments": Department.objects.filter(is_active=True).order_by("name"),
     })
@@ -173,7 +188,7 @@ def approval_create(request):
 @require_http_methods(["GET", "POST"])
 def approval_detail(request, reference):
     approval = get_object_or_404(
-        ApprovalRequest.objects.select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user"),
+        visible_approvals(request.user).select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user"),
         reference=reference,
     )
     employee = actor_for_request(request)
@@ -188,9 +203,7 @@ def approval_detail(request, reference):
                     raise ValueError("A cancellation reason is required.")
                 cancel_approval(approval=approval, requester_user=request.user, requester_employee=employee, reason=note)
             elif action == "executed":
-                if not note:
-                    raise ValueError("An execution note is required.")
-                mark_approval_executed(approval=approval, executor_user=request.user, executor_employee=employee, execution_note=note)
+                raise PermissionError("Execution is only available through an authorized domain operation.")
             else:
                 raise ValueError("Unknown approval action.")
         except (ValueError, PermissionError) as exc:
@@ -199,7 +212,7 @@ def approval_detail(request, reference):
             messages.success(request, "Approval workflow updated.")
         return redirect("internal_ops:approval_detail", reference=approval.reference)
 
-    related_audit = InternalAuditEvent.objects.filter(target_type="approval_request", target_id=approval.reference).select_related("actor__user")[:30]
+    related_audit = visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(target_type="approval_request", target_id=approval.reference).select_related("actor__user")[:30]
     return render(request, "internal_ops/governance/approval_detail.html", {
         "employee": employee,
         "is_internal_superuser": _superuser_flag(request),
@@ -207,7 +220,8 @@ def approval_detail(request, reference):
         "approval": approval,
         "can_review": can_review_approval(request.user, employee, approval) and approval.status == ApprovalRequest.Status.PENDING,
         "can_cancel": approval.status == ApprovalRequest.Status.PENDING and (approval.requester_user_id == request.user.pk or request.user.is_superuser),
-        "can_execute": approval.status == ApprovalRequest.Status.APPROVED and (request.user.is_superuser or approval.requester_user_id != request.user.pk),
+        "can_execute": False,
+        "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
-        "related_audit": related_audit,
+        "related_audit": project_events(summary_rows(related_audit), include_metadata=False),
     })

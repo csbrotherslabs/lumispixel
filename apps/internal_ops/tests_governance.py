@@ -57,7 +57,7 @@ class GovernanceTests(TestCase):
         response = self.client.post(
             reverse("internal_ops:approval_create"),
             {
-                "kind": ApprovalRequest.Kind.AI_CREDITS,
+                "kind": ApprovalRequest.Kind.OTHER,
                 "risk_level": ApprovalRequest.Risk.HIGH,
                 "title": "Grant 20,000 complimentary AI credits",
                 "reason": "Customer recovery after a verified service incident.",
@@ -119,10 +119,11 @@ class GovernanceTests(TestCase):
     def test_wrong_department_cannot_review_request(self):
         approval = self._create_approval_via_view()
         self.client.force_login(self.other_user)
-        self.client.post(
+        response = self.client.post(
             reverse("internal_ops:approval_detail", args=[approval.reference]),
             {"action": "approved", "note": "Engineering should not approve a Finance-routed request."},
         )
+        self.assertEqual(response.status_code, 404)
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.PENDING)
 
@@ -163,7 +164,7 @@ class GovernanceTests(TestCase):
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
 
-    def test_different_employee_can_mark_approved_request_executed_and_audit_it(self):
+    def test_different_employee_cannot_manually_mark_approved_request_executed(self):
         approval = self._create_approval_via_view()
         approval.status = ApprovalRequest.Status.APPROVED
         approval.reviewed_by = self.approver
@@ -176,11 +177,11 @@ class GovernanceTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         approval.refresh_from_db()
-        self.assertEqual(approval.status, ApprovalRequest.Status.EXECUTED)
-        self.assertTrue(approval.executed_at)
-        self.assertTrue(
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertIsNone(approval.executed_at)
+        self.assertFalse(
             InternalAuditEvent.objects.filter(
-                action="approval.request.executed", target_id=approval.reference, actor=self.approver
+                action="approval.request.executed", target_id=approval.reference
             ).exists()
         )
 
@@ -188,18 +189,19 @@ class GovernanceTests(TestCase):
         InternalAuditEvent.objects.create(
             actor=self.requester,
             category=InternalAuditEvent.Category.SUPPORT,
-            action="test.audit.event",
-            target_type="test",
+            action="internal.ticket.view",
+            target_type="support_ticket",
             target_id="123",
             summary="Test audit export row",
         )
-        self.client.force_login(self.requester_user)
-        response = self.client.get(reverse("internal_ops:audit_export"))
+        admin = User.objects.create_superuser(email="audit-export-admin@example.com", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.post(reverse("internal_ops:audit_export"), {"reason": "Compliance review"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/csv")
-        self.assertIn(b"test.audit.event", response.content)
+        self.assertIn(b"internal.ticket.view", response.content)
         self.assertTrue(
-            InternalAuditEvent.objects.filter(action="audit.export.csv", actor=self.requester).exists()
+            InternalAuditEvent.objects.filter(action="audit.export.csv", metadata__user_id=str(admin.pk)).exists()
         )
 
     def test_profileless_superuser_can_view_governance_but_cannot_self_approve(self):
