@@ -53,6 +53,10 @@ def dashboard(request):
     ]
 
     today = timezone.localdate()
+    from datetime import datetime, time, timedelta
+    start = timezone.make_aware(datetime.combine(today, time.min))
+    end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
+    activity = visible_audit_events(request.user, InternalAuditEvent.objects.all())
     modules = [module for module in COMMAND_CENTER_MODULES
                if request.internal_module_access.get(module.get("url_name", "").split(":")[-1], True)]
     context = {
@@ -61,8 +65,8 @@ def dashboard(request):
         "employee_count": active_employees.count(),
         "department_count": len(department_cards),
         "department_cards": department_cards,
-        "recent_activity": project_events(visible_audit_events(request.user, InternalAuditEvent.objects.all())[:8]),
-        "activity_today": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(created_at__date=today).count(),
+        "recent_activity": project_events(activity.order_by("-created_at", "-pk")[:8]),
+        "activity_today": activity.filter(created_at__gte=start, created_at__lt=end).count(),
         "modules": modules + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.internal_module_access["automation_center"] else []),
     }
     request._standalone_presentation = True

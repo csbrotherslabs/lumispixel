@@ -115,6 +115,11 @@ def project_events(events):
     return [project_event(event) for event in events]
 
 
+def summary_rows(events):
+    """List projection avoids transferring large historical reasons and summaries."""
+    return events.only("pk", "category", "action", "target_type", "target_id", "actor_id", "created_at", "metadata")
+
+
 def csv_cell(value):
     """Neutralize spreadsheet formulas, including leading whitespace/control chars."""
     value = "" if value is None else str(value)

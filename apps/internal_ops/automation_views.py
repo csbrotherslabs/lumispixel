@@ -75,7 +75,8 @@ def email_operations(request):
     from datetime import timedelta
     from django.utils import timezone
     from apps.automation.email_monitoring import PERIODS, FILTERS, delivery_rows, filtered_rows, email_snapshot
-    from apps.notifications.models import BrevoEmailEvent
+    from apps.notifications.models import BrevoEmailEvent, EmailAttempt
+    from django.db.models import Prefetch
     try:
         days = int(request.GET.get("days", 7))
     except (TypeError, ValueError):
@@ -101,15 +102,17 @@ def email_operations(request):
         item["delivered_pct"] = round(100 * item["delivered"] / peak)
     from apps.notifications.business_reconciliation import snapshot as business_snapshot
     from apps.notifications.intents import missing_intents
+    intents = missing_intents()
     return render(request, "internal_ops/automation/email_operations.html", {
-        "missing_intents": missing_intents().order_by("created_at")[:25],
-        "missing_intent_count": missing_intents().count(),
+        "missing_intents": intents.order_by("created_at", "pk")[:25],
+        "missing_intent_count": intents.count(),
         "business_missing": business_snapshot(),
         "employee": request.employee_profile, "is_internal_superuser": True,
         "days": days, "periods": PERIODS, "selected_status": status, "filters": FILTERS,
         "query": query, "daily": daily, "reconciliation_health": reconciliation_health(backlog, now),
         "metrics": metrics, "events": events, "event_types": event_types, "backlog": backlog,
-        "deliveries": Paginator(rows.prefetch_related("attempt_history"), 50).get_page(request.GET.get("page")),
+        "deliveries": Paginator(rows.prefetch_related(Prefetch("attempt_history",
+            queryset=EmailAttempt.objects.order_by("-number")[:3], to_attr="preview_attempts")), 50).get_page(request.GET.get("page")),
         "recent_events": BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now).order_by("-received_at", "-pk")[:25],
     })
 

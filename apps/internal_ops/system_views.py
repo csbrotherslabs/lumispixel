@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -44,7 +45,11 @@ def system_monitor(request):
         messages.success(request, "System checks completed.")
 
     alerts = visible_system_alerts(request.user, actor)
-    open_alerts = alerts.exclude(status=SystemAlert.Status.RESOLVED)
+    active = ~Q(status=SystemAlert.Status.RESOLVED)
+    totals = alerts.aggregate(open_count=Count("pk", filter=active),
+        critical_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.CRITICAL)),
+        warning_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.WARNING)),
+        resolved_count=Count("pk", filter=Q(status=SystemAlert.Status.RESOLVED)))
     visible_alerts = list(alerts[:100])
     for alert in visible_alerts:
         alert.can_manage = can_manage_system_alert(request.user, alert, actor)
@@ -54,10 +59,7 @@ def system_monitor(request):
         "alerts": [project_alert(alert) for alert in visible_alerts],
         "can_run_checks": can_run_checks,
         "checks": checks,
-        "open_count": open_alerts.count(),
-        "critical_count": open_alerts.filter(severity=SystemAlert.Severity.CRITICAL).count(),
-        "warning_count": open_alerts.filter(severity=SystemAlert.Severity.WARNING).count(),
-        "resolved_count": alerts.filter(status=SystemAlert.Status.RESOLVED).count(),
+        **totals,
     }
     return render(request, "internal_ops/system/monitor.html", context)
 

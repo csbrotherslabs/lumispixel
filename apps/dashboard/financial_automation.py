@@ -94,16 +94,19 @@ def scan_booking_reminders():
 
 
 def financial_metrics():
+    from django.db.models import Count, Q
     invoices = ClientInvoice.objects.filter(status__in=["sent", "partially_paid", "paid"])
-    open_invoices = invoices.filter(total__gt=F("amount_paid"))
+    outstanding = Q(total__gt=F("amount_paid"))
     today = timezone.localdate()
     emails = EmailDelivery.objects.filter(lifecycle_kind__in=["invoice.email", "payment.receipt", "booking.balance"])
     return {
-        "upcoming_payments": open_invoices.filter(due_date__gte=today).count(),
-        "invoices_issued": invoices.count(),
-        "invoices_sent": emails.filter(lifecycle_kind="invoice.email", lifecycle_context__purpose="issue", status="sent").count(),
+        **invoices.aggregate(
+            upcoming_payments=Count("pk", filter=outstanding & Q(due_date__gte=today)),
+            invoices_issued=Count("pk"),
+            late_payments=Count("pk", filter=outstanding & Q(due_date__lt=today))),
+        **emails.aggregate(
+            invoices_sent=Count("pk", filter=Q(lifecycle_kind="invoice.email", lifecycle_context__purpose="issue", status="sent")),
+            receipts_sent=Count("pk", filter=Q(lifecycle_kind="payment.receipt", status="sent")),
+            failed_financial_emails=Count("pk", filter=Q(status__in=["dead", "failed", "uncertain"]))),
         "payments_processed": InvoicePayment.objects.filter(status="completed").count(),
-        "receipts_sent": emails.filter(lifecycle_kind="payment.receipt", status="sent").count(),
-        "late_payments": open_invoices.filter(due_date__lt=today).count(),
-        "failed_financial_emails": emails.filter(status__in=["dead", "failed", "uncertain"]).count(),
     }

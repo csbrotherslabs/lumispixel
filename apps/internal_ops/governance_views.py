@@ -2,7 +2,7 @@ import csv
 import json
 
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_GET, require_POST
@@ -48,6 +48,9 @@ def _audit_filters(events, data):
 def audit_trail(request):
     scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
     events, filters = _audit_filters(scope, request.GET)
+    totals = scope.aggregate(event_count=Count("pk"),
+        security_count=Count("pk", filter=Q(category=InternalAuditEvent.Category.SECURITY)),
+        approval_count=Count("pk", filter=Q(action__startswith="approval.request.")))
     context = {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
@@ -56,9 +59,7 @@ def audit_trail(request):
         **filters,
         "category_choices": InternalAuditEvent.Category.choices,
         "can_export_audit": has_capability(request.user, Capability.AUDIT_EXPORT, request.employee_profile),
-        "event_count": scope.count(),
-        "security_count": scope.filter(category=InternalAuditEvent.Category.SECURITY).count(),
-        "approval_count": scope.filter(action__startswith="approval.request.").count(),
+        **totals,
     }
     return render(request, "internal_ops/governance/audit_list.html", context)
 
@@ -110,7 +111,7 @@ def audit_export_csv(request):
 @internal_employee_required
 def approval_list(request):
     scope = visible_approvals(request.user)
-    approvals = scope.select_related("requester__user", "requester_user", "approver_department", "reviewed_by__user", "reviewed_by_user")
+    approvals = scope.select_related("requester_user", "approver_department").defer("reason", "proposed_changes", "decision_note")
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "all")
     risk = request.GET.get("risk", "all")
@@ -124,6 +125,10 @@ def approval_list(request):
     if mine:
         approvals = approvals.filter(own_approval_condition(request.user, actor_for_request(request)))
 
+    pending = Q(status=ApprovalRequest.Status.PENDING)
+    totals = scope.aggregate(pending_count=Count("pk", filter=pending),
+        high_risk_count=Count("pk", filter=pending & Q(risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL])),
+        my_pending_count=Count("pk", filter=pending & own_approval_condition(request.user, actor_for_request(request))))
     return render(request, "internal_ops/governance/approval_list.html", {
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
@@ -135,9 +140,7 @@ def approval_list(request):
         "mine": mine,
         "status_choices": ApprovalRequest.Status.choices,
         "risk_choices": ApprovalRequest.Risk.choices,
-        "pending_count": scope.filter(status=ApprovalRequest.Status.PENDING).count(),
-        "high_risk_count": scope.filter(status=ApprovalRequest.Status.PENDING, risk_level__in=[ApprovalRequest.Risk.HIGH, ApprovalRequest.Risk.CRITICAL]).count(),
-        "my_pending_count": scope.filter(own_approval_condition(request.user, actor_for_request(request)), status=ApprovalRequest.Status.PENDING).count(),
+        **totals,
     })
 
 

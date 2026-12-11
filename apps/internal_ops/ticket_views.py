@@ -65,7 +65,7 @@ class TicketUpdateForm(forms.Form):
 @require_GET
 def ticket_list(request):
     scope = visible_tickets(request.user)
-    tickets = scope.select_related("requester", "assignee__user", "queue")
+    tickets = scope.select_related("requester", "assignee__user", "queue").defer("description")
     now = timezone.now()
     active = ~Q(status__in=FINAL)
     metrics = scope.aggregate(
