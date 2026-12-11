@@ -9,6 +9,7 @@ from apps.automation.monitoring import snapshot
 from apps.automation.recovery import retry_failed
 from .access import Capability
 from .decorators import internal_capability_required
+from .pagination import window
 
 
 @internal_capability_required(Capability.AUTOMATION_READ)
@@ -46,7 +47,8 @@ def automation_retry(request, job_id):
 @require_GET
 def email_exceptions(request):
     from apps.notifications.models import EmailDelivery
-    rows = EmailDelivery.objects.filter(status__in=["uncertain", "dead", "failed"]).order_by("-created_at", "-pk")
+    rows = EmailDelivery.objects.filter(status__in=["uncertain", "dead", "failed"]).only(
+        "pk", "status", "attempt_count", "last_attempt_at", "last_error", "created_at").order_by("-created_at", "-pk")
     return render(request, "internal_ops/automation/email_exceptions.html", {
         "employee": request.employee_profile, "is_internal_superuser": True,
         "deliveries": Paginator(rows, 50).get_page(request.GET.get("page")),
@@ -89,7 +91,8 @@ def email_operations(request):
     now = timezone.now()
     metrics, events, event_types, backlog = email_snapshot(days, now)
     from apps.automation.email_health import reconciliation_health
-    rows = filtered_rows(delivery_rows(days, now), status).order_by("-created_at", "-pk")
+    rows = filtered_rows(delivery_rows(days, now), status).only("pk", "status", "created_at",
+        "lifecycle_kind", "attempt_count", "sent_at").order_by("-created_at", "-pk")
     query = request.GET.get("q", "").strip()[:80]
     if query:
         rows = rows.filter(pk=int(query)) if query.isascii() and query.isdecimal() and len(query) <= 18 else rows.none()
@@ -138,15 +141,19 @@ def email_delivery_detail(request, delivery_id):
     from apps.notifications.models import EmailDelivery
     from apps.notifications.provider_lookup import recipient_outcomes
     from apps.notifications.brevo_webhook import digest
-    delivery = get_object_or_404(EmailDelivery, pk=delivery_id)
-    attempts = list(delivery.attempt_history.order_by("-number"))
+    delivery = get_object_or_404(EmailDelivery.objects.only("pk", "status", "lifecycle_kind",
+        "attempt_count", "recipients"), pk=delivery_id)
+    attempts, navigation = window(request, delivery.attempt_history.all(), ("-number", "-pk"))
     current = next((a for a in attempts if a.number == delivery.attempt_count), None)
+    if current is None:
+        current = delivery.attempt_history.filter(number=delivery.attempt_count).first()
     outcomes = recipient_outcomes(current) if current and current.transport == "brevo" else {}
     recipients = [{"number": i, "outcome": outcomes.get(digest(address.strip().casefold()), "unknown")}
                   for i, address in enumerate(delivery.recipients, 1)]
     return render(request, "internal_ops/automation/email_delivery_detail.html", {
         "employee": request.employee_profile, "is_internal_superuser": True,
         "delivery": delivery, "attempts": attempts, "current": current, "recipients": recipients,
+        "navigation": navigation,
     })
 
 

@@ -118,11 +118,11 @@ def ai_operations(request):
 @internal_capability_required(Capability.STORAGE_READ)
 def storage_operations(request):
     q = request.GET.get("q", "").strip()
-    galleries = Gallery.objects.all()
+    galleries = consistent(Gallery.objects.all())
     if q:
         galleries = galleries.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("pk", CharField())).filter(
             Q(_workspace__icontains=q) | Q(_gallery__icontains=q))
-    totals = Gallery.objects.aggregate(
+    totals = consistent(Gallery.objects.all()).aggregate(
         total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()),
         galleries=Count("pk"),
     )

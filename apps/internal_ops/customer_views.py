@@ -108,6 +108,7 @@ def customer_detail(request, user_id):
     if client:
         account_types.append("Client")
 
+    tickets = visible_tickets(request.user).filter(requester=customer)
     return render(request, "internal_ops/customers/detail.html", {
         "customer": customer,
         "show_customer_private": has_capability(request.user, Capability.CUSTOMER_PRIVATE_READ, request.employee_profile),
@@ -118,7 +119,7 @@ def customer_detail(request, user_id):
         "gallery_count": gallery_count,
         "storage_used": _format_bytes(storage_used),
         "ai_summary": ai_summary,
-        "support_tickets": visible_tickets(request.user).filter(requester=customer).select_related("assignee__user")[:8],
-        "open_ticket_count": visible_tickets(request.user).filter(requester=customer).exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
+        "support_tickets": tickets.select_related("assignee__user")[:8],
+        "open_ticket_count": tickets.exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
         "recent_customer_activity": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(target_type="accounts.User", target_id=str(customer.pk), category=InternalAuditEvent.Category.CUSTOMER, action="internal.customer.view").select_related("actor__user")[:10],
     })

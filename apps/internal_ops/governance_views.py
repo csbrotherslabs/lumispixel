@@ -57,7 +57,7 @@ def audit_trail(request):
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "audit",
-        "events": project_events(page_rows), "navigation": navigation,
+        "events": project_events(page_rows, include_metadata=False), "navigation": navigation,
         **filters,
         "category_choices": InternalAuditEvent.Category.choices,
         "can_export_audit": has_capability(request.user, Capability.AUDIT_EXPORT, request.employee_profile),
@@ -88,7 +88,7 @@ def audit_export_csv(request):
         return HttpResponseBadRequest("An export reason of at most 500 characters is required.")
     scope = visible_audit_events(request.user, InternalAuditEvent.objects.all())
     events, _ = _audit_filters(scope, request.POST)
-    rows = project_events(summary_rows(events).order_by("-created_at", "-pk")[:5001])
+    rows = project_events(summary_rows(events).order_by("-created_at", "-pk")[:5001], include_metadata=False)
     truncated = len(rows) > 5000
     rows = rows[:5000]
     response = HttpResponse(content_type="text/csv")
@@ -223,5 +223,5 @@ def approval_detail(request, reference):
         "can_execute": False,
         "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
-        "related_audit": project_events(related_audit),
+        "related_audit": project_events(summary_rows(related_audit), include_metadata=False),
     })

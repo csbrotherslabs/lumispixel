@@ -79,10 +79,10 @@ SAFE_NUMERIC_FIELDS = ("units", "transaction_id", "delivery_id", "comment_id", "
 SAFE_BOOLEAN_FIELDS = ("superuser", "attachment", "created_user_account", "truncated")
 
 
-def project_event(event):
+def project_event(event, *, include_metadata=True):
     contract = CONTRACTS.get(event.action)
     known = bool(contract and (event.category, event.target_type) == contract[:2])
-    metadata = event.metadata if isinstance(event.metadata, dict) else {}
+    metadata = event.metadata if include_metadata and isinstance(event.metadata, dict) else {}
     safe = {}
     if known:
         for key in SAFE_NUMERIC_FIELDS:
@@ -111,13 +111,13 @@ def project_event(event):
             "actor_id": event.actor_id, "created_at": event.created_at, "metadata": safe}
 
 
-def project_events(events):
-    return [project_event(event) for event in events]
+def project_events(events, *, include_metadata=True):
+    return [project_event(event, include_metadata=include_metadata) for event in events]
 
 
 def summary_rows(events):
     """List projection avoids transferring large historical reasons and summaries."""
-    return events.only("pk", "category", "action", "target_type", "target_id", "actor_id", "created_at", "metadata")
+    return events.only("pk", "category", "action", "target_type", "target_id", "actor_id", "created_at")
 
 
 def csv_cell(value):
