@@ -2,6 +2,8 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
+from django.db import connection
 from django.utils import timezone
 from apps.accounts.models import ClientProfile, PhotographerProfile
 from apps.billing.models import AIUsageAccount, AIUsagePeriod, Plan, Subscription
@@ -11,7 +13,17 @@ from .models import InternalAuditEvent
 User = get_user_model()
 
 
+def assert_test_database():
+    db = connection.settings_dict
+    local_pg = (connection.vendor == "postgresql" and db.get("HOST") in ("127.0.0.1", "localhost", "::1")
+                and str(db["NAME"]).startswith("test_"))
+    local_sqlite = connection.vendor == "sqlite" and ("mode=memory" in str(db["NAME"]) or str(db["NAME"]) == ":memory:")
+    if settings.SETTINGS_MODULE != "config.settings_test" or not (local_pg or local_sqlite):
+        raise RuntimeError("IW3 fixtures require an isolated local Django test database.")
+
+
 def seed_workspaces(start, count):
+    assert_test_database()
     plan = Plan.objects.get(code="free")
     now = timezone.now()
     for offset in range(start, start + count, 500):
@@ -35,6 +47,7 @@ def seed_workspaces(start, count):
 
 
 def seed_clients(count):
+    assert_test_database()
     for start in range(0, count, 1000):
         users = User.objects.bulk_create([User(email=f"iw3-client-{i}@example.invalid",
             password="!", account_status=User.AccountStatus.ACTIVE, email_verified=True)
@@ -43,6 +56,7 @@ def seed_clients(count):
 
 
 def seed_audits(count, start=0):
+    assert_test_database()
     for offset in range(start, start+count, 2000):
         InternalAuditEvent.objects.bulk_create([InternalAuditEvent(
             category=InternalAuditEvent.Category.CUSTOMER, action="internal.customer.view",

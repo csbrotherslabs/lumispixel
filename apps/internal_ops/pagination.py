@@ -17,7 +17,7 @@ def window(request, queryset, order, *, size=50, key="cursor"):
         if name.startswith("cursor"):
             del base[name]
     route = getattr(getattr(request, "resolver_match", None), "view_name", "")
-    signature = sha256(repr((route, key, order, sorted(base.lists()))).encode()).hexdigest()
+    signature = sha256(repr((route, request.path_info, key, order, sorted(base.lists()))).encode()).hexdigest()
     token = params.get(key, "")
     if token and len(token) <= 2048:
         try:
