@@ -55,3 +55,6 @@ cloudflare/**/node_modules/
 cloudflare/**/.wrangler/
 .dev.vars
 .dev.vars.*
+
+# Local IW3 validation output (may include synthetic test failure details)
+iw3-acceptance-*/
