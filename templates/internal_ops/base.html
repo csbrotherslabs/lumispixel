@@ -12,10 +12,12 @@
     <link rel="stylesheet" href="{% static 'css/internal_ops.css' %}">
     <link rel="stylesheet" href="{% static 'css/internal_sidebar.css' %}">
     {% block extra_css %}{% endblock %}
-  <link rel="stylesheet" href="{% static 'css/account_navigation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/account_navigation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/internal_workspace_components.css' %}">
 </head>
 <body class="li-body">
 <div class="li-shell">
+    <a class="li-skip-link" href="#internalMainContent">Skip to main content</a>
     <aside class="li-sidebar" id="internalSidebar" aria-label="LumisPixel Internal sidebar">
         <div class="li-sidebar__header">
             <a class="li-brand" href="{% url 'internal_ops:dashboard' %}" aria-label="LumisPixel Internal Command Center">
@@ -66,12 +68,11 @@
                 <strong>{{ request.user.display_name }}</strong>
                 <small>{% if employee %}{{ employee.title|default:"LumisPixel employee" }}{% else %}LumisPixel administrator{% endif %}</small>
             </div>
-            <a href="{% url 'core:index' %}" title="Back to LumisPixel"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to LumisPixel</span></a>
+            <a href="{% url 'core:index' %}" title="Back to LumisPixel" aria-label="Back to LumisPixel"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to LumisPixel</span></a>
         </div>
     </aside>
     <button class="li-sidebar-overlay" type="button" data-sidebar-close aria-label="Close navigation" aria-hidden="true" tabindex="-1"></button>
     <div class="li-main" id="internalMainShell">
-        <a class="li-skip-link" href="#internalMainContent">Skip to main content</a>
         <header class="li-topbar">
             <div class="li-topbar__leading">
                 <button class="li-topbar__menu" type="button" data-sidebar-toggle aria-controls="internalSidebar" aria-expanded="true" aria-label="Toggle navigation">

@@ -5,7 +5,7 @@
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_governance.css' %}">{% endblock %}
 {% block content %}
 <div class="gov-page"><div class="gov-breadcrumb"><a href="{% url 'internal_ops:audit' %}">Audit trail</a> / Event {{ event.pk }}</div>
-<section class="gov-head"><div><span class="li-kicker">{{ event.category_label }}</span><h1>{{ event.summary }}</h1><p>{{ event.created_at|date:"F j, Y g:i:s A" }} · <code>{{ event.action }}</code></p></div></section>
+<section class="gov-head lp-internal-header lp-internal-header--detail"><div><span class="li-kicker">{{ event.category_label }}</span><h1>{{ event.summary }}</h1><p>{{ event.created_at|date:"F j, Y g:i:s A" }} · <code>{{ event.action }}</code></p></div></section>
 <div class="gov-detail-grid"><section class="gov-card"><div class="gov-info"><div><dt>Actor</dt><dd>{{ event.actor_label }}</dd></div><div><dt>Category</dt><dd>{{ event.get_category_display }}</dd></div><div><dt>Target type</dt><dd>{{ event.target_type|default:"—" }}</dd></div><div><dt>Target ID</dt><dd>{{ event.target_id|default:"—" }}</dd></div></div></section><aside class="gov-card"><span class="li-kicker">Metadata</span><h2>Permitted event details</h2><p>Raw evidence is restricted to trusted administration.</p><pre class="gov-code">{{ metadata_pretty }}</pre></aside></div>
 </div>
 {% endblock %}

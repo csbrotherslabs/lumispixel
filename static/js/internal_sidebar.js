@@ -12,6 +12,7 @@
     const mobileClose = sidebar.querySelector('[data-sidebar-close]');
     const nav = sidebar.querySelector('[data-sidebar-nav]');
     const account = document.querySelector('[data-internal-account]');
+    const skipLink = document.querySelector('.li-skip-link');
     const storageKey = 'lumispixel.internal.sidebar.collapsed';
     let collapsed = false;
     let opener = null;
@@ -34,6 +35,7 @@
         sidebar.removeAttribute('role');
         sidebar.inert = false;
         main.inert = false;
+        if (skipLink) skipLink.inert = false;
         setExpandedState(!collapsed);
         opener = null;
     };
@@ -42,6 +44,7 @@
         if (desktopQuery.matches) return;
         body.classList.remove('is-mobile-nav-open', 'is-sidebar-collapsed');
         main.inert = false;
+        if (skipLink) skipLink.inert = false;
         if (restoreFocus || sidebar.contains(document.activeElement)) {
             (opener || mobileToggle)?.focus();
         }
@@ -64,6 +67,7 @@
         setExpandedState(true);
         mobileClose?.focus();
         main.inert = true;
+        if (skipLink) skipLink.inert = true;
     };
 
     toggles.forEach(button => button.addEventListener('click', () => {
