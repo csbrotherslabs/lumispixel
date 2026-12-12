@@ -9,7 +9,7 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.accounts.models import ClientProfile
-from apps.internal_ops.models import SupportTicket
+from apps.internal_ops.models import Department, SupportTicket
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -37,6 +37,17 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
             account_status=User.AccountStatus.ACTIVE, email_verified=True,
         )
         ClientProfile.objects.create(user=customer, display_name="Long customer")
+        # TransactionTestCase flushes can remove migration-seeded departments.
+        # Supply deterministic data instead of relying on suite execution order.
+        for index in range(3):
+            Department.objects.update_or_create(
+                code=f"iw4-browser-{index}",
+                defaults={
+                    "name": f"IW4 Browser Department {index}",
+                    "description": "Synthetic department for mobile scroll acceptance.",
+                    "is_active": True,
+                },
+            )
         ticket = SupportTicket.objects.create(
             requester=customer, requester_type="client", category=SupportTicket.Category.ACCOUNT,
             subject="Long subject " + "x" * 90, description="Synthetic " + "x" * 250,
@@ -154,11 +165,19 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 for name in ("Internal workspaces", "LumisPixel departments"):
                     region = page.get_by_role("region", name=name, exact=True)
                     expect(region).to_have_css("overflow-x", "auto")
-                    self.assertTrue(region.evaluate("(el) => el.scrollWidth > el.clientWidth"))
+                    dimensions = region.evaluate("""(el) => ({
+                        cards: el.querySelectorAll(':scope > article').length,
+                        scroll: el.scrollWidth,
+                        width: el.clientWidth,
+                        columns: getComputedStyle(el).gridTemplateColumns,
+                        flow: getComputedStyle(el).gridAutoFlow
+                    })""")
+                    self.assertGreaterEqual(dimensions["cards"], 2, f"{name}: {dimensions}")
+                    self.assertGreater(dimensions["scroll"], dimensions["width"], f"{name}: {dimensions}")
                     region.focus()
                     expect(region).to_be_focused()
                     region.evaluate("(el) => el.scrollLeft = el.scrollWidth")
-                    self.assertGreater(region.evaluate("(el) => el.scrollLeft"), 0)
+                    self.assertGreater(region.evaluate("(el) => el.scrollLeft"), 0, name)
                 expect(page.locator(".li-activity-list")).not_to_have_css("overflow-x", "auto")
                 opener = page.locator(".li-topbar__menu")
                 expect(opener).to_have_attribute("aria-label", "Open navigation")
