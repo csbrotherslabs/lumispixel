@@ -355,11 +355,18 @@ class MetricAggregationRun(models.Model):
     class Status(models.TextChoices):
         RUNNING = "running", "Running"
         SUCCEEDED = "succeeded", "Succeeded"
+        PARTIAL = "partial", "Partial"
         FAILED = "failed", "Failed"
 
+    requested_start = models.DateTimeField()
+    requested_end = models.DateTimeField()
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.RUNNING)
+    unavailable_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(requested_end__gt=models.F("requested_start")), name="iw5_run_period_order")]
 
 
 class MetricSnapshot(models.Model):
@@ -374,6 +381,7 @@ class MetricSnapshot(models.Model):
     period_start = models.DateTimeField()
     period_end = models.DateTimeField()
     calculated_at = models.DateTimeField()
+    refresh_failed_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices)
     value = models.DecimalField(max_digits=30, decimal_places=6, null=True, blank=True)
 
