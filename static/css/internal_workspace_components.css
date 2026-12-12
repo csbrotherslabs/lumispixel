@@ -924,7 +924,8 @@
     .li-body .li-sidebar__mobile-close {
         width: 44px; height: 44px; min-width: 44px; min-height: 44px;
     }
-    .li-body .li-nav :is(a,.li-nav__placeholder) { min-height: 44px; font-size: 14px; }
+    /* Compact mobile rows while preserving accessible touch targets and section gaps. */
+    .li-body .li-nav :is(a,.li-nav__placeholder) { min-height: 40px; padding-block: 4px; font-size: 14px; }
     .li-body .li-sidebar__footer > a { min-height: 44px; }
     .li-body .li-sidebar-overlay { background: rgba(20,19,19,.62); }
     .li-body .li-topbar { gap: 8px; padding-inline: 12px; }
