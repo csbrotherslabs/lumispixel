@@ -3,8 +3,9 @@ from datetime import timedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from .intelligence_contracts import Period, authorize, require_elapsed_period, growth_percent
-from .intelligence_snapshots import read_snapshot, _current_day
+from .intelligence_contracts import Period, authorize, require_elapsed_period, growth_percent, Reading
+from .models import MetricSnapshot
+from .intelligence_snapshots import _current_day, _valid_dimension
 from .intelligence_reconciliation import WEIGHTED
 
 
@@ -18,30 +19,51 @@ def days(period, maximum=90):
                  for i in range((period.end-period.start).days))
 
 
-def _scalar(rows, dimension):
-    matched=[r for r in rows if r["dimension"]==dimension]
-    if len(matched)!=1 or matched[0]["value"] is None:
-        return None
-    return matched[0]
+def _load(user, keys, buckets):
+    """One bounded snapshot query per authorized metric, never per day."""
+    now=timezone.now()
+    result={}
+    for key in keys:
+        contract=authorize(user,key)
+        rows=MetricSnapshot.objects.filter(definition__key=key,definition__version=contract.version,
+            period_start__gte=buckets[0].start,period_end__lte=buckets[-1].end,
+            run__status__in=("succeeded","partial"),
+            **{"definition__"+field:value for field,value in contract.metadata().items()})
+        # Restrict exact day grain in Python, never compose overlapping windows.
+        allowed={(b.start,b.end) for b in buckets}
+        for row in rows.values("period_start","period_end","dimension","value","status","calculated_at","refresh_failed_at","run_id"):
+            if (row["period_start"],row["period_end"]) not in allowed:
+                continue
+            reading=Reading(key,row["value"],row["dimension"],row["status"])
+            if not _valid_dimension(reading):
+                raise ValidationError("Invalid persisted metric dimension.")
+            reference=min(now,row["period_end"]) if contract.kind=="stock" else now
+            stale=row["refresh_failed_at"] is not None or reference-row["calculated_at"]>timedelta(seconds=contract.freshness_seconds)
+            if stale and row["status"]=="measured":
+                row["status"]="stale"
+            result[key,row["period_start"],row["dimension"]]=row
+    return result
 
 
-def _point(user,key,bucket,dimension):
-    row=_scalar(read_snapshot(user,key,bucket),dimension)
+def _point(rows,key,bucket,dimension):
+    row=rows.get((key,bucket.start,dimension))
     return {"start":bucket.start,"end":bucket.end,"value":row["value"] if row else None,
             "status":row["status"] if row else "unavailable",
             "calculated_at":row["calculated_at"] if row else None}
 
 
 def trend(user,key,period,dimension=""):
-    authorize(user,key)
-    return tuple(_point(user,key,b,dimension) for b in days(period))
+    buckets=days(period)
+    rows=_load(user,(key,),buckets)
+    return tuple(_point(rows,key,b,dimension) for b in buckets)
 
 
 def summarize(user,key,period,dimension=""):
     contract=authorize(user,key)
     buckets=days(period)
     if contract.kind=="stock":
-        point=_point(user,key,buckets[-1],dimension)
+        rows=_load(user,(key,),buckets[-1:])
+        point=_point(rows,key,buckets[-1],dimension)
         return {**point,"coverage":int(point["value"] is not None),"expected":1,
                 "method":"last_day_observation"}
     # Currency rows with absent currency are not presumed zero. Exact-period
@@ -50,12 +72,13 @@ def summarize(user,key,period,dimension=""):
         num,den,scale=WEIGHTED[key]
         authorize(user,num)
         authorize(user,den)
+        rows=_load(user,(num,den),buckets)
         pairs=[]
         for bucket in buckets:
-            n=_scalar(read_snapshot(user,num,bucket),dimension)
-            d=_scalar(read_snapshot(user,den,bucket),dimension)
+            n=rows.get((num,bucket.start,dimension))
+            d=rows.get((den,bucket.start,dimension))
             # The component rows must come from the same successful capture.
-            if n and d and n["run_id"]==d["run_id"]:
+            if n and d and n["value"] is not None and d["value"] is not None and n["run_id"]==d["run_id"]:
                 pairs.append((n,d))
         coverage=len(pairs)
         if coverage!=len(buckets):
