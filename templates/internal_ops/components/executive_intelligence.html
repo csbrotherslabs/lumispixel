@@ -41,7 +41,7 @@
                     <strong class="iw5-value">{{ value.display }}</strong>
                     <div class="iw5-meta"><span class="iw5-state">{{ value.status|capfirst }}</span>{% if card.kind == "flow" %}<span>{{ value.coverage }}/{{ value.expected }} days</span>{% endif %}</div>
                     {% if value.change %}<p class="iw5-change">{{ value.change }} <span>vs {% if card.kind == "stock" %}{{ intelligence.days }} days ago{% else %}prior period{% endif %}</span></p>{% endif %}
-                    {% if value.observed_at %}<small>Oldest observation <time datetime="{{ value.observed_at|date:'c' }}">{{ value.observed_at|date:"M j, H:i T" }}</time></small>{% endif %}
+                    {% if value.observed_at %}<small>{% if card.kind == "stock" %}Observed{% else %}Oldest observation{% endif %} <time datetime="{{ value.observed_at|date:'c' }}">{{ value.observed_at|date:"M j, H:i T" }}</time></small>{% endif %}
                 </div>
                 {% endfor %}
                 <details class="iw5-definition"><summary>Metric definition</summary><p>{{ card.definition }}</p></details>
@@ -59,8 +59,9 @@
             <article class="iw5-chart lp-internal-panel">
                 <header><h3>{{ chart.label }}</h3><span>{{ chart.coverage }}/{{ intelligence.days }} days</span></header>
                 {% if chart.coverage %}
+                <small class="iw5-chart-scale">Daily scale: 0 – {{ chart.maximum }}</small>
                 <div class="iw5-bars" aria-hidden="true">
-                    {% for point in chart.points %}<div class="iw5-bar-slot" data-status="{{ point.status }}" title="{{ point.day|date:'M j' }}: {{ point.display }} ({{ point.status }})"><span class="iw5-bar" style="--iw5-height:{{ point.height }}%"></span></div>{% endfor %}
+                    {% for point in chart.points %}<div class="iw5-bar-slot" data-status="{{ point.status }}" data-height="{{ point.height }}" title="{{ point.day|date:'M j' }}: {{ point.display }} ({{ point.status }})"><span class="iw5-bar" style="--iw5-height:{{ point.height }}%"></span></div>{% endfor %}
                 </div>
                 <div class="iw5-chart-axis"><span>{{ intelligence.start|date:"M j" }}</span><span>{{ intelligence.end|date:"M j" }}</span></div>
                 {% else %}<div class="iw5-chart-empty">No daily observations for this period.</div>{% endif %}
