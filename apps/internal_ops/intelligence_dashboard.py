@@ -5,10 +5,11 @@ metric keys. Today stock observations and complete UTC flow cohorts are distinct
 """
 from datetime import timedelta
 from decimal import Decimal
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, PermissionDenied
 from django.urls import reverse
+from django.db.models import Q
 from django.utils import timezone
-from .access import has_capability
+from .access import has_capability, can_enter_internal
 from .intelligence_contracts import REGISTRY, FINANCE_ADMIN, Reading, growth_percent
 from .intelligence_snapshots import _current_day, _valid_dimension
 from .intelligence_reconciliation import WEIGHTED
@@ -83,7 +84,7 @@ def _load(actor,profile,keys,start,end):
     # by the fixed scalar/currency catalog and at most 181 daily buckets.
     rows=MetricSnapshot.objects.filter(definition__key__in=permitted,
         period_start__gte=start,period_end__lte=end,
-        run__status__in=("succeeded","partial")).select_related("definition")
+        run__status__in=("succeeded","partial")).filter(~Q(definition__key="employee.by_department") | Q(period_start=end-timedelta(days=1))).select_related("definition")
     result={}
     for row in rows:
         contract=REGISTRY[row.definition.key]
@@ -98,8 +99,6 @@ def _load(actor,profile,keys,start,end):
                 continue
         except (ValidationError,ValueError,TypeError,ArithmeticError):
             continue
-        from django.core.exceptions import ValidationError
-        # Reading's ValidationError is handled separately below in the caller.
         result[contract.key,row.period_start,row.dimension]=row
     return result
 
@@ -159,12 +158,14 @@ def _summary(rows,key,starts,now,dimension=""):
 
 def dashboard_intelligence(actor,profile,requested_days):
     # Caller is the authenticated internal decorator; refresh is per request.
+    if not can_enter_internal(actor,profile):
+        raise PermissionDenied
     n=int(requested_days) if requested_days in ("7","30","90") else 30
     now=timezone.now()
     today=_current_day(now).start
     current=[today-timedelta(days=i) for i in range(n,0,-1)]
     previous=[s-timedelta(days=n) for s in current]
-    keys={k for _,cards in SECTIONS for k,*_ in cards}|{k for k,*_ in ATTENTION}|set(TREND_KEYS)
+    keys={k for _,cards in SECTIONS for k,*_ in cards}|{k for k,*_ in ATTENTION}|set(TREND_KEYS)|{"employee.by_department"}
     for key in tuple(keys):
         if key in WEIGHTED:
             keys.update(WEIGHTED[key][:2])
@@ -211,6 +212,11 @@ def dashboard_intelligence(actor,profile,requested_days):
         for p in points:
             p["height"]=int(100*p["value"]/maximum) if maximum and p["value"] is not None else 0
         charts.append({"label":REGISTRY[key].label,"points":points,"coverage":sum(p["value"] is not None for p in points)})
-    return {"sections":sections,"attention":attention,"charts":charts,"days":n,"periods":PERIODS,
+    department_counts={}
+    if _allowed(actor,profile,"employee.by_department"):
+        for (key,start,dim),row in rows.items():
+            if key=="employee.by_department" and start==today and dim.startswith("department:") and row.value is not None:
+                department_counts[int(dim.split(":")[1])]={"display":_format(row.value,"count"),"status":"stale" if _stale(row,now) else "measured"}
+    return {"department_counts":department_counts,"sections":sections,"attention":attention,"charts":charts,"days":n,"periods":PERIODS,
         "start":current[0].date(),"end":current[-1].date(),"today":today.date(),
         "has_snapshots":any(r.value is not None for r in rows.values())}
