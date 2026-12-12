@@ -162,3 +162,49 @@ class ExecutiveDashboardTests(TestCase):
         self.client.force_login(self.engineer)
         response=self.client.get(reverse("internal_ops:tickets"),{"priority":"urgent","unassigned":"1"})
         self.assertEqual(len(response.context["tickets"]),0)
+
+
+    def test_refined_hierarchy_preserves_every_authorized_metric_once(self):
+        from .intelligence_dashboard import SECTIONS
+        for user in (self.admin,self.support,self.engineer):
+            self.client.force_login(user)
+            response=self.client.get(self.url)
+            data=response.context["intelligence"]
+            headline=[c["key"] for c in data["headline"]]
+            secondary=[c["key"] for s in data["sections"] for c in s["secondary"]]
+            authorized=set(self.cards(response))
+            self.assertLessEqual(len(headline),6)
+            self.assertEqual(len(headline+secondary),len(authorized))
+            self.assertEqual(set(headline+secondary),authorized)
+            for key in {spec[0] for _,specs in SECTIONS for spec in specs}:
+                self.assertContains(response,'data-metric="'+key+'"',count=int(key in authorized))
+            for section in data["sections"]:
+                self.assertTrue(all(c["key"] in authorized for c in section["summary_cards"]))
+            if user==self.admin:
+                self.assertEqual(len(headline),6)
+                self.assertEqual(len(authorized),32)
+
+    def test_attention_summary_prioritizes_review_stale_and_missing(self):
+        self.put("system.critical",0,0)
+        self.put("email.exceptions",0,3)
+        self.put("ai.failed",0,5,stale=True)
+        self.client.force_login(self.admin)
+        data=self.client.get(self.url).context["intelligence"]
+        self.assertEqual(data["attention_summary"],{"review":1,"stale":1,"unavailable":5})
+        self.assertEqual(data["attention"][0]["label"],"Email exceptions")
+        self.assertEqual(data["attention"][1]["status"],"stale")
+        self.assertEqual(data["attention"][-1]["value"],0)
+        self.assertEqual(len(data["attention"]),8)
+
+    def test_refined_currency_and_timestamp_details_remain_available(self):
+        self.put("finance.outstanding",0,10,"USD")
+        self.put("finance.outstanding",0,20,"EUR",stale=True)
+        self.client.force_login(self.admin)
+        response=self.client.get(self.url)
+        card=next(c for c in response.context["intelligence"]["headline"] if c["key"]=="finance.outstanding")
+        self.assertEqual({v["dimension"]:v["status"] for v in card["values"]},{"USD":"measured","EUR":"stale"})
+        self.assertContains(response,"USD 10.00")
+        self.assertContains(response,"EUR 20.00")
+        self.assertContains(response,"USD Observed")
+        self.assertContains(response,"EUR Observed")
+        self.assertIsNone(card["url"])
