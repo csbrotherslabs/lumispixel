@@ -27,7 +27,8 @@
         <select name="status" aria-label="Status"><option value="all">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         <select name="priority" aria-label="Priority"><option value="all">All priorities</option>{% for value,label in priority_choices %}<option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         {% if employee %}<label class="li-checkbox"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> My tickets</label>{% endif %}
-        <label class="li-checkbox"><input type="checkbox" name="overdue" value="1" {% if overdue %}checked{% endif %}> Overdue only</label><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
+        <label class="li-checkbox"><input type="checkbox" name="overdue" value="1" {% if overdue %}checked{% endif %}> Overdue only</label>
+        <label class="li-checkbox"><input type="checkbox" name="unassigned" value="1" {% if unassigned %}checked{% endif %}> Unassigned active only</label><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
     </form>
     <div class="li-customer-table-wrap lp-internal-table-region" role="region" aria-label="Support tickets table scroll area" tabindex="0">
         <table class="li-customer-table lp-internal-table" aria-label="Support tickets">
