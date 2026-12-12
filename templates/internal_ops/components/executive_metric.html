@@ -1,6 +1,6 @@
 <article class="iw5-metric lp-internal-panel{% if headline %} iw513-headline{% endif %}" data-metric="{{ card.key }}">
     <header><h3>{{ card.label }}</h3><span class="iw5-icon"><i class="bi {{ card.icon }}" aria-hidden="true"></i></span></header>
-    <span class="iw5-grain">{% if card.kind == "stock" %}Current observation{% else %}Last {{ intelligence.days }} closed days{% endif %}</span>
+    <div class="iw513-metric-body">
     {% for value in card.values %}
     <div class="iw5-reading" data-status="{{ value.status }}">
         <strong class="iw5-value">{{ value.display }}</strong>
@@ -8,8 +8,12 @@
         {% if value.change %}<p class="iw5-change">{{ value.change }} <span>vs {% if card.kind == "stock" %}{{ intelligence.days }} days ago{% else %}prior period{% endif %}</span></p>{% endif %}
     </div>
     {% endfor %}
+    <span class="iw5-grain">{% if card.kind == "stock" %}Current observation{% else %}Last {{ intelligence.days }} closed days{% endif %}</span>
+    </div>
+    <div class="iw513-metric-footer">
     <details class="iw5-definition"><summary>Metric definition</summary><p>{{ card.definition }}</p>
         {% for value in card.values %}{% if value.observed_at %}<p class="iw513-observed">{{ value.dimension }} {% if card.kind == "stock" %}Observed{% else %}Oldest observation{% endif %} <time datetime="{{ value.observed_at|date:'c' }}">{{ value.observed_at|date:"M j, H:i T" }}</time></p>{% endif %}{% endfor %}
     </details>
     {% if card.url %}<a class="iw5-link" href="{{ card.url }}" aria-label="Open module for {{ card.label }}">Open module <span aria-hidden="true">↗</span></a>{% endif %}
+    </div>
 </article>
