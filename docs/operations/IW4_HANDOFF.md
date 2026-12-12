@@ -1,6 +1,6 @@
 # IW4 — Internal Workspace modernization
 
-Status: IW4.1–IW4.5 implemented; local runtime and visual acceptance pending. Dedicated draft pull request from dev. Starting dev merge commit: `0072cc760a1caa7d90ecd852c6fecaa1517ae1cf` (IW1–IW3, PR #1187).
+Status: IW4.1–IW4.9 implemented; IW4.10 consolidated acceptance pending. Dedicated draft pull request from dev. Starting dev merge commit: `0072cc760a1caa7d90ecd852c6fecaa1517ae1cf` (IW1–IW3, PR #1187).
 
 ## Carry-forward conditions
 
@@ -30,3 +30,20 @@ Run focused tests: `python manage.py test apps.internal_ops.tests_sidebar --sett
 - IW4.4: shared metric grid and canonical KPI include adopted for 28 simple KPI cards. Conditional, unit-bearing and actionable cards retain their original markup/data with shared presentation. No new metrics or fabricated figures. Remaining complex card components can migrate incrementally in IW4.6–IW4.7.
 - IW4.5: 15 existing tables get accessible labels, scoped column headings and keyboard-scrollable regions; 11 GET filter forms use responsive wrapping and accessible control names. Both keyset and offset pagination retain original links/filter semantics. POST behavior, URL names and backend query logic unchanged. No new database calls or migrations introduced.
 - Added three focused shell regression tests for all 13 main routes, customer search/table/KPI presentation and keyset link preservation. Static source transformation checked for expected table counts and header presence; JS parsed successfully. No Django/browser runtime tests executed here. Run the existing focused shell suite with config.settings_test, then consolidate visual/accessibility and regression testing after IW4.6–IW4.9. Check 1440/1024/768/390/320px, expanded/collapsed sidebar, keyboard navigation, long data values, filters, table overflow and both pagination types. No merge or production deployment authorized.
+
+### IW4.6–IW4.9 — controls, layouts, responsive and accessibility implementation
+
+Owner reported IW4.1–IW4.5 focused shell suite **7/7 passed (6.622 seconds)**. That evidence applies to pre-IW4.6 commit `6485dd390f2da579f8ff47f7f6e135e7aa15c4aa`.
+
+- IW4.6: canonical button classes with scoped token-based compatibility styles for existing controls; uniform form fields, required/error/disabled states, semantic status chip styling and contextual empty states. Preserve native controls and submit behavior, including action names/values, CSRF, disabled customer actions, multipart uploads and reply tokens. No automatic submission or fabricated data. Existing complex badges and empty-state markup retained where changing the shared API would risk workflow or heading regressions.
+- IW4.7: consistent panels, record lists, spacing, description lists and heading hierarchy across main/detail/form templates. Move System Monitor inline styles into the internal component sheet. The Command Center status label now says Access active rather than implying a measured global platform health state. Data and conditional rendering unchanged except that presentation label.
+- IW4.8: bounded grid children, wrapping controls, tablet stacking, narrow-screen forms/tables, long content handling, and accessible navigation fallback if sidebar JS is unavailable. Preserve horizontal scrolling for wide tables. Actual layout measurements pending.
+- IW4.9: keyboard focus states, reduced-motion behavior, message announcement, visible distinction between public replies and private notes, semantic description lists, accessible chart counts and status labels. Static transformation checks preserved form opening tags apart from class additions, hidden inputs and CSRF tags; sidebar JavaScript parsed. No WCAG conformance claim. Manual visual/contrast review still required.
+
+### IW4.10 — consolidated acceptance instructions (not executed)
+
+Run from activated venv after pulling current PR branch:
+
+    python manage.py test apps.internal_ops apps.internal_ops.iw4_browser_acceptance apps.internal_ops.support_browser_acceptance --settings=config.settings_test --noinput
+
+The suite covers internal domain/security/query-budget regressions, the three additional focused shell tests, new IW4 Chromium acceptance (17 routes at desktop and mobile, representative 1024/768/320 widths, sidebar persistence, skip link, account disclosure, mobile focus trap/restoration, local table scroll, no-JS fallback), and existing HC6 support lifecycle browser acceptance. Playwright and installed Chromium required; skipped browser gates are not accepted. Tests use isolated test settings and synthetic data; no remote benchmark setup required. Browser tests block external origins in the new suite and avoid report generation. Review customer/employee/ticket detail, approvals, automation and email populated/empty/error states visually; inspect readability, contrast, and keyboard focus on actual rendered pages. Test limited employee roles with existing scope tests. Recheck production release conditions from IW2/IW3; no deployment, migration, merge, or production configuration changes authorized. Remaining full-scale and production latency/concurrency work remains outside IW4.

@@ -639,3 +639,28 @@
     }
     .li-body .li-module-card:hover { transform: none; }
 }
+
+/* Keep header searches and long values within their containing panel. */
+.li-body :is(.ops-panel__head,.li-panel__head,.li-detail-heading,.it-card__head,.emp-section-title) {
+    flex-wrap: wrap;
+    gap: var(--lp-space-3);
+    min-width: 0;
+}
+.li-body .ops-panel__head > * { min-width: 0; max-width: 100%; }
+.li-body .ops-search.lp-internal-filters { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.li-body .ops-search.lp-internal-filters input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.li-body .lp-internal-header .gov-actions form { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+.li-body .lp-internal-header .gov-actions form .lp-internal-control { justify-self: start; }
+.li-body .lp-internal-header--hero .lp-internal-filters input::placeholder { color: rgba(255,255,255,.8); }
+.li-body .lp-internal-header--hero .lp-internal-form .lp-internal-control:focus-visible { outline-color: var(--lp-text-inverse); }
+.li-body .lp-internal-header--detail :is(.li-account-identity,.emp-profile-head) { max-width: 100%; }
+.li-body .li-content :is(.li-activity-list article,.it-notes article,.li-health-item) > * { min-width: 0; overflow-wrap: anywhere; }
+.li-body .li-safe-actions button { min-height: var(--lp-control-height); white-space: normal; }
+.li-body .li-topbar__actions .lp-account-panel { max-width: calc(100vw - 2rem); }
+@media(max-width:620px) {
+    .li-body .ops-panel__head { align-items: stretch; flex-direction: column; }
+    .li-body .ops-panel__head .ops-search { width: 100%; }
+    .li-body .ops-panel__head .ops-search input { flex: 1 1 100%; }
+    .li-body .lp-internal-header--hero .opx-hero__aside .ops-search { grid-template-columns: minmax(0,1fr); }
+    .li-body .lp-internal-header .gov-actions form .lp-internal-control { width: 100%; }
+}

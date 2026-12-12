@@ -82,3 +82,54 @@ class InternalSidebarShellTests(TestCase):
         self.assertEqual(render_to_string("internal_ops/components/keyset_navigation.html", {
             "navigation": {}, "page_label": "Workspace pages",
         }).strip(), "")
+
+
+    def test_iw4_forms_keep_native_submission_and_required_controls(self):
+        for route in ("employee_create", "approval_create", "ai_operations", "billing_operations", "audit", "system"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse("internal_ops:" + route))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "lp-internal-form")
+                self.assertContains(response, "lp-internal-control")
+                self.assertContains(response, 'name="csrfmiddlewaretoken"')
+                self.assertContains(response, 'method="post"')
+        approval = self.client.get(reverse("internal_ops:approval_create"))
+        self.assertContains(approval, 'name="reason" rows="5" required')
+        self.assertContains(approval, 'name="title" maxlength="180" required')
+        audit = self.client.get(reverse("internal_ops:audit"))
+        self.assertContains(audit, reverse("internal_ops:audit_export"))
+        self.assertContains(audit, 'name="reason" maxlength="500" required')
+
+    def test_iw4_readonly_customer_actions_and_empty_states(self):
+        from apps.accounts.models import ClientProfile
+        customer = User.objects.create_user(
+            email="iw4-readonly@example.com", password="Test-password-123",
+            first_name="IW4", account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        ClientProfile.objects.create(user=customer, display_name="IW4 customer")
+        detail = self.client.get(reverse("internal_ops:customer_detail", args=[customer.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "<button disabled>", count=3)
+        self.assertContains(detail, "lp-internal-panel")
+        response = self.client.get(reverse("internal_ops:customers"), {"q": "not-found-iw4"})
+        self.assertContains(response, "lp-internal-empty")
+        self.assertContains(response, "No customer accounts match these filters.")
+
+    def test_iw4_ticket_composers_keep_visibility_and_submission_contract(self):
+        from apps.internal_ops.models import SupportTicket
+        customer = User.objects.create_user(
+            email="iw4-ticket@example.com", password="Test-password-123",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        ticket = SupportTicket.objects.create(
+            requester=customer, requester_type="client", category=SupportTicket.Category.ACCOUNT,
+            subject="IW4 ticket", description="Synthetic issue",
+        )
+        response = self.client.get(reverse("internal_ops:ticket_detail", args=[ticket.reference]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'aria-describedby="staff-reply-visibility"')
+        self.assertContains(response, 'aria-describedby="staff-note-visibility"')
+        self.assertContains(response, 'name="action" value="reply"')
+        self.assertContains(response, 'name="action" value="note"')
+        self.assertContains(response, 'enctype="multipart/form-data"', count=2)
+        self.assertContains(response, 'name="reply_token"', count=2)

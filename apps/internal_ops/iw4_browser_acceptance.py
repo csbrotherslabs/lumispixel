@@ -1,0 +1,162 @@
+"""IW4.10 browser acceptance: local synthetic fixtures, no provider calls or mutations."""
+from urllib.parse import urlsplit
+from unittest import skipUnless
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import Client
+from django.urls import reverse
+
+from apps.accounts.models import ClientProfile
+from apps.internal_ops.models import SupportTicket
+
+try:
+    from playwright.sync_api import expect, sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
+MAIN_ROUTES = (
+    "dashboard", "customers", "employees", "tickets", "ai_operations",
+    "storage_operations", "billing_operations", "automation_center",
+    "email_exceptions", "email_operations", "approvals", "audit", "system",
+)
+
+
+@skipUnless(sync_playwright is not None, "Install Playwright and Chromium for IW4 browser acceptance")
+class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        User = get_user_model()
+        admin = User.objects.create_superuser(
+            email="iw4-browser-admin@example.invalid", password="Browser-test-123",
+        )
+        customer = User.objects.create_user(
+            email="longcustomer-" + "x" * 48 + "@example.invalid",
+            password="Browser-test-123", first_name="Long" * 20, last_name="Customer",
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        ClientProfile.objects.create(user=customer, display_name="Long customer")
+        ticket = SupportTicket.objects.create(
+            requester=customer, requester_type="client", category=SupportTicket.Category.ACCOUNT,
+            subject="Long subject " + "x" * 90, description="Synthetic " + "x" * 250,
+        )
+        self.paths = [reverse("internal_ops:" + route) for route in MAIN_ROUTES] + [
+            reverse("internal_ops:customer_detail", args=[customer.pk]),
+            reverse("internal_ops:ticket_detail", args=[ticket.reference]),
+            reverse("internal_ops:employee_create"),
+            reverse("internal_ops:approval_create"),
+        ]
+        client = Client()
+        client.force_login(admin)
+        self.cookie = {
+            "name": settings.SESSION_COOKIE_NAME,
+            "value": client.cookies[settings.SESSION_COOKIE_NAME].value,
+            "url": self.live_server_url,
+        }
+
+    def context(self, browser, **kwargs):
+        context = browser.new_context(**kwargs)
+        context.add_cookies([self.cookie])
+        origin = urlsplit(self.live_server_url)
+        def local_only(route):
+            target = urlsplit(route.request.url)
+            if (target.scheme, target.netloc) == (origin.scheme, origin.netloc):
+                route.continue_()
+            else:
+                route.abort()
+        context.route("**/*", local_only)
+        return context
+
+    def open_page(self, page, path, enhanced=True):
+        response = page.goto(self.live_server_url + path, wait_until="load")
+        self.assertIsNotNone(response)
+        self.assertEqual(response.status, 200)
+        expect(page.locator("#internalMainContent h1")).to_have_count(1)
+        expect(page.locator("#internalMainContent h1")).to_be_visible()
+        if enhanced:
+            page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+        result = page.evaluate("""() => ({
+            width: document.documentElement.clientWidth,
+            scroll: document.documentElement.scrollWidth
+        })""") if enhanced else None
+        if result:
+            self.assertLessEqual(result["scroll"], result["width"] + 2, f"{path}: {result}")
+
+    def test_internal_pages_responsive_and_keyboard_navigation(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                context = self.context(browser, viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+                page = context.new_page()
+                for width in (1440, 390):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    for path in self.paths:
+                        with self.subTest(width=width, path=path):
+                            self.open_page(page, path)
+                # Exercise tablet and smallest mobile widths with dense data and forms.
+                for width in (1024, 768, 320):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    for path in (self.paths[0], self.paths[1], self.paths[5], *self.paths[-3:]):
+                        with self.subTest(width=width, path=path):
+                            self.open_page(page, path)
+
+                page.set_viewport_size({"width": 1440, "height": 900})
+                self.open_page(page, self.paths[0])
+                desktop = page.locator(".li-sidebar__desktop-toggle")
+                desktop.click()
+                expect(desktop).to_have_attribute("aria-expanded", "false")
+                page.reload(wait_until="load")
+                page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                expect(desktop).to_have_attribute("aria-expanded", "false")
+                desktop.click()
+                expect(desktop).to_have_attribute("aria-expanded", "true")
+
+                page.locator(".li-skip-link").focus()
+                page.keyboard.press("Enter")
+                self.assertEqual(page.evaluate("document.activeElement.id"), "internalMainContent")
+
+                account = page.locator("[data-internal-account] summary")
+                account.click()
+                expect(page.locator("[data-internal-account]")).to_have_attribute("open", "")
+                page.keyboard.press("Escape")
+                self.assertFalse(page.locator("[data-internal-account]").evaluate("(el) => el.open"))
+                expect(account).to_be_focused()
+
+                page.set_viewport_size({"width": 390, "height": 844})
+                self.open_page(page, self.paths[0])
+                opener = page.locator(".li-topbar__menu")
+                opener.click()
+                drawer = page.locator("#internalSidebar")
+                expect(drawer).to_have_attribute("aria-modal", "true")
+                expect(drawer.locator("[data-sidebar-close]")).to_be_focused()
+                self.assertTrue(page.locator("#internalMainShell").evaluate("(el) => el.inert"))
+                drawer.locator(".li-brand").focus()
+                page.keyboard.press("Shift+Tab")
+                expect(drawer.locator(".li-sidebar__footer a")).to_be_focused()
+                page.keyboard.press("Tab")
+                expect(drawer.locator(".li-brand")).to_be_focused()
+                page.keyboard.press("Escape")
+                expect(opener).to_be_focused()
+                expect(opener).to_have_attribute("aria-expanded", "false")
+                self.assertFalse(page.locator("#internalMainShell").evaluate("(el) => el.inert"))
+
+                self.open_page(page, self.paths[1])
+                table = page.get_by_role("region", name="Customer accounts table scroll area")
+                table.focus()
+                expect(table).to_be_focused()
+                self.assertTrue(table.evaluate("(el) => el.scrollWidth > el.clientWidth"))
+                context.close()
+
+                fallback = self.context(browser, viewport={"width": 320, "height": 800}, java_script_enabled=False)
+                page = fallback.new_page()
+                self.open_page(page, self.paths[0], enhanced=False)
+                link = page.locator("#internalSidebar").get_by_role("link", name="Customers", exact=True)
+                expect(link).to_be_visible()
+                bounds = link.bounding_box()
+                self.assertIsNotNone(bounds)
+                self.assertGreaterEqual(bounds["x"], 0)
+                self.assertLessEqual(bounds["x"] + bounds["width"], 322)
+                fallback.close()
+            finally:
+                browser.close()
