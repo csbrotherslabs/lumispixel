@@ -60,7 +60,7 @@ _contracts = [
         ("gross_payments", "Gross recorded payment volume", "currency", "flow", "Completed recorded payments by paid_at and invoice currency, before refunds."),
         ("completed_refunds", "Recorded completed refunds", "count", "flow", "Completed retained refund records by refunded_at."),
         ("refund_volume", "Recorded refund volume", "currency", "flow", "Completed recorded refunds by refunded_at and invoice currency."),
-        ("applied_credits", "Recorded applied credit value", "currency", "flow", "Currently applied credits by applied_at and invoice currency; non-cash, not historical state."),
+        ("applied_credits", "Recorded applied credit value", "currency", "flow", "Unavailable: credit application events and timing not reliably recorded; non-cash."),
         ("failed_payments", "Failed recorded payments", "count", "flow", "Currently failed payment records created in the period; not processor attempt count."),
         ("outstanding", "Outstanding invoice value", "currency", "stock", "Current issued balances reconciled against supported ledger components."),
         ("overdue", "Overdue invoice count", "count", "stock", "Issued positive balances with due_date before UTC today."),
@@ -131,6 +131,12 @@ def authorize(user, key):
     elif not has_capability(actor, contract.capability, getattr(actor, "employee_profile", None)):
         raise PermissionDenied
     return contract
+
+
+def require_elapsed_period(period):
+    if not isinstance(period, Period) or period.end > timezone.now():
+        raise ValidationError("A bounded reporting period ending no later than now is required.")
+    return period
 
 
 def growth_percent(current, previous):
