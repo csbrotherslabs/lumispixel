@@ -171,3 +171,41 @@ class AccountNavigationTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
+
+
+    def test_workspace_choices_open_in_new_tabs_without_changing_post_contract(self):
+        from html.parser import HTMLParser
+
+        class OptionsParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.destinations = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "a" and "lp-switcher__option" in attrs.get("class", "").split():
+                    self.destinations.append((tag, attrs))
+                elif tag == "form":
+                    self.destinations.append((tag, attrs))
+
+        html = render_to_string("partials/workspace_switcher_options.html", {
+            "professional_url": reverse("accounts:professional-dashboard"),
+            "can_access_internal_workspace": True,
+            "workspace_current": {"value": "client"},
+            "workspace_choices": [
+                {"value": "client", "name": "Client Dashboard", "kind": "client"},
+                {"value": "studio:123", "name": "Example studio", "kind": "studio"},
+            ],
+        }, request=RequestFactory().get("/"))
+        parser = OptionsParser()
+        parser.feed(html)
+        self.assertEqual(len(parser.destinations), 4)
+        for tag, attrs in parser.destinations:
+            self.assertEqual(attrs["target"], "_blank")
+            self.assertIn("noopener", attrs["rel"].split())
+            if tag == "form":
+                self.assertEqual(attrs["method"], "post")
+                self.assertEqual(attrs["action"], reverse("accounts:workspace-select"))
+        self.assertIn('name="csrfmiddlewaretoken"', html)
+        self.assertIn('name="workspace" value="client"', html)
+        self.assertIn('name="workspace" value="studio:123"', html)
