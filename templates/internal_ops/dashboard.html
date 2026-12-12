@@ -57,7 +57,7 @@
     <p class="li-mobile-scroll-hint" id="department-scroll-hint">Swipe or scroll to explore more departments.</p>
     <div class="li-department-grid" role="region" aria-label="LumisPixel departments" tabindex="0">
         {% for department in department_cards %}
-        <article class="li-department-card lp-internal-panel"><div><span class="li-department-dot"></span><strong>{{ department.name }}</strong></div><p>{{ department.description }}</p><footer><span>Operating group</span><code>{{ department.code }}</code></footer></article>
+        <article class="li-department-card lp-internal-panel"><div><span class="li-department-dot"></span><strong>{{ department.name }}</strong></div><p>{{ department.description }}</p><footer><span>{% if department.headcount %}{{ department.headcount.display }} eligible · {{ department.headcount.status }}{% else %}Operating group{% endif %}</span><code>{{ department.code }}</code></footer></article>
         {% endfor %}
     </div>
 </section>
