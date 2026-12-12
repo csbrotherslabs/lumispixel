@@ -21,8 +21,8 @@
     <aside class="li-sidebar" id="internalSidebar" aria-label="LumisPixel Internal sidebar">
         <div class="li-sidebar__header">
             <a class="li-brand" href="{% url 'internal_ops:dashboard' %}" aria-label="LumisPixel Internal Command Center">
-                <img class="li-brand__mark" src="{% static 'img/lumis_favicon_v2.png' %}" alt="">
-                <span class="li-brand__word">LUMIS</span>
+                <img class="li-brand__logo" src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel" decoding="async">
+                <img class="li-brand__mark" src="{% static 'img/lumis_favicon_v2.png' %}" alt="" decoding="async">
                 <span class="li-brand__pill">Internal</span>
             </a>
             <button class="li-sidebar__desktop-toggle" type="button" data-sidebar-toggle aria-controls="internalSidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
@@ -90,18 +90,12 @@
                     {% include "partials/account_navigation/notification.html" with unread=nav_unread_count %}
                     <span class="lp-account-divider" aria-hidden="true"></span>
                     <details class="lp-account-menu" data-internal-account>
-                        <summary class="lp-account-trigger" aria-label="Your account: {{ request.user.display_name }}">
-                            <span class="lp-account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|slice:":1"|upper }}</span>
+                        <summary class="lp-account-trigger" aria-label="Your account: {{ request.user.display_name }}" aria-controls="internal-account-panel">
+                            <img class="lp-account-avatar" src="{% static 'img/default-avatar.svg' %}" width="36" height="36" alt="" decoding="async">
                             {% if request.user.is_superuser %}{% include "partials/account_navigation/identity.html" with account_name=request.user.display_name account_role="Administrator" %}{% else %}{% include "partials/account_navigation/identity.html" with account_name=request.user.display_name account_role=request.employee_profile.title|default:"Employee access" %}{% endif %}
                             <i class="bi bi-chevron-down" aria-hidden="true"></i>
                         </summary>
-                        <div class="lp-account-panel">
-                            <p>{{ request.user.display_name }} · {% if request.user.is_superuser %}Administrator{% else %}{{ request.employee_profile.title|default:"Employee access" }}{% endif %}</p>
-                            <a href="{% url 'accounts:account-settings' %}"><i class="bi bi-person" aria-hidden="true"></i>Account Settings</a>
-                            <a href="{% url 'notifications:index' %}"><i class="bi bi-bell" aria-hidden="true"></i>Notifications</a>
-                            <a href="{% url 'core:index' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to LumisPixel</a>
-                            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign Out</button></form>
-                        </div>
+                        {% include "partials/account_navigation/premium_panel.html" with internal_account=True account_panel_id="internal-account-panel" %}
                     </details>
                 </div>
             </div>

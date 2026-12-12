@@ -1,0 +1,15 @@
+{# One premium account panel; preserve each shell's authorization and navigation data. #}
+<div class="lpp-nav__account-panel lp-account-panel--premium{% if internal_account %} lp-account-panel--internal{% endif %}" id="{{ account_panel_id }}">
+    <p class="lpp-nav__account-name">{{ request.user.get_full_name|default:request.user.get_username }}{% if internal_account %}<small class="lp-account-panel__role">{% if request.user.is_superuser %}Administrator{% else %}{{ request.employee_profile.title|default:"Employee access" }}{% endif %}</small>{% endif %}</p>
+    {% if internal_account %}
+        <a href="{% url 'core:index' %}">Back to LumisPixel</a>
+    {% else %}
+        {% include "partials/workspace_switcher.html" with switcher_variant="inline" defer_workspace_images=True %}
+        {% if studio_nav_access %}<a href="{{ studio_nav_profile_url }}">My Profile</a>{% endif %}
+    {% endif %}
+    <a href="{% url 'accounts:account-settings' %}">Account Settings</a>
+    {% if not internal_account and studio_nav_settings %}<a href="{{ studio_nav_settings_url }}">Workspace Settings</a>{% endif %}
+    <a href="{% url 'notifications:index' %}">Notifications{% if nav_unread_count %} ({{ nav_unread_count }}){% endif %}</a>
+    <a href="{% url 'core:help_center' %}">Help Center</a>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sign Out</button></form>
+</div>

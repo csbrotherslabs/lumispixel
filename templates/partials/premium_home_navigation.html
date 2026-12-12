@@ -137,17 +137,7 @@
                             <img src="{% static 'img/default-avatar.svg' %}"{% if request.user.has_client_profile and request.user.client_profile.profile_photo %} data-lpp-nav-image="{{ request.user.client_profile.profile_photo.url }}"{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %} data-lpp-nav-image="{{ request.user.photographer_profile.profile_photo.url }}"{% endif %} width="36" height="36" alt="" class="lpp-nav__avatar lp-account-avatar" decoding="async" fetchpriority="low">
                             {% include "partials/account_navigation/identity.html" with account_name=request.user.first_name|default:request.user.get_username %}<span class="lpp-nav__chevron" aria-hidden="true"></span>
                         </summary>
-                        <div class="lpp-nav__account-panel" id="lpp-nav-account">
-                            <p class="lpp-nav__account-name">{{ request.user.get_full_name|default:request.user.get_username }}</p>
-                            {% include "partials/workspace_switcher.html" with switcher_variant="inline" defer_workspace_images=True %}
-                            {% if can_access_internal_workspace %}<a href="{% url 'internal_ops:dashboard' %}">LumisPixel Internal</a>{% endif %}
-                            {% if studio_nav_access %}<a href="{{ studio_nav_profile_url }}">My Profile</a>{% endif %}
-                            <a href="{% url 'accounts:account-settings' %}">Account Settings</a>
-                            {% if studio_nav_settings %}<a href="{{ studio_nav_settings_url }}">Workspace Settings</a>{% endif %}
-                            <a href="{% url 'notifications:index' %}">Notifications{% if nav_unread_count %} ({{ nav_unread_count }}){% endif %}</a>
-                            <a href="{% url 'core:help_center' %}">Help Center</a>
-                            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sign Out</button></form>
-                        </div>
+                        {% include "partials/account_navigation/premium_panel.html" with internal_account=False account_panel_id="lpp-nav-account" %}
                     </details>
                     </div>
                 {% else %}

@@ -111,3 +111,27 @@ class AccountNavigationTests(TestCase):
         self.client.force_login(self.employee_user)
         self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
         self.assertContains(self.client.get(reverse("core:index")), 'aria-label="Notifications, 1 unread"')
+
+    def test_authorized_internal_entry_is_in_workspace_options(self):
+        for route in ("core:index", "core:pricing", "core:products"):
+            self.client.force_login(self.employee_user)
+            response = self.client.get(reverse(route))
+            self.assertTemplateUsed(response, "partials/account_navigation/premium_panel.html")
+            self.assertContains(response, 'data-workspace-kind="internal"', count=1)
+            self.assertContains(response, '<strong>LumisPixel Internal</strong>')
+        admin = User.objects.create_superuser(email="nav-workspace-admin@example.com", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("core:index"))
+        self.assertContains(response, "data-workspace-switcher")
+        self.assertContains(response, 'data-workspace-kind="internal"', count=1)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 200)
+
+    def test_internal_workspace_option_not_visible_to_unauthorized_users(self):
+        self.client.force_login(self.customer)
+        self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')
+        self.client.force_login(self.employee_user)
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(role=None)
+        self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+        self.client.logout()
+        self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')

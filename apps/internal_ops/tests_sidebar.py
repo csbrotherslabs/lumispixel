@@ -23,10 +23,12 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, "internal_sidebar.css")
         self.assertContains(response, "internal_sidebar.js")
 
-    def test_sidebar_brand_uses_colored_lumis_mark(self):
+    def test_sidebar_brand_uses_canonical_lumis_wordmark_and_collapsed_mark(self):
         response = self.client.get(reverse("internal_ops:dashboard"))
         self.assertContains(response, "lumis_favicon_v2.png")
-        self.assertContains(response, 'class="li-brand__word">LUMIS</span>')
+        self.assertContains(response, 'class="li-brand__logo"')
+        self.assertContains(response, 'lumis_logo_v1.png')
+        self.assertNotContains(response, 'class="li-brand__word"')
         self.assertContains(response, 'class="li-brand__pill">Internal</span>')
 
     def test_employee_navigation_remains_available_in_sidebar(self):
@@ -133,3 +135,12 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, 'name="action" value="note"')
         self.assertContains(response, 'enctype="multipart/form-data"', count=2)
         self.assertContains(response, 'name="reply_token"', count=2)
+
+    def test_internal_account_uses_shared_premium_panel(self):
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertTemplateUsed(response, "partials/account_navigation/premium_panel.html")
+        self.assertContains(response, 'id="internal-account-panel"')
+        self.assertContains(response, "lp-account-panel--premium")
+        self.assertContains(response, reverse("accounts:account-settings"))
+        self.assertContains(response, reverse("core:help_center"))
+        self.assertContains(response, reverse("accounts:logout"))

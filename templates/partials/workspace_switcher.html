@@ -1,9 +1,9 @@
 {% load static %}
-{% if workspace_choices or professional_url %}
+{% if workspace_choices or professional_url or can_access_internal_workspace %}
 <details class="lp-switcher{% if switcher_variant %} lp-switcher--{{ switcher_variant }}{% endif %}" data-workspace-switcher>
-  <summary class="lp-switcher__trigger" aria-label="Switch workspace" aria-description="Current workspace: {{ workspace_current.name|default:'Workspaces' }}">
+  <summary class="lp-switcher__trigger" aria-label="Switch workspace" {% if workspace_current %}aria-description="Current workspace: {{ workspace_current.name }}"{% endif %}>
     <span class="lp-switcher__avatar" aria-hidden="true">{% if workspace_current.logo %}{% if defer_workspace_images %}<img src="{% static 'img/default-avatar.svg' %}" data-lpp-nav-image="{{ workspace_current.logo }}" alt="" width="42" height="42" decoding="async" fetchpriority="low">{% else %}<img src="{{ workspace_current.logo }}" alt="">{% endif %}{% elif workspace_current.kind == 'client' %}<i class="bi bi-images"></i>{% elif workspace_current.kind == 'professional' %}<i class="bi bi-person-workspace"></i>{% else %}{{ workspace_current.initials|default:"LP" }}{% endif %}</span>
-    <span class="lp-switcher__copy lp-switcher__trigger-copy"><small>Current workspace</small><strong title="{{ workspace_current.name|default:'Workspaces' }}">{{ workspace_current.name|default:"Workspaces" }}</strong></span>
+    <span class="lp-switcher__copy lp-switcher__trigger-copy"><small>{% if workspace_current %}Current workspace{% else %}Choose workspace{% endif %}</small><strong title="{{ workspace_current.name|default:'Workspaces' }}">{{ workspace_current.name|default:"Workspaces" }}</strong></span>
     <i class="bi bi-chevron-expand lp-switcher__chevron" aria-hidden="true"></i>
   </summary>
   <div class="lp-switcher__panel">
@@ -15,6 +15,13 @@
         <span class="lp-switcher__avatar" aria-hidden="true"><i class="bi bi-person-workspace"></i></span>
         <span class="lp-switcher__copy"><strong>My Professional Space</strong><small>All your personal work</small></span>
         {% if professional_active %}<i class="bi bi-check-circle-fill lp-switcher__check" aria-hidden="true"></i>{% else %}<i class="bi bi-chevron-right lp-switcher__chevron" aria-hidden="true"></i>{% endif %}
+      </a>
+      {% endif %}
+      {% if can_access_internal_workspace %}
+      <a href="{% url 'internal_ops:dashboard' %}" class="lp-switcher__option" data-workspace-kind="internal">
+        <span class="lp-switcher__avatar" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+        <span class="lp-switcher__copy"><strong>LumisPixel Internal</strong><small>Staff operations workspace</small></span>
+        <i class="bi bi-arrow-up-right lp-switcher__chevron" aria-hidden="true"></i>
       </a>
       {% endif %}
       {% for choice in workspace_choices %}

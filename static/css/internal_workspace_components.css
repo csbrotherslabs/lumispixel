@@ -29,19 +29,48 @@
 .li-body .li-topbar__context .li-kicker { font-size: var(--lp-type-micro); letter-spacing: .08em; }
 .li-body .li-topbar__actions { gap: var(--lp-space-2); }
 .li-body .li-topbar .lp-account-cluster--internal {
-    --ac-bg: var(--lp-color-surface);
-    --ac-edge: var(--lp-color-border-strong);
-    --ac-text: var(--lp-text-primary);
-    --ac-muted: var(--lp-text-secondary);
-    --ac-hover: var(--lp-color-page);
-    --ac-focus: var(--lp-color-brand);
-    border-radius: var(--lp-radius-md);
-    box-shadow: var(--lp-shadow-subtle);
+    --ac-bg: #24211d;
+    --ac-edge: #a18758;
+    --ac-text: #fffaf1;
+    --ac-muted: #dfc58f;
+    --ac-hover: #ffffff12;
+    --ac-focus: #efce89;
+    background: linear-gradient(125deg,#302a23,#201d1b);
+    box-shadow: 0 0 12px #d6b77c22,inset 0 1px #ffffff14;
 }
-.li-body .li-topbar .lp-account-avatar {
-    background: var(--lp-color-brand-subtle);
-    color: var(--lp-text-brand);
-    border-color: var(--lp-color-brand-border);
+.li-body .li-sidebar__header .li-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    overflow: visible;
+}
+.li-body .li-sidebar__header .li-brand__logo {
+    display: block;
+    width: min(150px,100%);
+    max-width: 100%;
+    height: auto;
+    max-height: 42px;
+    object-fit: contain;
+    object-position: left center;
+    filter: none;
+}
+.li-body .li-sidebar__header .li-brand__mark { display: none; }
+.li-body .li-sidebar__header .li-brand__pill {
+    padding: 0!important;
+    margin: 0;
+    border: 0!important;
+    border-radius: 0;
+    color: #d6b77c;
+    font-size: 10px!important;
+    letter-spacing: .12em;
+    line-height: 1.3;
+}
+@media(min-width:901px) {
+    .li-body.is-sidebar-collapsed .li-sidebar__header .li-brand { align-items: center; }
+    .li-body.is-sidebar-collapsed .li-sidebar__header .li-brand__logo { display: none; }
+    .li-body.is-sidebar-collapsed .li-sidebar__header .li-brand__mark { display: block; }
+    .li-body.is-sidebar-collapsed .li-sidebar__header .li-brand__pill { display: none; }
 }
 .li-body .lp-internal-header {
     display: flex;
