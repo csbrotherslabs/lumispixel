@@ -101,3 +101,7 @@ Owner reported 47/47 combined focused intelligence tests passed in 22.279s at th
 
 ## IW5.11 — comprehensive acceptance implementation
 Owner reported IW5.10 58 tests OK (27.306s) and browser 1 OK (26.243s). Added six integrated tests and one scheduler retry test; expected 65 focused tests. AI accounting read-only equation diagnostic, bounded current/previous stock and daily-grain dashboard SQL, local moderate/full historical scale benchmark and acceptance runbook in docs/operations/IW5_11_ACCEPTANCE.md. Runtime results, query plans, remote p95, actual broker recovery, manual visual acceptance and retention approval remain open. No migration, production activation, merge or release certification. 
+
+
+## IW5.12 — final handoff
+Owner reported 65 focused (36.826s), 269 internal regression (328.757s), 1 browser (25.992s), 1 presumed moderate scale (16.540s), 1 presumed full scale (135.454s), all OK: 337 overlapping test executions, 543.569s total. No IW5_BENCH/IW5_SCALE payload supplied; p95 and actual full mode not independently confirmed. See IW5_12_RELEASE_HANDOFF.md for final evidence register, integration decision, staging activation/rollback and residual risks. Documentation complete; eligible for owner review for dev integration with scheduling disabled, not production clearance. No merge performed. Next IW6 after explicit owner authorization.
