@@ -70,7 +70,7 @@ def _support_readings(scope, period):
     responses = scope.filter(created_at__gte=period.start, created_at__lt=period.end).annotate(
         first_reply=Subquery(first)).filter(first_reply__gte=F("created_at"), first_reply__lte=now)
     resolution = scope.filter(status__in=FINAL, resolved_at__gte=period.start,
-                              resolved_at__lt=period.end, resolved_at__gte=F("created_at"))
+                              resolved_at__lt=period.end).filter(resolved_at__gte=F("created_at"))
     for name, rows, field in (("response", responses, "first_reply"), ("resolution", resolution, "resolved_at")):
         totals = rows.aggregate(n=Count("pk"), total=Sum(ExpressionWrapper(
             F(field)-F("created_at"), output_field=DurationField())))
