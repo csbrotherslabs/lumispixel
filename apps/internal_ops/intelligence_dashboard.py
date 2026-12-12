@@ -202,6 +202,21 @@ def dashboard_intelligence(actor,profile,requested_days):
         cards=[card(*spec) for spec in specs if _allowed(actor,profile,spec[0])]
         if cards:
             sections.append({"title":title,"cards":cards})
+    # Presentation hierarchy derives exclusively from already-authorized cards.
+    by_key={card["key"]:card for section in sections for card in section["cards"]}
+    preferred=("customer.registered","customer.photographers","subscription.active","finance.outstanding","support.backlog","storage.logical_bytes")
+    headline=[by_key[k] for k in preferred if k in by_key]
+    # Restricted roles receive useful authorized substitutes, never blank restricted slots.
+    fallback=("employee.eligible","ai.submitted","system.active","support.created","customer.registrations","subscription.past_due","ai.running","storage.galleries")
+    for key in fallback:
+        if len(headline)>=6:
+            break
+        if key in by_key and by_key[key] not in headline:
+            headline.append(by_key[key])
+    headline_keys={card["key"] for card in headline}
+    for section in sections:
+        section["secondary"]=[c for c in section["cards"] if c["key"] not in headline_keys]
+        section["summary_cards"]=section["cards"][:2]
     attention=[]
     for key,label,route,suffix in ATTENTION:
         if not _allowed(actor,profile,key):
@@ -209,6 +224,14 @@ def dashboard_intelligence(actor,profile,requested_days):
         result=_summary(rows,key,[today],now)
         attention.append({**result,"label":label,"url":reverse("internal_ops:"+route)+suffix,
             "positive":result["value"] is not None and result["value"]>0})
+    # Counts describe indicator types, not distinct incidents or total tickets.
+    attention_summary={
+        "review":sum(a["positive"] and a["status"]=="measured" for a in attention),
+        "stale":sum(a["status"]=="stale" for a in attention),
+        "unavailable":sum(a["status"]=="unavailable" for a in attention),
+    }
+    # Actionable/uncertain indicators first, with deterministic catalog order.
+    attention.sort(key=lambda a: 0 if a["positive"] and a["status"]=="measured" else 1 if a["status"]=="stale" else 2 if a["status"]=="unavailable" else 3)
     charts=[]
     for key in TREND_KEYS:
         if not _allowed(actor,profile,key):
@@ -226,6 +249,6 @@ def dashboard_intelligence(actor,profile,requested_days):
         for (key,start,dim),row in rows.items():
             if key=="employee.by_department" and start==today and dim.startswith("department:") and row.value is not None:
                 department_counts[int(dim.split(":")[1])]={"display":_format(row.value,"count"),"status":"stale" if _stale(row,now) else "measured"}
-    return {"department_counts":department_counts,"sections":sections,"attention":attention,"charts":charts,"days":n,"periods":PERIODS,
+    return {"headline":headline,"attention_summary":attention_summary,"department_counts":department_counts,"sections":sections,"attention":attention,"charts":charts,"days":n,"periods":PERIODS,
         "start":current[0].date(),"end":current[-1].date(),"today":today.date(),
         "has_snapshots":any(r.value is not None for r in rows.values())}
