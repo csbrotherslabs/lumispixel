@@ -12,9 +12,9 @@ def activity_preview(user, *, day=None):
     start = timezone.make_aware(datetime.combine(day, time.min))
     end = timezone.make_aware(datetime.combine(day + timedelta(days=1), time.min))
     activity = visible_audit_events(user, InternalAuditEvent.objects.all())
-    # Bound the count without weakening visibility or using an approximate
-    # global table statistic. PostgreSQL can stop after the first 1001 matches.
-    daily = activity.filter(created_at__gte=start, created_at__lt=end).order_by("-created_at", "-pk")
+    # Counting a threshold needs no ordering. Clear model default ordering too:
+    # the enterprise plan for ORDER BY before LIMIT scanned and sorted 1M rows.
+    daily = activity.filter(created_at__gte=start, created_at__lt=end).order_by()
     count = daily.values("pk")[:ACTIVITY_LIMIT + 1].count()
     recent = project_events(summary_rows(activity).order_by("-created_at", "-pk")[:8], include_metadata=False)
     return {"activity_today": min(count, ACTIVITY_LIMIT),
