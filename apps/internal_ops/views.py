@@ -44,12 +44,13 @@ def dashboard(request):
 
     # Department catalog is visible to internal employees; headcount is not.
     departments = Department.objects.filter(is_active=True).order_by("name")
+    intelligence = dashboard_intelligence(request.user, profile, request.GET.get("days"))
     department_cards = [
         {
             "name": department.name,
             "code": department.code,
             "description": department.description,
-
+            "headcount": intelligence["department_counts"].get(department.pk),
         }
         for department in departments
     ]
@@ -64,7 +65,7 @@ def dashboard(request):
     context = {
         "employee": profile,
         "is_internal_superuser": request.user.is_superuser,
-        "intelligence": dashboard_intelligence(request.user, profile, request.GET.get("days")),
+        "intelligence": intelligence,
         "department_count": len(department_cards),
         "department_cards": department_cards,
         "recent_activity": project_events(summary_rows(activity).order_by("-created_at", "-pk")[:8], include_metadata=False),
