@@ -13,7 +13,6 @@ from decimal import Decimal
 
 from django.db import connection
 from django.test import TestCase
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from apps.accounts.models import User
@@ -23,6 +22,58 @@ from .intelligence_contracts import REGISTRY, Period
 from .intelligence_snapshots import sync_registry, _current_day, capture
 from .intelligence_dashboard import dashboard_intelligence
 from .intelligence_reconciliation import WEIGHTED
+
+
+class RequestSQL:
+    """Connection execution wrapper survives Django request-start log reset."""
+    def __init__(self):
+        self.rows=[]
+
+    def __call__(self, execute, sql, params, many, context):
+        started=perf_counter()
+        try:
+            return execute(sql, params, many, context)
+        finally:
+            self.rows.append((sql, params, many, (perf_counter()-started)*1000))
+
+    def group(self, sql):
+        text=sql.lower()
+        if "internal_ops_metricsnapshot" in text:
+            return "snapshots"
+        if "internal_ops_internalauditevent" in text:
+            return "audit_count" if "count(" in text else ("audit_read" if text.lstrip().startswith("select") else "audit_write")
+        return "other"
+
+    def report(self):
+        groups={}
+        for sql,params,many,ms in self.rows:
+            key=self.group(sql)
+            entry=groups.setdefault(key,{"queries":0,"ms":0})
+            entry["queries"]+=1
+            entry["ms"]+=ms
+        return {k:{"queries":v["queries"],"ms":round(v["ms"],3)} for k,v in groups.items()}
+
+    def plans(self):
+        # Only SELECT statements on synthetic database. Never emit raw SQL,
+        # bind parameters or plan conditions; report structural metrics only.
+        assert_test_database()
+        for sql,params,many,ms in self.rows:
+            group=self.group(sql)
+            if many or group not in ("audit_count","audit_read","snapshots") or not sql.lstrip().upper().startswith("SELECT"):
+                continue
+            with connection.cursor() as cursor:
+                cursor.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+sql,params)
+                plan=cursor.fetchone()[0]
+            if isinstance(plan,str):
+                plan=json.loads(plan)
+            root=plan[0]
+            nodes=[]
+            def walk(node):
+                nodes.append({k:node[k] for k in ("Node Type","Relation Name","Index Name","Actual Rows","Actual Loops","Rows Removed by Filter","Shared Hit Blocks","Shared Read Blocks") if k in node})
+                for child in node.get("Plans",[]):
+                    walk(child)
+            walk(root["Plan"])
+            yield {"group":group,"execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),"nodes":nodes}
 
 
 def percentile95(samples):
@@ -71,14 +122,27 @@ class ExecutiveScaleAcceptance(TestCase):
         period=Period(today-timedelta(days=1),today)
         url=reverse("internal_ops:dashboard")
 
+        failures=[]
+
         def measure(label):
             for n in (7,30,90):
-                with CaptureQueriesContext(connection) as queries:
+                probe=RequestSQL()
+                started=perf_counter()
+                with connection.execute_wrapper(probe):
                     response=self.client.get(url,{"days":str(n)})
+                profile_ms=(perf_counter()-started)*1000
                 self.assertEqual(response.status_code,200)
-                self.assertLessEqual(len(queries),15)
-                with self.assertNumQueries(1):
-                    dashboard_intelligence(admin,None,str(n))
+                self.assertGreater(len(probe.rows),0,"Request SQL instrumentation captured no statements")
+                self.assertLessEqual(len(probe.rows),15)
+                groups=probe.report()
+                self.assertEqual(groups.get("snapshots",{}).get("queries"),1)
+                self.assertEqual(groups.get("audit_write",{}).get("queries"),1)
+                self.assertEqual(groups.get("audit_count",{}).get("queries"),1)
+                self.assertEqual(groups.get("audit_read",{}).get("queries"),1)
+                print("IW5_PROFILE "+json.dumps({"stage":label,"days":n,"request_ms":round(profile_ms,3),"sql_ms":round(sum(row[3] for row in probe.rows),3),"groups":groups},sort_keys=True))
+                if label=="large" and os.getenv("IW5_EXPLAIN")=="1":
+                    for plan in probe.plans():
+                        print("IW5_PLAN "+json.dumps({"days":n,**plan},sort_keys=True))
                 samples=[]
                 # Discard warm-up; identical request path and period per sample.
                 for _ in range(30):
@@ -86,12 +150,13 @@ class ExecutiveScaleAcceptance(TestCase):
                     response=self.client.get(url,{"days":str(n)})
                     samples.append((perf_counter()-started)*1000)
                     self.assertEqual(response.status_code,200)
-                record={"stage":label,"days":n,"samples":len(samples),"queries":len(queries),
+                record={"stage":label,"days":n,"samples":len(samples),"queries":len(probe.rows),
                     "mean_ms":round(mean(samples),3),"median_ms":round(median(samples),3),
                     "p95_ms":round(percentile95(samples),3),"response_bytes":len(response.content)}
                 print("IW5_BENCH "+json.dumps(record,sort_keys=True))
                 if os.getenv("IW5_STRICT_LATENCY")=="1":
-                    self.assertLessEqual(record["p95_ms"],400)
+                    if record["p95_ms"]>400:
+                        failures.append((label,n,record["p95_ms"]))
 
         seed_workspaces(0,10)
         seed_audits(10)
@@ -115,3 +180,4 @@ class ExecutiveScaleAcceptance(TestCase):
             "seeded_audits":audits,"history_days":days,"snapshot_rows":MetricSnapshot.objects.count(),
             "capture_ms":round(elapsed,3)},sort_keys=True))
         measure("large")
+        self.assertFalse(failures,f"p95 target exceeded: {failures}")
