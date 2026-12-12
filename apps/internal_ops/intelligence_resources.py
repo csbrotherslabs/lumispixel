@@ -14,7 +14,7 @@ def percent(key, n, d):
                    status="measured" if d else "unavailable")
 
 
-def _ledger_readings(period):
+def _ledger_integrity():
     tx = AIUsageTransaction.objects.order_by()
     K = AIUsageTransaction.Kind
     movements = tx.filter(kind__in=(K.SETTLE, K.REVERSE, K.RELEASE))
@@ -34,7 +34,14 @@ def _ledger_readings(period):
     excessive_settle = tx.filter(kind__in=(K.SETTLE,K.RELEASE)).values("related_transaction_id").annotate(
         inc=Sum("included_units"), purchased=Sum("purchased_units")).filter(
         Q(inc__gt=F("related_transaction__included_units")) | Q(purchased__gt=F("related_transaction__purchased_units")))
-    if movements.exclude(pk__in=valid.values("pk")).exists() or duplicate_reverse.exists() or excessive_settle.exists():
+    invalid_reserve = tx.filter(kind=K.RESERVE).filter(Q(period__isnull=True) | Q(related_transaction__isnull=False) | ~Q(account_id=F("period__account_id")))
+    return not (invalid_reserve.exists() or movements.exclude(pk__in=valid.values("pk")).exists() or duplicate_reverse.exists() or excessive_settle.exists())
+
+
+def _ledger_readings(period):
+    K = AIUsageTransaction.Kind
+    movements = AIUsageTransaction.objects.filter(kind__in=(K.SETTLE, K.REVERSE))
+    if not _ledger_integrity():
         return [Reading("ai."+key,None,status="unavailable") for key in ("settled_units","reversed_units")]
     data = movements.filter(created_at__gte=period.start, created_at__lt=period.end).aggregate(
         settled=Sum(F("included_units")+F("purchased_units"),filter=Q(kind=K.SETTLE)),
