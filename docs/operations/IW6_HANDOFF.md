@@ -12,3 +12,6 @@ Owner logs: existing 35-test regression passed; moderate and enterprise identity
 
 ## IW6.3 closure — 2026-12-12
 Owner supplied 15 identity test passes, 28 domain regression passes and both corrected scale logs. Earlier 35-test regression passed before correction. All 12 corrected latency and query ceilings met; population reconciles at 10,100 and 101,000. See IW6_03_ACCEPTANCE_RESULTS.md for exact evidence. IW6.3 accepted for its tested scope; next IW6.4 authorization/privacy foundation. Remaining final IW6 scope: role-specific/HTTP/concurrent/extended/browser acceptance, wider performance contract approval and regression/CI. No merge or production changes authorized.
+
+## IW6.4 implementation
+Owner requested IW6.4.1–8. Capability registry, fresh actor policy, customer privacy/relationship projection, targeted audit and lifecycle preflight added; migration 0013 adds partial audit index. Legacy customer audit query narrowed, no other legacy route or metric changes. Local security/regression/scale/migration validation pending. See IW6_04_AUTHORIZATION_PRIVACY.md. No lifecycle execution or merge.

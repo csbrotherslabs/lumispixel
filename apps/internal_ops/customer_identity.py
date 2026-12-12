@@ -8,13 +8,12 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from django.core.exceptions import PermissionDenied
 from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When, BooleanField
 from django.db.models.functions import Lower
 
 from apps.accounts.models import User, ClientProfile, PhotographerProfile
 from apps.dashboard.models import StudioMembership
-from .access import Capability, has_capability
+from .access import Capability, fresh_capability_actor
 
 POPULATION_KEY = "iw6.operational_customer"
 POPULATION_VERSION = 1
@@ -104,12 +103,7 @@ class MembershipPage:
 
 
 def _authorize(actor):
-    # Reload the assignment: don't trust cached role or employee status.
-    if not getattr(actor, "is_authenticated", False) or not getattr(actor, "pk", None):
-        raise PermissionDenied
-    current = User.objects.select_related("employee_profile__role", "employee_profile__department").filter(pk=actor.pk).first()
-    if current is None or not has_capability(current, Capability.CUSTOMER_READ):
-        raise PermissionDenied
+    return fresh_capability_actor(actor, Capability.CUSTOMER_READ)
 
 
 def _qualifying():

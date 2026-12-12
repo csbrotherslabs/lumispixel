@@ -9,7 +9,8 @@ from .pagination import window
 from .data_projection import read_ai_balance
 from .decorators import internal_capability_required
 from .models import InternalAuditEvent, SupportTicket
-from .support_permissions import visible_tickets, visible_audit_events
+from .support_permissions import visible_tickets
+from .audit_permissions import customer_view_events
 
 
 User = get_user_model()
@@ -121,5 +122,7 @@ def customer_detail(request, user_id):
         "ai_summary": ai_summary,
         "support_tickets": tickets.select_related("assignee__user")[:8],
         "open_ticket_count": tickets.exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
-        "recent_customer_activity": visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(target_type="accounts.User", target_id=str(customer.pk), category=InternalAuditEvent.Category.CUSTOMER, action="internal.customer.view").select_related("actor__user")[:10],
+        "recent_customer_activity": customer_view_events(request.user, customer.pk).select_related("actor__user").only(
+            "pk", "created_at", "actor_id", "actor__user_id", "actor__user__first_name",
+            "actor__user__last_name", "actor__user__email")[:10],
     })

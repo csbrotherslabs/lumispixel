@@ -111,7 +111,9 @@ class InternalAuditEvent(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
-        indexes = [models.Index(fields=["target_id","-created_at","-id"], name="iw3_audit_target_idx"), models.Index(fields=["-created_at","-id"], name="iw3_audit_recent_idx"), models.Index(fields=("category", "created_at"), name="internal_audit_cat_idx"), models.Index(fields=("actor", "created_at"), name="internal_audit_actor_idx")]
+        indexes = [models.Index(fields=["target_id","-created_at","-id"], name="iw3_audit_target_idx"), models.Index(fields=["-created_at","-id"], name="iw3_audit_recent_idx"), models.Index(fields=("category", "created_at"), name="internal_audit_cat_idx"), models.Index(fields=("actor", "created_at"), name="internal_audit_actor_idx"),
+            models.Index(fields=["target_id", "-created_at", "-id"], name="iw64_customer_view_idx",
+                condition=models.Q(category="customer", action="internal.customer.view", target_type="accounts.User"))]
 
     def __str__(self):
         return f"{self.get_category_display()}: {self.summary}"
