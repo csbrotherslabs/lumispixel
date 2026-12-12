@@ -55,7 +55,10 @@ class InternalWorkspaceTests(TestCase):
         for name in ("ai_operations", "storage_operations", "billing_operations", "automation_center"):
             self.assertNotContains(response, reverse(f"internal_ops:{name}"))
         self.assertContains(response, "Activity today")
-        self.assertContains(response, "Workspace status")
+        self.assertContains(response, "Workspace access")
+        self.assertContains(response, "Access active")
+        self.assertContains(response, "Internal access controls active")
+        self.assertNotContains(response, '<strong class="li-stat-text">Operational</strong>')
 
     def test_superuser_without_employee_profile_can_open_internal_workspace(self):
         superuser = User.objects.create_superuser(email="admin@lumispixel.com", password="test-pass-123", first_name="Admin")
