@@ -90,6 +90,7 @@ def ticket_list(request):
     priority = request.GET.get("priority", "all")
     mine = request.GET.get("mine") == "1"
     overdue = request.GET.get("overdue") == "1"
+    unassigned = request.GET.get("unassigned") == "1"
     if q:
         tickets = tickets.filter(Q(reference__icontains=q) | Q(subject__icontains=q) | Q(requester__email__icontains=q) | Q(requester__first_name__icontains=q) | Q(requester__last_name__icontains=q))
     if status in SupportTicket.Status.values:
@@ -100,13 +101,15 @@ def ticket_list(request):
         tickets = tickets.filter(assignee=_actor(request)) if _actor(request) else tickets.none()
     if overdue:
         tickets = tickets.filter(active, due_at__lt=now)
+    if unassigned:
+        tickets = tickets.filter(active, assignee__isnull=True)
     page = Paginator(tickets.order_by("-updated_at", "-pk"), 50).get_page(request.GET.get("page"))
     return render(request, "internal_ops/tickets/list.html", {
         "employee": _actor(request), "is_internal_superuser": request.user.is_superuser,
         "active_nav": "tickets", "tickets": page.object_list, "ticket_page": page,
-        "query": q, "selected_status": status, "selected_priority": priority, "mine": mine, "overdue": overdue,
+        "query": q, "selected_status": status, "selected_priority": priority, "mine": mine, "overdue": overdue, "unassigned": unassigned,
         "status_choices": SupportTicket.Status.choices, "priority_choices": SupportTicket.Priority.choices,
-        "page_query": urlencode({"q": q, "status": status, "priority": priority, "mine": int(mine), "overdue": int(overdue)}),
+        "page_query": urlencode({"q": q, "status": status, "priority": priority, "mine": int(mine), "overdue": int(overdue), "unassigned": int(unassigned)}),
         "avg_response_hours": round(timing["avg_response"].total_seconds()/3600, 1) if timing["avg_response"] is not None else None,
         "avg_resolution_hours": round(timing["avg_resolution"].total_seconds()/3600, 1) if timing["avg_resolution"] is not None else None,
         **metrics,

@@ -145,15 +145,27 @@ class StudioReleaseBrowserTests(StaticLiveServerTestCase):
         self.page.set_viewport_size({"width": 390, "height": 844})
         switcher = self.page.locator(".lp-switcher--topbar")
         switcher.locator("summary").click()
-        switcher.locator(f'button[value="studio:{self.other.pk}"]').click()
-        self.page.wait_for_url(self.url("dashboard", studio=self.other))
-        self.assertEqual(self._db(lambda: User.objects.get(pk=self.member.user_id).preferred_studio_id), self.other.pk)
-        self.open("gallery_workspace", self.gallery.pk)
-        self._db(lambda: StudioMembership.objects.filter(pk=self.member.pk).update(status=StudioMembership.Status.SUSPENDED))
-        self.open("gallery_workspace", self.gallery.pk, status=403)
-        self.open("dashboard", studio=self.other)
-        self.assertTrue(self._db(lambda: StudioMembership.objects.filter(pk=other_membership,
-            status=StudioMembership.Status.ACTIVE).exists()))
+        original_url = self.page.url
+        choice = switcher.locator(f'button[value="studio:{self.other.pk}"]')
+        expect(choice.locator("xpath=ancestor::form")).to_have_attribute("target", "_blank")
+        with self.context.expect_page() as opened:
+            choice.click()
+        other_page = opened.value
+        try:
+            other_page.wait_for_url(self.url("dashboard", studio=self.other), wait_until="load")
+            expect(other_page.locator("#workspace-page-title")).to_be_visible()
+            expect(self.page).to_have_url(original_url)
+            expect(self.page.locator("#workspace-page-title")).to_have_text(self.gallery.name)
+            self.assertEqual(self._db(lambda: User.objects.get(pk=self.member.user_id).preferred_studio_id), self.other.pk)
+            self.open("gallery_workspace", self.gallery.pk)
+            self._db(lambda: StudioMembership.objects.filter(pk=self.member.pk).update(status=StudioMembership.Status.SUSPENDED))
+            self.open("gallery_workspace", self.gallery.pk, status=403)
+            self.assertEqual(other_page.reload().status, 200)
+            self.open("dashboard", studio=self.other)
+            self.assertTrue(self._db(lambda: StudioMembership.objects.filter(pk=other_membership,
+                status=StudioMembership.Status.ACTIVE).exists()))
+        finally:
+            other_page.close()
 
     def test_contract_photographer_editor_and_accountant_matrix(self):
         def prepare():

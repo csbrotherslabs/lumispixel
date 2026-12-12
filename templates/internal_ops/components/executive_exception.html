@@ -1,0 +1,5 @@
+<article class="iw5-exception iw513-exception" data-status="{{ item.status }}">
+    <div><span>{{ item.label }}</span><strong>{{ item.display }}</strong></div>
+    <div class="iw5-exception-foot"><span class="iw5-state{% if item.positive and item.status == 'measured' %} iw5-state--attention{% endif %}">{% if item.status == "stale" %}Stale{% elif item.status == "unavailable" %}Unavailable{% elif item.positive %}Review{% else %}Observed zero{% endif %}</span><a href="{{ item.url }}" aria-label="Open module for {{ item.label }}">Open <span aria-hidden="true">↗</span></a></div>
+    {% if item.observed_at %}<small>Observed <time datetime="{{ item.observed_at|date:'c' }}">{{ item.observed_at|date:"M j, H:i T" }}</time></small>{% endif %}
+</article>

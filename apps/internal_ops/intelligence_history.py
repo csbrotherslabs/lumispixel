@@ -1,0 +1,115 @@
+"""Snapshot-only history; daily cohorts are disjoint, stocks are never summed."""
+from datetime import timedelta
+from decimal import Decimal
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from .intelligence_contracts import Period, authorize, require_elapsed_period, growth_percent, Reading
+from .models import MetricSnapshot
+from .intelligence_snapshots import _current_day, _valid_dimension
+from .intelligence_reconciliation import WEIGHTED
+
+
+def days(period, maximum=90):
+    require_elapsed_period(period)
+    if (period.start != _current_day(period.start).start or
+            period.end != _current_day(period.end).start or
+            period.end-period.start > timedelta(days=maximum)):
+        raise ValidationError("Use complete UTC days within the supported range.")
+    return tuple(Period(period.start+timedelta(days=i),period.start+timedelta(days=i+1))
+                 for i in range((period.end-period.start).days))
+
+
+def _load(user, keys, buckets):
+    """One bounded snapshot query per authorized metric, never per day."""
+    now=timezone.now()
+    result={}
+    for key in keys:
+        contract=authorize(user,key)
+        rows=MetricSnapshot.objects.filter(definition__key=key,definition__version=contract.version,
+            period_start__gte=buckets[0].start,period_end__lte=buckets[-1].end,
+            run__status__in=("succeeded","partial"),
+            **{"definition__"+field:value for field,value in contract.metadata().items()})
+        # Restrict exact day grain in Python, never compose overlapping windows.
+        allowed={(b.start,b.end) for b in buckets}
+        for row in rows.values("period_start","period_end","dimension","value","status","calculated_at","refresh_failed_at","run_id"):
+            if (row["period_start"],row["period_end"]) not in allowed:
+                continue
+            reading=Reading(key,row["value"],row["dimension"],row["status"])
+            if not _valid_dimension(reading):
+                raise ValidationError("Invalid persisted metric dimension.")
+            reference=min(now,row["period_end"]) if contract.kind=="stock" else row["calculated_at"]
+            # Historical flows are as observed, not a guarantee of current source truth.
+            stale=row["refresh_failed_at"] is not None or reference-row["calculated_at"]>timedelta(seconds=contract.freshness_seconds)
+            if stale and row["status"]=="measured":
+                row["status"]="stale"
+            result[key,row["period_start"],row["dimension"]]=row
+    return result
+
+
+def _point(rows,key,bucket,dimension):
+    row=rows.get((key,bucket.start,dimension))
+    return {"start":bucket.start,"end":bucket.end,"value":row["value"] if row else None,
+            "status":row["status"] if row else "unavailable",
+            "calculated_at":row["calculated_at"] if row else None}
+
+
+def trend(user,key,period,dimension=""):
+    buckets=days(period)
+    rows=_load(user,(key,),buckets)
+    return tuple(_point(rows,key,b,dimension) for b in buckets)
+
+
+def summarize(user,key,period,dimension=""):
+    contract=authorize(user,key)
+    buckets=days(period)
+    if contract.kind=="stock":
+        rows=_load(user,(key,),buckets[-1:])
+        point=_point(rows,key,buckets[-1],dimension)
+        return {**point,"coverage":int(point["value"] is not None),"expected":1,
+                "method":"last_day_observation"}
+    # Currency rows with absent currency are not presumed zero. Exact-period
+    # capture remains available for periods where daily currency coverage fails.
+    if key in WEIGHTED:
+        num,den,scale=WEIGHTED[key]
+        authorize(user,num)
+        authorize(user,den)
+        rows=_load(user,(num,den),buckets)
+        pairs=[]
+        for bucket in buckets:
+            n=rows.get((num,bucket.start,dimension))
+            d=rows.get((den,bucket.start,dimension))
+            # The component rows must come from the same successful capture.
+            if n and d and n["value"] is not None and d["value"] is not None and n["run_id"]==d["run_id"]:
+                if (d["value"]==0 and n["value"]!=0) or (scale==100 and n["value"]>d["value"]):
+                    continue
+                pairs.append((n,d))
+        coverage=len(pairs)
+        if coverage!=len(buckets):
+            return {"value":None,"status":"unavailable","coverage":coverage,"expected":len(buckets),"method":"weighted"}
+        total=sum(n["value"] for n,d in pairs)
+        count=sum(d["value"] for n,d in pairs)
+        value=(Decimal(total)*scale/count).quantize(Decimal("0.000001")) if count else None
+        stale=any(r["status"]=="stale" for pair in pairs for r in pair)
+        return {"value":value,"status":("stale" if stale else "measured") if value is not None else "unavailable",
+                "coverage":coverage,"expected":len(buckets),"method":"weighted",
+                "oldest_observation":min(r["calculated_at"] for pair in pairs for r in pair)}
+    if contract.unit not in ("count","currency","seconds","bytes"):
+        return {"value":None,"status":"unavailable","coverage":0,"expected":len(buckets),"method":"unsupported"}
+    points=trend(user,key,period,dimension)
+    known=[p for p in points if p["value"] is not None]
+    complete=len(known)==len(buckets)
+    value=sum(p["value"] for p in known) if complete else None
+    return {"value":value,"status":("stale" if any(p["status"]=="stale" for p in known) else "measured") if complete else "unavailable",
+            "coverage":len(known),"expected":len(buckets),"method":"sum_disjoint_days",
+            "oldest_observation":min((p["calculated_at"] for p in known),default=None)}
+
+
+def compare(user,key,period,dimension=""):
+    current=summarize(user,key,period,dimension)
+    previous=summarize(user,key,period.previous(),dimension)
+    a,b=current["value"],previous["value"]
+    # Never silently present a comparison of stale or incomplete values.
+    valid=current["status"]==previous["status"]=="measured"
+    return {"current":current,"previous":previous,
+            "change":a-b if valid and a is not None and b is not None else None,
+            "growth_percent":growth_percent(a,b) if valid else None}

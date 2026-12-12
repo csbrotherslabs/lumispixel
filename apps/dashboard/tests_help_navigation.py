@@ -40,9 +40,13 @@ class PhotographerWorkspaceHelpNavigationTests(TestCase):
         response = self.client.get(reverse("photographer_workspace:help"), follow=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "How can we help?")
-        self.assertContains(response, "Open a ticket")
-        self.assertContains(response, "Submit support ticket")
+        self.assertContains(response, "<h1>How can we help you?</h1>", html=True)
+        self.assertContains(response, "<h2>Contact support</h2>", html=True)
+        self.assertContains(response, "Submit Request")
+        self.assertContains(response, 'data-hc2-form')
+        self.assertContains(response, 'name="category"')
+        self.assertContains(response, 'name="description"')
+        self.assertContains(response, 'name="submission_token"')
         self.assertNotContains(response, "Coming Soon")
 
     def test_workspace_topbar_help_links_keep_stable_workspace_route(self):

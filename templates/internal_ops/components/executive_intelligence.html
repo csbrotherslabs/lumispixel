@@ -1,0 +1,79 @@
+<div class="iw5-command iw513-command">
+    <section class="iw5-toolbar" aria-label="Reporting controls">
+        <div><span class="iw5-eyebrow">Intelligence overview</span><h2>Business performance</h2>
+            <p>{{ intelligence.start|date:"M j, Y" }} – {{ intelligence.end|date:"M j, Y" }} · Closed UTC days</p>
+            <p>Current observations: {{ intelligence.today|date:"M j, Y" }} UTC · Stocks are independent of reporting period.</p>
+        </div>
+        <nav class="iw5-periods" aria-label="Reporting period">
+            {% for days in intelligence.periods %}<a href="?days={{ days }}" {% if days == intelligence.days %}aria-current="page"{% endif %}>{{ days }} days</a>{% endfor %}
+        </nav>
+    </section>
+    {% if not intelligence.has_snapshots %}
+    <div class="iw5-notice" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i><div><strong>No authorized measurements yet</strong><p>Intelligence appears after successful aggregation. Missing observations are not zero. Operational modules remain available below.</p></div></div>
+    {% endif %}
+    {% if intelligence.headline %}
+    <section class="iw513-overview" aria-labelledby="iw513-overview-title">
+        <div class="iw5-section-head"><h2 id="iw513-overview-title">Executive overview</h2><p>Authorized key indicators · select a definition for measurement details</p></div>
+        <div class="iw513-headline-grid">
+            {% for card in intelligence.headline %}{% include "internal_ops/components/executive_metric.html" with card=card headline=True %}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    {% if intelligence.attention %}
+    <section class="iw5-attention iw513-attention" aria-labelledby="iw5-attention-heading">
+        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Operational oversight</span><h2 id="iw5-attention-heading">Executive attention</h2></div>
+            <div class="iw513-attention-summary"><span>{{ intelligence.attention_summary.review }} to review</span><span>{{ intelligence.attention_summary.stale }} stale</span><span>{{ intelligence.attention_summary.unavailable }} unavailable</span></div>
+        </div>
+        <p class="iw513-attention-note">Indicator types, not distinct incidents. Open modules to verify live records.</p>
+        <div class="iw513-attention-grid">
+            {% for item in intelligence.attention|slice:":4" %}{% include "internal_ops/components/executive_exception.html" %}{% endfor %}
+        </div>
+        {% if intelligence.attention|length > 4 %}
+        <details class="iw513-more-attention">
+            <summary>More operational indicators ({{ intelligence.attention|length|add:"-4" }})</summary>
+            <div class="iw513-attention-grid">{% for item in intelligence.attention|slice:"4:" %}{% include "internal_ops/components/executive_exception.html" %}{% endfor %}</div>
+        </details>
+        {% endif %}
+    </section>
+    {% endif %}
+    {% if intelligence.charts %}
+    <section class="iw5-trends" aria-labelledby="iw5-trends-heading">
+        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Historical intelligence</span><h2 id="iw5-trends-heading">Daily trends</h2></div><p>Closed-day observations; gaps indicate missing data, not zero.</p></div>
+        <div class="iw5-chart-grid">
+            {% for chart in intelligence.charts %}
+            <article class="iw5-chart lp-internal-panel">
+                <header><h3>{{ chart.label }}</h3><span>{{ chart.coverage }}/{{ intelligence.days }} days</span></header>
+                {% if chart.coverage %}
+                <small class="iw5-chart-scale">Daily scale: 0 – {{ chart.maximum }}</small>
+                <div class="iw5-bars" aria-hidden="true">
+                    {% for point in chart.points %}<div class="iw5-bar-slot" data-status="{{ point.status }}" data-height="{{ point.height }}" title="{{ point.day|date:'M j' }}: {{ point.display }} ({{ point.status }})"><span class="iw5-bar" style="--iw5-height:{{ point.height }}%"></span></div>{% endfor %}
+                </div>
+                <div class="iw5-chart-axis"><span>{{ intelligence.start|date:"M j" }}</span><span>{{ intelligence.end|date:"M j" }}</span></div>
+                {% else %}<div class="iw5-chart-empty">No daily observations for this period.</div>{% endif %}
+                <details class="iw5-definition"><summary>View daily values</summary>
+                    <div class="lp-internal-table-region iw5-chart-table" role="region" aria-label="{{ chart.label }} daily values" tabindex="0"><table class="lp-internal-table"><thead><tr><th scope="col">UTC day</th><th scope="col">Value</th><th scope="col">Status</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.day|date:"M j, Y" }}</td><td>{{ point.display }}</td><td>{{ point.status|capfirst }}</td></tr>{% endfor %}</tbody></table></div>
+                </details>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if intelligence.sections %}
+    <section class="iw513-operations" aria-labelledby="iw513-operations-title">
+        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Explore the business</span><h2 id="iw513-operations-title">Operational performance</h2></div><p>Expand a section for detailed indicators, definitions and reporting coverage.</p></div>
+        {% for section in intelligence.sections %}
+        <details class="iw513-domain" {% if not intelligence.headline %}open{% endif %}>
+            <summary>
+                <span class="iw513-domain-title"><i class="bi bi-bar-chart" aria-hidden="true"></i><strong>{{ section.title }}</strong><small>{{ section.secondary|length }} additional indicators</small></span>
+                <span class="iw513-domain-preview">{% for card in section.summary_cards %}<span><small>{{ card.label }}</small>{% for value in card.values %}<strong>{{ value.display }} <span class="iw513-preview-status">{{ value.status }}</span></strong>{% endfor %}</span>{% endfor %}</span>
+                <i class="bi bi-chevron-down iw513-chevron" aria-hidden="true"></i>
+            </summary>
+            {% if section.secondary %}
+            <div class="iw5-metric-grid iw513-secondary-grid">{% for card in section.secondary %}{% include "internal_ops/components/executive_metric.html" with card=card headline=False %}{% endfor %}</div>
+            {% else %}<p class="iw513-domain-empty">All authorized indicators for this section are in the executive overview.</p>{% endif %}
+        </details>
+        {% endfor %}
+    </section>
+    {% endif %}
+</div>

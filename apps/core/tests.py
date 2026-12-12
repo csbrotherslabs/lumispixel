@@ -302,6 +302,7 @@ class MarketingBehaviorTests(TestCase):
         for route in ("core:index", "core:pricing", "core:products", "core:for_photographers"):
             with self.subTest(route=route):
                 response = self.client.get(reverse(route))
+                self._assert_public_icon_coverage(response)
                 self.assertTemplateUsed(response, "partials/premium_home_navigation.html")
                 self.assertTemplateNotUsed(response, "partials/navbar.html")
                 self.assertContains(response, reverse("accounts:account-settings"))

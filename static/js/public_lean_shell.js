@@ -60,6 +60,7 @@
         "bi-person-circle", "bi-person-heart", "bi-person-workspace", "bi-phone",
         "bi-receipt", "bi-search", "bi-shield-check", "bi-shield-lock",
         "bi-sliders", "bi-stars", "bi-window", "bi-x-lg",
+        "bi-person", "bi-gear", "bi-building", "bi-question-circle", "bi-box-arrow-right",
     ]);
     const subsetReady = Boolean(subset.sheet && !subset.disabled && !subset.sheet.disabled);
 

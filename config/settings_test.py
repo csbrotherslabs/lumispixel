@@ -104,3 +104,7 @@ B2_SITE_ACCESS_KEY_ID = B2_SITE_SECRET_ACCESS_KEY = B2_SITE_BUCKET_NAME = ""
 B2_PRIVATE_UPLOAD_ACCESS_KEY_ID = B2_PRIVATE_UPLOAD_SECRET_ACCESS_KEY = B2_PRIVATE_UPLOAD_BUCKET_NAME = ""
 B2_ENDPOINT_URL = B2_REGION = ""
 MEDIA_SIGNING_SECRET = "test-only-gallery-signing-secret-not-for-deployment"
+
+# Never inherit a live intelligence schedule in test processes.
+IW5_AGGREGATION_ENABLED = False
+CELERY_BEAT_SCHEDULE = {k:v for k,v in CELERY_BEAT_SCHEDULE.items() if k != "iw5-executive-aggregation"}

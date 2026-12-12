@@ -1,0 +1,232 @@
+"""IW5 versioned metric contracts; persisted metadata is never executable."""
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone as utc_timezone
+from decimal import Decimal
+from types import MappingProxyType
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import timezone
+
+from .access import Capability, has_capability, can_enter_internal
+
+FINANCE_ADMIN = "superuser-only"
+
+
+@dataclass(frozen=True)
+class Contract:
+    key: str
+    label: str
+    unit: str
+    kind: str
+    capability: str
+    source: str
+    description: str
+    freshness_seconds: int = 3600
+    version: int = 1
+
+    def metadata(self):
+        return {k: v for k, v in vars(self).items() if k not in ("key", "version")}
+
+
+def _domain(prefix, capability, source, rows):
+    return [Contract(prefix + "." + key, label, unit, kind, capability, source, description)
+            for key, label, unit, kind, description in rows]
+
+
+_contracts = [
+    *_domain("customer", Capability.CUSTOMER_READ.value, "accounts.User and one-to-one customer profiles", [
+        ("registered", "Registered customers", "count", "stock", "Distinct retained accounts with either customer profile."),
+        ("enabled", "Login-eligible customers", "count", "stock", "Current customer accounts satisfying User.can_login; not engagement."),
+        ("registrations", "Retained customer account registrations", "count", "flow", "Current customer population by account creation; not conversion or deleted-account history."),
+        ("photographers", "Photographer profiles", "count", "stock", "Retained photographer profiles."),
+        ("clients", "Client profiles", "count", "stock", "Retained registered client profiles, not photographer CRM contacts."),
+        ("overlap", "Dual-profile customers", "count", "stock", "Accounts with both profiles."),
+        ("new_photographers", "New retained photographer profiles", "count", "flow", "Profile created_at within the selected period; retained records only."),
+        ("new_clients", "New retained client profiles", "count", "flow", "Profile created_at within the selected period; retained records only."),
+        ("studio_classified", "Studio-classified profiles", "count", "stock", "Photographer profiles currently classified as studio; not studio formation history."),
+    ]),
+    *_domain("subscription", Capability.BILLING_READ.value, "billing.Subscription", [
+        ("total", "Subscription records", "count", "stock", "All retained subscription records."),
+        ("active", "Active subscriptions", "count", "stock", "Current active status, not proof of payment."),
+        ("past_due", "Past-due subscriptions", "count", "stock", "Current past_due status."),
+        ("free_interval", "Active free-interval subscriptions", "count", "stock", "Active subscription with free billing interval; not revenue."),
+        ("active_by_plan", "Active subscriptions by plan", "count", "stock", "Active records grouped by stable plan ID."),
+        ("by_provider_status", "Subscriptions by provider and status", "count", "stock", "Current records grouped by provider and status."),
+    ]),
+    *_domain("finance", FINANCE_ADMIN, "clients.ClientInvoice / InvoicePayment / PaymentRefund / InvoiceCredit", [
+        ("issued_invoices", "Issued invoice records", "count", "stock", "Current sent, partially paid or paid invoices."),
+        ("completed_payments", "Recorded completed payments", "count", "flow", "Completed retained payment records by paid_at; not provider settlements."),
+        ("gross_payments", "Gross recorded payment volume", "currency", "flow", "Completed recorded payments by paid_at and invoice currency, before refunds."),
+        ("completed_refunds", "Recorded completed refunds", "count", "flow", "Completed retained refund records by refunded_at."),
+        ("refund_volume", "Recorded refund volume", "currency", "flow", "Completed recorded refunds by refunded_at and invoice currency."),
+        ("applied_credits", "Recorded applied credit value", "currency", "flow", "Unavailable: credit application events and timing not reliably recorded; non-cash."),
+        ("failed_payments", "Failed recorded payments", "count", "flow", "Currently failed payment records created in the period; not processor attempt count."),
+        ("outstanding", "Outstanding invoice value", "currency", "stock", "Current issued balances reconciled against supported ledger components."),
+        ("overdue", "Overdue invoice count", "count", "stock", "Issued positive balances with due_date before UTC today."),
+        ("upcoming", "Current or future due invoices", "count", "stock", "Issued positive balances with due_date on or after UTC today."),
+        ("undated", "Outstanding invoices without due date", "count", "stock", "Issued positive balances with no due date."),
+        ("overdue_value", "Overdue invoice value", "currency", "stock", "Reconciled overdue balances by currency."),
+        ("platform_revenue", "LumisPixel revenue", "currency", "flow", "Unavailable until authoritative platform revenue source is verified."),
+    ]),
+    *_domain("employee", Capability.EMPLOYEE_MANAGE.value, "internal_ops.EmployeeProfile / Department", [
+        ("active", "Active employee profiles", "count", "stock", "Current active profile status."),
+        ("eligible", "Eligible internal employees", "count", "stock", "Directory eligibility predicate."),
+        ("departments", "Active departments", "count", "stock", "Current active departments."),
+        ("by_department", "Eligible employees by department", "count", "stock", "Eligible employee counts by stable department ID."),
+        ("assignment_exceptions", "Active profiles not eligible", "count", "stock", "Active profiles failing directory eligibility; not a security incident count."),
+    ]),
+    *_domain("support", Capability.SUPPORT_MANAGE.value, "internal_ops.SupportTicket / SupportTicketComment", [
+        ("open", "open tickets", "count", "stock", "Current scoped ticket count: open. Backlog excludes resolved and closed."),
+        ("in_progress", "in progress tickets", "count", "stock", "Current scoped ticket count: in_progress. Backlog excludes resolved and closed."),
+        ("waiting_customer", "waiting customer tickets", "count", "stock", "Current scoped ticket count: waiting_customer. Backlog excludes resolved and closed."),
+        ("backlog", "backlog tickets", "count", "stock", "Current scoped ticket count: backlog. Backlog excludes resolved and closed."),
+        ("overdue", "overdue tickets", "count", "stock", "Current scoped ticket count: overdue. Backlog excludes resolved and closed."),
+        ("urgent", "urgent tickets", "count", "stock", "Current scoped ticket count: urgent. Backlog excludes resolved and closed."),
+        ("unassigned", "unassigned tickets", "count", "stock", "Current scoped ticket count: unassigned. Backlog excludes resolved and closed."),
+        ("urgent_unassigned", "urgent unassigned tickets", "count", "stock", "Current scoped ticket count: urgent_unassigned. Backlog excludes resolved and closed."),
+        ("created", "Retained tickets created", "count", "flow", "Retained tickets created within period."),
+        ("response_seconds", "Average first public staff response seconds", "seconds", "flow", "Creation cohort; first attributable public staff reply as observed now, valid timestamps only."),
+        ("response_count", "Response observations", "count", "flow", "Creation cohort with valid first public staff reply."),
+        ("response_total_seconds", "Total first response seconds", "seconds", "flow", "Sum over valid response observations."),
+        ("resolution_seconds", "Average recorded resolution seconds", "seconds", "flow", "Currently final tickets with valid resolved_at in period; not immutable lifecycle history."),
+        ("resolution_count", "Resolution observations", "count", "flow", "Valid currently final resolution records in period."),
+        ("resolution_total_seconds", "Total resolution seconds", "seconds", "flow", "Sum over valid resolution observations."),
+        ("sla_compliance", "SLA compliance", "percent", "flow", "Unavailable: mutable deadlines and reopen history do not establish SLA compliance."),
+    ]),
+    *_domain("ai", Capability.AI_READ.value, "ai_engine.AIJob / billing.AIUsageTransaction", [
+        ("submitted", "Retained AI jobs submitted", "count", "flow", "Queued_at in period; one job, not attempt."),
+        ("queued", "AI jobs queued", "count", "stock", "Current retained job status."),
+        ("running", "AI jobs running", "count", "stock", "Current retained job status."),
+        ("completed", "AI jobs completed", "count", "stock", "Current retained job status."),
+        ("failed", "AI jobs failed", "count", "stock", "Current retained job status."),
+        ("cancelled", "AI jobs cancelled", "count", "stock", "Current retained job status."),
+        ("success_rate", "Current terminal job success rate", "percent", "stock", "Completed / (completed + failed); excludes cancellation, not attempt rate."),
+        ("failure_rate", "Current terminal job failure rate", "percent", "stock", "Failed / (completed + failed)."),
+        ("processing_seconds", "Average recorded execution seconds", "seconds", "flow", "Currently completed jobs with valid completion in period; mutable attempt timestamps, not CPU time."),
+        ("processing_count", "Execution observations", "count", "flow", "Valid completed-job timestamp pairs."),
+        ("processing_total_seconds", "Total recorded execution seconds", "seconds", "flow", "Sum of valid completed-job timestamp differences."),
+        ("queue_seconds", "Average recorded queue-to-start seconds", "seconds", "flow", "Jobs with valid start in period; original queued_at to recorded start, not per-attempt wait."),
+        ("queue_count", "Queue timing observations", "count", "flow", "Valid queue/start pairs."),
+        ("queue_total_seconds", "Total recorded queue-to-start seconds", "seconds", "flow", "Sum of valid queue/start differences."),
+        ("settled_units", "Gross settled AI units", "count", "flow", "Validated settlement events in period; excludes reserves, releases and grants."),
+        ("reversed_units", "Reversed AI units", "count", "flow", "Validated reversal events in period; can refer to earlier settlements."),
+        ("processing_cost", "AI processing cost", "currency", "flow", "Unavailable: no verified cost ledger."),
+    ]),
+    *_domain("storage", Capability.STORAGE_READ.value, "galleries.Gallery / tenant_integrity.consistent", [
+        ("logical_bytes", "Logical gallery bytes", "bytes", "stock", "All retained ownership-consistent galleries, including archived and soft-deleted; not physical provider bytes."),
+        ("galleries", "Retained consistent galleries", "count", "stock", "Same population as logical bytes."),
+        ("average_bytes", "Average logical bytes per gallery", "bytes", "stock", "Logical bytes divided by gallery count."),
+        ("excluded_galleries", "Ownership-inconsistent galleries", "count", "stock", "Excluded from logical storage population."),
+        ("quota_utilization", "Storage quota utilization", "percent", "stock", "Unavailable pending quota/allowance coverage reconciliation."),
+        ("provider_cost", "Storage provider cost", "currency", "flow", "Unavailable: no verified provider bill."),
+    ]),
+    *_domain("system", Capability.SYSTEM_ALERT_ANY.value, "internal_ops.SystemAlert", [
+        ("active", "Unresolved alerts", "count", "stock", "Open and acknowledged alerts in authorized scope."),
+        ("critical", "Critical unresolved alerts", "count", "stock", "Unresolved critical alerts."),
+        ("warning", "Warning unresolved alerts", "count", "stock", "Unresolved warning alerts."),
+        ("dependency_health", "Dependency health", "count", "stock", "Unavailable: no complete persisted check evidence."),
+    ]),
+    *_domain("approval", Capability.APPROVAL_READ_ALL.value, "internal_ops.ApprovalRequest", [
+        ("pending", "Pending approvals", "count", "stock", "Visible pending requests."),
+        ("approved_resource", "Approved resource requests", "count", "stock", "Visible approved typed resource requests; not proof of execution eligibility."),
+    ]),
+    *_domain("automation", Capability.AUTOMATION_READ.value, "automation.monitoring.snapshot", [
+        ("failed", "Failed automation jobs", "count", "stock", "Current failed job records."),
+        ("overdue", "Overdue automation jobs", "count", "stock", "Pending/retry available more than 15 minutes ago."),
+    ]),
+    *_domain("email", Capability.EMAIL_READ.value, "notifications.EmailDelivery / automation.email_monitoring", [
+        ("dead", "Dead or failed email records", "count", "stock", "Current dead and legacy failed outbox records."),
+        ("uncertain", "Uncertain email records", "count", "stock", "Current uncertain outbox records."),
+        ("overdue", "Overdue email records", "count", "stock", "Existing monitoring backlog predicate."),
+        ("exceptions", "Dead, failed or uncertain emails", "count", "stock", "Distinct outbox records in these statuses."),
+        ("accepted", "Accepted email records", "count", "flow", "Currently sent records created in period; not delivery proof."),
+        ("provider_accepted", "Brevo accepted records", "count", "flow", "Current attempt provider evidence denominator."),
+        ("provider_delivered", "Accepted records with full delivery evidence", "count", "flow", "Accepted current Brevo attempts with all recipients evidenced delivered."),
+        ("delivery_rate", "Delivery evidence rate", "percent", "flow", "Full delivery evidence / Brevo accepted; not general deliverability."),
+        ("financial_accepted", "Accepted financial emails", "count", "flow", "Currently sent invoice issue and receipt records created in period."),
+    ]),
+]
+REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
+if len(REGISTRY) != len(_contracts):
+    raise RuntimeError("Duplicate metric contract")
+
+
+@dataclass(frozen=True)
+class Period:
+    start: datetime
+    end: datetime
+
+    def __post_init__(self):
+        if not all(isinstance(x, datetime) and timezone.is_aware(x) for x in (self.start, self.end)):
+            raise ValidationError("Timezone-aware period required.")
+        start = self.start.astimezone(utc_timezone.utc)
+        end = self.end.astimezone(utc_timezone.utc)
+        if start >= end or end - start > timedelta(days=366):
+            raise ValidationError("Invalid or excessively large reporting period.")
+        object.__setattr__(self, "start", start)
+        object.__setattr__(self, "end", end)
+
+    def previous(self):
+        return Period(self.start - (self.end - self.start), self.start)
+
+
+@dataclass(frozen=True)
+class Reading:
+    key: str
+    value: Decimal | int | None
+    dimension: str = ""
+    status: str = "measured"
+
+    def __post_init__(self):
+        if self.key not in REGISTRY or self.status not in ("measured", "unavailable"):
+            raise ValidationError("Invalid reading contract.")
+        if self.status == "unavailable":
+            if self.value is not None:
+                raise ValidationError("Unavailable readings cannot contain values.")
+        elif (isinstance(self.value, bool) or not isinstance(self.value, (Decimal, int))
+              or not Decimal(self.value).is_finite() or self.value < 0):
+            raise ValidationError("Measured values must be finite nonnegative exact numbers.")
+        if self.status == "measured" and REGISTRY[self.key].unit == "percent" and self.value > 100:
+            raise ValidationError("Percent exceeds 100.")
+        if self.status == "measured" and REGISTRY[self.key].unit == "count" and self.value != int(self.value):
+            raise ValidationError("Counts must be integral.")
+        if not isinstance(self.dimension, str) or len(self.dimension) > 100:
+            raise ValidationError("Invalid dimension.")
+
+
+def fresh_actor(user):
+    """Reload current identity and assignment; never trust cached role state."""
+    if not getattr(user, "is_authenticated", False):
+        raise PermissionDenied
+    actor = get_user_model().objects.filter(pk=user.pk).select_related(
+        "employee_profile__role", "employee_profile__department").first()
+    if actor is None or not can_enter_internal(actor, getattr(actor, "employee_profile", None)):
+        raise PermissionDenied
+    return actor
+
+
+def authorize(user, key):
+    """Global snapshot authorization; limited record scopes use live selectors."""
+    contract = REGISTRY.get(key)
+    if contract is None:
+        raise PermissionDenied
+    actor = fresh_actor(user)
+    if contract.capability == FINANCE_ADMIN:
+        if not actor.is_superuser:
+            raise PermissionDenied
+    elif not has_capability(actor, contract.capability, getattr(actor, "employee_profile", None)):
+        raise PermissionDenied
+    return contract
+
+
+def require_elapsed_period(period):
+    if not isinstance(period, Period) or period.end > timezone.now():
+        raise ValidationError("A bounded reporting period ending no later than now is required.")
+    return period
+
+
+def growth_percent(current, previous):
+    if current is None or previous is None or previous == 0:
+        return None
+    return (Decimal(current) - Decimal(previous)) * 100 / Decimal(previous)
