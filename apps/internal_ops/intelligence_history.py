@@ -80,6 +80,8 @@ def summarize(user,key,period,dimension=""):
             d=rows.get((den,bucket.start,dimension))
             # The component rows must come from the same successful capture.
             if n and d and n["value"] is not None and d["value"] is not None and n["run_id"]==d["run_id"]:
+                if (d["value"]==0 and n["value"]!=0) or (scale==100 and n["value"]>d["value"]):
+                    continue
                 pairs.append((n,d))
         coverage=len(pairs)
         if coverage!=len(buckets):
