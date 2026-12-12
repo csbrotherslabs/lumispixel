@@ -5,7 +5,6 @@ completed cash payments/refunds. Credits are issued as draft and consumption
 changes remaining_amount/status, not invoice.amount_paid. Do not silently net
 credits against cash or infer historical credit-use events.
 """
-import re
 from decimal import Decimal
 
 from django.db.models import Count, DecimalField, F, OuterRef, Q, Subquery, Sum, Value
@@ -13,7 +12,9 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.clients.models import ClientInvoice, InvoicePayment, InvoiceCredit, PaymentRefund
-from .intelligence_contracts import Reading, authorize
+from apps.clients.payment_terms import SUPPORTED_CURRENCIES
+from apps.dashboard.tenant_integrity import inconsistent
+from .intelligence_contracts import Reading, authorize, require_elapsed_period
 
 ZERO = Decimal("0.00")
 MONEY = DecimalField(max_digits=30, decimal_places=2)
@@ -30,11 +31,11 @@ def _in_period(query, field, period):
     return query.filter(**{field + "__gte": period.start, field + "__lt": period.end})
 
 
-def _currency_readings(query, key, currency_field, value_field="amount"):
+def _currency_readings(query, key, currency_field, value_field="amount", condition=None):
     result = []
-    for row in query.order_by().values(currency_field).annotate(value=Sum(value_field)):
+    for row in query.order_by().values(currency_field).annotate(value=Sum(value_field, filter=condition, default=ZERO)):
         currency = row[currency_field]
-        if not isinstance(currency, str) or re.fullmatch(r"[A-Z]{3}", currency) is None:
+        if currency not in SUPPORTED_CURRENCIES:
             return [Reading(key, None, status="unavailable")]
         result.append(Reading(key, row["value"], currency))
     # No currency was observed. Do not invent a USD total.
@@ -48,13 +49,10 @@ def _financial_readings(period):
     credits = InvoiceCredit.objects.order_by()
     # Cross-record clean() checks are not guaranteed for bulk/legacy writers.
     invalid = (
-        invoices.exclude(photographer_id=F("client__photographer_id")).exists()
-        or invoices.filter(booking__isnull=False).exclude(
-            booking__photographer_id=F("photographer_id"), booking__client_id=F("client_id"),
-            booking__payment_currency=F("currency")).exists()
-        or payments.exclude(photographer_id=F("invoice__photographer_id")).exists()
-        or refunds.exclude(photographer_id=F("payment__photographer_id")).exists()
-        or credits.exclude(photographer_id=F("invoice__photographer_id")).exists()
+        any(inconsistent(rows).exists() for rows in (invoices, payments, refunds, credits))
+        or invoices.filter(booking__isnull=False).exclude(booking__payment_currency=F("currency")).exists()
+        or invoices.exclude(currency__in=SUPPORTED_CURRENCIES).exists()
+        or payments.filter(status=InvoicePayment.Status.COMPLETED, invoice__status=ClientInvoice.Status.DRAFT).exists()
     )
     keys = ("issued_invoices", "completed_payments", "gross_payments", "completed_refunds",
             "refund_volume", "applied_credits", "failed_payments", "outstanding",
@@ -102,18 +100,18 @@ def _financial_readings(period):
         result.extend(Reading("finance." + key, None, status="unavailable") for key in balance_keys)
     else:
         today = timezone.now().date()
-        balances = reconciled.filter(total__gt=F("amount_paid")).annotate(balance=F("total") - F("amount_paid"))
-        counts = balances.aggregate(
+        balances = reconciled.annotate(balance=F("total") - F("amount_paid"))
+        counts = balances.filter(total__gt=F("amount_paid")).aggregate(
             overdue=Count("pk", filter=Q(due_date__lt=today)),
             upcoming=Count("pk", filter=Q(due_date__gte=today)),
             undated=Count("pk", filter=Q(due_date__isnull=True)),
         )
         result.extend(Reading("finance." + key, value) for key, value in counts.items())
         result.extend(_currency_readings(balances, "finance.outstanding", "currency", "balance"))
-        result.extend(_currency_readings(balances.filter(due_date__lt=today), "finance.overdue_value", "currency", "balance"))
+        result.extend(_currency_readings(balances, "finance.overdue_value", "currency", "balance", Q(due_date__lt=today)))
     return tuple(result)
 
 
 def financial_readings(user, period):
     authorize(user, "finance.issued_invoices")
-    return _financial_readings(period)
+    return _financial_readings(require_elapsed_period(period))
