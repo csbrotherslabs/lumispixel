@@ -15,3 +15,6 @@ Owner supplied 15 identity test passes, 28 domain regression passes and both cor
 
 ## IW6.4 implementation
 Owner requested IW6.4.1–8. Capability registry, fresh actor policy, customer privacy/relationship projection, targeted audit and lifecycle preflight added; migration 0013 adds partial audit index. Legacy customer audit query narrowed, no other legacy route or metric changes. Local security/regression/scale/migration validation pending. See IW6_04_AUTHORIZATION_PRIVACY.md. No lifecycle execution or merge.
+
+## IW6.4 evidence / IW6.5 transition
+Four owner logs: 55 regression passes (52.519s), moderate audit (12.601s), enterprise audit (77.871s), scoped HTTP (154.610s), all structural pass. All six targeted audit and six detail latency scenarios met. Enterprise audit mean support/executive/admin 4.927/4.742/4.855 ms, 3 queries, partial index selected. Scoped detail support client/owner 15.315/49.297 ms, executive 15.856/49.272 ms, admin 13.326/68.970 ms. Remaining seven legacy directory latency misses assigned IW6.6. Combined 31-test functional and migration consistency results not supplied; owner directed IW6.5 implementation, not waiver. IW6.5 separate customer snapshot and command center implemented; validation pending. No merge or production refresh/scheduling authorized.

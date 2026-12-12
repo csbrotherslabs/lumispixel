@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider, support_notification_retry
 from .customer_views import customer_detail, customer_list
+from .customer_command_views import customer_command_center, customer_cohort
 from .employee_views import employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
@@ -24,6 +25,8 @@ urlpatterns = [
     path("automation/<int:job_id>/retry/", automation_retry, name="automation_retry"),
     path("", views.dashboard, name="dashboard"),
     path("workspace-options/", workspace_options, name="workspace_options"),
+    path("customers/overview/", customer_command_center, name="customer_command"),
+    path("customers/cohort/", customer_cohort, name="customer_cohort"),
     path("customers/", customer_list, name="customers"),
     path("customers/<uuid:user_id>/", customer_detail, name="customer_detail"),
     path("tickets/", ticket_list, name="tickets"),

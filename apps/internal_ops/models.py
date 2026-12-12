@@ -404,3 +404,11 @@ class MetricAggregationLease(models.Model):
     last_error_code = models.CharField(max_length=40, blank=True, default="")
 
 
+
+
+class CustomerCommandSnapshot(models.Model):
+    """One coherent, aggregate-only observation per immutable contract version."""
+    version = models.PositiveIntegerField(primary_key=True)
+    calculated_at = models.DateTimeField(null=True, blank=True)
+    refresh_failed_at = models.DateTimeField(null=True, blank=True)
+    payload = models.JSONField(default=dict, blank=True)

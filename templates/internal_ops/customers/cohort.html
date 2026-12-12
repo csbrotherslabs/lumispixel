@@ -1,0 +1,13 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}{{ label }} | LumisPixel Internal{% endblock %}
+{% block page_title %}Customer cohort{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_command.css' %}">{% endblock %}
+{% block content %}
+<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker li-kicker--light">Live customer cohort</span><h1>{{ label }}</h1><p>{{ definition }}</p></div></section>
+<div class="iw65-shell"><nav class="iw65-links" aria-label="Cohort navigation"><a href="{% url 'internal_ops:customer_command' %}">Customer Command Center</a><a href="{% url 'internal_ops:customers' %}">Profile-based directory</a></nav>
+<p class="iw65-note">Live results may differ from snapshot counts. {% if start %}Registration dates {{ start|date:"Y-m-d" }} to {{ end|date:"Y-m-d" }} (exclusive, UTC).{% endif %} Up to 50 records per page.</p>
+<section class="lp-internal-panel iw65-panel"><div class="lp-internal-table-region iw65-table" role="region" aria-label="Customer cohort table" tabindex="0"><table class="lp-internal-table"><thead><tr><th scope="col">Customer</th><th scope="col">Classification</th><th scope="col">Account status</th><th scope="col">Joined</th><th scope="col">Account</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td><strong>{{ row.display_name }}</strong><br>{{ row.email }}</td><td>{{ row.classification }}</td><td>{{ row.account_status }}</td><td>{{ row.date_joined|date:"M j, Y" }}</td><td>{% if row.legacy %}<a href="{% url 'internal_ops:customer_detail' row.pk %}">Open account</a>{% else %}<span>Customer 360 pending</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">No matching current customers.</td></tr>{% endfor %}</tbody></table></div>
+{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Cohort pages" %}</section></div>
+{% endblock %}
