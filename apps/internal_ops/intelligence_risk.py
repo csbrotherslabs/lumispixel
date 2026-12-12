@@ -16,7 +16,7 @@ from .intelligence_resources import percent
 
 
 def _system_readings(actor):
-    rows = visible_system_alerts(actor).order_by()
+    rows = (SystemAlert.objects.all() if actor is None else visible_system_alerts(actor)).order_by()
     active = ~Q(status=SystemAlert.Status.RESOLVED)
     data = rows.aggregate(active=Count("pk", filter=active),
         critical=Count("pk", filter=active & Q(severity=SystemAlert.Severity.CRITICAL)),
@@ -33,7 +33,7 @@ def system_readings(user):
 
 
 def _approval_readings(actor):
-    data = visible_approvals(actor).aggregate(
+    data = (ApprovalRequest.objects.all() if actor is None else visible_approvals(actor)).aggregate(
         pending=Count("pk",filter=Q(status=ApprovalRequest.Status.PENDING)),
         approved_resource=Count("pk",filter=Q(status=ApprovalRequest.Status.APPROVED,
             kind__in=(ApprovalRequest.Kind.AI_CREDITS,ApprovalRequest.Kind.PLAN_OVERRIDE),
