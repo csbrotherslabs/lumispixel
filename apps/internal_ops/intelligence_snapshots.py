@@ -11,6 +11,11 @@ from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 from .intelligence_contracts import REGISTRY, Period, Reading, authorize, require_elapsed_period
 from .intelligence_customers import _customer_readings, _subscription_readings
 from .intelligence_finance import _financial_readings
+from .intelligence_people import _employee_readings, _support_readings
+from .intelligence_resources import _ai_readings, _storage_readings
+from .intelligence_risk import _system_readings, _approval_readings, _automation_readings, _email_readings
+from .support_permissions import visible_tickets
+from .intelligence_contracts import fresh_actor
 from .models import MetricDefinition, MetricAggregationRun, MetricSnapshot
 
 
@@ -32,6 +37,8 @@ def _valid_dimension(reading):
         return reading.dimension == ""
     if REGISTRY[reading.key].unit == "currency":
         return reading.dimension in SUPPORTED_CURRENCIES
+    if reading.key == "employee.by_department":
+        return (reading.dimension == "" and reading.value == 0) or re.fullmatch(r"department:[1-9][0-9]*", reading.dimension) is not None
     if reading.key in ("subscription.active_by_plan", "subscription.by_provider_status") and reading.dimension == "":
         return reading.value == 0
     if reading.key == "subscription.active_by_plan":
@@ -102,7 +109,14 @@ def capture(user, period):
             # Order definition locks consistently across captures.
             list(MetricDefinition.objects.select_for_update().filter(
                 pk__in=[d.pk for d in definitions.values()]).order_by("pk").values_list("pk", flat=True))
-            readings = (*_customer_readings(period), *_subscription_readings(), *_financial_readings(period))
+            actor = fresh_actor(user)
+            authorize(actor, "finance.issued_invoices")
+            readings = (*_customer_readings(period), *_subscription_readings(), *_financial_readings(period),
+                        *_employee_readings(), *_support_readings(visible_tickets(actor), period),
+                        *_ai_readings(period), *_storage_readings(), *_system_readings(actor),
+                        *_approval_readings(actor), *_automation_readings(), *_email_readings(period))
+            if {r.key for r in readings} != set(REGISTRY):
+                raise ValidationError("Incomplete metric capture.")
             measured_at = timezone.now()
             _publish(run, definitions, readings, period, measured_at)
             run.unavailable_count = sum(v.status == "unavailable" for v in readings)
