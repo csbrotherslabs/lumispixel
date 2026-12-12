@@ -37,7 +37,8 @@ def _load(user, keys, buckets):
             reading=Reading(key,row["value"],row["dimension"],row["status"])
             if not _valid_dimension(reading):
                 raise ValidationError("Invalid persisted metric dimension.")
-            reference=min(now,row["period_end"]) if contract.kind=="stock" else now
+            reference=min(now,row["period_end"]) if contract.kind=="stock" else row["calculated_at"]
+            # Historical flows are as observed, not a guarantee of current source truth.
             stale=row["refresh_failed_at"] is not None or reference-row["calculated_at"]>timedelta(seconds=contract.freshness_seconds)
             if stale and row["status"]=="measured":
                 row["status"]="stale"
@@ -88,7 +89,8 @@ def summarize(user,key,period,dimension=""):
         value=(Decimal(total)*scale/count).quantize(Decimal("0.000001")) if count else None
         stale=any(r["status"]=="stale" for pair in pairs for r in pair)
         return {"value":value,"status":("stale" if stale else "measured") if value is not None else "unavailable",
-                "coverage":coverage,"expected":len(buckets),"method":"weighted"}
+                "coverage":coverage,"expected":len(buckets),"method":"weighted",
+                "oldest_observation":min(r["calculated_at"] for pair in pairs for r in pair)}
     if contract.unit not in ("count","currency","seconds","bytes"):
         return {"value":None,"status":"unavailable","coverage":0,"expected":len(buckets),"method":"unsupported"}
     points=trend(user,key,period,dimension)
@@ -96,7 +98,8 @@ def summarize(user,key,period,dimension=""):
     complete=len(known)==len(buckets)
     value=sum(p["value"] for p in known) if complete else None
     return {"value":value,"status":("stale" if any(p["status"]=="stale" for p in known) else "measured") if complete else "unavailable",
-            "coverage":len(known),"expected":len(buckets),"method":"sum_disjoint_days"}
+            "coverage":len(known),"expected":len(buckets),"method":"sum_disjoint_days",
+            "oldest_observation":min((p["calculated_at"] for p in known),default=None)}
 
 
 def compare(user,key,period,dimension=""):
