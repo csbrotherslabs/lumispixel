@@ -179,11 +179,16 @@ def dashboard_intelligence(actor,profile,requested_days):
         if key in WEIGHTED:
             keys.update(WEIGHTED[key][:2])
     rows=_load(actor,profile,keys,previous[0],today+timedelta(days=1),today-timedelta(days=n))
+    # Index observed dimensions once; avoid repeatedly walking every snapshot.
+    dimensions={}
+    for key,start,dim in rows:
+        if dim:
+            dimensions.setdefault(key,{}).setdefault(start,set()).add(dim)
     def card(key,label,icon,route):
         contract=REGISTRY[key]
         starts=[today] if contract.kind=="stock" else current
         # Never combine currencies. Show observed currency slices only.
-        dims=sorted({dim for k,start,dim in rows if k==key and dim and start in starts}) if contract.unit=="currency" else [""]
+        dims=sorted({dim for start in starts for dim in dimensions.get(key,{}).get(start,())}) if contract.unit=="currency" else [""]
         dims=dims or [""]
         values=[]
         for dim in dims:
