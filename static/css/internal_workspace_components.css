@@ -268,3 +268,374 @@
     .li-body .lp-internal-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
     .li-body .lp-internal-table td,.li-body .lp-internal-table th { padding: var(--lp-space-3); }
 }
+
+/* IW4.6–IW4.9 — common controls, surfaces, responsive layout and accessibility. */
+.li-body .lp-internal-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--lp-space-2);
+    min-height: var(--lp-control-height);
+    max-width: 100%;
+    padding: var(--lp-space-2) var(--lp-space-4);
+    border: 1px solid var(--lp-color-border-strong);
+    border-radius: var(--lp-radius-sm);
+    background: var(--lp-color-surface);
+    color: var(--lp-text-primary);
+    font: 600 var(--lp-type-label)/var(--lp-leading-caption) var(--lp-font-sans);
+    text-align: center;
+    text-decoration: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+.li-body .lp-internal-control.lp-button--primary {
+    background: var(--lp-color-brand);
+    border-color: var(--lp-color-brand);
+    color: var(--lp-text-inverse);
+}
+.li-body .lp-internal-control.lp-button--primary:hover {
+    background: var(--lp-color-brand-hover);
+    border-color: var(--lp-color-brand-hover);
+}
+.li-body .lp-internal-control.lp-button--outline:hover {
+    background: var(--lp-color-page);
+}
+.li-body .lp-internal-control.lp-button--destructive {
+    background: var(--lp-color-danger-subtle);
+    border-color: var(--lp-color-brand-border);
+    color: var(--lp-text-danger);
+}
+.li-body .lp-internal-control.lp-button--destructive:hover {
+    border-color: var(--lp-color-danger);
+}
+.li-body .lp-internal-control:disabled,
+.li-body .li-safe-actions button:disabled {
+    cursor: not-allowed;
+    opacity: .75;
+    color: var(--lp-text-disabled);
+    background: var(--lp-color-page);
+    border-color: var(--lp-color-border);
+}
+.li-body .lp-internal-header--hero .lp-internal-control.lp-button--outline {
+    background: var(--lp-color-surface);
+    color: var(--lp-text-primary);
+}
+.li-body .lp-internal-form {
+    min-width: 0;
+    max-width: 100%;
+    display: grid;
+    gap: var(--lp-space-3);
+    align-content: start;
+}
+.li-body .lp-internal-form--inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.li-body .lp-internal-form label {
+    display: grid;
+    gap: var(--lp-space-2);
+    min-width: 0;
+    color: var(--lp-text-primary);
+    font-size: var(--lp-type-label);
+    font-weight: 600;
+    line-height: var(--lp-leading-caption);
+    text-transform: none;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-form :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--lp-control-height);
+    padding: var(--lp-space-2) var(--lp-space-3);
+    border: 1px solid var(--lp-color-border-strong);
+    border-radius: var(--lp-radius-sm);
+    background: var(--lp-color-surface);
+    color: var(--lp-text-primary);
+    font: 400 var(--lp-type-body-small)/var(--lp-leading-body) var(--lp-font-sans);
+    box-sizing: border-box;
+}
+.li-body .lp-internal-form textarea { min-height: 6rem; resize: vertical; }
+.li-body .lp-internal-form input[type=file] { height: auto; white-space: normal; }
+.li-body .lp-internal-form input[type=file]::file-selector-button {
+    max-width: 100%;
+    padding: var(--lp-space-2);
+    border: 1px solid var(--lp-color-border-strong);
+    border-radius: var(--lp-radius-sm);
+    background: var(--lp-color-page);
+    color: var(--lp-text-primary);
+    cursor: pointer;
+}
+.li-body .lp-internal-form :is(input,textarea)::placeholder,
+.li-body .lp-internal-filters :is(input,textarea)::placeholder {
+    color: var(--lp-text-muted);
+    opacity: 1;
+}
+.li-body .lp-internal-header--hero .lp-internal-form label { color: var(--lp-text-inverse); }
+.li-body .lp-internal-header--hero .lp-internal-form small { color: rgba(255,255,255,.8); }
+.li-body .lp-internal-form .errorlist {
+    color: var(--lp-text-danger);
+    font-size: var(--lp-type-body-small);
+    line-height: var(--lp-leading-body);
+    margin: 0;
+}
+.li-body .lp-internal-form [aria-invalid=true] { border-color: var(--lp-color-danger); }
+.li-body .lp-internal-message {
+    padding: var(--lp-space-3) var(--lp-space-4);
+    border: 1px solid var(--lp-color-border);
+    border-radius: var(--lp-radius-md);
+    color: var(--lp-text-primary);
+    background: var(--lp-color-surface);
+    font-size: var(--lp-type-body-small);
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-message--error {
+    color: var(--lp-text-danger);
+    background: var(--lp-color-danger-subtle);
+    border-color: var(--lp-color-brand-border);
+}
+.li-body .lp-internal-panel {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    color: var(--lp-text-primary);
+    background: var(--lp-color-surface);
+    border: 1px solid var(--lp-color-border);
+    border-radius: var(--lp-radius-lg);
+    box-shadow: var(--lp-shadow-subtle);
+}
+.li-body :is(.li-panel,.li-detail-section,.emp-card,.gov-card,.ops-panel,.eo-panel,.it-card).lp-internal-panel {
+    padding: var(--lp-space-5);
+}
+.li-body :is(.li-customer-panel,.emp-table-wrap,.gov-table-wrap).lp-internal-panel {
+    padding: 0;
+}
+.li-body .li-panel.lp-internal-panel + .li-panel.lp-internal-panel {
+    margin-top: var(--lp-space-5);
+}
+.li-body .lp-internal-panel :is(h2,h3) {
+    color: var(--lp-text-primary);
+    line-height: var(--lp-leading-tight);
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-panel h2 { font-size: var(--lp-type-section-title); }
+.li-body .lp-internal-panel h3 { font-size: var(--lp-type-card-title); }
+.li-body .lp-internal-panel :is(p,dd) {
+    font-size: var(--lp-type-body-small);
+    line-height: var(--lp-leading-body);
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-panel :is(small,dt) {
+    color: var(--lp-text-secondary);
+    font-size: var(--lp-type-caption);
+    line-height: var(--lp-leading-caption);
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-panel dt { text-transform: none; letter-spacing: normal; }
+.li-body .lp-internal-panel a:not(.lp-internal-control) { overflow-wrap: anywhere; }
+.li-body .lp-internal-panel :is(.ops-code,.gov-code) {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: auto;
+    box-sizing: border-box;
+}
+.li-body .lp-internal-empty {
+    padding: var(--lp-space-4);
+    color: var(--lp-text-muted);
+    font-size: var(--lp-type-body-small);
+    line-height: var(--lp-leading-body);
+    text-align: center;
+    background: var(--lp-color-page);
+    overflow-wrap: anywhere;
+}
+.li-body :is(div,p).lp-internal-empty {
+    border: 1px dashed var(--lp-color-border-strong);
+    border-radius: var(--lp-radius-md);
+    margin-block: var(--lp-space-2);
+}
+.li-body .lp-internal-table td.lp-internal-empty { text-align: center; }
+.li-body .lp-internal-metrics .lp-internal-metric-text,
+.li-body .lp-internal-metric-text { font-size: var(--lp-type-card-title); overflow-wrap: anywhere; }
+.li-body :is(.li-account-status,.li-ticket-badge,.li-priority,.emp-chip,.ops-badge,.gov-chip,.eo-status,.it-status,.it-priority,.li-alert-status,.li-readonly-badge) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--lp-space-1);
+    max-width: 100%;
+    padding: var(--lp-space-1) var(--lp-space-2);
+    border-radius: var(--lp-radius-pill);
+    font-size: var(--lp-type-caption);
+    font-weight: 650;
+    line-height: var(--lp-leading-caption);
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.li-body :is(.li-account-status,.emp-chip,.ops-badge,.gov-chip,.li-ticket-badge):is(.is-active,.is-approved,.is-executed,.is-resolved,.is-completed) {
+    color: var(--lp-text-success);
+    background: var(--lp-color-success-subtle);
+}
+.li-body :is(.li-account-status,.emp-chip,.ops-badge,.gov-chip,.li-ticket-badge):is(.is-suspended,.is-deactivated,.is-terminated,.is-failed,.is-rejected,.is-critical) {
+    color: var(--lp-text-danger);
+    background: var(--lp-color-danger-subtle);
+}
+.li-body :is(.li-account-status,.emp-chip,.ops-badge,.gov-chip,.li-ticket-badge):is(.is-pending,.is-in_progress,.is-queued,.is-restricted,.is-warning,.is-leave) {
+    color: var(--lp-text-warning);
+    background: var(--lp-color-warning-subtle);
+}
+.li-body :is(.li-account-status,.emp-chip,.ops-badge,.gov-chip,.li-ticket-badge):is(.is-invited,.is-open) {
+    color: var(--lp-color-info);
+    background: var(--lp-color-info-subtle);
+}
+.li-body .lp-internal-record {
+    min-width: 0;
+    padding: var(--lp-space-4) 0;
+    border-bottom: 1px solid var(--lp-color-border);
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-record:last-of-type { border-bottom: 0; }
+.li-body :is(.gov-callout,.ops-callout,.emp-notice,.li-safety-note) {
+    padding: var(--lp-space-3);
+    border-radius: var(--lp-radius-md);
+    font-size: var(--lp-type-body-small);
+    line-height: var(--lp-leading-body);
+    overflow-wrap: anywhere;
+}
+.li-body :is(.li-command-grid,.li-account-grid,.it-layout,.gov-detail-grid,.emp-detail-grid,.ops-split,.eo-split) {
+    min-width: 0;
+    max-width: 100%;
+    gap: var(--lp-space-4);
+}
+.li-body :is(.li-command-grid,.li-account-grid,.it-layout,.gov-detail-grid,.emp-detail-grid,.ops-split,.eo-split) > * {
+    min-width: 0;
+    max-width: 100%;
+}
+.li-body :is(.ops-page,.opx-page,.gov-page,.emp-page,.eo,.it-main,.it-side,.li-account-main,.li-account-side) {
+    min-width: 0;
+    max-width: 100%;
+    gap: var(--lp-space-4);
+}
+.li-body :is(.emp-info,.gov-info,.li-info-grid,.li-usage-grid,.li-ai-breakdown,.emp-form-grid,.gov-form-grid,.ops-grid) > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.li-body .lp-internal-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.li-body :is(.gov-actions,.emp-actions,.it-head__badges,.eo-actions,.gov-decision__buttons,.li-alert-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lp-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+.li-body :is(.li-account-identity,.emp-profile-head,.li-customer-id,.emp-person) { min-width: 0; }
+.li-body :is(.li-account-identity,.emp-profile-head,.li-customer-id,.emp-person) > div { min-width: 0; overflow-wrap: anywhere; }
+.li-body :is(.li-account-avatar,.emp-avatar,.it-note-avatar) { flex-shrink: 0; }
+.li-body .li-content :is(.li-module-card__footer a,.li-back-link,.li-row-action) {
+    min-height: var(--lp-control-height);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--lp-space-1);
+    white-space: normal;
+}
+.li-body :is(.it-notes article,.gov-history article) > * { min-width: 0; overflow-wrap: anywhere; }
+.li-body .li-content :is(a,button,input,textarea,select,summary,[tabindex="0"]):focus-visible {
+    outline: 2px solid var(--lp-color-brand);
+    outline-offset: 2px;
+    box-shadow: var(--lp-focus-ring);
+}
+.li-body .lp-internal-header--hero :is(a,button,input,select):focus-visible {
+    outline-color: var(--lp-text-inverse);
+}
+/* System monitor: formerly inline stylesheet, now tokenized and shared. */
+.li-body :is(.li-health-list,.li-alert-list) { display: grid; gap: var(--lp-space-3); }
+.li-body .li-health-item {
+    display: grid;
+    grid-template-columns: var(--lp-control-height) minmax(0,1fr) auto;
+    gap: var(--lp-space-3);
+    align-items: center;
+    padding: var(--lp-space-4);
+    border: 1px solid var(--lp-color-border);
+    border-radius: var(--lp-radius-md);
+    background: var(--lp-color-surface);
+}
+.li-body .li-health-icon {
+    width: var(--lp-control-height);
+    height: var(--lp-control-height);
+    display: grid;
+    place-items: center;
+    border-radius: var(--lp-radius-sm);
+    background: var(--lp-color-page);
+}
+.li-body .li-health-item strong { display: block; font-size: var(--lp-type-body-small); }
+.li-body .li-health-item :is(span,p) { font-size: var(--lp-type-caption); color: var(--lp-text-secondary); }
+.li-body .li-health-item p { margin: var(--lp-space-1) 0 0; }
+.li-body .li-health-item em { font-style: normal; font-weight: 650; font-size: var(--lp-type-caption); }
+.li-body .li-health-item.is-healthy em { color: var(--lp-text-success); }
+.li-body .li-health-item.is-warning em { color: var(--lp-text-warning); }
+.li-body .li-health-item.is-critical em { color: var(--lp-text-danger); }
+.li-body .li-alert-card {
+    padding: var(--lp-space-4);
+    border: 1px solid var(--lp-color-border);
+    border-inline-start-width: 4px;
+    border-radius: var(--lp-radius-md);
+    background: var(--lp-color-surface);
+    overflow-wrap: anywhere;
+}
+.li-body .li-alert-card.is-warning { border-inline-start-color: var(--lp-color-warning); }
+.li-body .li-alert-card.is-critical { border-inline-start-color: var(--lp-color-danger); }
+.li-body .li-alert-card.is-info { border-inline-start-color: var(--lp-color-info); }
+.li-body .li-alert-card__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--lp-space-3); }
+.li-body .li-alert-card__top > div { min-width: 0; display: grid; gap: var(--lp-space-1); }
+.li-body .li-alert-severity { color: var(--lp-text-secondary); font-size: var(--lp-type-caption); font-weight: 700; }
+.li-body .li-alert-status { align-self: start; background: var(--lp-color-page); color: var(--lp-text-primary); }
+.li-body .li-alert-meta { display: flex; flex-wrap: wrap; gap: var(--lp-space-3); font-size: var(--lp-type-caption); color: var(--lp-text-secondary); }
+.li-body .li-alert-actions { margin-top: var(--lp-space-3); }
+.li-body .li-alert-actions form { margin: 0; }
+@media(max-width: 1200px) {
+    .li-body :is(.li-command-grid,.li-account-grid,.it-layout,.gov-detail-grid,.emp-detail-grid,.ops-split,.eo-split) {
+        grid-template-columns: minmax(0,1fr);
+    }
+    .li-body :is(.li-account-side,.li-command-side .li-section) { position: static; }
+}
+@media(max-width: 900px) {
+    .li-body .lp-internal-header > :first-child { flex: 1 1 100%; }
+    .li-body .li-topbar { padding-inline: var(--lp-space-3); }
+    .li-body .li-content { padding: var(--lp-page-gutter); }
+    .li-body:not(.is-internal-nav-ready) .li-sidebar {
+        position: relative;
+        inset: auto;
+        transform: none;
+        width: 100%;
+        height: auto;
+        box-shadow: none;
+    }
+    .li-body:not(.is-internal-nav-ready) .li-nav { overflow: visible; }
+    .li-body:not(.is-internal-nav-ready) :is(.li-topbar__menu,.li-sidebar__mobile-close,.li-sidebar-overlay) { display: none; }
+}
+.li-body:not(.is-internal-nav-ready) .li-sidebar__desktop-toggle { display: none; }
+@media(max-width: 620px) {
+    .li-body :is(.li-info-grid,.li-usage-grid,.li-ai-breakdown,.emp-info,.gov-info,.emp-form-grid,.gov-form-grid,.lp-internal-pair,.li-module-grid,.li-department-grid,.li-activity-list) { grid-template-columns: minmax(0,1fr); }
+    .li-body :is(.li-panel,.li-detail-section,.emp-card,.gov-card,.ops-panel,.eo-panel,.it-card).lp-internal-panel { padding: var(--lp-space-3); }
+    .li-body :is(.li-customer-panel,.emp-table-wrap,.gov-table-wrap).lp-internal-panel { padding: 0; }
+    .li-body .lp-internal-header :is(.gov-actions,.emp-actions,.eo-actions,.it-head__badges) { width: 100%; }
+    .li-body .lp-internal-form:not(.lp-internal-form--inline) > .lp-internal-control { width: 100%; }
+    .li-body .li-topbar__context { overflow: hidden; }
+    .li-body .li-topbar .lp-account-trigger > i { display: none; }
+    .li-body .gov-history article { grid-template-columns: minmax(0,1fr); gap: var(--lp-space-1); }
+    .li-body .li-health-item { grid-template-columns: var(--lp-control-height) minmax(0,1fr); }
+    .li-body .li-health-item em { grid-column: 2; }
+    .li-body .li-alert-card__top { flex-direction: column; }
+}
+@media(prefers-reduced-motion: reduce) {
+    .li-body :is(.li-shell,.li-sidebar,.li-sidebar-overlay,.lp-internal-control,.li-module-card,.lp-internal-filters input) {
+        transition: none;
+        animation: none;
+    }
+    .li-body .li-module-card:hover { transform: none; }
+}

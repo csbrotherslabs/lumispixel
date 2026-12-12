@@ -131,5 +131,6 @@
             }
         });
     }
+    body.classList.add('is-internal-nav-ready');
     handleBreakpointChange();
 })();
