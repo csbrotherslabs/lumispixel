@@ -31,6 +31,8 @@ SECTIONS = (
         ("finance.gross_payments","Gross recorded payments","bi-cash-stack",None),
         ("finance.refund_volume","Recorded refunds","bi-arrow-counterclockwise",None),
         ("finance.outstanding","Outstanding invoice value","bi-receipt",None),
+        ("finance.overdue","Overdue invoices","bi-clock",None),
+        ("finance.upcoming","Current or future due invoices","bi-calendar",None),
         ("finance.platform_revenue","Platform revenue","bi-graph-up",None),
     )),
     ("People & customer support", (
@@ -48,9 +50,11 @@ SECTIONS = (
         ("ai.processing_seconds","Recorded processing time","bi-stopwatch","ai_operations"),
         ("ai.settled_units","Gross settled AI units","bi-lightning","ai_operations"),
         ("storage.logical_bytes","Logical gallery storage","bi-hdd-stack","storage_operations"),
+        ("storage.galleries","Consistent retained galleries","bi-images","storage_operations"),
     )),
     ("Platform & communications", (
         ("system.active","Unresolved alerts","bi-activity","system"),
+        ("system.dependency_health","Dependency health","bi-heart-pulse","system"),
         ("automation.overdue","Overdue automation jobs","bi-gear","automation_center"),
         ("email.accepted","Accepted email records","bi-envelope","email_operations"),
         ("email.delivery_rate","Delivery evidence rate","bi-envelope-check","email_operations"),
