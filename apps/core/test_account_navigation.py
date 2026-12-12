@@ -55,6 +55,7 @@ class AccountNavigationTests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.get(reverse("clients:dashboard"))
         self.assertContains(response, "lp-account-cluster--client")
+        self.assertContains(response, "lp-account-panel--premium")
         self.assertContains(response, 'class="lp-account-role">Client</small>')
         self.assertContains(response, 'aria-label="Notifications, 12 unread"')
         self.assertContains(response, "data-workspace-switcher")
@@ -64,6 +65,7 @@ class AccountNavigationTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("photographer_workspace:dashboard"))
         self.assertContains(response, "lp-account-cluster--workspace")
+        self.assertContains(response, "lpw-profile-dropdown lp-account-panel--premium")
         self.assertContains(response, 'aria-label="Notifications, 1 unread"')
         self.assertContains(response, "data-profile-toggle")
         self.assertContains(response, "data-profile-dropdown")
@@ -135,3 +137,37 @@ class AccountNavigationTests(TestCase):
         self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
         self.client.logout()
         self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')
+
+
+    def test_internal_options_are_on_demand_and_private(self):
+        from unittest.mock import patch
+        ClientProfile.objects.update_or_create(
+            user=self.employee_user, defaults={"onboarding_completed": True},
+        )
+        self.client.force_login(self.employee_user)
+        url = reverse("internal_ops:workspace_options")
+        with patch("apps.dashboard.access.available_studio_accesses") as discover:
+            response = self.client.get(reverse("internal_ops:dashboard"))
+            discover.assert_not_called()
+        self.assertContains(response, 'data-workspace-options-url="' + url + '"')
+        self.assertContains(response, "data-workspace-fallback")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-workspace-kind="internal" aria-current="page"')
+        self.assertContains(response, 'name="workspace" value="client"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertNotContains(response, f"value=\"studio:{self.studio.pk}\"")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("private", response["Cache-Control"])
+        self.assertEqual(self.client.post(url).status_code, 405)
+
+    def test_internal_options_reauthorize_each_request(self):
+        url = reverse("internal_ops:workspace_options")
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.employee_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(role=None)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)

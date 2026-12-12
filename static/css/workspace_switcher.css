@@ -137,3 +137,6 @@
   .lp-switcher .lp-switcher__option {gap:9px;padding:8px}
 }
 @media(prefers-reduced-motion:reduce){.lp-switcher *{transition:none!important}}
+
+.lp-switcher .lp-switcher__status {margin:6px 8px;color:var(--switch-muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.lp-switcher .lp-switcher__status:empty {margin:0}

@@ -144,3 +144,12 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, reverse("accounts:account-settings"))
         self.assertContains(response, reverse("core:help_center"))
         self.assertContains(response, reverse("accounts:logout"))
+
+
+    def test_internal_workspace_switcher_has_fallback_and_dark_assets(self):
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertContains(response, "workspace_switcher.css")
+        self.assertContains(response, "workspace_switcher.js")
+        self.assertContains(response, 'aria-description="Current workspace: LumisPixel Internal"')
+        self.assertContains(response, "data-workspace-fallback")
+        self.assertContains(response, 'data-workspace-kind="internal" aria-current="page"')

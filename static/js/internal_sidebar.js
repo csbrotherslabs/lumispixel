@@ -120,6 +120,11 @@
     else desktopQuery.addListener(handleBreakpointChange);
 
     if (account) {
+        account.addEventListener('toggle', () => {
+            if (!account.open) {
+                account.querySelectorAll('[data-workspace-switcher][open]').forEach(item => { item.open = false; });
+            }
+        });
         document.addEventListener('click', event => {
             if (account.open && !account.contains(event.target)) account.open = false;
         });
