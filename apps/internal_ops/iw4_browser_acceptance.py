@@ -9,7 +9,10 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.accounts.models import ClientProfile
-from apps.internal_ops.models import Department, SupportTicket
+from apps.internal_ops.models import Department, SupportTicket, MetricAggregationRun, MetricSnapshot
+from apps.internal_ops.intelligence_snapshots import sync_registry, _current_day
+from django.utils import timezone
+from datetime import timedelta
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -52,6 +55,13 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
             requester=customer, requester_type="client", category=SupportTicket.Category.ACCOUNT,
             subject="Long subject " + "x" * 90, description="Synthetic " + "x" * 250,
         )
+        definitions = sync_registry()
+        now = timezone.now()
+        today = _current_day(now).start
+        yesterday = today - timedelta(days=1)
+        run = MetricAggregationRun.objects.create(requested_start=yesterday, requested_end=today, status="partial", finished_at=now)
+        for key, start, value in (("customer.registered", today, 1234), ("customer.registrations", yesterday, 18), ("system.critical", today, 2)):
+            MetricSnapshot.objects.create(definition=definitions[key], run=run, period_start=start, period_end=start+timedelta(days=1), calculated_at=now, status="measured", value=value)
         self.paths = [reverse("internal_ops:" + route) for route in MAIN_ROUTES] + [
             reverse("internal_ops:customer_detail", args=[customer.pk]),
             reverse("internal_ops:ticket_detail", args=[ticket.reference]),
@@ -114,6 +124,13 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
 
                 page.set_viewport_size({"width": 1440, "height": 900})
                 self.open_page(page, self.paths[0])
+                expect(page.get_by_role("heading", name="Executive Command Center")).to_be_visible()
+                expect(page.locator('[data-metric="customer.registered"] .iw5-value')).to_have_text("1,234")
+                page.get_by_role("navigation", name="Reporting period").get_by_role("link", name="7 days", exact=True).click()
+                expect(page.get_by_role("navigation", name="Reporting period").get_by_role("link", name="7 days", exact=True)).to_have_attribute("aria-current", "page")
+                chart = page.locator(".iw5-chart").first
+                chart.get_by_text("View daily values", exact=True).click()
+                expect(chart.get_by_role("table")).to_be_visible()
                 desktop = page.locator(".li-sidebar__desktop-toggle")
                 desktop.click()
                 expect(desktop).to_have_attribute("aria-expanded", "false")
