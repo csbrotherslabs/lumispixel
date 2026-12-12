@@ -20,6 +20,7 @@
 
     const setExpandedState = (expanded) => {
         toggles.forEach(button => button.setAttribute('aria-expanded', String(expanded)));
+        if (mobileToggle) mobileToggle.setAttribute('aria-label', expanded ? 'Close navigation' : 'Open navigation');
         if (desktopToggle) {
             const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
             desktopToggle.setAttribute('aria-label', label);

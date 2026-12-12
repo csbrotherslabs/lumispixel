@@ -153,3 +153,13 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, 'aria-description="Current workspace: LumisPixel Internal"')
         self.assertContains(response, "data-workspace-fallback")
         self.assertContains(response, 'data-workspace-kind="internal" aria-current="page"')
+
+
+    def test_compact_internal_navigation_preserves_landmarks_and_mobile_controls(self):
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertContains(response, 'aria-expanded="false" aria-label="Open navigation"')
+        self.assertContains(response, 'aria-label="LumisPixel Internal navigation"')
+        self.assertContains(response, 'aria-label="Close navigation"')
+        self.assertContains(response, '<small>Administrator</small>')
+        self.assertContains(response, reverse("internal_ops:system"))
+        self.assertContains(response, 'id="internal-account-panel"')
