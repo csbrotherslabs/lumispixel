@@ -1,9 +1,7 @@
 from django.shortcuts import render
-from django.utils import timezone
 
 from .decorators import internal_employee_required
-from .support_permissions import visible_audit_events
-from .audit_permissions import project_events, summary_rows
+from .dashboard_activity import activity_preview
 from .models import Department, InternalAuditEvent
 from .intelligence_dashboard import dashboard_intelligence
 from django.views.decorators.http import require_safe
@@ -55,11 +53,6 @@ def dashboard(request):
         for department in departments
     ]
 
-    today = timezone.localdate()
-    from datetime import datetime, time, timedelta
-    start = timezone.make_aware(datetime.combine(today, time.min))
-    end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
-    activity = visible_audit_events(request.user, InternalAuditEvent.objects.all())
     modules = [module for module in COMMAND_CENTER_MODULES
                if request.internal_module_access.get(module.get("url_name", "").split(":")[-1], True)]
     context = {
@@ -68,8 +61,7 @@ def dashboard(request):
         "intelligence": intelligence,
         "department_count": len(department_cards),
         "department_cards": department_cards,
-        "recent_activity": project_events(summary_rows(activity).order_by("-created_at", "-pk")[:8], include_metadata=False),
-        "activity_today": activity.filter(created_at__gte=start, created_at__lt=end).count(),
+        **activity_preview(request.user),
         "modules": modules + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.internal_module_access["automation_center"] else []),
     }
     request._standalone_presentation = True
