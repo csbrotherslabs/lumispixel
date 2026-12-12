@@ -21,13 +21,13 @@
     <article class="opx-stat"><div><span>Avg. first response</span><strong>{{ avg_response_hours|default_if_none:"—" }} h</strong><small>Requests with a public staff reply</small></div></article>
     <article class="opx-stat"><div><span>Avg. resolution</span><strong>{{ avg_resolution_hours|default_if_none:"—" }} h</strong><small>Finalized requests with resolution timestamps</small></div></article>
 </section>
-<section class="li-customer-panel opx-surface">
+<section class="li-customer-panel opx-surface lp-internal-panel">
     <form method="get" class="li-customer-filters opx-filterbar opx-filterbar--tickets lp-internal-filters" aria-label="Filter records">
         <label class="li-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" placeholder="Search reference, subject, customer" aria-label="Search reference, subject, customer"></label>
         <select name="status" aria-label="Status"><option value="all">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         <select name="priority" aria-label="Priority"><option value="all">All priorities</option>{% for value,label in priority_choices %}<option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         {% if employee %}<label class="li-checkbox"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> My tickets</label>{% endif %}
-        <label class="li-checkbox"><input type="checkbox" name="overdue" value="1" {% if overdue %}checked{% endif %}> Overdue only</label><button type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
+        <label class="li-checkbox"><input type="checkbox" name="overdue" value="1" {% if overdue %}checked{% endif %}> Overdue only</label><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
     </form>
     <div class="li-customer-table-wrap lp-internal-table-region" role="region" aria-label="Support tickets table scroll area" tabindex="0">
         <table class="li-customer-table lp-internal-table" aria-label="Support tickets">
@@ -40,7 +40,7 @@
                 <td>{% if ticket.assignee %}{{ ticket.assignee.user.display_name }}{% else %}<span class="li-muted">Unassigned</span>{% endif %}</td>
                 <td>{{ ticket.updated_at|date:"M j, g:i A" }}</td>
                 <td><a class="li-row-action" href="{% url 'internal_ops:ticket_detail' ticket.reference %}">Open <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
-            </tr>{% empty %}<tr><td colspan="7" class="li-table-empty">No tickets match these filters.</td></tr>{% endfor %}</tbody>
+            </tr>{% empty %}<tr><td colspan="7" class="li-table-empty lp-internal-empty">No tickets match these filters.</td></tr>{% endfor %}</tbody>
         </table>
     </div>
     <nav aria-label="Ticket pages" class="lp-internal-pagination">{% if ticket_page.has_previous %}<a href="?{{ page_query }}&amp;page={{ ticket_page.previous_page_number }}">Previous</a> · {% endif %}Page {{ ticket_page.number }} of {{ ticket_page.paginator.num_pages }}{% if ticket_page.has_next %} · <a href="?{{ page_query }}&amp;page={{ ticket_page.next_page_number }}">Next</a>{% endif %}</nav>

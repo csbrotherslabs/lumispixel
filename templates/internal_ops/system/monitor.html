@@ -4,7 +4,7 @@
 {% block content %}
 <section class="li-page-head lp-internal-header lp-internal-header--hero">
   <div><span class="li-kicker">Operations health</span><h1>System monitoring & alerts</h1><p>Track support operations, platform configuration, and actionable internal alerts from one place.</p></div>
-  {% if can_run_checks %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Run checks</button></form>{% endif %}
+  {% if can_run_checks %}<form method="post" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button lp-button lp-button--primary lp-button--md lp-internal-control" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Run checks</button></form>{% endif %}
 </section>
 
 <section class="li-metric-grid lp-internal-metrics">
@@ -15,7 +15,7 @@
 </section>
 
 {% if checks %}
-<section class="li-panel" style="margin-top:22px;">
+<section class="li-panel lp-internal-panel">
   <div class="li-panel__head"><div><span class="li-kicker">Latest run</span><h2>Health checks</h2></div><small>{{ checks|length }} checks</small></div>
   <div class="li-health-list">
     {% for check in checks %}
@@ -29,7 +29,7 @@
 </section>
 {% endif %}
 
-<section class="li-panel" style="margin-top:22px;">
+<section class="li-panel lp-internal-panel">
   <div class="li-panel__head"><div><span class="li-kicker">Operational alerts</span><h2>Alert history</h2></div><small>Newest activity first</small></div>
   <div class="li-alert-list">
     {% for alert in alerts %}
@@ -38,11 +38,11 @@
       <p>{{ alert.message }}</p>
       <div class="li-alert-meta"><span>{{ alert.component }}</span><span>First seen {{ alert.first_seen_at|date:"M j, Y g:i A" }}</span><span>Last seen {{ alert.last_seen_at|date:"M j, Y g:i A" }}</span></div>
       {% if alert.can_manage %}<div class="li-alert-actions">
-        {% if alert.status == 'open' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}">{% csrf_token %}<input type="hidden" name="action" value="acknowledge"><button type="submit">Acknowledge</button></form>{% endif %}
-        {% if alert.status != 'resolved' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}">{% csrf_token %}<input type="hidden" name="action" value="resolve"><button type="submit">Resolve</button></form>{% else %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button type="submit">Reopen</button></form>{% endif %}
+        {% if alert.status == 'open' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="acknowledge"><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Acknowledge</button></form>{% endif %}
+        {% if alert.status != 'resolved' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="resolve"><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Resolve</button></form>{% else %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Reopen</button></form>{% endif %}
       </div>{% endif %}
     </article>
-    {% empty %}<div class="li-empty-state">No system alerts have been recorded yet.{% if can_run_checks %} Run checks to establish the first health snapshot.{% endif %}</div>{% endfor %}{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="System alert pages" %}
+    {% empty %}<div class="li-empty-state lp-internal-empty">No system alerts have been recorded yet.{% if can_run_checks %} Run checks to establish the first health snapshot.{% endif %}</div>{% endfor %}{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="System alert pages" %}
   </div>
 </section>
 

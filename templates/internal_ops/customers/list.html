@@ -23,7 +23,7 @@
     {% include "photographer_workspace/components/kpi_card.html" with label="Client accounts" value=client_count icon="bi-person-heart" supporting_text="Client-side LumisPixel accounts" progress_value=None only %}
 </section>
 
-<section class="li-customer-panel">
+<section class="li-customer-panel lp-internal-panel">
     <form method="get" class="li-customer-filters lp-internal-filters" aria-label="Filter records">
         <label class="li-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" placeholder="Search name, email, or business" aria-label="Search name, email, or business"></label>
         <select name="type" aria-label="Account type">
@@ -38,7 +38,7 @@
             <option value="suspended" {% if status_filter == 'suspended' %}selected{% endif %}>Suspended</option>
             <option value="deactivated" {% if status_filter == 'deactivated' %}selected{% endif %}>Deactivated</option>
         </select>
-        <button type="submit"><i class="bi bi-funnel" aria-hidden="true"></i><span>Apply filters</span></button>
+        <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i><span>Apply filters</span></button>
         {% if query or account_type != 'all' or status_filter != 'all' %}<a class="li-filter-clear" href="{% url 'internal_ops:customers' %}">Clear</a>{% else %}<span class="li-filter-clear li-filter-clear--placeholder" aria-hidden="true">Clear</span>{% endif %}
     </form>
 
@@ -56,7 +56,7 @@
                     <td><a class="li-row-action" href="{% url 'internal_ops:customer_detail' row.user.pk %}">Open account <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
                 </tr>
             {% empty %}
-                <tr><td colspan="6"><div class="li-empty">No customer accounts match these filters.</div></td></tr>
+                <tr><td colspan="6" class="lp-internal-empty"><div class="li-empty">No customer accounts match these filters.</div></td></tr>
             {% endfor %}
             </tbody>
         </table>{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Record pages" %}
