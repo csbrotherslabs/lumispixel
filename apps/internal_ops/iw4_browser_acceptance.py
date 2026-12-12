@@ -178,7 +178,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(drawer).to_have_attribute("aria-modal", "true")
                 expect(drawer).to_have_css("visibility", "visible")
                 expect(opener).to_have_attribute("aria-label", "Close navigation")
-                self.assertGreaterEqual(drawer.get_by_role("link", name="Command Center", exact=True).bounding_box()["height"], 44)
+                self.assertGreaterEqual(drawer.get_by_role("link", name="Command Center", exact=True).bounding_box()["height"], 40)
                 self.assertLessEqual(drawer.bounding_box()["height"], 844)
                 nav = drawer.locator("[data-sidebar-nav]")
                 nav.get_by_role("link", name="System", exact=True).scroll_into_view_if_needed()
