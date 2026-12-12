@@ -1,7 +1,7 @@
 """Explicit local PostgreSQL benchmark; no production or remote connections.
 
 Reports Django test-client latency, not browser or production-network latency.
-Full scale opt-in: IW5_SCALE_FULL=1. Strict local p95 opt-in: IW5_STRICT_LATENCY=1.
+Full scale opt-in: IW5_SCALE_FULL=1. Strict local mean/p95 opt-in: IW5_STRICT_LATENCY=1.
 """
 import json
 import math
@@ -9,7 +9,6 @@ import os
 from statistics import median, mean
 from datetime import timedelta
 from time import perf_counter
-from decimal import Decimal
 
 from django.db import connection
 from django.test import TestCase
@@ -155,8 +154,8 @@ class ExecutiveScaleAcceptance(TestCase):
                     "p95_ms":round(percentile95(samples),3),"response_bytes":len(response.content)}
                 print("IW5_BENCH "+json.dumps(record,sort_keys=True))
                 if os.getenv("IW5_STRICT_LATENCY")=="1":
-                    if record["p95_ms"]>400:
-                        failures.append((label,n,record["p95_ms"]))
+                    if record["p95_ms"]>400 or record["mean_ms"]>250:
+                        failures.append({"stage":label,"days":n,"p95_ms":record["p95_ms"],"mean_ms":record["mean_ms"]})
 
         seed_workspaces(0,10)
         seed_audits(10)
@@ -180,4 +179,4 @@ class ExecutiveScaleAcceptance(TestCase):
             "seeded_audits":audits,"history_days":days,"snapshot_rows":MetricSnapshot.objects.count(),
             "capture_ms":round(elapsed,3)},sort_keys=True))
         measure("large")
-        self.assertFalse(failures,f"p95 target exceeded: {failures}")
+        self.assertFalse(failures,f"Latency target exceeded: {failures}")
