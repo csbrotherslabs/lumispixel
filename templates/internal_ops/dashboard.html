@@ -6,8 +6,8 @@
 <section class="li-hero lp-internal-header lp-internal-header--hero">
     <div>
         <span class="li-kicker li-kicker--light">Internal Operations & Intelligence</span>
-        <h1>Good to see you, {{ request.user.first_name|default:"team" }}.</h1>
-        <p>One operating view for LumisPixel's people, customers, support, AI, billing, economics, governance, and platform health.</p>
+        <h1>Executive Command Center</h1>
+        <p>Good to see you, {{ request.user.first_name|default:"team" }}. Review authorized business intelligence, operating trends and exceptions.</p>
     </div>
     <div class="li-hero__aside">
         <span class="li-hero__label">Access</span>
@@ -16,9 +16,10 @@
     </div>
 </section>
 
+{% include "internal_ops/components/executive_intelligence.html" %}
+
 <section class="li-stats lp-internal-metrics" aria-label="Internal workspace summary">
-    {% include "photographer_workspace/components/kpi_card.html" with label="Active employees" value=employee_count icon="bi-person-check" supporting_text="Authorized employee profiles" progress_value=None only %}
-    {% include "photographer_workspace/components/kpi_card.html" with label="Departments" value=department_count icon="bi-diagram-3" supporting_text="LumisPixel operating groups" progress_value=None only %}
+    {% include "photographer_workspace/components/kpi_card.html" with label="Departments" value=department_count icon="bi-diagram-3" supporting_text="Operating groups (directory)" progress_value=None only %}
     {% include "photographer_workspace/components/kpi_card.html" with label="Activity today" value=activity_today icon="bi-shield-check" supporting_text="Recorded internal audit events" progress_value=None only %}
     <article><div class="li-stat-icon"><i class="bi bi-check-circle" aria-hidden="true"></i></div><div><span>Workspace access</span><strong class="li-stat-text lp-internal-metric-text">Access active</strong><small>Internal access controls active</small></div></article>
 </section>
@@ -26,7 +27,7 @@
 <section class="li-command-grid">
     <div class="li-command-main">
         <section class="li-section">
-            <div class="li-section__heading"><div><span class="li-kicker">Operate</span><h2>Internal workspaces</h2></div><p>The Command Center is the entry point. Each module becomes permission-aware as its workflows are implemented.</p></div>
+            <div class="li-section__heading"><div><span class="li-kicker">Operate</span><h2>Internal workspaces</h2></div><p>Open the operational modules available to your role.</p></div>
             <p class="li-mobile-scroll-hint" id="module-scroll-hint">Swipe or scroll to explore more modules.</p>
             <div class="li-module-grid" role="region" aria-label="Internal workspaces" tabindex="0">
                 {% for module in modules %}
@@ -56,7 +57,7 @@
     <p class="li-mobile-scroll-hint" id="department-scroll-hint">Swipe or scroll to explore more departments.</p>
     <div class="li-department-grid" role="region" aria-label="LumisPixel departments" tabindex="0">
         {% for department in department_cards %}
-        <article class="li-department-card lp-internal-panel"><div><span class="li-department-dot"></span><strong>{{ department.name }}</strong></div><p>{{ department.description }}</p><footer><span>{{ department.employee_count }} active employee{{ department.employee_count|pluralize }}</span><code>{{ department.code }}</code></footer></article>
+        <article class="li-department-card lp-internal-panel"><div><span class="li-department-dot"></span><strong>{{ department.name }}</strong></div><p>{{ department.description }}</p><footer><span>Operating group</span><code>{{ department.code }}</code></footer></article>
         {% endfor %}
     </div>
 </section>
