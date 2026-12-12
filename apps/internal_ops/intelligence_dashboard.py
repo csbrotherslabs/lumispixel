@@ -1,0 +1,216 @@
+"""Executive read model: one authorized, bounded snapshot query per page.
+
+No source aggregation, infrastructure probes, scheduler dispatch or user-defined
+metric keys. Today stock observations and complete UTC flow cohorts are distinct.
+"""
+from datetime import timedelta
+from decimal import Decimal
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+from .access import has_capability
+from .intelligence_contracts import REGISTRY, FINANCE_ADMIN, Reading, growth_percent
+from .intelligence_snapshots import _current_day, _valid_dimension
+from .intelligence_reconciliation import WEIGHTED
+from .models import MetricSnapshot
+
+# Presentation-only catalog. Authorization always comes from the registry.
+SECTIONS = (
+    ("Customers & subscriptions", (
+        ("customer.registered","Registered customers","bi-people","customers"),
+        ("customer.photographers","Photographer profiles","bi-camera","customers"),
+        ("customer.clients","Client profiles","bi-person","customers"),
+        ("customer.registrations","New retained registrations","bi-person-plus","customers"),
+        ("subscription.active","Active subscriptions","bi-credit-card","billing_operations"),
+        ("subscription.past_due","Past-due subscriptions","bi-clock","billing_operations"),
+    )),
+    ("Financial operations", (
+        ("finance.issued_invoices","Issued invoices","bi-receipt",None),
+        ("finance.completed_payments","Recorded payments","bi-wallet2",None),
+        ("finance.gross_payments","Gross recorded payments","bi-cash-stack",None),
+        ("finance.refund_volume","Recorded refunds","bi-arrow-counterclockwise",None),
+        ("finance.outstanding","Outstanding invoice value","bi-receipt",None),
+        ("finance.platform_revenue","Platform revenue","bi-graph-up",None),
+    )),
+    ("People & customer support", (
+        ("employee.eligible","Eligible employees","bi-person-check","employees"),
+        ("employee.departments","Active departments","bi-diagram-3","employees"),
+        ("support.backlog","Active support backlog","bi-ticket-perforated","tickets"),
+        ("support.created","New support tickets","bi-ticket","tickets"),
+        ("support.response_seconds","First response time","bi-clock","tickets"),
+        ("support.resolution_seconds","Resolution time","bi-check-circle","tickets"),
+    )),
+    ("AI & storage", (
+        ("ai.submitted","AI submissions","bi-stars","ai_operations"),
+        ("ai.running","Running AI jobs","bi-cpu","ai_operations"),
+        ("ai.success_rate","Terminal job success rate","bi-check-circle","ai_operations"),
+        ("ai.processing_seconds","Recorded processing time","bi-stopwatch","ai_operations"),
+        ("ai.settled_units","Gross settled AI units","bi-lightning","ai_operations"),
+        ("storage.logical_bytes","Logical gallery storage","bi-hdd-stack","storage_operations"),
+    )),
+    ("Platform & communications", (
+        ("system.active","Unresolved alerts","bi-activity","system"),
+        ("automation.overdue","Overdue automation jobs","bi-gear","automation_center"),
+        ("email.accepted","Accepted email records","bi-envelope","email_operations"),
+        ("email.delivery_rate","Delivery evidence rate","bi-envelope-check","email_operations"),
+    )),
+)
+ATTENTION = (
+    ("system.critical","Critical unresolved alerts","system",""),
+    ("support.overdue","Overdue support tickets","tickets","?overdue=1"),
+    ("support.urgent_unassigned","Urgent unassigned tickets","tickets","?priority=urgent"),
+    ("approval.pending","Pending approvals","approvals","?status=pending"),
+    ("automation.failed","Failed automation jobs","automation_center","?status=failed"),
+    ("email.exceptions","Email exceptions","email_exceptions",""),
+    ("ai.failed","Failed retained AI jobs","ai_operations",""),
+    ("employee.assignment_exceptions","Employee eligibility exceptions","employees",""),
+)
+TREND_KEYS=("customer.registrations","support.created","ai.submitted","finance.completed_payments")
+PERIODS=(7,30,90)
+
+
+def _allowed(actor,profile,key):
+    cap=REGISTRY[key].capability
+    return actor.is_superuser if cap==FINANCE_ADMIN else has_capability(actor,cap,profile)
+
+
+def _load(actor,profile,keys,start,end):
+    permitted={k for k in keys if _allowed(actor,profile,k)}
+    if not permitted:
+        return {}
+    # Exact contract metadata is checked after retrieval to avoid a large OR
+    # expression. Only permitted keys are retrieved; all dimensions are bounded
+    # by the fixed scalar/currency catalog and at most 181 daily buckets.
+    rows=MetricSnapshot.objects.filter(definition__key__in=permitted,
+        period_start__gte=start,period_end__lte=end,
+        run__status__in=("succeeded","partial")).select_related("definition")
+    result={}
+    for row in rows:
+        contract=REGISTRY[row.definition.key]
+        if row.definition.version!=contract.version or any(
+            getattr(row.definition,k)!=v for k,v in contract.metadata().items()):
+            continue
+        if row.period_start!=_current_day(row.period_start).start or row.period_end-row.period_start!=timedelta(days=1):
+            continue
+        try:
+            reading=Reading(contract.key,row.value,row.dimension,row.status)
+            if not _valid_dimension(reading):
+                continue
+        except (ValidationError,ValueError,TypeError,ArithmeticError):
+            continue
+        from django.core.exceptions import ValidationError
+        # Reading's ValidationError is handled separately below in the caller.
+        result[contract.key,row.period_start,row.dimension]=row
+    return result
+
+
+def _stale(row,now):
+    return row.refresh_failed_at is not None or (
+        row.definition.kind=="stock" and min(now,row.period_end)-row.calculated_at >
+        timedelta(seconds=row.definition.freshness_seconds))
+
+
+def _format(value,unit,dimension=""):
+    if value is None:
+        return "Unavailable"
+    if unit=="currency":
+        return f"{dimension} {value:,.2f}"
+    if unit=="percent":
+        return f"{value:,.1f}%"
+    if unit=="seconds":
+        return f"{value/Decimal(3600):,.2f} h" if value>=3600 else f"{value/Decimal(60):,.1f} min"
+    if unit=="bytes":
+        for suffix,scale in (("TiB",1024**4),("GiB",1024**3),("MiB",1024**2),("KiB",1024)):
+            if value>=scale:
+                return f"{value/Decimal(scale):,.2f} {suffix}"
+        return f"{value:,.0f} B"
+    return f"{value:,.0f}"
+
+
+def _summary(rows,key,starts,now,dimension=""):
+    contract=REGISTRY[key]
+    if contract.kind=="stock":
+        starts=starts[-1:]
+    selected=[]
+    if contract.kind=="flow" and key in WEIGHTED:
+        n,d,scale=WEIGHTED[key]
+        pairs=[]
+        for start in starts:
+            a,b=rows.get((n,start,dimension)),rows.get((d,start,dimension))
+            if not a or not b or a.value is None or b.value is None or a.run_id!=b.run_id:
+                continue
+            if (not b.value and a.value) or (scale==100 and a.value>b.value):
+                continue
+            pairs.append((a,b))
+        coverage=len(pairs)
+        den=sum(b.value for a,b in pairs)
+        value=sum(a.value for a,b in pairs)*scale/den if coverage==len(starts) and den else None
+        selected=[r for pair in pairs for r in pair]
+    else:
+        selected=[rows[k] for start in starts if (k:=(key,start,dimension)) in rows and rows[k].value is not None]
+        coverage=len(selected)
+        value=sum(r.value for r in selected) if coverage==len(starts) else None
+    stale=any(_stale(r,now) for r in selected)
+    return {"value":value,"display":_format(value,contract.unit,dimension),
+        "status":("stale" if stale else "measured") if value is not None else "unavailable",
+        "coverage":coverage,"expected":len(starts),
+        "observed_at":min((r.calculated_at for r in selected),default=None)}
+
+
+def dashboard_intelligence(actor,profile,requested_days):
+    # Caller is the authenticated internal decorator; refresh is per request.
+    n=int(requested_days) if requested_days in ("7","30","90") else 30
+    now=timezone.now()
+    today=_current_day(now).start
+    current=[today-timedelta(days=i) for i in range(n,0,-1)]
+    previous=[s-timedelta(days=n) for s in current]
+    keys={k for _,cards in SECTIONS for k,*_ in cards}|{k for k,*_ in ATTENTION}|set(TREND_KEYS)
+    for key in tuple(keys):
+        if key in WEIGHTED:
+            keys.update(WEIGHTED[key][:2])
+    rows=_load(actor,profile,keys,previous[0],today+timedelta(days=1))
+    def card(key,label,icon,route):
+        contract=REGISTRY[key]
+        starts=[today] if contract.kind=="stock" else current
+        # Never combine currencies. Show observed currency slices only.
+        dims=sorted({dim for k,start,dim in rows if k==key and dim and start in starts}) if contract.unit=="currency" else [""]
+        dims=dims or [""]
+        values=[]
+        for dim in dims:
+            result=_summary(rows,key,starts,now,dim)
+            baseline=[today-timedelta(days=n)] if contract.kind=="stock" else previous
+            prior=_summary(rows,key,baseline,now,dim)
+            change=None
+            if result["status"]==prior["status"]=="measured":
+                change=growth_percent(result["value"],prior["value"])
+            result.update(dimension=dim,change=f"{change:+.1f}%" if change is not None else None)
+            values.append(result)
+        return {"key":key,"label":label,"icon":icon,"definition":contract.description,
+            "kind":contract.kind,"values":values,"url":reverse("internal_ops:"+route) if route else None}
+    sections=[]
+    for title,specs in SECTIONS:
+        cards=[card(*spec) for spec in specs if _allowed(actor,profile,spec[0])]
+        if cards:
+            sections.append({"title":title,"cards":cards})
+    attention=[]
+    for key,label,route,suffix in ATTENTION:
+        if not _allowed(actor,profile,key):
+            continue
+        result=_summary(rows,key,[today],now)
+        attention.append({**result,"label":label,"url":reverse("internal_ops:"+route)+suffix,
+            "positive":result["value"] is not None and result["value"]>0})
+    charts=[]
+    for key in TREND_KEYS:
+        if not _allowed(actor,profile,key):
+            continue
+        points=[]
+        for start in current:
+            result=_summary(rows,key,[start],now)
+            points.append({"day":start.date(),**result})
+        maximum=max((p["value"] for p in points if p["value"] is not None),default=Decimal(0))
+        for p in points:
+            p["height"]=int(100*p["value"]/maximum) if maximum and p["value"] is not None else 0
+        charts.append({"label":REGISTRY[key].label,"points":points,"coverage":sum(p["value"] is not None for p in points)})
+    return {"sections":sections,"attention":attention,"charts":charts,"days":n,"periods":PERIODS,
+        "start":current[0].date(),"end":current[-1].date(),"today":today.date(),
+        "has_snapshots":any(r.value is not None for r in rows.values())}
