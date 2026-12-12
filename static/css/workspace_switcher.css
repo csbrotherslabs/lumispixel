@@ -34,7 +34,7 @@
 @media(max-width:900px){.lpw-topbar:has(.lp-switcher--topbar){grid-template-columns:minmax(140px,1fr) minmax(100px,1fr) max-content;gap:8px}.lp-switcher--topbar .lp-switcher__trigger{padding:5px;gap:6px}.lp-switcher--topbar .lp-switcher__avatar{width:30px;height:30px;flex-basis:30px}}
 @media(max-width:620px){.lpw-topbar:has(.lp-switcher--topbar){grid-template-columns:minmax(0,1fr) 40px max-content;gap:6px}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search{min-width:0;padding:8px;grid-template-columns:1fr}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search input{width:1px;opacity:0;position:absolute}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search:focus-within{position:absolute;left:10px;right:10px;z-index:160;width:auto;grid-template-columns:24px 1fr}.lpw-topbar:has(.lp-switcher--topbar) .lpw-global-search:focus-within input{position:static;opacity:1;width:100%}.lp-switcher--topbar .lp-switcher__panel{position:fixed;left:12px;right:12px;top:76px;width:auto;max-width:none}.lp-switcher--topbar .lp-switcher__copy strong{font-size:12px}.lp-switcher--topbar .lp-switcher__copy small{font-size:10px}}
 
-/* Premium shared selector. The trigger follows its host; the menu stays light. */
+/* Premium shared selector. Dark surfaces across every host. */
 .lp-switcher{--switch-gold:#d6b77c;--switch-brand:#8d092a;--switch-ink:#262322;--switch-muted:#6b625d;--switch-border:#ded5d1;--switch-surface:#fdfbfa}
 .lp-switcher__trigger{gap:10px;padding:6px 10px;border-radius:12px}
 .lp-switcher__trigger-copy{gap:2px}
@@ -75,3 +75,68 @@
 .lp-switcher--inline .lp-switcher__trigger-copy strong,.lp-switcher--recovery .lp-switcher__trigger-copy strong{white-space:normal;overflow-wrap:anywhere}
 @media(min-width:1400px) and (max-width:1599px){.lp-switcher--public{width:218px;flex-basis:218px}}
 @media(max-width:620px){.lp-switcher--topbar .lp-switcher__trigger-copy small{font-size:8px}.lp-switcher--topbar .lp-switcher__trigger-copy strong{font-size:12px}.lp-switcher--topbar .lp-switcher__trigger{gap:6px}}
+
+/* Approved IW4 premium dark workspace switcher. Keep native disclosures and
+   existing form destinations; all variants share this visual treatment. */
+.lp-switcher {
+  --switch-gold:#e5bd84; --switch-ink:#f5f0e9; --switch-muted:#c5b8aa;
+  --switch-border:#61564c; --switch-surface:#201e1d; --switch-brand:#f7b9b6;
+  color:var(--switch-ink);
+}
+.lp-switcher .lp-switcher__trigger {
+  box-sizing:border-box; background:linear-gradient(125deg,#332d27,#231f1c);
+  border-color:#9f8258; color:var(--switch-ink);
+}
+.lp-switcher .lp-switcher__trigger:hover,.lp-switcher[open] .lp-switcher__trigger {
+  background:#38302a; border-color:var(--switch-gold);
+}
+.lp-switcher .lp-switcher__trigger-copy strong {color:var(--switch-ink)}
+.lp-switcher .lp-switcher__trigger-copy small {color:var(--switch-muted)}
+.lp-switcher .lp-switcher__trigger .lp-switcher__avatar {
+  background:#d6b77c; color:#26211b;
+}
+.lp-switcher .lp-switcher__trigger > .lp-switcher__chevron {color:var(--switch-gold)}
+.lp-switcher .lp-switcher__panel {
+  box-sizing:border-box; background:linear-gradient(145deg,#2a2522 0%,#1e1b1a 50%,#171616 100%);
+  color:var(--switch-ink); border:1px solid var(--switch-border);
+  box-shadow:0 14px 38px #0005; max-height:calc(100dvh - 112px);
+  overflow-y:auto; overscroll-behavior:contain;
+}
+.lp-switcher--inline .lp-switcher__panel,.lp-switcher--recovery .lp-switcher__panel {
+  width:100%; max-width:100%; max-height:none; overflow:visible; box-shadow:none;
+}
+.lp-switcher .lp-switcher__heading strong {color:var(--switch-ink);font-weight:700}
+.lp-switcher .lp-switcher__heading small,.lp-switcher .lp-switcher__group-label,
+.lp-switcher .lp-switcher__footer,.lp-switcher .lp-switcher__footer small {color:var(--switch-muted)}
+.lp-switcher .lp-switcher__options {display:grid;gap:6px;padding:6px 0}
+.lp-switcher .lp-switcher__option {
+  box-sizing:border-box; border:1px solid #48403b; background:#292523;
+  color:var(--switch-ink); text-decoration:none; min-width:0;
+}
+.lp-switcher .lp-switcher__option:hover {background:#39312b;border-color:#987b56}
+.lp-switcher .lp-switcher__option .lp-switcher__avatar {background:#4a3b2b;color:var(--switch-gold)}
+.lp-switcher .lp-switcher__option .lp-switcher__copy strong {color:var(--switch-ink)}
+.lp-switcher .lp-switcher__option .lp-switcher__copy small {color:var(--switch-muted)}
+.lp-switcher .lp-switcher__option .lp-switcher__chevron,.lp-switcher .lp-switcher__footer>i {color:var(--switch-gold)}
+.lp-switcher .lp-switcher__option.is-current {
+  background:linear-gradient(130deg,#4b292f,#301c23); border-color:#97565f;
+}
+.lp-switcher .lp-switcher__option.is-current .lp-switcher__avatar {background:#693d45;color:#f7c4c2}
+.lp-switcher .lp-switcher__option.is-current .lp-switcher__copy strong,
+.lp-switcher .lp-switcher__option.is-current .lp-switcher__check {color:#f7b9b6}
+.lp-switcher .lp-switcher__trigger:focus-visible,.lp-switcher .lp-switcher__option:focus-visible {
+  outline:2px solid var(--switch-gold);outline-offset:2px;
+}
+.lp-switcher .lp-switcher__footer {overflow-wrap:anywhere}
+.lp-switcher .lp-switcher__options form {min-width:0}
+.lp-switcher--professional .lp-switcher__panel {left:auto;right:0}
+@media(max-width:620px){
+  .lp-switcher--professional .lp-switcher__panel,.lp-switcher--topbar .lp-switcher__panel {
+    position:fixed;left:12px;right:12px;top:76px;width:auto;max-width:none;
+  }
+  .lp-switcher .lp-switcher__option {gap:9px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.lp-switcher *{transition:none!important}}
+
+.lp-switcher .lp-switcher__status {margin:6px 8px;color:var(--switch-muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.lp-switcher .lp-switcher__status:empty {margin:0}

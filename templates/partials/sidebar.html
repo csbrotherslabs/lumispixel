@@ -26,7 +26,7 @@
                 {% include "partials/account_navigation/identity.html" with account_name=request.user.first_name|default:request.user.get_username %}
             </div>
             {% include "partials/workspace_switcher.html" with switcher_variant="inline" %}
-            <ul class="mobile-account-links sidebar-account-links">
+            <ul class="mobile-account-links sidebar-account-links lp-account-panel--premium">
                 {% if studio_nav_access %}<li><a href="{{ studio_nav_profile_url }}">My Profile</a></li>{% endif %}
                 <li><a href="{% url 'accounts:account-settings' %}">Account Settings</a></li>
                 {% if studio_nav_settings %}<li><a href="{{ studio_nav_settings_url }}">Workspace Settings</a></li>{% endif %}

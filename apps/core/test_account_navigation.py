@@ -55,6 +55,7 @@ class AccountNavigationTests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.get(reverse("clients:dashboard"))
         self.assertContains(response, "lp-account-cluster--client")
+        self.assertContains(response, "lp-account-panel--premium")
         self.assertContains(response, 'class="lp-account-role">Client</small>')
         self.assertContains(response, 'aria-label="Notifications, 12 unread"')
         self.assertContains(response, "data-workspace-switcher")
@@ -64,6 +65,7 @@ class AccountNavigationTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("photographer_workspace:dashboard"))
         self.assertContains(response, "lp-account-cluster--workspace")
+        self.assertContains(response, "lpw-profile-dropdown lp-account-panel--premium")
         self.assertContains(response, 'aria-label="Notifications, 1 unread"')
         self.assertContains(response, "data-profile-toggle")
         self.assertContains(response, "data-profile-dropdown")
@@ -111,3 +113,134 @@ class AccountNavigationTests(TestCase):
         self.client.force_login(self.employee_user)
         self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
         self.assertContains(self.client.get(reverse("core:index")), 'aria-label="Notifications, 1 unread"')
+
+    def test_authorized_internal_entry_is_in_workspace_options(self):
+        for route in ("core:index", "core:pricing", "core:products"):
+            self.client.force_login(self.employee_user)
+            response = self.client.get(reverse(route))
+            self.assertTemplateUsed(response, "partials/account_navigation/premium_panel.html")
+            self.assertContains(response, 'data-workspace-kind="internal"', count=1)
+            self.assertContains(response, '<strong>LumisPixel Internal</strong>')
+        admin = User.objects.create_superuser(email="nav-workspace-admin@example.com", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("core:index"))
+        self.assertContains(response, "data-workspace-switcher")
+        self.assertContains(response, 'data-workspace-kind="internal"', count=1)
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 200)
+
+    def test_internal_workspace_option_not_visible_to_unauthorized_users(self):
+        self.client.force_login(self.customer)
+        self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')
+        self.client.force_login(self.employee_user)
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(role=None)
+        self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')
+        self.assertEqual(self.client.get(reverse("internal_ops:dashboard")).status_code, 403)
+        self.client.logout()
+        self.assertNotContains(self.client.get(reverse("core:index")), 'data-workspace-kind="internal"')
+
+
+    def test_internal_options_are_on_demand_and_private(self):
+        from unittest.mock import patch
+        ClientProfile.objects.update_or_create(
+            user=self.employee_user, defaults={"onboarding_completed": True},
+        )
+        self.client.force_login(self.employee_user)
+        url = reverse("internal_ops:workspace_options")
+        with patch("apps.dashboard.access.available_studio_accesses") as discover:
+            response = self.client.get(reverse("internal_ops:dashboard"))
+            discover.assert_not_called()
+        self.assertContains(response, 'data-workspace-options-url="' + url + '"')
+        self.assertContains(response, "data-workspace-fallback")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-workspace-kind="internal" aria-current="page"')
+        self.assertContains(response, 'name="workspace" value="client"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertNotContains(response, f"value=\"studio:{self.studio.pk}\"")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("private", response["Cache-Control"])
+        self.assertEqual(self.client.post(url).status_code, 405)
+
+    def test_internal_options_reauthorize_each_request(self):
+        url = reverse("internal_ops:workspace_options")
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.employee_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        EmployeeProfile.objects.filter(pk=self.employee.pk).update(role=None)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+
+    def test_workspace_choices_open_in_new_tabs_without_changing_post_contract(self):
+        from html.parser import HTMLParser
+
+        class OptionsParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.destinations = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "a" and "lp-switcher__option" in attrs.get("class", "").split():
+                    self.destinations.append((tag, attrs))
+                elif tag == "form":
+                    self.destinations.append((tag, attrs))
+
+        html = render_to_string("partials/workspace_switcher_options.html", {
+            "professional_url": reverse("accounts:professional-dashboard"),
+            "can_access_internal_workspace": True,
+            "workspace_current": {"value": "client"},
+            "workspace_choices": [
+                {"value": "client", "name": "Client Dashboard", "kind": "client"},
+                {"value": "studio:123", "name": "Example studio", "kind": "studio"},
+            ],
+        }, request=RequestFactory().get("/"))
+        parser = OptionsParser()
+        parser.feed(html)
+        self.assertEqual(len(parser.destinations), 4)
+        for tag, attrs in parser.destinations:
+            self.assertEqual(attrs["target"], "_blank")
+            self.assertIn("noopener", attrs["rel"].split())
+            if tag == "form":
+                self.assertEqual(attrs["method"], "post")
+                self.assertEqual(attrs["action"], reverse("accounts:workspace-select"))
+        self.assertIn('name="csrfmiddlewaretoken"', html)
+        self.assertIn('name="workspace" value="client"', html)
+        self.assertIn('name="workspace" value="studio:123"', html)
+
+
+    def test_client_navigation_lists_internal_only_in_workspace_selector(self):
+        from html.parser import HTMLParser
+
+        class InternalLinkParser(HTMLParser):
+            def __init__(self, destination):
+                super().__init__()
+                self.destination = destination
+                self.links = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "a" and attrs.get("href") == self.destination:
+                    self.links.append(attrs)
+
+        ClientProfile.objects.update_or_create(
+            user=self.employee_user, defaults={"onboarding_completed": True},
+        )
+        self.client.force_login(self.employee_user)
+        response = self.client.get(reverse("clients:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        parser = InternalLinkParser(reverse("internal_ops:dashboard"))
+        parser.feed(response.content.decode(response.charset))
+        self.assertTrue(parser.links)
+        for attrs in parser.links:
+            self.assertEqual(attrs.get("data-workspace-kind"), "internal")
+            self.assertIn("lp-switcher__option", attrs.get("class", "").split())
+            self.assertEqual(attrs.get("target"), "_blank")
+            self.assertIn("noopener", attrs.get("rel", "").split())
+
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("clients:dashboard"))
+        self.assertNotContains(response, 'data-workspace-kind="internal"')
+        self.assertNotContains(response, 'href="' + reverse("internal_ops:dashboard") + '"')

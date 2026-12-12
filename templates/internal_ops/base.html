@@ -8,72 +8,75 @@
     <title>{% block title %}LumisPixel Internal{% endblock %}</title>
     <link rel="icon" href="{% static 'img/lumis_favicon_v1.png' %}">
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}">
     <link rel="stylesheet" href="{% static 'css/internal_ops.css' %}">
     <link rel="stylesheet" href="{% static 'css/internal_sidebar.css' %}">
     {% block extra_css %}{% endblock %}
-  <link rel="stylesheet" href="{% static 'css/account_navigation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+    <link rel="stylesheet" href="{% static 'css/account_navigation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/internal_workspace_components.css' %}">
 </head>
 <body class="li-body">
 <div class="li-shell">
+    <a class="li-skip-link" href="#internalMainContent">Skip to main content</a>
     <aside class="li-sidebar" id="internalSidebar" aria-label="LumisPixel Internal sidebar">
         <div class="li-sidebar__header">
             <a class="li-brand" href="{% url 'internal_ops:dashboard' %}" aria-label="LumisPixel Internal Command Center">
-                <img class="li-brand__mark" src="{% static 'img/lumis_favicon_v2.png' %}" alt="">
-                <span class="li-brand__word">LUMIS</span>
+                <img class="li-brand__logo" src="{% static 'img/lumis_logo_v1.png' %}" alt="LumisPixel" decoding="async">
+                <img class="li-brand__mark" src="{% static 'img/lumis_favicon_v2.png' %}" alt="" decoding="async">
                 <span class="li-brand__pill">Internal</span>
             </a>
-            <button class="li-sidebar__desktop-toggle" type="button" data-sidebar-toggle aria-label="Collapse sidebar" title="Collapse sidebar">
-                <i class="bi bi-layout-sidebar-inset"></i>
+            <button class="li-sidebar__desktop-toggle" type="button" data-sidebar-toggle aria-controls="internalSidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+                <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
             </button>
             <button class="li-sidebar__mobile-close" type="button" data-sidebar-close aria-label="Close navigation">
-                <i class="bi bi-x-lg"></i>
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
-        <div class="li-workspace-label"><small>Operations & Intelligence</small><strong>Internal Workspace</strong></div>
+        <div class="li-workspace-label"><small>Operations &amp; Intelligence</small><strong>Internal Workspace</strong></div>
         <nav class="li-nav" aria-label="LumisPixel Internal navigation" data-sidebar-nav>
-            <a class="{% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}" href="{% url 'internal_ops:dashboard' %}" title="Command Center"><i class="bi bi-grid-1x2"></i><span>Command Center</span></a>
+            <a class="{% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="location"{% endif %} href="{% url 'internal_ops:dashboard' %}" title="Command Center" aria-label="Command Center"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Command Center</span></a>
             <span class="li-nav__section">Operations</span>
             {% if request.internal_module_access.customers %}
-            <a class="{% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'customer_detail' %}is-active{% endif %}" href="{% url 'internal_ops:customers' %}" title="Customers"><i class="bi bi-people"></i><span>Customers</span></a>
+            <a class="{% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'customer_detail' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'customer_detail' %}aria-current="location"{% endif %} href="{% url 'internal_ops:customers' %}" title="Customers" aria-label="Customers"><i class="bi bi-people" aria-hidden="true"></i><span>Customers</span></a>
             {% endif %}
-            <a class="{% if request.resolver_match.url_name == 'tickets' or request.resolver_match.url_name == 'ticket_detail' %}is-active{% endif %}" href="{% url 'internal_ops:tickets' %}" title="Tickets"><i class="bi bi-ticket-perforated"></i><span>Tickets</span></a>
-            <a class="{% if request.resolver_match.url_name == 'employees' or request.resolver_match.url_name == 'employee_create' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' %}is-active{% endif %}" href="{% url 'internal_ops:employees' %}" title="Employees"><i class="bi bi-person-badge"></i><span>Employees</span></a>
+            <a class="{% if request.resolver_match.url_name == 'tickets' or request.resolver_match.url_name == 'ticket_detail' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'tickets' or request.resolver_match.url_name == 'ticket_detail' %}aria-current="location"{% endif %} href="{% url 'internal_ops:tickets' %}" title="Tickets" aria-label="Tickets"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span>Tickets</span></a>
+            <a class="{% if request.resolver_match.url_name == 'employees' or request.resolver_match.url_name == 'employee_create' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'employees' or request.resolver_match.url_name == 'employee_create' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' %}aria-current="location"{% endif %} href="{% url 'internal_ops:employees' %}" title="Employees" aria-label="Employees"><i class="bi bi-person-badge" aria-hidden="true"></i><span>Employees</span></a>
             <span class="li-nav__section">Intelligence</span>
             {% if request.internal_module_access.ai_operations %}
-            <a class="{% if request.resolver_match.url_name == 'ai_operations' %}is-active{% endif %}" href="{% url 'internal_ops:ai_operations' %}" title="AI Operations"><i class="bi bi-stars"></i><span>AI Operations</span></a>
+            <a class="{% if request.resolver_match.url_name == 'ai_operations' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'ai_operations' %}aria-current="location"{% endif %} href="{% url 'internal_ops:ai_operations' %}" title="AI Operations" aria-label="AI Operations"><i class="bi bi-stars" aria-hidden="true"></i><span>AI Operations</span></a>
             {% endif %}
             {% if request.internal_module_access.storage_operations %}
-            <a class="{% if request.resolver_match.url_name == 'storage_operations' %}is-active{% endif %}" href="{% url 'internal_ops:storage_operations' %}" title="Storage"><i class="bi bi-hdd-stack"></i><span>Storage</span></a>
+            <a class="{% if request.resolver_match.url_name == 'storage_operations' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'storage_operations' %}aria-current="location"{% endif %} href="{% url 'internal_ops:storage_operations' %}" title="Storage" aria-label="Storage"><i class="bi bi-hdd-stack" aria-hidden="true"></i><span>Storage</span></a>
             {% endif %}
             {% if request.internal_module_access.billing_operations %}
-            <a class="{% if request.resolver_match.url_name == 'billing_operations' %}is-active{% endif %}" href="{% url 'internal_ops:billing_operations' %}" title="Billing & Usage"><i class="bi bi-credit-card"></i><span>Billing & Usage</span></a>
+            <a class="{% if request.resolver_match.url_name == 'billing_operations' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'billing_operations' %}aria-current="location"{% endif %} href="{% url 'internal_ops:billing_operations' %}" title="Billing & Usage" aria-label="Billing & Usage"><i class="bi bi-credit-card" aria-hidden="true"></i><span>Billing & Usage</span></a>
             {% endif %}
-            <a href="#" title="Reports"><i class="bi bi-graph-up-arrow"></i><span>Reports</span><em>Soon</em></a>
+            <span class="li-nav__placeholder" aria-disabled="true" title="Reports — coming soon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Reports</span><em>Soon</em></span>
             {% if request.internal_module_access.automation_center %}
-            <a class="{% if request.resolver_match.url_name == 'automation_center' or request.resolver_match.url_name == 'email_operations' or request.resolver_match.url_name == 'email_exceptions' or request.resolver_match.url_name == 'email_delivery_detail' %}is-active{% endif %}" href="{% url 'internal_ops:automation_center' %}" title="Automation Center"><i class="bi bi-gear-wide-connected"></i><span>Automation Center</span></a>
+            <a class="{% if request.resolver_match.url_name == 'automation_center' or request.resolver_match.url_name == 'email_operations' or request.resolver_match.url_name == 'email_exceptions' or request.resolver_match.url_name == 'email_delivery_detail' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'automation_center' or request.resolver_match.url_name == 'email_operations' or request.resolver_match.url_name == 'email_exceptions' or request.resolver_match.url_name == 'email_delivery_detail' %}aria-current="location"{% endif %} href="{% url 'internal_ops:automation_center' %}" title="Automation Center" aria-label="Automation Center"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i><span>Automation Center</span></a>
             {% endif %}
             <span class="li-nav__section">Governance</span>
-            <a class="{% if request.resolver_match.url_name == 'approvals' or request.resolver_match.url_name == 'approval_create' or request.resolver_match.url_name == 'approval_detail' or request.resolver_match.url_name == 'approved_operation' %}is-active{% endif %}" href="{% url 'internal_ops:approvals' %}" title="Approvals"><i class="bi bi-check2-square"></i><span>Approvals</span></a>
-            <a class="{% if request.resolver_match.url_name == 'audit' or request.resolver_match.url_name == 'audit_detail' or request.resolver_match.url_name == 'audit_export' %}is-active{% endif %}" href="{% url 'internal_ops:audit' %}" title="Audit"><i class="bi bi-shield-check"></i><span>Audit</span></a>
+            <a class="{% if request.resolver_match.url_name == 'approvals' or request.resolver_match.url_name == 'approval_create' or request.resolver_match.url_name == 'approval_detail' or request.resolver_match.url_name == 'approved_operation' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'approvals' or request.resolver_match.url_name == 'approval_create' or request.resolver_match.url_name == 'approval_detail' or request.resolver_match.url_name == 'approved_operation' %}aria-current="location"{% endif %} href="{% url 'internal_ops:approvals' %}" title="Approvals" aria-label="Approvals"><i class="bi bi-check2-square" aria-hidden="true"></i><span>Approvals</span></a>
+            <a class="{% if request.resolver_match.url_name == 'audit' or request.resolver_match.url_name == 'audit_detail' or request.resolver_match.url_name == 'audit_export' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'audit' or request.resolver_match.url_name == 'audit_detail' or request.resolver_match.url_name == 'audit_export' %}aria-current="location"{% endif %} href="{% url 'internal_ops:audit' %}" title="Audit" aria-label="Audit"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Audit</span></a>
             {% if request.internal_module_access.system %}
-            <a class="{% if request.resolver_match.url_name == 'system' or request.resolver_match.url_name == 'system_alert_action' %}is-active{% endif %}" href="{% url 'internal_ops:system' %}" title="System"><i class="bi bi-activity"></i><span>System</span></a>
+            <a class="{% if request.resolver_match.url_name == 'system' or request.resolver_match.url_name == 'system_alert_action' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'system' or request.resolver_match.url_name == 'system_alert_action' %}aria-current="location"{% endif %} href="{% url 'internal_ops:system' %}" title="System" aria-label="System"><i class="bi bi-activity" aria-hidden="true"></i><span>System</span></a>
             {% endif %}
         </nav>
         <div class="li-sidebar__footer">
             <div class="li-sidebar__identity">
-                {% if employee %}<span>{{ employee.employee_id }}</span>{% elif is_internal_superuser %}<span>Superuser</span>{% endif %}
                 <strong>{{ request.user.display_name }}</strong>
-                <small>{% if employee %}{{ employee.title|default:"LumisPixel employee" }}{% else %}LumisPixel administrator{% endif %}</small>
+                <small>{% if request.user.is_superuser %}Administrator{% elif request.employee_profile %}{{ request.employee_profile.title|default:"LumisPixel employee" }}{% else %}Employee access{% endif %}</small>
             </div>
-            <a href="{% url 'core:index' %}" title="Back to LumisPixel"><i class="bi bi-arrow-left"></i><span>Back to LumisPixel</span></a>
+            <a href="{% url 'core:index' %}" title="Back to LumisPixel" aria-label="Back to LumisPixel"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to LumisPixel</span></a>
         </div>
     </aside>
-    <button class="li-sidebar-overlay" type="button" data-sidebar-close aria-label="Close navigation" tabindex="-1"></button>
-    <div class="li-main">
+    <button class="li-sidebar-overlay" type="button" data-sidebar-close aria-label="Close navigation" aria-hidden="true" tabindex="-1"></button>
+    <div class="li-main" id="internalMainShell">
         <header class="li-topbar">
             <div class="li-topbar__leading">
-                <button class="li-topbar__menu" type="button" data-sidebar-toggle aria-controls="internalSidebar" aria-expanded="true" aria-label="Toggle navigation">
-                    <i class="bi bi-list"></i>
+                <button class="li-topbar__menu" type="button" data-sidebar-toggle aria-controls="internalSidebar" aria-expanded="false" aria-label="Open navigation">
+                    <i class="bi bi-list" aria-hidden="true"></i>
                 </button>
                 <div class="li-topbar__context">
                     <span class="li-kicker">LumisPixel Internal</span>
@@ -87,26 +90,21 @@
                     {% include "partials/account_navigation/notification.html" with unread=nav_unread_count %}
                     <span class="lp-account-divider" aria-hidden="true"></span>
                     <details class="lp-account-menu" data-internal-account>
-                        <summary class="lp-account-trigger" aria-label="Your account: {{ request.user.display_name }}">
-                            <span class="lp-account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|slice:":1"|upper }}</span>
+                        <summary class="lp-account-trigger" aria-label="Your account: {{ request.user.display_name }}" aria-controls="internal-account-panel">
+                            <img class="lp-account-avatar" src="{% static 'img/default-avatar.svg' %}" width="36" height="36" alt="" decoding="async">
                             {% if request.user.is_superuser %}{% include "partials/account_navigation/identity.html" with account_name=request.user.display_name account_role="Administrator" %}{% else %}{% include "partials/account_navigation/identity.html" with account_name=request.user.display_name account_role=request.employee_profile.title|default:"Employee access" %}{% endif %}
                             <i class="bi bi-chevron-down" aria-hidden="true"></i>
                         </summary>
-                        <div class="lp-account-panel">
-                            <p>{{ request.user.display_name }} · {% if request.user.is_superuser %}Administrator{% else %}{{ request.employee_profile.title|default:"Employee access" }}{% endif %}</p>
-                            <a href="{% url 'accounts:account-settings' %}"><i class="bi bi-person" aria-hidden="true"></i>Account Settings</a>
-                            <a href="{% url 'notifications:index' %}"><i class="bi bi-bell" aria-hidden="true"></i>Notifications</a>
-                            <a href="{% url 'core:index' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to LumisPixel</a>
-                            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign Out</button></form>
-                        </div>
+                        {% include "partials/account_navigation/premium_panel.html" with internal_account=True account_panel_id="internal-account-panel" %}
                     </details>
                 </div>
             </div>
         </header>
-        <main class="li-content">{% block content %}{% endblock %}</main>
+        <main class="li-content" id="internalMainContent" tabindex="-1">{% block content %}{% endblock %}</main>
     </div>
 </div>
 <script src="{% static 'js/internal_sidebar.js' %}" defer></script>
+<script src="{% static 'js/workspace_switcher.js' %}" defer></script>
 <script src="{% static 'js/app_alerts.js' %}"></script>
 </body>
 </html>

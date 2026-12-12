@@ -14,14 +14,12 @@
         </ul></nav></div>
         <div class="header_right_part d-flex align-items-center"><div class="nav-account d-none d-xxl-flex align-items-center">
         {% if request.user.is_authenticated %}{% unread_notifications as nav_unread_count %}
-          {% if can_access_internal_workspace %}<a class="nav-workspace-link" href="{% url 'internal_ops:dashboard' %}"><i class="bi bi-shield-lock"></i>LumisPixel Internal</a>{% endif %}
           {% include "partials/workspace_switcher.html" with switcher_variant="public" %}
           <div class="lp-account-cluster {% if client_dashboard_shell %}lp-account-cluster--client{% else %}lp-account-cluster--public{% endif %}">
           {% include "partials/account_navigation/notification.html" with bell_class="nav-notification-link" unread=nav_unread_count drawer=True %}
           <span class="lp-account-divider" aria-hidden="true"></span>
           <div class="nav-user-menu lp-account-menu"><button type="button" class="nav-user-trigger lp-account-trigger" aria-label="Your account: {{ request.user.first_name|default:request.user.get_username }}" aria-haspopup="true" aria-expanded="false" aria-controls="nav-user-dropdown"><img src="{% if request.user.has_client_profile and request.user.client_profile.profile_photo %}{{ request.user.client_profile.profile_photo.url }}{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %}{{ request.user.photographer_profile.profile_photo.url }}{% else %}{% static 'img/default-avatar.svg' %}{% endif %}" class="nav-avatar lp-account-avatar" width="36" height="36" alt="">{% include "partials/account_navigation/identity.html" with account_name=request.user.first_name|default:request.user.get_username copy_class="nav-user-copy" %}<i class="bi bi-chevron-down"></i></button>
-          <ul class="nav-user-dropdown" id="nav-user-dropdown" data-lenis-prevent><li class="nav-user-dropdown__identity"><strong>{% if request.user.first_name %}{{ request.user.first_name }} {{ request.user.last_name }}{% else %}{{ request.user.get_username }}{% endif %}</strong><span>LumisPixel account</span></li>
-          {% if can_access_internal_workspace %}<li><a href="{% url 'internal_ops:dashboard' %}">LumisPixel Internal</a></li>{% endif %}
+          <ul class="nav-user-dropdown lp-account-panel--premium" id="nav-user-dropdown" data-lenis-prevent><li class="nav-user-dropdown__identity"><strong>{% if request.user.first_name %}{{ request.user.first_name }} {{ request.user.last_name }}{% else %}{{ request.user.get_username }}{% endif %}</strong><span>LumisPixel account</span></li>
           {% if studio_nav_access %}<li><a href="{{ studio_nav_profile_url }}">My Profile</a></li>{% endif %}
           <li><a href="{% url 'accounts:account-settings' %}">Account Settings</a></li>
           {% if studio_nav_settings %}<li><a href="{{ studio_nav_settings_url }}">Workspace Settings</a></li>{% endif %}

@@ -8,6 +8,7 @@ from .governance_views import approval_create, approval_detail, approval_list, a
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
 from .system_views import system_alert_action, system_monitor
 from .ticket_views import ticket_detail, ticket_list
+from .workspace_navigation import workspace_options
 
 app_name = "internal_ops"
 
@@ -22,6 +23,7 @@ urlpatterns = [
     path("automation/", automation_center, name="automation_center"),
     path("automation/<int:job_id>/retry/", automation_retry, name="automation_retry"),
     path("", views.dashboard, name="dashboard"),
+    path("workspace-options/", workspace_options, name="workspace_options"),
     path("customers/", customer_list, name="customers"),
     path("customers/<uuid:user_id>/", customer_detail, name="customer_detail"),
     path("tickets/", ticket_list, name="tickets"),

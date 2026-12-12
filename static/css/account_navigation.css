@@ -79,3 +79,157 @@
 .lpw-top-actions .lp-account-cluster .lpw-profile-trigger[aria-expanded="true"]{background:var(--ac-hover)}
 @media(min-width:1280px) and (max-width:1439px){.lpp-nav.lpp-public .lp-account-cluster .lp-account-name,.lpp-nav.lpp-public .lp-account-cluster .lp-account-role{max-width:90px}}
 @media(max-width:480px){.lpw-top-actions .lp-account-cluster .lp-account-trigger{padding:2px 3px}}
+
+/* Shared premium account dropdown. Direct children only: do not restyle the
+ * nested workspace switcher's own premium option panel. */
+.lp-account-panel--premium {
+    --account-panel-bg: #141313;
+    --account-panel-fg: #f5f0e9;
+    --account-panel-muted: #c5bdb2;
+    --account-panel-edge: #61574c;
+    --account-panel-accent: #d6b77c;
+    box-sizing: border-box;
+    background: var(--account-panel-bg);
+    color: var(--account-panel-fg);
+    padding: 12px;
+    border: 1px solid var(--account-panel-edge);
+    border-radius: 16px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.lp-account-cluster--internal .lp-account-panel--internal {
+    position: absolute;
+    z-index: 35;
+    right: 0;
+    top: calc(100% + 10px);
+    width: min(340px,calc(100vw - 32px));
+    max-height: calc(100dvh - 94px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 18px 56px rgba(33,29,26,.22);
+}
+.lp-account-panel--premium > .lpp-nav__account-name {
+    margin: 0 0 8px;
+    font-weight: 650;
+    color: var(--account-panel-fg);
+    overflow-wrap: anywhere;
+}
+.lp-account-panel--premium .lp-account-panel__role {
+    display: block;
+    color: var(--account-panel-muted);
+    font-weight: 400;
+    font-size: 12px;
+}
+.lp-account-panel--premium > a,
+.lp-account-panel--premium > form > button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    text-align: left;
+    text-decoration: none;
+    font: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--account-panel-fg);
+    cursor: pointer;
+}
+.lp-account-panel--premium > a:hover,
+.lp-account-panel--premium > form > button:hover {
+    background: #ffffff12;
+    color: var(--account-panel-accent);
+}
+.lp-account-panel--premium > a:focus-visible,
+.lp-account-panel--premium > form > button:focus-visible {
+    outline: 2px solid var(--account-panel-accent);
+    outline-offset: 1px;
+}
+.lp-account-panel--premium > form { margin: 0; }
+
+/* Shared dark account actions, using host controllers for disclosure state. */
+.lp-account-panel--premium {
+    background:linear-gradient(155deg,#201d1b,#141313 55%);
+    border-color:#8a7255;
+    box-shadow:0 16px 44px #0004;
+}
+.lp-account-panel--premium > a,
+.lp-account-panel--premium > form > button,
+.lp-account-panel--premium > li > a,
+.lp-account-panel--premium > li > form > button {
+    gap:10px; min-height:44px; box-sizing:border-box;
+}
+.lp-account-panel--premium .lp-account-action-icon {
+    flex:0 0 18px; width:18px; text-align:center;
+    font-size:15px; color:#e5bd84;
+}
+.lp-account-panel--premium .lp-account-action-chevron {
+    margin-inline-start:auto; color:#e5bd84; flex:none; font-size:12px;
+}
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium,
+.header .nav-user-dropdown.lp-account-panel--premium,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium,
+.mobile-account-links.lp-account-panel--premium {
+    background:linear-gradient(155deg,#29231f,#141313 60%);
+    border:1px solid #8a7255; border-radius:16px;
+    color:#f5f0e9; padding:10px; box-sizing:border-box;
+    box-shadow:0 18px 42px #0005;
+}
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium,
+.header .nav-user-dropdown.lp-account-panel--premium,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium {
+    width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 92px);
+    overflow-y:auto;overscroll-behavior:contain;
+}
+.lp-account-panel--premium :is(.lpw-dropdown-identity,.nav-user-dropdown__identity) {
+    border-color:#61574c; background:transparent; padding:8px 10px;
+}
+.lp-account-panel--premium :is(.lpw-dropdown-identity,.nav-user-dropdown__identity) strong,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > strong {color:#f5f0e9}
+.lp-account-panel--premium :is(.lpw-dropdown-identity,.nav-user-dropdown__identity) :is(small,span),
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > small {color:#c5bdb2}
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium > a,
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium > form > button,
+.header .nav-user-dropdown.lp-account-panel--premium > li > a,
+.header .nav-user-dropdown.lp-account-panel--premium > li > form > button,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > a,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > form > button,
+.mobile-account-links.lp-account-panel--premium > li > a,
+.mobile-account-links.lp-account-panel--premium > li > form > button {
+    display:flex; align-items:center; gap:10px; width:100%;min-height:44px;
+    padding:8px 10px; border:0; border-radius:8px; background:transparent;
+    color:#f5f0e9; text-align:left; text-decoration:none; font-size:13px;
+    box-sizing:border-box;
+}
+.lp-account-panel--premium > a:hover,.lp-account-panel--premium > form > button:hover,
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium > a:hover,
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium > form > button:hover,
+.header .nav-user-dropdown.lp-account-panel--premium > li > a:hover,
+.header .nav-user-dropdown.lp-account-panel--premium > li > form > button:hover,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > a:hover,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > form > button:hover,
+.mobile-account-links.lp-account-panel--premium > li > a:hover,
+.mobile-account-links.lp-account-panel--premium > li > form > button:hover {
+    background:#ffffff12;color:#e5bd84;
+}
+.lp-account-panel--premium > a:focus-visible,.lp-account-panel--premium > form > button:focus-visible,
+.lp-account-panel--premium > li > a:focus-visible,.lp-account-panel--premium > li > form > button:focus-visible {
+    outline:2px solid #e5bd84;outline-offset:1px;
+}
+.lp-account-panel--premium > a > i,.lp-account-panel--premium > form > button > i,
+.lp-account-panel--premium > li > a > i,.lp-account-panel--premium > li > form > button > i,
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium > a > i,
+.lpw-top-actions .lpw-profile-dropdown.lp-account-panel--premium > form > button > i,
+.lp-pro-header .lp-pro-account-panel.lp-account-panel--premium > a > i {
+    color:#e5bd84;
+}
+.lp-account-panel--premium > form {border-color:#61574c}
+.lp-account-panel--premium > li {list-style:none}
+.lp-account-panel--premium .lp-switcher--inline {margin:8px 0 12px}
+@media(max-width:480px){
+    .lp-pro-header .lp-pro-account-panel.lp-account-panel--premium {
+        position:fixed; top:76px; right:12px; left:12px; width:auto;
+    }
+}

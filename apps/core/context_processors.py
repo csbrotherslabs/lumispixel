@@ -232,15 +232,17 @@ def marketing_pricing(request):
 
 
 @measure_public_phase("workspace_navigation")
-def studio_navigation(request):
+def studio_navigation(request, *, include_internal_choices=False):
     from django.urls import reverse
     from apps.dashboard.access import available_studio_accesses
     from apps.dashboard.studio_urls import studio_url
     from apps.dashboard.workspace_selection import preferred_access, studio_destination
 
-    # Standalone delivered galleries and the command center have no workspace
-    # switcher. Only views rendering these audited shells opt in.
-    if getattr(request, "_standalone_presentation", False) or getattr(request, "_internal_shell", False):
+    # Internal page renders retain their low-query shell. Only the explicit
+    # permission-checked workspace-options endpoint opts into studio discovery.
+    if getattr(request, "_standalone_presentation", False) or (
+        getattr(request, "_internal_shell", False) and not include_internal_choices
+    ):
         return {"studio_nav_access": False, "workspace_choices": []}
 
     user = getattr(request, "user", None)
