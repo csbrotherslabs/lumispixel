@@ -217,7 +217,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(closed_drawer).to_have_css("box-shadow", "none")
                 expect(closed_drawer).to_have_css("visibility", "hidden")
                 self.assert_command_center(page, 390)
-                for name in ("Internal workspaces", "LumisPixel departments"):
+                for name in ("Internal workspaces", "Department directory"):
                     region = page.get_by_role("region", name=name, exact=True)
                     dimensions = region.evaluate("""(el) => ({
                         cards: el.querySelectorAll(':scope > article').length,
