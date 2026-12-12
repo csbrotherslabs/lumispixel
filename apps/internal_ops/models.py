@@ -392,3 +392,13 @@ class MetricSnapshot(models.Model):
             models.CheckConstraint(condition=models.Q(status="measured", value__isnull=False, value__gte=0) | models.Q(status="unavailable", value__isnull=True), name="iw5_snapshot_value_state"),
         ]
         indexes = [models.Index(fields=["definition", "-period_end"], name="iw5_snapshot_latest_idx")]
+
+
+class MetricAggregationLease(models.Model):
+    """Singleton durable coordinator; the row is locked during publication."""
+    key = models.CharField(max_length=32, primary_key=True)
+    last_slot = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_error_code = models.CharField(max_length=40, blank=True, default="")
+
+
