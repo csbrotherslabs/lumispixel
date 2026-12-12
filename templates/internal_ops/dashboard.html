@@ -3,62 +3,50 @@
 {% block title %}Command Center | LumisPixel Internal{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_command_center.css' %}">{% endblock %}
 {% block content %}
-<section class="li-hero lp-internal-header lp-internal-header--hero">
-    <div>
-        <span class="li-kicker li-kicker--light">Internal Operations & Intelligence</span>
-        <h1>Executive Command Center</h1>
-        <p>Good to see you, {{ request.user.first_name|default:"team" }}. Review authorized business intelligence, operating trends and exceptions.</p>
-    </div>
-    <div class="li-hero__aside">
-        <span class="li-hero__label">Access</span>
-        <strong>{% if is_internal_superuser %}Executive administration{% elif employee.department %}{{ employee.department.name }}{% else %}Internal employee{% endif %}</strong>
-        <small>{% if employee and employee.role %}{{ employee.role.name }}{% elif is_internal_superuser %}Full internal workspace access{% else %}Role pending assignment{% endif %}</small>
-    </div>
-</section>
-
-{% include "internal_ops/components/executive_intelligence.html" %}
-
-<section class="li-stats lp-internal-metrics" aria-label="Internal workspace summary">
-    {% include "photographer_workspace/components/kpi_card.html" with label="Departments" value=department_count icon="bi-diagram-3" supporting_text="Operating groups (directory)" progress_value=None only %}
-    {% include "photographer_workspace/components/kpi_card.html" with label="Activity today" value=activity_today icon="bi-shield-check" supporting_text="Recorded internal audit events" progress_value=None only %}
-    <article><div class="li-stat-icon"><i class="bi bi-check-circle" aria-hidden="true"></i></div><div><span>Workspace access</span><strong class="li-stat-text lp-internal-metric-text">Access active</strong><small>Internal access controls active</small></div></article>
-</section>
-
-<section class="li-command-grid">
-    <div class="li-command-main">
-        <section class="li-section">
-            <div class="li-section__heading"><div><span class="li-kicker">Operate</span><h2>Internal workspaces</h2></div><p>Open the operational modules available to your role.</p></div>
-            <p class="li-mobile-scroll-hint" id="module-scroll-hint">Swipe or scroll to explore more modules.</p>
-            <div class="li-module-grid" role="region" aria-label="Internal workspaces" tabindex="0">
-                {% for module in modules %}
-                <article class="li-module-card lp-internal-panel">
-                    <div class="li-module-card__top"><div class="li-module-card__icon"><i class="bi {{ module.icon }}" aria-hidden="true"></i></div><span>{{ module.group }}</span></div>
-                    <div><h3>{{ module.name }}</h3><p>{{ module.description }}</p></div>
-                    <div class="li-module-card__footer">{% if module.url_name %}<a href="{% url module.url_name %}">Open module <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% else %}<span>Coming soon</span><i class="bi bi-lock" aria-hidden="true"></i>{% endif %}</div>
-                </article>
-                {% endfor %}
+<div class="iw513-page">
+    <section class="li-hero lp-internal-header lp-internal-header--hero iw513-hero">
+        <div>
+            <span class="li-kicker li-kicker--light">Internal Operations &amp; Intelligence</span>
+            <h1>Executive Command Center</h1>
+            <p>Good to see you, {{ request.user.first_name|default:"team" }}. Your business at a glance.</p>
+        </div>
+        <div class="li-hero__aside">
+            <span class="li-hero__label">Access</span>
+            <strong>{% if is_internal_superuser %}Executive administration{% elif employee.department %}{{ employee.department.name }}{% else %}Internal employee{% endif %}</strong>
+            <small>{% if employee and employee.role %}{{ employee.role.name }}{% elif is_internal_superuser %}Full internal workspace access{% else %}Role pending assignment{% endif %}</small>
+        </div>
+    </section>
+    {% include "internal_ops/components/executive_intelligence.html" %}
+    <section class="iw513-quick" aria-labelledby="iw513-quick-title">
+        <div class="iw513-heading"><div><span class="iw513-kicker">Operate</span><h2 id="iw513-quick-title">Quick access</h2></div><p>Open the internal workspaces available to your role.</p></div>
+        <div class="iw513-shortcuts" role="region" aria-label="Internal workspaces" tabindex="0">
+            {% for module in modules %}
+            <article class="iw513-shortcut">
+                {% if module.url_name %}
+                <a href="{% url module.url_name %}" aria-label="Open {{ module.name }}"><span class="iw513-shortcut-icon"><i class="bi {{ module.icon }}" aria-hidden="true"></i></span><span><strong>{{ module.name }}</strong><small>{{ module.group }}</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+                {% else %}<div class="iw513-shortcut-disabled"><span class="iw513-shortcut-icon"><i class="bi {{ module.icon }}" aria-hidden="true"></i></span><span><strong>{{ module.name }}</strong><small>Coming soon</small></span><i class="bi bi-lock" aria-hidden="true"></i></div>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    <div class="iw513-governance">
+        <section class="iw513-org" aria-labelledby="iw513-org-title">
+            <div class="iw513-heading"><div><span class="iw513-kicker">Organization</span><h2 id="iw513-org-title">LumisPixel departments</h2></div><span class="iw513-count">{{ department_count }} departments</span></div>
+            <div class="iw513-departments" role="region" aria-label="LumisPixel departments" tabindex="0">
+                {% for department in department_cards %}
+                <article><span class="li-department-dot" aria-hidden="true"></span><div><strong>{{ department.name }}</strong><small>{{ department.code }}</small>{% if department.description %}<details><summary>Department details</summary><p>{{ department.description }}</p></details>{% endif %}</div><span class="iw513-dept-status">{% if department.headcount %}{{ department.headcount.display }} eligible · {{ department.headcount.status }}{% else %}Operating group{% endif %}</span></article>
+                {% empty %}<p>No active departments.</p>{% endfor %}
             </div>
         </section>
-    </div>
-    <aside class="li-command-side">
-        <section class="li-section li-section--activity lp-internal-panel">
-            <div class="li-section__heading"><div><span class="li-kicker">Governance</span><h2>Recent activity</h2></div></div>
+        <section class="iw513-activity" aria-labelledby="iw513-activity-title">
+            <div class="iw513-heading"><div><span class="iw513-kicker">Governance</span><h2 id="iw513-activity-title">Recent activity</h2></div><a href="{% url 'internal_ops:audit' %}">Open audit ↗</a></div>
+            <div class="iw513-access-summary"><span>Activity today <strong>{{ activity_today }}</strong></span><span>Workspace access <strong>Access active</strong><small>Internal access controls active</small></span></div>
             <div class="li-activity-list">
                 {% for event in recent_activity %}
                 <article><div class="li-activity-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div><div><strong>{{ event.summary }}</strong><span>{{ event.actor_label }} · {{ event.category_label }}</span><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"M j, g:i A" }}</time></div></article>
                 {% empty %}<div class="li-empty lp-internal-empty">Internal activity will appear here as the team uses the platform.</div>{% endfor %}
             </div>
         </section>
-    </aside>
-</section>
-
-<section class="li-section li-section--departments lp-internal-panel">
-    <div class="li-section__heading"><div><span class="li-kicker">Organization</span><h2>LumisPixel departments</h2></div><p>These operating groups drive employee assignment, permissions, reporting, ticket routing, and ownership.</p></div>
-    <p class="li-mobile-scroll-hint" id="department-scroll-hint">Swipe or scroll to explore more departments.</p>
-    <div class="li-department-grid" role="region" aria-label="LumisPixel departments" tabindex="0">
-        {% for department in department_cards %}
-        <article class="li-department-card lp-internal-panel"><div><span class="li-department-dot"></span><strong>{{ department.name }}</strong></div><p>{{ department.description }}</p><footer><span>{% if department.headcount %}{{ department.headcount.display }} eligible · {{ department.headcount.status }}{% else %}Operating group{% endif %}</span><code>{{ department.code }}</code></footer></article>
-        {% endfor %}
     </div>
-</section>
+</div>
 {% endblock %}
