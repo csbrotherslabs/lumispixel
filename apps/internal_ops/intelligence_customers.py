@@ -4,7 +4,7 @@ from django.db.models import Count, Q
 from apps.accounts.models import User, PhotographerProfile
 from apps.billing.models import Subscription
 from .customer_views import _customer_queryset
-from .intelligence_contracts import Reading, authorize
+from .intelligence_contracts import Reading, authorize, require_elapsed_period
 
 
 def _customer_readings(period):
@@ -32,7 +32,7 @@ def _customer_readings(period):
 
 def customer_readings(user, period):
     authorize(user, "customer.registered")
-    return _customer_readings(period)
+    return _customer_readings(require_elapsed_period(period))
 
 
 def _subscription_readings():
@@ -45,13 +45,17 @@ def _subscription_readings():
         free_interval=Count("pk", filter=active & Q(billing_interval=Subscription.BillingInterval.FREE)),
     )
     result = [Reading("subscription." + key, value) for key, value in totals.items()]
-    for row in rows.filter(active).values("plan_id").annotate(n=Count("pk")):
-        result.append(Reading("subscription.active_by_plan", row["n"], "plan:" + str(row["plan_id"])))
+    plans = [Reading("subscription.active_by_plan", row["n"], "plan:" + str(row["plan_id"]))
+             for row in rows.filter(active).values("plan_id").annotate(n=Count("pk"))]
+    result.extend(plans or [Reading("subscription.active_by_plan", 0)])
+    providers = []
     for row in rows.values("provider", "status").annotate(n=Count("pk")):
         if row["provider"] not in Subscription.Provider.values or row["status"] not in Subscription.Status.values:
             # Do not publish unrecognized dimension values.
-            return tuple(result[:4]) + (Reading("subscription.by_provider_status", None, status="unavailable"),)
-        result.append(Reading("subscription.by_provider_status", row["n"], row["provider"] + ":" + row["status"]))
+            providers = [Reading("subscription.by_provider_status", None, status="unavailable")]
+            break
+        providers.append(Reading("subscription.by_provider_status", row["n"], row["provider"] + ":" + row["status"]))
+    result.extend(providers or [Reading("subscription.by_provider_status", 0)])
     return tuple(result)
 
 
