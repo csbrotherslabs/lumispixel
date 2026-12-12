@@ -56,8 +56,8 @@ def _ai_readings(period):
     terminal=data["completed"]+data["failed"]
     result.extend([percent("ai.success_rate",data["completed"],terminal),percent("ai.failure_rate",data["failed"],terminal)])
     execution=valid.filter(status=AIJob.Status.COMPLETED,completed_at__gte=period.start,completed_at__lt=period.end,
-                           started_at__gte=F("queued_at"),completed_at__gte=F("started_at"))
-    queued=valid.filter(started_at__gte=period.start,started_at__lt=period.end,started_at__gte=F("queued_at"))
+                           started_at__gte=F("queued_at")).filter(completed_at__gte=F("started_at"))
+    queued=valid.filter(started_at__gte=period.start,started_at__lt=period.end).filter(started_at__gte=F("queued_at"))
     for name,rows,start,end in (("processing",execution,"started_at","completed_at"),("queue",queued,"queued_at","started_at")):
         totals=rows.aggregate(n=Count("pk"),total=Sum(ExpressionWrapper(F(end)-F(start),output_field=DurationField())))
         result.extend(duration_readings("ai."+name,totals["total"],totals["n"]))
