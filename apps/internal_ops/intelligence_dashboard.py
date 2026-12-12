@@ -59,7 +59,7 @@ SECTIONS = (
 ATTENTION = (
     ("system.critical","Critical unresolved alerts","system",""),
     ("support.overdue","Overdue support tickets","tickets","?overdue=1"),
-    ("support.urgent_unassigned","Urgent unassigned tickets","tickets","?priority=urgent"),
+    ("support.urgent_unassigned","Urgent unassigned tickets","tickets","?priority=urgent&unassigned=1"),
     ("approval.pending","Pending approvals","approvals","?status=pending"),
     ("automation.failed","Failed automation jobs","automation_center","?status=failed"),
     ("email.exceptions","Email exceptions","email_exceptions",""),
