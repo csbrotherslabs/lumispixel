@@ -79,14 +79,16 @@ def _load(actor,profile,keys,start,end):
     permitted={k for k in keys if _allowed(actor,profile,k)}
     if not permitted:
         return {}
-    # Exact contract metadata is checked after retrieval to avoid a large OR
-    # expression. Only permitted keys are retrieved; all dimensions are bounded
-    # by the fixed scalar/currency catalog and at most 181 daily buckets.
-    rows=MetricSnapshot.objects.filter(definition__key__in=permitted,
+    # Current versions only; exact metadata validated after retrieval.
+    # Department dimensions are loaded for today only.
+    versions=Q(pk__in=[])
+    for key in permitted:
+        versions |= Q(definition__key=key,definition__version=REGISTRY[key].version)
+    rows=MetricSnapshot.objects.filter(versions,
         period_start__gte=start,period_end__lte=end,
         run__status__in=("succeeded","partial")).filter(~Q(definition__key="employee.by_department") | Q(period_start=end-timedelta(days=1))).select_related("definition")
     result={}
-    for row in rows:
+    for row in rows.iterator(chunk_size=1000):
         contract=REGISTRY[row.definition.key]
         if row.definition.version!=contract.version or any(
             getattr(row.definition,k)!=v for k,v in contract.metadata().items()):
@@ -210,8 +212,8 @@ def dashboard_intelligence(actor,profile,requested_days):
             points.append({"day":start.date(),**result})
         maximum=max((p["value"] for p in points if p["value"] is not None),default=Decimal(0))
         for p in points:
-            p["height"]=int(100*p["value"]/maximum) if maximum and p["value"] is not None else 0
-        charts.append({"label":REGISTRY[key].label,"points":points,"coverage":sum(p["value"] is not None for p in points)})
+            p["height"]=max(1,int(100*p["value"]/maximum)) if maximum and p["value"] is not None and p["value"]>0 else 0
+        charts.append({"label":REGISTRY[key].label,"points":points,"maximum":_format(maximum,REGISTRY[key].unit),"coverage":sum(p["value"] is not None for p in points)})
     department_counts={}
     if _allowed(actor,profile,"employee.by_department"):
         for (key,start,dim),row in rows.items():
