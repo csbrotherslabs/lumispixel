@@ -1,0 +1,34 @@
+{% load static %}
+<div class="lp-switcher__options" data-workspace-options>
+      {% if professional_url %}
+      <a href="{{ professional_url }}" class="lp-switcher__option{% if professional_active %} is-current{% endif %}" {% if professional_active %}aria-current="page"{% endif %}>
+        <span class="lp-switcher__avatar" aria-hidden="true"><i class="bi bi-person-workspace"></i></span>
+        <span class="lp-switcher__copy"><strong>My Professional Space</strong><small>All your personal work</small></span>
+        {% if professional_active %}<i class="bi bi-check-circle-fill lp-switcher__check" aria-hidden="true"></i>{% else %}<i class="bi bi-chevron-right lp-switcher__chevron" aria-hidden="true"></i>{% endif %}
+      </a>
+      {% endif %}
+      {% if can_access_internal_workspace or internal_switcher %}
+      <a href="{% url 'internal_ops:dashboard' %}" class="lp-switcher__option{% if internal_switcher %} is-current{% endif %}" data-workspace-kind="internal"{% if internal_switcher %} aria-current="page"{% endif %}>
+        <span class="lp-switcher__avatar" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+        <span class="lp-switcher__copy"><strong>LumisPixel Internal</strong><small>Staff operations workspace</small></span>
+        {% if internal_switcher %}<i class="bi bi-check-circle-fill lp-switcher__check" aria-hidden="true"></i>{% else %}<i class="bi bi-arrow-up-right lp-switcher__chevron" aria-hidden="true"></i>{% endif %}
+      </a>
+      {% endif %}
+      {% if internal_lazy %}
+      <a href="{% url 'core:index' %}" class="lp-switcher__option" data-workspace-fallback>
+        <span class="lp-switcher__avatar" aria-hidden="true"><i class="bi bi-grid"></i></span>
+        <span class="lp-switcher__copy"><strong>Other workspaces</strong><small>Choose from the LumisPixel homepage</small></span>
+        <i class="bi bi-arrow-up-right lp-switcher__chevron" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+      {% for choice in workspace_choices %}
+      <form method="post" action="{% url 'accounts:workspace-select' %}">
+        {% csrf_token %}
+        <button type="submit" name="workspace" value="{{ choice.value }}" class="lp-switcher__option{% if choice.value == workspace_current.value %} is-current{% endif %}" {% if choice.value == workspace_current.value %}aria-current="true"{% endif %}>
+          <span class="lp-switcher__avatar" aria-hidden="true">{% if choice.logo %}{% if defer_workspace_images %}<img src="{% static 'img/default-avatar.svg' %}" data-lpp-nav-image="{{ choice.logo }}" alt="" width="42" height="42" decoding="async" fetchpriority="low">{% else %}<img src="{{ choice.logo }}" alt="">{% endif %}{% elif choice.kind == 'client' %}<i class="bi bi-images"></i>{% else %}{{ choice.initials }}{% endif %}</span>
+          <span class="lp-switcher__copy"><strong>{{ choice.name }}</strong><small>{{ choice.role }}</small></span>
+          {% if choice.value == workspace_current.value %}<i class="bi bi-check-circle-fill lp-switcher__check" aria-hidden="true"></i>{% else %}<i class="bi bi-arrow-up-right lp-switcher__chevron" aria-hidden="true"></i>{% endif %}
+        </button>
+      </form>
+      {% endfor %}
+    </div>

@@ -1,8 +1,43 @@
 (() => {
   const switchers = [...document.querySelectorAll("[data-workspace-switcher]")];
+  async function loadInternalOptions(item) {
+    const url = item.dataset.workspaceOptionsUrl;
+    if (!url || item.dataset.workspaceLoading === "true" || item.dataset.workspaceLoaded === "true") return;
+    const status = item.querySelector("[data-workspace-status]");
+    const options = item.querySelector("[data-workspace-options]");
+    if (!options || !status) return;
+    item.dataset.workspaceLoading = "true";
+    options.setAttribute("aria-busy", "true");
+    status.textContent = "Loading your workspaces…";
+    try {
+      const response = await fetch(url, {credentials: "same-origin", cache: "no-store", redirect: "error"});
+      if (!response.ok) throw new Error("Workspace options unavailable");
+      const html = new DOMParser().parseFromString(await response.text(), "text/html");
+      const next = html.querySelector("[data-workspace-options]");
+      if (!next) throw new Error("Invalid workspace options response");
+      // Django renders escaped, authenticated same-origin markup. No scripts
+      // from the response are executed. Keep the user's keyboard focus stable.
+      const active = options.contains(document.activeElement);
+      options.replaceChildren(...Array.from(next.childNodes));
+      if (active) item.querySelector("summary").focus();
+      item.dataset.workspaceLoaded = "true";
+      status.textContent = "";
+    } catch (_) {
+      status.textContent = "Could not load workspaces. Use the homepage link or reopen to retry.";
+    } finally {
+      options.removeAttribute("aria-busy");
+      delete item.dataset.workspaceLoading;
+    }
+  }
   for (const item of switchers) {
     item.addEventListener("toggle", () => {
-      if (item.open) for (const other of switchers) if (other !== item) other.open = false;
+      if (item.open) {
+        for (const other of switchers) if (other !== item) other.open = false;
+        loadInternalOptions(item);
+      } else {
+        // Refresh authorization on the next expansion, not each page render.
+        delete item.dataset.workspaceLoaded;
+      }
     });
     item.addEventListener("keydown", (event) => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

@@ -125,8 +125,15 @@
         });
         account.addEventListener('keydown', event => {
             if (event.key === 'Escape' && account.open) {
-                account.open = false;
-                account.querySelector('summary').focus();
+                const switcher = event.target.closest('[data-workspace-switcher][open]');
+                if (switcher) {
+                    switcher.open = false;
+                    switcher.querySelector('summary').focus();
+                } else {
+                    account.open = false;
+                    account.querySelector('summary').focus();
+                }
+                event.preventDefault();
                 event.stopPropagation();
             }
         });
