@@ -9,3 +9,6 @@ Owner requested all IW6.3.1–8. Identity service, tests and scale acceptance im
 
 ## IW6.3 acceptance correction
 Owner logs: existing 35-test regression passed; moderate and enterprise identity scale structurally passed, 11/12 latency scenarios and 12/12 query ceilings met. Enterprise all mean 251.489 ms missed 250 ms, membership branch 233.454 ms EXPLAIN. Membership candidate query revised to scalar canonical registration lookup, preserving dedup and filters. New functional test and rerun required; prior 14 identity functional and separate domain regression results not supplied. See IW6_03_ACCEPTANCE_RESULTS.md. No merge.
+
+## IW6.3 closure — 2026-12-12
+Owner supplied 15 identity test passes, 28 domain regression passes and both corrected scale logs. Earlier 35-test regression passed before correction. All 12 corrected latency and query ceilings met; population reconciles at 10,100 and 101,000. See IW6_03_ACCEPTANCE_RESULTS.md for exact evidence. IW6.3 accepted for its tested scope; next IW6.4 authorization/privacy foundation. Remaining final IW6 scope: role-specific/HTTP/concurrent/extended/browser acceptance, wider performance contract approval and regression/CI. No merge or production changes authorized.
