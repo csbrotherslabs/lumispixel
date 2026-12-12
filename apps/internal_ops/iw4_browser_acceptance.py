@@ -11,6 +11,7 @@ from django.urls import reverse
 from apps.accounts.models import ClientProfile
 from apps.internal_ops.models import Department, SupportTicket, MetricAggregationRun, MetricSnapshot
 from apps.internal_ops.intelligence_snapshots import sync_registry, _current_day
+from apps.internal_ops.intelligence_dashboard import SECTIONS, ATTENTION
 from django.utils import timezone
 from datetime import timedelta
 
@@ -104,6 +105,41 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
         if result:
             self.assertLessEqual(result["scroll"], result["width"] + 2, f"{path}: {result}")
 
+    def assert_command_center(self, page, width):
+        headline = page.locator(".iw513-headline-grid > [data-metric]")
+        expect(headline).to_have_count(6)
+        expect(page.locator(".iw513-domain")).to_have_count(len(SECTIONS))
+        expected = {spec[0] for _, specs in SECTIONS for spec in specs}
+        actual = page.locator("[data-metric]").evaluate_all("(els) => els.map(el => el.dataset.metric)")
+        self.assertEqual(set(actual), expected)
+        self.assertEqual(len(actual), len(expected))
+        expect(page.locator(".iw513-attention > .iw513-attention-grid > article")).to_have_count(4)
+        expect(page.locator(".iw513-exception")).to_have_count(len(ATTENTION))
+        expect(page.locator(".iw513-domain[open]")).to_have_count(0)
+        value = headline.first.locator(".iw5-value").first
+        expect(value).to_have_css("font-size", "24px" if width > 760 else "21px")
+        definition = headline.first.locator(".iw5-definition > summary")
+        definition.focus()
+        page.keyboard.press("Enter")
+        expect(headline.first.locator(".iw513-observed")).to_be_visible()
+        page.keyboard.press("Enter")
+        expect(headline.first.locator(".iw5-definition")).not_to_have_attribute("open", "")
+        domain = page.locator(".iw513-domain").first
+        summary = domain.locator(":scope > summary")
+        summary.focus()
+        page.keyboard.press("Space")
+        expect(domain).to_have_attribute("open", "")
+        expect(domain.locator("[data-metric]").first).to_be_visible()
+        more = page.locator(".iw513-more-attention")
+        more.locator(":scope > summary").click()
+        expect(more.locator("article").first).to_be_visible()
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+        summary.focus()
+        page.keyboard.press("Space")
+        expect(domain).not_to_have_attribute("open", "")
+        more.locator(":scope > summary").click()
+        expect(more).not_to_have_attribute("open", "")
+
     def test_internal_pages_responsive_and_keyboard_navigation(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
@@ -131,6 +167,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 chart = page.locator(".iw5-chart").first
                 chart.get_by_text("View daily values", exact=True).click()
                 expect(chart.get_by_role("table")).to_be_visible()
+                self.assert_command_center(page, 1440)
                 desktop = page.locator(".li-sidebar__desktop-toggle")
                 desktop.click()
                 expect(desktop).to_have_attribute("aria-expanded", "false")
@@ -179,22 +216,18 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 closed_drawer = page.locator("#internalSidebar")
                 expect(closed_drawer).to_have_css("box-shadow", "none")
                 expect(closed_drawer).to_have_css("visibility", "hidden")
+                self.assert_command_center(page, 390)
                 for name in ("Internal workspaces", "LumisPixel departments"):
                     region = page.get_by_role("region", name=name, exact=True)
-                    expect(region).to_have_css("overflow-x", "auto")
                     dimensions = region.evaluate("""(el) => ({
                         cards: el.querySelectorAll(':scope > article').length,
                         scroll: el.scrollWidth,
-                        width: el.clientWidth,
-                        columns: getComputedStyle(el).gridTemplateColumns,
-                        flow: getComputedStyle(el).gridAutoFlow
+                        width: el.clientWidth
                     })""")
-                    self.assertGreaterEqual(dimensions["cards"], 2, f"{name}: {dimensions}")
-                    self.assertGreater(dimensions["scroll"], dimensions["width"], f"{name}: {dimensions}")
+                    self.assertGreaterEqual(dimensions["cards"], 2, name)
+                    self.assertLessEqual(dimensions["scroll"], dimensions["width"] + 2, name)
                     region.focus()
                     expect(region).to_be_focused()
-                    region.evaluate("(el) => el.scrollLeft = el.scrollWidth")
-                    self.assertGreater(region.evaluate("(el) => el.scrollLeft"), 0, name)
                 expect(page.locator(".li-activity-list")).not_to_have_css("overflow-x", "auto")
                 opener = page.locator(".li-topbar__menu")
                 expect(opener).to_have_attribute("aria-label", "Open navigation")
@@ -249,6 +282,10 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 self.assertIsNotNone(bounds)
                 self.assertGreaterEqual(bounds["x"], 0)
                 self.assertLessEqual(bounds["x"] + bounds["width"], 322)
+                domain = page.locator(".iw513-domain").first
+                domain.locator(":scope > summary").click()
+                expect(domain).to_have_attribute("open", "")
+                expect(domain.locator("[data-metric]").first).to_be_visible()
                 fallback.close()
             finally:
                 browser.close()
