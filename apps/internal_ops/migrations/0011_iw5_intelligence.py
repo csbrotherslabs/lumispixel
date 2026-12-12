@@ -28,10 +28,14 @@ class Migration(migrations.Migration):
             name="MetricAggregationRun",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("requested_start", models.DateTimeField()),
+                ("requested_end", models.DateTimeField()),
                 ("started_at", models.DateTimeField(auto_now_add=True)),
                 ("finished_at", models.DateTimeField(blank=True, null=True)),
-                ("status", models.CharField(choices=[("running", "Running"), ("succeeded", "Succeeded"), ("failed", "Failed")], default="running", max_length=12)),
+                ("status", models.CharField(choices=[("running", "Running"), ("succeeded", "Succeeded"), ("partial", "Partial"), ("failed", "Failed")], default="running", max_length=12)),
+                ("unavailable_count", models.PositiveIntegerField(default=0)),
             ],
+            options={"constraints": [models.CheckConstraint(condition=models.Q(requested_end__gt=models.F("requested_start")), name="iw5_run_period_order")]},
         ),
         migrations.CreateModel(
             name="MetricSnapshot",
@@ -41,6 +45,7 @@ class Migration(migrations.Migration):
                 ("period_start", models.DateTimeField()),
                 ("period_end", models.DateTimeField()),
                 ("calculated_at", models.DateTimeField()),
+                ("refresh_failed_at", models.DateTimeField(blank=True, null=True)),
                 ("status", models.CharField(choices=[("measured", "Measured"), ("unavailable", "Unavailable")], max_length=12)),
                 ("value", models.DecimalField(blank=True, decimal_places=6, max_digits=30, null=True)),
                 ("definition", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to="internal_ops.metricdefinition")),
