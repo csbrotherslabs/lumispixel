@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.billing.models import Subscription
-from .intelligence_contracts import REGISTRY, Period, Reading, authorize
+from .intelligence_contracts import REGISTRY, Period, Reading, authorize, require_elapsed_period
 from .intelligence_customers import _customer_readings, _subscription_readings
 from .intelligence_finance import _financial_readings
 from .models import MetricDefinition, MetricAggregationRun, MetricSnapshot
@@ -32,6 +32,8 @@ def _valid_dimension(reading):
         return reading.dimension == ""
     if REGISTRY[reading.key].unit == "currency":
         return re.fullmatch(r"[A-Z]{3}", reading.dimension) is not None
+    if reading.key in ("subscription.active_by_plan", "subscription.by_provider_status") and reading.dimension == "":
+        return reading.value == 0
     if reading.key == "subscription.active_by_plan":
         return re.fullmatch(r"plan:[1-9][0-9]*", reading.dimension) is not None
     if reading.key == "subscription.by_provider_status":
@@ -72,12 +74,13 @@ def _publish(run, definitions, readings, period, measured_at):
         # A failed/unavailable calculation must not silently replace a good
         # observation. Leave it intact; read_snapshot reports its age.
         if values[0].status == "unavailable" and existing.filter(status="measured").exists():
+            existing.filter(status="measured").update(refresh_failed_at=measured_at)
             continue
         existing.exclude(dimension__in=[v.dimension for v in values]).delete()
         for value in values:
             MetricSnapshot.objects.update_or_create(definition=definition, dimension=value.dimension,
                 period_start=bucket.start, period_end=bucket.end, defaults={
-                    "run": run, "calculated_at": measured_at, "status": value.status,
+                    "run": run, "calculated_at": measured_at, "refresh_failed_at": None, "status": value.status,
                     "value": value.value,
                 })
 
@@ -91,9 +94,8 @@ def capture(user, period):
     and transaction-isolation/concurrent-worker acceptance remain IW5.9.
     """
     authorize(user, "finance.issued_invoices")
-    if not isinstance(period, Period) or period.end > timezone.now():
-        raise ValidationError("Capture requires a bounded period ending no later than now.")
-    run = MetricAggregationRun.objects.create()
+    require_elapsed_period(period)
+    run = MetricAggregationRun.objects.create(requested_start=period.start, requested_end=period.end)
     try:
         with transaction.atomic():
             definitions = sync_registry()
@@ -103,12 +105,23 @@ def capture(user, period):
             readings = (*_customer_readings(period), *_subscription_readings(), *_financial_readings(period))
             measured_at = timezone.now()
             _publish(run, definitions, readings, period, measured_at)
-            run.status = MetricAggregationRun.Status.SUCCEEDED
+            run.unavailable_count = sum(v.status == "unavailable" for v in readings)
+            run.status = (MetricAggregationRun.Status.PARTIAL if run.unavailable_count
+                          else MetricAggregationRun.Status.SUCCEEDED)
             run.finished_at = measured_at
-            run.save(update_fields=["status", "finished_at"])
+            run.save(update_fields=["status", "finished_at", "unavailable_count"])
     except Exception:
+        failed_at = timezone.now()
         MetricAggregationRun.objects.filter(pk=run.pk).update(
-            status=MetricAggregationRun.Status.FAILED, finished_at=timezone.now())
+            status=MetricAggregationRun.Status.FAILED, finished_at=failed_at)
+        day = _current_day(run.started_at)
+        # Only mark observations older than this failed attempt. A concurrent
+        # successful newer publication must not be marked stale by it.
+        from django.db.models import Q
+        MetricSnapshot.objects.filter(status="measured", calculated_at__lt=run.started_at).filter(
+            Q(definition__kind="stock", period_start=day.start, period_end=day.end)
+            | Q(definition__kind="flow", period_start=period.start, period_end=period.end)
+        ).update(refresh_failed_at=failed_at)
         raise
     return run
 
@@ -119,12 +132,16 @@ def read_snapshot(user, key, period):
     if not isinstance(period, Period):
         raise ValidationError("Invalid reporting period.")
     rows = MetricSnapshot.objects.filter(definition__key=key,
-        definition__version=contract.version, run__status=MetricAggregationRun.Status.SUCCEEDED,
-        period_start=period.start, period_end=period.end).order_by("dimension")
+        definition__version=contract.version,
+        run__status__in=(MetricAggregationRun.Status.SUCCEEDED, MetricAggregationRun.Status.PARTIAL),
+        period_start=period.start, period_end=period.end,
+        **{"definition__" + field: value for field, value in contract.metadata().items()}
+    ).order_by("dimension")
     now = timezone.now()
     result = []
-    for row in rows.values("dimension", "value", "status", "calculated_at"):
-        stale = now - row["calculated_at"] > timedelta(seconds=contract.freshness_seconds)
+    for row in rows.values("dimension", "value", "status", "calculated_at", "refresh_failed_at"):
+        stale = (row["refresh_failed_at"] is not None or
+                 now - row["calculated_at"] > timedelta(seconds=contract.freshness_seconds))
         reading = Reading(key, row["value"], row["dimension"], row["status"])
         if not _valid_dimension(reading):
             raise ValidationError("Invalid persisted metric dimension.")
