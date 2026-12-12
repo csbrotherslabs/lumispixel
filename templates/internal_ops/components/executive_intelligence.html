@@ -1,0 +1,75 @@
+<div class="iw5-command">
+    <section class="iw5-toolbar" aria-label="Reporting controls">
+        <div>
+            <span class="iw5-eyebrow">Intelligence overview</span>
+            <h2>Business performance</h2>
+            <p>Closed UTC days: {{ intelligence.start|date:"M j, Y" }} – {{ intelligence.end|date:"M j, Y" }}. Current-state cards use today's observation ({{ intelligence.today|date:"M j" }} UTC).</p>
+        </div>
+        <nav class="iw5-periods" aria-label="Reporting period">
+            {% for days in intelligence.periods %}
+            <a href="?days={{ days }}" {% if days == intelligence.days %}aria-current="page"{% endif %}>{{ days }} days</a>
+            {% endfor %}
+        </nav>
+    </section>
+    {% if not intelligence.has_snapshots %}
+    <div class="iw5-notice" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i><div><strong>No authorized measurements yet</strong><p>Intelligence appears after successful aggregation. Missing observations are not zero. Operational modules remain available below.</p></div></div>
+    {% endif %}
+    {% if intelligence.attention %}
+    <section class="iw5-attention" aria-labelledby="iw5-attention-heading">
+        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Operational oversight</span><h2 id="iw5-attention-heading">Executive attention</h2></div><p>Today's authorized snapshots · open modules to verify current records.</p></div>
+        <div class="iw5-attention-grid">
+            {% for item in intelligence.attention %}
+            <article class="iw5-exception" data-status="{{ item.status }}">
+                <div><span>{{ item.label }}</span><strong>{{ item.display }}</strong></div>
+                <div class="iw5-exception-foot"><span class="iw5-state{% if item.positive and item.status == 'measured' %} iw5-state--attention{% endif %}">{% if item.status == "stale" %}Stale{% elif item.status == "unavailable" %}Unavailable{% elif item.positive %}Review{% else %}Observed zero{% endif %}</span><a href="{{ item.url }}">Open module <span aria-hidden="true">↗</span></a></div>
+                {% if item.observed_at %}<small>Observed <time datetime="{{ item.observed_at|date:'c' }}">{{ item.observed_at|date:"M j, H:i T" }}</time></small>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    {% for section in intelligence.sections %}
+    <section class="iw5-domain" aria-labelledby="iw5-domain-{{ forloop.counter }}">
+        <div class="iw5-section-head"><h2 id="iw5-domain-{{ forloop.counter }}">{{ section.title }}</h2></div>
+        <div class="iw5-metric-grid">
+            {% for card in section.cards %}
+            <article class="iw5-metric lp-internal-panel" data-metric="{{ card.key }}">
+                <header><h3>{{ card.label }}</h3><span class="iw5-icon"><i class="bi {{ card.icon }}" aria-hidden="true"></i></span></header>
+                <span class="iw5-grain">{% if card.kind == "stock" %}Current observation{% else %}Last {{ intelligence.days }} closed days{% endif %}</span>
+                {% for value in card.values %}
+                <div class="iw5-reading" data-status="{{ value.status }}">
+                    <strong class="iw5-value">{{ value.display }}</strong>
+                    <div class="iw5-meta"><span class="iw5-state">{{ value.status|capfirst }}</span>{% if card.kind == "flow" %}<span>{{ value.coverage }}/{{ value.expected }} days</span>{% endif %}</div>
+                    {% if value.change %}<p class="iw5-change">{{ value.change }} <span>vs {% if card.kind == "stock" %}{{ intelligence.days }} days ago{% else %}prior period{% endif %}</span></p>{% endif %}
+                    {% if value.observed_at %}<small>Oldest observation <time datetime="{{ value.observed_at|date:'c' }}">{{ value.observed_at|date:"M j, H:i T" }}</time></small>{% endif %}
+                </div>
+                {% endfor %}
+                <details class="iw5-definition"><summary>Metric definition</summary><p>{{ card.definition }}</p></details>
+                {% if card.url %}<a class="iw5-link" href="{{ card.url }}">Open module <span aria-hidden="true">↗</span></a>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+    {% if intelligence.charts %}
+    <section class="iw5-trends" aria-labelledby="iw5-trends-heading">
+        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Historical intelligence</span><h2 id="iw5-trends-heading">Daily trends</h2></div><p>Closed-day observations; gaps indicate missing data, not zero.</p></div>
+        <div class="iw5-chart-grid">
+            {% for chart in intelligence.charts %}
+            <article class="iw5-chart lp-internal-panel">
+                <header><h3>{{ chart.label }}</h3><span>{{ chart.coverage }}/{{ intelligence.days }} days</span></header>
+                {% if chart.coverage %}
+                <div class="iw5-bars" aria-hidden="true">
+                    {% for point in chart.points %}<div class="iw5-bar-slot" data-status="{{ point.status }}" title="{{ point.day|date:'M j' }}: {{ point.display }} ({{ point.status }})"><span class="iw5-bar" style="--iw5-height:{{ point.height }}%"></span></div>{% endfor %}
+                </div>
+                <div class="iw5-chart-axis"><span>{{ intelligence.start|date:"M j" }}</span><span>{{ intelligence.end|date:"M j" }}</span></div>
+                {% else %}<div class="iw5-chart-empty">No daily observations for this period.</div>{% endif %}
+                <details class="iw5-definition"><summary>View daily values</summary>
+                    <div class="lp-internal-table-region iw5-chart-table" role="region" aria-label="{{ chart.label }} daily values" tabindex="0"><table class="lp-internal-table"><thead><tr><th scope="col">UTC day</th><th scope="col">Value</th><th scope="col">Status</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.day|date:"M j, Y" }}</td><td>{{ point.display }}</td><td>{{ point.status|capfirst }}</td></tr>{% endfor %}</tbody></table></div>
+                </details>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+</div>
