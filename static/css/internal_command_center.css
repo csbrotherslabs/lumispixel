@@ -133,3 +133,7 @@
 @media(max-width:360px) {
     .li-body .iw5-metric-grid,.li-body .iw5-attention-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+.li-body .iw5-chart-scale { font-size:11px; color:var(--iw5-muted); }
+.li-body .iw5-bar-slot[data-height="0"][data-status="measured"] .iw5-bar { height:2px; background:#a18758; }
+.li-body .iw5-bar-slot[data-status="unavailable"] .iw5-bar { height:0; }
