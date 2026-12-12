@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
-from .access import Capability, has_capability
+from .access import Capability, has_capability, can_enter_internal
 
 FINANCE_ADMIN = "superuser-only"
 
@@ -187,21 +187,31 @@ class Reading:
         elif (isinstance(self.value, bool) or not isinstance(self.value, (Decimal, int))
               or not Decimal(self.value).is_finite() or self.value < 0):
             raise ValidationError("Measured values must be finite nonnegative exact numbers.")
+        if self.status == "measured" and REGISTRY[self.key].unit == "percent" and self.value > 100:
+            raise ValidationError("Percent exceeds 100.")
         if self.status == "measured" and REGISTRY[self.key].unit == "count" and self.value != int(self.value):
             raise ValidationError("Counts must be integral.")
         if not isinstance(self.dimension, str) or len(self.dimension) > 100:
             raise ValidationError("Invalid dimension.")
 
 
-def authorize(user, key):
-    """Fresh identity/assignment on every public read; deny unknown keys."""
-    contract = REGISTRY.get(key)
-    if contract is None or not getattr(user, "is_authenticated", False):
+def fresh_actor(user):
+    """Reload current identity and assignment; never trust cached role state."""
+    if not getattr(user, "is_authenticated", False):
         raise PermissionDenied
     actor = get_user_model().objects.filter(pk=user.pk).select_related(
         "employee_profile__role", "employee_profile__department").first()
-    if actor is None or not actor.is_active:
+    if actor is None or not can_enter_internal(actor, getattr(actor, "employee_profile", None)):
         raise PermissionDenied
+    return actor
+
+
+def authorize(user, key):
+    """Global snapshot authorization; limited record scopes use live selectors."""
+    contract = REGISTRY.get(key)
+    if contract is None:
+        raise PermissionDenied
+    actor = fresh_actor(user)
     if contract.capability == FINANCE_ADMIN:
         if not actor.is_superuser:
             raise PermissionDenied
