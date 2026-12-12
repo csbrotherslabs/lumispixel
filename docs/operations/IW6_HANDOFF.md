@@ -3,3 +3,6 @@ IW6.1 conditional planning acceptance; owner reports discovery regressions passe
 
 ## Transition update — 2026-12-12
 All six baseline tests now reported passed structurally; see IW6_02_SCOPED_CONCURRENCY_RESULTS.md for measured misses and pending contracts. Previous execution-pending statement superseded. Owner requested IW6.3.1; identity design and legacy contract tests added. Local validation and explicit policy/target approval pending; no runtime behavior change or merge.
+
+## IW6.3 implementation
+Owner requested all IW6.3.1–8. Identity service, tests and scale acceptance implemented; see IW6_03_IDENTITY_IMPLEMENTATION.md. No existing route/metric changes. Local tests, query-plan and latency evidence pending. Do not advance to IW6.4 until validation reviewed; no merge.
