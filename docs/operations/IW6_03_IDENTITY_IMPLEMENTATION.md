@@ -26,3 +26,6 @@ set IW63_SAMPLES=
 set IW63_EXPLAIN=
 ```
 Moderate 10k legacy +100 membership-only, enterprise 100k +1k; owners 1k/10k, dual overlap 100/1000. Tied timestamps, interleaved profiles, two memberships each. Identity-only synthetic service measurements, no audit/gallery/HTTP/browser workload. Query ceilings hard (all 5, classified 3, exact 2); proposed 250/400ms reported, optional IW63_STRICT_LATENCY=1 only after baseline review. Extended 1M+10k opt-in after capacity/evidence review; not yet run. No final IW6 performance or concurrency certification. 
+
+## Candidate-plan correction
+Following the first scale run, membership branches now use scalar User PK lookup for date_joined and deduplicate before LIMIT, rather than joining the ordered global account population. Membership-only uses profile existence exclusions. The initial and corrected plans must be compared in local PostgreSQL; no new index or change to eligibility, query ceilings, routes or IW5 definitions.

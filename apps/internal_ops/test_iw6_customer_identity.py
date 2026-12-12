@@ -205,3 +205,31 @@ class IdentityServiceTests(TestCase):
             identity_page(self.admin,kind=IdentityFilter.CLIENT,after=page.next_cursor)
         with self.assertRaises(ValueError):
             identity_for(self.admin,str(self.owner.pk))
+
+    def test_membership_candidate_prefix_deduplicates_before_limit(self):
+        # Each identity has two active relationships; ties span multiple pages.
+        joined = self.member.date_joined
+        users = [User.objects.create(email=f"iw63-extra-member-{i}@example.invalid",
+                                     password="!", date_joined=joined)
+                 for i in range(7)]
+        StudioMembership.objects.bulk_create([
+            StudioMembership(user=u, studio=studio, status=StudioMembership.Status.ACTIVE)
+            for u in users for studio in (self.studio, self.studio2)])
+        expected = {u.pk for u in users} | {self.member.pk}
+        for kind in (IdentityFilter.MEMBERSHIP_ONLY, IdentityFilter.MEMBER, IdentityFilter.ALL):
+            ids = set(expected)
+            if kind == IdentityFilter.MEMBER:
+                ids.update((self.client_user.pk, self.owner.pk, self.dual.pk))
+            elif kind == IdentityFilter.ALL:
+                ids.update((self.client_user.pk, self.owner.pk, self.dual.pk,
+                            self.staff["customer-support"].pk))
+            seen, cursor = [], None
+            for _ in range(len(ids)+1):
+                page = identity_page(self.admin, kind=kind, size=2, after=cursor)
+                seen.extend(r.user_id for r in page.rows)
+                cursor = page.next_cursor
+                if cursor is None:
+                    break
+            else:
+                self.fail("Membership pagination did not terminate")
+            self.assertEqual(seen, sorted(ids, reverse=True), kind)

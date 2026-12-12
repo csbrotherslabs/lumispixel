@@ -9,7 +9,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, Count, Exists, F, OuterRef, Q, Value, When, BooleanField
+from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When, BooleanField
 from django.db.models.functions import Lower
 
 from apps.accounts.models import User, ClientProfile, PhotographerProfile
@@ -169,7 +169,7 @@ def _page_size(size):
         raise ValueError("Page size must be an integer in 1..100")
 
 
-def _candidates(queryset, size, after, *, distinct=False):
+def _candidates(queryset, size, after):
     # Each branch contributes at most K+1 distinct user keys. The union of
     # these prefixes contains the global K+1 prefix even with overlapping branches.
     if after is not None:
@@ -178,9 +178,27 @@ def _candidates(queryset, size, after, *, distinct=False):
             Q(user__date_joined=after.date_joined, user_id__lt=after.user_id))
     queryset = queryset.order_by("-user__date_joined", "-user_id").values_list(
         "user__date_joined", "user_id")
-    if distinct:
-        queryset = queryset.distinct()
     return list(queryset[:size+1])
+
+
+def _membership_candidates(size, after, *, membership_only=False):
+    """Start from qualifying membership rows, not an ordered global User join.
+
+    A scalar PK lookup supplies the canonical registration date. DISTINCT is
+    applied before LIMIT so multiple memberships never consume page slots.
+    Profile exclusions use existence predicates on the linked user key.
+    """
+    qs = _member_rows()
+    if membership_only:
+        qs = qs.filter(~Exists(ClientProfile.objects.filter(user_id=OuterRef("user_id"))),
+                       ~Exists(PhotographerProfile.objects.filter(user_id=OuterRef("user_id"))))
+    date_lookup = User.objects.filter(pk=OuterRef("user_id")).order_by().values("date_joined")[:1]
+    qs = qs.annotate(member_joined=Subquery(date_lookup))
+    if after is not None:
+        qs = qs.filter(Q(member_joined__lt=after.date_joined) |
+                       Q(member_joined=after.date_joined, user_id__lt=after.user_id))
+    return list(qs.order_by("-member_joined", "-user_id").values_list(
+        "member_joined", "user_id").distinct()[:size+1])
 
 
 def identity_page(actor, *, kind=IdentityFilter.ALL, size=50, after=None):
@@ -199,27 +217,24 @@ def identity_page(actor, *, kind=IdentityFilter.ALL, size=50, after=None):
         raise ValueError("Invalid identity cursor")
     clients = ClientProfile.objects.all()
     owners = PhotographerProfile.objects.all()
-    members = _member_rows()
     branches = []
     if kind == IdentityFilter.ALL:
-        branches = [(clients, False), (owners, False), (members, True)]
+        branches = [clients, owners]
     elif kind == IdentityFilter.CLIENT:
-        branches = [(clients, False)]
+        branches = [clients]
     elif kind == IdentityFilter.PHOTOGRAPHER:
-        branches = [(owners, False)]
+        branches = [owners]
     elif kind == IdentityFilter.CLIENT_ONLY:
-        branches = [(clients.filter(user__photographer_profile__isnull=True), False)]
+        branches = [clients.filter(user__photographer_profile__isnull=True)]
     elif kind == IdentityFilter.PHOTOGRAPHER_ONLY:
-        branches = [(owners.filter(user__client_profile__isnull=True), False)]
+        branches = [owners.filter(user__client_profile__isnull=True)]
     elif kind == IdentityFilter.DUAL_PROFILE:
-        branches = [(owners.filter(user__client_profile__isnull=False), False)]
-    elif kind == IdentityFilter.MEMBERSHIP_ONLY:
-        branches = [(members.filter(user__client_profile__isnull=True,
-                                    user__photographer_profile__isnull=True), True)]
-    elif kind == IdentityFilter.MEMBER:
-        branches = [(members, True)]
-    keys = sorted({key for qs, dedup in branches for key in _candidates(qs, size, after, distinct=dedup)},
-                  reverse=True)
+        branches = [owners.filter(user__client_profile__isnull=False)]
+    keys = {key for qs in branches for key in _candidates(qs, size, after)}
+    if kind in (IdentityFilter.ALL, IdentityFilter.MEMBER, IdentityFilter.MEMBERSHIP_ONLY):
+        keys.update(_membership_candidates(size, after,
+                    membership_only=kind == IdentityFilter.MEMBERSHIP_ONLY))
+    keys = sorted(keys, reverse=True)
     selected = keys[:size]
     # Recheck current classification after candidate selection. Concurrent
     # changes can shorten a page; a cursor still advances past selected keys.

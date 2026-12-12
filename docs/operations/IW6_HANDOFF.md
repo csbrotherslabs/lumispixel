@@ -6,3 +6,6 @@ All six baseline tests now reported passed structurally; see IW6_02_SCOPED_CONCU
 
 ## IW6.3 implementation
 Owner requested all IW6.3.1–8. Identity service, tests and scale acceptance implemented; see IW6_03_IDENTITY_IMPLEMENTATION.md. No existing route/metric changes. Local tests, query-plan and latency evidence pending. Do not advance to IW6.4 until validation reviewed; no merge.
+
+## IW6.3 acceptance correction
+Owner logs: existing 35-test regression passed; moderate and enterprise identity scale structurally passed, 11/12 latency scenarios and 12/12 query ceilings met. Enterprise all mean 251.489 ms missed 250 ms, membership branch 233.454 ms EXPLAIN. Membership candidate query revised to scalar canonical registration lookup, preserving dedup and filters. New functional test and rerun required; prior 14 identity functional and separate domain regression results not supplied. See IW6_03_ACCEPTANCE_RESULTS.md. No merge.
