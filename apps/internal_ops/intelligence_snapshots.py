@@ -1,13 +1,13 @@
 """IW5 snapshot foundation. No worker schedule or dashboard wiring until IW5.9/10."""
 from datetime import datetime, time, timedelta, timezone as utc_timezone
-from decimal import Decimal
 import re
 
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from apps.billing.models import Subscription
+from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 from .intelligence_contracts import REGISTRY, Period, Reading, authorize, require_elapsed_period
 from .intelligence_customers import _customer_readings, _subscription_readings
 from .intelligence_finance import _financial_readings
@@ -31,7 +31,7 @@ def _valid_dimension(reading):
     if reading.status == "unavailable":
         return reading.dimension == ""
     if REGISTRY[reading.key].unit == "currency":
-        return re.fullmatch(r"[A-Z]{3}", reading.dimension) is not None
+        return reading.dimension in SUPPORTED_CURRENCIES
     if reading.key in ("subscription.active_by_plan", "subscription.by_provider_status") and reading.dimension == "":
         return reading.value == 0
     if reading.key == "subscription.active_by_plan":
@@ -118,7 +118,8 @@ def capture(user, period):
         # Only mark observations older than this failed attempt. A concurrent
         # successful newer publication must not be marked stale by it.
         from django.db.models import Q
-        MetricSnapshot.objects.filter(status="measured", calculated_at__lt=run.started_at).filter(
+        MetricSnapshot.objects.filter(status="measured", calculated_at__lt=run.started_at,
+            definition__key__in=REGISTRY.keys()).filter(
             Q(definition__kind="stock", period_start=day.start, period_end=day.end)
             | Q(definition__kind="flow", period_start=period.start, period_end=period.end)
         ).update(refresh_failed_at=failed_at)
@@ -138,12 +139,15 @@ def read_snapshot(user, key, period):
         **{"definition__" + field: value for field, value in contract.metadata().items()}
     ).order_by("dimension")
     now = timezone.now()
+    # Historical stocks are observations; assess proximity to period close.
+    freshness_reference = min(now, period.end) if contract.kind == "stock" else now
     result = []
-    for row in rows.values("dimension", "value", "status", "calculated_at", "refresh_failed_at"):
+    for row in rows.values("dimension", "value", "status", "calculated_at", "refresh_failed_at", "run_id"):
         stale = (row["refresh_failed_at"] is not None or
-                 now - row["calculated_at"] > timedelta(seconds=contract.freshness_seconds))
+                 freshness_reference - row["calculated_at"] > timedelta(seconds=contract.freshness_seconds))
         reading = Reading(key, row["value"], row["dimension"], row["status"])
         if not _valid_dimension(reading):
             raise ValidationError("Invalid persisted metric dimension.")
         result.append({**row, "status": "stale" if stale and row["status"] == "measured" else row["status"]})
-    return tuple(result) or ({"dimension": "", "value": None, "status": "unavailable", "calculated_at": None},)
+    return tuple(result) or ({"dimension": "", "value": None, "status": "unavailable", "calculated_at": None,
+                               "refresh_failed_at": None, "run_id": None},)
