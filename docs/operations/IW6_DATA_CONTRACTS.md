@@ -14,3 +14,5 @@
 | Audit | visible_audit_events / known contracts | no raw metadata |
 | Engagement | validated actor/time evidence | account versus workspace; unknown if insufficient |
 Use measured zero, unavailable, not applicable, not provisioned and unauthorized as distinct states. Never expose private photos, biometrics, authentication secrets or payment credentials. Proposed segments: new 30d, stalled onboarding 7d, engagement 30/60d, finite resource warning 80%, critical 95%; validate before activation. No churn ML.
+
+See IW6_03_01_IDENTITY_CONTRACTS.md for detailed identity grain, proposed operational population and legacy compatibility. This does not activate new definitions.

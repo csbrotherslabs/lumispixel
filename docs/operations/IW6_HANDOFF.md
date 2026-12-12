@@ -1,2 +1,5 @@
 # IW6 handoff
 IW6.1 conditional planning acceptance; owner reports discovery regressions passed, last 38 tests 41.326s. IW6.2 sequential moderate and enterprise baseline tests passed; enterprise 4/10 latency misses, all query budgets met. See IW6_02_BASELINE_RESULTS.md. IW6.2B scoped/concurrent test harness added; execution pending. No runtime application changes, migrations, scheduling or production deployment. Review scoped and concurrency results, finalize budgets and obtain approval before IW6.3. Extended scale and realistic heterogeneous/cold/browser acceptance not yet established. No merge without owner authorization.
+
+## Transition update — 2026-12-12
+All six baseline tests now reported passed structurally; see IW6_02_SCOPED_CONCURRENCY_RESULTS.md for measured misses and pending contracts. Previous execution-pending statement superseded. Owner requested IW6.3.1; identity design and legacy contract tests added. Local validation and explicit policy/target approval pending; no runtime behavior change or merge.
