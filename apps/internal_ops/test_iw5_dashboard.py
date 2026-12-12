@@ -208,3 +208,45 @@ class ExecutiveDashboardTests(TestCase):
         self.assertContains(response,"USD Observed")
         self.assertContains(response,"EUR Observed")
         self.assertIsNone(card["url"])
+
+
+    def test_activity_preview_cap_and_scope(self):
+        from .dashboard_activity import activity_preview, ACTIVITY_LIMIT
+        from .models import InternalAuditEvent
+        # Unknown access events must not count toward limited staff scope.
+        InternalAuditEvent.objects.bulk_create([
+            InternalAuditEvent(category="access",action="internal.dashboard.view",
+                target_type="internal_workspace",summary="Synthetic",actor=None)
+            for _ in range(ACTIVITY_LIMIT+1)
+        ],batch_size=500)
+        data=activity_preview(self.admin)
+        self.assertEqual(data["activity_today"],ACTIVITY_LIMIT)
+        self.assertTrue(data["activity_today_capped"])
+        self.assertEqual(len(data["recent_activity"]),8)
+        InternalAuditEvent.objects.create(category="access",action="internal.dashboard.view",
+            target_type="internal_workspace",summary="Own access",actor=self.engineer_profile)
+        restricted=activity_preview(self.engineer)
+        self.assertEqual(restricted["activity_today"],1)
+        self.assertFalse(restricted["activity_today_capped"])
+        self.assertEqual(len(restricted["recent_activity"]),1)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(self.url),"At least 1,000 visible events")
+
+    def test_activity_preview_exact_threshold_and_day_boundaries(self):
+        from .dashboard_activity import activity_preview, ACTIVITY_LIMIT
+        from .models import InternalAuditEvent
+        from datetime import datetime, time
+        day=timezone.localdate()
+        start=timezone.make_aware(datetime.combine(day,time.min))
+        end=timezone.make_aware(datetime.combine(day+timedelta(days=1),time.min))
+        rows=InternalAuditEvent.objects.bulk_create([
+            InternalAuditEvent(category="access",action="internal.dashboard.view",
+                target_type="internal_workspace",summary="Synthetic")
+            for _ in range(ACTIVITY_LIMIT+2)
+        ],batch_size=500)
+        InternalAuditEvent.objects.filter(pk__in=[r.pk for r in rows[:ACTIVITY_LIMIT]]).update(created_at=start)
+        InternalAuditEvent.objects.filter(pk=rows[-2].pk).update(created_at=start-timedelta(microseconds=1))
+        InternalAuditEvent.objects.filter(pk=rows[-1].pk).update(created_at=end)
+        result=activity_preview(self.admin,day=day)
+        self.assertEqual(result["activity_today"],ACTIVITY_LIMIT)
+        self.assertFalse(result["activity_today_capped"])
