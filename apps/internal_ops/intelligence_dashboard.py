@@ -7,7 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.urls import reverse
-from django.db.models import Q
+from django.db.models import Q, F
 from django.utils import timezone
 from .access import has_capability, can_enter_internal
 from .intelligence_contracts import REGISTRY, FINANCE_ADMIN, Reading, growth_percent
@@ -79,7 +79,7 @@ def _allowed(actor,profile,key):
     return actor.is_superuser if cap==FINANCE_ADMIN else has_capability(actor,cap,profile)
 
 
-def _load(actor,profile,keys,start,end):
+def _load(actor,profile,keys,start,end,stock_baseline):
     permitted={k for k in keys if _allowed(actor,profile,k)}
     if not permitted:
         return {}
@@ -90,7 +90,10 @@ def _load(actor,profile,keys,start,end):
         versions |= Q(definition__key=key,definition__version=REGISTRY[key].version)
     rows=MetricSnapshot.objects.filter(versions,
         period_start__gte=start,period_end__lte=end,
-        run__status__in=("succeeded","partial")).filter(~Q(definition__key="employee.by_department") | Q(period_start=end-timedelta(days=1))).select_related("definition")
+        run__status__in=("succeeded","partial"),
+        period_end=F("period_start")+timedelta(days=1)).filter(
+        Q(definition__kind="flow") | Q(definition__kind="stock",period_start__in=(end-timedelta(days=1),stock_baseline))
+    ).filter(~Q(definition__key="employee.by_department") | Q(period_start=end-timedelta(days=1))).select_related("definition")
     result={}
     for row in rows.iterator(chunk_size=1000):
         contract=REGISTRY[row.definition.key]
@@ -175,7 +178,7 @@ def dashboard_intelligence(actor,profile,requested_days):
     for key in tuple(keys):
         if key in WEIGHTED:
             keys.update(WEIGHTED[key][:2])
-    rows=_load(actor,profile,keys,previous[0],today+timedelta(days=1))
+    rows=_load(actor,profile,keys,previous[0],today+timedelta(days=1),today-timedelta(days=n))
     def card(key,label,icon,route):
         contract=REGISTRY[key]
         starts=[today] if contract.kind=="stock" else current
