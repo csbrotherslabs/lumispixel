@@ -35,7 +35,7 @@ class CustomerCommandBrowserTests(StaticLiveServerTestCase):
         with sync_playwright() as p:
             browser=p.chromium.launch()
             try:
-                for width in (1440,768,390):
+                for width in (1440,768,390,320):
                     context=browser.new_context(viewport={"width":width,"height":900})
                     context.add_cookies([cookie])
                     context.route("**/*",local_only)
@@ -46,6 +46,16 @@ class CustomerCommandBrowserTests(StaticLiveServerTestCase):
                     page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
                     expect(page.locator(".iw65-kpis > article")).to_have_count(4)
+                    expect(page.locator('#internalSidebar a[aria-label="Customers"]')).to_have_count(1)
+                    expect(page.locator('#internalSidebar a[aria-label="Customer Overview"]')).to_have_count(0)
+                    expect(page.locator('.iw65-tabs a[aria-current]')).to_contain_text("Overview")
+                    expect(page.locator('.iw65-donut')).to_be_visible()
+                    expect(page.locator('.iw65-status-row')).to_have_count(7)
+                    expect(page.locator('.iw65-reconciliation')).not_to_have_attribute("open","")
+                    page.locator('.iw65-reconciliation > summary').focus()
+                    page.keyboard.press("Enter")
+                    expect(page.locator('.iw65-definitions')).to_be_visible()
+                    page.keyboard.press("Enter")
                     page.locator(".iw65-period a").filter(has_text="90 days").click()
                     expect(page.locator(".iw65-period a[aria-current]")).to_have_text("90 days")
                     summary=page.locator(".iw65-data summary")
@@ -57,6 +67,7 @@ class CustomerCommandBrowserTests(StaticLiveServerTestCase):
                     page.keyboard.press("Enter")
                     expect(page.locator("main h1")).to_have_text("Operational customers")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                    expect(page.locator(".iw65-tabs a[aria-current]")).to_contain_text("All Customers")
                     context.close()
             finally:
                 browser.close()

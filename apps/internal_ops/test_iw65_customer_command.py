@@ -167,3 +167,37 @@ class CustomerCommandTests(TestCase):
         EmployeeProfile.objects.filter(user=self.staff["customer-support"]).update(status=EmployeeProfile.Status.SUSPENDED)
         self.assertEqual(self.client.get(self.url).status_code,403)
         self.assertEqual(self.client.get(self.cohort).status_code,403)
+
+    def test_single_customer_sidebar_and_shared_module_navigation(self):
+        self.client.force_login(self.admin)
+        from django.utils.html import escape
+        for path in (self.url,self.cohort,reverse("internal_ops:customers"),
+                     reverse("internal_ops:customer_detail",args=[self.owner.pk])):
+            response=self.client.get(path)
+            self.assertContains(response,'aria-label="Customers"',count=1)
+            self.assertNotContains(response,'aria-label="Customer Overview"')
+            self.assertContains(response,'aria-label="Customer module navigation"',count=1)
+            self.assertContains(response,'title="Customers" aria-label="Customers"')
+            self.assertContains(response,'href="'+escape(self.url)+'" title="Customers"')
+            self.assertContains(response,"Coming later")
+        self.client.force_login(self.staff["finance"])
+        response=self.client.get(reverse("internal_ops:dashboard"))
+        self.assertNotContains(response,'aria-label="Customers"')
+
+    def test_visualization_preserves_counts_and_missing_state(self):
+        missing=self.client.get(self.url)
+        self.assertIsNone(missing.context["total"])
+        self.assertEqual(missing.context["trend_ticks"],[])
+        self.assertContains(missing,"Unavailable")
+        refresh_customer_command()
+        response=self.client.get(self.url,{"days":90})
+        self.assertEqual(sum(m["value"] for m in response.context["composition"]),5)
+        self.assertEqual(sum(m["value"] for m in response.context["status_cards"]),5)
+        self.assertAlmostEqual(sum(m["percent"] for m in response.context["composition"]),100)
+        self.assertEqual(len(response.context["trend"]),90)
+        self.assertTrue(all(0<=d["bar_height"]<=126 for d in response.context["trend"]))
+        self.assertNotIn("unverified",{m["key"] for m in response.context["definitions"]})
+        self.assertNotIn("unverified",{m["key"] for m in response.context["attention_cards"]})
+        self.assertEqual(response.context["headline"][0]["value"],5)
+        self.assertContains(response,"Population reconciliation &amp; metric definitions")
+        self.assertContains(response,"Customer composition")

@@ -2,6 +2,7 @@
 {% block title %}{{ customer.display_name }} | Customer Operations{% endblock %}
 {% block page_title %}Customer Account{% endblock %}
 {% block content %}
+{% include "internal_ops/components/customer_module_nav.html" with customer_tab="customers" %}
 <a class="li-back-link" href="{% url 'internal_ops:customers' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to customers</a>
 <section class="li-account-hero lp-internal-header lp-internal-header--detail">
     <div class="li-account-identity"><span class="li-account-avatar">{{ customer.first_name|default:customer.email|slice:":1"|upper }}</span><div><span class="li-kicker">Customer account</span><h1>{{ customer.display_name }}</h1><p>{{ customer.email }}</p><div class="li-type-tags">{% for account_type in account_types %}<span>{{ account_type }}</span>{% endfor %}</div></div></div>
