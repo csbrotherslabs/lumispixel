@@ -101,6 +101,11 @@ def capture(user, period):
     and transaction-isolation/concurrent-worker acceptance remain IW5.9.
     """
     authorize(user, "finance.issued_invoices")
+    return _capture(period, user=user)
+
+
+def _capture(period, *, user=None, flow_only=False):
+    """Trusted worker entry; never exposed as a request handler or task with arbitrary arguments."""
     require_elapsed_period(period)
     run = MetricAggregationRun.objects.create(requested_start=period.start, requested_end=period.end)
     try:
@@ -109,14 +114,20 @@ def capture(user, period):
             # Order definition locks consistently across captures.
             list(MetricDefinition.objects.select_for_update().filter(
                 pk__in=[d.pk for d in definitions.values()]).order_by("pk").values_list("pk", flat=True))
-            actor = fresh_actor(user)
-            authorize(actor, "finance.issued_invoices")
+            actor = fresh_actor(user) if user is not None else None
+            if actor is not None:
+                authorize(actor, "finance.issued_invoices")
+            from .models import SupportTicket
             readings = (*_customer_readings(period), *_subscription_readings(), *_financial_readings(period),
-                        *_employee_readings(), *_support_readings(visible_tickets(actor), period),
+                        *_employee_readings(), *_support_readings(visible_tickets(actor) if actor is not None else SupportTicket.objects.all(), period),
                         *_ai_readings(period), *_storage_readings(), *_system_readings(actor),
                         *_approval_readings(actor), *_automation_readings(), *_email_readings(period))
             if {r.key for r in readings} != set(REGISTRY):
                 raise ValidationError("Incomplete metric capture.")
+            from .intelligence_reconciliation import reconcile_readings
+            readings = reconcile_readings(readings)
+            if flow_only:
+                readings = tuple(r for r in readings if REGISTRY[r.key].kind == "flow")
             measured_at = timezone.now()
             _publish(run, definitions, readings, period, measured_at)
             run.unavailable_count = sum(v.status == "unavailable" for v in readings)
@@ -134,7 +145,7 @@ def capture(user, period):
         from django.db.models import Q
         MetricSnapshot.objects.filter(status="measured", calculated_at__lt=run.started_at,
             definition__key__in=REGISTRY.keys()).filter(
-            Q(definition__kind="stock", period_start=day.start, period_end=day.end)
+            (Q(pk__in=[]) if flow_only else Q(definition__kind="stock", period_start=day.start, period_end=day.end))
             | Q(definition__kind="flow", period_start=period.start, period_end=period.end)
         ).update(refresh_failed_at=failed_at)
         raise
