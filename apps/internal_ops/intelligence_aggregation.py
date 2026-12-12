@@ -1,9 +1,8 @@
 """Opt-in scheduled collection. PostgreSQL transaction lock is the worker fence."""
 from datetime import timedelta
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import connection, transaction, OperationalError
 from django.utils import timezone
-from django.core.exceptions import ValidationError
 from .models import MetricAggregationLease, MetricAggregationRun, MetricSnapshot
 from .intelligence_contracts import Period, authorize
 from .intelligence_snapshots import _capture, _current_day
@@ -12,12 +11,6 @@ from .intelligence_history import days
 KEY="executive"
 INTERVAL=15
 RETENTION_DAYS=400
-
-
-def _lock():
-    # Bootstrap outside the publication transaction; competing inserts are safe.
-    MetricAggregationLease.objects.get_or_create(key=KEY)
-    return MetricAggregationLease.objects.select_for_update().get(key=KEY)
 
 
 def _isolation():
@@ -51,18 +44,35 @@ def scheduled_capture():
             lease.last_error_code=""
             lease.save(update_fields=["last_slot","last_success_at","last_error_code"])
             return {"status":run.status,"run_id":run.pk,"unavailable_count":run.unavailable_count}
-    except Exception:
-        # Outer rollback removes all attempted publications. Persist a safe
-        # failure record after rollback; a successful newer slot takes priority.
-        with transaction.atomic():
-            lease=MetricAggregationLease.objects.select_for_update().get(key=KEY)
-            if not lease.last_slot or lease.last_slot<slot:
-                day=_current_day(now)
-                MetricAggregationRun.objects.create(requested_start=day.start-timedelta(days=1),
-                    requested_end=day.start,status="failed",finished_at=timezone.now())
-                lease.last_error_code="capture_failed"
-                lease.save(update_fields=["last_error_code"])
+    except OperationalError as exc:
+        # Repeatable-read concurrent coordinator update may serialize-fail.
+        # A later Beat tick retries; do not mark a completed slot failed.
+        cause=exc.__cause__
+        if getattr(cause,"sqlstate",None)=="40001" or getattr(cause,"pgcode",None)=="40001":
+            return {"status":"contention"}
+        _record_failure(slot,now)
         raise
+    except Exception:
+        _record_failure(slot,now)
+        raise
+
+
+def _record_failure(slot,now):
+    # Outer rollback removes all attempted publications. Persist a safe
+    # failure record after rollback; a successful newer slot takes priority.
+    with transaction.atomic():
+        lease=MetricAggregationLease.objects.select_for_update().get(key=KEY)
+        if not lease.last_slot or lease.last_slot<slot:
+            day=_current_day(now)
+            MetricAggregationRun.objects.create(requested_start=day.start-timedelta(days=1),
+                requested_end=day.start,status="failed",finished_at=timezone.now())
+            from django.db.models import Q
+            MetricSnapshot.objects.filter(status="measured",calculated_at__lt=slot).filter(
+                Q(definition__kind="stock",period_start=day.start,period_end=day.end) |
+                Q(definition__kind="flow",period_start=day.start-timedelta(days=1),period_end=day.start)
+            ).update(refresh_failed_at=timezone.now())
+            lease.last_error_code="capture_failed"
+            lease.save(update_fields=["last_error_code"])
 
 
 def backfill(user,period):
