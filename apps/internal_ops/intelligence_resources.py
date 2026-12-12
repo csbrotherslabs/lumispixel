@@ -17,13 +17,13 @@ def percent(key, n, d):
 def _ledger_readings(period):
     tx = AIUsageTransaction.objects.order_by()
     K = AIUsageTransaction.Kind
-    movements = tx.filter(kind__in=(K.SETTLE, K.REVERSE))
+    movements = tx.filter(kind__in=(K.SETTLE, K.REVERSE, K.RELEASE))
     # Writer guarantees these relationships; verify bulk/legacy rows too.
     valid_parent = Q(related_transaction__isnull=False, account_id=F("related_transaction__account_id"),
                      period_id=F("related_transaction__period_id"), period__account_id=F("account_id"))
     valid_operation = Q(operation_id=F("related_transaction__operation_id")) | Q(
         operation__isnull=True, related_transaction__operation__isnull=True)
-    valid_kind = Q(kind=K.SETTLE, related_transaction__kind=K.RESERVE,
+    valid_kind = Q(kind__in=(K.SETTLE,K.RELEASE), related_transaction__kind=K.RESERVE,
                    included_units__lte=F("related_transaction__included_units"),
                    purchased_units__lte=F("related_transaction__purchased_units")) | Q(
         kind=K.REVERSE, related_transaction__kind=K.SETTLE,
@@ -31,7 +31,7 @@ def _ledger_readings(period):
         purchased_units=F("related_transaction__purchased_units"))
     valid = movements.filter(valid_parent & valid_operation & valid_kind)
     duplicate_reverse = tx.filter(kind=K.REVERSE).values("related_transaction_id").annotate(n=Count("pk")).filter(n__gt=1)
-    excessive_settle = tx.filter(kind=K.SETTLE).values("related_transaction_id").annotate(
+    excessive_settle = tx.filter(kind__in=(K.SETTLE,K.RELEASE)).values("related_transaction_id").annotate(
         inc=Sum("included_units"), purchased=Sum("purchased_units")).filter(
         Q(inc__gt=F("related_transaction__included_units")) | Q(purchased__gt=F("related_transaction__purchased_units")))
     if movements.exclude(pk__in=valid.values("pk")).exists() or duplicate_reverse.exists() or excessive_settle.exists():
