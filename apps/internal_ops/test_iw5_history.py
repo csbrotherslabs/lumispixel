@@ -189,3 +189,21 @@ class ScheduledCaptureTests(TransactionTestCase):
         self.assertEqual(sum(s in ("partial","succeeded") for s in results),1)
         self.assertTrue(any(s in ("duplicate","contention") for s in results))
         self.assertEqual(MetricAggregationRun.objects.count(),1)
+
+
+    def test_worker_retries_failed_slot_and_clears_error(self):
+        with patch("apps.internal_ops.intelligence_aggregation.timezone.now",return_value=self.fixed):
+            with patch("apps.internal_ops.intelligence_snapshots._financial_readings",side_effect=RuntimeError("synthetic")):
+                with self.assertRaises(RuntimeError):
+                    scheduled_capture()
+            lease=MetricAggregationLease.objects.get(key="executive")
+            self.assertIsNone(lease.last_slot)
+            self.assertEqual(lease.last_error_code,"capture_failed")
+            result=scheduled_capture()
+            self.assertIn(result["status"],("partial","succeeded"))
+            self.assertEqual(scheduled_capture()["status"],"duplicate")
+        lease.refresh_from_db()
+        self.assertEqual(lease.last_error_code,"")
+        self.assertIsNotNone(lease.last_success_at)
+        self.assertEqual(MetricAggregationRun.objects.filter(status="failed").count(),1)
+        self.assertEqual(MetricAggregationRun.objects.filter(status__in=("partial","succeeded")).count(),1)
