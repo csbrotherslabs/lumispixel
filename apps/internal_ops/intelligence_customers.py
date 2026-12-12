@@ -47,7 +47,10 @@ def _subscription_readings():
     result = [Reading("subscription." + key, value) for key, value in totals.items()]
     plans = [Reading("subscription.active_by_plan", row["n"], "plan:" + str(row["plan_id"]))
              for row in rows.filter(active).values("plan_id").annotate(n=Count("pk"))]
-    result.extend(plans or [Reading("subscription.active_by_plan", 0)])
+    if sum(v.value for v in plans) != totals["active"]:
+        result.append(Reading("subscription.active_by_plan", None, status="unavailable"))
+    else:
+        result.extend(plans or [Reading("subscription.active_by_plan", 0)])
     providers = []
     for row in rows.values("provider", "status").annotate(n=Count("pk")):
         if row["provider"] not in Subscription.Provider.values or row["status"] not in Subscription.Status.values:
@@ -55,6 +58,8 @@ def _subscription_readings():
             providers = [Reading("subscription.by_provider_status", None, status="unavailable")]
             break
         providers.append(Reading("subscription.by_provider_status", row["n"], row["provider"] + ":" + row["status"]))
+    if all(v.status == "measured" for v in providers) and sum(v.value for v in providers) != totals["total"]:
+        providers = [Reading("subscription.by_provider_status", None, status="unavailable")]
     result.extend(providers or [Reading("subscription.by_provider_status", 0)])
     return tuple(result)
 
