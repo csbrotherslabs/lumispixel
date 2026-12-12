@@ -1,0 +1,6 @@
+<article class="iw65-metric" data-customer-metric="{{ metric.key }}">
+  <h3>{{ metric.label }}</h3>
+  <strong class="iw65-value">{% if metric.value is None %}Unavailable{% else %}{{ metric.value }}{% endif %}</strong>
+  <a href="{{ metric.url }}">View live cohort <span aria-hidden="true">›</span><span class="lp-sr-only">: {{ metric.label }}</span></a>
+  <details><summary>Definition</summary><p>{{ metric.definition }}</p></details>
+</article>

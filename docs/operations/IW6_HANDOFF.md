@@ -1,0 +1,20 @@
+# IW6 handoff
+IW6.1 conditional planning acceptance; owner reports discovery regressions passed, last 38 tests 41.326s. IW6.2 sequential moderate and enterprise baseline tests passed; enterprise 4/10 latency misses, all query budgets met. See IW6_02_BASELINE_RESULTS.md. IW6.2B scoped/concurrent test harness added; execution pending. No runtime application changes, migrations, scheduling or production deployment. Review scoped and concurrency results, finalize budgets and obtain approval before IW6.3. Extended scale and realistic heterogeneous/cold/browser acceptance not yet established. No merge without owner authorization.
+
+## Transition update — 2026-12-12
+All six baseline tests now reported passed structurally; see IW6_02_SCOPED_CONCURRENCY_RESULTS.md for measured misses and pending contracts. Previous execution-pending statement superseded. Owner requested IW6.3.1; identity design and legacy contract tests added. Local validation and explicit policy/target approval pending; no runtime behavior change or merge.
+
+## IW6.3 implementation
+Owner requested all IW6.3.1–8. Identity service, tests and scale acceptance implemented; see IW6_03_IDENTITY_IMPLEMENTATION.md. No existing route/metric changes. Local tests, query-plan and latency evidence pending. Do not advance to IW6.4 until validation reviewed; no merge.
+
+## IW6.3 acceptance correction
+Owner logs: existing 35-test regression passed; moderate and enterprise identity scale structurally passed, 11/12 latency scenarios and 12/12 query ceilings met. Enterprise all mean 251.489 ms missed 250 ms, membership branch 233.454 ms EXPLAIN. Membership candidate query revised to scalar canonical registration lookup, preserving dedup and filters. New functional test and rerun required; prior 14 identity functional and separate domain regression results not supplied. See IW6_03_ACCEPTANCE_RESULTS.md. No merge.
+
+## IW6.3 closure — 2026-12-12
+Owner supplied 15 identity test passes, 28 domain regression passes and both corrected scale logs. Earlier 35-test regression passed before correction. All 12 corrected latency and query ceilings met; population reconciles at 10,100 and 101,000. See IW6_03_ACCEPTANCE_RESULTS.md for exact evidence. IW6.3 accepted for its tested scope; next IW6.4 authorization/privacy foundation. Remaining final IW6 scope: role-specific/HTTP/concurrent/extended/browser acceptance, wider performance contract approval and regression/CI. No merge or production changes authorized.
+
+## IW6.4 implementation
+Owner requested IW6.4.1–8. Capability registry, fresh actor policy, customer privacy/relationship projection, targeted audit and lifecycle preflight added; migration 0013 adds partial audit index. Legacy customer audit query narrowed, no other legacy route or metric changes. Local security/regression/scale/migration validation pending. See IW6_04_AUTHORIZATION_PRIVACY.md. No lifecycle execution or merge.
+
+## IW6.4 evidence / IW6.5 transition
+Four owner logs: 55 regression passes (52.519s), moderate audit (12.601s), enterprise audit (77.871s), scoped HTTP (154.610s), all structural pass. All six targeted audit and six detail latency scenarios met. Enterprise audit mean support/executive/admin 4.927/4.742/4.855 ms, 3 queries, partial index selected. Scoped detail support client/owner 15.315/49.297 ms, executive 15.856/49.272 ms, admin 13.326/68.970 ms. Remaining seven legacy directory latency misses assigned IW6.6. Combined 31-test functional and migration consistency results not supplied; owner directed IW6.5 implementation, not waiver. IW6.5 separate customer snapshot and command center implemented; validation pending. No merge or production refresh/scheduling authorized.

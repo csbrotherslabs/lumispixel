@@ -1,0 +1,45 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Customer Command Center | LumisPixel Internal{% endblock %}
+{% block page_title %}Customer Command Center{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_command.css' %}">{% endblock %}
+{% block content %}
+<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero">
+  <div><span class="li-kicker li-kicker--light">Customer &amp; Account Operations</span><h1>Customer Command Center</h1>
+    <p>Understand your customer population, workspace composition and operational attention indicators.</p></div>
+  <div class="li-page-head__aside"><span class="li-page-head__label">Snapshot status</span><strong>{{ status|title }}</strong>
+    {% if calculated_at %}<small>Observed {{ calculated_at|date:"M j, Y H:i T" }}</small>{% else %}<small>No valid observation yet.</small>{% endif %}
+    {% if refresh_failed %}<small>Last refresh failed.</small>{% endif %}</div>
+</section>
+<div class="iw65-shell">
+  {% if status != "measured" %}<p class="iw65-notice" role="status">{% if status == "stale" %}Showing the last valid observation. Counts may have changed.{% else %}Customer metrics are unavailable until a successful refresh. Missing data is not zero.{% endif %}</p>{% endif %}
+  <nav class="iw65-links" aria-label="Customer operations navigation">
+    <a href="{% url 'internal_ops:customers' %}">All profile-based customers <span aria-hidden="true">›</span></a>
+    <a href="{% url 'internal_ops:customer_cohort' %}?metric=operational">All operational customers <span aria-hidden="true">›</span></a>
+    <a href="{% url 'internal_ops:customer_cohort' %}?metric=photographer_profiles">Photographer workspaces <span aria-hidden="true">›</span></a>
+    <a href="{% url 'internal_ops:tickets' %}">Support operations <span aria-hidden="true">›</span></a>
+    {% if request.internal_module_access.billing_operations %}<a href="{% url 'internal_ops:billing_operations' %}">Billing &amp; usage <span aria-hidden="true">›</span></a>{% endif %}
+  </nav>
+  <p class="iw65-note">Current population includes qualifying studio members. Counts are snapshot observations; linked cohorts show live records and may differ. Period selection applies only to registrations.</p>
+  <section class="iw65-kpis" aria-label="Headline customer metrics">
+    {% for metric in headline %}{% include "internal_ops/components/customer_command_metric.html" %}{% endfor %}
+  </section>
+  <section class="lp-internal-panel iw65-panel" aria-labelledby="iw65-growth">
+    <div class="iw65-heading"><div><h2 id="iw65-growth">Retained account registrations</h2><p>Current operational customers grouped by account creation date, not conversion or acquisition channel.</p></div>
+      <nav class="iw65-period" aria-label="Registration period">{% for option in period_options %}<a href="?days={{ option }}" {% if option == days %}aria-current="page"{% endif %}>{{ option }} days</a>{% endfor %}</nav></div>
+    {% if trend %}
+    <div class="iw65-trend-total"><strong>{{ registrations }}</strong><span> registrations in {{ days }} completed UTC days</span> <a href="{{ trend_url }}">View cohort</a></div>
+    <svg class="iw65-chart" viewBox="0 0 600 130" role="img" aria-label="Daily retained account registrations over the selected period"><line x1="0" y1="120" x2="600" y2="120" stroke="currentColor" opacity=".2"/><polyline points="{{ trend_points }}" fill="none" stroke="#b51d42" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+    <details class="iw65-data"><summary>Daily registration data and drilldowns</summary><div class="iw65-table" tabindex="0" role="region" aria-label="Daily registration data"><table><thead><tr><th scope="col">UTC date</th><th scope="col">Registrations</th></tr></thead><tbody>{% for day in trend %}<tr><td>{{ day.date }}</td><td><a href="{{ day.url }}">{{ day.value }}</a></td></tr>{% endfor %}</tbody></table></div></details>
+    {% else %}<p class="iw65-empty">Registration observations unavailable.</p>{% endif %}
+    <p class="iw65-note">Engagement, historical conversion, deleted-account history and acquisition channels are not established by these records.</p>
+  </section>
+  <div class="iw65-split">
+    <section class="lp-internal-panel iw65-panel"><h2>Customer composition</h2><div class="iw65-metrics">{% for metric in composition %}{% include "internal_ops/components/customer_command_metric.html" %}{% endfor %}</div></section>
+    <section class="lp-internal-panel iw65-panel"><h2>Administrative account status</h2><div class="iw65-metrics">{% for metric in status_cards %}{% include "internal_ops/components/customer_command_metric.html" %}{% endfor %}</div></section>
+    <section class="lp-internal-panel iw65-panel"><h2>Photographer workspace intelligence</h2><p class="iw65-note">Owned workspace types and current membership or onboarding indicators.</p><div class="iw65-metrics">{% for metric in workspace_cards %}{% include "internal_ops/components/customer_command_metric.html" %}{% endfor %}</div></section>
+    <section class="lp-internal-panel iw65-panel"><h2>Operational attention</h2><p class="iw65-note">Indicators can overlap; not an engagement or risk score. Resource and support exceptions remain in their scoped modules.</p><div class="iw65-metrics">{% for metric in attention_cards %}{% include "internal_ops/components/customer_command_metric.html" %}{% endfor %}</div></section>
+  </div>
+  <section class="lp-internal-panel iw65-panel"><h2>IW5-compatible population</h2><p class="iw65-note">Preserves the existing profile-based denominator; these are independently captured IW6 observations, not replacements for IW5 snapshots.</p><div class="iw65-metrics">{% for metric in legacy_cards %}{% include "internal_ops/components/customer_command_metric.html" %}{% endfor %}</div></section>
+</div>
+{% endblock %}

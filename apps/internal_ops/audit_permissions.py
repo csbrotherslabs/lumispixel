@@ -4,9 +4,11 @@ Raw evidence is retained, but only the trusted superuser maintenance surface
 can inspect it. This is application authorization, not database immutability.
 """
 from django.db.models import Q
+from django.db.models.fields.json import KeyTextTransform
+from uuid import UUID
 
 from .access import Capability, can_enter_internal, has_capability, can_view_system
-from .approval_permissions import scope_approval_audit
+from .approval_permissions import scope_approval_audit, visible_approvals
 from .record_permissions import scope_employee_system_audit
 from .models import InternalAuditEvent
 
@@ -126,3 +128,21 @@ def csv_cell(value):
     if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
         return "'" + value
     return value
+
+def customer_view_events(user, user_id):
+    """Exact customer-view scope for a previously authorized target.
+    
+    The exact known tuple cannot be an employee/system/approval-target event.
+    Approval references in metadata still require the existing record scope.
+    The caller must resolve a qualifying customer before using this helper.
+    """
+    events = InternalAuditEvent.objects.all()
+    if not isinstance(user_id, UUID) or not has_capability(user, Capability.CUSTOMER_READ):
+        return events.none()
+    events = events.filter(category="customer", action="internal.customer.view",
+                           target_type="accounts.User", target_id=str(user_id))
+    if not has_capability(user, Capability.APPROVAL_READ_ALL):
+        refs = visible_approvals(user).order_by().values("reference")
+        events = events.alias(_customer_approval_ref=KeyTextTransform("approval_reference", "metadata")).filter(
+            ~Q(metadata__has_key="approval_reference") | Q(_customer_approval_ref__in=refs))
+    return events.order_by("-created_at", "-pk")

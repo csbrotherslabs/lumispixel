@@ -8,6 +8,8 @@ Capabilities below explicitly authorize selected operations; entry alone does no
 
 from enum import StrEnum
 
+from django.core.exceptions import PermissionDenied
+
 
 def eligible_employee(profile):
     return bool(
@@ -46,6 +48,14 @@ class Capability(StrEnum):
     SYSTEM_ALERT_ANY = "system.alert.any"
     CUSTOMER_READ = "customer.read"
     CUSTOMER_PRIVATE_READ = "customer.private_read"
+    CUSTOMER_SECURITY_READ = "customer.security_read"
+    CUSTOMER_NOTES_READ = "customer.notes_read"
+    CUSTOMER_NOTES_WRITE = "customer.notes_write"
+    CUSTOMER_LIFECYCLE_REQUEST = "customer.lifecycle_request"
+    CUSTOMER_LIFECYCLE_EXECUTE = "customer.lifecycle_execute"
+    CUSTOMER_VERIFICATION_ASSIST = "customer.verification_assist"
+    CUSTOMER_SEGMENTS_READ = "customer.segments_read"
+    PHOTOGRAPHER_READ = "photographer.read"
     AI_READ = "ai.read"
     STORAGE_READ = "storage.read"
     BILLING_READ = "billing.read"
@@ -56,20 +66,26 @@ class Capability(StrEnum):
 # Preserve the existing superuser-only automation/email boundary. Unknown
 # capabilities never receive a grant, even for a superuser.
 _DEPARTMENT_GRANTS = {
-    "customer-support": frozenset({Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ}),
+    "customer-support": frozenset({Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ,
+        Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE,
+        Capability.CUSTOMER_LIFECYCLE_REQUEST, Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ}),
     "ai-operations": frozenset({Capability.AI_READ, Capability.STORAGE_READ}),
     "finance": frozenset({Capability.AI_READ, Capability.BILLING_READ}),
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
-                            Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+                            Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
+                            Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
+                            Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
                             Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
     Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
-    Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+    Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
+    Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
+    Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
     Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
 })
 
@@ -134,3 +150,14 @@ def module_access(user, profile):
               for name, cap in MODULE_CAPABILITIES.items()}
     grants["system"] = can_view_system(user, profile)
     return grants
+
+
+def fresh_capability_actor(actor, *capabilities):
+    """Reload trusted account and assignment; never accept a caller's profile."""
+    from apps.accounts.models import User
+    if not getattr(actor, "is_authenticated", False) or not getattr(actor, "pk", None):
+        raise PermissionDenied
+    current = User.objects.select_related("employee_profile__role", "employee_profile__department").filter(pk=actor.pk).first()
+    if current is None or not capabilities or not all(has_capability(current, cap) for cap in capabilities):
+        raise PermissionDenied
+    return current
