@@ -1,4 +1,4 @@
-"""IW5 snapshot foundation. No worker schedule or dashboard wiring until IW5.9/10."""
+"""IW5 snapshot publication; no dashboard request-time aggregation."""
 from datetime import datetime, time, timedelta, timezone as utc_timezone
 import re
 
@@ -118,6 +118,9 @@ def _capture(period, *, user=None, flow_only=False):
             if actor is not None:
                 authorize(actor, "finance.issued_invoices")
             from .models import SupportTicket
+            # Record observation start after locks, not completion time; long
+            # scans crossing midnight must not be labeled next-day observations.
+            measured_at = timezone.now()
             readings = (*_customer_readings(period), *_subscription_readings(), *_financial_readings(period),
                         *_employee_readings(), *_support_readings(visible_tickets(actor) if actor is not None else SupportTicket.objects.all(), period),
                         *_ai_readings(period), *_storage_readings(), *_system_readings(actor),
@@ -128,12 +131,11 @@ def _capture(period, *, user=None, flow_only=False):
             readings = reconcile_readings(readings)
             if flow_only:
                 readings = tuple(r for r in readings if REGISTRY[r.key].kind == "flow")
-            measured_at = timezone.now()
             _publish(run, definitions, readings, period, measured_at)
             run.unavailable_count = sum(v.status == "unavailable" for v in readings)
             run.status = (MetricAggregationRun.Status.PARTIAL if run.unavailable_count
                           else MetricAggregationRun.Status.SUCCEEDED)
-            run.finished_at = measured_at
+            run.finished_at = timezone.now()
             run.save(update_fields=["status", "finished_at", "unavailable_count"])
     except Exception:
         failed_at = timezone.now()
