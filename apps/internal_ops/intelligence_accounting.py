@@ -13,7 +13,7 @@ K = AIUsageTransaction.Kind
 NUMBER = DecimalField(max_digits=38, decimal_places=0)
 
 
-def _sum(group, field, kinds, relation):
+def _sum(field, kinds, relation):
     rows = AIUsageTransaction.objects.filter(
         **{relation: OuterRef("pk")}, kind__in=kinds
     ).order_by().values(relation).annotate(total=Sum(field, output_field=NUMBER))
@@ -23,12 +23,12 @@ def _sum(group, field, kinds, relation):
 
 def _diagnostic():
     periods = AIUsagePeriod.objects.annotate(
-        ir=_sum("period", "included_units", [K.RESERVE], "period_id"),
-        pr=_sum("period", "purchased_units", [K.RESERVE], "period_id"),
-        isr=_sum("period", "included_units", [K.SETTLE, K.RELEASE], "period_id"),
-        psr=_sum("period", "purchased_units", [K.SETTLE, K.RELEASE], "period_id"),
-        settled=_sum("period", "included_units", [K.SETTLE], "period_id"),
-        reversed_units=_sum("period", "included_units", [K.REVERSE], "period_id"),
+        ir=_sum("included_units", [K.RESERVE], "period_id"),
+        pr=_sum("purchased_units", [K.RESERVE], "period_id"),
+        isr=_sum("included_units", [K.SETTLE, K.RELEASE], "period_id"),
+        psr=_sum("purchased_units", [K.SETTLE, K.RELEASE], "period_id"),
+        settled=_sum("included_units", [K.SETTLE], "period_id"),
+        reversed_units=_sum("included_units", [K.REVERSE], "period_id"),
     )
     period_counts = periods.aggregate(
         periods=Count("pk"),
@@ -37,9 +37,9 @@ def _diagnostic():
         included_consumed_mismatch=Count("pk", filter=~Q(included_consumed=F("settled")-F("reversed_units"))),
     )
     accounts = AIUsageAccount.objects.annotate(
-        grants=_sum("account", "purchased_units", [K.PURCHASE_GRANT], "account_id"),
-        settled=_sum("account", "purchased_units", [K.SETTLE], "account_id"),
-        reversed_units=_sum("account", "purchased_units", [K.REVERSE], "account_id"),
+        grants=_sum("purchased_units", [K.PURCHASE_GRANT], "account_id"),
+        settled=_sum("purchased_units", [K.SETTLE], "account_id"),
+        reversed_units=_sum("purchased_units", [K.REVERSE], "account_id"),
     )
     account_counts = accounts.aggregate(
         accounts=Count("pk"),
