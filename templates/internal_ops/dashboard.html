@@ -27,7 +27,8 @@
     <div class="li-command-main">
         <section class="li-section">
             <div class="li-section__heading"><div><span class="li-kicker">Operate</span><h2>Internal workspaces</h2></div><p>The Command Center is the entry point. Each module becomes permission-aware as its workflows are implemented.</p></div>
-            <div class="li-module-grid">
+            <p class="li-mobile-scroll-hint" id="module-scroll-hint">Swipe or scroll to explore more modules.</p>
+            <div class="li-module-grid" role="region" aria-label="Internal workspaces" tabindex="0">
                 {% for module in modules %}
                 <article class="li-module-card lp-internal-panel">
                     <div class="li-module-card__top"><div class="li-module-card__icon"><i class="bi {{ module.icon }}" aria-hidden="true"></i></div><span>{{ module.group }}</span></div>
@@ -52,7 +53,8 @@
 
 <section class="li-section li-section--departments lp-internal-panel">
     <div class="li-section__heading"><div><span class="li-kicker">Organization</span><h2>LumisPixel departments</h2></div><p>These operating groups drive employee assignment, permissions, reporting, ticket routing, and ownership.</p></div>
-    <div class="li-department-grid">
+    <p class="li-mobile-scroll-hint" id="department-scroll-hint">Swipe or scroll to explore more departments.</p>
+    <div class="li-department-grid" role="region" aria-label="LumisPixel departments" tabindex="0">
         {% for department in department_cards %}
         <article class="li-department-card lp-internal-panel"><div><span class="li-department-dot"></span><strong>{{ department.name }}</strong></div><p>{{ department.description }}</p><footer><span>{{ department.employee_count }} active employee{{ department.employee_count|pluralize }}</span><code>{{ department.code }}</code></footer></article>
         {% endfor %}
