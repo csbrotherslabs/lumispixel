@@ -330,3 +330,57 @@ class SystemAlert(models.Model):
 
     def __str__(self):
         return f"{self.get_severity_display()} — {self.title}"
+
+ 
+# IW5 intelligence persistence. No customer identifiers or raw payloads.
+class MetricDefinition(models.Model):
+    key = models.CharField(max_length=100)
+    version = models.PositiveIntegerField(default=1)
+    label = models.CharField(max_length=160)
+    unit = models.CharField(max_length=24)
+    kind = models.CharField(max_length=16)
+    capability = models.CharField(max_length=64)
+    source = models.CharField(max_length=200)
+    description = models.TextField()
+    freshness_seconds = models.PositiveIntegerField(default=3600)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["key", "version"], name="iw5_metric_version_unique"),
+            models.CheckConstraint(condition=models.Q(version__gt=0, freshness_seconds__gt=0), name="iw5_definition_positive"),
+        ]
+
+
+class MetricAggregationRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.RUNNING)
+
+
+class MetricSnapshot(models.Model):
+    class Status(models.TextChoices):
+        MEASURED = "measured", "Measured"
+        UNAVAILABLE = "unavailable", "Unavailable"
+
+    definition = models.ForeignKey(MetricDefinition, on_delete=models.PROTECT)
+    run = models.ForeignKey(MetricAggregationRun, on_delete=models.PROTECT)
+    # Only globally authorized aggregate populations in IW5.3.
+    dimension = models.CharField(max_length=100, blank=True, default="")
+    period_start = models.DateTimeField()
+    period_end = models.DateTimeField()
+    calculated_at = models.DateTimeField()
+    status = models.CharField(max_length=12, choices=Status.choices)
+    value = models.DecimalField(max_digits=30, decimal_places=6, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["definition", "dimension", "period_start", "period_end"], name="iw5_snapshot_grain_unique"),
+            models.CheckConstraint(condition=models.Q(period_end__gt=models.F("period_start")), name="iw5_snapshot_period_order"),
+            models.CheckConstraint(condition=models.Q(status="measured", value__isnull=False, value__gte=0) | models.Q(status="unavailable", value__isnull=True), name="iw5_snapshot_value_state"),
+        ]
+        indexes = [models.Index(fields=["definition", "-period_end"], name="iw5_snapshot_latest_idx")]
