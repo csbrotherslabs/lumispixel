@@ -8,3 +8,27 @@ Exact customer/view/accounts.User/UUID scope makes unrelated employee/system pre
 Lifecycle preflight accepts explicit expected status and is_active, enumerated active/restricted/suspended transitions, bounded reason, qualifying customer; reject self, staff/superusers and any employee-linked account. Review routes active Executive high/critical; require approved persisted typed payload version, exact UUID, separate requester/reviewer/executor (stricter proposed policy), fresh current grants, digest-bound review evidence, current expected state. No request persistence/executor implemented; generic restriction approval remains review-only. IW6.10 must implement locking/atomicity, audit, idempotency, session/API/link/background enforcement and explicit transition semantics. No permission from a preflight return value. Notes and verification grants reserved; no action endpoints.
 ## Acceptance
 Run functional security tests, IW6.3 identity regression, existing capability/module/record/audit/approval tests, migration checks and local scoped enterprise benchmark. Compare targeted audit query results against existing scope and capture plans. No production scheduling or merge. Final route/HTTP, concurrency, scale, browser and CI acceptance remain outstanding.
+
+## Local validation commands (Windows CMD)
+```cmd
+python -m compileall -q apps/internal_ops
+python manage.py check --settings=config.settings_test
+python manage.py makemigrations --check --dry-run --settings=config.settings_test
+python manage.py test apps.internal_ops.test_iw64_customer_privacy apps.internal_ops.test_iw6_identity_contracts apps.internal_ops.test_iw6_customer_identity --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.tests_customer_operations apps.internal_ops.test_capabilities apps.internal_ops.test_module_access apps.internal_ops.test_record_scope apps.internal_ops.test_data_projection apps.internal_ops.test_iw3_performance apps.internal_ops.test_audit_security apps.internal_ops.test_approval_scope apps.internal_ops.test_approval_validation --settings=config.settings_test --noinput > iw64-regression.log 2>&1
+set IW6_SCALE=moderate
+set IW64_SAMPLES=30
+set IW64_EXPLAIN=1
+set IW64_STRICT_LATENCY=1
+python manage.py test apps.internal_ops.iw64_audit_scale_acceptance --settings=config.settings_test --noinput > iw64-audit-moderate.log 2>&1
+set IW6_SCALE=enterprise
+python manage.py test apps.internal_ops.iw64_audit_scale_acceptance --settings=config.settings_test --noinput > iw64-audit-enterprise.log 2>&1
+set IW6_SCOPED_SAMPLES=10
+python manage.py test apps.internal_ops.iw6_concurrency_acceptance.ScopedEmployeeAcceptance --settings=config.settings_test --noinput > iw64-scoped-enterprise.log 2>&1
+set IW6_SCALE=
+set IW64_SAMPLES=
+set IW64_EXPLAIN=
+set IW64_STRICT_LATENCY=
+set IW6_SCOPED_SAMPLES=
+```
+Audit harness uses prior local-only fixture, 100k/1M global audits plus 5k target audits and one approval-linked event. It compares exact IDs with legacy visibility for three actor types, measures 30 calls each, enforces <=3 SQL statements and optional strict latency, emits sanitized execution plans, and verifies read-only history. Scoped HTTP benchmark retains baseline observational latency flags (directory search/filter still belong to IW6.6). Test DB applies 0013 automatically. Do not run production migrate. No claims of execution until logs supplied.

@@ -75,8 +75,8 @@ _DEPARTMENT_GRANTS = {
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
                             Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
-    Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
-    Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+                            Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
+                            Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
                             Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
@@ -150,6 +150,7 @@ def module_access(user, profile):
               for name, cap in MODULE_CAPABILITIES.items()}
     grants["system"] = can_view_system(user, profile)
     return grants
+
 
 def fresh_capability_actor(actor, *capabilities):
     """Reload trusted account and assignment; never accept a caller's profile."""

@@ -209,3 +209,44 @@ class CustomerPrivacyTests(TestCase):
         EmployeeProfile.objects.filter(pk=self.exec_profile.pk).update(status=EmployeeProfile.Status.SUSPENDED)
         with self.assertRaises(PermissionDenied):
             lifecycle_review_preflight(self.admin,a.pk)
+
+    def test_customer_employee_overlap_is_protected_from_lifecycle(self):
+        ClientProfile.objects.create(user=self.executive)
+        self.assertIsNotNone(customer_profile(self.support,self.executive.pk))
+        with self.assertRaises(PermissionDenied):
+            self._preflight(target=self.executive.pk)
+
+    def test_approval_linked_customer_audit_fails_closed_for_scoped_staff(self):
+        for ref in (None, "unknown-reference", {"invalid": True}):
+            InternalAuditEvent.objects.create(category="customer",action="internal.customer.view",
+                target_type="accounts.User",target_id=str(self.owner.pk),summary="Hidden",
+                metadata={"approval_reference":ref})
+        visible=ApprovalRequest.objects.create(requester_user=self.support,
+            requester=self.support.employee_profile,kind=ApprovalRequest.Kind.OTHER,
+            title="Owned",reason="Synthetic")
+        own=InternalAuditEvent.objects.create(category="customer",action="internal.customer.view",
+            target_type="accounts.User",target_id=str(self.owner.pk),summary="Owned",
+            metadata={"approval_reference":visible.reference})
+        self.assertEqual(set(customer_view_events(self.support,self.owner.pk).values_list("pk",flat=True)),
+                         {self.good.pk,own.pk})
+        self.assertEqual(set(customer_view_events(self.support,self.owner.pk).values_list("pk",flat=True)),
+            set(visible_audit_events(self.support,InternalAuditEvent.objects.all()).filter(
+                category="customer",action="internal.customer.view",target_type="accounts.User",
+                target_id=str(self.owner.pk)).values_list("pk",flat=True)))
+
+    def test_explicit_executive_role_and_inconsistent_assignment(self):
+        actor=self.staff["engineering"]
+        role=actor.employee_profile.role
+        InternalRole.objects.filter(pk=role.pk).update(is_executive=True)
+        self.assertIn("security",customer_profile(actor,self.owner.pk))
+        self.assertFalse(has_capability(User.objects.get(pk=actor.pk),Capability.CUSTOMER_LIFECYCLE_EXECUTE))
+        EmployeeProfile.objects.filter(user=actor).update(department=self.exec_profile.department)
+        with self.assertRaises(PermissionDenied):
+            customer_profile(actor,self.owner.pk)
+
+    def test_private_and_security_read_query_bound(self):
+        for actor in (self.support,self.executive,self.admin):
+            with self.assertNumQueries(2):
+                customer_profile(actor,self.owner.pk)
+            with self.assertNumQueries(3):
+                customer_audit_history(actor,self.owner.pk)
