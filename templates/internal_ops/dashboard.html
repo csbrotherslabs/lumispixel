@@ -32,7 +32,7 @@
     <div class="iw513-governance">
         <section class="iw513-org" aria-labelledby="iw513-org-title">
             <div class="iw513-heading"><div><span class="iw513-kicker">Organization</span><h2 id="iw513-org-title">LumisPixel departments</h2></div><span class="iw513-count">{{ department_count }} departments</span></div>
-            <div class="iw513-departments" role="region" aria-label="LumisPixel departments" tabindex="0">
+            <div class="iw513-departments" role="region" aria-label="Department directory" tabindex="0">
                 {% for department in department_cards %}
                 <article><span class="li-department-dot" aria-hidden="true"></span><div><strong>{{ department.name }}</strong><small>{{ department.code }}</small>{% if department.description %}<details><summary>Department details</summary><p>{{ department.description }}</p></details>{% endif %}</div><span class="iw513-dept-status">{% if department.headcount %}{{ department.headcount.display }} eligible · {{ department.headcount.status }}{% else %}Operating group{% endif %}</span></article>
                 {% empty %}<p>No active departments.</p>{% endfor %}
