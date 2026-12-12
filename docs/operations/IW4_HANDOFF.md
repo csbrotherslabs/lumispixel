@@ -65,3 +65,7 @@ Internal's account dropdown now includes the current workspace and a permission-
 ### IW4.10 — open workspace selections in a new tab
 
 Owner requested that choosing a workspace from the dropdown opens a new browser tab. Shared option links and existing CSRF-protected workspace-select POST forms now use native target="_blank" with rel="noopener", including on-demand Internal options, the professional link, client and studio forms, and homepage fallback. Legacy Internal shortcuts follow the same rule. All selections, including the highlighted choice, open a new tab; the dropdown footer explains this. Browser settings ultimately determine tab versus window. Existing navigation preferences, server-side authorization, CSRF, and scoped studio destinations remain unchanged; no window.open or new JavaScript, backend changes, migrations, or production changes. Added focused rendered-markup regression coverage. Local runtime and browser verification pending.
+
+### IW4.10 — remove redundant Internal navigation shortcuts
+
+Removed the standalone LumisPixel Internal header button and duplicate account-menu link from the legacy shared navbar used by the Client Dashboard. The authorized workspace-selector option remains the only Internal entry in that navigation, including its existing separate-tab behavior. No authorization or workspace-selection logic changed. Added regression coverage for authorized employee/client and ordinary client accounts. Local test and visual verification pending.

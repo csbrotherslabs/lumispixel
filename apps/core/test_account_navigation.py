@@ -209,3 +209,38 @@ class AccountNavigationTests(TestCase):
         self.assertIn('name="csrfmiddlewaretoken"', html)
         self.assertIn('name="workspace" value="client"', html)
         self.assertIn('name="workspace" value="studio:123"', html)
+
+
+    def test_client_navigation_lists_internal_only_in_workspace_selector(self):
+        from html.parser import HTMLParser
+
+        class InternalLinkParser(HTMLParser):
+            def __init__(self, destination):
+                super().__init__()
+                self.destination = destination
+                self.links = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "a" and attrs.get("href") == self.destination:
+                    self.links.append(attrs)
+
+        ClientProfile.objects.update_or_create(
+            user=self.employee_user, defaults={"onboarding_completed": True},
+        )
+        self.client.force_login(self.employee_user)
+        response = self.client.get(reverse("clients:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        parser = InternalLinkParser(reverse("internal_ops:dashboard"))
+        parser.feed(response.content.decode(response.charset))
+        self.assertTrue(parser.links)
+        for attrs in parser.links:
+            self.assertEqual(attrs.get("data-workspace-kind"), "internal")
+            self.assertIn("lp-switcher__option", attrs.get("class", "").split())
+            self.assertEqual(attrs.get("target"), "_blank")
+            self.assertIn("noopener", attrs.get("rel", "").split())
+
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("clients:dashboard"))
+        self.assertNotContains(response, 'data-workspace-kind="internal"')
+        self.assertNotContains(response, 'href="' + reverse("internal_ops:dashboard") + '"')
