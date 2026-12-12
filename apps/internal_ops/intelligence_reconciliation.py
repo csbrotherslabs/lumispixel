@@ -28,12 +28,12 @@ def reconcile_readings(readings):
         rows = groups[key]
         return sum(r.value for r in rows) if all(r.status == "measured" for r in rows) else None
     invalid = set()
-    def identity(target, parts, *, grouped=False, subtract=False):
+    def identity(target, parts, *, grouped=False):
         keys = [target, *parts]
         data = [value(target)] + [(group_sum(k) if grouped else value(k)) for k in parts]
         if any(v is None for v in data):
             return
-        expected = data[1] - sum(data[2:]) if subtract else sum(data[1:])
+        expected = sum(data[1:])
         if data[0] != expected:
             invalid.update(keys)
     keys = ["customer.registered", "customer.photographers", "customer.clients", "customer.overlap"]
