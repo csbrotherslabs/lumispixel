@@ -11,6 +11,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.core.exceptions import ValidationError
+from django.db import connections
 from django.db.models import Q, Value
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -40,36 +41,86 @@ OWNER_COHORTS = frozenset(("photographer_profiles", "individual", "studio", "bus
                           "owner_onboarding_incomplete", "member_accounts"))
 
 
-def _search(qs, term, ids=None):
-    if not term:
-        return qs
-    try:
-        pk = UUID(term)
-    except ValueError:
-        pk = None
-    if pk is not None:
-        return qs.filter(pk=pk)
-    if EMAIL.fullmatch(term):
-        return qs.alias(directory_email=Lower("email")).filter(directory_email=Lower(Value(term)))
-    # Prefix for short inputs; literal case-insensitive substring otherwise.
+def _search_predicates(term):
+    """Use identical literal predicates for candidate selection and hydration."""
     lookup = "istartswith" if len(term) < 3 else "icontains"
     def matches(fields):
         result = Q(pk__in=[])
         for field in fields:
             result |= Q(**{field+"__"+lookup: term})
         return result
-    account_match = matches(("email", "first_name", "last_name"))
+    account = matches(("email", "first_name", "last_name"))
     parts = term.split()
     if len(parts) == 2 and all(len(part) >= 3 for part in parts):
-        account_match |= Q(first_name__icontains=parts[0], last_name__icontains=parts[1])
-    accounts = User.objects.filter(account_match).order_by().values_list("pk", flat=True)
-    clients = ClientProfile.objects.filter(matches(("display_name",))).order_by().values_list("user_id", flat=True)
-    owners = PhotographerProfile.objects.filter(matches(("display_name", "business_name"))).order_by().values_list("user_id", flat=True)
-    if ids is not None:
-        accounts=accounts.filter(pk__in=ids)
-        clients=clients.filter(user_id__in=ids)
-        owners=owners.filter(user_id__in=ids)
-    return qs.filter(pk__in=accounts.union(clients, owners, all=True))
+        account |= Q(first_name__icontains=parts[0], last_name__icontains=parts[1])
+    return (account, matches(("client_profile__display_name",)),
+            matches(("photographer_profile__display_name", "photographer_profile__business_name")))
+
+
+def _exact(qs, term):
+    if not term:
+        return qs, True
+    try:
+        pk = UUID(term)
+    except ValueError:
+        pk = None
+    if pk is not None:
+        return qs.filter(pk=pk), True
+    if EMAIL.fullmatch(term):
+        return qs.alias(directory_email=Lower("email")).filter(directory_email=Lower(Value(term))), True
+    return qs, False
+
+
+def _search(qs, term):
+    # Hydration already has a bounded ID list. Do not repeat a global search
+    # union; apply the same predicates directly to these selected records.
+    qs, exact = _exact(qs, term)
+    if exact:
+        return qs
+    account, client, owner = _search_predicates(term)
+    return qs.filter(account | client | owner)
+
+
+def _candidate_keys(qs, term, order, *, sparse=False):
+    """Apply scope and seek before each bounded branch; merge exact top K.
+
+    PostgreSQL's optimizer can choose a catastrophic repeated inner scan for
+    IN (global UNION ALL matches) under an ordered LIMIT. Independent source
+    branches remove that shape. Materialized sparse/profile branches prevent
+    the outer LIMIT from pulling a selective profile predicate into a walk
+    of the entire recent-user index. Each branch is unique by canonical UUID
+    (one-to-one profile joins, membership EXISTS). Its K+1 prefix is sufficient
+    for the global deduplicated K+1 prefix. SQL parameters remain bound.
+    """
+    exact_qs, exact = _exact(qs, term)
+    db = connections[qs.db]
+    if db.vendor != "postgresql":
+        return list(_search(qs, term).order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
+    if exact and (term or not sparse):
+        return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
+    # Account matches can use the existing recent-user index for broad
+    # prefixes. Profile matches and sparse classifications use an unordered
+    # materialization before top-N ordering so unrelated users cannot dominate
+    # the ordered lookup. No raw user input is interpolated into SQL.
+    branches = [(exact_qs, True)] if exact else [
+        (qs.filter(pred), sparse or i != 0)
+        for i, pred in enumerate(_search_predicates(term))]
+    ordering = "joined DESC, user_id DESC" if order[0].startswith("-") else "joined ASC, user_id ASC"
+    ctes, selects, parameters = [], [], []
+    for i, (branch, materialize_all) in enumerate(branches):
+        projected = branch.order_by().values_list("date_joined", "pk")
+        if not materialize_all:
+            projected = projected.order_by(*order)[:PAGE_SIZE+1]
+        sql, params = projected.query.get_compiler(using=qs.db).as_sql()
+        name = f"directory_branch_{i}"
+        ctes.append(f"{name}(joined,user_id) AS MATERIALIZED ({sql})")
+        parameters.extend(params)
+        selects.append(f"(SELECT joined,user_id FROM {name} ORDER BY {ordering} LIMIT {PAGE_SIZE+1})")
+    sql = ("WITH " + ", ".join(ctes) + " SELECT joined,user_id FROM ("
+           + " UNION ".join(selects) + f") AS directory_keys ORDER BY {ordering} LIMIT {PAGE_SIZE+1}")
+    with db.cursor() as cursor:
+        cursor.execute(sql, parameters)
+        return cursor.fetchall()
 
 
 def _options(request, legacy):
@@ -96,7 +147,7 @@ def _cursor_scope(request, order):
                         sorted(params.lists()))).encode()).hexdigest()
 
 
-def _page(request, qs, order):
+def _page(request, qs, order, *, term='', sparse=False):
     """Select only K+1 canonical keys. Seek in either direction with a signed cursor."""
     scope = _cursor_scope(request, order)
     token = request.GET.get("cursor", "")
@@ -123,7 +174,7 @@ def _page(request, qs, order):
         qs = qs.filter(**{"date_joined__"+op+"e": stamp}).filter(
             Q(**{"date_joined__"+op: stamp}) |
             Q(date_joined=stamp, **{"pk__"+op: pk}))
-    keys = list(qs.order_by(*scan_order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
+    keys = _candidate_keys(qs, term, scan_order, sparse=sparse)
     more = len(keys) > PAGE_SIZE
     keys = keys[:PAGE_SIZE]
     if direction == "previous":
@@ -165,8 +216,10 @@ def directory_context(request, *, legacy=False):
     if key in ("membership_only", "member_accounts") or kind in ("membership_only","member"):
         qs=qs.filter(pk__in=_member_rows().values("user_id"))
     scoped = qs
-    qs = _search(qs, term)
-    keys, nav = _page(request, qs, SORTS[sort])
+    # Ownership/member cohorts are sparse relative to the whole User table.
+    sparse = any(k in (OWNER_COHORTS | {"photographer_only", "dual_profile", "membership_only"})
+                 for k in (key, *additional))
+    keys, nav = _page(request, qs, SORTS[sort], term=term, sparse=sparse)
     # Recheck all filters and relationship predicates on hydration, including
     # search. A concurrent change may shorten a page; cursor still advances.
     # Subscription projection remains available only on the legacy route,
@@ -177,9 +230,8 @@ def directory_context(request, *, legacy=False):
     if legacy:
         fields.append("photographer_profile__billing_subscription__plan__name")
     bounded = scoped.filter(pk__in=[pk for _, pk in keys])
-    # Search revalidation on a bounded candidate set; all source branches are
-    # restricted to those same IDs rather than rescanning a global union.
-    hydrated = {row["pk"]: row for row in _search(bounded, term, ids=[pk for _, pk in keys]).values(*fields)}
+    # Search revalidation on the selected IDs uses direct predicates.
+    hydrated = {row["pk"]: row for row in _search(bounded, term).values(*fields)}
     rows = []
     for _, pk in keys:
         if pk not in hydrated:

@@ -18,7 +18,7 @@ class DirectoryBrowserTests(StaticLiveServerTestCase):
     def test_directory_responsive_filters_and_navigation(self):
         admin=User.objects.create_superuser(email="iw66-browser@example.invalid",password="test")
         users=User.objects.bulk_create([User(email=f"iw66-browser-{i}@example.invalid",password="!",
-            first_name="Long"*25,last_name="Customer") for i in range(55)])
+            first_name="Long"*37,last_name="Customer") for i in range(55)])
         ClientProfile.objects.bulk_create([ClientProfile(user=u) for u in users])
         refresh_customer_command()
         client=Client()
@@ -45,7 +45,8 @@ class DirectoryBrowserTests(StaticLiveServerTestCase):
                     page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                     expect(page.locator(".iw65-tabs a[aria-current]")).to_contain_text("All Customers")
                     expect(page.locator("tr[data-customer-id]")).to_have_count(50)
-                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                    expect(page.locator(".iw66-summary-head h2")).to_have_css("color","rgb(32, 39, 51)")
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"), f"Directory overflow at {width}px")
                     table=page.get_by_role("region",name="Customer cohort table")
                     table.focus()
                     expect(table).to_be_focused()

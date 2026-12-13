@@ -36,3 +36,6 @@ Owner confirmed final visual direction looks good and requested next story. IW6.
 
 ## IW6.6 implementation
 Owner requested IW6.6.1–10 together. Shared count-free directory engine, compatibility legacy route, expanded operational cohort, search/filter/sort, bidirectional signed keyset, bounded projection, snapshot-backed summaries, responsive shared UI and PG search index migration implemented. See IW6_06_DIRECTORY_IMPLEMENTATION.md; acceptance pending. No merge, no production migration.
+
+## IW6.6.11 correction
+Initial functional54/regression55/moderate57 scenarios passed; enterprise interrupted with common-business severe regression and type misses; browser2/3. Corrected search candidate SQL shape and directory UI, added local runaway SQL guard and multisource paging coverage. See implementation doc. Acceptance pending; do not close IW6.6 or merge.

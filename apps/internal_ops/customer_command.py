@@ -201,7 +201,13 @@ def live_cohort(actor,key,*,start=None,end=None,additional_keys=()):
     # Intersect authorized filters. A narrower population predicate is enough
     # to establish operational membership, but never broadens the primary key.
     narrower=any(k in _POPULATION_KEYS and k!="operational" for k in keys)
-    predicates=[FILTERS[k][1] for k in keys if not (k=="operational" and narrower)]
+    # A profile-implying filter also implies the legacy C|P population.
+    # Membership-only and member_accounts do not imply it.
+    profile_narrower=any(k in ("client_profiles","photographer_profiles","client_only",
+        "photographer_only","dual_profile","studio","individual","business_unknown",
+        "owner_onboarding_incomplete") for k in keys)
+    predicates=[FILTERS[k][1] for k in keys
+                if not (k=="operational" and narrower or k=="legacy" and profile_narrower)]
     qs=_facts().filter(*predicates)
     if not any(k in _POPULATION_KEYS for k in keys):
         qs=qs.filter(POPULATION)

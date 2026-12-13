@@ -47,6 +47,10 @@ class DirectoryScaleAcceptance(TestCase):
         self.assertEqual(len(indexes),7)
         self.assertTrue(all(valid for _,valid in indexes))
         emit("DIRECTORY_INDEXES",mode=mode,indexes=[name for name,_ in indexes])
+        # Local benchmark only, after fixture generation. Fail fast on runaway
+        # SQL (including EXPLAIN), rather than repeat a multi-minute request.
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL statement_timeout = '5000ms'")
         legacy=reverse("internal_ops:customers")
         operational=reverse("internal_ops:customer_cohort")
         expected=10100 if mode=="moderate" else 101000
@@ -89,6 +93,7 @@ class DirectoryScaleAcceptance(TestCase):
                 ("previous_page",operational+page.context["navigation"]["previous_url"],{},None),
             ]
             for name,url,params,wanted in cases:
+                emit("DIRECTORY_START",mode=mode,actor=label,scenario=name)
                 times,counts=[],[]
                 for _ in range(samples):
                     probe=CustomerSQL()
@@ -116,7 +121,7 @@ class DirectoryScaleAcceptance(TestCase):
                 emit("DIRECTORY_BENCH",mode=mode,actor=label,scenario=name,samples=samples,
                     mean_ms=round(mean(times),3),median_ms=round(median(times),3),p95_ms=round(p95,3),
                     queries_max=max(counts),target_met=met)
-                if os.getenv("IW66_EXPLAIN")=="1" and label=="superuser":
+                if os.getenv("IW66_EXPLAIN")=="1" and label in ("support","superuser"):
                     for plan in probe.safe_plans():
                         emit("DIRECTORY_PLAN",mode=mode,scenario=name,**plan)
                 if not met:

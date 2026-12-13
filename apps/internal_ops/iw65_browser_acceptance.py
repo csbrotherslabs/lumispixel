@@ -66,7 +66,9 @@ class CustomerCommandBrowserTests(StaticLiveServerTestCase):
                     link.focus()
                     page.keyboard.press("Enter")
                     expect(page.locator("main h1")).to_have_text("Operational customers")
-                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                    page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"),
+                        f"Cohort overflow at {width}px: " + str(page.evaluate("({scroll:document.documentElement.scrollWidth, viewport:document.documentElement.clientWidth})")))
                     expect(page.locator(".iw65-tabs a[aria-current]")).to_contain_text("All Customers")
                     context.close()
             finally:

@@ -209,3 +209,22 @@ class CustomerDirectoryTests(TestCase):
                 live_cohort(self.staff["customer-support"],"operational",additional_keys=("studio",))
             self.assertEqual(self.client.get(self.url,{"workspace":"studio"}).status_code,403)
             self.assertEqual(self.client.get(self.url,{"type":"member"}).status_code,403)
+
+    def test_broad_multisource_search_keyset_applies_scope_before_limit(self):
+        users=User.objects.bulk_create([User(email=f"iw66-shared-{i}@example.invalid",password="!",
+            date_joined=self.client_user.date_joined) for i in range(70)])
+        ClientProfile.objects.bulk_create([ClientProfile(user=u,display_name="Shared portrait")
+            for u in users])
+        PhotographerProfile.objects.bulk_create([PhotographerProfile(user=u,
+            slug=f"iw66-shared-{i}",business_name="Shared studio") for i,u in enumerate(users[:20])])
+        for sort in ("newest","oldest"):
+            params={"q":"shared","sort":sort,"type":"client"}
+            first=self.client.get(self.url,params)
+            second=self.client.get(self.url+first.context["navigation"]["next_url"])
+            combined=self.ids(first)+self.ids(second)
+            self.assertEqual(len(combined),70)
+            self.assertEqual(combined,sorted((u.pk for u in users),reverse=sort=="newest"))
+            previous=self.client.get(self.url+second.context["navigation"]["previous_url"])
+            self.assertEqual(self.ids(previous),self.ids(first))
+            owners=self.client.get(self.url,{"q":"shared","type":"photographer","sort":sort})
+            self.assertEqual(set(self.ids(owners)),{u.pk for u in users[:20]})

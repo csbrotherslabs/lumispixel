@@ -45,7 +45,7 @@ class CustomerSQL(RequestSQL):
         assert_test_database()
         seen = set()
         for sql, params, many, _ in self.rows:
-            if many or not sql.lstrip().upper().startswith("SELECT") or sql in seen:
+            if many or not sql.lstrip().upper().startswith(("SELECT", "WITH")) or sql in seen:
                 continue
             seen.add(sql)
             group = self.group(sql)
