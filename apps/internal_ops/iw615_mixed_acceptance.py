@@ -5,6 +5,8 @@ for capacity planning; no production concurrency SLA inferred from local tests.
 """
 import os
 from collections import Counter
+from datetime import timedelta
+from apps.accounts.models import User
 from concurrent.futures import ThreadPoolExecutor
 from statistics import mean
 from threading import Barrier
@@ -25,6 +27,8 @@ class MixedOperationsAcceptance(TransactionTestCase):
         assert_test_database()
         self.assertEqual(connection.vendor,"postgresql")
         owner,target,staff=seed_population()
+        older=list(User.objects.filter(client_profile__isnull=False).order_by('pk').values_list('pk',flat=True)[:1000])
+        User.objects.filter(pk__in=older).update(date_joined=timezone.now()-timedelta(days=15),onboarding_completed=False)
         refresh_customer_command();refresh_customer_segments()
         day=utc_day(timezone.now()).isoformat()
         studio=owner.photographer_profile.pk
