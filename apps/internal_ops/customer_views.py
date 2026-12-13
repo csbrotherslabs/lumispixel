@@ -22,6 +22,9 @@ def customer_detail(request,user_id):
     if context is None:
         raise Http404("Customer not found.")
     actor=context.pop("actor")
+    from .customer_lifecycle import available_transitions, enabled
+    context["lifecycle_enabled"]=enabled()
+    context["lifecycle_transitions"]=available_transitions(context["customer"]["account_status"],context["customer"]["is_active"]) if context["can_request_lifecycle"] else []
     context["recent_customer_activity"]=audit_customer_view(actor,user_id) if request.method=="GET" else []
     return render(request,"internal_ops/customers/detail.html",context)
 

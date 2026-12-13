@@ -24,7 +24,8 @@ def workspace_resources(actor, workspace_id):
         result["billing"]={"plan":sub["plan__name"],"status":label(Subscription.Status.choices,sub["status"])} if sub else None
     if has_capability(actor,Capability.STORAGE_READ):
         # Aggregate only a bounded owner slice, not a whole-platform scan.
-        usage=Gallery.objects.filter(photographer_id=workspace_id).order_by("pk")[:GALLERY_LIMIT+1].aggregate(
+        from apps.dashboard.tenant_integrity import consistent
+        usage=consistent(Gallery.objects.filter(photographer_id=workspace_id)).order_by("pk")[:GALLERY_LIMIT+1].aggregate(
             galleries=Count("pk"),bytes=Sum("storage_used"))
         result["storage"]={"galleries":usage["galleries"],"bytes":usage["bytes"] or 0} if usage["galleries"]<=GALLERY_LIMIT else None
         result["storage_over_limit"]=usage["galleries"]>GALLERY_LIMIT

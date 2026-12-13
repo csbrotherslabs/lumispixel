@@ -16,6 +16,8 @@ from .models import InternalAuditEvent
 # Exact action/category/target contracts. New writers require explicit review.
 CONTRACTS = {
     "internal.dashboard.view": ("access", "internal_workspace", "Opened LumisPixel Internal"),
+    "internal.customer.lifecycle.request": ("security", "approval_request", "Created governed customer lifecycle request"),
+    "internal.customer.lifecycle.execute": ("customer", "accounts.User", "Executed governed account status change"),
     "internal.photographer.view": ("customer", "photographer_profile", "Viewed photographer workspace"),
     "internal.customer.view": ("customer", "accounts.User", "Viewed customer account"),
     "employee.created": ("employee", "employee_profile", "Created employee"),

@@ -53,6 +53,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     required_password_reset = models.BooleanField(default=False)
     terms_accepted_at = models.DateTimeField(blank=True, null=True)
     privacy_policy_accepted_at = models.DateTimeField(blank=True, null=True)
+    session_generation = models.PositiveBigIntegerField(default=0, editable=False)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
@@ -67,6 +68,15 @@ class User(AbstractBaseUser, PermissionsMixin):
         indexes = [models.Index(fields=["-date_joined","-id"], name="iw3_user_recent_idx")]
         constraints = [models.UniqueConstraint(models.functions.Lower("email"), name="accounts_user_email_lower_unique")]
         ordering = ["email"]
+
+    def _get_session_auth_hash(self, secret=None):
+        # Generation zero retains the pre-IW6 session hash. A governed
+        # lifecycle change permanently invalidates earlier authenticated sessions.
+        if not self.session_generation:
+            return super()._get_session_auth_hash(secret=secret)
+        from django.utils.crypto import salted_hmac
+        return salted_hmac("lumispixel.accounts.session_generation.v1",
+            f"{self.password}:{self.session_generation}", secret=secret, algorithm="sha256").hexdigest()
 
     @property
     def username(self):

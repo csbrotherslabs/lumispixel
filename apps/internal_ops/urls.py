@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider, support_notification_retry
 from .customer_views import customer_detail, customer_list, photographer_list, photographer_detail
+from .customer_lifecycle_views import lifecycle_request_view, lifecycle_execute_view
 from .customer_command_views import customer_command_center, customer_cohort
 from .employee_views import employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
@@ -29,6 +30,8 @@ urlpatterns = [
     path("customers/cohort/", customer_cohort, name="customer_cohort"),
     path("customers/", customer_list, name="customers"),
     path("customers/<uuid:user_id>/", customer_detail, name="customer_detail"),
+    path("customers/<uuid:user_id>/lifecycle/request/", lifecycle_request_view, name="customer_lifecycle_request"),
+    path("approvals/<str:reference>/customer-lifecycle/execute/", lifecycle_execute_view, name="customer_lifecycle_execute"),
     path("customers/photographers/", photographer_list, name="photographer_list"),
     path("customers/photographers/<int:workspace_id>/", photographer_detail, name="photographer_detail"),
     path("tickets/", ticket_list, name="tickets"),
