@@ -364,3 +364,6 @@ if not DEBUG:
 
 # IW6.10: enable only after lifecycle and deployment acceptance.
 IW610_LIFECYCLE_ENABLED = env_bool("IW610_LIFECYCLE_ENABLED", False)
+
+# Internal note writes require approved retention and access policy.
+IW612_NOTES_WRITE_ENABLED = env_bool("IW612_NOTES_WRITE_ENABLED", False)

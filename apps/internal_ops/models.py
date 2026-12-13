@@ -412,3 +412,26 @@ class CustomerCommandSnapshot(models.Model):
     calculated_at = models.DateTimeField(null=True, blank=True)
     refresh_failed_at = models.DateTimeField(null=True, blank=True)
     payload = models.JSONField(default=dict, blank=True)
+
+
+class CustomerSegmentSnapshot(models.Model):
+    """Versioned aggregate-only operational segment observation."""
+    version = models.PositiveIntegerField(primary_key=True)
+    calculated_at = models.DateTimeField(null=True, blank=True)
+    refresh_failed_at = models.DateTimeField(null=True, blank=True)
+    payload = models.JSONField(default=dict, blank=True)
+
+
+class CustomerOperationalNote(models.Model):
+    """Internal account note; no customer-facing or CRM copy."""
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="internal_operational_notes")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, related_name="authored_internal_customer_notes")
+    submission_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    body = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-id",)
+        indexes = [models.Index(fields=["customer", "-id"], name="iw612_note_customer_idx")]

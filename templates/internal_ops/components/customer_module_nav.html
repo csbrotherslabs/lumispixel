@@ -2,5 +2,5 @@
   <a href="{% url 'internal_ops:customer_command' %}" {% if customer_tab == 'overview' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Overview</a>
   <a href="{% url 'internal_ops:customer_cohort' %}?metric=operational" {% if customer_tab == 'customers' %}aria-current="location"{% endif %}><i class="bi bi-people" aria-hidden="true"></i> All Customers</a>
   <a href="{% url 'internal_ops:photographer_list' %}" {% if customer_tab == 'photographers' %}aria-current="location"{% endif %}><i class="bi bi-camera" aria-hidden="true"></i> Photographers</a>
-  <span class="iw65-tab-pending"><i class="bi bi-pie-chart" aria-hidden="true"></i> Segments <small>Coming later</small></span>
+  <a href="{% url 'internal_ops:customer_segments' %}" {% if customer_tab == 'segments' %}aria-current="page"{% endif %}><i class="bi bi-pie-chart" aria-hidden="true"></i> Segments</a>
 </nav>

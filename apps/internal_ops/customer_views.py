@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
-from .access import Capability
+from .access import Capability, has_capability
 from .decorators import internal_capability_required
 from .customer_directory import directory_context
 from .customer_360 import customer_context, audit_customer_view, owned_workspace
@@ -35,6 +35,7 @@ def customer_detail(request,user_id):
     if context is None:
         raise Http404("Customer not found.")
     actor=context.pop("actor")
+    context["can_read_notes"]=has_capability(actor,Capability.CUSTOMER_NOTES_READ)
     from .customer_lifecycle import available_transitions, enabled
     context["lifecycle_enabled"]=enabled()
     context["lifecycle_transitions"]=available_transitions(context["customer"]["account_status"],context["customer"]["is_active"]) if context["can_request_lifecycle"] else []

@@ -1,0 +1,16 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Customer Segments | LumisPixel Internal{% endblock %}
+{% block page_title %}Customer Operations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_command.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_governance.css' %}">{% endblock %}
+{% block content %}<div class="iw6512 iw611-segments">
+<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero iw65-hero">
+<div><span class="li-kicker li-kicker--light">Customer & Account Operations</span><h1>Customer Segments</h1><p>Operational cohorts for investigation and support prioritization.</p></div>
+<div class="iw65-freshness"><span class="iw65-freshness-label">Snapshot status</span><strong class="iw65-freshness-state">{{ status|title }}</strong><small>{% if calculated_at %}{{ calculated_at|date:"M j, Y H:i T" }}{% else %}No valid observation{% endif %}</small></div></section>
+{% include "internal_ops/components/customer_module_nav.html" %}
+{% if status != 'measured' %}<p role="status" class="iw65-notice">{% if status == 'stale' %}Last valid counts are stale; live cohorts may differ.{% else %}Counts unavailable; authorized live cohorts remain available.{% endif %}</p>{% endif %}
+<section class="lp-internal-panel iw611-intro"><h2>Population & definitions</h2><p>Operational customers: <strong>{% if population is None %}Unavailable{% else %}{{ population|floatformat:"0g" }}{% endif %}</strong>. Registration cutoff {{ day }} UTC. Cohorts overlap; do not sum them. Account status is not activity or churn.</p></section>
+<div class="iw611-grid">{% for segment in segments %}<article class="lp-internal-panel iw611-card"><h2>{{ segment.label }}</h2><strong class="iw611-value">{% if segment.value is None %}Unavailable{% else %}{{ segment.value|floatformat:"0g" }}{% endif %}</strong><p>{{ segment.definition }}</p><a href="{{ segment.url }}" class="li-row-action" aria-label="View {{ segment.label }}">View cohort <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></article>{% endfor %}</div>
+<section class="lp-internal-panel iw611-intro"><h2>Coverage limits</h2><p>Engagement, churn and resource-pressure cohorts are not published until their source coverage and thresholds are validated. No marketing export or automated customer action is available.</p></section>
+</div>{% endblock %}

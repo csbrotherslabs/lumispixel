@@ -196,13 +196,15 @@ def _page(request, qs, order, *, term='', sparse=False):
     return keys, nav
 
 
-def directory_context(request, *, legacy=False, photographers=False):
+def directory_context(request, *, legacy=False, photographers=False, segment=None):
     key = "photographer_profiles" if photographers else "legacy" if legacy else request.GET.get("metric", "operational")
+    if segment is not None:
+        key, segment_label, segment_definition, segment_day, segment_predicate = segment
     if key not in FILTERS:
         raise ValueError("Unknown customer metric.")
     # Keep legacy route's scope fixed; do not accept arbitrary cohort overrides.
     start = end = None
-    if not legacy and not photographers:
+    if not legacy and not photographers and segment is None:
         raw_start, raw_end = request.GET.get("start"), request.GET.get("end")
         start = date.fromisoformat(raw_start) if raw_start is not None else None
         end = date.fromisoformat(raw_end) if raw_end is not None else None
@@ -210,6 +212,8 @@ def directory_context(request, *, legacy=False, photographers=False):
     additional = tuple(k for k in (TYPES[kind], WORKSPACES[workspace]) if k)
     # Authorize every selected cohort/filter before any customer query.
     qs = live_cohort(request.user, key, start=start, end=end, additional_keys=additional)
+    if segment is not None:
+        qs = qs.filter(segment_predicate)
     if status != "all":
         qs = qs.filter(~Q(account_status__in=User.AccountStatus.values) if status == "unknown"
                        else Q(account_status=status))
@@ -266,6 +270,8 @@ def directory_context(request, *, legacy=False, photographers=False):
         summary_keys=("photographer_profiles","individual","studio","owner_onboarding_incomplete")
     summaries = [metrics[name] for name in summary_keys if name in metrics]
     label, _, definition, _ = FILTERS[key]
+    if segment is not None:
+        label, definition = segment_label, segment_definition
     # Compatibility context for existing internal baseline callers; it contains
     # projected objects, not full User or profile ORM instances.
     compat = [{"user":SimpleNamespace(pk=row["pk"], email=row["email"],
@@ -282,6 +288,7 @@ def directory_context(request, *, legacy=False, photographers=False):
             "status_options":[("all","All statuses"),*User.AccountStatus.choices,("unknown","Unknown status")],
             "sort_options":[("newest","Newest first"),("oldest","Oldest first")],
             "workspace_options":[("all","All workspace types"),("individual","Individual"),("studio","Studio"),("unknown","Unknown type")],
+            "segment_route":segment is not None,"segment_day":segment_day if segment is not None else None,
             "legacy_route":legacy,"photographers_route":photographers,"show_plan":show_plan,"metric":key,"label":label,"definition":definition,
             "start":start,"end":end,"page_size":PAGE_SIZE,
             "customer_tab":"photographers" if key in OWNER_COHORTS else "customers"}
