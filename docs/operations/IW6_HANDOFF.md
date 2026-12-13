@@ -27,3 +27,6 @@ Owner reviewed IW6.5.11 video and requested all seven visual substories; explici
 
 ## IW6.5.12 visual alignment correction
 Owner video shows uneven card heights within the analysis and operations rows. Premium CSS now stretches paired panels to the tallest natural card; composition centers within the available space and workspace tiles/facts use the remaining height. KPI label/value rows align, with no fixed panel heights and natural single-column layouts. CSS-only; no functional test rerun requested. Actual visual confirmation pending.
+
+## IW6.5.12 compact metric correction
+Owner screenshots showed KPI arrows near center and excessively stretched photographer tiles. Replace KPI inner grid with explicit title/value/caption and right-hand icon/action columns; whole card retains original cohort href. Replace five photographer metric tiles/facts with one compact linked ledger, no inflated nested cards. Preserve equal-height outer panels and mobile stack. No service, authorization, route or data changes; visual verification pending, no functional retest requested.
