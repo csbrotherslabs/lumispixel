@@ -1,6 +1,6 @@
 <div class="iw66-summary-head">
-  <div><h2>Population summary</h2><p>Unfiltered {% if legacy_route %}profile-based{% else %}operational{% endif %} snapshot · {{ snapshot_status|title }}{% if snapshot_at %} · {{ snapshot_at|date:"M j, Y H:i T" }}{% endif %}</p></div>
-  {% if legacy_route %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=operational">All operational customers <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}<a href="{% url 'internal_ops:customers' %}">Profile-based directory <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+  <div><h2>Population summary</h2><p>Unfiltered {% if photographers_route %}owned workspace{% elif legacy_route %}profile-based{% else %}operational{% endif %} snapshot · {{ snapshot_status|title }}{% if snapshot_at %} · {{ snapshot_at|date:"M j, Y H:i T" }}{% endif %}</p></div>
+  {% if photographers_route %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=member_accounts">Studio member accounts <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% elif legacy_route %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=operational">All operational customers <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}<a href="{% url 'internal_ops:customers' %}">Profile-based directory <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
 </div>
 <section class="iw66-summary" aria-label="Unfiltered snapshot population">
   {% for metric in summaries %}<article><span>{{ metric.label }}</span><strong>{% if metric.value is None %}Unavailable{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong></article>{% endfor %}
@@ -24,7 +24,7 @@
   <p class="iw66-search-help">Full email or UUID matches exactly. Other searches match names, email and owned business names; 1–2 characters match field prefixes.</p>
   <div class="lp-internal-table-region iw66-table" role="region" aria-label="{% if legacy_route %}Customer accounts table scroll area{% else %}Customer cohort table{% endif %}" tabindex="0">
     <table class="lp-internal-table li-customer-table" aria-label="Customer accounts">
-      <thead><tr><th scope="col">Customer</th><th scope="col">Account type</th><th scope="col">Status</th>{% if show_plan %}<th scope="col">Plan</th>{% endif %}{% if photographers_route %}<th scope="col">Workspace type</th><th scope="col">Onboarding</th>{% endif %}<th scope="col">Joined</th><th scope="col">Account</th></tr></thead>
+      <thead><tr><th scope="col">Customer</th><th scope="col">Account type</th><th scope="col">Status</th>{% if show_plan %}<th scope="col">Plan</th>{% endif %}{% if photographers_route %}<th scope="col">Workspace type</th><th scope="col">Onboarding</th>{% endif %}<th scope="col">Joined</th><th scope="col">{% if photographers_route %}Workspace{% else %}Account{% endif %}</th></tr></thead>
       <tbody>{% for row in rows %}<tr data-customer-id="{{ row.pk }}">
         <td><div class="li-customer-id"><span aria-hidden="true">{{ row.display_name|slice:":1"|upper }}</span><div><strong>{{ row.display_name }}</strong><small>{{ row.email }}{% if row.business_name %} · {{ row.business_name }}{% endif %}</small></div></div></td>
         <td><div class="li-type-tags"><span>{{ row.classification }}</span>{% if row.has_member and row.legacy %}<span>Studio member</span>{% endif %}</div></td>

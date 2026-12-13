@@ -16,7 +16,7 @@ GALLERY_LIMIT=10000
 def label(choices,value):
     return dict(choices).get(value,"Unknown")
 
-def workspace_resources(actor, workspace_id):
+def _workspace_resources(actor, workspace_id):
     """Private helper: caller must resolve canonical owned workspace first."""
     result={}
     if has_capability(actor,Capability.BILLING_READ):
@@ -37,9 +37,11 @@ def workspace_resources(actor, workspace_id):
 def owned_workspace(actor, workspace_id):
     """Exact owned profile; no resource or tenant data inherited from members."""
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.PHOTOGRAPHER_READ)
-    row=PhotographerProfile.objects.filter(pk=workspace_id).values("pk","user_id","business_name","display_name",
-        "business_type","created_at","onboarding_completed","public_profile_enabled",
-        "user__account_status","user__is_active","user__first_name","user__last_name","user__email").first()
+    fields=["pk","user_id","business_name","display_name","business_type","created_at","onboarding_completed",
+        "public_profile_enabled","user__account_status","user__is_active","user__first_name","user__last_name","user__email"]
+    if has_capability(current,Capability.CUSTOMER_SECURITY_READ):
+        fields.append("verification_status")
+    row=PhotographerProfile.objects.filter(pk=workspace_id).values(*fields).first()
     if row is None:
         return None
     row["name"]=row["business_name"] or row["display_name"] or f"Workspace {workspace_id}"
@@ -47,13 +49,12 @@ def owned_workspace(actor, workspace_id):
     row["owner_email"]=row.pop("user__email")
     row["status_label"]=label(User.AccountStatus.choices,row.pop("user__account_status"))
     row["business_label"]=label(PhotographerProfile.BusinessType.choices,row["business_type"])
-    if has_capability(current,Capability.CUSTOMER_SECURITY_READ):
-        row["verification"]=PhotographerProfile.objects.filter(pk=workspace_id).values_list("verification_status",flat=True).first()
-        row["verification"]=label(PhotographerProfile.VerificationStatus.choices,row["verification"])
+    if "verification_status" in row:
+        row["verification"]=label(PhotographerProfile.VerificationStatus.choices,row.pop("verification_status"))
     members=list(_member_rows().filter(studio_id=workspace_id).exclude(user_id=row["user_id"]).order_by("pk").values("user_id","role","status")[:RELATION_LIMIT+1])
     row["members"]=members[:RELATION_LIMIT]
     row["more_members"]=len(members)>RELATION_LIMIT
-    row["resources"]=workspace_resources(current,workspace_id)
+    row["resources"]=_workspace_resources(current,workspace_id)
     return row
 
 def customer_context(actor,user_id):
@@ -91,7 +92,7 @@ def customer_context(actor,user_id):
         if owner:
             owned={"pk":owner,"name":row["photographer_profile__business_name"] or row["photographer_profile__display_name"] or f"Workspace {owner}",
                 "type":label(PhotographerProfile.BusinessType.choices,row["photographer_profile__business_type"])}
-            resources=workspace_resources(current,owner)
+            resources=_workspace_resources(current,owner)
         members=_member_rows().filter(user_id=user_id)
         if owner:
             members=members.exclude(studio_id=owner)

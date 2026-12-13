@@ -56,6 +56,8 @@ def available_transitions(status,is_active):
 @transaction.atomic
 def request_lifecycle(actor,user_id,*,expected_status,desired_status,expected_is_active,reason):
     _enabled()
+    if not isinstance(user_id,UUID):
+        raise ValueError("A customer UUID is required.")
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.CUSTOMER_LIFECYCLE_REQUEST)
     department=Department.objects.filter(code="executive",is_active=True).first()
     if department is None:
@@ -102,6 +104,8 @@ def can_open_execution(actor,approval):
 @transaction.atomic
 def execute_lifecycle(actor,approval_id,*,note):
     _enabled()
+    if not isinstance(approval_id,UUID):
+        raise ValueError("An approval UUID is required.")
     if not isinstance(note,str) or not note.strip() or len(note)>4000:
         raise ValueError("A bounded execution note is required.")
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.CUSTOMER_LIFECYCLE_EXECUTE)

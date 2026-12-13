@@ -222,8 +222,7 @@ def directory_context(request, *, legacy=False, photographers=False):
     keys, nav = _page(request, qs, SORTS[sort], term=term, sparse=sparse)
     # Recheck all filters and relationship predicates on hydration, including
     # search. A concurrent change may shorten a page; cursor still advances.
-    # Subscription projection remains available only on the legacy route,
-    # where it was already part of the existing customer-read contract.
+    # Legacy plan display now also requires billing capability (IW6.7).
     fields = ["pk", "email", "first_name", "last_name", "date_joined", "account_status",
               "client_profile__pk", "photographer_profile__pk", "has_member",
               "photographer_profile__business_name"]
@@ -279,7 +278,7 @@ def directory_context(request, *, legacy=False, photographers=False):
             "summaries":summaries,"snapshot_status":snapshot["status"],
             "snapshot_at":snapshot["calculated_at"],"query":term,"account_type":kind,
             "status_filter":status,"sort":sort,"workspace_filter":workspace,
-            "type_options":[(k,TYPE_LABELS[k]) for k in TYPES if not legacy or k!="membership_only"],
+            "type_options":[(k,TYPE_LABELS[k]) for k in TYPES if (not legacy or k!="membership_only") and (not photographers or k in ("all","photographer","photographer_only","dual_profile","member"))],
             "status_options":[("all","All statuses"),*User.AccountStatus.choices,("unknown","Unknown status")],
             "sort_options":[("newest","Newest first"),("oldest","Oldest first")],
             "workspace_options":[("all","All workspace types"),("individual","Individual"),("studio","Studio"),("unknown","Unknown type")],
