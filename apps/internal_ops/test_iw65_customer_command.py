@@ -123,8 +123,8 @@ class CustomerCommandTests(TestCase):
             self.assertEqual(len(response.context["rows"]),metric["value"],key)
         response=self.client.get(self.cohort,{"metric":"membership_only"})
         self.assertEqual([row["pk"] for row in response.context["rows"]],[self.member.pk])
-        self.assertContains(response,"Customer 360 pending")
-        self.assertNotContains(response,reverse("internal_ops:customer_detail",args=[self.member.pk]))
+
+        self.assertContains(response,reverse("internal_ops:customer_detail",args=[self.member.pk]))
         end=utc_day(timezone.now())
         response=self.client.get(self.cohort,{"metric":"operational","start":(end-timedelta(days=7)).isoformat(),"end":end.isoformat()})
         self.assertEqual(len(response.context["rows"]),2)

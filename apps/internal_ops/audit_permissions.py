@@ -16,6 +16,7 @@ from .models import InternalAuditEvent
 # Exact action/category/target contracts. New writers require explicit review.
 CONTRACTS = {
     "internal.dashboard.view": ("access", "internal_workspace", "Opened LumisPixel Internal"),
+    "internal.photographer.view": ("customer", "photographer_profile", "Viewed photographer workspace"),
     "internal.customer.view": ("customer", "accounts.User", "Viewed customer account"),
     "employee.created": ("employee", "employee_profile", "Created employee"),
     "employee.updated": ("employee", "employee_profile", "Updated employee"),
@@ -73,6 +74,8 @@ def visible_audit_events(user, events):
         allowed |= Q(category="system", target_type__in=("system_alert", "system_monitor"))
     if has_capability(user, Capability.AUDIT_EXPORT, profile):
         allowed |= Q(category="security", action="audit.export.csv")
+    if not has_capability(user, Capability.PHOTOGRAPHER_READ, profile):
+        events=events.exclude(action="internal.photographer.view")
     return events.filter(known_event_condition() & allowed)
 
 

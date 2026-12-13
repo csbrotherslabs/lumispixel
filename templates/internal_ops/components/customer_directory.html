@@ -8,7 +8,7 @@
 {% if snapshot_status != "measured" %}<p class="iw65-notice" role="status">{% if snapshot_status == "stale" %}Showing last valid population totals. Live records may differ.{% else %}Population totals unavailable. Live search remains available.{% endif %}</p>{% endif %}
 <section class="lp-internal-panel iw6512-table-panel iw66-records">
   <div class="iw6512-table-heading"><div><h2>Customer records</h2><p>Live results · Up to {{ page_size }} records per page · No filtered total</p></div><span class="li-readonly-badge"><i class="bi bi-eye" aria-hidden="true"></i> Read only</span></div>
-  {% if not legacy_route and metric != "operational" or start %}<div class="iw66-cohort-label"><strong>{{ label }}</strong>{% if start %}<span>{{ start|date:"Y-m-d" }} to {{ end|date:"Y-m-d" }} (exclusive, UTC)</span>{% endif %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=operational">Clear cohort</a></div>{% endif %}
+  {% if not photographers_route and not legacy_route and metric != "operational" or start %}<div class="iw66-cohort-label"><strong>{{ label }}</strong>{% if start %}<span>{{ start|date:"Y-m-d" }} to {{ end|date:"Y-m-d" }} (exclusive, UTC)</span>{% endif %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=operational">Clear cohort</a></div>{% endif %}
   <form method="get" class="li-customer-filters lp-internal-filters iw66-filters" aria-label="Filter records">
     {% if not legacy_route %}<input type="hidden" name="metric" value="{{ metric }}">{% if start %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">{% endif %}{% endif %}
     <label class="iw66-search-label"><span>Search</span><span class="li-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" maxlength="254" placeholder="Name, email, business or ID" aria-label="Search name, email, business or ID"></span></label>
@@ -18,21 +18,21 @@
     <label><span>Sort</span><select name="sort" aria-label="Sort by">{% for value,text in sort_options %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
     <div class="iw66-actions">
       <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
-      <a class="iw66-clear" href="{% if legacy_route %}{% url 'internal_ops:customers' %}{% else %}{% url 'internal_ops:customer_cohort' %}?metric={{ metric }}{% if start %}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endif %}{% endif %}">Clear filters</a>
+      <a class="iw66-clear" href="{% if photographers_route %}{% url 'internal_ops:photographer_list' %}{% elif legacy_route %}{% url 'internal_ops:customers' %}{% else %}{% url 'internal_ops:customer_cohort' %}?metric={{ metric }}{% if start %}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endif %}{% endif %}">Clear filters</a>
     </div>
   </form>
   <p class="iw66-search-help">Full email or UUID matches exactly. Other searches match names, email and owned business names; 1–2 characters match field prefixes.</p>
   <div class="lp-internal-table-region iw66-table" role="region" aria-label="{% if legacy_route %}Customer accounts table scroll area{% else %}Customer cohort table{% endif %}" tabindex="0">
     <table class="lp-internal-table li-customer-table" aria-label="Customer accounts">
-      <thead><tr><th scope="col">Customer</th><th scope="col">Account type</th><th scope="col">Status</th>{% if legacy_route %}<th scope="col">Plan</th>{% endif %}<th scope="col">Joined</th><th scope="col">Account</th></tr></thead>
+      <thead><tr><th scope="col">Customer</th><th scope="col">Account type</th><th scope="col">Status</th>{% if show_plan %}<th scope="col">Plan</th>{% endif %}{% if photographers_route %}<th scope="col">Workspace type</th><th scope="col">Onboarding</th>{% endif %}<th scope="col">Joined</th><th scope="col">Account</th></tr></thead>
       <tbody>{% for row in rows %}<tr data-customer-id="{{ row.pk }}">
         <td><div class="li-customer-id"><span aria-hidden="true">{{ row.display_name|slice:":1"|upper }}</span><div><strong>{{ row.display_name }}</strong><small>{{ row.email }}{% if row.business_name %} · {{ row.business_name }}{% endif %}</small></div></div></td>
         <td><div class="li-type-tags"><span>{{ row.classification }}</span>{% if row.has_member and row.legacy %}<span>Studio member</span>{% endif %}</div></td>
         <td><span class="li-account-status is-{{ row.account_status }}">{{ row.status_label }}</span></td>
-        {% if legacy_route %}<td>{{ row.plan_name|default:"—" }}</td>{% endif %}
+        {% if show_plan %}<td>{{ row.plan_name|default:"—" }}</td>{% endif %}{% if photographers_route %}<td>{{ row.workspace_type|title }}</td><td>{{ row.workspace_onboarding|yesno:"Complete,Incomplete" }}</td>{% endif %}
         <td>{{ row.date_joined|date:"M j, Y" }}</td>
-        <td>{% if row.legacy %}<a class="li-row-action" href="{% url 'internal_ops:customer_detail' row.pk %}">Open account <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}<span class="iw6512-pending">Customer 360 pending</span>{% endif %}</td>
-      </tr>{% empty %}<tr><td colspan="{% if legacy_route %}6{% else %}5{% endif %}" class="lp-internal-empty"><div class="iw66-empty"><i class="bi bi-search" aria-hidden="true"></i><strong>No matching current customers</strong><span>Try a different search or clear filters.</span></div></td></tr>{% endfor %}</tbody>
+        <td>{% if photographers_route %}<a class="li-row-action" href="{% url 'internal_ops:photographer_detail' row.workspace_id %}">Open workspace <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}<a class="li-row-action" href="{% url 'internal_ops:customer_detail' row.pk %}">Open account <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="{% if photographers_route %}7{% elif show_plan %}6{% else %}5{% endif %}" class="lp-internal-empty"><div class="iw66-empty"><i class="bi bi-search" aria-hidden="true"></i><strong>No matching current customers</strong><span>Try a different search or clear filters.</span></div></td></tr>{% endfor %}</tbody>
     </table>
   </div>
   <div class="iw66-footer"><span>Showing {{ rows|length }} live records{% if navigation.next_url %} · More available{% endif %}</span><nav aria-label="Customer record pages">

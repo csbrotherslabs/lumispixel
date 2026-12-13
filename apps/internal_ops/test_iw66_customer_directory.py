@@ -65,8 +65,8 @@ class CustomerDirectoryTests(TestCase):
         response=self.client.get(self.legacy)
         self.assertEqual(set(self.ids(response)),{self.client_user.pk,self.owner.pk,self.dual.pk,self.unknown.pk})
         self.assertEqual([x["user"].pk for x in response.context["customer_rows"]],self.ids(response))
-        self.assertContains(self.client.get(self.url,{"type":"membership_only"}),"Customer 360 pending")
-        self.assertNotContains(self.client.get(self.url,{"type":"membership_only"}),
+
+        self.assertContains(self.client.get(self.url,{"type":"membership_only"}),
             reverse("internal_ops:customer_detail",args=[self.member.pk]))
 
     def test_exact_email_uuid_and_noncustomer(self):

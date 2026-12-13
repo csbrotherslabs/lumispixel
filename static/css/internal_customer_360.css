@@ -1,0 +1,14 @@
+.li-body .iw67-detail{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.li-body .iw67-detail .li-account-hero{background:linear-gradient(112deg,#171d27,#1e2632 72%,#30202c);color:#fff}
+.li-body .iw67-detail .li-account-hero h1{color:#fff}
+.li-body .iw67-detail .li-account-hero p,.li-body .iw67-detail .li-account-hero small{color:#d1d6df}
+.li-body .iw67-detail .li-account-hero .li-kicker{color:#f0a3b4}
+.li-body .iw67-detail .li-detail-heading h2{color:var(--cu-ink);font-weight:720}
+.li-body .iw67-detail .iw67-section-nav{display:flex;flex-wrap:wrap;gap:8px;padding:7px;margin:12px 0;background:#fff;border:1px solid var(--cu-line);border-radius:10px}
+.iw67-section-nav a{padding:8px 12px;color:var(--cu-accent);font-size:13px;font-weight:650;text-decoration:none;border-radius:6px}
+.iw67-section-nav a:hover{background:var(--cu-accent-soft)}
+.li-body .iw67-detail .li-mini-activity article{display:grid;gap:5px}
+.li-body .iw67-detail .li-mini-activity a{color:var(--cu-accent);text-decoration:none}
+.li-body .iw67-detail .li-account-main,.li-body .iw67-detail .li-account-side{min-width:0}
+.li-body .iw67-detail section[id]{scroll-margin-top:90px}
+@media(max-width:560px){.li-body .iw67-detail .li-account-hero{flex-wrap:wrap}.li-body .iw67-detail .li-account-hero .li-account-identity{width:100%;min-width:0}}

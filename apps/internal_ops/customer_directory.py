@@ -196,13 +196,13 @@ def _page(request, qs, order, *, term='', sparse=False):
     return keys, nav
 
 
-def directory_context(request, *, legacy=False):
-    key = "legacy" if legacy else request.GET.get("metric", "operational")
+def directory_context(request, *, legacy=False, photographers=False):
+    key = "photographer_profiles" if photographers else "legacy" if legacy else request.GET.get("metric", "operational")
     if key not in FILTERS:
         raise ValueError("Unknown customer metric.")
     # Keep legacy route's scope fixed; do not accept arbitrary cohort overrides.
     start = end = None
-    if not legacy:
+    if not legacy and not photographers:
         raw_start, raw_end = request.GET.get("start"), request.GET.get("end")
         start = date.fromisoformat(raw_start) if raw_start is not None else None
         end = date.fromisoformat(raw_end) if raw_end is not None else None
@@ -227,7 +227,11 @@ def directory_context(request, *, legacy=False):
     fields = ["pk", "email", "first_name", "last_name", "date_joined", "account_status",
               "client_profile__pk", "photographer_profile__pk", "has_member",
               "photographer_profile__business_name"]
-    if legacy:
+    from .access import Capability, has_capability
+    show_plan = legacy and has_capability(request.user, Capability.BILLING_READ)
+    if photographers:
+        fields.extend(('photographer_profile__business_type','photographer_profile__onboarding_completed'))
+    if show_plan:
         fields.append("photographer_profile__billing_subscription__plan__name")
     bounded = scoped.filter(pk__in=[pk for _, pk in keys])
     # Search revalidation on the selected IDs uses direct predicates.
@@ -248,6 +252,10 @@ def directory_context(request, *, legacy=False):
                    business_name=row.pop("photographer_profile__business_name") or "",
                    status_label=dict(User.AccountStatus.choices).get(row["account_status"], "Unknown status"),
                    plan_name=row.pop("photographer_profile__billing_subscription__plan__name", None))
+        if photographers:
+            row["workspace_id"]=p
+            row["workspace_type"]=row.pop("photographer_profile__business_type")
+            row["workspace_onboarding"]=row.pop("photographer_profile__onboarding_completed")
         rows.append(row)
     snapshot = command_snapshot(request.user)
     metrics = snapshot["metrics"]
@@ -255,6 +263,8 @@ def directory_context(request, *, legacy=False):
         return metrics[name]["value"] if name in metrics else None
     summary_keys = ("legacy","client_profiles","photographer_profiles") if legacy else (
         "operational","client_only","photographer_only","dual_profile","membership_only")
+    if photographers:
+        summary_keys=("photographer_profiles","individual","studio","owner_onboarding_incomplete")
     summaries = [metrics[name] for name in summary_keys if name in metrics]
     label, _, definition, _ = FILTERS[key]
     # Compatibility context for existing internal baseline callers; it contains
@@ -273,6 +283,6 @@ def directory_context(request, *, legacy=False):
             "status_options":[("all","All statuses"),*User.AccountStatus.choices,("unknown","Unknown status")],
             "sort_options":[("newest","Newest first"),("oldest","Oldest first")],
             "workspace_options":[("all","All workspace types"),("individual","Individual"),("studio","Studio"),("unknown","Unknown type")],
-            "legacy_route":legacy,"metric":key,"label":label,"definition":definition,
+            "legacy_route":legacy,"photographers_route":photographers,"show_plan":show_plan,"metric":key,"label":label,"definition":definition,
             "start":start,"end":end,"page_size":PAGE_SIZE,
             "customer_tab":"photographers" if key in OWNER_COHORTS else "customers"}
