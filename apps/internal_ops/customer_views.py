@@ -1,3 +1,5 @@
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
@@ -5,6 +7,17 @@ from .access import Capability
 from .decorators import internal_capability_required
 from .customer_directory import directory_context
 from .customer_360 import customer_context, audit_customer_view, owned_workspace
+
+def _customer_queryset():
+    """Legacy IW5 registered-customer population; excludes membership-only accounts.
+
+    Kept for existing intelligence and diagnostic consumers. Operational
+    detail and directory routes use their own IW6 population contracts.
+    """
+    return get_user_model().objects.filter(
+        Q(client_profile__isnull=False) | Q(photographer_profile__isnull=False)
+    ).order_by("-date_joined", "-pk")
+
 
 @internal_capability_required(Capability.CUSTOMER_READ)
 @require_safe

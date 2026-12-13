@@ -122,3 +122,19 @@ class Operations360Tests(TestCase):
             self.assertIsNone(response.context["resources"]["billing"])
             self.assertIsNone(response.context["resources"]["ai"])
         self.assertEqual(before,(Subscription.objects.count(),AIUsageAccount.objects.count(),AIUsagePeriod.objects.count()))
+
+    def test_legacy_intelligence_population_unchanged(self):
+        from .customer_views import _customer_queryset
+        from .intelligence_customers import _customer_readings
+        from types import SimpleNamespace
+        from datetime import timedelta
+        from django.utils import timezone
+        self.assertEqual(set(_customer_queryset().values_list("pk", flat=True)),
+            {self.owner.pk, self.other.pk, self.client_user.pk})
+        now = timezone.now()
+        readings = {r.key: r.value for r in _customer_readings(
+            SimpleNamespace(start=now-timedelta(days=1), end=now))}
+        self.assertEqual(readings["customer.registered"], 3)
+        self.assertEqual(readings["customer.photographers"], 2)
+        self.assertEqual(readings["customer.clients"], 2)
+        self.assertEqual(readings["customer.overlap"], 1)
