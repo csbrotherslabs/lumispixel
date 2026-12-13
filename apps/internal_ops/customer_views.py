@@ -1,11 +1,13 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, render
+from django.http import HttpResponseBadRequest
+from django.views.decorators.http import require_safe
 
 from apps.galleries.models import Gallery
 
 from .access import Capability, has_capability
-from .pagination import window
+from .customer_directory import directory_context
 from .data_projection import read_ai_balance
 from .decorators import internal_capability_required
 from .models import InternalAuditEvent, SupportTicket
@@ -34,38 +36,13 @@ def _customer_queryset():
 
 
 @internal_capability_required(Capability.CUSTOMER_READ)
+@require_safe
 def customer_list(request):
-    query = request.GET.get("q", "").strip()
-    account_type = request.GET.get("type", "all").strip().lower()
-    status = request.GET.get("status", "all").strip().lower()
-    customers = _customer_queryset().select_related("client_profile", "photographer_profile", "photographer_profile__billing_subscription__plan")
-    if query:
-        customers = customers.filter(Q(email__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(photographer_profile__business_name__icontains=query) | Q(photographer_profile__display_name__icontains=query) | Q(client_profile__display_name__icontains=query))
-    if account_type == "photographer":
-        customers = customers.filter(photographer_profile__isnull=False)
-    elif account_type == "client":
-        customers = customers.filter(client_profile__isnull=False)
-    if status != "all" and status in dict(User.AccountStatus.choices):
-        customers = customers.filter(account_status=status)
-
-    totals = _customer_queryset().aggregate(customer_count=Count("pk"),
-        photographer_count=Count("pk", filter=Q(photographer_profile__isnull=False)),
-        client_count=Count("pk", filter=Q(client_profile__isnull=False)))
-    customer_rows = []
-    page_rows, navigation = window(request, customers, ("-date_joined", "-pk"))
-    for customer in page_rows:
-        photographer = getattr(customer, "photographer_profile", None)
-        subscription = getattr(photographer, "billing_subscription", None) if photographer else None
-        customer_rows.append({"user": customer, "photographer": photographer, "client": getattr(customer, "client_profile", None), "subscription": subscription})
-
-    return render(request, "internal_ops/customers/list.html", {
-        "customer_rows": customer_rows,
-        "navigation": navigation,
-        "query": query,
-        "account_type": account_type,
-        "status_filter": status,
-        **totals,
-    })
+    try:
+        context = directory_context(request, legacy=True)
+    except (ValueError, OverflowError):
+        return HttpResponseBadRequest("Invalid customer directory filters.")
+    return render(request, "internal_ops/customers/list.html", context)
 
 
 @internal_capability_required(Capability.CUSTOMER_READ)

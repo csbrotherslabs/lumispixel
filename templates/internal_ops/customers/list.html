@@ -2,69 +2,15 @@
 {% load static %}
 {% block title %}Customers | LumisPixel Internal{% endblock %}
 {% block page_title %}Customer Operations{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}">{% endblock %}
-{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_command.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_directory.css' %}">{% endblock %}
 {% block content %}
-<div class="iw6512 iw6512-directory">
+<div class="iw6512 iw6512-directory iw66-directory">
 <section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero iw65-hero">
-    <div>
-        <span class="li-kicker li-kicker--light">Customer & Account Operations</span>
-        <h1>Customers</h1>
-        <p>Search LumisPixel accounts and review customer status, account type, plan, and workspace context.</p>
-    </div>
-    <div class="li-page-head__aside">
-        <span class="li-page-head__label">Workspace mode</span>
-        <strong>Read-only operations</strong>
-        <small>Review account context without changing customer data.</small>
-    </div>
+  <div><span class="li-kicker li-kicker--light">Customer & Account Operations</span><h1>Customers</h1><p>Search and investigate profile-based accounts.</p></div>
+  <div class="iw65-freshness"><span class="iw65-freshness-label">Directory mode</span><strong class="iw65-freshness-state"><i class="bi bi-eye" aria-hidden="true"></i> Read only</strong><small>Live records · Up to {{ page_size }} per page</small></div>
 </section>
-{% include "internal_ops/components/customer_module_nav.html" with customer_tab="customers" %}
-
-<section class="li-customer-stats lp-internal-metrics" aria-label="Customer account summary">
-    {% include "photographer_workspace/components/kpi_card.html" with label="Total customer accounts" value=customer_count icon="bi-people" supporting_text="Profile-based customer accounts" progress_value=None only %}
-    {% include "photographer_workspace/components/kpi_card.html" with label="Photographer accounts" value=photographer_count icon="bi-camera" supporting_text="Photographers and studio accounts" progress_value=None only %}
-    {% include "photographer_workspace/components/kpi_card.html" with label="Client accounts" value=client_count icon="bi-person-heart" supporting_text="Client-side LumisPixel accounts" progress_value=None only %}
-</section>
-
-<section class="li-customer-panel lp-internal-panel iw6512-table-panel">
-    <div class="iw6512-table-heading"><div><h2>Customer records</h2><p>Profile-based directory</p></div><span class="li-readonly-badge"><i class="bi bi-eye" aria-hidden="true"></i> Read only</span></div>
-    <form method="get" class="li-customer-filters lp-internal-filters" aria-label="Filter records">
-        <label class="li-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" placeholder="Search name, email, or business" aria-label="Search name, email, or business"></label>
-        <select name="type" aria-label="Account type">
-            <option value="all" {% if account_type == 'all' %}selected{% endif %}>All account types</option>
-            <option value="photographer" {% if account_type == 'photographer' %}selected{% endif %}>Photographers</option>
-            <option value="client" {% if account_type == 'client' %}selected{% endif %}>Clients</option>
-        </select>
-        <select name="status" aria-label="Account status">
-            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All statuses</option>
-            <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
-            <option value="restricted" {% if status_filter == 'restricted' %}selected{% endif %}>Restricted</option>
-            <option value="suspended" {% if status_filter == 'suspended' %}selected{% endif %}>Suspended</option>
-            <option value="deactivated" {% if status_filter == 'deactivated' %}selected{% endif %}>Deactivated</option>
-        </select>
-        <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i><span>Apply filters</span></button>
-        {% if query or account_type != 'all' or status_filter != 'all' %}<a class="li-filter-clear" href="{% url 'internal_ops:customers' %}">Clear</a>{% else %}<span class="li-filter-clear li-filter-clear--placeholder" aria-hidden="true">Clear</span>{% endif %}
-    </form>
-
-    <div class="li-customer-table-wrap lp-internal-table-region" role="region" aria-label="Customer accounts table scroll area" tabindex="0">
-        <table class="li-customer-table lp-internal-table" aria-label="Customer accounts">
-            <thead><tr><th scope="col">Customer</th><th scope="col">Account type</th><th scope="col">Status</th><th scope="col">Plan</th><th scope="col">Joined</th><th scope="col"><span class="lp-sr-only">Actions</span></th></tr></thead>
-            <tbody>
-            {% for row in customer_rows %}
-                <tr>
-                    <td><div class="li-customer-id"><span aria-hidden="true">{{ row.user.first_name|default:row.user.email|slice:":1"|upper }}</span><div><strong>{{ row.user.display_name }}</strong><small>{{ row.user.email }}{% if row.photographer.business_name %} · {{ row.photographer.business_name }}{% endif %}</small></div></div></td>
-                    <td><div class="li-type-tags">{% if row.photographer %}<span>Photographer</span>{% endif %}{% if row.client %}<span>Client</span>{% endif %}</div></td>
-                    <td><span class="li-account-status is-{{ row.user.account_status }}">{{ row.user.get_account_status_display }}</span></td>
-                    <td>{% if row.subscription %}<strong>{{ row.subscription.plan.name }}</strong>{% else %}<span class="li-muted">—</span>{% endif %}</td>
-                    <td>{{ row.user.date_joined|date:"M j, Y" }}</td>
-                    <td><a class="li-row-action" href="{% url 'internal_ops:customer_detail' row.user.pk %}">Open account <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="6" class="lp-internal-empty"><div class="li-empty">No customer accounts match these filters.</div></td></tr>
-            {% endfor %}
-            </tbody>
-        </table>{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Record pages" %}
-    </div>
-</section>
+{% include "internal_ops/components/customer_module_nav.html" %}
+{% include "internal_ops/components/customer_directory.html" %}
 </div>
 {% endblock %}

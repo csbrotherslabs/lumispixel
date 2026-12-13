@@ -8,10 +8,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 
 from .access import Capability
-from .customer_command import DAYS,FILTERS,STATUS_KEYS,command_snapshot,live_cohort
-from .customer_identity import classify
+from .customer_command import DAYS,STATUS_KEYS,command_snapshot
 from .decorators import internal_capability_required
-from .pagination import window
+from .customer_directory import directory_context
 
 
 # Presentation-only helpers. Inputs are validated aggregate counts, never source rows.
@@ -106,26 +105,8 @@ def customer_command_center(request):
 @internal_capability_required(Capability.CUSTOMER_READ)
 @require_safe
 def customer_cohort(request):
-    key=request.GET.get("metric","operational")
-    if key not in FILTERS:
-        return HttpResponseBadRequest("Unknown customer metric.")
     try:
-        raw_start,raw_end=request.GET.get("start"),request.GET.get("end")
-        start=date.fromisoformat(raw_start) if raw_start is not None else None
-        end=date.fromisoformat(raw_end) if raw_end is not None else None
-        qs=live_cohort(request.user,key,start=start,end=end)
-    except (ValueError,OverflowError):
-        return HttpResponseBadRequest("Invalid registration range.")
-    rows,nav=window(request,qs.values("pk","email","first_name","last_name","date_joined",
-        "account_status","client_profile__pk","photographer_profile__pk","has_member"),
-        ("-date_joined","-pk"))
-    for row in rows:
-        c,p=row.pop("client_profile__pk"),row.pop("photographer_profile__pk")
-        row["classification"]=classify(client=c is not None,owner=p is not None,
-                                       member=row.pop("has_member")).value.replace("_"," ").title()
-        row["legacy"]=c is not None or p is not None
-        row["display_name"]=(row.pop("first_name")+" "+row.pop("last_name")).strip() or row["email"]
-    label,_,definition,_=FILTERS[key]
-    return render(request,"internal_ops/customers/cohort.html",{
-        "rows":rows,"navigation":nav,"label":label,"definition":definition,"start":start,"end":end,
-        "customer_tab":"photographers" if key in ("photographer_profiles","studio","individual","business_unknown","owner_onboarding_incomplete","member_accounts") else "customers"})
+        context=directory_context(request)
+    except (ValueError, OverflowError):
+        return HttpResponseBadRequest("Invalid customer directory filters or registration range.")
+    return render(request,"internal_ops/customers/cohort.html",context)
