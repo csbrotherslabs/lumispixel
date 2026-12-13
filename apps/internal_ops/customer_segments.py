@@ -84,6 +84,6 @@ def segment_scope(actor,key,raw_day):
         raise PermissionDenied
     day=date.fromisoformat(raw_day) if raw_day is not None else utc_day(timezone.now())
     # Historical cutoff is only an age/registration boundary, not historical status.
-    if day>utc_day(timezone.now()) or day<utc_day(timezone.now())-timedelta(days=90):
+    if day>utc_day(timezone.now()) or day<date(1970,1,1):
         raise ValueError("Unsupported segment date.")
     return metric,label,definition,day,predicate(key,day)

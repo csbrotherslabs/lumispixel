@@ -13,6 +13,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import connections
 from django.db.models import Q, Value
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -41,7 +42,7 @@ OWNER_COHORTS = frozenset(("photographer_profiles", "individual", "studio", "bus
                           "owner_onboarding_incomplete", "member_accounts"))
 
 
-def _search_predicates(term):
+def _search_predicates(term, *, profile_prefixes=True):
     """Use identical literal predicates for candidate selection and hydration."""
     lookup = "istartswith" if len(term) < 3 else "icontains"
     def matches(fields):
@@ -53,8 +54,10 @@ def _search_predicates(term):
     parts = term.split()
     if len(parts) == 2 and all(len(part) >= 3 for part in parts):
         account |= Q(first_name__icontains=parts[0], last_name__icontains=parts[1])
-    return (account, matches(("client_profile__display_name",)),
-            matches(("photographer_profile__display_name", "photographer_profile__business_name")))
+    client = "client_profile__" if profile_prefixes else ""
+    owner = "photographer_profile__" if profile_prefixes else ""
+    return (account, matches((client+"display_name",)),
+            matches((owner+"display_name", owner+"business_name")))
 
 
 def _exact(qs, term):
@@ -98,23 +101,41 @@ def _candidate_keys(qs, term, order, *, sparse=False):
         return list(_search(qs, term).order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
     if exact and (term or not sparse):
         return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
-    # Account matches can use the existing recent-user index for broad
-    # prefixes. Profile matches and sparse classifications use an unordered
-    # materialization before top-N ordering so unrelated users cannot dominate
-    # the ordered lookup. No raw user input is interpolated into SQL.
-    branches = [(exact_qs, True)] if exact else [
-        (qs.filter(pred), sparse or i != 0)
-        for i, pred in enumerate(_search_predicates(term))]
+    # Filter at the source grain BEFORE joining authorized user scope.
+    # In particular an owner business-name match must not force the account
+    # branch to walk the entire ordered customer population. Materialize
+    # matching canonical IDs once, then intersect live scope and seek before
+    # taking each prefix. Keep the recent-index short-prefix account path
+    # because common 1–2-character account prefixes can match nearly everyone.
     ordering = "joined DESC, user_id DESC" if order[0].startswith("-") else "joined ASC, user_id ASC"
     ctes, selects, parameters = [], [], []
-    for i, (branch, materialize_all) in enumerate(branches):
-        projected = branch.order_by().values_list("date_joined", "pk")
-        if not materialize_all:
-            projected = projected.order_by(*order)[:PAGE_SIZE+1]
-        sql, params = projected.query.get_compiler(using=qs.db).as_sql()
-        name = f"directory_branch_{i}"
-        ctes.append(f"{name}(joined,user_id) AS MATERIALIZED ({sql})")
+    def add_cte(name, columns, query):
+        sql, params = query.query.get_compiler(using=qs.db).as_sql()
+        ctes.append(f"{name}({columns}) AS MATERIALIZED ({sql})")
         parameters.extend(params)
+    if exact:
+        branches=[(exact_qs, True)]
+    else:
+        branches=[]
+        sources=(User,ClientProfile,PhotographerProfile)
+        source_predicates=_search_predicates(term,profile_prefixes=False)
+        for i,(source,pred) in enumerate(zip(sources,source_predicates)):
+            if i==0 and len(term)<3 and not sparse:
+                branches.append((qs.filter(pred),False))
+                continue
+            matches=source.objects.using(qs.db).filter(pred).order_by().values_list(
+                "pk" if i==0 else "user_id",flat=True)
+            name=f"directory_matches_{i}"
+            add_cte(name,"user_id",matches)
+            # Identifier is generated from a fixed three-source registry;
+            # search text, UUIDs and dates remain ORM-bound SQL parameters.
+            branches.append((qs.filter(pk__in=RawSQL(f"SELECT user_id FROM {name}",[],output_field=User._meta.pk)),True))
+    for i,(branch,materialize_all) in enumerate(branches):
+        projected=branch.order_by().values_list("date_joined","pk")
+        if not materialize_all:
+            projected=projected.order_by(*order)[:PAGE_SIZE+1]
+        name=f"directory_branch_{i}"
+        add_cte(name,"joined,user_id",projected)
         selects.append(f"(SELECT joined,user_id FROM {name} ORDER BY {ordering} LIMIT {PAGE_SIZE+1})")
     sql = ("WITH " + ", ".join(ctes) + " SELECT joined,user_id FROM ("
            + " UNION ".join(selects) + f") AS directory_keys ORDER BY {ordering} LIMIT {PAGE_SIZE+1}")

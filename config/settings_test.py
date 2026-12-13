@@ -108,3 +108,7 @@ MEDIA_SIGNING_SECRET = "test-only-gallery-signing-secret-not-for-deployment"
 # Never inherit a live intelligence schedule in test processes.
 IW5_AGGREGATION_ENABLED = False
 CELERY_BEAT_SCHEDULE = {k:v for k,v in CELERY_BEAT_SCHEDULE.items() if k != "iw5-executive-aggregation"}
+
+# Never inherit live administrative write switches; individual tests opt in.
+IW610_LIFECYCLE_ENABLED = False
+IW612_NOTES_WRITE_ENABLED = False

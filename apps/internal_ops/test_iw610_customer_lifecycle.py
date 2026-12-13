@@ -67,14 +67,18 @@ class LifecycleTests(TestCase):
         fresh.force_login(self.target)
         request.session=fresh.session
         self.assertTrue(get_user(request).is_authenticated)
-    def test_pending_duplicate_stale_and_tampered(self):
+    def test_pending_duplicate_and_stale(self):
         a=self.reviewed()
         with self.assertRaises(ValueError):
             self.request()
         User.objects.filter(pk=self.target.pk).update(session_generation=1)
         with self.assertRaises(ValueError):
             execute_lifecycle(self.admin,a.pk,note="Stale")
-        User.objects.filter(pk=self.target.pk).update(session_generation=0)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.account_status,"active")
+
+    def test_tampered_approval(self):
+        a=self.reviewed()
         ApprovalRequest.objects.filter(pk=a.pk).update(reason="Tampered")
         with self.assertRaises(PermissionDenied):
             execute_lifecycle(self.admin,a.pk,note="Tampered")
@@ -138,3 +142,16 @@ class LifecycleTests(TestCase):
         self.assertEqual(self.client.post(execute_url,{"note":"Execute","confirm":"execute"}).status_code,302)
         self.target.refresh_from_db()
         self.assertEqual(self.target.account_status,"suspended")
+
+    def test_stale_full_save_cannot_reverse_generation(self):
+        from django.db import IntegrityError,transaction
+        stale=User.objects.get(pk=self.target.pk)
+        a=self.reviewed()
+        execute_lifecycle(self.admin,a.pk,note="Suspend")
+        with self.assertRaises(IntegrityError),transaction.atomic():
+            stale.first_name="Stale edit"
+            stale.save()
+        with self.assertRaises(IntegrityError),transaction.atomic():
+            User.objects.filter(pk=stale.pk).update(session_generation=0)
+        self.target.refresh_from_db()
+        self.assertEqual((self.target.account_status,self.target.is_active,self.target.session_generation),("suspended",False,1))

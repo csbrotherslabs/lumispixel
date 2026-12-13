@@ -179,7 +179,7 @@ class CustomerCommandTests(TestCase):
             self.assertContains(response,'aria-label="Customer module navigation"',count=1)
             self.assertContains(response,'title="Customers" aria-label="Customers"')
             self.assertContains(response,'href="'+escape(self.url)+'" title="Customers"')
-            self.assertContains(response,"Coming later")
+            self.assertContains(response,reverse("internal_ops:customer_segments"))
         self.client.force_login(self.staff["finance"])
         response=self.client.get(reverse("internal_ops:dashboard"))
         self.assertNotContains(response,'aria-label="Customers"')

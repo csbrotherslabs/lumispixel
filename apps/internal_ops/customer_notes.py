@@ -13,7 +13,7 @@ PAGE_SIZE=25
 def notes_enabled():
     return getattr(settings,"IW612_NOTES_WRITE_ENABLED",False) is True
 
-def notes_context(actor,user_id,before=None):
+def notes_context(actor,user_id,before=None,*,audit=False):
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.CUSTOMER_NOTES_READ)
     target=_customer_scope(user_id).values("pk","first_name","last_name","email").first()
     if target is None:
@@ -28,6 +28,10 @@ def notes_context(actor,user_id,before=None):
     for row in rows:
         author=row.pop("author__employee_profile__pk")
         row["author_label"]=f"Employee record {author}" if author else "Administrator / former author"
+    if audit:
+        record_audit(actor=getattr(current,"employee_profile",None),category="customer",
+            action="internal.customer.note.view",target_type="accounts.User",target_id=user_id,
+            summary="Viewed internal customer notes")
     return {"target":target,"notes":rows[:PAGE_SIZE],"next_before":rows[PAGE_SIZE-1]["pk"] if len(rows)>PAGE_SIZE else None,
         "can_write":notes_enabled() and has_capability(current,Capability.CUSTOMER_NOTES_WRITE)}
 
@@ -38,6 +42,9 @@ def append_note(actor,user_id,submission_id,body):
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.CUSTOMER_NOTES_READ,Capability.CUSTOMER_NOTES_WRITE)
     if not isinstance(submission_id,UUID) or not isinstance(body,str) or not body.strip() or len(body)>2000:
         raise ValueError("A nonempty note of at most 2000 characters is required.")
+    from .customer_lifecycle import _lock_users_and_assignments
+    _lock_users_and_assignments([current.pk,user_id])
+    current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.CUSTOMER_NOTES_READ,Capability.CUSTOMER_NOTES_WRITE)
     if not _customer_scope(user_id).exists():
         raise PermissionDenied("Customer unavailable.")
     body=body.strip()

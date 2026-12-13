@@ -14,7 +14,7 @@ def customer_notes(request,user_id):
         before=request.GET.get("before")
         if before is not None and (len(before)>19 or not before.isascii() or not before.isdecimal()):
             raise ValueError
-        context=notes_context(request.user,user_id,int(before) if before else None)
+        context=notes_context(request.user,user_id,int(before) if before else None,audit=request.method=="GET")
     except (ValueError,OverflowError):
         return HttpResponseBadRequest("Invalid note page.")
     if context is None:

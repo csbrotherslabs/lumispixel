@@ -1,6 +1,6 @@
 from urllib.parse import urlencode
 from django.http import HttpResponseBadRequest
-from django.shortcuts import render
+from django.shortcuts import render,redirect
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 from .access import Capability
@@ -21,6 +21,10 @@ def customer_segments(request):
 def customer_segment_detail(request,key):
     try:
         scope=segment_scope(request.user,key,request.GET.get("as_of"))
+        if "as_of" not in request.GET:
+            params=request.GET.copy()
+            params["as_of"]=scope[3].isoformat()
+            return redirect(request.path+"?"+params.urlencode())
         context=directory_context(request,segment=scope)
     except (ValueError,OverflowError):
         return HttpResponseBadRequest("Invalid customer segment or filters.")

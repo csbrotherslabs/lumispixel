@@ -149,6 +149,8 @@ def module_access(user, profile):
     grants = {name: has_capability(user, cap, profile)
               for name, cap in MODULE_CAPABILITIES.items()}
     grants["system"] = can_view_system(user, profile)
+    grants["customer_segments"] = grants["customers"] and has_capability(user, Capability.CUSTOMER_SEGMENTS_READ, profile)
+    grants["photographers"] = grants["customers"] and has_capability(user, Capability.PHOTOGRAPHER_READ, profile)
     return grants
 
 
