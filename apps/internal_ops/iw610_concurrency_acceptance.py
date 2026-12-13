@@ -12,10 +12,16 @@ from .iw3_fixtures import assert_test_database
 from .models import ApprovalRequest,Department,InternalRole,EmployeeProfile,InternalAuditEvent
 
 @skipUnless(connection.vendor=="postgresql","Requires PostgreSQL row locks")
-@override_settings(IW610_LIFECYCLE_ENABLED=True)
 class LifecycleConcurrencyAcceptance(TransactionTestCase):
     def test_competing_requests_and_single_execution(self):
+        # UserSettingsHolder exposes SETTINGS_MODULE=None while override_settings
+        # is active. Validate the original configuration before enabling the
+        # test-only mutation flag; keep the shared isolation guard unchanged.
         assert_test_database()
+        self._exercise_lifecycle_race()
+
+    @override_settings(IW610_LIFECYCLE_ENABLED=True)
+    def _exercise_lifecycle_race(self):
         admin=User.objects.create_superuser(email="iw610-race-admin@example.invalid",password="test")
         staff={}
         for label,code in (("support","customer-support"),("reviewer","executive")):
