@@ -3,8 +3,10 @@
 {% block title %}Customers | LumisPixel Internal{% endblock %}
 {% block page_title %}Customer Operations{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}">{% endblock %}
 {% block content %}
-<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero">
+<div class="iw6512 iw6512-directory">
+<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero iw65-hero">
     <div>
         <span class="li-kicker li-kicker--light">Customer & Account Operations</span>
         <h1>Customers</h1>
@@ -19,12 +21,13 @@
 {% include "internal_ops/components/customer_module_nav.html" with customer_tab="customers" %}
 
 <section class="li-customer-stats lp-internal-metrics" aria-label="Customer account summary">
-    {% include "photographer_workspace/components/kpi_card.html" with label="Total customer accounts" value=customer_count icon="bi-people" supporting_text="All LumisPixel customer identities" progress_value=None only %}
+    {% include "photographer_workspace/components/kpi_card.html" with label="Total customer accounts" value=customer_count icon="bi-people" supporting_text="Profile-based customer accounts" progress_value=None only %}
     {% include "photographer_workspace/components/kpi_card.html" with label="Photographer accounts" value=photographer_count icon="bi-camera" supporting_text="Photographers and studio accounts" progress_value=None only %}
     {% include "photographer_workspace/components/kpi_card.html" with label="Client accounts" value=client_count icon="bi-person-heart" supporting_text="Client-side LumisPixel accounts" progress_value=None only %}
 </section>
 
-<section class="li-customer-panel lp-internal-panel">
+<section class="li-customer-panel lp-internal-panel iw6512-table-panel">
+    <div class="iw6512-table-heading"><div><h2>Customer records</h2><p>Profile-based directory</p></div><span class="li-readonly-badge"><i class="bi bi-eye" aria-hidden="true"></i> Read only</span></div>
     <form method="get" class="li-customer-filters lp-internal-filters" aria-label="Filter records">
         <label class="li-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ query }}" placeholder="Search name, email, or business" aria-label="Search name, email, or business"></label>
         <select name="type" aria-label="Account type">
@@ -49,7 +52,7 @@
             <tbody>
             {% for row in customer_rows %}
                 <tr>
-                    <td><div class="li-customer-id"><span>{{ row.user.first_name|default:row.user.email|slice:":1"|upper }}</span><div><strong>{{ row.user.display_name }}</strong><small>{{ row.user.email }}{% if row.photographer.business_name %} · {{ row.photographer.business_name }}{% endif %}</small></div></div></td>
+                    <td><div class="li-customer-id"><span aria-hidden="true">{{ row.user.first_name|default:row.user.email|slice:":1"|upper }}</span><div><strong>{{ row.user.display_name }}</strong><small>{{ row.user.email }}{% if row.photographer.business_name %} · {{ row.photographer.business_name }}{% endif %}</small></div></div></td>
                     <td><div class="li-type-tags">{% if row.photographer %}<span>Photographer</span>{% endif %}{% if row.client %}<span>Client</span>{% endif %}</div></td>
                     <td><span class="li-account-status is-{{ row.user.account_status }}">{{ row.user.get_account_status_display }}</span></td>
                     <td>{% if row.subscription %}<strong>{{ row.subscription.plan.name }}</strong>{% else %}<span class="li-muted">—</span>{% endif %}</td>
@@ -63,4 +66,5 @@
         </table>{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Record pages" %}
     </div>
 </section>
+</div>
 {% endblock %}

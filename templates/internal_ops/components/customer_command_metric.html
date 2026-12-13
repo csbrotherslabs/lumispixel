@@ -1,5 +1,8 @@
-<article class="iw65-metric" data-customer-metric="{{ metric.key }}">
-  <div class="iw65-metric-top"><h3>{{ metric.label }}</h3><i class="bi {{ metric.icon }}" aria-hidden="true"></i></div>
-  <a class="iw65-kpi-link" href="{{ metric.url }}" aria-label="View live cohort: {{ metric.label }}"><strong class="iw65-value">{% if metric.value is None %}Unavailable{% else %}{{ metric.value }}{% endif %}</strong><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-  <p>{{ metric.definition }}</p>
+<article class="iw65-metric iw6512-kpi is-{{ metric.key }}{% if metric.value is None %} is-unavailable{% endif %}" data-customer-metric="{{ metric.key }}">
+  <a class="iw65-kpi-link" href="{{ metric.url }}" aria-label="View live cohort: {{ metric.label }}">
+    <span class="iw65-metric-top"><span class="iw6512-kpi-icon"><i class="bi {{ metric.icon }}" aria-hidden="true"></i></span><i class="bi bi-arrow-up-right iw6512-kpi-arrow" aria-hidden="true"></i></span>
+    <h3>{{ metric.label }}</h3>
+    <strong class="iw65-value">{% if metric.value is None %}Unavailable{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong>
+  </a>
+  <p>{% if metric.key == "operational" %}Distinct platform accounts{% elif metric.key == "photographer_profiles" %}Owned photographer profiles{% elif metric.key == "login_eligible" %}Current login eligibility{% elif metric.key == "attention" %}Flagged administrative statuses{% else %}{{ metric.definition }}{% endif %}</p>
 </article>

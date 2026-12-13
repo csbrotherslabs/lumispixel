@@ -1,12 +1,14 @@
 {% extends "internal_ops/base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block title %}Customer Command Center | LumisPixel Internal{% endblock %}
 {% block page_title %}Customer Command Center{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_command.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}">{% endblock %}
 {% block content %}
+<div class="iw6512 iw6512-overview">
 <section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero iw65-hero">
-  <div><span class="li-kicker li-kicker--light">Customer &amp; Account Operations</span><h1>Customer Command Center</h1>
-    <p>Population intelligence, workspace composition and operational health.</p></div>
+  <div class="iw6512-hero-copy"><span class="li-kicker li-kicker--light">Customer operations</span><h1>Customer Command Center</h1>
+    <p>Population &amp; operational intelligence</p></div>
   <div class="iw65-freshness"><span class="iw65-freshness-label">Snapshot status</span><strong class="iw65-freshness-state is-{{ status }}"><i class="bi bi-circle-fill" aria-hidden="true"></i> {{ status|title }}</strong>
     {% if calculated_at %}<small>Observed {{ calculated_at|date:"M j, Y H:i T" }}</small>{% else %}<small>No valid observation yet.</small>{% endif %}
     {% if refresh_failed %}<small>Last refresh failed.</small>{% endif %}</div>
@@ -22,38 +24,41 @@
     <div class="iw65-heading"><div><h2 id="iw65-growth">Customer registrations</h2><p>Retained accounts by creation date · Completed UTC days</p></div>
       <nav class="iw65-period" aria-label="Registration period">{% for option in period_options %}<a href="?days={{ option }}" {% if option == days %}aria-current="page"{% endif %}>{{ option }} days</a>{% endfor %}</nav></div>
     {% if trend %}
-    <div class="iw65-trend-total"><strong>{{ registrations }}</strong><span> registrations in {{ days }} days</span><a href="{{ trend_url }}">View cohort <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
-    <svg class="iw65-chart" viewBox="0 0 640 178" role="img" aria-label="Daily retained registrations; exact values and links are in the data table below" xmlns="http://www.w3.org/2000/svg">
-      {% for tick in trend_ticks %}<line x1="48" y1="{{ tick.y }}" x2="630" y2="{{ tick.y }}" class="iw65-gridline"/><text x="42" y="{{ tick.y }}" dy=".32em" text-anchor="end" class="iw65-axis">{{ tick.value }}</text>{% endfor %}
-      {% for day in trend %}
-        {% if day.value %}<rect x="{{ day.x }}" y="{{ day.y }}" width="{{ day.bar_width }}" height="{{ day.bar_height }}" rx="1" class="iw65-bar"><title>{{ day.date }}: {{ day.value }} registrations</title></rect>{% else %}<line x1="{{ day.x }}" x2="{{ day.label_x }}" y1="146" y2="146" class="iw65-zero"><title>{{ day.date }}: 0 registrations</title></line>{% endif %}
-        {% if day.show_label %}<text x="{{ day.label_x }}" y="165" text-anchor="{% if forloop.first %}start{% elif forloop.last %}end{% else %}middle{% endif %}" class="iw65-axis">{{ day.short_date }}</text>{% endif %}
-      {% endfor %}
-    </svg>
+    <div class="iw65-trend-total"><strong>{{ registrations|floatformat:"0g" }}</strong><span> registrations in {{ days }} days</span><a href="{{ trend_url }}">View cohort <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+    <div class="iw6512-chart-frame">
+      <div class="iw6512-y-axis" aria-hidden="true">{% for tick in trend_ticks reversed %}<span>{{ tick.value|floatformat:"0g" }}</span>{% endfor %}</div>
+      <svg class="iw65-chart iw6512-plot" viewBox="48 20 582 126" preserveAspectRatio="none" role="img" aria-label="Daily retained registrations; exact values and links are in the data table below" xmlns="http://www.w3.org/2000/svg">
+        {% for tick in trend_ticks %}<line x1="48" y1="{{ tick.y|unlocalize }}" x2="630" y2="{{ tick.y|unlocalize }}" class="iw65-gridline" vector-effect="non-scaling-stroke"/>{% endfor %}
+        {% for day in trend %}{% if day.value %}<rect x="{{ day.x|unlocalize }}" y="{{ day.y|unlocalize }}" width="{{ day.bar_width|unlocalize }}" height="{{ day.bar_height|unlocalize }}" rx=".75" class="iw65-bar"><title>{{ day.date }}: {{ day.value }} registrations</title></rect>{% else %}<line x1="{{ day.x|unlocalize }}" x2="{{ day.label_x|unlocalize }}" y1="146" y2="146" class="iw65-zero" vector-effect="non-scaling-stroke"><title>{{ day.date }}: 0 registrations</title></line>{% endif %}{% endfor %}
+      </svg>
+      <div class="iw6512-x-axis" aria-hidden="true">{% for day in trend %}{% if day.show_label %}<span>{{ day.short_date }}</span>{% endif %}{% endfor %}</div>
+    </div>
     <details class="iw65-data"><summary>Daily registration data and drilldowns</summary><div class="iw65-table" tabindex="0" role="region" aria-label="Daily registration data"><table><thead><tr><th scope="col">UTC date</th><th scope="col">Registrations</th></tr></thead><tbody>{% for day in trend %}<tr><td>{{ day.date }}</td><td><a href="{{ day.url }}">{{ day.value }}</a></td></tr>{% endfor %}</tbody></table></div></details>
     {% else %}<p class="iw65-empty">Registration observations unavailable.</p>{% endif %}
   </section>
-  <div class="iw65-split">
-    <section class="lp-internal-panel iw65-panel" aria-labelledby="iw65-composition"><h2 id="iw65-composition">Customer composition</h2><p class="iw65-note">Mutually exclusive account types</p>
+  <div class="iw65-split iw6512-analysis">
+    <section class="lp-internal-panel iw65-panel iw6512-composition-panel" aria-labelledby="iw65-composition"><h2 id="iw65-composition">Customer composition</h2><p class="iw65-note">Mutually exclusive account types</p>
       <div class="iw65-composition">
         <svg class="iw65-donut" viewBox="0 0 160 160" role="img" aria-label="Customer composition; exact counts in the adjacent legend">
           <circle cx="80" cy="80" r="60" fill="none" stroke="#e6e9ed" stroke-width="17"/>
           {% if total %}{% for metric in composition %}{% if metric.value %}<circle cx="80" cy="80" r="60" pathLength="100" fill="none" stroke="{{ metric.color }}" stroke-width="17" stroke-dasharray="{{ metric.dash }}" stroke-dashoffset="{{ metric.offset }}" transform="rotate(-90 80 80)"><title>{{ metric.label }}: {{ metric.value }} ({{ metric.percent }}%)</title></circle>{% endif %}{% endfor %}{% endif %}
-          <text x="80" y="78" text-anchor="middle" class="iw65-donut-number">{% if total is None %}—{% else %}{{ total }}{% endif %}</text><text x="80" y="95" text-anchor="middle" class="iw65-axis">{% if total is None %}Unavailable{% else %}Customers{% endif %}</text>
+          <text x="80" y="78" text-anchor="middle" class="iw65-donut-number">{% if total is None %}—{% else %}{{ total|floatformat:"0g" }}{% endif %}</text><text x="80" y="95" text-anchor="middle" class="iw65-axis">{% if total is None %}Unavailable{% else %}Customers{% endif %}</text>
         </svg>
-        <div class="iw65-legend">{% for metric in composition %}<a class="iw65-legend-row" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="{{ metric.color }}"/></svg><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value }}{% endif %}</strong>{% if total %}<small>{{ metric.percent }}%</small>{% endif %}</a>{% endfor %}</div>
+        <div class="iw65-legend"><div class="iw6512-legend-head" aria-hidden="true"><span>Account type</span><span>Count</span><span>Share</span></div>{% for metric in composition %}<a class="iw65-legend-row" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="{{ metric.color }}"/></svg><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value }}{% endif %}</strong><small>{% if total %}{{ metric.percent }}%{% else %}—{% endif %}</small></a>{% endfor %}</div>
       </div>
     </section>
     <section class="lp-internal-panel iw65-panel" aria-labelledby="iw65-status"><h2 id="iw65-status">Account status</h2><p class="iw65-note">Current administrative status, not engagement</p>
-      <div class="iw65-status-list">{% for metric in status_cards %}<a class="iw65-status-row" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value }}{% endif %}</strong><svg class="iw65-status-track is-{{ metric.tone }}" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="2" class="iw65-track"/>{% if total %}<rect width="{{ metric.percent }}" height="6" rx="2" class="iw65-fill"/>{% endif %}</svg></a>{% endfor %}</div>
+      {% for metric in status_cards %}{% if metric.key == "status_active" %}<div class="iw6512-health-total"><strong>{% if total %}{{ metric.percent }}%{% elif total is None %}—{% else %}0{% endif %}</strong><span>{% if total %}Active accounts{% elif total is None %}Status unavailable{% else %}No customer accounts{% endif %}</span></div>{% endif %}{% endfor %}
+      <svg class="iw6512-health-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Account status distribution; exact counts listed below"><rect width="100" height="8" fill="#e9edf1"/>{% if total %}{% for metric in status_cards %}{% if metric.value %}<line x1="0" x2="100" y1="4" y2="4" pathLength="100" stroke-width="8" class="iw6512-health-segment is-{{ metric.tone }}" stroke-dasharray="{{ metric.dash }}" stroke-dashoffset="{{ metric.offset }}"/>{% endif %}{% endfor %}{% endif %}</svg>
+      <div class="iw65-status-list">{% for metric in status_cards %}<a class="iw65-status-row is-{{ metric.tone }}" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><span class="iw6512-status-dot" aria-hidden="true"></span><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endfor %}</div>
     </section>
   </div>
-  <div class="iw65-split">
-    <section class="lp-internal-panel iw65-panel" aria-labelledby="iw65-workspaces"><div class="iw65-section-title"><h2 id="iw65-workspaces">Photographer intelligence</h2><a href="{% url 'internal_ops:customer_cohort' %}?metric=photographer_profiles" aria-label="View photographer workspaces"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div><p class="iw65-note">Owned workspaces and independent member relationships</p>
-      <div class="iw65-workspaces">{% for metric in workspace_cards %}<a class="iw65-workspace" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value }}{% endif %}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endfor %}</div>
+  <div class="iw65-split iw6512-operations">
+    <section class="lp-internal-panel iw65-panel iw6512-workspace-panel" aria-labelledby="iw65-workspaces"><div class="iw65-section-title"><h2 id="iw65-workspaces">Photographer intelligence</h2><a href="{% url 'internal_ops:customer_cohort' %}?metric=photographer_profiles" aria-label="View photographer workspaces"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div><p class="iw65-note">Owned workspaces and independent member relationships</p>
+      <div class="iw65-workspaces iw6512-workspace-tiles">{% for metric in workspace_cards %}<a class="iw65-workspace {% if forloop.counter > 3 %}iw6512-workspace-fact{% endif %}" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><i class="bi {% if metric.key == 'individual' %}bi-camera{% elif metric.key == 'studio' %}bi-buildings{% elif metric.key == 'member_accounts' %}bi-people{% elif metric.key == 'owner_onboarding_incomplete' %}bi-list-check{% else %}bi-question-circle{% endif %} iw6512-workspace-icon" aria-hidden="true"></i><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong><i class="bi bi-chevron-right iw6512-workspace-arrow" aria-hidden="true"></i></a>{% endfor %}</div>
     </section>
     <section class="lp-internal-panel iw65-panel" aria-labelledby="iw65-attention"><h2 id="iw65-attention">Operational attention</h2><p class="iw65-note">Nonzero indicators first · Counts may overlap</p>
-      <div class="iw65-exceptions">{% for metric in attention_cards %}<a class="iw65-exception {% if metric.value is None %}is-unknown{% elif metric.value %}is-flagged{% else %}is-clear{% endif %}" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><i class="bi {% if metric.value is None %}bi-question-circle{% elif metric.value %}bi-exclamation-circle{% else %}bi-check-circle{% endif %}" aria-hidden="true"></i><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value }}{% endif %}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endfor %}</div>
+      <div class="iw65-exceptions">{% for metric in attention_cards %}<a class="iw65-exception {% if metric.value is None %}is-unknown{% elif metric.value %}is-flagged{% else %}is-clear{% endif %}" href="{{ metric.url }}" data-customer-metric="{{ metric.key }}"><i class="bi {% if metric.value is None %}bi-question-circle{% elif metric.value %}bi-exclamation-circle{% else %}bi-check-circle{% endif %}" aria-hidden="true"></i><span>{{ metric.label }}</span><strong>{% if metric.value is None %}—{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endfor %}</div>
       <p class="iw65-note">Not a risk score; resource and support exceptions remain in their scoped modules.</p>
     </section>
   </div>
@@ -63,5 +68,6 @@
     <p class="iw65-note">Registration observations are not historical conversion, acquisition channels, engagement or deleted-account history. Missing measurements are unavailable, not zero.</p>
     <dl class="iw65-definitions">{% for metric in definitions %}<div><dt>{{ metric.label }}</dt><dd>{{ metric.definition }}</dd></div>{% endfor %}</dl>
   </details>
+</div>
 </div>
 {% endblock %}
