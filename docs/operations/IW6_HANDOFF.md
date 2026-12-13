@@ -24,3 +24,6 @@ Owner confirmed combined 39 tests OK (19.673s), migration consistency no changes
 
 ## IW6.5.12 — UI-only final polish
 Owner reviewed IW6.5.11 video and requested all seven visual substories; explicitly no functional retest. Added a scoped customer-only late stylesheet to correct shared CSS override, compact headers, pill module navigation, KPI icon/value treatment, full-width registration plot with independent readable labels, compact status distribution, composition legend, workspace/attention styling and consistent existing cohort/directory/detail styling. No Python, routes, data projection, permissions, migration or refresh changes. Manual visual acceptance and basic application check pending. IW6.5.11 automated rerun not supplied; owner directed visual-only refinement. No merge.
+
+## IW6.5.12 visual alignment correction
+Owner video shows uneven card heights within the analysis and operations rows. Premium CSS now stretches paired panels to the tallest natural card; composition centers within the available space and workspace tiles/facts use the remaining height. KPI label/value rows align, with no fixed panel heights and natural single-column layouts. CSS-only; no functional test rerun requested. Actual visual confirmation pending.
