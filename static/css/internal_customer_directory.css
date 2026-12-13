@@ -66,3 +66,70 @@
   .li-body .iw66-directory .iw66-filters button {flex:1 1 auto}
   .li-body .iw66-directory .iw66-filters .iw66-clear {flex:0 0 auto}
 }
+
+/* Align actual control boxes, not label margins or text baselines.
+   Scope to the shared customer directory form only. */
+.li-body .iw66-directory .iw66-filters.lp-internal-filters {
+    --iw66-control-height: 42px;
+    align-items: flex-end;
+}
+.li-body .iw66-directory .iw66-filters > label {
+    display: grid;
+    grid-template-rows: auto var(--iw66-control-height);
+    align-self: flex-end;
+    align-items: end;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+}
+.li-body .iw66-directory .iw66-filters > label > span:first-child {
+    margin: 0;
+    padding: 0;
+    line-height: 1.4;
+}
+.li-body .iw66-directory .iw66-filters > label > :is(.li-search, select) {
+    height: var(--iw66-control-height);
+    min-height: var(--iw66-control-height);
+    max-height: var(--iw66-control-height);
+    margin: 0;
+    box-sizing: border-box;
+}
+.li-body .iw66-directory .iw66-filters > .iw66-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-self: flex-end;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    height: var(--iw66-control-height);
+    margin: 0;
+    padding: 0;
+}
+.li-body .iw66-directory .iw66-filters .iw66-actions > :is(button, .iw66-clear) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    height: var(--iw66-control-height);
+    min-height: var(--iw66-control-height);
+    max-height: var(--iw66-control-height);
+    margin: 0;
+    box-sizing: border-box;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.li-body .iw66-directory .iw66-filters .iw66-actions > button { padding: 0 14px; }
+.li-body .iw66-directory .iw66-filters .iw66-actions > .iw66-clear { padding: 0 4px; }
+.li-body .iw66-directory .iw66-filters .iw66-actions > .iw66-clear:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+    .li-body .iw66-directory .iw66-filters > .iw66-actions {
+        flex: 1 1 100%;
+        width: 100%;
+        justify-content: space-between;
+    }
+    .li-body .iw66-directory .iw66-filters .iw66-actions > button {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}

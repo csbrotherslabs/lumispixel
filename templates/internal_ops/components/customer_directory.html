@@ -16,8 +16,10 @@
     <label><span>Status</span><select name="status" aria-label="Account status">{% for value,text in status_options %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
     <label><span>Owned workspace</span><select name="workspace" aria-label="Owned workspace type">{% for value,text in workspace_options %}<option value="{{ value }}" {% if workspace_filter == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
     <label><span>Sort</span><select name="sort" aria-label="Sort by">{% for value,text in sort_options %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
-    <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
-    <a class="iw66-clear" href="{% if legacy_route %}{% url 'internal_ops:customers' %}{% else %}{% url 'internal_ops:customer_cohort' %}?metric={{ metric }}{% if start %}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endif %}{% endif %}">Clear filters</a>
+    <div class="iw66-actions">
+      <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
+      <a class="iw66-clear" href="{% if legacy_route %}{% url 'internal_ops:customers' %}{% else %}{% url 'internal_ops:customer_cohort' %}?metric={{ metric }}{% if start %}&amp;start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endif %}{% endif %}">Clear filters</a>
+    </div>
   </form>
   <p class="iw66-search-help">Full email or UUID matches exactly. Other searches match names, email and owned business names; 1–2 characters match field prefixes.</p>
   <div class="lp-internal-table-region iw66-table" role="region" aria-label="{% if legacy_route %}Customer accounts table scroll area{% else %}Customer cohort table{% endif %}" tabindex="0">
