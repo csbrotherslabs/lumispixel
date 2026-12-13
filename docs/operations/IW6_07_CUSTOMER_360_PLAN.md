@@ -1,0 +1,17 @@
+# IW6.7 — Customer 360 (implementation plan)
+Status: planned, not implemented. Owner approved directory presentation and requested next story. IW6.6 corrected enterprise, browser and functional acceptance remains open until actual evidence is supplied. Do not merge or declare directory performance accepted.
+## Scope
+Replace the existing profile-only customer detail with an authorized, canonical account investigation view for all IW6 operational identities, including membership-only. Preserve customer detail URL name and authorized legacy links. Use existing IW6 identity, privacy, relationship and audit policies, not unrestricted tenant access. No lifecycle mutation, no full photographer workspace management (IW6.9), no segmentation (IW6.11).
+## Substories
+- IW6.7.1 — Detail contract and security audit: current route, template, field exposure, existing consumers and tests, old owner storage/AI projections versus IW6.4 dual-capability contract; document deliberate compatibility changes.
+- IW6.7.2 — Canonical identity resolution: UUID operational population including membership-only, consistent 404 for absent/noncustomer, fresh authorization, no duplicate records, directory detail links for eligible identities.
+- IW6.7.3 — Account profile and privacy projection: allowlisted identity, account status, login eligibility and role-gated private/security fields; never select credentials or raw biometric data; distinguish unavailable from zero and restricted fields.
+- IW6.7.4 — Workspace relationships: owned and qualifying delegated memberships separately; bounded role/status facts and explicit relationship semantics, no tenant content disclosure or automatic resource access.
+- IW6.7.5 — Operational account context: registration/onboarding, authorized support summary, scoped record links, bounded recent records; no inferred engagement or invented historical timestamps.
+- IW6.7.6 — Owner-attributed resource summaries: separately authorize AI/storage/billing capabilities, persisted read-only values, no provisioning, no inherited member access, avoid unbounded gallery scans; defer deep workspace data to IW6.9.
+- IW6.7.7 — Targeted audit timeline: reuse exact target predicates and approval scope, bounded stable ordering, safe summaries, preserve authorized view audit behavior and deny/no-write paths.
+- IW6.7.8 — Premium responsive Customer 360 interface: compact identity header, clear status, account/workspace/support/activity panels, accessible and permission-aware navigation from both directories; no decorative dead actions.
+- IW6.7.9 — Functional/privacy/browser acceptance: all identity classes, cross-tenant and resource denial, revocation, field projection, absent data, no provisioning, audit consistency, navigation and mobile overflow.
+- IW6.7.10 — Moderate/enterprise performance and handoff: compare IW6.4 detail benchmark, test member-only/dual and heavy owners, capture sanitized plans and SQL budgets; target <=250ms mean, <=400ms p95, <=15 SQL (local proposed contract). Resolve or explicitly carry open IW6.6 validation before closing overall IW6; final concurrency and CI later.
+## Decisions
+Preserve account vs workspace distinction and do not interpret status as engagement. Administrative lifecycle requests/execution remain IW6.10; notes/approvals scope to be addressed in governance story, no new mutation surfaces here. Existing owner resource exposure requires deliberate authorization review, not blanket preservation. No production change or merge authorized. Detailed source audit before implementation.

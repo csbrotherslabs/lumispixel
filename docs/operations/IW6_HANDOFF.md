@@ -39,3 +39,6 @@ Owner requested IW6.6.1–10 together. Shared count-free directory engine, compa
 
 ## IW6.6.11 correction
 Initial functional54/regression55/moderate57 scenarios passed; enterprise interrupted with common-business severe regression and type misses; browser2/3. Corrected search candidate SQL shape and directory UI, added local runaway SQL guard and multisource paging coverage. See implementation doc. Acceptance pending; do not close IW6.6 or merge.
+
+## IW6.6 visual acceptance / IW6.7 transition — 2026-12-13
+Owner approved final directory filter alignment at 9517392 and requested next story. Record visual acceptance only. Corrected candidate architecture at 77d5a3b still requires reported functional and enterprise diagnostic/full-scale acceptance and browser rerun; no corrected results provided in this turn. IW6.6 remains open for automated acceptance. Next IW6.7 Customer 360 plan recorded; no implementation, merge or production changes in this transition.
