@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods, require_GET, requ
 from django.core.exceptions import PermissionDenied
 from .access import Capability, has_capability
 from .customer_lifecycle import can_open_execution
+from .customer_links import approval_target_link
 from .audit_permissions import CONTRACTS, csv_cell, known_event_condition, project_event, project_events, summary_rows
 from .pagination import window
 
@@ -219,6 +220,7 @@ def approval_detail(request, reference):
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "approvals",
         "approval": approval,
+        "customer_target_url":approval_target_link(request.user,approval),
         "can_review": can_review_approval(request.user, employee, approval) and approval.status == ApprovalRequest.Status.PENDING,
         "can_cancel": approval.status == ApprovalRequest.Status.PENDING and (approval.requester_user_id == request.user.pk or request.user.is_superuser),
         "can_execute": False,

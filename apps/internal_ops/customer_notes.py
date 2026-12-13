@@ -40,7 +40,7 @@ def append_note(actor,user_id,submission_id,body):
     if not notes_enabled():
         raise PermissionDenied("Customer note creation is disabled.")
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ,Capability.CUSTOMER_NOTES_READ,Capability.CUSTOMER_NOTES_WRITE)
-    if not isinstance(submission_id,UUID) or not isinstance(body,str) or not body.strip() or len(body)>2000:
+    if not isinstance(user_id,UUID) or not isinstance(submission_id,UUID) or not isinstance(body,str) or not body.strip() or len(body)>2000:
         raise ValueError("A nonempty note of at most 2000 characters is required.")
     from .customer_lifecycle import _lock_users_and_assignments
     _lock_users_and_assignments([current.pk,user_id])
