@@ -107,3 +107,34 @@ class LifecycleTests(TestCase):
         self.target.refresh_from_db()
         self.assertTrue(self.target.can_login)
         self.assertEqual(self.target.session_generation,1)
+
+    def test_request_review_execution_http_and_csrf(self):
+        from unittest.mock import patch
+        request_url=reverse("internal_ops:customer_lifecycle_request",args=[self.target.pk])
+        payload={"expected_status":"active","desired_status":"suspended","expected_is_active":"true","reason":"Synthetic test"}
+        strict=Client(enforce_csrf_checks=True)
+        strict.force_login(self.support)
+        self.assertEqual(strict.post(request_url,payload).status_code,403)
+        self.client.force_login(self.support)
+        result=self.client.post(request_url,payload)
+        self.assertEqual(result.status_code,302)
+        approval=ApprovalRequest.objects.get(target_id=str(self.target.pk),kind="account_restriction")
+        self.assertEqual(approval.status,"pending")
+        review_url=reverse("internal_ops:approval_detail",args=[approval.reference])
+        self.client.force_login(self.reviewer)
+        self.assertEqual(self.client.post(review_url,{"action":"approved","note":"Independent review"}).status_code,302)
+        self.client.force_login(self.admin)
+        execute_url=reverse("internal_ops:customer_lifecycle_execute",args=[approval.reference])
+        self.assertEqual(self.client.get(execute_url).status_code,405)
+        self.assertEqual(self.client.post(execute_url,{"note":"No confirmation"}).status_code,400)
+        # Domain state and audit writes roll back together on a finalizer failure.
+        with patch("apps.internal_ops.resource_operations._complete_execution",side_effect=RuntimeError("synthetic rollback")):
+            with self.assertRaises(RuntimeError):
+                execute_lifecycle(self.admin,approval.pk,note="Rollback")
+        self.target.refresh_from_db()
+        approval.refresh_from_db()
+        self.assertEqual((self.target.account_status,approval.status),("active","approved"))
+        self.assertFalse(InternalAuditEvent.objects.filter(action="internal.customer.lifecycle.execute",target_id=str(self.target.pk)).exists())
+        self.assertEqual(self.client.post(execute_url,{"note":"Execute","confirm":"execute"}).status_code,302)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.account_status,"suspended")

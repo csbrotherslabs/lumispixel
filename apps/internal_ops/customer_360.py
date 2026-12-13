@@ -1,5 +1,5 @@
 """Canonical read-only customer and owned-workspace projections."""
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Exists, OuterRef
 from apps.accounts.models import User, PhotographerProfile
 from apps.billing.models import Subscription
 from apps.galleries.models import Gallery
@@ -8,7 +8,8 @@ from .customer_identity import classify, _member_rows
 from .customer_privacy import _customer_scope
 from .support_permissions import visible_tickets
 from .audit_permissions import customer_view_events
-from .models import SupportTicket, InternalAuditEvent
+from .models import SupportTicket, InternalAuditEvent, ApprovalRequest
+from .approval_permissions import visible_approvals, scope_approval_audit
 
 RELATION_LIMIT=20
 GALLERY_LIMIT=10000
@@ -104,12 +105,21 @@ def customer_context(actor,user_id):
     recent=list(tickets.order_by("-created_at","-pk").values("reference","status","created_at")[:8])
     for t in recent:
         t["status_label"]=label(SupportTicket.Status.choices,t["status"])
+    # Approval history is scoped independently from customer visibility.
+    # Only dedicated lifecycle requests, no reason/raw proposed changes.
+    evidence=InternalAuditEvent.objects.filter(category="security",
+        action="internal.customer.lifecycle.request",target_type="approval_request",target_id=OuterRef("reference"))
+    approvals=list(visible_approvals(current).filter(kind=ApprovalRequest.Kind.ACCOUNT_RESTRICTION,
+        target_type="accounts.User",target_id=str(user_id)).filter(Exists(evidence))
+        .order_by("-created_at","-pk").values("reference","status","created_at")[:8])
+    for approval in approvals:
+        approval["status_label"]=label(ApprovalRequest.Status.choices,approval["status"])
     protected=row["is_staff"] or row["is_superuser"] or row["employee_profile__pk"] is not None or current.pk==user_id
     return {"customer":customer,"owned":owned,"memberships":memberships[:RELATION_LIMIT],
         "more_memberships":len(memberships)>RELATION_LIMIT,"show_workspace_relationships":photo,
         "resources":resources,"show_customer_private":private,"support_tickets":recent,"open_ticket_count":open_count,
         "can_request_lifecycle":not protected and has_capability(current,Capability.CUSTOMER_LIFECYCLE_REQUEST),
-        "actor":current}
+        "lifecycle_approvals":approvals,"actor":current}
 
 def audit_customer_view(current,user_id):
     InternalAuditEvent.objects.create(actor=getattr(current,"employee_profile",None),category="customer",
