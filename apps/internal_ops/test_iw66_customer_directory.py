@@ -116,8 +116,9 @@ class CustomerDirectoryTests(TestCase):
         self.assertEqual(len(self.ids(response)),1)
         self.assertEqual(response.context["snapshot_status"],"measured")
         self.assertEqual(self.client.get(self.legacy).context["customer_count"],4)
-        CustomerCommandSnapshot.objects.update(calculated_at=timezone.now()-timedelta(hours=2))
-        self.assertEqual(self.client.get(self.url).context["snapshot_status"],"stale")
+        later=timezone.now()+timedelta(hours=2)
+        with patch("apps.internal_ops.customer_command.timezone.now",return_value=later):
+            self.assertEqual(self.client.get(self.url).context["snapshot_status"],"stale")
 
     def test_bidirectional_keyset_with_ties_and_sort(self):
         users=User.objects.bulk_create([User(email=f"iw66-page-{i}@example.invalid",password="!",
@@ -194,3 +195,17 @@ class CustomerDirectoryTests(TestCase):
             self.assertEqual(self.client.get(self.url,params).status_code,400,params)
         self.assertEqual(self.client.post(self.url).status_code,405)
         self.assertEqual(self.client.post(self.legacy).status_code,405)
+
+    def test_additional_filter_capabilities_are_enforced_before_queries(self):
+        from django.core.exceptions import PermissionDenied
+        from .customer_command import live_cohort
+        from .access import Capability
+        from . import customer_command
+        real=customer_command.has_capability
+        def restricted(actor,cap,*args,**kwargs):
+            return False if cap==Capability.PHOTOGRAPHER_READ else real(actor,cap,*args,**kwargs)
+        with patch("apps.internal_ops.customer_command.has_capability",side_effect=restricted):
+            with self.assertRaises(PermissionDenied):
+                live_cohort(self.staff["customer-support"],"operational",additional_keys=("studio",))
+            self.assertEqual(self.client.get(self.url,{"workspace":"studio"}).status_code,403)
+            self.assertEqual(self.client.get(self.url,{"type":"member"}).status_code,403)

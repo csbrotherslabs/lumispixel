@@ -180,17 +180,31 @@ def command_snapshot(actor,days=30):
             "period_end":payload["end"] if payload is not None else None,"days":days}
 
 
-def live_cohort(actor,key,*,start=None,end=None):
+# These predicates individually imply the operational population. Avoid a
+# redundant three-branch OR when selecting a narrower live directory cohort.
+_POPULATION_KEYS = frozenset(("operational","legacy","client_profiles","photographer_profiles",
+    "client_only","photographer_only","dual_profile","membership_only","member_accounts",
+    "studio","individual","business_unknown","owner_onboarding_incomplete"))
+
+
+def live_cohort(actor,key,*,start=None,end=None,additional_keys=()):
     """Internal authorized queryset for bounded view adapter only.
 
     Do not serialize the queryset or use for global per-request counts.
     Date range allowed only for retained-registration drilldowns.
     """
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ)
-    if key not in FILTERS or not metric_allowed(current,key):
+    keys=(key,*additional_keys)
+    if any(k not in FILTERS or not metric_allowed(current,k) for k in keys):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
-    qs=_facts().filter(POPULATION,FILTERS[key][1])
+    # Intersect authorized filters. A narrower population predicate is enough
+    # to establish operational membership, but never broadens the primary key.
+    narrower=any(k in _POPULATION_KEYS and k!="operational" for k in keys)
+    predicates=[FILTERS[k][1] for k in keys if not (k=="operational" and narrower)]
+    qs=_facts().filter(*predicates)
+    if not any(k in _POPULATION_KEYS for k in keys):
+        qs=qs.filter(POPULATION)
     if start is not None or end is not None:
         if (key!="operational" or start is None or end is None or
                 (end-start).days not in (1,*DAYS) or end>utc_day(timezone.now())):

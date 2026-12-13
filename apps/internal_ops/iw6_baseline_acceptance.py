@@ -166,6 +166,8 @@ class CustomerBaselineAcceptance(TestCase):
         emit("BASELINE", mode=mode, backend=connection.vendor, samples=samples,
              timing="Django test client, warmed connection; first measured request is not cold database",
              actor="superuser", concurrency="not measured")
+        from .customer_command import refresh_customer_command
+        refresh_customer_command()  # Current directory reads snapshot totals.
         measure("small")
         seed_workspaces(10, workspaces - 10)
         # Existing customer definition excludes the member-only account.
@@ -189,6 +191,7 @@ class CustomerBaselineAcceptance(TestCase):
             InternalAuditEvent(category=InternalAuditEvent.Category.CUSTOMER, action="internal.customer.view",
                                target_type="accounts.User", target_id=str(owner.pk), summary="Synthetic event")
             for _ in range(5000)], batch_size=500)
+        refresh_customer_command()
         self.assertEqual(self.client.get(directory).context["customer_count"], customers)
         self.assertEqual(self.client.get(detail(member)).status_code, 404)
         emit("SCALE", mode=mode, customers=customers, workspaces=workspaces,

@@ -155,16 +155,13 @@ def directory_context(request, *, legacy=False):
         raw_start, raw_end = request.GET.get("start"), request.GET.get("end")
         start = date.fromisoformat(raw_start) if raw_start is not None else None
         end = date.fromisoformat(raw_end) if raw_end is not None else None
-    # Authorize before filtering, including security-gated cohort keys.
-    qs = live_cohort(request.user, key, start=start, end=end)
     term, kind, status, sort, workspace = _options(request, legacy)
-    if TYPES[kind]:
-        qs = qs.filter(FILTERS[TYPES[kind]][1])
+    additional = tuple(k for k in (TYPES[kind], WORKSPACES[workspace]) if k)
+    # Authorize every selected cohort/filter before any customer query.
+    qs = live_cohort(request.user, key, start=start, end=end, additional_keys=additional)
     if status != "all":
         qs = qs.filter(~Q(account_status__in=User.AccountStatus.values) if status == "unknown"
                        else Q(account_status=status))
-    if WORKSPACES[workspace]:
-        qs = qs.filter(FILTERS[WORKSPACES[workspace]][1])
     if key in ("membership_only", "member_accounts") or kind in ("membership_only","member"):
         qs=qs.filter(pk__in=_member_rows().values("user_id"))
     scoped = qs

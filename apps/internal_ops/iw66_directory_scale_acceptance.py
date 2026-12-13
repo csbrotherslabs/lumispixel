@@ -41,14 +41,16 @@ class DirectoryScaleAcceptance(TestCase):
                           "dashboard_studiomembership"):
                 cursor.execute(f"ANALYZE {table}")
             cursor.execute("SELECT indexrelid::regclass::text, indisvalid FROM pg_index "
-                           "WHERE indexrelid::regclass::text LIKE 'iw66_%_trgm'")
+                           "WHERE indexrelid::regclass::text LIKE 'iw66_%_trgm' OR "
+                           "indexrelid=to_regclass('iw66_user_status_recent_idx')")
             indexes=cursor.fetchall()
-        self.assertEqual(len(indexes),6)
+        self.assertEqual(len(indexes),7)
         self.assertTrue(all(valid for _,valid in indexes))
         emit("DIRECTORY_INDEXES",mode=mode,indexes=[name for name,_ in indexes])
         legacy=reverse("internal_ops:customers")
         operational=reverse("internal_ops:customer_cohort")
         expected=10100 if mode=="moderate" else 101000
+        misses=[]
         for label,actor in (("support",staff["support"].user),("executive",staff["executive"].user),("superuser",admin)):
             self.client.force_login(actor)
             first=self.client.get(operational)
@@ -117,11 +119,15 @@ class DirectoryScaleAcceptance(TestCase):
                 if os.getenv("IW66_EXPLAIN")=="1" and label=="superuser":
                     for plan in probe.safe_plans():
                         emit("DIRECTORY_PLAN",mode=mode,scenario=name,**plan)
-                if os.getenv("IW66_STRICT_LATENCY")=="1":
-                    self.assertTrue(met,(label,name))
+                if not met:
+                    misses.append((label,name,round(mean(times),3),round(p95,3)))
         for label in ("finance","engineering","marketing","ai","suspended"):
             self.client.force_login(staff[label].user)
             for url in (legacy,operational):
                 self.assertEqual(self.client.get(url).status_code,403)
         self.client.force_login(staff["support"].user)
         self.assertEqual(self.client.get(operational,{"metric":"unverified"}).status_code,403)
+
+        emit("DIRECTORY_SUMMARY",mode=mode,scenarios=57,latency_misses=misses)
+        if os.getenv("IW66_STRICT_LATENCY")=="1":
+            self.assertEqual(misses,[],"Directory latency budget misses")
