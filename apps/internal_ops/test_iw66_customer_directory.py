@@ -1,0 +1,196 @@
+"""IW6.6 directory behavior, security and count-free retrieval contracts."""
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import User, ClientProfile, PhotographerProfile
+from apps.dashboard.models import StudioMembership
+from apps.billing.models import Subscription
+from .customer_command import refresh_customer_command, utc_day
+from .models import Department, EmployeeProfile, InternalRole, CustomerCommandSnapshot, InternalAuditEvent
+
+
+class CustomerDirectoryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin=User.objects.create_superuser(email="iw66-admin@example.invalid",password="test")
+        cls.staff={}
+        for code in ("customer-support","executive","finance","engineering","marketing","ai-operations"):
+            dept,_=Department.objects.get_or_create(code=code,defaults={"name":code})
+            role=InternalRole.objects.create(name="IW66 "+code,code="iw66-"+code,department=dept)
+            user=User.objects.create_user(email=f"iw66-{code}@example.invalid",password="test",
+                account_status=User.AccountStatus.ACTIVE,email_verified=True)
+            EmployeeProfile.objects.create(user=user,department=dept,role=role,
+                employee_id="IW66-"+code,status=EmployeeProfile.Status.ACTIVE)
+            cls.staff[code]=user
+        stamp=timezone.now()-timedelta(days=2)
+        def user(name,**kw):
+            return User.objects.create_user(email=f"iw66-{name}@example.invalid",password="test",
+                date_joined=stamp,**kw)
+        cls.client_user=user("client",first_name="Avery",last_name="Morgan",
+            account_status=User.AccountStatus.ACTIVE,email_verified=True)
+        cls.owner=user("owner",account_status=User.AccountStatus.RESTRICTED)
+        cls.dual=user("dual",account_status=User.AccountStatus.SUSPENDED,is_active=False)
+        cls.member=user("member")
+        cls.bare=user("bare",first_name="Avery",last_name="Morgan")
+        cls.unknown=user("unknown",account_status="unexpected")
+        ClientProfile.objects.create(user=cls.client_user,display_name="Portrait Client")
+        ClientProfile.objects.create(user=cls.dual,display_name="Dual Match")
+        ClientProfile.objects.create(user=cls.unknown,display_name="Literal %_ Name")
+        cls.studio=PhotographerProfile.objects.create(user=cls.owner,display_name="Northern Light",
+            business_name="Northern Light Studio",business_type=PhotographerProfile.BusinessType.STUDIO)
+        cls.studio2=PhotographerProfile.objects.create(user=cls.dual,display_name="Dual Match",
+            business_name="Dual Match Studio",business_type=PhotographerProfile.BusinessType.INDIVIDUAL)
+        for u,s in ((cls.member,cls.studio),(cls.member,cls.studio2),(cls.client_user,cls.studio)):
+            StudioMembership.objects.create(user=u,studio=s,status=StudioMembership.Status.ACTIVE)
+        StudioMembership.objects.create(user=cls.bare,studio=cls.studio,status=StudioMembership.Status.INACTIVE)
+
+    def setUp(self):
+        self.legacy=reverse("internal_ops:customers")
+        self.url=reverse("internal_ops:customer_cohort")
+        self.client.force_login(self.staff["customer-support"])
+
+    def ids(self,response):
+        self.assertEqual(response.status_code,200)
+        return [row["pk"] for row in response.context["rows"]]
+
+    def test_population_and_legacy_compatibility(self):
+        self.assertEqual(set(self.ids(self.client.get(self.url))),
+            {self.client_user.pk,self.owner.pk,self.dual.pk,self.member.pk,self.unknown.pk})
+        response=self.client.get(self.legacy)
+        self.assertEqual(set(self.ids(response)),{self.client_user.pk,self.owner.pk,self.dual.pk,self.unknown.pk})
+        self.assertEqual([x["user"].pk for x in response.context["customer_rows"]],self.ids(response))
+        self.assertContains(self.client.get(self.url,{"type":"membership_only"}),"Customer 360 pending")
+        self.assertNotContains(self.client.get(self.url,{"type":"membership_only"}),
+            reverse("internal_ops:customer_detail",args=[self.member.pk]))
+
+    def test_exact_email_uuid_and_noncustomer(self):
+        for url in (self.url,self.legacy):
+            for q in (self.client_user.email.upper(),str(self.client_user.pk)):
+                self.assertEqual(self.ids(self.client.get(url,{"q":q})),[self.client_user.pk])
+            for q in (self.bare.email,str(self.bare.pk),"absent@example.invalid"):
+                self.assertEqual(self.ids(self.client.get(url,{"q":q})),[])
+
+    def test_search_sources_literal_prefix_and_dedup(self):
+        cases={"AVERY MORGAN":{self.client_user.pk},"portrait client":{self.client_user.pk},
+               "Northern Light":{self.owner.pk},"dual match":{self.dual.pk},
+               "av":{self.client_user.pk},"%_":set(),"Literal %_":{self.unknown.pk}}
+        for query,expected in cases.items():
+            self.assertEqual(set(self.ids(self.client.get(self.url,{"q":query}))),expected,query)
+        self.assertEqual(self.ids(self.client.get(self.url,{"q":"Light","type":"membership_only"})),[])
+
+    def test_inclusive_exclusive_and_combined_filters(self):
+        cases=[({"type":"client"},{self.client_user.pk,self.dual.pk,self.unknown.pk}),
+               ({"type":"photographer"},{self.owner.pk,self.dual.pk}),
+               ({"type":"member"},{self.client_user.pk,self.member.pk}),
+               ({"type":"dual_profile"},{self.dual.pk}),
+               ({"type":"client_only"},{self.client_user.pk,self.unknown.pk}),
+               ({"type":"photographer_only"},{self.owner.pk}),
+               ({"workspace":"studio","status":"restricted","q":"Northern"},{self.owner.pk}),
+               ({"status":"unknown"},{self.unknown.pk}),
+               ({"type":"membership_only","workspace":"studio"},set())]
+        for params,expected in cases:
+            self.assertEqual(set(self.ids(self.client.get(self.url,params))),expected,params)
+
+    def test_cohort_and_date_constraints_not_broadened(self):
+        end=utc_day(timezone.now())
+        params={"metric":"operational","start":(end-timedelta(days=7)).isoformat(),"end":end.isoformat()}
+        self.assertEqual(len(self.ids(self.client.get(self.url,params))),5)
+        self.assertEqual(self.ids(self.client.get(self.url,{"metric":"client_only","type":"photographer"})),[])
+        self.assertEqual(self.client.get(self.url,{"metric":"client_only",**{k:v for k,v in params.items() if k!="metric"}}).status_code,400)
+        self.assertEqual(self.client.get(self.url,{"metric":"operational","start":"bad","end":"bad"}).status_code,400)
+
+    def test_snapshot_unavailable_measured_and_stale(self):
+        response=self.client.get(self.url)
+        self.assertIsNone(response.context["customer_count"])
+        self.assertEqual(len(self.ids(response)),5)
+        self.assertContains(response,"Population totals unavailable")
+        refresh_customer_command()
+        response=self.client.get(self.url,{"q":self.owner.email})
+        self.assertEqual(response.context["customer_count"],5)
+        self.assertEqual(len(self.ids(response)),1)
+        self.assertEqual(response.context["snapshot_status"],"measured")
+        self.assertEqual(self.client.get(self.legacy).context["customer_count"],4)
+        CustomerCommandSnapshot.objects.update(calculated_at=timezone.now()-timedelta(hours=2))
+        self.assertEqual(self.client.get(self.url).context["snapshot_status"],"stale")
+
+    def test_bidirectional_keyset_with_ties_and_sort(self):
+        users=User.objects.bulk_create([User(email=f"iw66-page-{i}@example.invalid",password="!",
+            date_joined=self.client_user.date_joined) for i in range(112)])
+        ClientProfile.objects.bulk_create([ClientProfile(user=u) for u in users])
+        for sort in ("newest","oldest"):
+            first=self.client.get(self.url,{"sort":sort})
+            second=self.client.get(self.url+first.context["navigation"]["next_url"])
+            third=self.client.get(self.url+second.context["navigation"]["next_url"])
+            self.assertEqual([len(self.ids(x)) for x in (first,second,third)],[50,50,17])
+            combined=self.ids(first)+self.ids(second)+self.ids(third)
+            self.assertEqual(len(set(combined)),117)
+            self.assertEqual(combined,sorted(combined,reverse=sort=="newest"))
+            previous=self.client.get(self.url+third.context["navigation"]["previous_url"])
+            self.assertEqual(self.ids(previous),self.ids(second))
+            back=self.client.get(self.url+previous.context["navigation"]["previous_url"])
+            self.assertEqual(self.ids(back),self.ids(first))
+
+    def test_cursor_filter_route_actor_and_signature_binding(self):
+        users=User.objects.bulk_create([User(email=f"iw66-tamper-{i}@example.invalid",password="!",
+            date_joined=self.client_user.date_joined) for i in range(55)])
+        ClientProfile.objects.bulk_create([ClientProfile(user=u) for u in users])
+        first=self.client.get(self.url,{"metric":"operational"})
+        token_url=first.context["navigation"]["next_url"]
+        self.assertEqual(self.ids(self.client.get(self.url+token_url+"x")),self.ids(first))
+        changed=token_url.replace("metric=operational","metric=membership_only")
+        self.assertEqual(self.ids(self.client.get(self.url+changed)),[self.member.pk])
+        self.assertEqual(self.ids(self.client.get(self.legacy+token_url)),self.ids(self.client.get(self.legacy)))
+        self.client.force_login(self.staff["executive"])
+        self.assertEqual(self.ids(self.client.get(self.url+token_url)),self.ids(first))
+
+    def test_role_and_security_metric_gates(self):
+        self.assertEqual(self.client.get(self.url,{"metric":"unverified"}).status_code,403)
+        self.client.force_login(self.staff["executive"])
+        self.assertEqual(self.client.get(self.url,{"metric":"unverified"}).status_code,200)
+        for actor in (self.bare,*[self.staff[k] for k in ("finance","engineering","marketing","ai-operations")]):
+            self.client.force_login(actor)
+            for url in (self.url,self.legacy):
+                self.assertEqual(self.client.get(url).status_code,403)
+        self.client.force_login(self.staff["customer-support"])
+        EmployeeProfile.objects.filter(user=self.staff["customer-support"]).update(status=EmployeeProfile.Status.SUSPENDED)
+        self.assertEqual(self.client.get(self.url).status_code,403)
+
+    def test_live_membership_revocation_and_projection(self):
+        response=self.client.get(self.url,{"type":"member"})
+        self.assertEqual(set(self.ids(response)),{self.client_user.pk,self.member.pk})
+        StudioMembership.objects.filter(user=self.member).update(status=StudioMembership.Status.SUSPENDED)
+        self.assertEqual(self.ids(self.client.get(self.url,{"type":"membership_only"})),[])
+        for row in self.client.get(self.url).context["rows"]:
+            self.assertEqual(set(row),{"pk","email","date_joined","account_status","has_member",
+                "classification","legacy","display_name","business_name","status_label","plan_name"})
+            self.assertIsNone(row["plan_name"])
+
+    def test_request_query_budget_and_no_global_count_or_writes(self):
+        refresh_customer_command()
+        before=(Subscription.objects.count(),InternalAuditEvent.objects.count(),
+                CustomerCommandSnapshot.objects.get(version=1).payload)
+        for url,params in ((self.url,{}),(self.url,{"q":"Northern"}),(self.legacy,{"q":self.client_user.email})):
+            with CaptureQueriesContext(connection) as captured:
+                response=self.client.get(url,params)
+            self.assertEqual(response.status_code,200)
+            self.assertLessEqual(len(captured),10)
+            for query in captured.captured_queries:
+                sql=query["sql"].lower()
+                self.assertNotIn(" offset ",sql)
+                if "accounts_user" in sql and ("accounts_clientprofile" in sql or "accounts_photographerprofile" in sql):
+                    self.assertNotIn("count(",sql)
+        self.assertEqual(before,(Subscription.objects.count(),InternalAuditEvent.objects.count(),
+            CustomerCommandSnapshot.objects.get(version=1).payload))
+
+    def test_invalid_inputs_and_methods(self):
+        for params in ({"q":"x"*255},{"type":"madeup"},{"status":"madeup"},{"workspace":"madeup"},
+                       {"sort":"madeup"},{"metric":"madeup"},{"start":"2026-01-01"}):
+            self.assertEqual(self.client.get(self.url,params).status_code,400,params)
+        self.assertEqual(self.client.post(self.url).status_code,405)
+        self.assertEqual(self.client.post(self.legacy).status_code,405)
