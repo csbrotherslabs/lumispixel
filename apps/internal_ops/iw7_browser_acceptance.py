@@ -71,12 +71,20 @@ class EmployeeWorkspaceBrowserTests(StaticLiveServerTestCase):
             "approval": path("approval_detail", approval.reference),
         }
 
-    def context(self, browser, user=None, **kwargs):
+        # Django ORM/session creation must finish before Playwright starts its event loop.
+        self.admin_cookie = self.session_cookie(self.admin)
+        self.employee_cookie = self.session_cookie(self.target.user)
+
+    def session_cookie(self, user):
         client = Client()
-        client.force_login(user or self.admin)
+        client.force_login(user)
+        return {"name": settings.SESSION_COOKIE_NAME,
+                "value": client.cookies[settings.SESSION_COOKIE_NAME].value,
+                "url": self.live_server_url}
+
+    def context(self, browser, cookie=None, **kwargs):
         context = browser.new_context(**kwargs)
-        context.add_cookies([{"name": settings.SESSION_COOKIE_NAME,
-            "value": client.cookies[settings.SESSION_COOKIE_NAME].value, "url": self.live_server_url}])
+        context.add_cookies([cookie if cookie is not None else self.admin_cookie])
         origin = urlsplit(self.live_server_url)
         def local_only(route):
             target = urlsplit(route.request.url)
@@ -182,7 +190,7 @@ class EmployeeWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(page.get_by_role("checkbox", name="Confirm reviewed employee change")).not_to_be_checked()
                 expect(page.get_by_role("button", name="Execute employee change")).to_be_visible()
                 context.close()
-                ordinary = self.context(browser, self.target.user, viewport={"width": 390, "height": 844})
+                ordinary = self.context(browser, self.employee_cookie, viewport={"width": 390, "height": 844})
                 page = ordinary.new_page()
                 self.open_page(page, "onboarding")
                 expect(page.get_by_role("checkbox", name="I have reviewed my employee access instructions.")).not_to_be_checked()
