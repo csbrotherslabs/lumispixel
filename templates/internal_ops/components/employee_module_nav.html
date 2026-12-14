@@ -1,0 +1,4 @@
+<nav class="iw7-nav" aria-label="Employee module navigation">
+  {% if can_manage_employees %}<a href="{% url 'internal_ops:employee_command' %}" {% if people_tab == 'overview' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Command center</a>{% endif %}
+  <a href="{% url 'internal_ops:employees' %}" {% if people_tab == 'directory' %}aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i> Employee directory</a>
+</nav>

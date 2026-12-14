@@ -7,7 +7,7 @@ from .customer_lifecycle_views import lifecycle_request_view, lifecycle_execute_
 from .customer_segment_views import customer_segments, customer_segment_detail
 from .customer_note_views import customer_notes, customer_note_create
 from .customer_command_views import customer_command_center, customer_cohort
-from .employee_views import employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
+from .employee_views import employee_command, employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
 from .system_views import system_alert_action, system_monitor
@@ -42,6 +42,7 @@ urlpatterns = [
     path("customers/photographers/<int:workspace_id>/", photographer_detail, name="photographer_detail"),
     path("tickets/", ticket_list, name="tickets"),
     path("tickets/<str:reference>/", ticket_detail, name="ticket_detail"),
+    path("people/overview/", employee_command, name="employee_command"),
     path("employees/", employee_list, name="employees"),
     path("employees/add/", employee_create, name="employee_create"),
     path("employees/<str:employee_id>/", employee_detail, name="employee_detail"),
