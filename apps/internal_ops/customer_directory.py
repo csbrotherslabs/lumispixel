@@ -85,7 +85,7 @@ def _search(qs, term):
     return qs.filter(account | client | owner)
 
 
-def _candidate_keys(qs, term, order, *, sparse=False, predicates=(), seek=None):
+def _candidate_keys(qs, term, order, *, predicates, sparse=False, seek=None):
     """Adaptive, exact top-K selection in one PostgreSQL statement.
 
     Dense list/prefix requests first inspect a bounded ordered User window.
@@ -205,7 +205,7 @@ def _cursor_scope(request, order):
                         sorted(params.lists()))).encode()).hexdigest()
 
 
-def _page(request, qs, order, *, term='', sparse=False, predicates=()):
+def _page(request, qs, order, *, predicates, term='', sparse=False):
     """Select only K+1 canonical keys. Seek in either direction with a signed cursor."""
     scope = _cursor_scope(request, order)
     token = request.GET.get("cursor", "")

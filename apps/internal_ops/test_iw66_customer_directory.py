@@ -253,3 +253,85 @@ class CustomerDirectoryTests(TestCase):
                     actual.extend(self.ids(page))
                 self.assertEqual(actual, expected)
                 self.assertEqual(len(actual), len(set(actual)))
+
+    def test_source_implication_preserves_all_authorized_cohort_predicates(self):
+        from .customer_command import FILTERS, _authorized_cohort_predicates, _cohort_queryset
+        from django.db.models import Q
+        for profile in ("client_profile", "photographer_profile"):
+            positive = Q(**{profile + "__isnull": False})
+            for metric in FILTERS:
+                predicates = _authorized_cohort_predicates(self.admin, metric)
+                reference = _cohort_queryset(predicates).filter(positive)
+                candidate = _cohort_queryset(predicates, matched_profile=profile).filter(positive)
+                self.assertEqual(set(candidate.values_list("pk", flat=True)),
+                                 set(reference.values_list("pk", flat=True)), (profile, metric))
+            for additional in (("client_only",), ("photographer_only",), ("member_accounts",),
+                               ("dual_profile",), ("studio",), ("status_restricted",)):
+                predicates = _authorized_cohort_predicates(self.admin, "legacy", additional_keys=additional)
+                reference = _cohort_queryset(predicates).filter(positive)
+                candidate = _cohort_queryset(predicates, matched_profile=profile).filter(positive)
+                self.assertEqual(set(candidate.values_list("pk", flat=True)),
+                                 set(reference.values_list("pk", flat=True)), (profile, additional))
+
+    def test_adaptive_prefix_fallback_and_dense_probe_preserve_exact_pages(self):
+        from .customer_command import live_cohort
+        from .customer_directory import _search, ORDERED_PROBE_SIZE
+        now = timezone.now()
+        # In both directions an entire raw-key probe may consist of unrelated
+        # accounts. The fallback must not drop eligible matches beyond it.
+        for label, stamp in (("old", now-timedelta(days=30)), ("new", now+timedelta(days=1))):
+            User.objects.bulk_create([
+                User(email=f"unrelated-{label}-{i}@example.invalid", password="!", date_joined=stamp)
+                for i in range(ORDERED_PROBE_SIZE+15)])
+        stamp = now-timedelta(days=10)
+        users = User.objects.bulk_create([
+            User(email=f"adaptive-{i}@example.invalid", password="!", date_joined=stamp,
+                 first_name="ZX account" if i % 4 == 0 else "",
+                 account_status=User.AccountStatus.ACTIVE)
+            for i in range(135)])
+        ClientProfile.objects.bulk_create([
+            ClientProfile(user=u, display_name="ZX client" if i % 3 == 0 else "Unrelated")
+            for i, u in enumerate(users[:110])])
+        PhotographerProfile.objects.bulk_create([
+            PhotographerProfile(user=u, slug=f"adaptive-{i}", business_name="ZX studio")
+            for i, u in enumerate(users[70:130])])
+        StudioMembership.objects.bulk_create([
+            StudioMembership(user=u, studio=self.studio, status=StudioMembership.Status.ACTIVE)
+            for u in users[130:]])
+        actor = self.staff["customer-support"]
+        def verify(query, sort, metric, kind="all"):
+            from .customer_directory import TYPES
+            ordering = ("-date_joined", "-pk") if sort == "newest" else ("date_joined", "pk")
+            additional = (TYPES[kind],) if TYPES[kind] else ()
+            expected = list(_search(live_cohort(actor, metric, additional_keys=additional), query)
+                            .order_by(*ordering).values_list("pk", flat=True))
+            page = self.client.get(self.url, {"q": query, "metric": metric, "sort": sort, "type": kind})
+            first = self.ids(page)
+            actual = list(first)
+            previous = None
+            while page.context["navigation"]["next_url"]:
+                previous = page
+                page = self.client.get(self.url+page.context["navigation"]["next_url"])
+                actual.extend(self.ids(page))
+            self.assertEqual(actual, expected)
+            self.assertEqual(len(actual), len(set(actual)))
+            if previous is not None:
+                back = self.client.get(self.url+page.context["navigation"]["previous_url"])
+                self.assertEqual(self.ids(back), self.ids(previous))
+        for sort in ("newest", "oldest"):
+            for query, metric, kind in (("ZX", "operational", "all"), ("ZX", "legacy", "all"),
+                                        ("ZX", "operational", "photographer"),
+                                        ("ZX", "operational", "client_only"),
+                                        ("ZX", "operational", "member"),
+                                        ("no-such-prefix", "operational", "all")):
+                verify(query, sort, metric, kind)
+        # Dense recent profile/name matches should fill the ordered window.
+        dense = User.objects.bulk_create([
+            User(email=f"zz-dense-{i}@example.invalid", password="!", date_joined=now+timedelta(days=2))
+            for i in range(80)])
+        ClientProfile.objects.bulk_create([ClientProfile(user=u) for u in dense])
+        with CaptureQueriesContext(connection) as captured:
+            page = self.client.get(self.url, {"q": "zz", "sort": "newest"})
+        self.assertEqual(len(self.ids(page)), 50)
+        self.assertLessEqual(len(captured), 10)
+        verify("zz", "newest", "operational")

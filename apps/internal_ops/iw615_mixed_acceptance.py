@@ -15,8 +15,8 @@ from django.db import connection,connections
 from django.test import Client,TransactionTestCase
 from django.urls import reverse
 from .iw3_fixtures import assert_test_database
-from .iw6_concurrency_acceptance import seed_population,timed_get
-from .iw6_baseline_acceptance import emit,percentile
+from .iw6_concurrency_acceptance import seed_population
+from .iw6_baseline_acceptance import CustomerSQL,emit,percentile
 from .customer_command import refresh_customer_command,utc_day
 from .customer_segments import refresh_customer_segments
 from .models import InternalAuditEvent
@@ -71,8 +71,16 @@ class MixedOperationsAcceptance(TransactionTestCase):
                     records=[]
                     for _ in range(rounds):
                         for name,url,params,budget,_ in routes:
-                            response,elapsed,queries=timed_get(client,url,params)
-                            records.append((name,response.status_code,elapsed,queries,budget))
+                            probe=CustomerSQL()
+                            started=perf_counter()
+                            with connection.execute_wrapper(probe):
+                                response=client.get(url,params)
+                            elapsed=(perf_counter()-started)*1000
+                            sql_ms=sum(ms for _,_,_,ms in probe.rows)
+                            candidate_ms=sum(ms for sql,_,_,ms in probe.rows
+                                             if "directory_branch_" in sql or "directory_probe" in sql)
+                            records.append((name,response.status_code,elapsed,len(probe.rows),budget,
+                                            sql_ms,candidate_ms))
                     return records
                 finally:
                     connections.close_all()
@@ -84,8 +92,8 @@ class MixedOperationsAcceptance(TransactionTestCase):
                 elapsed=perf_counter()-started
             after=counts()
             delta={k:after[k]-before[k] for k in after.keys()|before.keys() if after[k]!=before[k]}
-            errors=sum(status!=200 for _,status,_,_,_ in records)
-            times=[ms for _,_,ms,_,_ in records]
+            errors=sum(status!=200 for _,status,_,_,_,_,_ in records)
+            times=[ms for _,_,ms,_,_,_,_ in records]
             emit("IW615_MIXED",workers=workers,requests=len(records),errors=errors,throughput_rps=round(len(records)/elapsed,3),
                  mean_ms=round(mean(times),3),p95_ms=round(percentile(times,.95),3),
                  audit_integrity=delta==dict(expected),expected_audits=sum(expected.values()),actual_audits=sum(delta.values()))
@@ -93,10 +101,21 @@ class MixedOperationsAcceptance(TransactionTestCase):
             self.assertEqual(errors,0)
             self.assertEqual(delta,dict(expected))
             for name,_,_,budget,_ in routes:
-                chosen=[(ms,q) for route,_,ms,q,_ in records if route==name]
-                timings=[ms for ms,_ in chosen]
-                maxq=max(q for _,q in chosen)
-                emit("IW615_ROUTE",workers=workers,route=name,mean_ms=round(mean(timings),3),p95_ms=round(percentile(timings,.95),3),queries_max=maxq)
+                chosen=[(ms,q,sql_ms,candidate_ms) for route,_,ms,q,_,sql_ms,candidate_ms in records if route==name]
+                timings=[ms for ms,_,_,_ in chosen]
+                maxq=max(q for _,q,_,_ in chosen)
+                sql_times=[sql_ms for _,_,sql_ms,_ in chosen]
+                residual=[max(0,ms-sql_ms) for ms,_,sql_ms,_ in chosen]
+                candidate_times=[candidate_ms for _,_,_,candidate_ms in chosen]
+                # Sanitized timings only; residual includes ORM fetch/render,
+                # middleware, Python scheduling and other non-execute costs.
+                emit("IW615_ROUTE",workers=workers,route=name,mean_ms=round(mean(timings),3),
+                     p95_ms=round(percentile(timings,.95),3),queries_max=maxq,
+                     sql_execute_mean_ms=round(mean(sql_times),3),
+                     sql_execute_p95_ms=round(percentile(sql_times,.95),3),
+                     directory_candidate_mean_ms=round(mean(candidate_times),3),
+                     directory_candidate_p95_ms=round(percentile(candidate_times,.95),3),
+                     residual_p95_ms=round(percentile(residual,.95),3))
                 self.assertLessEqual(maxq,budget,(workers,name))
                 if workers==1:
                     self.assertLessEqual(mean(timings),250,name)
