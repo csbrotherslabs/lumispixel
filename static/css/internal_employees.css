@@ -45,7 +45,8 @@
 .li-body .iw7-page .emp-detail-grid {display:grid;grid-template-columns: minmax(0,1fr);gap:var(--lp-space-4);align-items:start}
 @media(min-width:1201px) {
   .li-body .iw7-page .iw7-profile-grid {grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
-  .li-body .iw7-page .iw7-command-grid {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  /* Keep adjacent command-center panels aligned as either grows. */
+  .li-body .iw7-page .iw7-command-grid {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:stretch}
 }
 .li-body .iw7-page .emp-info {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--lp-space-3);margin:var(--lp-space-3) 0}
 .li-body .iw7-page .emp-info>div {padding:var(--lp-space-3);border-radius:var(--lp-radius-sm);background:var(--lp-color-page)}

@@ -170,6 +170,31 @@ class EmployeeWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(page.get_by_role("navigation", name="Employee module navigation").get_by_role("link", name="Command center")).to_have_attribute("aria-current", "page")
                 expect(page.locator(".iw7-primary-metrics .iw7-metric")).to_have_count(3)
                 expect(page.locator(".iw7-secondary-metrics .iw7-metric")).to_have_count(6)
+                # Adjacent command panels track the taller sibling in either direction.
+                page.set_viewport_size({"width": 1440, "height": 900})
+                panels = page.locator(".iw7-command-grid > .emp-card")
+                expect(panels).to_have_count(2)
+                geometry = """(els) => els.map(el => {
+                    const rect = el.getBoundingClientRect();
+                    return {top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right};
+                })"""
+                baseline = panels.evaluate_all(geometry)
+                self.assertLess(baseline[0]["right"], baseline[1]["left"])
+                self.assertAlmostEqual(baseline[0]["top"], baseline[1]["top"], delta=1)
+                self.assertAlmostEqual(baseline[0]["bottom"], baseline[1]["bottom"], delta=1)
+                for index in (0, 1):
+                    with self.subTest(growing_panel=index):
+                        panels.nth(index).evaluate("""el => {
+                            const extra = document.createElement('div');
+                            extra.dataset.iw7TestGrowth = 'true';
+                            extra.style.height = '600px';
+                            el.append(extra);
+                        }""")
+                        grown = panels.evaluate_all(geometry)
+                        self.assertGreater(grown[index]["bottom"] - grown[index]["top"],
+                                           baseline[index]["bottom"] - baseline[index]["top"])
+                        self.assertAlmostEqual(grown[0]["bottom"], grown[1]["bottom"], delta=1)
+                        panels.nth(index).locator("[data-iw7-test-growth]").evaluate("el => el.remove()")
                 metric = page.locator(".iw7-metric").first
                 metric.focus()
                 expect(metric).to_be_focused()
