@@ -17,3 +17,16 @@ The 256-key probe is an internal heuristic, not a customer-result cap. No securi
 Run the complete IW6 functional coverage (including IW6 identity, privacy and command center), internal_ops and account/auth/recovery regression, all five browser modules, both directory scale modes (strict latency + explain), both Operations 360 modes, both mixed concurrency modes and lifecycle concurrency. Retain all existing mean/P95, query budget and audit assertions. Compare source equivalence, duplicate suppression, two-way cursor behavior and fallback outside the bounded window.
 
 Mixed-route logs now include SQL execute and residual timings; the residual is not an exclusive application CPU measure. Analyze those and sanitized plans before attributing contention to SQL, rendering, or connection scheduling. Multiworker latency goals remain engineering objectives rather than revised formal test assertions. No local/CI benchmark results are asserted by this implementation.
+
+
+## IW6.C5.2 — Targeted fallback and query-plan hardening
+
+Verified C5.1: 17 functional tests passed; enterprise 48/57 scenarios met the strict latency gate. A recent membership-only cluster exhausted the legacy probe and caused 100,000 eligible keys to be materialized; common business still used large scans and Gather. Preserve successful sparse and short-prefix routes.
+
+- Default, unfiltered legacy fallback uses an ordered index-compatible scan with correlated eligibility; only its first 51 eligible keys are materialized. It is exact even with a long ineligible cluster. Very sparse legacy populations can still require a long index walk; filtered/sparse cohorts keep their existing exact paths.
+- Two-word account disjunctions (including the first/last name pair) receive independent scoped branches. Their top-K union retains all matching sources, including overlap, and the original search is rechecked on hydration.
+- PostgreSQL hydration uses at most 50 lateral lookups with the original live scope and explicit projection. No cache, new migration, approximate search, or permission changes.
+- Sanitized plans report estimated/actual rows, node timings, worker counts, JIT timing, buffer and sort details. IW66_PLAN_AB=1 compares baseline, JIT off, parallel off, and both off for the three former failing scenarios in savepoints; every setting change is rolled back. This is diagnostic only and not part of timed acceptance. No global or production GUC changes.
+- New tests cover clustered membership-only exclusions in both sort directions, reverse cursors, two-word cross-field matching, duplicate suppression, and query budgets.
+
+Acceptance order: targeted directory tests (19 expected), strict enterprise directory (57/57), moderate directory, instrumented mixed concurrency at both scales, then full functional/regression, browser, Operations 360 and lifecycle concurrency. All existing assertions remain unchanged. No benchmark results are claimed before execution.

@@ -335,3 +335,71 @@ class CustomerDirectoryTests(TestCase):
         self.assertEqual(len(self.ids(page)), 50)
         self.assertLessEqual(len(captured), 10)
         verify("zz", "newest", "operational")
+
+
+    def test_legacy_ordered_fallback_skips_clustered_nonprofile_accounts(self):
+        from .customer_command import live_cohort
+        from .customer_directory import ORDERED_PROBE_SIZE
+        now = timezone.now()
+        for label, stamp in (("new", now+timedelta(days=2)), ("old", now-timedelta(days=20))):
+            members = User.objects.bulk_create([
+                User(email=f"cluster-{label}-{i}@example.invalid", password="!", date_joined=stamp)
+                for i in range(ORDERED_PROBE_SIZE*3)])
+            StudioMembership.objects.bulk_create([
+                StudioMembership(user=u, studio=self.studio, status=StudioMembership.Status.ACTIVE)
+                for u in members])
+        people = User.objects.bulk_create([
+            User(email=f"legacy-cluster-{i}@example.invalid", password="!", date_joined=now)
+            for i in range(125)])
+        ClientProfile.objects.bulk_create([ClientProfile(user=u) for u in people])
+        PhotographerProfile.objects.bulk_create([
+            PhotographerProfile(user=u, slug=f"legacy-cluster-{i}", business_name="Cluster Studio")
+            for i,u in enumerate(people[70:])])
+        for sort, order in (("newest", ("-date_joined","-pk")), ("oldest", ("date_joined","pk"))):
+            reference = list(live_cohort(self.staff["customer-support"],"legacy")
+                             .order_by(*order).values_list("pk",flat=True))
+            with CaptureQueriesContext(connection) as captured:
+                first = self.client.get(self.legacy, {"sort": sort})
+            self.assertLessEqual(len(captured),10)
+            if connection.vendor == "postgresql":
+                self.assertTrue(any("directory_branch_ordered" in q["sql"] for q in captured))
+            self.assertEqual(self.ids(first),reference[:50])
+            second = self.client.get(self.legacy+first.context["navigation"]["next_url"])
+            third = self.client.get(self.legacy+second.context["navigation"]["next_url"])
+            self.assertEqual(self.ids(first)+self.ids(second)+self.ids(third), reference)
+            back = self.client.get(self.legacy+third.context["navigation"]["previous_url"])
+            self.assertEqual(self.ids(back),self.ids(second))
+
+    def test_two_word_source_branches_and_bounded_hydration_match_reference(self):
+        from .customer_command import live_cohort
+        from .customer_directory import _search
+        stamp = timezone.now()
+        users = User.objects.bulk_create([
+            User(email=f"phrase-{i}@example.invalid",password="!",date_joined=stamp,
+                 first_name="Silver" if i%3==0 else "Silver River" if i%3==1 else "",
+                 last_name="River" if i%3==0 else "")
+            for i in range(132)])
+        ClientProfile.objects.bulk_create([
+            ClientProfile(user=u,display_name="Silver River" if i%2==0 else "Unrelated")
+            for i,u in enumerate(users[:100])])
+        PhotographerProfile.objects.bulk_create([
+            PhotographerProfile(user=u,slug=f"phrase-{i}",business_name="Silver River Studio")
+            for i,u in enumerate(users[65:125])])
+        # This matching account has no qualifying profile or membership.
+        User.objects.create(email="phrase-bare@example.invalid",first_name="Silver",
+                            last_name="River",date_joined=stamp)
+        for metric,url in (("legacy",self.legacy),("operational",self.url)):
+            for sort,order in (("newest",("-date_joined","-pk")),("oldest",("date_joined","pk"))):
+                expected = list(_search(live_cohort(self.staff["customer-support"],metric),"Silver River")
+                                .order_by(*order).values_list("pk",flat=True))
+                with CaptureQueriesContext(connection) as captured:
+                    response = self.client.get(url,{"q":"Silver River","sort":sort})
+                self.assertLessEqual(len(captured),10)
+                if connection.vendor == "postgresql":
+                    self.assertTrue(any("directory_hydration" in q["sql"] for q in captured))
+                actual = self.ids(response)
+                while response.context["navigation"]["next_url"]:
+                    response = self.client.get(url+response.context["navigation"]["next_url"])
+                    actual.extend(self.ids(response))
+                self.assertEqual(actual,expected)
+                self.assertEqual(len(actual),len(set(actual)))

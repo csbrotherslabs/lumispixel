@@ -12,7 +12,7 @@ from uuid import UUID
 from django.core import signing
 from django.core.exceptions import EmptyResultSet, ValidationError
 from django.db import connections
-from django.db.models import Q, Value
+from django.db.models import F, Q, Value
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -138,17 +138,51 @@ def _candidate_keys(qs, term, order, *, predicates, sparse=False, seek=None):
                 f"SELECT cardinality(ARRAY(SELECT user_id FROM directory_probe_keys)) = {size}")
     gate = "NOT (SELECT is_full FROM directory_probe_full)" if probe else "TRUE"
 
-    if exact:
+    # The default legacy population can have a recent cluster of members
+    # without profiles. A failed probe must not materialize every customer.
+    # Stream the existing date/UUID index with a correlated eligibility check;
+    # LIMIT applies only to eligible keys. Other (potentially sparse) cohorts
+    # keep the exact materialized fallback, including rare status filters.
+    ordered_legacy = (not term and not sparse and
+                      tuple(predicates) == (FILTERS["legacy"][1],))
+    if ordered_legacy:
+        ordered = User.objects.using(qs.db).filter(seek).order_by(*order).values_list(
+            "date_joined", "pk")
+        ordered_sql, ordered_params = compile_query(ordered)
+        eligible = exact_qs.filter(pk=RawSQL("directory_ordered.user_id", [],
+                                  output_field=User._meta.pk)).order_by().values_list("pk")[:1]
+        eligible_sql, eligible_params = compile_query(eligible)
+        direction = "DESC" if order[0].startswith("-") else "ASC"
+        add_cte("directory_branch_ordered", "joined,user_id",
+                "SELECT directory_ordered.joined,directory_ordered.user_id "
+                f"FROM ({ordered_sql}) AS directory_ordered(joined,user_id) "
+                f"CROSS JOIN LATERAL ({eligible_sql}) AS eligible WHERE {gate} "
+                f"ORDER BY directory_ordered.joined {direction}, "
+                f"directory_ordered.user_id {direction} LIMIT {size}",
+                (*ordered_params, *eligible_params))
+        branches = []
+    elif exact:
         branches = [exact_qs]
     else:
         account, client, owner = _search_predicates(term)
-        branches = [qs.filter(account)]
+        parts = term.split()
+        # A two-word search includes a cross-column first/last-name predicate
+        # as well as literal phrase matching. A single broad OR can encourage
+        # a parallel full User scan even when no account text matches.
+        # Keep exact semantics, but give each disjunct an independent access
+        # path and deduplicate the authorized top-K keys in the final UNION.
+        account_conditions = ([Q(child) for child in account.children]
+                              if len(parts) == 2 and all(len(p) >= 3 for p in parts)
+                              and account.connector == Q.OR and not account.negated
+                              else [account])
+        branches = [qs.filter(condition) for condition in account_conditions]
         for profile, condition in (("client_profile", client), ("photographer_profile", owner)):
             # The positive profile match must accompany the simplified scope.
             branch = _cohort_queryset(predicates, matched_profile=profile).using(qs.db)
             branches.append(branch.filter(seek, condition))
 
-    selects = []
+    selects = (["SELECT joined,user_id FROM directory_branch_ordered"]
+               if ordered_legacy else [])
     for i, branch in enumerate(branches):
         try:
             branch_sql, branch_params = compile_query(branch.order_by().values_list("date_joined", "pk"))
@@ -179,6 +213,46 @@ def _candidate_keys(qs, term, order, *, predicates, sparse=False, seek=None):
     with db.cursor() as cursor:
         cursor.execute(sql, parameters)
         return cursor.fetchall()
+
+
+def _hydrate_directory(qs, term, keys, fields):
+    """Revalidate selected keys and project fields without whole-profile scans.
+
+    PostgreSQL's bounded lateral lookups prevent a hash join over a whole
+    profile table for a page of at most 50 keys. The ORM still compiles every
+    authorization, filter, search and projection expression. The explicit
+    aliases let us preserve the field mapping independently of SQL column order.
+    """
+    if not keys:
+        return {}
+    ids = [pk for _, pk in keys]
+    db = connections[qs.db]
+    if db.vendor != "postgresql":
+        bounded = qs.filter(pk__in=ids).order_by()
+        return {row["pk"]: row for row in _search(bounded, term).values(*fields)}
+    aliases = {f"directory_col_{i}": field for i, field in enumerate(fields)}
+    bounded = _search(qs.filter(pk=RawSQL("directory_hydration.user_id", [],
+                             output_field=User._meta.pk)), term).order_by()
+    projected = bounded.annotate(**{alias: F(field) for alias, field in aliases.items()})
+    compiler = projected.values(*aliases)[:1].query.get_compiler(using=qs.db)
+    try:
+        sql, params = compiler.as_sql()
+    except EmptyResultSet:
+        return {}
+    with db.cursor() as cursor:
+        cursor.execute("SELECT hydrated.* FROM unnest(%s::uuid[]) AS directory_hydration(user_id) "
+                       f"CROSS JOIN LATERAL ({sql}) AS hydrated", [ids, *params])
+        names = [aliases[col[0]] for col in cursor.description]
+        rows = cursor.fetchall()
+    # Apply the same expression/backend conversions as an ORM values query.
+    converters = compiler.get_converters([expression for expression, _, _ in compiler.select])
+    if converters:
+        rows = compiler.apply_converters(rows, converters)
+    result = {}
+    for values in rows:
+        row = dict(zip(names, values))
+        result[row["pk"]] = row
+    return result
 
 
 def _options(request, legacy):
@@ -299,9 +373,8 @@ def directory_context(request, *, legacy=False, photographers=False, segment=Non
         fields.extend(('photographer_profile__business_type','photographer_profile__onboarding_completed'))
     if show_plan:
         fields.append("photographer_profile__billing_subscription__plan__name")
-    bounded = scoped.filter(pk__in=[pk for _, pk in keys]).order_by()
-    # Search revalidation on the selected IDs uses direct predicates.
-    hydrated = {row["pk"]: row for row in _search(bounded, term).values(*fields)}
+    # Search and all scope predicates are revalidated inside the bounded lookup.
+    hydrated = _hydrate_directory(scoped, term, keys, fields)
     rows = []
     for _, pk in keys:
         if pk not in hydrated:

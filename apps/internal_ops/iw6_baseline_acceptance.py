@@ -41,16 +41,18 @@ class CustomerSQL(RequestSQL):
             return "customer_counts" if "count(" in s else "identity"
         return "other"
 
-    def safe_plans(self):
+    def safe_plans(self, *, candidate_only=False):
         assert_test_database()
         seen = set()
         for sql, params, many, _ in self.rows:
             if many or not sql.lstrip().upper().startswith(("SELECT", "WITH")) or sql in seen:
                 continue
+            if candidate_only and not ("directory_branch_" in sql or "directory_probe" in sql):
+                continue
             seen.add(sql)
             group = self.group(sql)
             with connection.cursor() as cursor:
-                cursor.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, params)
+                cursor.execute("EXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) " + sql, params)
                 raw = cursor.fetchone()[0]
             root = (json.loads(raw) if isinstance(raw, str) else raw)[0]
             nodes = []
@@ -58,12 +60,26 @@ class CustomerSQL(RequestSQL):
                 nodes.append({k: node[k] for k in (
                     "Node Type", "Relation Name", "Index Name", "Actual Rows",
                     "Actual Loops", "Rows Removed by Filter", "Shared Hit Blocks",
-                    "Shared Read Blocks") if k in node})
+                    "Shared Read Blocks", "Startup Cost", "Total Cost", "Plan Rows",
+                    "Actual Startup Time", "Actual Total Time", "Workers Planned",
+                    "Workers Launched", "Temp Read Blocks", "Temp Written Blocks",
+                    "Sort Method", "Sort Space Used", "Sort Space Type",
+                    "Hash Batches", "Peak Memory Usage", "Heap Fetches") if k in node})
                 for child in node.get("Plans", []):
                     walk(child)
             walk(root["Plan"])
+            jit = root.get("JIT", {})
+            timing = jit.get("Timing", {})
             yield dict(group=group, nodes=nodes, execution_ms=root.get("Execution Time"),
-                       planning_ms=root.get("Planning Time"))
+                       planning_ms=root.get("Planning Time"),
+                       jit_functions=jit.get("Functions", 0),
+                       jit_timing_ms={key: timing[key] for key in
+                                      ("Generation", "Inlining", "Optimization", "Emission", "Total")
+                                      if key in timing},
+                       planner_settings={key: value for key, value in root.get("Settings", {}).items()
+                                         if key in ("jit", "jit_above_cost", "jit_inline_above_cost",
+                                                    "jit_optimize_above_cost", "max_parallel_workers_per_gather",
+                                                    "parallel_setup_cost", "parallel_tuple_cost", "work_mem")})
 
 
 class CustomerBaselineAcceptance(TestCase):

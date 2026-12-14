@@ -3,7 +3,7 @@ import os
 from statistics import mean, median
 from time import perf_counter
 
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase
 from django.urls import reverse
 from apps.accounts.models import User, ClientProfile, PhotographerProfile
@@ -47,6 +47,12 @@ class DirectoryScaleAcceptance(TestCase):
         self.assertEqual(len(indexes),7)
         self.assertTrue(all(valid for _,valid in indexes))
         emit("DIRECTORY_INDEXES",mode=mode,indexes=[name for name,_ in indexes])
+        with connection.cursor() as cursor:
+            settings = ("server_version_num", "jit", "jit_above_cost", "jit_inline_above_cost",
+                        "jit_optimize_above_cost", "max_parallel_workers_per_gather",
+                        "parallel_setup_cost", "parallel_tuple_cost", "work_mem")
+            cursor.execute("SELECT name, setting FROM pg_settings WHERE name = ANY(%s)", [list(settings)])
+            emit("DIRECTORY_PLANNER_SETTINGS", mode=mode, settings=dict(cursor.fetchall()))
         # Local benchmark only, after fixture generation. Fail fast on runaway
         # SQL (including EXPLAIN), rather than repeat a multi-minute request.
         with connection.cursor() as cursor:
@@ -94,7 +100,7 @@ class DirectoryScaleAcceptance(TestCase):
             ]
             for name,url,params,wanted in cases:
                 emit("DIRECTORY_START",mode=mode,actor=label,scenario=name)
-                times,counts=[],[]
+                times,counts,sql_times,candidate_times,hydration_times=[],[],[],[],[]
                 for _ in range(samples):
                     probe=CustomerSQL()
                     started=perf_counter()
@@ -102,6 +108,11 @@ class DirectoryScaleAcceptance(TestCase):
                         response=self.client.get(url,params) if params else self.client.get(url)
                     times.append((perf_counter()-started)*1000)
                     counts.append(len(probe.rows))
+                    sql_times.append(sum(ms for _,_,_,ms in probe.rows))
+                    candidate_times.append(sum(ms for sql,_,_,ms in probe.rows
+                                               if "directory_branch_" in sql or "directory_probe" in sql))
+                    hydration_times.append(sum(ms for sql,_,_,ms in probe.rows
+                                               if "directory_hydration" in sql))
                     self.assertEqual(response.status_code,200,(label,name))
                     ids=[r["pk"] for r in response.context["rows"]]
                     self.assertLessEqual(len(ids),50)
@@ -120,10 +131,36 @@ class DirectoryScaleAcceptance(TestCase):
                 met=mean(times)<=250 and p95<=400
                 emit("DIRECTORY_BENCH",mode=mode,actor=label,scenario=name,samples=samples,
                     mean_ms=round(mean(times),3),median_ms=round(median(times),3),p95_ms=round(p95,3),
-                    queries_max=max(counts),target_met=met)
+                    queries_max=max(counts),target_met=met,
+                    sql_execute_mean_ms=round(mean(sql_times),3),
+                    sql_execute_p95_ms=round(percentile(sql_times,.95),3),
+                    candidate_mean_ms=round(mean(candidate_times),3),
+                    candidate_p95_ms=round(percentile(candidate_times,.95),3),
+                    hydration_mean_ms=round(mean(hydration_times),3),
+                    hydration_p95_ms=round(percentile(hydration_times,.95),3))
                 if os.getenv("IW66_EXPLAIN")=="1" and label in ("support","superuser"):
                     for plan in probe.safe_plans():
                         emit("DIRECTORY_PLAN",mode=mode,scenario=name,**plan)
+                if (os.getenv("IW66_PLAN_AB")=="1" and label=="support"
+                        and name in ("legacy_directory","legacy_business","common_business")):
+                    # Diagnostic runs only: exclude from timed samples and roll
+                    # each SET LOCAL back to its savepoint. Production settings
+                    # and the acceptance assertions remain unchanged.
+                    for variant, statements in (
+                        ("baseline", ()),
+                        ("jit_off", ("SET LOCAL jit = off",)),
+                        ("parallel_off", ("SET LOCAL max_parallel_workers_per_gather = 0",)),
+                        ("both_off", ("SET LOCAL jit = off",
+                                      "SET LOCAL max_parallel_workers_per_gather = 0")),
+                    ):
+                        with transaction.atomic():
+                            with connection.cursor() as cursor:
+                                for statement in statements:
+                                    cursor.execute(statement)
+                            for plan in probe.safe_plans(candidate_only=True):
+                                emit("DIRECTORY_PLAN_AB",mode=mode,actor=label,scenario=name,
+                                     variant=variant,**plan)
+                            transaction.set_rollback(True)
                 if not met:
                     misses.append((label,name,round(mean(times),3),round(p95,3)))
         for label in ("finance","engineering","marketing","ai","suspended"):
