@@ -99,7 +99,7 @@ def create_approval(*, requester_user, requester_employee, kind, risk_level, tit
     requester_user, requester_employee = fresh_actor(requester_user, requester_employee)
     if approver_department is not None:
         from .models import Department
-        approver_department = Department.objects.filter(pk=approver_department.pk, is_active=True).first()
+        approver_department = Department.objects.select_for_update().filter(pk=approver_department.pk, is_active=True).first()
         if approver_department is None:
             raise ValueError("The approver department is no longer active.")
     changes = {} if proposed_changes is None else proposed_changes

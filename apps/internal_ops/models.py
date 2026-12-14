@@ -25,6 +25,7 @@ class Department(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.SlugField(max_length=60, unique=True)
     description = models.TextField(blank=True)
+    leader = models.ForeignKey("EmployeeProfile", on_delete=models.SET_NULL, related_name="led_departments", null=True, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

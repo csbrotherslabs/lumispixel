@@ -18,3 +18,15 @@
 .iw7-capabilities li{font-size:11px;padding:6px 9px;border:1px solid #e5e7eb;border-radius:8px;overflow-wrap:anywhere}
 .emp-info dd,.emp-person small{overflow-wrap:anywhere}
 @media(max-width:620px){.iw7-filters{grid-template-columns:minmax(0,1fr)}.iw7-filter-actions{justify-content:stretch}.iw7-filter-actions>*{flex:1}.iw7-nav a{flex:1;justify-content:center}}
+
+/* IW7 organizational administration */
+.iw7-org-card,.iw7-org-node{min-width:0;overflow-wrap:anywhere}
+.iw7-org-card h2{font-size:16px}.iw7-org-card h2 a,.iw7-org-node a{color:#a92b43;text-decoration:none}
+.iw7-org-card p{font-size:13px;color:#626975}
+.iw7-org-branch{display:grid;justify-items:center;gap:8px;margin-bottom:20px}
+.iw7-org-node{display:grid;gap:6px;padding:16px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;font-size:13px;min-width:0}
+.iw7-org-node small{color:#626975}.iw7-org-focus{border-color:#a92b43;background:#fff8f9}
+.iw7-org-line{height:16px;border-left:2px solid #c7cbd1}
+.iw7-org-children{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.iw7-disclosure{border-bottom:1px solid #e5e7eb;padding:12px 0}.iw7-disclosure summary{cursor:pointer;font-weight:650}
+.iw7-org-node a:focus-visible,.iw7-disclosure summary:focus-visible{outline:2px solid #a92b43;outline-offset:2px}

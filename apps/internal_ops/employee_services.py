@@ -169,6 +169,14 @@ def update_employee(*, employee, actor_user, actor_employee, first_name, last_na
         if status == EmployeeProfile.Status.ACTIVE and not locked.user.can_login:
             raise EmployeeManagementError("This account is not eligible to sign in.")
         manager = _manager_assignment(manager, locked.pk)
+        # Leadership is an organizational relationship, never a permission grant.
+        # Preserve the relationship invariant across ordinary personnel edits.
+        led = Department.objects.filter(leader_id=locked.pk)
+        if led.exists() and (status != EmployeeProfile.Status.ACTIVE
+                or not locked.user.can_login or not department or not role
+                or not department.is_active or not role.is_active
+                or led.exclude(pk=department.pk).exists()):
+            raise EmployeeManagementError("Reassign or clear department leadership before changing this employee's eligibility or department.")
         before = _employee_snapshot(locked)
         user = locked.user; user.first_name = first_name; user.last_name = last_name; user.save(update_fields=["first_name", "last_name", "updated_at"])
         locked.title = title; locked.department = department; locked.role = role; locked.manager = manager; locked.status = status; locked.hire_date = hire_date

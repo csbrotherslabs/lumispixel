@@ -90,6 +90,15 @@ _EXECUTIVE_ROLE_GRANTS = frozenset({
 })
 
 
+def assignment_capabilities(department, role):
+    """Ordinary assignment grants; no account, superuser or record-scope claims."""
+    if (not department or not role or not department.is_active or not role.is_active
+            or (role.department_id is not None and role.department_id != department.pk)):
+        return frozenset()
+    grants = _DEPARTMENT_GRANTS.get(department.code, frozenset())
+    return grants | _EXECUTIVE_ROLE_GRANTS if role.is_executive else grants
+
+
 def has_capability(user, capability, profile=None):
     try:
         capability = Capability(capability)
@@ -103,9 +112,7 @@ def has_capability(user, capability, profile=None):
         profile = getattr(user, "employee_profile", None)
     if not can_enter_internal(user, profile):
         return False
-    if profile.role.is_executive and capability in _EXECUTIVE_ROLE_GRANTS:
-        return True
-    return capability in _DEPARTMENT_GRANTS.get(profile.department.code, ())
+    return capability in assignment_capabilities(profile.department, profile.role)
 
 
 def system_alert_prefixes(user, profile=None):
