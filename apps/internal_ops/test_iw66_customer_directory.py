@@ -403,3 +403,43 @@ class CustomerDirectoryTests(TestCase):
                     actual.extend(self.ids(response))
                 self.assertEqual(actual,expected)
                 self.assertEqual(len(actual),len(set(actual)))
+
+
+    def test_nonempty_search_and_factored_pair_preserve_original_semantics(self):
+        from django.db.models import Q
+        from .customer_command import live_cohort
+        from .customer_directory import _search
+        # Independent reference for the pre-C5.3 search contract. Do not
+        # derive expected IDs from the optimized predicate builder.
+        people = User.objects.bulk_create([
+            User(email=f"factored-{i}@example.invalid",password="!",first_name=first,last_name=last)
+            for i,(first,last) in enumerate((
+                ("Silver River",""),("Silver","River"),("","Silver River"),
+                ("Silver","Other"),("Other","River"),("",""),("silver RIVER",""),
+                ("Silvery","Riverbank"),("Literal %_",""),("Silver  River",""),
+            ))])
+        ClientProfile.objects.bulk_create([
+            ClientProfile(user=u,display_name="Silver River" if i==5 else "")
+            for i,u in enumerate(people)])
+        PhotographerProfile.objects.bulk_create([
+            PhotographerProfile(user=people[4],slug="factored-owner",business_name="Silver River"),
+            PhotographerProfile(user=people[5],slug="factored-dual",display_name="Silver River"),
+        ])
+        for metric,url in (("operational",self.url),("legacy",self.legacy)):
+            scope=live_cohort(self.staff["customer-support"],metric)
+            for term in ("Silver River","Silver  River","SILVER RIVER","si","%_","River","absent"," "):
+                term=term.strip()
+                if term:
+                    lookup="istartswith" if len(term)<3 else "icontains"
+                    original=Q()
+                    for field in ("email","first_name","last_name","client_profile__display_name",
+                                  "photographer_profile__display_name","photographer_profile__business_name"):
+                        original |= Q(**{field+"__"+lookup:term})
+                    parts=term.split()
+                    if len(parts)==2 and all(len(p)>=3 for p in parts):
+                        original |= Q(first_name__icontains=parts[0],last_name__icontains=parts[1])
+                    expected=set(scope.filter(original).values_list("pk",flat=True))
+                else:
+                    expected=set(scope.values_list("pk",flat=True))
+                self.assertEqual(set(_search(scope,term).values_list("pk",flat=True)),expected)
+                self.assertEqual(set(self.ids(self.client.get(url,{"q":term}))),expected)

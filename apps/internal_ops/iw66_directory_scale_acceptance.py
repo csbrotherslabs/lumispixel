@@ -44,7 +44,11 @@ class DirectoryScaleAcceptance(TestCase):
                            "WHERE indexrelid::regclass::text LIKE 'iw66_%_trgm' OR "
                            "indexrelid=to_regclass('iw66_user_status_recent_idx')")
             indexes=cursor.fetchall()
-        self.assertEqual(len(indexes),7)
+        self.assertEqual({name for name,_ in indexes},{
+            "iw66_user_email_trgm", "iw66_user_first_nonempty_trgm",
+            "iw66_user_last_nonempty_trgm", "iw66_client_name_nonempty_trgm",
+            "iw66_photo_name_nonempty_trgm", "iw66_photo_business_nonempty_trgm",
+            "iw66_user_status_recent_idx"})
         self.assertTrue(all(valid for _,valid in indexes))
         emit("DIRECTORY_INDEXES",mode=mode,indexes=[name for name,_ in indexes])
         with connection.cursor() as cursor:
@@ -53,6 +57,8 @@ class DirectoryScaleAcceptance(TestCase):
                         "parallel_setup_cost", "parallel_tuple_cost", "work_mem")
             cursor.execute("SELECT name, setting FROM pg_settings WHERE name = ANY(%s)", [list(settings)])
             emit("DIRECTORY_PLANNER_SETTINGS", mode=mode, settings=dict(cursor.fetchall()))
+        from .iw653_index_acceptance import report_gin_indexes
+        report_gin_indexes("strict_fresh", mode)
         # Local benchmark only, after fixture generation. Fail fast on runaway
         # SQL (including EXPLAIN), rather than repeat a multi-minute request.
         with connection.cursor() as cursor:

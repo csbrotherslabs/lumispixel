@@ -17,7 +17,7 @@ from django.db.models.expressions import RawSQL
 from django.db.models.functions import Lower
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import User, ClientProfile, PhotographerProfile
 from .customer_command import FILTERS, command_snapshot, _authorized_cohort_predicates, _cohort_queryset
 from .customer_identity import classify, _member_rows
 
@@ -43,22 +43,38 @@ OWNER_COHORTS = frozenset(("photographer_profiles", "individual", "studio", "bus
                           "owner_onboarding_incomplete", "member_accounts"))
 
 
-def _search_predicates(term, *, profile_prefixes=True):
-    """Use identical literal predicates for candidate selection and hydration."""
+def _text_match(field, term):
     lookup = "istartswith" if len(term) < 3 else "icontains"
-    def matches(fields):
-        result = Q(pk__in=[])
-        for field in fields:
-            result |= Q(**{field+"__"+lookup: term})
-        return result
-    account = matches(("email", "first_name", "last_name"))
+    condition = Q(**{field+"__"+lookup: term})
+    # Nonempty is logically redundant for a nonempty literal search, but
+    # explicitly matches the partial GIN predicate. Exclude blanks from
+    # index maintenance rather than paying to search their pending entries.
+    if term and field != "email":
+        condition &= ~Q(**{field: ""})
+    return condition
+
+
+def _account_search_branches(term):
+    email = _text_match("email", term)
+    first = _text_match("first_name", term)
+    last = _text_match("last_name", term)
     parts = term.split()
     if len(parts) == 2 and all(len(part) >= 3 for part in parts):
-        account |= Q(first_name__icontains=parts[0], last_name__icontains=parts[1])
+        # Factor the first-token superset of the first-name phrase and the
+        # cross-field pair. Both alternatives still require exact rechecks.
+        first = _text_match("first_name", parts[0]) & (
+            first | _text_match("last_name", parts[1]))
+    return email, first, last
+
+
+def _search_predicates(term, *, profile_prefixes=True):
+    """Identical literal predicates for candidate selection and hydration."""
+    email, first, last = _account_search_branches(term)
     client = "client_profile__" if profile_prefixes else ""
     owner = "photographer_profile__" if profile_prefixes else ""
-    return (account, matches((client+"display_name",)),
-            matches((owner+"display_name", owner+"business_name")))
+    return (email | first | last, _text_match(client+"display_name", term),
+            _text_match(owner+"display_name", term) |
+            _text_match(owner+"business_name", term))
 
 
 def _exact(qs, term):
@@ -166,20 +182,27 @@ def _candidate_keys(qs, term, order, *, predicates, sparse=False, seek=None):
     else:
         account, client, owner = _search_predicates(term)
         parts = term.split()
-        # A two-word search includes a cross-column first/last-name predicate
-        # as well as literal phrase matching. A single broad OR can encourage
-        # a parallel full User scan even when no account text matches.
-        # Keep exact semantics, but give each disjunct an independent access
-        # path and deduplicate the authorized top-K keys in the final UNION.
-        account_conditions = ([Q(child) for child in account.children]
+        account_conditions = (_account_search_branches(term)
                               if len(parts) == 2 and all(len(p) >= 3 for p in parts)
-                              and account.connector == Q.OR and not account.negated
                               else [account])
         branches = [qs.filter(condition) for condition in account_conditions]
-        for profile, condition in (("client_profile", client), ("photographer_profile", owner)):
-            # The positive profile match must accompany the simplified scope.
-            branch = _cohort_queryset(predicates, matched_profile=profile).using(qs.db)
-            branches.append(branch.filter(seek, condition))
+        # For text of at least three characters, isolate the profile source
+        # at its own grain. A semijoin projects only matching user IDs;
+        # cohort simplification is justified by that positive source match.
+        # Preserve the established short-prefix fallback.
+        if len(term) >= 3:
+            _, client_source, owner_source = _search_predicates(term, profile_prefixes=False)
+            for profile, model, condition in (
+                ("client_profile", ClientProfile, client_source),
+                ("photographer_profile", PhotographerProfile, owner_source),
+            ):
+                matches = model.objects.using(qs.db).filter(condition).order_by().values("user_id")
+                branch = _cohort_queryset(predicates, matched_profile=profile).using(qs.db)
+                branches.append(branch.filter(seek, pk__in=matches))
+        else:
+            for profile, condition in (("client_profile", client), ("photographer_profile", owner)):
+                branch = _cohort_queryset(predicates, matched_profile=profile).using(qs.db)
+                branches.append(branch.filter(seek, condition))
 
     selects = (["SELECT joined,user_id FROM directory_branch_ordered"]
                if ordered_legacy else [])

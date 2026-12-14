@@ -30,3 +30,14 @@ Verified C5.1: 17 functional tests passed; enterprise 48/57 scenarios met the st
 - New tests cover clustered membership-only exclusions in both sort directions, reverse cursors, two-word cross-field matching, duplicate suppression, and query budgets.
 
 Acceptance order: targeted directory tests (19 expected), strict enterprise directory (57/57), moderate directory, instrumented mixed concurrency at both scales, then full functional/regression, browser, Operations 360 and lifecycle concurrency. All existing assertions remain unchanged. No benchmark results are claimed before execution.
+
+
+## IW6.C5.3 — Trigram index efficiency
+
+C5.2 passed 19 targeted tests and 54/57 enterprise scenarios. The remaining three common-business means narrowly exceeded 250 ms. Empty-result trigram scans were expensive; pending-list pressure is a hypothesis, not a verified cause. JIT was already off and no parallel worker launched in the measured candidate plans.
+
+- Five optional text fields now use nonempty partial GIN indexes, with explicit matching nonempty predicates. Email and status indexes are unchanged. Migration 0017 creates and validates replacements concurrently before dropping superseded indexes; no duplicate permanent indexes, extension, global GUC change or automatic index cleaning. Deploy migration with the application code; concurrent builds require temporary disk space, index ownership and time for transaction horizons. Rollback recreates the previous full indexes first. Invalid interrupted builds require DBA inspection and concurrent removal before rerun.
+- Factor two-word first-name phrase and cross-field matching into one shared branch, using a logically necessary first-token substring with exact rechecks. Profile matching for longer text is a source-grain user-ID semijoin. The planner still chooses the join strategy; no forced hints or claimed speedup.
+- Keep exact UUID/email, short-prefix ordered probes, legacy fallback, bounded hydration, full authorization and cursor checks.
+- Strict fresh-write benchmark retains all 57 scenarios, original gates and no index cleanup; reports index size, validity, options and pending metrics if pgstatginindex is already accessible. Separate synthetic-only diagnostic compares fresh, maintained (gin_clean_pending_list pages removed), and sustained insert/update churn. It checks exact page identity and query budgets and reports latency independently. No extension creation or production maintenance operation.
+- Run targeted directory (20 expected), strict enterprise and moderate benchmarks, then the separate GIN diagnostics and both mixed-concurrency suites. Complete full regression/browser/Operations 360/lifecycle/CI before merge. No benchmark results are claimed before local execution.
