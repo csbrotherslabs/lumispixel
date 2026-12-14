@@ -52,8 +52,14 @@ class EmployeeUpdateForm(forms.Form):
     def __init__(self, *args, employee=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.employee = employee
-        self.fields["department"].queryset = Department.objects.filter(is_active=True).order_by("name")
-        self.fields["role"].queryset = InternalRole.objects.filter(is_active=True).select_related("department").order_by("department__name", "name")
+        if employee:
+            self.fields["department"].queryset = Department.objects.filter(pk=employee.department_id)
+            self.fields["role"].queryset = InternalRole.objects.filter(pk=employee.role_id)
+            for field in ("department", "role", "status"):
+                self.fields[field].disabled = True
+        else:
+            self.fields["department"].queryset = Department.objects.filter(is_active=True).order_by("name")
+            self.fields["role"].queryset = InternalRole.objects.filter(is_active=True).select_related("department").order_by("department__name", "name")
         managers = EmployeeProfile.objects.filter(directory_eligibility()).select_related("user")
         if employee:
             managers = managers.exclude(pk=employee.pk)

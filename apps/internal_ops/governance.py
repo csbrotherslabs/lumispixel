@@ -73,6 +73,12 @@ def _notify(users, *, title, message, approval):
 
 
 def can_review_approval(user, employee, approval):
+    if (approval.kind == ApprovalRequest.Kind.EMPLOYEE_ACCESS and approval.target_type == "employee_profile"
+            and isinstance(approval.proposed_changes, dict)
+            and approval.proposed_changes.get("employee_policy_version") == 1
+            and (approval.proposed_changes.get("target_user") == str(user.pk)
+                 or (employee and approval.target_id == employee.employee_id))):
+        return False
     if approval.requester_user_id and approval.requester_user_id == user.pk:
         return False
     if approval.requester_id and employee and approval.requester_id == employee.pk:
@@ -99,7 +105,7 @@ def create_approval(*, requester_user, requester_employee, kind, risk_level, tit
     requester_user, requester_employee = fresh_actor(requester_user, requester_employee)
     if approver_department is not None:
         from .models import Department
-        approver_department = Department.objects.filter(pk=approver_department.pk, is_active=True).first()
+        approver_department = Department.objects.select_for_update().filter(pk=approver_department.pk, is_active=True).first()
         if approver_department is None:
             raise ValueError("The approver department is no longer active.")
     changes = {} if proposed_changes is None else proposed_changes

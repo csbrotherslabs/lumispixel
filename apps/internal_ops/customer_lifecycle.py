@@ -35,6 +35,8 @@ def _lock_users_and_assignments(ids, department_id=None):
     from django.db import connection
     if connection.vendor!="postgresql":
         raise PermissionDenied("Lifecycle execution requires PostgreSQL.")
+    from .employee_services import _lock_provisioning
+    _lock_provisioning()
     users={u.pk:u for u in User.objects.select_for_update().filter(pk__in=ids).order_by("pk")}
     if len(users)!=len(set(ids)):
         raise PermissionDenied("Lifecycle identities are unavailable.")

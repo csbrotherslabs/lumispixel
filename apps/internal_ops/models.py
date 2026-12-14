@@ -25,6 +25,7 @@ class Department(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.SlugField(max_length=60, unique=True)
     description = models.TextField(blank=True)
+    leader = models.ForeignKey("EmployeeProfile", on_delete=models.SET_NULL, related_name="led_departments", null=True, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -70,6 +71,9 @@ class EmployeeProfile(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.INVITED)
     hire_date = models.DateField(null=True, blank=True)
     last_internal_access_at = models.DateTimeField(null=True, blank=True)
+    onboarding_acknowledged_at = models.DateTimeField(null=True, blank=True)
+    password_setup_completed_at = models.DateTimeField(null=True, blank=True)
+    access_revision = models.PositiveBigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -130,6 +130,9 @@ def ticket_detail(request, reference):
         events = []
         try:
             with transaction.atomic():
+                if action == "update":
+                    from .employee_services import _lock_provisioning
+                    _lock_provisioning()
                 ticket = get_object_or_404(visible_tickets(request.user).select_for_update(), pk=ticket.pk)
                 if action == "update":
                     # Legacy API submissions omit the version; browser forms always include it.
@@ -142,6 +145,13 @@ def ticket_detail(request, reference):
                     form = TicketUpdateForm(request.POST)
                     if not form.is_valid():
                         raise ValidationError([str(message) for errors in form.errors.values() for message in errors])
+                    # Coordinate custom department retirement with queue routing.
+                    selected_queue = form.cleaned_data.get("queue")
+                    if selected_queue is not None:
+                        current_queue = Department.objects.select_for_update().filter(pk=selected_queue.pk, is_active=True).first()
+                        if current_queue is None:
+                            raise ValidationError("The selected queue is no longer active.")
+                        form.cleaned_data["queue"] = current_queue
                     old = _version(ticket)
                     old_status, old_assignee_id = ticket.status, ticket.assignee_id
                     for field, value in form.cleaned_data.items():

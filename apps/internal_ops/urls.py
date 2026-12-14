@@ -7,7 +7,11 @@ from .customer_lifecycle_views import lifecycle_request_view, lifecycle_execute_
 from .customer_segment_views import customer_segments, customer_segment_detail
 from .customer_note_views import customer_notes, customer_note_create
 from .customer_command_views import customer_command_center, customer_cohort
-from .employee_views import employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
+from .employee_views import employee_command, employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
+from .employee_lifecycle_views import (employee_onboarding, employee_acknowledge, employee_activity,
+    employee_access_request, employee_access_execute, employee_access_withdraw)
+from .organization_views import (department_list, department_detail, department_edit, role_list, role_detail,
+                                 role_edit, organization_chart, employee_manager_edit)
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
 from .system_views import system_alert_action, system_monitor
@@ -42,6 +46,23 @@ urlpatterns = [
     path("customers/photographers/<int:workspace_id>/", photographer_detail, name="photographer_detail"),
     path("tickets/", ticket_list, name="tickets"),
     path("tickets/<str:reference>/", ticket_detail, name="ticket_detail"),
+    path("people/overview/", employee_command, name="employee_command"),
+    path("people/onboarding/", employee_onboarding, name="employee_onboarding"),
+    path("people/onboarding/acknowledge/", employee_acknowledge, name="employee_acknowledge"),
+    path("people/activity/<str:employee_id>/", employee_activity, name="employee_activity"),
+    path("people/access/<str:employee_id>/request/", employee_access_request, name="employee_access_request"),
+    path("approvals/<str:reference>/employee-access/execute/", employee_access_execute, name="employee_access_execute"),
+    path("approvals/<str:reference>/employee-access/withdraw/", employee_access_withdraw, name="employee_access_withdraw"),
+    path("people/departments/", department_list, name="department_list"),
+    path("people/departments/add/", department_edit, name="department_create"),
+    path("people/departments/<int:pk>/", department_detail, name="department_detail"),
+    path("people/departments/<int:pk>/edit/", department_edit, name="department_edit"),
+    path("people/roles/", role_list, name="role_list"),
+    path("people/roles/add/", role_edit, name="role_create"),
+    path("people/roles/<int:pk>/", role_detail, name="role_detail"),
+    path("people/roles/<int:pk>/edit/", role_edit, name="role_edit"),
+    path("people/organization/", organization_chart, name="organization_chart"),
+    path("people/reporting/<str:employee_id>/edit/", employee_manager_edit, name="employee_manager_edit"),
     path("employees/", employee_list, name="employees"),
     path("employees/add/", employee_create, name="employee_create"),
     path("employees/<str:employee_id>/", employee_detail, name="employee_detail"),

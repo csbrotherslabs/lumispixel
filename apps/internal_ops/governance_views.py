@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods, require_GET, requ
 from django.core.exceptions import PermissionDenied
 from .access import Capability, has_capability
 from .customer_lifecycle import can_open_execution
+from .employee_lifecycle import can_execute_employee_request, can_withdraw_employee_request
 from .customer_links import approval_target_link
 from .audit_permissions import CONTRACTS, csv_cell, known_event_condition, project_event, project_events, summary_rows
 from .pagination import window
@@ -167,6 +168,8 @@ def approval_create(request):
             if department_id and department is None:
                 raise ValueError("Invalid approver department.")
             proposed = parse_proposed_changes(request.POST.get("proposed_changes", ""))
+            if "employee_policy_version" in proposed:
+                raise ValueError("Use the dedicated employee access request workflow.")
             approval = create_approval(requester_user=request.user, requester_employee=actor_for_request(request),
                 kind=kind, risk_level=risk, title=title, reason=reason, target_type=target_type,
                 target_id=target_id, proposed_changes=proposed, approver_department=department)
@@ -225,6 +228,8 @@ def approval_detail(request, reference):
         "can_cancel": approval.status == ApprovalRequest.Status.PENDING and (approval.requester_user_id == request.user.pk or request.user.is_superuser),
         "can_execute": False,
         "can_execute_lifecycle": can_open_execution(request.user,approval),
+        "can_execute_employee": can_execute_employee_request(request.user, approval),
+        "can_withdraw_employee": can_withdraw_employee_request(request.user, approval),
         "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
         "related_audit": project_events(summary_rows(related_audit), include_metadata=False),
