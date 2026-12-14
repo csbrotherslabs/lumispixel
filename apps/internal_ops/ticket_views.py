@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods, require_GET
 
 from apps.core.support_context import new_reply_token, reply_key, safe_related_url
 from .decorators import internal_employee_required
+from .customer_links import account_link
 from .models import Department, EmployeeProfile, InternalAuditEvent, SupportTicket, SupportTicketComment, SupportTicketAttachment
 from .support_attachments import create_support_attachment, validate_support_attachment
 from .support_permissions import visible_tickets, manages_support, eligible_assignees, eligible_profile, can_access_ticket
@@ -210,6 +211,7 @@ def ticket_detail(request, reference):
     return render(request, "internal_ops/tickets/detail.html", {
         "employee": actor, "is_internal_superuser": request.user.is_superuser, "active_nav": "tickets",
         "ticket": ticket, "can_manage_support": manager,
+        "customer_360_url": account_link(request.user,ticket.requester_id),
         "safe_related_url": safe_related_url(request, ticket.related_url),
         "staff_reply_token": new_reply_token(request.user, ticket, "staff_reply"),
         "staff_note_token": new_reply_token(request.user, ticket, "staff_note"),

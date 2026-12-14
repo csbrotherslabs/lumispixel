@@ -1,0 +1,16 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Photographer Directory | LumisPixel Internal{% endblock %}
+{% block page_title %}Customer Operations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_customers.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_command.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_directory.css' %}">{% endblock %}
+{% block content %}
+<div class="iw6512 iw6512-directory iw66-directory">
+<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero iw65-hero">
+  <div><span class="li-kicker li-kicker--light">Customer & Account Operations</span><h1>Photographer Directory</h1><p>Owned workspaces · Search and investigate photographer businesses.</p></div>
+  <div class="iw65-freshness"><span class="iw65-freshness-label">Directory mode</span><strong class="iw65-freshness-state"><i class="bi bi-eye" aria-hidden="true"></i> Read only</strong><small>Live records · Up to {{ page_size }} per page</small></div>
+</section>
+{% include "internal_ops/components/customer_module_nav.html" %}
+{% include "internal_ops/components/customer_directory.html" %}
+</div>
+{% endblock %}

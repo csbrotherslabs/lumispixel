@@ -1,0 +1,9 @@
+<article class="iw65-metric iw6512-kpi is-{{ metric.key }}{% if metric.value is None %} is-unavailable{% endif %}" data-customer-metric="{{ metric.key }}">
+  <a class="iw65-kpi-link" href="{{ metric.url }}">
+    <h3 class="iw6512-kpi-label">{{ metric.label }}</h3>
+    <span class="iw6512-kpi-icon"><i class="bi {{ metric.icon }}" aria-hidden="true"></i></span>
+    <strong class="iw65-value">{% if metric.value is None %}Unavailable{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong>
+    <span class="iw6512-kpi-caption">{% if metric.key == "operational" %}Distinct platform accounts{% elif metric.key == "photographer_profiles" %}Owned photographer profiles{% elif metric.key == "login_eligible" %}Current login eligibility{% elif metric.key == "attention" %}Flagged administrative statuses{% else %}{{ metric.definition }}{% endif %}</span>
+    <i class="bi bi-arrow-up-right iw6512-kpi-arrow" aria-hidden="true"></i>
+  </a>
+</article>

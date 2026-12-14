@@ -1,0 +1,13 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Internal customer notes | LumisPixel Internal{% endblock %}
+{% block page_title %}Customer Operations{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_customer_premium.css' %}"><link rel="stylesheet" href="{% static 'css/internal_customer_governance.css' %}">{% endblock %}
+{% block content %}<div class="iw6512 iw612-notes">
+<section class="li-page-head li-page-head--hero lp-internal-header lp-internal-header--hero iw65-hero"><div><span class="li-kicker li-kicker--light">Administrative governance</span><h1>Internal customer notes</h1><p>{{ target.name }} · {{ target.email }}</p></div></section>
+{% include "internal_ops/components/customer_module_nav.html" %}
+<a class="li-back-link" href="{% url 'internal_ops:customer_detail' target.pk %}">Back to Customer 360</a>
+<section class="lp-internal-panel iw611-intro"><h2>Internal use only</h2><p>Operational notes are not visible to customers. Do not include passwords, payment credentials, biometric data, private photo content or unnecessary personal details.</p>
+{% if can_write %}<form method="post" action="{% url 'internal_ops:customer_note_create' target.pk %}" class="iw612-form">{% csrf_token %}<input type="hidden" name="submission_id" value="{{ submission_id }}"><label for="iw612-body">Operational note</label><textarea id="iw612-body" name="body" rows="5" maxlength="2000" required></textarea><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Add internal note</button></form>{% else %}<p role="status">Note creation is not available for this account or environment.</p>{% endif %}</section>
+<section class="lp-internal-panel iw611-intro"><h2>Note history</h2>{% for note in notes %}<article class="iw612-note"><header>{{ note.author_label }} · {{ note.created_at|date:"M j, Y H:i T" }}</header><p>{{ note.body }}</p></article>{% empty %}<p>No internal notes.</p>{% endfor %}<nav aria-label="Note pages">{% if request.GET.before %}<a href="{% url 'internal_ops:customer_notes' target.pk %}">Newest notes</a>{% endif %}{% if next_before %}<a href="?before={{ next_before }}">Older notes</a>{% endif %}</nav></section>
+</div>{% endblock %}

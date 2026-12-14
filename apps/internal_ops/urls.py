@@ -2,7 +2,11 @@ from django.urls import path
 
 from . import views
 from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider, support_notification_retry
-from .customer_views import customer_detail, customer_list
+from .customer_views import customer_detail, customer_list, photographer_list, photographer_detail
+from .customer_lifecycle_views import lifecycle_request_view, lifecycle_execute_view
+from .customer_segment_views import customer_segments, customer_segment_detail
+from .customer_note_views import customer_notes, customer_note_create
+from .customer_command_views import customer_command_center, customer_cohort
 from .employee_views import employee_create, employee_detail, employee_edit, employee_list, employee_resend_invitation
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
@@ -24,8 +28,18 @@ urlpatterns = [
     path("automation/<int:job_id>/retry/", automation_retry, name="automation_retry"),
     path("", views.dashboard, name="dashboard"),
     path("workspace-options/", workspace_options, name="workspace_options"),
+    path("customers/segments/", customer_segments, name="customer_segments"),
+    path("customers/segments/<slug:key>/", customer_segment_detail, name="customer_segment_detail"),
+    path("customers/<uuid:user_id>/notes/", customer_notes, name="customer_notes"),
+    path("customers/<uuid:user_id>/notes/create/", customer_note_create, name="customer_note_create"),
+    path("customers/overview/", customer_command_center, name="customer_command"),
+    path("customers/cohort/", customer_cohort, name="customer_cohort"),
     path("customers/", customer_list, name="customers"),
     path("customers/<uuid:user_id>/", customer_detail, name="customer_detail"),
+    path("customers/<uuid:user_id>/lifecycle/request/", lifecycle_request_view, name="customer_lifecycle_request"),
+    path("approvals/<str:reference>/customer-lifecycle/execute/", lifecycle_execute_view, name="customer_lifecycle_execute"),
+    path("customers/photographers/", photographer_list, name="photographer_list"),
+    path("customers/photographers/<int:workspace_id>/", photographer_detail, name="photographer_detail"),
     path("tickets/", ticket_list, name="tickets"),
     path("tickets/<str:reference>/", ticket_detail, name="ticket_detail"),
     path("employees/", employee_list, name="employees"),

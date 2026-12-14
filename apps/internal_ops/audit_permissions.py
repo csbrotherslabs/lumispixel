@@ -4,9 +4,11 @@ Raw evidence is retained, but only the trusted superuser maintenance surface
 can inspect it. This is application authorization, not database immutability.
 """
 from django.db.models import Q
+from django.db.models.fields.json import KeyTextTransform
+from uuid import UUID
 
 from .access import Capability, can_enter_internal, has_capability, can_view_system
-from .approval_permissions import scope_approval_audit
+from .approval_permissions import scope_approval_audit, visible_approvals
 from .record_permissions import scope_employee_system_audit
 from .models import InternalAuditEvent
 
@@ -14,6 +16,11 @@ from .models import InternalAuditEvent
 # Exact action/category/target contracts. New writers require explicit review.
 CONTRACTS = {
     "internal.dashboard.view": ("access", "internal_workspace", "Opened LumisPixel Internal"),
+    "internal.customer.note.view": ("customer", "accounts.User", "Viewed internal customer notes"),
+    "internal.customer.note.create": ("customer", "accounts.User", "Added internal customer note"),
+    "internal.customer.lifecycle.request": ("security", "approval_request", "Created governed customer lifecycle request"),
+    "internal.customer.lifecycle.execute": ("customer", "accounts.User", "Executed governed account status change"),
+    "internal.photographer.view": ("customer", "photographer_profile", "Viewed photographer workspace"),
     "internal.customer.view": ("customer", "accounts.User", "Viewed customer account"),
     "employee.created": ("employee", "employee_profile", "Created employee"),
     "employee.updated": ("employee", "employee_profile", "Updated employee"),
@@ -71,6 +78,10 @@ def visible_audit_events(user, events):
         allowed |= Q(category="system", target_type__in=("system_alert", "system_monitor"))
     if has_capability(user, Capability.AUDIT_EXPORT, profile):
         allowed |= Q(category="security", action="audit.export.csv")
+    if not has_capability(user, Capability.PHOTOGRAPHER_READ, profile):
+        events=events.exclude(action="internal.photographer.view")
+    if not has_capability(user, Capability.CUSTOMER_NOTES_READ, profile):
+        events=events.exclude(action__in=("internal.customer.note.create","internal.customer.note.view"))
     return events.filter(known_event_condition() & allowed)
 
 
@@ -126,3 +137,21 @@ def csv_cell(value):
     if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
         return "'" + value
     return value
+
+def customer_view_events(user, user_id):
+    """Exact customer-view scope for a previously authorized target.
+    
+    The exact known tuple cannot be an employee/system/approval-target event.
+    Approval references in metadata still require the existing record scope.
+    The caller must resolve a qualifying customer before using this helper.
+    """
+    events = InternalAuditEvent.objects.all()
+    if not isinstance(user_id, UUID) or not has_capability(user, Capability.CUSTOMER_READ):
+        return events.none()
+    events = events.filter(category="customer", action="internal.customer.view",
+                           target_type="accounts.User", target_id=str(user_id))
+    if not has_capability(user, Capability.APPROVAL_READ_ALL):
+        refs = visible_approvals(user).order_by().values("reference")
+        events = events.alias(_customer_approval_ref=KeyTextTransform("approval_reference", "metadata")).filter(
+            ~Q(metadata__has_key="approval_reference") | Q(_customer_approval_ref__in=refs))
+    return events.order_by("-created_at", "-pk")

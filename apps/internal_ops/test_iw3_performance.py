@@ -67,6 +67,8 @@ class InternalQueryBudgetTests(TestCase):
         pricing.assert_not_called()
 
     def test_customer_list_is_bounded_and_uses_same_number_of_queries_for_10_and_50(self):
+        from .customer_command import refresh_customer_command
+        refresh_customer_command()  # Directory totals now come from a measured snapshot.
         counts = []
         for query in ("iw3-studio-9", "iw3-studio"):
             with CaptureQueriesContext(connection) as captured:

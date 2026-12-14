@@ -361,3 +361,9 @@ if not DEBUG:
         EMAIL_BREVO_PRODUCTION_ENABLED and BREVO_API_KEY.strip() and BREVO_WEBHOOK_TOKEN.strip()
     ):
         raise RuntimeError("Production Brevo requires explicit enablement, API credentials and webhook authentication.")
+
+# IW6.10: enable only after lifecycle and deployment acceptance.
+IW610_LIFECYCLE_ENABLED = env_bool("IW610_LIFECYCLE_ENABLED", False)
+
+# Internal note writes require approved retention and access policy.
+IW612_NOTES_WRITE_ENABLED = env_bool("IW612_NOTES_WRITE_ENABLED", False)

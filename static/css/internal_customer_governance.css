@@ -1,0 +1,19 @@
+.li-body :is(.iw611-segments,.iw612-notes){width:100%;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.li-body :is(.iw611-segments,.iw612-notes) .iw611-intro{padding:16px;margin:12px 0}
+.li-body :is(.iw611-segments,.iw612-notes) h2{font-size:15px;color:var(--cu-ink);font-weight:720;margin:0 0 8px}
+.li-body .iw611-intro p,.li-body .iw611-card p{font-size:13px;color:var(--cu-muted);line-height:1.5;margin:0 0 9px}
+.li-body .iw611-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.li-body .iw611-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:15px}
+.li-body .iw611-value{font-size:24px;color:var(--cu-ink);font-weight:750}
+.li-body .iw611-card a{margin-top:auto;align-self:flex-start}
+.li-body .iw612-form{display:grid;gap:8px;max-width:760px}
+.li-body .iw612-form label{font-size:13px;font-weight:650}
+.li-body .iw612-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--cu-line);border-radius:8px;background:#fff;color:var(--cu-ink)}
+.li-body .iw612-form button{justify-self:start}
+.li-body .iw612-note{padding:12px 0;border-top:1px solid var(--cu-line)}
+.li-body .iw612-note header{font-size:12px;font-weight:650;color:var(--cu-muted)}
+.li-body .iw612-note p{white-space:pre-wrap;margin:7px 0 0;color:var(--cu-ink)}
+.li-body .iw612-notes nav[aria-label="Note pages"]{display:flex;gap:16px;flex-wrap:wrap}
+.li-body :is(.iw611-segments,.iw612-notes) :is(a,button,textarea):focus-visible{outline:2px solid var(--cu-accent);outline-offset:3px}
+@media(max-width:900px){.li-body .iw611-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.li-body .iw611-grid{grid-template-columns:minmax(0,1fr)}}
