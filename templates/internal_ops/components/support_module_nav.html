@@ -1,0 +1,4 @@
+<nav class="iw8-nav" aria-label="Support module navigation">
+  <a href="{% url 'internal_ops:support_command' %}" {% if support_tab == 'command' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Command center</a>
+  <a href="{% url 'internal_ops:tickets' %}" {% if support_tab == 'directory' %}aria-current="page"{% elif support_tab == 'detail' %}aria-current="location"{% endif %}><i class="bi bi-ticket-perforated" aria-hidden="true"></i> All tickets</a>
+</nav>

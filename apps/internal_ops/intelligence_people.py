@@ -45,6 +45,23 @@ def employee_readings(user):
     return _employee_readings()
 
 
+def first_public_staff_reply():
+    """Canonical attributable reply selector, shared by reports and drill-downs."""
+    return Subquery(SupportTicketComment.objects.filter(ticket_id=OuterRef("pk"), is_internal=False).filter(
+        Q(author_employee__isnull=False) | (Q(author_user__isnull=False) & ~Q(author_user_id=OuterRef("requester_id")))
+    ).order_by("created_at", "pk").values("created_at")[:1])
+
+
+def response_observations(scope, period, now):
+    return scope.filter(created_at__gte=period.start, created_at__lt=period.end).annotate(
+        first_reply=first_public_staff_reply()).filter(first_reply__gte=F("created_at"), first_reply__lte=now)
+
+
+def resolution_observations(scope, period):
+    return scope.filter(status__in=FINAL, resolved_at__gte=period.start,
+                        resolved_at__lt=period.end).filter(resolved_at__gte=F("created_at"))
+
+
 def _support_readings(scope, period):
     now = timezone.now()
     scope = scope.order_by()
@@ -62,15 +79,8 @@ def _support_readings(scope, period):
         urgent_unassigned=Count("pk", filter=active & urgent & unassigned),
         created=Count("pk", filter=Q(created_at__gte=period.start, created_at__lt=period.end)))
     result = [Reading("support." + k, v) for k, v in data.items()]
-    # Only attributable replies: employee author or a non-requester user
-    # (existing writer uses author_user for a superuser without a profile).
-    first = SupportTicketComment.objects.filter(ticket_id=OuterRef("pk"), is_internal=False).filter(
-        Q(author_employee__isnull=False) | (Q(author_user__isnull=False) & ~Q(author_user_id=OuterRef("requester_id")))
-    ).order_by("created_at", "pk").values("created_at")[:1]
-    responses = scope.filter(created_at__gte=period.start, created_at__lt=period.end).annotate(
-        first_reply=Subquery(first)).filter(first_reply__gte=F("created_at"), first_reply__lte=now)
-    resolution = scope.filter(status__in=FINAL, resolved_at__gte=period.start,
-                              resolved_at__lt=period.end).filter(resolved_at__gte=F("created_at"))
+    responses = response_observations(scope, period, now)
+    resolution = resolution_observations(scope, period)
     for name, rows, field in (("response", responses, "first_reply"), ("resolution", resolution, "resolved_at")):
         totals = rows.aggregate(n=Count("pk"), total=Sum(ExpressionWrapper(
             F(field)-F("created_at"), output_field=DurationField())))

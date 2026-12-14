@@ -1,12 +1,10 @@
-from urllib.parse import urlencode
-
 from django import forms
 from django.contrib import messages
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, OuterRef, Q, Subquery, Prefetch
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -19,6 +17,9 @@ from .models import Department, EmployeeProfile, InternalAuditEvent, SupportTick
 from .support_attachments import create_support_attachment, validate_support_attachment
 from .support_permissions import visible_tickets, manages_support, eligible_assignees, eligible_profile, can_access_ticket
 from .support_notification_events import record_event, attempt_event
+from .intelligence_contracts import fresh_actor
+from .support_operations import command_context, directory_context
+from .support_360 import ticket_context
 
 FINAL = [SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]
 
@@ -64,56 +65,22 @@ class TicketUpdateForm(forms.Form):
 @internal_employee_required
 @never_cache
 @require_GET
+def support_command(request):
+    actor = fresh_actor(request.user)
+    return render(request, "internal_ops/tickets/command.html", {
+        "employee": getattr(actor, "employee_profile", None), "is_internal_superuser": actor.is_superuser,
+        "active_nav": "tickets", "support_tab": "command", **command_context(actor, request.GET),
+    })
+
+
+@internal_employee_required
+@never_cache
+@require_GET
 def ticket_list(request):
-    scope = visible_tickets(request.user)
-    tickets = scope.select_related("requester", "assignee__user", "queue").defer("description")
-    now = timezone.now()
-    active = ~Q(status__in=FINAL)
-    metrics = scope.aggregate(
-        open_count=Count("pk", filter=Q(status=SupportTicket.Status.OPEN)),
-        progress_count=Count("pk", filter=Q(status=SupportTicket.Status.IN_PROGRESS)),
-        waiting_count=Count("pk", filter=Q(status=SupportTicket.Status.WAITING_CUSTOMER)),
-        resolved_count=Count("pk", filter=Q(status=SupportTicket.Status.RESOLVED)),
-        closed_count=Count("pk", filter=Q(status=SupportTicket.Status.CLOSED)),
-        urgent_count=Count("pk", filter=active & Q(priority=SupportTicket.Priority.URGENT)),
-        unassigned_count=Count("pk", filter=active & Q(assignee__isnull=True)),
-        overdue_count=Count("pk", filter=active & Q(due_at__lt=now)),
-    )
-    first_reply = SupportTicketComment.objects.filter(ticket_id=OuterRef("pk"), is_internal=False).exclude(
-        author_user_id=OuterRef("requester_id"), author_employee__isnull=True
-    ).order_by("created_at", "pk").values("created_at")[:1]
-    timing = scope.annotate(first_reply=Subquery(first_reply)).aggregate(
-        avg_response=Avg(ExpressionWrapper(F("first_reply") - F("created_at"), output_field=DurationField())),
-        avg_resolution=Avg(ExpressionWrapper(F("resolved_at") - F("created_at"), output_field=DurationField()),
-                           filter=Q(status__in=FINAL, resolved_at__isnull=False)))
-    q = request.GET.get("q", "").strip()[:200]
-    status = request.GET.get("status", "all")
-    priority = request.GET.get("priority", "all")
-    mine = request.GET.get("mine") == "1"
-    overdue = request.GET.get("overdue") == "1"
-    unassigned = request.GET.get("unassigned") == "1"
-    if q:
-        tickets = tickets.filter(Q(reference__icontains=q) | Q(subject__icontains=q) | Q(requester__email__icontains=q) | Q(requester__first_name__icontains=q) | Q(requester__last_name__icontains=q))
-    if status in SupportTicket.Status.values:
-        tickets = tickets.filter(status=status)
-    if priority in SupportTicket.Priority.values:
-        tickets = tickets.filter(priority=priority)
-    if mine:
-        tickets = tickets.filter(assignee=_actor(request)) if _actor(request) else tickets.none()
-    if overdue:
-        tickets = tickets.filter(active, due_at__lt=now)
-    if unassigned:
-        tickets = tickets.filter(active, assignee__isnull=True)
-    page = Paginator(tickets.order_by("-updated_at", "-pk"), 50).get_page(request.GET.get("page"))
+    actor = fresh_actor(request.user)
     return render(request, "internal_ops/tickets/list.html", {
-        "employee": _actor(request), "is_internal_superuser": request.user.is_superuser,
-        "active_nav": "tickets", "tickets": page.object_list, "ticket_page": page,
-        "query": q, "selected_status": status, "selected_priority": priority, "mine": mine, "overdue": overdue, "unassigned": unassigned,
-        "status_choices": SupportTicket.Status.choices, "priority_choices": SupportTicket.Priority.choices,
-        "page_query": urlencode({"q": q, "status": status, "priority": priority, "mine": int(mine), "overdue": int(overdue), "unassigned": int(unassigned)}),
-        "avg_response_hours": round(timing["avg_response"].total_seconds()/3600, 1) if timing["avg_response"] is not None else None,
-        "avg_resolution_hours": round(timing["avg_resolution"].total_seconds()/3600, 1) if timing["avg_resolution"] is not None else None,
-        **metrics,
+        "employee": getattr(actor, "employee_profile", None), "is_internal_superuser": actor.is_superuser,
+        "active_nav": "tickets", "support_tab": "directory", **directory_context(request, actor),
     })
 
 
@@ -220,7 +187,8 @@ def ticket_detail(request, reference):
     internal_page = Paginator(comments.filter(is_internal=True).order_by("-created_at", "-pk"), 25).get_page(request.GET.get("internal_page", 1))
     return render(request, "internal_ops/tickets/detail.html", {
         "employee": actor, "is_internal_superuser": request.user.is_superuser, "active_nav": "tickets",
-        "ticket": ticket, "can_manage_support": manager,
+        "ticket": ticket, "can_manage_support": manager, "support_tab": "detail",
+        **ticket_context(request.user, ticket),
         "customer_360_url": account_link(request.user,ticket.requester_id),
         "safe_related_url": safe_related_url(request, ticket.related_url),
         "staff_reply_token": new_reply_token(request.user, ticket, "staff_reply"),
