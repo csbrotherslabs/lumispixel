@@ -19,13 +19,13 @@
                 {% if not editing %}<label class="emp-label">Work email{{ form.email }}{{ form.email.errors }}<span class="emp-help">Existing LumisPixel accounts keep their current customer/photographer access.</span></label><label class="emp-label">Employee ID{{ form.employee_id }}{{ form.employee_id.errors }}<span class="emp-help">{{ form.employee_id.help_text }}</span></label>{% endif %}
                 <label class="emp-label">Job title{{ form.title }}{{ form.title.errors }}</label>
                 <label class="emp-label">Department{{ form.department }}{{ form.department.errors }}</label>
-                <label class="emp-label">Internal role{{ form.role }}{{ form.role.errors }}<span class="emp-help">Active employees need a valid department and role. Executive and HR privileges can only be assigned by an Executive or Superuser.</span></label>
+                <label class="emp-label">Internal role{{ form.role }}{{ form.role.errors }}<span class="emp-help">Active employees need a valid department and role. {% if editing %}Department, role and status changes require the governed access workflow.{% else %}Provision ordinary employees first; privileged assignments require a separate approved access request.{% endif %}</span></label>
                 <label class="emp-label">Manager{{ form.manager }}{{ form.manager.errors }}</label>
                 <label class="emp-label">Hire date{{ form.hire_date }}{{ form.hire_date.errors }}</label>
                 {% if editing %}<label class="emp-label">Access / employment status{{ form.status }}{{ form.status.errors }}</label>{% endif %}
             </div>
             {% if editing %}<label class="emp-label">Reason for change{{ form.reason }}{{ form.reason.errors }}<span class="emp-help">{{ form.reason.help_text }}</span></label>{% endif %}
-            <div class="emp-notice">{% if editing %}<strong>Audit protected.</strong> Department, role, manager, status, and identity changes are recorded with the acting employee and reason.{% else %}<strong>Account behavior.</strong> New email addresses receive a secure set-password invitation. Existing LumisPixel users are linked to the employee workspace without replacing their other roles.{% endif %}</div>
+            <div class="emp-notice">{% if editing %}<strong>Audit protected.</strong> Profile and reporting changes are audited. <a href="{% url 'internal_ops:employee_access_request' target_employee.employee_id %}">Request status or assignment changes</a> through the approval workflow.{% else %}<strong>Account behavior.</strong> New email addresses receive a secure set-password invitation. Existing LumisPixel users are linked to the employee workspace without replacing their other roles.{% endif %}</div>
             <div class="emp-actions"><button class="emp-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if editing %}Save employee changes{% else %}Add employee{% endif %}</button></div>
         </form>
     </section>

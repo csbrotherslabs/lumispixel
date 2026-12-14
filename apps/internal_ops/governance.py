@@ -73,6 +73,12 @@ def _notify(users, *, title, message, approval):
 
 
 def can_review_approval(user, employee, approval):
+    if (approval.kind == ApprovalRequest.Kind.EMPLOYEE_ACCESS and approval.target_type == "employee_profile"
+            and isinstance(approval.proposed_changes, dict)
+            and approval.proposed_changes.get("employee_policy_version") == 1
+            and (approval.proposed_changes.get("target_user") == str(user.pk)
+                 or (employee and approval.target_id == employee.employee_id))):
+        return False
     if approval.requester_user_id and approval.requester_user_id == user.pk:
         return False
     if approval.requester_id and employee and approval.requester_id == employee.pk:

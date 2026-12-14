@@ -130,6 +130,9 @@ def ticket_detail(request, reference):
         events = []
         try:
             with transaction.atomic():
+                if action == "update":
+                    from .employee_services import _lock_provisioning
+                    _lock_provisioning()
                 ticket = get_object_or_404(visible_tickets(request.user).select_for_update(), pk=ticket.pk)
                 if action == "update":
                     # Legacy API submissions omit the version; browser forms always include it.

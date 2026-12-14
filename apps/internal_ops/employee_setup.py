@@ -64,6 +64,8 @@ class EmployeeSetupConfirmView(auth_views.PasswordResetConfirmView):
     def dispatch(self, request, *args, **kwargs):
         if request.method == "POST":
             with transaction.atomic():
+                from .employee_services import _lock_provisioning
+                _lock_provisioning()
                 return super().dispatch(request, *args, **kwargs)
         return super().dispatch(request, *args, **kwargs)
 
@@ -76,3 +78,15 @@ class EmployeeSetupConfirmView(auth_views.PasswordResetConfirmView):
         if employee is None:
             return None
         return get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        # Django has validated the current purpose-bound token and saved the password.
+        employee = EmployeeProfile.objects.get(user_id=self.user.pk)
+        employee.password_setup_completed_at = timezone.now()
+        employee.save(update_fields=["password_setup_completed_at"])
+        from .governance import record_audit
+        record_audit(actor=employee, category="employee", action="employee.password_setup.completed",
+                     target_type="employee_profile", target_id=employee.employee_id,
+                     summary="Employee completed secure password setup")
+        return response

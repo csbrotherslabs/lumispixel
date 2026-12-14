@@ -212,15 +212,5 @@ def employee_resend_invitation(request, employee_id):
     except EmployeeInvitationError as exc:
         messages.warning(request, str(exc))
     else:
-        record_audit(
-            actor=actor,
-            category=InternalAuditEvent.Category.EMPLOYEE,
-            action="employee.invitation.queued",
-            target_type="employee_profile",
-            target_id=target.employee_id,
-            summary=f"Queued employee access email to {target.user.display_name}",
-            reason="Employee access invitation requested again",
-            metadata={"actor_user_id": str(request.user.pk), "superuser": request.user.is_superuser, "delivery_id": delivery.pk, "delivery_status": delivery.status},
-        )
         messages.success(request, "Employee access email queued.")
     return redirect("internal_ops:employee_detail", employee_id=target.employee_id)

@@ -25,6 +25,8 @@ SORT_CHOICES = (
 ONBOARDING_CHOICES = (
     ("invited", "Invited status"), ("setup_required", "Active — password setup required"),
     ("credentials_ready", "Active — password configured"),
+    ("unacknowledged", "Active — acknowledgement not recorded"),
+    ("acknowledged", "Active — acknowledgement recorded"),
 )
 SETUP_REQUIRED = Q(user__password__startswith=UNUSABLE_PASSWORD_PREFIX)
 ACTIVE = Q(status=EmployeeProfile.Status.ACTIVE)
@@ -88,6 +90,10 @@ def filter_directory(request, scope, *, manager):
         rows = rows.filter(ACTIVE & SETUP_REQUIRED)
     elif onboarding == "credentials_ready":
         rows = rows.filter(ACTIVE).exclude(SETUP_REQUIRED)
+    elif onboarding == "unacknowledged":
+        rows = rows.filter(ACTIVE, onboarding_acknowledged_at__isnull=True)
+    elif onboarding == "acknowledged":
+        rows = rows.filter(ACTIVE, onboarding_acknowledged_at__isnull=False)
     if access == "eligible":
         rows = rows.filter(directory_eligibility())
     elif access == "exception":
@@ -108,7 +114,7 @@ def invitation_summaries(employees):
         scope__in=by_scope, current__lifecycle_kind="employee.invite",
     ).values("scope", "current__supersession_scope", "current__event_key",
              "current__lifecycle_context", "current__recipients", "current__status",
-             "current__created_at", "current__sent_at", "current__expires_at")
+             "current__created_at", "current__sent_at", "current__expires_at", "current__payload_purged_at")
     result = {}
     now = timezone.now()
     for row in evidence:
@@ -117,8 +123,9 @@ def invitation_summaries(employees):
         recipients = row["current__recipients"]
         if (row["current__supersession_scope"] != row["scope"]
                 or not (row["current__event_key"] or "").startswith(f"employee.invite:{employee.pk}:")
-                or not isinstance(context, dict) or context.get("employee_id") != employee.pk
-                or context.get("user_id") != str(employee.user_id)
+                or not isinstance(context, dict)
+                or (not (context == {} and row["current__payload_purged_at"])
+                    and (context.get("employee_id") != employee.pk or context.get("user_id") != str(employee.user_id)))
                 or not isinstance(recipients, list) or len(recipients) != 1
                 or not isinstance(recipients[0], str)
                 or recipients[0].casefold() != employee.user.email.casefold()):

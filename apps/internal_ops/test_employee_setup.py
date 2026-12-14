@@ -58,6 +58,9 @@ class EmployeeSetupTests(TestCase):
         self.assertEqual(self.submit(response.url).status_code, 302)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(self.password))
+        self.employee.refresh_from_db()
+        self.assertIsNotNone(self.employee.password_setup_completed_at)
+        self.assertIsNone(self.employee.onboarding_acknowledged_at)
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertFalse(self.client.get(url).context["validlink"])
 

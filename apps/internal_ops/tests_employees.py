@@ -142,20 +142,21 @@ class EmployeeManagementTests(TestCase):
             )
         self.assertFalse(EmployeeProfile.objects.filter(employee_id="LP-EX-099").exists())
 
-    def test_executive_can_assign_executive_role(self):
+    def test_executive_provisioning_requires_governed_privileged_assignment(self):
         executive_role = InternalRole.objects.create(name="Executive", code="executive-lead", is_executive=True)
-        employee, _ = create_employee(
-            actor_user=self.executive_user,
-            actor_employee=self.executive_employee,
-            email="newexec@lumispixel.test",
-            first_name="New",
-            last_name="Exec",
-            employee_id="LP-EX-099",
-            title="Executive",
-            department=self.executive_department,
-            role=executive_role,
-        )
-        self.assertEqual(employee.role, executive_role)
+        with self.assertRaises(EmployeeManagementError):
+            create_employee(
+                actor_user=self.executive_user,
+                actor_employee=self.executive_employee,
+                email="newexec@lumispixel.test",
+                first_name="New",
+                last_name="Exec",
+                employee_id="LP-EX-099",
+                title="Executive",
+                department=self.executive_department,
+                role=executive_role,
+            )
+        self.assertFalse(EmployeeProfile.objects.filter(employee_id="LP-EX-099").exists())
 
     def test_manager_cannot_suspend_own_employee_access(self):
         with self.assertRaises(EmployeeManagementError):

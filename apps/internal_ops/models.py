@@ -71,6 +71,9 @@ class EmployeeProfile(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.INVITED)
     hire_date = models.DateField(null=True, blank=True)
     last_internal_access_at = models.DateTimeField(null=True, blank=True)
+    onboarding_acknowledged_at = models.DateTimeField(null=True, blank=True)
+    password_setup_completed_at = models.DateTimeField(null=True, blank=True)
+    access_revision = models.PositiveBigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
