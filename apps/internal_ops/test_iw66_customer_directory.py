@@ -228,3 +228,28 @@ class CustomerDirectoryTests(TestCase):
             self.assertEqual(self.ids(previous),self.ids(first))
             owners=self.client.get(self.url,{"q":"shared","type":"photographer","sort":sort})
             self.assertEqual(set(self.ids(owners)),{u.pk for u in users[:20]})
+
+    def test_search_keyset_multiple_sources_matches_reference(self):
+        from .customer_command import live_cohort
+        from .customer_directory import _search
+        stamp = self.client_user.date_joined
+        users = User.objects.bulk_create([
+            User(email=f"iw66-multi-{i}@example.invalid", password="!",
+                 date_joined=stamp, first_name="Shared" if i % 2 else "")
+            for i in range(123)])
+        ClientProfile.objects.bulk_create([
+            ClientProfile(user=u, display_name="Shared" if i % 3 else "Other")
+            for i, u in enumerate(users)])
+        actor = self.staff["customer-support"]
+        for sort, ordering in (("newest", ("-date_joined", "-pk")),
+                               ("oldest", ("date_joined", "pk"))):
+            for metric in ("operational", "legacy", "client_only"):
+                expected = list(_search(live_cohort(actor, metric), "Shared")
+                                .order_by(*ordering).values_list("pk", flat=True))
+                page = self.client.get(self.url, {"q": "Shared", "sort": sort, "metric": metric})
+                actual = self.ids(page)
+                while page.context["navigation"]["next_url"]:
+                    page = self.client.get(self.url + page.context["navigation"]["next_url"])
+                    actual.extend(self.ids(page))
+                self.assertEqual(actual, expected)
+                self.assertEqual(len(actual), len(set(actual)))

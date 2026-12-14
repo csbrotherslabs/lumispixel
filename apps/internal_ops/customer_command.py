@@ -8,11 +8,11 @@ from types import MappingProxyType
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Case, Count, DateField, Q, Value, When
+from django.db.models import Case, Count, DateField, Exists, OuterRef, Q, Value, When
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
-from apps.accounts.models import User, PhotographerProfile
+from apps.accounts.models import User, ClientProfile, PhotographerProfile
 from .access import Capability, fresh_capability_actor, has_capability
 from .customer_identity import _facts, POPULATION_KEY, POPULATION_VERSION
 from .models import CustomerCommandSnapshot
@@ -208,9 +208,24 @@ def live_cohort(actor,key,*,start=None,end=None,additional_keys=()):
         "owner_onboarding_incomplete") for k in keys)
     predicates=[FILTERS[k][1] for k in keys
                 if not (k=="operational" and narrower or k=="legacy" and profile_narrower)]
-    qs=_facts().filter(*predicates)
+    # For live selection, membership/profile existence is sufficient. Avoid
+    # joining entire profile tables just to establish population membership.
+    # Profile-specific workspace filters still use their original predicates.
+    qs=_facts().alias(
+        directory_has_client=Exists(ClientProfile.objects.filter(user_id=OuterRef("pk"))),
+        directory_has_owner=Exists(PhotographerProfile.objects.filter(user_id=OuterRef("pk"))))
+    def existence_predicate(predicate):
+        result = predicate.copy()
+        result.children = [
+            existence_predicate(child) if isinstance(child, Q) else
+            ("directory_has_client", not child[1]) if child[0]=="client_profile__isnull" else
+            ("directory_has_owner", not child[1]) if child[0]=="photographer_profile__isnull" else child
+            for child in predicate.children
+        ]
+        return result
     if not any(k in _POPULATION_KEYS for k in keys):
-        qs=qs.filter(POPULATION)
+        predicates.append(POPULATION)
+    qs=qs.filter(*(existence_predicate(p) for p in predicates))
     if start is not None or end is not None:
         if (key!="operational" or start is None or end is None or
                 (end-start).days not in (1,*DAYS) or end>utc_day(timezone.now())):

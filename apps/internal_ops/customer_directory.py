@@ -101,44 +101,30 @@ def _candidate_keys(qs, term, order, *, sparse=False):
         return list(_search(qs, term).order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
     if exact and (term or not sparse):
         return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
-    # Filter at the source grain BEFORE joining authorized user scope.
-    # In particular an owner business-name match must not force the account
-    # branch to walk the entire ordered customer population. Materialize
-    # matching canonical IDs once, then intersect live scope and seek before
-    # taking each prefix. Keep the recent-index short-prefix account path
-    # because common 1–2-character account prefixes can match nearly everyone.
-    ordering = "joined DESC, user_id DESC" if order[0].startswith("-") else "joined ASC, user_id ASC"
-    ctes, selects, parameters = [], [], []
-    def add_cte(name, columns, query):
-        sql, params = query.query.get_compiler(using=qs.db).as_sql()
-        ctes.append(f"{name}({columns}) AS MATERIALIZED ({sql})")
-        parameters.extend(params)
+    # Materialize matching canonical IDs once. A single scoped join avoids
+    # repeating the global user/profile joins for each search source.
+    # The complete scope and seek predicates apply before the final limit.
     if exact:
-        branches=[(exact_qs, True)]
-    else:
-        branches=[]
-        sources=(User,ClientProfile,PhotographerProfile)
-        source_predicates=_search_predicates(term,profile_prefixes=False)
-        for i,(source,pred) in enumerate(zip(sources,source_predicates)):
-            if i==0 and len(term)<3 and not sparse:
-                branches.append((qs.filter(pred),False))
-                continue
-            matches=source.objects.using(qs.db).filter(pred).order_by().values_list(
-                "pk" if i==0 else "user_id",flat=True)
-            name=f"directory_matches_{i}"
-            add_cte(name,"user_id",matches)
-            # Identifier is generated from a fixed three-source registry;
-            # search text, UUIDs and dates remain ORM-bound SQL parameters.
-            branches.append((qs.filter(pk__in=RawSQL(f"SELECT user_id FROM {name}",[],output_field=User._meta.pk)),True))
-    for i,(branch,materialize_all) in enumerate(branches):
-        projected=branch.order_by().values_list("date_joined","pk")
-        if not materialize_all:
-            projected=projected.order_by(*order)[:PAGE_SIZE+1]
-        name=f"directory_branch_{i}"
-        add_cte(name,"joined,user_id",projected)
-        selects.append(f"(SELECT joined,user_id FROM {name} ORDER BY {ordering} LIMIT {PAGE_SIZE+1})")
-    sql = ("WITH " + ", ".join(ctes) + " SELECT joined,user_id FROM ("
-           + " UNION ".join(selects) + f") AS directory_keys ORDER BY {ordering} LIMIT {PAGE_SIZE+1}")
+        return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
+    sources = (User, ClientProfile, PhotographerProfile)
+    source_predicates = _search_predicates(term, profile_prefixes=False)
+    parts, parameters = [], []
+    for i, (source, predicate) in enumerate(zip(sources, source_predicates)):
+        matches = source.objects.using(qs.db).filter(predicate).order_by().values_list(
+            "pk" if i == 0 else "user_id", flat=True)
+        sql, params = matches.query.get_compiler(using=qs.db).as_sql()
+        parts.append(sql)
+        parameters.extend(params)
+    scoped = qs.filter(pk__in=RawSQL("SELECT user_id FROM directory_matches", [],
+                                    output_field=User._meta.pk))
+    query = scoped.order_by().values_list("date_joined", "pk")
+    sql, params = query.query.get_compiler(using=qs.db).as_sql()
+    parameters.extend(params)
+    ordering = "joined DESC, user_id DESC" if order[0].startswith("-") else "joined ASC, user_id ASC"
+    sql = ("WITH directory_matches(user_id) AS MATERIALIZED (" +
+           " UNION ".join(parts) + "), directory_eligible(joined,user_id) AS MATERIALIZED (" +
+           sql + ") SELECT joined,user_id FROM directory_eligible ORDER BY " +
+           ordering + f" LIMIT {PAGE_SIZE+1}")
     with db.cursor() as cursor:
         cursor.execute(sql, parameters)
         return cursor.fetchall()

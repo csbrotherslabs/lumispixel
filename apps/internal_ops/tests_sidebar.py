@@ -69,7 +69,7 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, 'aria-label="Customer accounts table scroll area" tabindex="0"')
         self.assertContains(response, 'scope="col"')
         self.assertContains(response, 'name="q" value="unmatched-record"')
-        self.assertContains(response, "No customer accounts match these filters.")
+        self.assertContains(response, "No matching current customers")
 
     def test_iw4_keyset_navigation_preserves_signed_links(self):
         from django.template.loader import render_to_string
@@ -103,19 +103,28 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(audit, 'name="reason" maxlength="500" required')
 
     def test_iw4_readonly_customer_actions_and_empty_states(self):
+        from django.test import override_settings
         from apps.accounts.models import ClientProfile
         customer = User.objects.create_user(
             email="iw4-readonly@example.com", password="Test-password-123",
             first_name="IW4", account_status=User.AccountStatus.ACTIVE, email_verified=True,
         )
         ClientProfile.objects.create(user=customer, display_name="IW4 customer")
-        detail = self.client.get(reverse("internal_ops:customer_detail", args=[customer.pk]))
-        self.assertEqual(detail.status_code, 200)
-        self.assertContains(detail, "<button disabled>", count=3)
+        url = reverse("internal_ops:customer_detail", args=[customer.pk])
+        action = reverse("internal_ops:customer_lifecycle_request", args=[customer.pk])
+        with override_settings(IW610_LIFECYCLE_ENABLED=False):
+            detail = self.client.get(url)
+            self.assertEqual(detail.status_code, 200)
+            self.assertContains(detail, "Lifecycle controls are disabled pending deployment acceptance.")
+            self.assertNotContains(detail, action)
+        with override_settings(IW610_LIFECYCLE_ENABLED=True):
+            enabled = self.client.get(url)
+            self.assertContains(enabled, action)
+            self.assertContains(enabled, "Submit for approval")
         self.assertContains(detail, "lp-internal-panel")
         response = self.client.get(reverse("internal_ops:customers"), {"q": "not-found-iw4"})
         self.assertContains(response, "lp-internal-empty")
-        self.assertContains(response, "No customer accounts match these filters.")
+        self.assertContains(response, "No matching current customers")
 
     def test_iw4_ticket_composers_keep_visibility_and_submission_contract(self):
         from apps.internal_ops.models import SupportTicket

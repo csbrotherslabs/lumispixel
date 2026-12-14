@@ -2,8 +2,8 @@
   <div><h2>Population summary</h2><p>Unfiltered {% if photographers_route %}owned workspace{% elif legacy_route %}profile-based{% else %}operational{% endif %} snapshot · {{ snapshot_status|title }}{% if snapshot_at %} · {{ snapshot_at|date:"M j, Y H:i T" }}{% endif %}</p></div>
   {% if photographers_route %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=member_accounts">Studio member accounts <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% elif legacy_route %}<a href="{% url 'internal_ops:customer_cohort' %}?metric=operational">All operational customers <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}<a href="{% url 'internal_ops:customers' %}">Profile-based directory <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
 </div>
-<section class="iw66-summary" aria-label="Unfiltered snapshot population">
-  {% for metric in summaries %}<article><span>{{ metric.label }}</span><strong>{% if metric.value is None %}Unavailable{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong></article>{% endfor %}
+<section class="iw66-summary lp-internal-metrics" aria-label="Unfiltered snapshot population">
+  {% for metric in summaries %}<article class="lp-kpi-card"><span>{{ metric.label }}</span><strong>{% if metric.value is None %}Unavailable{% else %}{{ metric.value|floatformat:"0g" }}{% endif %}</strong></article>{% endfor %}
 </section>
 {% if snapshot_status != "measured" %}<p class="iw65-notice" role="status">{% if snapshot_status == "stale" %}Showing last valid population totals. Live records may differ.{% else %}Population totals unavailable. Live search remains available.{% endif %}</p>{% endif %}
 <section class="lp-internal-panel iw6512-table-panel iw66-records">

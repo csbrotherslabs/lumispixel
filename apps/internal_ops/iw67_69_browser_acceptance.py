@@ -1,5 +1,8 @@
 """Local browser coverage for new Customer and Photographer 360 routes."""
 from urllib.parse import urlsplit
+from importlib import import_module
+from django.apps import apps
+from apps.billing.models import Plan
 from unittest import skipUnless
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
@@ -15,6 +18,11 @@ except ImportError:
 @skipUnless(sync_playwright is not None,"Install Playwright and Chromium")
 class Operations360BrowserTests(StaticLiveServerTestCase):
     def test_directory_workspace_account_navigation(self):
+        # Live-server tests flush migration-seeded rows between cases.
+        if not Plan.objects.filter(code="free", is_active=True).exists():
+            import_module("apps.billing.migrations.0002_seed_launch_plans").seed_plans(apps, None)
+            import_module("apps.billing.migrations.0003_expand_higher_plan_entitlements").expand_entitlements(apps, None)
+            import_module("apps.billing.migrations.0006_refresh_paid_plan_pricing").refresh_paid_plan_pricing(apps, None)
         admin=User.objects.create_superuser(email="iw679-browser@example.invalid",password="test")
         owner=User.objects.create_user(email="iw679-browser-owner@example.invalid",password="test",first_name="Long"*30)
         studio=PhotographerProfile.objects.create(user=owner,slug="iw679-browser",business_name="Browser studio")
