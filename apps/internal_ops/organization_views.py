@@ -38,6 +38,14 @@ def department_list(request):
     if status in ("active", "inactive"):
         rows = rows.filter(is_active=status == "active")
     rows, navigation = window(request, _counts(rows), ("name", "pk"))
+    # Presentation only; unknown/custom departments keep a neutral building icon.
+    icons = {"human-resources": "bi-people", "customer-support": "bi-headset",
+             "engineering": "bi-code-slash", "ai-operations": "bi-cpu",
+             "finance": "bi-cash-stack", "sales": "bi-graph-up-arrow",
+             "marketing": "bi-megaphone", "photography-operations": "bi-camera",
+             "trust-safety": "bi-shield-check", "executive": "bi-briefcase"}
+    for row in rows:
+        row.display_icon = icons.get(row.code, "bi-building")
     return render(request, "internal_ops/employees/departments.html", _context(
         request, "departments", departments=rows, navigation=navigation, query=q, selected_status=status))
 

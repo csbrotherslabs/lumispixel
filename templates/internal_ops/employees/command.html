@@ -11,25 +11,30 @@
     <div class="opx-hero__aside"><span>Organization</span><strong>{{ active_department_count }} active departments</strong><a class="emp-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" href="{% url 'internal_ops:employee_create' %}">Add employee</a></div>
   </section>
   {% include "internal_ops/components/employee_module_nav.html" %}
-  <section class="iw7-metrics" aria-label="Workforce metrics">
-    {% for metric in metrics %}<a class="emp-card lp-internal-panel iw7-metric" href="{{ metric.url }}"><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong><small>{{ metric.description }}</small><span class="iw7-drill">View records <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>{% endfor %}
+  <section class="iw7-dashboard-section" aria-labelledby="iw7-workforce-title">
+    <div class="iw7-section-heading"><div><h2 id="iw7-workforce-title">Workforce overview</h2><p>Employment and organizational access at a glance.</p></div></div>
+    <div class="iw7-primary-metrics">{% for metric in metrics|slice:":3" %}{% include "internal_ops/components/employee_metric.html" with metric=metric primary=True only %}{% endfor %}</div>
+  </section>
+  <section class="iw7-dashboard-section" aria-labelledby="iw7-exceptions-title">
+    <div class="iw7-section-heading"><div><h2 id="iw7-exceptions-title">Employment &amp; access exceptions</h2><p>Indicators may overlap; counts are not additive.</p></div></div>
+    <div class="iw7-secondary-metrics">{% for metric in metrics|slice:"3:" %}{% include "internal_ops/components/employee_metric.html" with metric=metric only %}{% endfor %}</div>
   </section>
   <div class="emp-detail-grid iw7-command-grid">
     <section class="emp-card lp-internal-panel">
       <div class="emp-section-title"><h2>Active employment by department</h2></div>
-      <div class="iw7-distribution">{% for department in department_distribution %}<a href="{{ department.url }}"><span>{{ department.department__name|default:"Unassigned" }}</span><strong>{{ department.count }}</strong></a>{% empty %}<p class="emp-empty">No active employee records.</p>{% endfor %}</div>
+      <div class="iw7-distribution">{% for department in department_distribution %}<a href="{{ department.url }}" class="iw7-distribution-row"><span>{{ department.department__name|default:"Unassigned" }}</span><strong>{{ department.count }}</strong><progress value="{{ department.count }}" max="{{ active_workforce_count }}" aria-label="{{ department.department__name|default:'Unassigned' }} share of active employment">{{ department.count }} of {{ active_workforce_count }}</progress></a>{% empty %}{% include "internal_ops/components/employee_empty.html" with icon="bi-bar-chart" heading="No active employee records." description="Department distribution will appear when active employee records are available." compact=True only %}{% endfor %}</div>
     </section>
     <section class="emp-card lp-internal-panel">
-      <div class="emp-section-title"><h2>Pending employee access approvals</h2><strong>{{ pending_access_count }}</strong></div>
-      <p class="emp-notice">Only requests visible under your existing governance permissions are included.</p>
+      <div class="emp-section-title"><h2>Requires attention</h2></div><div class="iw7-attention-list"><a href="{% url 'internal_ops:approvals' %}?status=pending"><span>Pending employee access approvals</span><strong>{{ pending_access_count }}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% for metric in metrics %}{% if forloop.counter == 5 or forloop.last %}<a href="{{ metric.url }}"><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}{% endfor %}</div>
+      <p class="iw7-muted-note">Approval counts reflect your existing governance permissions.</p>
       <div class="emp-list">{% for approval in pending_access_approvals %}<a href="{% url 'internal_ops:approval_detail' approval.reference %}"><span>{{ approval.reference }}</span><time>{{ approval.created_at|date:"M j, Y" }}</time></a>{% empty %}<p class="emp-empty">No visible pending employee access requests.</p>{% endfor %}</div>
-      <a href="{% url 'internal_ops:approvals' %}?status=pending">View pending approvals</a>
+      
     </section>
   </div>
   <section class="emp-card lp-internal-panel">
     <div class="emp-section-title"><h2>Recent onboarding attention</h2><a href="{% url 'internal_ops:employee_onboarding' %}">Open onboarding</a></div>
     <p class="emp-notice">Up to 10 recently provisioned invited or active password-setup-required records. Sending an invitation does not establish acceptance or onboarding completion.</p>
-    <div class="emp-list">{% for item in recent_onboarding %}<a href="{% url 'internal_ops:employee_detail' item.employee_id %}"><span><strong>{{ item.user.display_name }}</strong><br><small>{{ item.employee_id }} · {{ item.department.name|default:"Unassigned" }}</small></span><span>{{ item.get_status_display }}<br><small>{% if item.invitation_summary %}Email: {{ item.invitation_summary.status }}{% if item.invitation_summary.validity_elapsed %} · validity elapsed{% endif %}{% else %}No current invitation evidence{% endif %}</small></span></a>{% empty %}<p class="emp-empty">No records currently require these onboarding steps.</p>{% endfor %}</div>
+    <div class="emp-list">{% for item in recent_onboarding %}<a href="{% url 'internal_ops:employee_detail' item.employee_id %}"><span><strong>{{ item.user.display_name }}</strong><br><small>{{ item.employee_id }} · {{ item.department.name|default:"Unassigned" }}</small></span><span>{{ item.get_status_display }}<br><small>{% if item.invitation_summary %}Email: {{ item.invitation_summary.status }}{% if item.invitation_summary.validity_elapsed %} · validity elapsed{% endif %}{% else %}No current invitation evidence{% endif %}</small></span></a>{% empty %}{% include "internal_ops/components/employee_empty.html" with icon="bi-person-check" heading="No records currently require these onboarding steps." description="Recently invited employees and active records requiring password setup will appear here." compact=True only %}{% endfor %}</div>
   </section>
 </div>
 {% endblock %}

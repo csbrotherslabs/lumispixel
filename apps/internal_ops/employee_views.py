@@ -70,11 +70,14 @@ def employee_command(request):
         employee.invitation_summary = evidence.get(employee.pk)
     pending = visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.EMPLOYEE_ACCESS,
                                                        status=ApprovalRequest.Status.PENDING)
+    metric_icons = ("bi-people", "bi-person-check", "bi-shield-check", "bi-envelope",
+                    "bi-key", "bi-calendar", "bi-person-lock", "bi-person-dash", "bi-shield-exclamation")
     context.update({
+        "active_workforce_count": totals["active_count"],
         "people_tab": "overview", "metrics": [
-            {"label": label, "value": value, "description": description,
+            {"label": label, "value": value, "description": description, "icon": icon,
              "url": directory + ("?" + urlencode(params) if params else "")}
-            for label, value, description, params in metrics],
+            for (label, value, description, params), icon in zip(metrics, metric_icons)],
         "department_distribution": distribution,
         "active_department_count": Department.objects.filter(is_active=True).count(),
         "recent_onboarding": recent, "pending_access_count": pending.count(),

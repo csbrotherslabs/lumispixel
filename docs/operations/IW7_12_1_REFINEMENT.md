@@ -1,0 +1,8 @@
+# IW7.12.1 — Premium People Operations Experience
+
+Refinement following manual desktop recording review. Primary workforce metrics (3) and secondary employment/access metrics (6) use explicit balanced grids; existing metric values and drill-down destinations remain unchanged. Department distribution uses active employment as denominator. Counts overlap and are not additive. Compact filter toolbars retain all original field names and query parameters. Directory advanced filters use native details, automatically expanded for applied advanced filters, including sort. No new JavaScript. Department icons are assigned from known codes with a generic fallback. Onboarding evidence progress uses the existing active denominator and is not a completion score; zero active records produce an explanatory empty state, not a percentage. Empty directory states distinguish zero visible records from no filter matches and only show creation to authorized managers. Tables retain columns and use container-width scroll hints; intrinsic overflow beyond minimum width can still occur on unusual content. No schema, authorization, mutation, or workflow changes. Existing browser suite extends its two methods with grouped metrics, advanced-filter keyboard/persistence, empty search, department icons and onboarding evidence. Run only the existing browser suite; final full regression stays IW7.13. Manual visual review, including populated and mobile layouts, remains required.
+
+```cmd
+python manage.py test apps.internal_ops.iw7_browser_acceptance --settings=config.settings_test --noinput > iw7-batch-d-browser.log 2>&1
+type iw7-batch-d-browser.log
+```
