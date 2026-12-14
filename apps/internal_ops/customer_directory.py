@@ -10,18 +10,19 @@ from types import SimpleNamespace
 from uuid import UUID
 
 from django.core import signing
-from django.core.exceptions import ValidationError
+from django.core.exceptions import EmptyResultSet, ValidationError
 from django.db import connections
 from django.db.models import Q, Value
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Lower
 from django.utils import timezone
 
-from apps.accounts.models import User, ClientProfile, PhotographerProfile
-from .customer_command import FILTERS, command_snapshot, live_cohort
+from apps.accounts.models import User
+from .customer_command import FILTERS, command_snapshot, _authorized_cohort_predicates, _cohort_queryset
 from .customer_identity import classify, _member_rows
 
 PAGE_SIZE = 50
+ORDERED_PROBE_SIZE = 256
 CURSOR_SALT = "internal.customer.directory.v1"
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 TYPES = {
@@ -84,47 +85,97 @@ def _search(qs, term):
     return qs.filter(account | client | owner)
 
 
-def _candidate_keys(qs, term, order, *, sparse=False):
-    """Apply scope and seek before each bounded branch; merge exact top K.
+def _candidate_keys(qs, term, order, *, sparse=False, predicates=(), seek=None):
+    """Adaptive, exact top-K selection in one PostgreSQL statement.
 
-    PostgreSQL's optimizer can choose a catastrophic repeated inner scan for
-    IN (global UNION ALL matches) under an ordered LIMIT. Independent source
-    branches remove that shape. Materialized sparse/profile branches prevent
-    the outer LIMIT from pulling a selective profile predicate into a walk
-    of the entire recent-user index. Each branch is unique by canonical UUID
-    (one-to-one profile joins, membership EXISTS). Its K+1 prefix is sufficient
-    for the global deduplicated K+1 prefix. SQL parameters remain bound.
+    Dense list/prefix requests first inspect a bounded ordered User window.
+    A full eligible K+1 prefix proves the answer. Otherwise discard the
+    partial prefix and compute the exact result from independently scoped
+    source branches. Profile searches prove the corresponding profile
+    exists, so redundant population joins need not be evaluated there.
+
+    No source is limited before all applicable authorization, filters and
+    seek conditions are applied. One-to-one profile joins and membership
+    EXISTS preserve unique canonical IDs within a branch.
     """
     exact_qs, exact = _exact(qs, term)
     db = connections[qs.db]
+    size = PAGE_SIZE + 1
     if db.vendor != "postgresql":
-        return list(_search(qs, term).order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
-    if exact and (term or not sparse):
-        return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
-    # Materialize matching canonical IDs once. A single scoped join avoids
-    # repeating the global user/profile joins for each search source.
-    # The complete scope and seek predicates apply before the final limit.
-    if exact:
-        return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:PAGE_SIZE+1])
-    sources = (User, ClientProfile, PhotographerProfile)
-    source_predicates = _search_predicates(term, profile_prefixes=False)
-    parts, parameters = [], []
-    for i, (source, predicate) in enumerate(zip(sources, source_predicates)):
-        matches = source.objects.using(qs.db).filter(predicate).order_by().values_list(
-            "pk" if i == 0 else "user_id", flat=True)
-        sql, params = matches.query.get_compiler(using=qs.db).as_sql()
-        parts.append(sql)
-        parameters.extend(params)
-    scoped = qs.filter(pk__in=RawSQL("SELECT user_id FROM directory_matches", [],
-                                    output_field=User._meta.pk))
-    query = scoped.order_by().values_list("date_joined", "pk")
-    sql, params = query.query.get_compiler(using=qs.db).as_sql()
-    parameters.extend(params)
+        return list(_search(qs, term).order_by(*order).values_list("date_joined", "pk")[:size])
+    if exact and term:
+        return list(exact_qs.order_by(*order).values_list("date_joined", "pk")[:size])
+
     ordering = "joined DESC, user_id DESC" if order[0].startswith("-") else "joined ASC, user_id ASC"
-    sql = ("WITH directory_matches(user_id) AS MATERIALIZED (" +
-           " UNION ".join(parts) + "), directory_eligible(joined,user_id) AS MATERIALIZED (" +
-           sql + ") SELECT joined,user_id FROM directory_eligible ORDER BY " +
-           ordering + f" LIMIT {PAGE_SIZE+1}")
+    seek = seek if seek is not None else Q()
+    ctes, parameters = [], []
+
+    def compile_query(query):
+        return query.query.get_compiler(using=qs.db).as_sql()
+
+    def add_cte(name, columns, sql, params=()):
+        ctes.append(f"{name}({columns}) AS MATERIALIZED ({sql})")
+        parameters.extend(params)
+
+    # Do not probe the global User order for explicitly sparse cohorts.
+    # A 1-2 character match can otherwise materialize the entire population.
+    probe = not sparse and (not term or len(term) < 3)
+    if probe:
+        window = User.objects.using(qs.db).filter(seek).order_by(*order).values_list(
+            "date_joined", "pk")[:ORDERED_PROBE_SIZE]
+        window_sql, window_params = compile_query(window)
+        add_cte("directory_probe", "joined,user_id", window_sql, window_params)
+        # Correlated LIMIT 1 is intentional: each probe key gets a bounded
+        # eligibility check rather than a hashed scan of whole profile tables.
+        eligible = _search(qs.filter(pk=RawSQL("directory_probe.user_id", [],
+                            output_field=User._meta.pk)), term).order_by().values_list("pk")[:1]
+        eligible_sql, eligible_params = compile_query(eligible)
+        add_cte("directory_probe_keys", "joined,user_id",
+                "SELECT directory_probe.joined,directory_probe.user_id FROM directory_probe "
+                f"CROSS JOIN LATERAL ({eligible_sql}) AS eligible "
+                f"ORDER BY {ordering} LIMIT {size}", eligible_params)
+        add_cte("directory_probe_full", "is_full",
+                f"SELECT cardinality(ARRAY(SELECT user_id FROM directory_probe_keys)) = {size}")
+    gate = "NOT (SELECT is_full FROM directory_probe_full)" if probe else "TRUE"
+
+    if exact:
+        branches = [exact_qs]
+    else:
+        account, client, owner = _search_predicates(term)
+        branches = [qs.filter(account)]
+        for profile, condition in (("client_profile", client), ("photographer_profile", owner)):
+            # The positive profile match must accompany the simplified scope.
+            branch = _cohort_queryset(predicates, matched_profile=profile).using(qs.db)
+            branches.append(branch.filter(seek, condition))
+
+    selects = []
+    for i, branch in enumerate(branches):
+        try:
+            branch_sql, branch_params = compile_query(branch.order_by().values_list("date_joined", "pk"))
+        except EmptyResultSet:
+            continue
+        name = f"directory_branch_{i}"
+        # Keep the profile/rare-match join independent of the final ordered
+        # LIMIT. The gate is a one-time filter; a complete probe skips fallback.
+        add_cte(name, "joined,user_id",
+                f"SELECT * FROM ({branch_sql}) AS scoped WHERE {gate}", branch_params)
+        selects.append(f"(SELECT joined,user_id FROM {name} ORDER BY {ordering} LIMIT {size})")
+
+    if not selects:
+        if not probe:
+            return []
+        final = "SELECT joined,user_id FROM directory_probe_keys"
+    else:
+        fallback = ("SELECT joined,user_id FROM (" + " UNION ".join(selects) +
+                    f") AS directory_keys ORDER BY {ordering} LIMIT {size}")
+        if probe:
+            final = ("SELECT joined,user_id FROM directory_probe_keys "
+                     "WHERE (SELECT is_full FROM directory_probe_full) UNION ALL "
+                     f"SELECT joined,user_id FROM ({fallback}) AS fallback WHERE {gate}")
+        else:
+            final = fallback
+    sql = ("WITH " + ", ".join(ctes) + " SELECT joined,user_id FROM (" +
+           final + f") AS result ORDER BY {ordering} LIMIT {size}")
     with db.cursor() as cursor:
         cursor.execute(sql, parameters)
         return cursor.fetchall()
@@ -154,7 +205,7 @@ def _cursor_scope(request, order):
                         sorted(params.lists()))).encode()).hexdigest()
 
 
-def _page(request, qs, order, *, term='', sparse=False):
+def _page(request, qs, order, *, term='', sparse=False, predicates=()):
     """Select only K+1 canonical keys. Seek in either direction with a signed cursor."""
     scope = _cursor_scope(request, order)
     token = request.GET.get("cursor", "")
@@ -174,14 +225,17 @@ def _page(request, qs, order, *, term='', sparse=False):
     scan_order = order
     if direction == "previous":
         scan_order = tuple(s[1:] if s.startswith("-") else "-"+s for s in order)
+    seek = Q()
     if direction:
         op = "lt" if scan_order[0].startswith("-") else "gt"
         # Inclusive date range enables the existing date/UUID composite index
         # to seek instead of walking all earlier dates at deep page boundaries.
-        qs = qs.filter(**{"date_joined__"+op+"e": stamp}).filter(
+        seek = Q(**{"date_joined__"+op+"e": stamp}) & (
             Q(**{"date_joined__"+op: stamp}) |
             Q(date_joined=stamp, **{"pk__"+op: pk}))
-    keys = _candidate_keys(qs, term, scan_order, sparse=sparse)
+        qs = qs.filter(seek)
+    keys = _candidate_keys(qs, term, scan_order, sparse=sparse,
+                           predicates=predicates, seek=seek)
     more = len(keys) > PAGE_SIZE
     keys = keys[:PAGE_SIZE]
     if direction == "previous":
@@ -218,19 +272,21 @@ def directory_context(request, *, legacy=False, photographers=False, segment=Non
     term, kind, status, sort, workspace = _options(request, legacy)
     additional = tuple(k for k in (TYPES[kind], WORKSPACES[workspace]) if k)
     # Authorize every selected cohort/filter before any customer query.
-    qs = live_cohort(request.user, key, start=start, end=end, additional_keys=additional)
+    predicates = list(_authorized_cohort_predicates(request.user, key, start=start,
+                                                   end=end, additional_keys=additional))
     if segment is not None:
-        qs = qs.filter(segment_predicate)
+        predicates.append(segment_predicate)
     if status != "all":
-        qs = qs.filter(~Q(account_status__in=User.AccountStatus.values) if status == "unknown"
-                       else Q(account_status=status))
+        predicates.append(~Q(account_status__in=User.AccountStatus.values) if status == "unknown"
+                          else Q(account_status=status))
     if key in ("membership_only", "member_accounts") or kind in ("membership_only","member"):
-        qs=qs.filter(pk__in=_member_rows().values("user_id"))
-    scoped = qs
+        predicates.append(Q(pk__in=_member_rows().values("user_id")))
+    scoped = _cohort_queryset(predicates)
     # Ownership/member cohorts are sparse relative to the whole User table.
     sparse = any(k in (OWNER_COHORTS | {"photographer_only", "dual_profile", "membership_only"})
                  for k in (key, *additional))
-    keys, nav = _page(request, qs, SORTS[sort], term=term, sparse=sparse)
+    keys, nav = _page(request, scoped, SORTS[sort], term=term, sparse=sparse,
+                      predicates=predicates)
     # Recheck all filters and relationship predicates on hydration, including
     # search. A concurrent change may shorten a page; cursor still advances.
     # Legacy plan display now also requires billing capability (IW6.7).
@@ -243,7 +299,7 @@ def directory_context(request, *, legacy=False, photographers=False, segment=Non
         fields.extend(('photographer_profile__business_type','photographer_profile__onboarding_completed'))
     if show_plan:
         fields.append("photographer_profile__billing_subscription__plan__name")
-    bounded = scoped.filter(pk__in=[pk for _, pk in keys])
+    bounded = scoped.filter(pk__in=[pk for _, pk in keys]).order_by()
     # Search revalidation on the selected IDs uses direct predicates.
     hydrated = {row["pk"]: row for row in _search(bounded, term).values(*fields)}
     rows = []

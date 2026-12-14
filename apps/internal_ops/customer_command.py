@@ -8,11 +8,11 @@ from types import MappingProxyType
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Case, Count, DateField, Exists, OuterRef, Q, Value, When
+from django.db.models import Case, Count, DateField, Q, Value, When
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
-from apps.accounts.models import User, ClientProfile, PhotographerProfile
+from apps.accounts.models import User, PhotographerProfile
 from .access import Capability, fresh_capability_actor, has_capability
 from .customer_identity import _facts, POPULATION_KEY, POPULATION_VERSION
 from .models import CustomerCommandSnapshot
@@ -187,12 +187,8 @@ _POPULATION_KEYS = frozenset(("operational","legacy","client_profiles","photogra
     "studio","individual","business_unknown","owner_onboarding_incomplete"))
 
 
-def live_cohort(actor,key,*,start=None,end=None,additional_keys=()):
-    """Internal authorized queryset for bounded view adapter only.
-
-    Do not serialize the queryset or use for global per-request counts.
-    Date range allowed only for retained-registration drilldowns.
-    """
+def _authorized_cohort_predicates(actor,key,*,start=None,end=None,additional_keys=()):
+    """Resolve and authorize the entire live scope once, before selection."""
     current=fresh_capability_actor(actor,Capability.CUSTOMER_READ)
     keys=(key,*additional_keys)
     if any(k not in FILTERS or not metric_allowed(current,k) for k in keys):
@@ -208,27 +204,66 @@ def live_cohort(actor,key,*,start=None,end=None,additional_keys=()):
         "owner_onboarding_incomplete") for k in keys)
     predicates=[FILTERS[k][1] for k in keys
                 if not (k=="operational" and narrower or k=="legacy" and profile_narrower)]
-    # For live selection, membership/profile existence is sufficient. Avoid
-    # joining entire profile tables just to establish population membership.
-    # Profile-specific workspace filters still use their original predicates.
-    qs=_facts().alias(
-        directory_has_client=Exists(ClientProfile.objects.filter(user_id=OuterRef("pk"))),
-        directory_has_owner=Exists(PhotographerProfile.objects.filter(user_id=OuterRef("pk"))))
-    def existence_predicate(predicate):
-        result = predicate.copy()
-        result.children = [
-            existence_predicate(child) if isinstance(child, Q) else
-            ("directory_has_client", not child[1]) if child[0]=="client_profile__isnull" else
-            ("directory_has_owner", not child[1]) if child[0]=="photographer_profile__isnull" else child
-            for child in predicate.children
-        ]
-        return result
     if not any(k in _POPULATION_KEYS for k in keys):
         predicates.append(POPULATION)
-    qs=qs.filter(*(existence_predicate(p) for p in predicates))
     if start is not None or end is not None:
         if (key!="operational" or start is None or end is None or
                 (end-start).days not in (1,*DAYS) or end>utc_day(timezone.now())):
             raise ValueError("Unsupported registration range.")
-        qs=qs.filter(date_joined__gte=_boundary(start),date_joined__lt=_boundary(end))
+        predicates.append(Q(date_joined__gte=_boundary(start),date_joined__lt=_boundary(end)))
+    return tuple(predicates)
+
+
+def _profile_implication(node, profile):
+    """Fold only existence facts guaranteed by a positive profile search.
+
+    All other predicates, including negations, status, membership and date
+    conditions, remain intact. Boolean constants never reach the ORM.
+    """
+    if not isinstance(node, Q):
+        if node[0] == profile + "__isnull":
+            return not node[1]
+        return node
+    children = [_profile_implication(child, profile) for child in node.children]
+    if node.connector == Q.AND:
+        if any(child is False for child in children):
+            result = False
+        else:
+            remaining = [child for child in children if child is not True]
+            result = Q(*remaining) if remaining else True
+    elif node.connector == Q.OR:
+        if any(child is True for child in children):
+            result = True
+        else:
+            remaining = [child for child in children if child is not False]
+            result = Q(*remaining, _connector=Q.OR) if remaining else False
+    else:
+        # No XOR exists in the cohort registry. Keep unexpected predicates
+        # unchanged rather than introducing an unsafe simplification.
+        return node
+    if node.negated:
+        return not result if isinstance(result, bool) else ~result
+    return result
+
+
+def _cohort_queryset(predicates, *, matched_profile=None):
+    """Build the same authorized scope, optionally with a proven source fact.
+
+    matched_profile is only valid when the caller also applies a positive
+    search predicate on that profile in the same SQL branch.
+    """
+    qs = _facts()
+    for predicate in predicates:
+        condition = (_profile_implication(predicate, matched_profile)
+                     if matched_profile else predicate)
+        if condition is False:
+            return qs.none()
+        if condition is not True:
+            qs = qs.filter(condition)
     return qs
+
+
+def live_cohort(actor,key,*,start=None,end=None,additional_keys=()):
+    """Authorized current-state queryset; not a global per-request count."""
+    return _cohort_queryset(_authorized_cohort_predicates(
+        actor, key, start=start, end=end, additional_keys=additional_keys))
