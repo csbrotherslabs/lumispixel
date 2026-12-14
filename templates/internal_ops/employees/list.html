@@ -2,9 +2,10 @@
 {% load static %}
 {% block title %}Employees | LumisPixel Internal{% endblock %}
 {% block page_title %}Employees{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_employees.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_employees.css' %}">{% endblock %}
 {% block content %}
-<div class="emp-page opx-page">
+<div class="emp-page iw7-page">
   <section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">People operations</span><h1>Employee directory</h1><p>Find employees, departments, roles and reporting relationships.</p></div><div class="opx-hero__aside"><span>People workspace</span><strong>{{ total_count }} visible employee records</strong>{% if can_manage_employees %}<a class="emp-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" href="{% url 'internal_ops:employee_create' %}">Add employee</a>{% endif %}</div></section>
   {% include "internal_ops/components/employee_module_nav.html" %}
   {% if messages %}{% for message in messages %}<div class="emp-message lp-internal-message" role="status">{{ message }}</div>{% endfor %}{% endif %}
@@ -31,12 +32,13 @@
       <div class="iw7-filter-actions"><button class="emp-btn lp-button lp-button--primary lp-button--md lp-internal-control" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button><a class="emp-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:employees' %}">Clear filters</a></div>
     </form>
   </section>
-  <section class="emp-card emp-table-wrap opx-surface lp-internal-table-region lp-internal-panel" role="region" aria-label="Employee directory table scroll area" tabindex="0">
+  <section class="emp-card lp-internal-panel iw7-table-panel">
     <div class="emp-section-title"><h2>Employee records</h2><small>{{ employees|length }} on this page</small></div>
-    <table class="emp-table lp-internal-table" aria-label="Employee directory"><thead><tr><th scope="col">Employee</th><th scope="col">Department</th><th scope="col">Role / title</th><th scope="col">Manager</th><th scope="col">Status</th><th scope="col">Last access</th><th scope="col">Actions</th></tr></thead><tbody>
-      {% for item in employees %}<tr><td><div class="emp-person"><span class="emp-avatar" aria-hidden="true">{{ item.user.first_name|default:item.user.email|slice:":1"|upper }}</span><div><a href="{% url 'internal_ops:employee_detail' item.employee_id %}">{{ item.user.display_name }}</a><small>{{ item.employee_id }} · {{ item.user.email }}</small></div></div></td><td>{{ item.department.name|default:"—" }}</td><td>{{ item.role.name|default:item.title|default:"—" }}{% if item.role and item.title %}<br><small>{{ item.title }}</small>{% endif %}</td><td>{% if item.show_manager %}<a href="{% url 'internal_ops:employee_detail' item.manager.employee_id %}">{{ item.manager.user.display_name }}</a>{% else %}—{% endif %}</td><td><span class="emp-chip is-{{ item.status }}">{{ item.get_status_display }}</span></td><td>{% if item.show_private_access %}{{ item.last_internal_access_at|date:"M j, Y"|default:"Never" }}{% else %}—{% endif %}</td><td><a href="{% url 'internal_ops:employee_detail' item.employee_id %}" aria-label="View {{ item.employee_id }}">View</a>{% if item.can_manage_target %} · <a href="{% url 'internal_ops:employee_edit' item.employee_id %}" aria-label="Manage {{ item.employee_id }}">Manage</a>{% endif %}</td></tr>
+    <p class="iw7-scroll-hint" id="iw7-table-hint">Scroll the table horizontally to see all columns.</p>
+    <div class="iw7-table-scroll lp-internal-table-region" role="region" aria-label="Employee directory table scroll area" aria-describedby="iw7-table-hint" tabindex="0"><table class="emp-table lp-internal-table iw7-table--directory" aria-label="Employee directory"><thead><tr><th scope="col">Employee</th><th scope="col">Department</th><th scope="col">Role / title</th><th scope="col">Manager</th><th scope="col">Status</th><th scope="col">Last dashboard access</th><th scope="col">Actions</th></tr></thead><tbody>
+      {% for item in employees %}<tr><td><div class="emp-person"><span class="emp-avatar" aria-hidden="true">{{ item.user.first_name|default:item.user.email|slice:":1"|upper }}</span><div><a href="{% url 'internal_ops:employee_detail' item.employee_id %}">{{ item.user.display_name }}</a><small>{{ item.employee_id }} · {{ item.user.email }}</small></div></div></td><td>{{ item.department.name|default:"—" }}</td><td>{{ item.role.name|default:item.title|default:"—" }}{% if item.role and item.title %}<br><small>{{ item.title }}</small>{% endif %}</td><td>{% if item.show_manager %}<a href="{% url 'internal_ops:employee_detail' item.manager.employee_id %}">{{ item.manager.user.display_name }}</a>{% else %}—{% endif %}</td><td><span class="emp-chip is-{{ item.status }}">{{ item.get_status_display }}</span></td><td>{% if item.show_private_access %}{{ item.last_internal_access_at|date:"M j, Y"|default:"Never" }}{% else %}—{% endif %}</td><td><div class="iw7-row-actions"><a class="emp-btn lp-button lp-button--outline lp-internal-control" href="{% url 'internal_ops:employee_detail' item.employee_id %}" aria-label="View {{ item.employee_id }}">View</a>{% if item.can_manage_target %}<a class="emp-btn lp-button lp-button--outline lp-internal-control" href="{% url 'internal_ops:employee_edit' item.employee_id %}" aria-label="Manage {{ item.employee_id }}">Manage</a>{% endif %}</div></td></tr>
       {% empty %}<tr><td colspan="7" class="lp-internal-empty"><div class="emp-empty">No employees match the current filters.</div></td></tr>{% endfor %}
-    </tbody></table>
+    </tbody></table></div>
     {% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Record pages" %}
   </section>
 </div>

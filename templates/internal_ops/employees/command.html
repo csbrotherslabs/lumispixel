@@ -2,9 +2,10 @@
 {% load static %}
 {% block title %}People Operations | LumisPixel Internal{% endblock %}
 {% block page_title %}People Operations{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_employees.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_employees.css' %}">{% endblock %}
 {% block content %}
-<div class="emp-page opx-page">
+<div class="emp-page iw7-page">
   <section class="opx-hero lp-internal-header lp-internal-header--hero">
     <div><span class="li-kicker">People operations</span><h1>Employee command center</h1><p>Understand workforce status, organizational eligibility and onboarding activity.</p></div>
     <div class="opx-hero__aside"><span>Organization</span><strong>{{ active_department_count }} active departments</strong><a class="emp-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" href="{% url 'internal_ops:employee_create' %}">Add employee</a></div>
@@ -13,7 +14,7 @@
   <section class="iw7-metrics" aria-label="Workforce metrics">
     {% for metric in metrics %}<a class="emp-card lp-internal-panel iw7-metric" href="{{ metric.url }}"><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong><small>{{ metric.description }}</small><span class="iw7-drill">View records <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>{% endfor %}
   </section>
-  <div class="emp-detail-grid">
+  <div class="emp-detail-grid iw7-command-grid">
     <section class="emp-card lp-internal-panel">
       <div class="emp-section-title"><h2>Active employment by department</h2></div>
       <div class="iw7-distribution">{% for department in department_distribution %}<a href="{{ department.url }}"><span>{{ department.department__name|default:"Unassigned" }}</span><strong>{{ department.count }}</strong></a>{% empty %}<p class="emp-empty">No active employee records.</p>{% endfor %}</div>
@@ -26,7 +27,7 @@
     </section>
   </div>
   <section class="emp-card lp-internal-panel">
-    <div class="emp-section-title"><h2>Recent onboarding attention</h2></div>
+    <div class="emp-section-title"><h2>Recent onboarding attention</h2><a href="{% url 'internal_ops:employee_onboarding' %}">Open onboarding</a></div>
     <p class="emp-notice">Up to 10 recently provisioned invited or active password-setup-required records. Sending an invitation does not establish acceptance or onboarding completion.</p>
     <div class="emp-list">{% for item in recent_onboarding %}<a href="{% url 'internal_ops:employee_detail' item.employee_id %}"><span><strong>{{ item.user.display_name }}</strong><br><small>{{ item.employee_id }} · {{ item.department.name|default:"Unassigned" }}</small></span><span>{{ item.get_status_display }}<br><small>{% if item.invitation_summary %}Email: {{ item.invitation_summary.status }}{% if item.invitation_summary.validity_elapsed %} · validity elapsed{% endif %}{% else %}No current invitation evidence{% endif %}</small></span></a>{% empty %}<p class="emp-empty">No records currently require these onboarding steps.</p>{% endfor %}</div>
   </section>

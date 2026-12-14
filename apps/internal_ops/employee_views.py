@@ -167,6 +167,7 @@ def employee_create(request):
             return redirect("internal_ops:employee_detail", employee_id=target.employee_id)
     context = _base_context(request)
     context["form"] = form
+    context["people_tab"] = "employee_form"
     return render(request, "internal_ops/employees/form.html", context)
 
 
@@ -194,7 +195,7 @@ def employee_edit(request, employee_id):
             messages.success(request, "Employee record updated and added to the audit trail.")
             return redirect("internal_ops:employee_detail", employee_id=target.employee_id)
     context = _base_context(request)
-    context.update({"form": form, "target_employee": target, "editing": True})
+    context.update({"form": form, "target_employee": target, "editing": True, "people_tab": "employee_form"})
     return render(request, "internal_ops/employees/form.html", context)
 
 
