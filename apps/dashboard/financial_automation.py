@@ -62,6 +62,12 @@ def reminder_eligible(booking, day, *, balance=None):
 
 @transaction.atomic
 def queue_booking_reminder(booking_id, day):
+    # Serialize against the same workspace financial writers before booking lock.
+    owner_id = ClientSession.objects.filter(pk=booking_id).values_list("photographer_id", flat=True).first()
+    if owner_id is None:
+        return False
+    from apps.accounts.models import PhotographerProfile
+    PhotographerProfile.objects.select_for_update().get(pk=owner_id)
     booking = ClientSession.objects.select_for_update(of=("self",)).select_related(
         "photographer__user", "client").get(pk=booking_id)
     balance = outstanding_booking(booking)

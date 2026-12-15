@@ -1011,7 +1011,7 @@ class InvoicePayment(PhotographerOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["photographer", "status", "paid_at"], name="payment_owner_status_date")]
+        indexes = [models.Index(fields=["photographer", "status", "paid_at"], name="payment_owner_status_date"), models.Index(fields=["paid_at", "invoice"], condition=Q(status="completed"), name="iw9_payment_completed_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
             models.CheckConstraint(condition=Q(processor_fee__gte=0), name="payment_fee_nonnegative"),
@@ -1042,7 +1042,7 @@ class PaymentRefund(PhotographerOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["photographer", "status", "refunded_at"], name="refund_owner_status_date")]
+        indexes = [models.Index(fields=["photographer", "status", "refunded_at"], name="refund_owner_status_date"), models.Index(fields=["refunded_at", "payment"], condition=Q(status="completed"), name="iw9_refund_completed_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="refund_amount_positive"),
             models.UniqueConstraint(fields=["photographer", "submission_key"], condition=~Q(submission_key=""), name="refund_owner_submission_unique"),
@@ -1098,7 +1098,7 @@ class CreditApplication(models.Model):
 
     class Meta:
         ordering = ["-applied_at", "-pk"]
-        indexes = [models.Index(fields=["credit", "-applied_at"], name="credit_application_recent")]
+        indexes = [models.Index(fields=["credit", "-applied_at"], name="credit_application_recent"), models.Index(fields=["applied_at", "currency"], name="iw9_credit_applied_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="credit_application_positive"),
             models.UniqueConstraint(fields=["credit", "submission_key"], condition=~Q(submission_key=""),

@@ -2,8 +2,9 @@
 from datetime import timedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
-from .intelligence_contracts import Period, authorize, require_elapsed_period, growth_percent, Reading
+from .intelligence_contracts import Period, authorize, require_elapsed_period, growth_percent, Reading, fresh_actor, authorize_actor
 from .models import MetricSnapshot
 from .intelligence_snapshots import _current_day, _valid_dimension
 from .intelligence_reconciliation import WEIGHTED
@@ -113,3 +114,44 @@ def compare(user,key,period,dimension=""):
     return {"current":current,"previous":previous,
             "change":a-b if valid and a is not None and b is not None else None,
             "growth_percent":growth_percent(a,b) if valid else None}
+
+
+def load_financial_history(user, keys, buckets, currency):
+    """One authorized bounded snapshot query, with current version/metadata checks."""
+    actor = fresh_actor(user)
+    contracts = {key: authorize_actor(actor, key) for key in keys}
+    if not buckets or len(buckets) > 91:
+        raise ValidationError("Invalid financial history window.")
+    now = timezone.now()
+    versions = Q(pk__in=[])
+    for key, contract in contracts.items():
+        clause = Q(definition__key=key, definition__version=contract.version)
+        if contract.unit == "currency":
+            clause &= Q(dimension__in=("", currency))
+        elif key == "subscription.active_by_plan":
+            clause &= Q(period_start=buckets[-1].start)
+        else:
+            clause &= Q(dimension="")
+        versions |= clause
+    allowed = {(bucket.start, bucket.end) for bucket in buckets}
+    rows = MetricSnapshot.objects.filter(versions, period_start__gte=buckets[0].start,
+        period_end__lte=buckets[-1].end, calculated_at__lte=now,
+        run__status__in=("succeeded", "partial")).select_related("definition").order_by()
+    result = {}
+    for row in rows.iterator(chunk_size=1000):
+        contract = contracts[row.definition.key]
+        if (row.period_start, row.period_end) not in allowed or any(
+                getattr(row.definition, field) != value for field, value in contract.metadata().items()):
+            continue
+        try:
+            reading = Reading(contract.key, row.value, row.dimension, row.status)
+            if not _valid_dimension(reading):
+                continue
+        except (ValidationError, ValueError, TypeError, ArithmeticError):
+            continue
+        reference = min(now, row.period_end) if contract.kind == "stock" else row.calculated_at
+        stale = row.refresh_failed_at is not None or reference-row.calculated_at > timedelta(seconds=contract.freshness_seconds)
+        result[contract.key, row.period_start, row.dimension] = {
+            "value": row.value, "status": "stale" if stale and row.status == "measured" else row.status,
+            "calculated_at": row.calculated_at, "run_id": row.run_id}
+    return result

@@ -268,10 +268,16 @@ def fresh_actor(user):
 
 def authorize(user, key):
     """Global snapshot authorization; limited record scopes use live selectors."""
+    if key not in REGISTRY:
+        raise PermissionDenied
+    return authorize_actor(fresh_actor(user), key)
+
+
+def authorize_actor(actor, key):
+    """Private read helper for a freshly loaded actor; no caller-supplied role."""
     contract = REGISTRY.get(key)
     if contract is None:
         raise PermissionDenied
-    actor = fresh_actor(user)
     if contract.capability == FINANCE_ADMIN:
         if not actor.is_superuser:
             raise PermissionDenied

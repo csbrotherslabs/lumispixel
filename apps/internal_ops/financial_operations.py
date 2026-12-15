@@ -5,6 +5,7 @@ Aggregate access only; bounded record identifiers are restricted to superusers.
 """
 from datetime import timedelta
 from django.db.models import Count, F, Q, Sum
+from django.db import connection, transaction
 from django.utils import timezone
 from apps.clients.financial_ledger import (ISSUED, ZERO, invalid_credits, invalid_refunds,
     over_refunded, with_cash_evidence)
@@ -44,7 +45,34 @@ def financial_scope():
     return invoices, payments, refunds, credits, issued, completed, returned, balances, checks
 
 
+def grouped_balances(balances, today):
+    """One currency-grain scan for amounts and disjoint due-date counts."""
+    overdue = Q(due_date__lt=today)
+    upcoming = Q(due_date__gte=today)
+    undated = Q(due_date__isnull=True)
+    open_balance = Q(balance_due__gt=0)
+    return list(balances.order_by().values("currency").annotate(
+        issued=Count("pk"), outstanding=Sum("balance_due", default=ZERO),
+        overdue=Sum("balance_due", filter=overdue, default=ZERO),
+        upcoming=Sum("balance_due", filter=upcoming, default=ZERO),
+        undated=Sum("balance_due", filter=undated, default=ZERO),
+        overdue_count=Count("pk", filter=open_balance & overdue),
+        upcoming_count=Count("pk", filter=open_balance & upcoming),
+        undated_count=Count("pk", filter=open_balance & undated)))
+
+
 def financial_report(user, days="30"):
+    # Normal PostgreSQL requests observe one coherent database snapshot.
+    # Existing outer test/worker transactions own their isolation level.
+    if connection.vendor == "postgresql" and not connection.in_atomic_block:
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            return _financial_report(user, days)
+    return _financial_report(user, days)
+
+
+def _financial_report(user, days="30"):
     actor = fresh_capability_actor(user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
     days = int(days) if days in ("7", "30", "90") else 30
     now = timezone.now()
@@ -59,16 +87,13 @@ def financial_report(user, days="30"):
                 "sample": list(rows.order_by("pk").values_list("pk", flat=True)[:10]) if actor.is_superuser else []})
     valid = not exceptions
     currency_rows = []
+    grouped = grouped_balances(balances, today) if valid else []
     if valid:
-        groups = {}
+        groups = {row["currency"]: row.copy() for row in grouped}
         def merge(rows, field, metrics):
             for row in rows.order_by().values(field).annotate(**metrics):
                 code = row.pop(field)
                 groups.setdefault(code, {"currency": code}).update(row)
-        merge(balances, "currency", {"issued": Count("pk"), "outstanding": Sum("balance_due"),
-            "overdue": Sum("balance_due", filter=Q(due_date__lt=today), default=ZERO),
-            "upcoming": Sum("balance_due", filter=Q(due_date__gte=today), default=ZERO),
-            "undated": Sum("balance_due", filter=Q(due_date__isnull=True), default=ZERO)})
         merge(completed.filter(paid_at__gte=start, paid_at__lt=now), "invoice__currency",
             {"received": Sum("amount"), "payment_count": Count("pk")})
         merge(returned.filter(refunded_at__gte=start, refunded_at__lt=now), "payment__invoice__currency",
@@ -88,6 +113,6 @@ def financial_report(user, days="30"):
         "pending_payments": payments.filter(status=InvoicePayment.Status.PENDING).count(),
         "failed_refunds": refunds.filter(status=PaymentRefund.Status.FAILED).count(),
         "pending_refunds": refunds.filter(status=PaymentRefund.Status.PENDING).count(),
-        "overdue_count": balances.filter(balance_due__gt=0, due_date__lt=today).count() if valid else None,
-        "upcoming_count": balances.filter(balance_due__gt=0, due_date__gte=today).count() if valid else None,
-        "undated_count": balances.filter(balance_due__gt=0, due_date__isnull=True).count() if valid else None}
+        "overdue_count": sum(row["overdue_count"] for row in grouped) if valid else None,
+        "upcoming_count": sum(row["upcoming_count"] for row in grouped) if valid else None,
+        "undated_count": sum(row["undated_count"] for row in grouped) if valid else None}

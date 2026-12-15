@@ -184,7 +184,7 @@ class SubscriptionLifecycleEvent(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
-        indexes = [models.Index(fields=["subscription", "-created_at", "-id"], name="billing_life_sub_recent")]
+        indexes = [models.Index(fields=["subscription", "-created_at", "-id"], name="billing_life_sub_recent"), models.Index(fields=["created_at"], name="iw9_lifecycle_date")]
 
 
 class AIOperation(models.Model):

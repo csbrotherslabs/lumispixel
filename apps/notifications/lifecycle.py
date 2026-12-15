@@ -94,11 +94,12 @@ def eligible(delivery):
         context = delivery.lifecycle_context
         booking = ClientSession.objects.select_related("photographer__user", "client").filter(
             pk=context.get("booking_id"), photographer_id=context.get("studio_id")).first()
+        balance = outstanding_booking(booking) if booking else None
         return bool(booking and context.get("day") == timezone.localdate().isoformat()
-            and reminder_eligible(booking, timezone.localdate())
+            and reminder_eligible(booking, timezone.localdate(), balance=balance)
             and booking.starts_at.isoformat() == context.get("starts_at")
             and booking.payment_currency == context.get("currency")
-            and str(outstanding_booking(booking)) == context.get("balance")
+            and str(balance) == context.get("balance")
             and [r.casefold() for r in delivery.recipients] == [booking.photographer.user.email.casefold()])
     if delivery.lifecycle_kind == "invoice.email":
         from apps.clients.models import ClientInvoice

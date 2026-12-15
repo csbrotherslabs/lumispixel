@@ -8,7 +8,7 @@ from apps.billing.models import Plan
 from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 from .access import Capability, fresh_capability_actor
 from .intelligence_contracts import REGISTRY, Period, growth_percent
-from .intelligence_history import _load
+from .intelligence_history import load_financial_history
 from .intelligence_snapshots import _current_day
 
 PLATFORM_STOCK = ("subscription.total", "subscription.active", "subscription.past_due",
@@ -47,7 +47,7 @@ def history_report(user, domain, requested_days="30", requested_currency="USD"):
         (("finance.outstanding", "finance.gross_payments", "finance.refund_volume", "finance.applied_credits",
             "net_cash", "finance_reconciliation.failed_checks") if money_access else RECONCILIATION))
     keys = tuple(dict.fromkeys(stocks + flows + (("subscription.active_by_plan",) if platform else ())))
-    rows = _load(actor, keys, complete + (today,))
+    rows = load_financial_history(actor, keys, complete + (today,), currency)
     def dimension(key):
         return currency if REGISTRY[key].unit == "currency" and not platform else ""
     def point(key, bucket):
