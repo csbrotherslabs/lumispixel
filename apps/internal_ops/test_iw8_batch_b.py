@@ -6,13 +6,15 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import signing
+from django.core.exceptions import ValidationError
+from apps.notifications.models import Notification
 from django.db import connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import Department, EmployeeProfile, InternalRole, SupportTicket, SupportSLAPolicy, SupportSLAClock, SupportNotificationEvent
-from .support_sla import configure_policy, initialize, advance_clock, summary
+from .support_sla import configure_policy, deactivate_policy, initialize, advance_clock, summary
 from .support_notification_events import process_event
 from .ticket_views import _version
 
@@ -169,12 +171,41 @@ class BatchBTests(TestCase):
         self.assertFalse(advance_clock(clock.pk,clock.deadline))
         self.assertEqual(self.case.notification_events.filter(kind="sla_escalation").count(),2)
         self.assertEqual(summary(SupportTicket.objects.all(),clock.deadline)["breached"],1)
+        self.case.assignee=self.specialist
+        self.case.save(update_fields=["assignee"])
+        event=self.case.notification_events.filter(kind="sla_escalation").order_by("-pk").first()
+        with patch("apps.internal_ops.support_notifications._send") as send:
+            self.assertEqual(process_event(event.pk),"queued")
+            self.assertEqual(process_event(event.pk),"queued")
+            self.assertEqual(send.call_count,1)
+            self.assertIn(self.specialist.user.email,send.call_args.args[3])
+            self.assertNotIn(self.customer.email,send.call_args.args[3])
+        self.assertTrue(Notification.objects.filter(recipient=self.specialist.user,metadata__support_ticket_reference=self.case.reference).exists())
+        self.assertFalse(Notification.objects.filter(recipient=self.customer,metadata__support_ticket_reference=self.case.reference).exists())
+
+    def test_policy_activation_confirmation_and_versioned_deactivation(self):
+        url=reverse("internal_ops:support_sla_policies")
+        payload=dict(priority="normal",response_minutes=60,resolution_minutes=240,warning_minutes=15,
+                     reopening="restart",reason="Synthetic approval evidence")
+        self.client.post(url,payload)
+        self.assertFalse(SupportSLAPolicy.objects.exists())
+        self.client.post(url,dict(payload,confirmed="on"))
+        first=SupportSLAPolicy.objects.get(is_active=True)
+        self.client.post(url,dict(payload,confirmed="on",response_minutes=90))
+        second=SupportSLAPolicy.objects.get(is_active=True)
+        self.assertEqual(second.version,first.version+1)
+        with self.assertRaises(ValidationError):
+            deactivate_policy(self.admin,"normal","Old version",first.version)
+        deactivate_policy(self.admin,"normal","Approved deactivation",second.version)
+        self.assertFalse(SupportSLAPolicy.objects.filter(is_active=True).exists())
+        self.assertEqual(SupportSLAPolicy.objects.count(),2)
 
 
 class SLAConcurrencyTests(TransactionTestCase):
     def test_two_workers_record_one_threshold_obligation(self):
         if connections["default"].vendor!="postgresql":
             self.fail("PostgreSQL row locking required for SLA acceptance")
+        Department.objects.get_or_create(code="executive",defaults={"name":"Executive"})
         admin=user("iw8b-race-admin",True)
         approved(admin)
         case=make_ticket(user("iw8b-race-owner"))
