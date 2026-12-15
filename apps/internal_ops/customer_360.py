@@ -8,7 +8,7 @@ from .customer_identity import classify, _member_rows
 from .customer_privacy import _customer_scope
 from .support_integrations import record_summary
 from .audit_permissions import customer_view_events
-from .models import SupportTicket, InternalAuditEvent, ApprovalRequest
+from .models import InternalAuditEvent, ApprovalRequest
 from .approval_permissions import visible_approvals, scope_approval_audit
 
 RELATION_LIMIT=20

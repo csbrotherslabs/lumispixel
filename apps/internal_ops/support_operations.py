@@ -120,9 +120,11 @@ def directory_context(request, actor):
         tickets = tickets.filter(assignee__isnull=True)
     elif owner:
         tickets = tickets.filter(assignee__employee_id__iexact=owner)
-    customer_id=params.get("customer_id","")[:80]
+    customer_id=params.get("customer_id","")
     if customer_id:
         try:
+            if len(customer_id)>80:
+                raise ValidationError("Invalid customer filter.")
             customer_pk=SupportTicket._meta.get_field("requester").target_field.to_python(customer_id)
             tickets=tickets.filter(requester_id=customer_pk)
         except (ValidationError,ValueError,TypeError,OverflowError):
@@ -171,7 +173,7 @@ def directory_context(request, actor):
     departments = Department.objects.filter(pk__in=scope.order_by().values("queue_id")).order_by("name","pk")[:100]
     return dict(tickets=rows, nav=nav, query=q, selected_status=status, selected_priority=priority,
                 selected_category=category, selected_department=department, selected_owner=owner,
-                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter, selected_age=age, customer_id=customer_id,
+                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter, selected_age=age, customer_id=customer_id[:80],
                 status_choices=SupportTicket.Status.choices, priority_choices=SupportTicket.Priority.choices,
                 category_choices=SupportTicket.Category.choices, departments=departments, sort_choices=SORT_CHOICES,
                 advanced=bool(cohort or sla_filter or age or customer_id or category!="all" or department!="all" or owner or sort!="recent" or any(flags.values())), **flags)

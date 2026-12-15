@@ -12,13 +12,13 @@ from .employee_services import EmployeeManagementError
 from .intelligence_contracts import fresh_actor
 from .models import SupportSLAPolicy, SupportTicket
 from .support_operations import directory_url
-from .support_permissions import visible_tickets
+from .support_permissions import visible_tickets, manages_support
 from .support_sla import configure_policy,deactivate_policy,summary
 
 
 def shell(actor,tab):
     return dict(employee=getattr(actor,"employee_profile",None),is_internal_superuser=actor.is_superuser,
-                active_nav="tickets",support_tab=tab)
+                active_nav="tickets",support_tab=tab,can_manage_library=manages_support(actor))
 
 
 @internal_employee_required

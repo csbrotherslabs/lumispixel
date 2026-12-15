@@ -5,3 +5,9 @@
 - Customer 360 and Employee 360 use independently scoped support summary with total/active/overdue/urgent, bounded recent records and precise directory links. Employee integration remains behind private profile authorization. Executive support snapshot cards link to the live report without altering snapshot metric contracts, including the old unavailable snapshot SLA contract.
 - Migration 0021 adds reply template storage, no seed data. Existing approvals and role grants unchanged. No production deployment or merge.
 - Local acceptance pending, including migration checks and consolidated tests. Batch D handles load testing, tokenless compatibility hardening and production storage evidence; Batch E final visual refinement.
+
+- Acceptance commands (Windows CMD):
+  - `python manage.py check --settings=config.settings_test`
+  - `python manage.py makemigrations --check --dry-run --settings=config.settings_test`
+  - `python manage.py test apps.internal_ops.test_iw8_batch_c apps.internal_ops.test_iw8_batch_a apps.internal_ops.test_iw8_batch_b apps.internal_ops.tests_ticketing apps.internal_ops.tests_support_hc5 apps.internal_ops.test_iw5_dashboard apps.internal_ops.test_iw64_customer_privacy apps.internal_ops.test_iw67_69_operations apps.internal_ops.test_iw7_acceptance --settings=config.settings_test > iw8-batch-c.log 2>&1`
+  - `python manage.py test apps.internal_ops.support_browser_acceptance --settings=config.settings_test > iw8-batch-c-browser.log 2>&1`

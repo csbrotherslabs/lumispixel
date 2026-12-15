@@ -21,7 +21,6 @@ from .governance import actor_for_request, record_audit
 from .audit_permissions import project_events, summary_rows, visible_audit_events
 from .models import Department, EmployeeProfile, InternalAuditEvent, InternalRole, ApprovalRequest
 from .approval_permissions import visible_approvals
-from .support_permissions import visible_tickets
 from .support_integrations import record_summary
 from .employee_overview import (ACTIVE, SETUP_REQUIRED, filter_directory, workforce_totals,
                                 invitation_summaries, profile_access)

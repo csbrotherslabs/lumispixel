@@ -77,7 +77,7 @@ def support_command(request):
     actor = fresh_actor(request.user)
     return render(request, "internal_ops/tickets/command.html", {
         "employee": getattr(actor, "employee_profile", None), "is_internal_superuser": actor.is_superuser,
-        "active_nav": "tickets", "support_tab": "command", **command_context(actor, request.GET),
+        "active_nav": "tickets", "support_tab": "command", "can_manage_library":manages_support(actor), **command_context(actor, request.GET),
     })
 
 

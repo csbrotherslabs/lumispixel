@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -66,6 +67,8 @@ def save_template(user, data, pk=None, revision=None):
             raise ValidationError("The audience cannot change. Create a separate template.")
         item.revision+=1
         action="updated"
+    if form.cleaned_data["is_active"] and SupportReplyTemplate.objects.filter(kind=form.cleaned_data["kind"],is_active=True).exclude(pk=item.pk).count()>=30:
+        raise ValidationError("Archive an existing active draft before activating another (30 per audience).")
     for key,value in form.cleaned_data.items():
         setattr(item,key,value)
     item.updated_by=actor
@@ -90,7 +93,7 @@ def reply_library(request):
     item=None
     if edit:
         if not edit.isascii() or not edit.isdigit() or len(edit)>18:
-            raise ValidationError("Invalid template reference.")
+            raise Http404("Template not found.")
         item=get_object_or_404(SupportReplyTemplate,pk=int(edit))
     initial={k:getattr(item,k) for k in ("title","kind","body","is_active")} if item else {"is_active":True}
     form=ReplyTemplateForm(request.POST if request.method=="POST" else None,initial=initial)
@@ -105,4 +108,5 @@ def reply_library(request):
     rows,nav=window(request,SupportReplyTemplate.objects.all(),("title","pk"),size=30)
     return render(request,"internal_ops/tickets/reply_library.html",dict(employee=getattr(actor,"employee_profile",None),
         is_internal_superuser=actor.is_superuser,active_nav="tickets",support_tab="library",
-        can_manage_library=True,form=form,item=item,templates=rows,nav=nav))
+        can_manage_library=True,form=form,item=item,templates=rows,nav=nav,
+        form_revision=request.POST.get("revision") if request.method=="POST" else item.revision if item else None))
