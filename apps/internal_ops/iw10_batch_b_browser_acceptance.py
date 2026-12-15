@@ -93,7 +93,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
                             +'.storage-premium .st-drawer[open] footer button,.ai-premium .opx-hero h1,.ai-premium .iw10-nav a[aria-current=page],'
                             +'.ai-premium .ops-panel h2,.ai-premium .ai-workload-counts strong,.ai-premium .ai-action,'
-                            +'.ai-premium .ai-drawer[open] header h2,.ai-premium .ai-drawer[open] footer button,.ai-command-center .ac-kpi>strong,.ai-command-center .ac-health-main strong,.aw-dashboard .aw-kpi>strong,.aw-dashboard .aw-heading h2,.aw-dashboard .aw-evidence-state strong';
+                            +'.ai-premium .ai-drawer[open] header h2,.ai-premium .ai-drawer[open] footer button,.ai-command-center .ac-kpi>strong,.ai-command-center .ac-health-main strong,.aw-dashboard .aw-kpi>strong,.aw-dashboard .aw-heading h2,.aw-dashboard .aw-evidence-state strong,.credit-management .cm-balances strong,.credit-management .cm-button,.credit-management .cm-drawer[open] h2';
                         return Array.from(document.querySelectorAll(selector)).filter(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible')
                             .map(el=>{
                                 const backgrounds=[];
@@ -375,3 +375,71 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     context.close()
                 finally:
                     browser.close()
+
+    def test_ai_credit_directory_only(self):
+        """Populated and unprovisioned credit cards, drawer and compact controls."""
+        from apps.accounts.models import PhotographerProfile, User
+        from apps.billing.ai_usage import get_usage_balance
+        from apps.billing.models import AIUsagePeriod
+        profile=PhotographerProfile.objects.get(pk=self.workspace_id)
+        get_usage_balance(profile)
+        AIUsagePeriod.objects.filter(account__photographer_id=profile.pk).update(included_consumed=20,included_reserved=10)
+        owner=User.objects.create_user(email="iw10-credit-missing@example.invalid",
+            password="test-password",primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        missing=PhotographerProfile.objects.create(user=owner,slug="iw10-credit-missing")
+        origin=urlsplit(self.live_server_url)
+        url=self.live_server_url+reverse("internal_ops:ai_operations")+"?section=balances"
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch(headless=True)
+            try:
+                context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce")
+                context.add_cookies([self.cookie])
+                def local_only(route):
+                    target=urlsplit(route.request.url)
+                    if (target.scheme,target.netloc)==(origin.scheme,origin.netloc):
+                        route.continue_()
+                    else:
+                        route.abort()
+                context.route("**/*",local_only)
+                page=context.new_page()
+                for width in (1440,768,390,320):
+                    with self.subTest(width=width):
+                        page.set_viewport_size({"width":width,"height":900})
+                        self.assertEqual(page.goto(url,wait_until="load").status,200)
+                        page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                        expect(page.locator(".opx-hero h1")).to_have_text("AI Operations")
+                        expect(page.locator(".cm-card")).to_have_count(2)
+                        expect(page.locator(".cm-card").first.locator("[data-credit-value=included]")).to_have_text("70")
+                        expect(page.get_by_role("meter",name="Included credits consumed")).to_have_attribute("aria-valuenow","20")
+                        expect(page.get_by_text("Current period unavailable",exact=True)).to_be_visible()
+                        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                        search=page.get_by_label("Search workspace",exact=True)
+                        search.fill(str(profile.pk))
+                        page.get_by_role("button",name="Search",exact=True).click()
+                        search=page.get_by_label("Search workspace",exact=True)
+                        button=page.get_by_role("button",name="Search",exact=True)
+                        clear=page.get_by_role("link",name="Clear",exact=True)
+                        boxes=[control.bounding_box() for control in (search,button,clear)]
+                        for box in boxes:
+                            self.assertLessEqual(abs(box["height"]-42),1)
+                        if width==1440:
+                            self.assertLessEqual(abs(boxes[0]["y"]-boxes[1]["y"]),1)
+                            self.assertLessEqual(abs(boxes[1]["y"]-boxes[2]["y"]),1)
+                            self.assertLess(boxes[1]["width"],140)
+                        opener=page.get_by_role("button",name="View credit details").first
+                        opener.click()
+                        drawer=page.get_by_role("dialog")
+                        expect(drawer).to_be_visible()
+                        expect(drawer.get_by_text("Allowance and ledger details",exact=True)).to_be_visible()
+                        expect(drawer.get_by_role("link",name="Reconcile workspace")).to_be_visible()
+                        expect(drawer.locator("header")).to_be_in_viewport()
+                        expect(drawer.locator("footer")).to_be_in_viewport()
+                        page.keyboard.press("Escape")
+                        expect(drawer).not_to_be_visible()
+                        expect(opener).to_be_focused()
+                        page.get_by_role("link",name="Clear",exact=True).click()
+                        expect(page.locator(".cm-card")).to_have_count(2)
+                        expect(page.get_by_text(owner.email,exact=True)).to_have_count(0)
+                context.close()
+            finally:
+                browser.close()

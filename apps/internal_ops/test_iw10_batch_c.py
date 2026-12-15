@@ -156,3 +156,60 @@ class CreditGovernanceTests(TestCase):
         self.assertContains(response,"Included held")
         self.assertContains(response,"Purchased balance")
         self.assertEqual(read_ai_balance(self.profile.pk)["purchased_available"],5)
+
+    def test_credit_directory_does_not_provision_missing_periods(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.client.force_login(self.admin)
+        before=(AIUsageAccount.objects.count(), AIUsagePeriod.objects.count(), AIUsageTransaction.objects.count())
+        with CaptureQueriesContext(connection) as captured:
+            response=self.client.get(self.url,{"section":"balances","q":str(self.other.pk)})
+        self.assertEqual(response.status_code,200)
+        self.assertLessEqual(len(captured),25)
+        self.assertContains(response,"Current period unavailable")
+        self.assertContains(response,"View credit details")
+        self.assertContains(response,"Balance unavailable")
+        self.assertNotContains(response,'role="meter"')
+        self.assertNotContains(response,self.other_user.email)
+        self.assertEqual(before,(AIUsageAccount.objects.count(), AIUsagePeriod.objects.count(), AIUsageTransaction.objects.count()))
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.url,{"section":"balances"}).status_code,403)
+
+    def test_credit_directory_displays_numeric_utilization_and_preserves_held_units(self):
+        reservation=self.reserve("premium-current",30)
+        settle_ai_usage(reservation,idempotency_key="premium-settle",actual_units=20)
+        self.reserve("premium-hold",10)
+        self.reserve("premium-old-hold",115,moment=timezone.now()-timedelta(days=40))
+        self.client.force_login(self.admin)
+        before=read_ai_balance(self.profile.pk)
+        response=self.client.get(self.url,{"section":"balances","q":str(self.profile.pk)})
+        row=next(row for row in response.context["workspace_rows"] if row["workspace_id"]==self.profile.pk)
+        self.assertEqual(row["credit_display"]["percent"],20)
+        self.assertEqual(row["credit_display"]["bar_percent"],20)
+        self.assertEqual(row["ai"]["included_remaining"],70)
+        self.assertEqual(row["ai"]["purchased_available"],5)
+        self.assertContains(response,"20 of 100 credits consumed")
+        self.assertContains(response,"10 included held")
+        self.assertContains(response,"15 held across periods")
+        self.assertContains(response,f'id="cm-drawer-{self.profile.pk}"')
+        self.assertContains(response,"Reconcile workspace")
+        self.assertContains(response,"Filter credit ledger")
+        self.assertEqual(read_ai_balance(self.profile.pk),before)
+
+    def test_credit_presentation_never_invents_percentage_or_clamps_reported_overage(self):
+        from .ai_credit_presentation import credit_presentation
+        for kind,allowance,consumed,held,percent,bar,overhang in (
+            ("numeric",100,135,0,135,100,True),
+            ("numeric",100,90,20,90,90,True),
+            ("numeric",100,0,0,0,0,False),
+            ("numeric",0,0,0,None,None,False),
+            ("numeric",0,1,0,None,None,True),
+            ("unlimited",None,20,0,None,None,False),
+            ("custom",None,20,0,None,None,False),
+        ):
+            with self.subTest(kind=kind,allowance=allowance,consumed=consumed,held=held):
+                row={"ai":{"allowance_limit_type":kind,"included_allowance":allowance,
+                           "included_consumed":consumed,"included_reserved":held}}
+                self.assertEqual(credit_presentation(row)["credit_display"],
+                    {"percent":percent,"bar_percent":bar,"included_overhang":overhang})
+        self.assertIsNone(credit_presentation({"ai":None})["credit_display"]["percent"])

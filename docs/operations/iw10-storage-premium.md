@@ -182,3 +182,28 @@ missing and retained observations, zero versus unavailable, privacy,
 query budget, aligned desktop panels, evidence disclosure and pipeline
 navigation. Existing consolidated tests retain contrast and overflow gates.
 Local runtime and actual visual approval remain required.
+
+## IW10.18.6.3 — AI Credits & Usage premium credit management
+
+Only the balances section changes. Compact 42px search input and actions,
+with Clear shown only for a nonempty filter. Bounded two-column workspace
+cards on wide screens, one column on smaller screens. Current-period
+included availability and persistent purchased availability are separate.
+Numeric consumption percentage uses the persisted consumed amount divided
+by positive numeric allowance, rounded to the nearest whole percent.
+Visual width is clamped, reported percent is not. Held credits are not
+consumption; they reduce availability according to the existing projection.
+Unlimited, custom, zero and missing allowances get no fictitious meter.
+Overhangs are flagged for review, not automatically corrected.
+Each existing paginated row has a native detail drawer with no extra
+queries, plus progressive disclosure fallback. The drawer contains the
+period plan, allowance, consumed/held/remaining credits, persistent balance
+and all-period holds, reconciliation and filtered ledger/approval links.
+The existing customer-profile capability check and grant approval workflow
+are unchanged; Request credits navigates to the existing filtered approval
+directory, not a direct balance mutation or exact target preselection.
+No additional DB reads, new permissions, payment activation or migrations.
+Tests cover missing periods without provisioning, cross-period holds,
+percentage edge cases, privacy and four-width browser control alignment,
+drawer focus restoration and navigation. Runtime and actual visual approval
+are pending.

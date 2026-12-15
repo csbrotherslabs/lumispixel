@@ -145,6 +145,9 @@ def ai_operations(request):
         workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
         context.update(workspace_rows=_photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),
                        workspace_nav=workspace_nav)
+        if section == "balances":
+            from .ai_credit_presentation import credit_presentation
+            context["workspace_rows"] = [credit_presentation(row) for row in context["workspace_rows"]]
     if section == "reconciliation":
         context.update(reconciliation_context(request))
     if section == "ledger":

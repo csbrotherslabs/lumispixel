@@ -165,3 +165,68 @@
 @media(max-width:1050px){.aw-main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.aw-kpis{gap:8px;grid-template-columns:minmax(0,1fr)}.aw-kpi{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px}.aw-kpi-head{grid-column:1/-1}.aw-kpi small{max-width:20ch;text-align:right}.aw-kpi>strong{font-size:29px}.li-body .ai-premium .aw-dashboard .aw-panel{padding:12px}.aw-pipeline{grid-template-columns:minmax(0,1fr) 32px;gap:8px}.aw-pipeline-counts{grid-column:1;grid-row:2;margin-left:46px}.aw-row-link{grid-column:2;grid-row:1/3;align-self:center}.aw-pipeline-counts strong{font-size:18px}}
 @media(max-width:340px){.aw-pipeline-counts{margin-left:0}.aw-pipeline-identity .aw-icon{width:29px;height:29px;flex-basis:29px}}
+
+/* IW10.18.6.3 — credit directory only; no global form or drawer changes. */
+.credit-management{display:grid;gap:16px;min-width:0;--cm-ink:#172033;--cm-muted:#526071;--cm-border:#dfe5ec;--cm-soft:#f5f7fa;--cm-link:#8f1d2c;--cm-accent:#426b9e;color:var(--cm-ink)}
+.credit-management *{box-sizing:border-box}
+.credit-management :is(h2,h3,p,dl){margin:0}
+.cm-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cm-heading h2{font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-.025em;color:var(--cm-ink)}
+.cm-heading p{font-size:13px;color:var(--cm-muted);margin-top:4px}
+.cm-link,.cm-profile-link,.cm-detail-link,.cm-accounting a{color:var(--cm-link);font-size:13px;font-weight:650;text-decoration:none}
+.cm-link{display:inline-flex;gap:6px;align-items:center}
+.cm-search{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;padding:12px 14px;background:#fff;border:1px solid var(--cm-border);border-radius:10px;min-width:0}
+.cm-search-field{display:grid;gap:5px;flex:0 1 440px;min-width:0;max-width:100%}
+.cm-search-field label{font-size:12px;font-weight:650;color:var(--cm-muted)}
+.cm-input-wrap{height:42px;position:relative;min-width:0}
+.cm-input-wrap i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--cm-muted);font-size:15px;pointer-events:none}
+.li-body .ai-premium .credit-management .cm-input-wrap input{display:block;height:42px;min-height:42px;max-height:42px;min-width:0;width:100%;border:1px solid var(--cm-border);border-radius:8px;background:#fff;padding:0 11px 0 36px;color:var(--cm-ink);font-size:14px;box-shadow:none;margin:0}
+.li-body .ai-premium .credit-management .cm-input-wrap input:focus-visible{outline:2px solid #9a2536;outline-offset:2px}
+.cm-search-actions{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+.li-body .ai-premium .credit-management .cm-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;min-height:42px;padding:0 14px;border-radius:8px;border:1px solid var(--cm-border);background:#fff;color:var(--cm-ink);font-size:13px;line-height:1.3;font-weight:650;text-decoration:none;cursor:pointer;white-space:normal;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.li-body .ai-premium .credit-management .cm-button-search{background:#172033;color:#fff;border-color:#172033;min-width:88px}
+.li-body .ai-premium .credit-management .cm-button-request{color:var(--cm-link);border-color:#dca8b2;background:#fff}
+.li-body .ai-premium .credit-management .cm-button-detail{border-color:transparent;color:var(--cm-link);padding-inline:0;margin:0;align-self:auto}
+.cm-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;align-items:start}
+.cm-card{display:grid;gap:14px;padding:16px 18px;border:1px solid var(--cm-border);border-radius:12px;background:#fff;box-shadow:0 2px 8px #18223008;min-width:0;color:var(--cm-ink);overflow-wrap:anywhere}
+.cm-card-head,.cm-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.cm-card-head{justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #edf0f4}
+.cm-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:var(--cm-soft);color:var(--cm-accent);font-size:19px}
+.cm-identity>div{min-width:0;display:grid;gap:3px}
+.cm-identity h3{font-size:16px;font-weight:700;line-height:1.35;color:var(--cm-ink)}
+.cm-identity small,.cm-balances small,.cm-utilization small,.cm-util-caption,.cm-reservations,.cm-drawer header small{font-size:12px;color:var(--cm-muted);line-height:1.45}
+.cm-profile-link{display:grid;place-items:center;width:36px;height:36px;flex:none;border:1px solid var(--cm-border);border-radius:8px}
+.cm-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.cm-balances>div{display:grid;gap:4px;align-content:start;min-width:0}
+.cm-balances>div+div{padding-left:14px;border-left:1px solid #edf0f4}
+.cm-balances span,.cm-util-head span{font-size:13px;color:var(--cm-muted);font-weight:600}
+.cm-balances strong{font-size:clamp(22px,2.2vw,32px);font-weight:750;line-height:1.15;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--cm-ink)}
+.cm-utilization{display:grid;gap:8px;padding:12px;background:var(--cm-soft);border-radius:9px;min-width:0}
+.cm-util-head,.cm-util-caption{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;min-width:0}
+.cm-util-head strong{font-size:14px;font-variant-numeric:tabular-nums;color:var(--cm-ink)}
+.cm-meter{width:100%;height:8px;border-radius:6px;background:#dfe5ec;overflow:hidden}
+.cm-meter-fill{display:block;height:100%;background:var(--cm-accent);border-radius:6px}
+.cm-meter-alert{background:#a32122}
+.cm-reservations{display:flex;gap:6px 12px;flex-wrap:wrap}
+.cm-review{color:#a32122;font-size:12px;font-weight:650}
+.cm-card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #edf0f4;padding-top:10px}
+.cm-fallback,.cm-accounting{font-size:13px;color:var(--cm-muted)}
+.cm-fallback summary,.cm-accounting summary{cursor:pointer;font-weight:650}
+.cm-accounting p{margin-top:8px;font-size:12px;line-height:1.5}
+.cm-empty{display:flex;align-items:flex-start;gap:10px;padding:13px;background:var(--cm-soft);border-radius:9px;min-width:0}
+.cm-empty>i{font-size:20px;color:var(--cm-muted)}
+.cm-empty strong{font-size:14px;color:var(--cm-ink)}
+.cm-empty p{font-size:13px;color:var(--cm-muted);margin-top:4px}
+.cm-detail{display:grid;gap:12px;min-width:0}
+.cm-detail-panel{display:grid;gap:8px;min-width:0;background:#fff;border:1px solid var(--cm-border);border-radius:10px;padding:14px}
+.cm-detail-panel h3{font-size:16px;color:var(--cm-ink);font-weight:700}
+.cm-detail-panel p{font-size:12px;color:var(--cm-muted);line-height:1.5}
+.li-body .ai-premium .credit-management .cm-detail-panel dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.cm-detail-panel dl>div{display:grid;gap:4px;padding:9px;background:var(--cm-soft);border-radius:7px;min-width:0;overflow-wrap:anywhere}
+.cm-detail-panel dt{font-size:12px;color:var(--cm-muted)}
+.cm-detail-panel dd{font-size:15px;font-weight:650;color:var(--cm-ink);margin:0}
+.cm-detail-link{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid #edf0f4;padding:10px 0 2px}
+.li-body .ai-premium .credit-management .cm-drawer footer{flex-wrap:wrap}
+.li-body .ai-premium .credit-management .cm-button[hidden]{display:none!important}
+@media(max-width:1000px){.cm-directory{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cm-card{padding:13px;gap:12px}.cm-search-field{flex-basis:100%}.cm-search-actions{width:100%}.cm-search-actions>*{flex:1 1 0;min-width:0}.cm-balances{gap:8px}.cm-balances>div+div{padding-left:8px}.cm-balances strong{font-size:23px}.cm-balances span{font-size:12px}.cm-card-actions{gap:5px}.li-body .ai-premium .credit-management .cm-button{font-size:12px;padding-inline:10px}.li-body .ai-premium .credit-management .cm-button-detail{padding-inline:0}.cm-detail-panel{padding:11px}}
