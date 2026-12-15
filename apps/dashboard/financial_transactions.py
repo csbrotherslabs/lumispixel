@@ -53,11 +53,11 @@ def _amount_semantics(kind, status):
     if kind == "payment":
         return ("Cash received", "Cash into the business") if status == InvoicePayment.Status.COMPLETED else ("Payment amount", "Cash not yet received")
     if kind == "refund":
-        return ("Refund pending", "Cash scheduled to leave the business") if status == PaymentRefund.Status.PENDING else ("Cash refunded", "Cash out of the business")
+        return ("Cash refunded", "Recorded cash out of the business") if status == PaymentRefund.Status.COMPLETED else ("Refund amount", "Not recorded as a completed refund")
     if kind == "credit":
-        return ("Client credit", "Non-cash reduction to the client balance")
+        return ("Client credit", "Non-cash value; only applications reduce the invoice balance")
     if status == ClientInvoice.Status.PAID:
-        return ("Invoice total", "Revenue received through related payments")
+        return ("Invoice total", "Settled through cash payments or applied credits")
     if status == ClientInvoice.Status.VOID:
         return ("Voided total", "Not collectible revenue")
     return ("Amount due", "Outstanding; not received revenue")

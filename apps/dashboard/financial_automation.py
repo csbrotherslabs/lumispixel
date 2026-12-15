@@ -40,12 +40,12 @@ def queue_receipt(payment):
 
 
 def outstanding_booking(booking):
-    paid = booking.invoices.filter(
+    from apps.clients.financial_ledger import with_balances
+    invoices = with_balances(booking.invoices.filter(
         photographer_id=booking.photographer_id, client_id=booking.client_id,
-        currency=booking.payment_currency,
-        status__in=["sent", "partially_paid", "paid"],
-    ).aggregate(value=Sum("amount_paid"))["value"] or Decimal("0")
-    return max(Decimal("0"), booking.booking_value - paid)
+        currency=booking.payment_currency, status__in=["sent", "partially_paid", "paid"]))
+    settled = invoices.aggregate(value=Sum(F("amount_paid") + F("credit_total")))["value"] or Decimal("0")
+    return max(Decimal("0"), booking.booking_value - settled)
 
 
 def reminder_eligible(booking, day):

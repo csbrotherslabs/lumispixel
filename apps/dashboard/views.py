@@ -5422,6 +5422,7 @@ def financial_record_detail_view(request, record_type, pk):
                                      getattr(request.studio, "default_currency", "USD"))
     if detail is None:
         return JsonResponse({"error": "This financial record was not found."}, status=404)
+    detail["can_apply"] = detail.get("can_apply", False) and (request.studio_access.membership is None or request.studio_access.allows_action("financials.create"))
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         if record_type == "invoice":
             return redirect(detail["invoice_url"])
@@ -5607,7 +5608,7 @@ def invoice_action(request, pk, action):
                     InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="email_queued", description=f"Invoice email outbox #{delivery.pk}: {delivery.get_status_display()}.")
                     messages.success(request, f"Invoice email status: {delivery.get_status_display()}.")
         elif action == "void":
-            if invoice.status in {ClientInvoice.Status.PAID, ClientInvoice.Status.VOID} or invoice.amount_paid > 0:
+            if invoice.status in {ClientInvoice.Status.PAID, ClientInvoice.Status.VOID} or invoice.amount_paid > 0 or invoice.credits.exists():
                 messages.error(request, "Paid, partially paid, or already void invoices cannot be voided.")
             else:
                 invoice.status = ClientInvoice.Status.VOID; invoice.save(update_fields=["status"])

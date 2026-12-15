@@ -6,6 +6,7 @@ from pathlib import Path
 
 POSTGRES_REQUIRED = (
     "test_two_workers_record_one_threshold_obligation",
+    "test_concurrent_credit_and_payment_cannot_over_settle",
     "test_draft_request_serializes_with_unpublish",
     "test_same_studio_empty_slot_serializes",
     "test_two_studios_cannot_double_book_shared_person",

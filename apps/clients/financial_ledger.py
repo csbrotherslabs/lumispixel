@@ -53,9 +53,10 @@ def with_cash_evidence(invoices):
 def invalid_credits(credits):
     applications = CreditApplication.objects.filter(credit_id=OuterRef("pk"))
     return credits.annotate(consumed=credit_expression(), observed=money_sum(applications, "credit_id"),
-        wrong_currency=Exists(applications.exclude(currency=OuterRef("invoice__currency")))).filter(
+        wrong_currency=Exists(applications.exclude(currency=F("credit__invoice__currency")))).filter(
         ~Q(consumed=F("observed"))
         | (Q(original_amount__gt=0) & ~Q(original_amount=F("amount")))
+        | Q(status=InvoiceCredit.Status.DRAFT, original_amount=0)
         | Q(status=InvoiceCredit.Status.APPLIED, remaining_amount__gt=0)
         | Q(status=InvoiceCredit.Status.DRAFT, original_amount__gt=0, remaining_amount=0)
         | Q(wrong_currency=True) | ~Q(status__in=InvoiceCredit.Status.values))

@@ -110,9 +110,8 @@ def _status_rows(profile, start, end, currency, today):
     credits = CreditApplication.objects.filter(credit__in=InvoiceCredit.objects.for_photographer(profile).filter(
         invoice__currency=currency, invoice__status__in=("sent", "partially_paid", "paid")).exclude(status=InvoiceCredit.Status.VOID),
         currency=currency, applied_at__date__gte=start, applied_at__date__lte=end)
-    adjustment_total = refunds.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
-    adjustment_total += credits.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
-    raw.append(("refunded", "Refunded or credited", refunds.count() + credits.count(), adjustment_total))
+    raw.append(("refunded", "Recorded refunds", refunds.count(), refunds.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]))
+    raw.append(("credited", "Credits applied", credits.count(), credits.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]))
     relevant_total = sum((item[3] for item in raw), ZERO)
     return [{"key": key, "label": label, "count": count, "total": total,
              "formatted_total": format_currency(total, currency),

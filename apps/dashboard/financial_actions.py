@@ -23,6 +23,12 @@ def money(value, field="amount"):
     return result
 
 
+def _fee(value):
+    if value in (None, "", "0", "0.00", 0):
+        return ZERO
+    return money(value, "processor_fee")
+
+
 def _invoice_status(invoice):
     remaining = invoice.balance
     if remaining == ZERO:
@@ -31,6 +37,8 @@ def _invoice_status(invoice):
 
 
 def _duplicate(model, profile, key):
+    if len(key) > 64:
+        raise ValidationError("Invalid submission key.")
     return model.objects.for_photographer(profile).filter(submission_key=key).first() if key else None
 
 
@@ -42,7 +50,9 @@ def record_payment(profile, data, *, send_receipt=True):
     type(profile).objects.select_for_update().get(pk=profile.pk)
     duplicate = _duplicate(InvoicePayment, profile, key)
     if duplicate:
-        if str(duplicate.invoice_id) != str(data.get("invoice")) or duplicate.amount != money(data.get("amount")):
+        if (str(duplicate.invoice_id) != str(data.get("invoice")) or duplicate.amount != money(data.get("amount"))
+                or str(duplicate.invoice.client_id) != str(data.get("client")) or duplicate.method != data.get("method")
+                or duplicate.processor_fee != _fee(data.get("processor_fee"))):
             raise ValidationError("Submission key already belongs to a different transaction.")
         if duplicate.status != InvoicePayment.Status.COMPLETED:
             raise ValidationError("Confirm this payment through its review page.")
@@ -55,7 +65,7 @@ def record_payment(profile, data, *, send_receipt=True):
         raise ValidationError({"invoice": "Select an invoice belonging to this client."})
     if invoice.status in {ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID}:
         raise ValidationError({"invoice": "Payments cannot be recorded against this invoice."})
-    amount, fee = money(data.get("amount")), money(data.get("processor_fee"), "processor_fee") if data.get("processor_fee") else ZERO
+    amount, fee = money(data.get("amount")), _fee(data.get("processor_fee"))
     if amount > require_reconciled_invoice(invoice):
         raise ValidationError({"amount": "Payment cannot exceed the invoice balance."})
     if fee > amount:
