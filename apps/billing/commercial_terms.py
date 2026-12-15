@@ -224,3 +224,26 @@ def commercial_summary():
         "distribution": distribution, "pending_values": pending_values,
         "renewal_attention": active.filter(ends_on__lte=day + timedelta(days=30)).select_related("subscription", "plan").order_by("ends_on", "pk")[:30],
     }
+
+
+def proposal_display(changes):
+    """Read approved/requested snapshot without looking up mutable catalog prices."""
+    if not isinstance(changes, dict) or not isinstance(changes.get("commercial_terms"), dict):
+        return None
+    data = changes["commercial_terms"]
+    try:
+        currency = data["currency"]
+        if currency not in CURRENCIES:
+            return None
+        amount = _integer(data["agreed_amount_cents"], "agreed price", MAX_CENTS)
+        base = data["catalog_amount_cents"]
+        if base is not None:
+            _integer(base, "catalog price", MAX_CENTS)
+        return {"mode": Terms.Mode(data["mode"]).label, "target_plan": changes["plan_code"],
+                "previous_plan": changes["previous_plan_code"], "interval": data["billing_interval"],
+                "catalog": "Custom" if base is None else f"{currency} {Decimal(base) / 100:,.2f}",
+                "agreed": f"{currency} {Decimal(amount) / 100:,.2f}",
+                "duration": data["duration_months"], "effective": data["effective_on"],
+                "requires_payment": amount > 0}
+    except (ValueError, TypeError, KeyError):
+        return None
