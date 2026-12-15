@@ -1,11 +1,14 @@
 from django import forms
+from django.conf import settings
+from hashlib import sha256
 from django.contrib import messages
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_GET, require_POST
@@ -43,9 +46,39 @@ def _version(ticket):
     return {"id": ticket.pk, "status": ticket.status, "priority": ticket.priority,
             "queue": ticket.queue_id, "assignee": ticket.assignee_id,
             "due": ticket.due_at.isoformat() if ticket.due_at else None,
-            "resolution_reason": ticket.resolution_reason, "duplicate_of": ticket.duplicate_of_id,
+            "resolution_reason_hash": sha256(ticket.resolution_reason.encode()).hexdigest(), "duplicate_of": ticket.duplicate_of_id,
             "escalated": ticket.escalated_at.isoformat() if ticket.escalated_at else None,
             "updated": ticket.updated_at.isoformat()}
+
+
+def assignment_choices(ticket):
+    # At most 50 eligible choices in the current queue, plus a preserved current
+    # selection. A scoped endpoint searches other queues without loading all staff.
+    rows=list(eligible_assignees().filter(department_id=ticket.queue_id).order_by("user__last_name","user__first_name","pk")[:50])
+    if ticket.assignee_id and not any(p.pk==ticket.assignee_id for p in rows):
+        existing=eligible_assignees().filter(pk=ticket.assignee_id).first()
+        if existing:
+            rows.insert(0,existing)
+    return rows
+
+
+@internal_employee_required
+@never_cache
+@require_GET
+def assignee_options(request,reference):
+    actor=fresh_actor(request.user)
+    if not manages_support(actor):
+        raise PermissionDenied
+    get_object_or_404(visible_tickets(actor).only("pk"),reference=reference)
+    queue=request.GET.get("queue","")
+    if not queue.isascii() or not queue.isdigit() or len(queue)>18:
+        return JsonResponse({"results":[],"more":False})
+    q=request.GET.get("q","").strip()[:100]
+    rows=eligible_assignees().filter(department_id=int(queue))
+    if q:
+        rows=rows.filter(Q(employee_id__icontains=q)|Q(user__first_name__icontains=q)|Q(user__last_name__icontains=q))
+    rows=list(rows.order_by("user__last_name","user__first_name","pk")[:51])
+    return JsonResponse({"results":[{"id":str(p.pk),"label":p.user.display_name+" — "+p.employee_id} for p in rows[:50]],"more":len(rows)>50})
 
 
 class TicketUpdateForm(forms.Form):
@@ -147,9 +180,11 @@ def bulk_assign(request):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def ticket_detail(request, reference):
-    ticket = get_object_or_404(visible_tickets(request.user).select_related("requester", "assignee__user", "queue"), reference=reference)
-    actor = _actor(request)
-    manager = manages_support(request.user)
+    current_user = fresh_actor(request.user)
+    ticket = get_object_or_404(visible_tickets(current_user).select_related("requester", "assignee__user", "queue"), reference=reference)
+    actor = getattr(current_user,"employee_profile",None)
+    request.employee_profile = actor
+    manager = manages_support(current_user)
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -166,7 +201,7 @@ def ticket_detail(request, reference):
                 if action == "update":
                     # Legacy API submissions omit the version; browser forms always include it.
                     version = request.POST.get("version")
-                    if version and signing.loads(version, salt="support.ticket.version") != _version(ticket):
+                    if (version or settings.SUPPORT_REQUIRE_SIGNED_MUTATIONS) and (not version or len(version)>4096 or signing.loads(version, salt="support.ticket.version", max_age=3600) != _version(ticket)):
                         raise ValidationError("This request changed. Review the current details and try again.")
                     if not manager:
                         # Routed specialists can collaborate but only support managers route or change controls.
@@ -207,7 +242,7 @@ def ticket_detail(request, reference):
                     if not manager or not eligible_profile(actor):
                         raise PermissionDenied("Support management access is required.")
                     version=request.POST.get("version")
-                    if not version or signing.loads(version,salt="support.ticket.version")!=_version(ticket):
+                    if not version or signing.loads(version,salt="support.ticket.version",max_age=3600)!=_version(ticket):
                         raise ValidationError("This request changed. Reload before claiming.")
                     if ticket.status in FINAL or ticket.assignee_id or ticket.queue_id!=actor.department_id:
                         raise ValidationError("Only an unowned active ticket in your department can be claimed.")
@@ -221,7 +256,7 @@ def ticket_detail(request, reference):
                     if not manager:
                         raise PermissionDenied("Support management access is required.")
                     version = request.POST.get("version")
-                    if not version or signing.loads(version,salt="support.ticket.version") != _version(ticket):
+                    if not version or signing.loads(version,salt="support.ticket.version",max_age=3600) != _version(ticket):
                         raise ValidationError("This request changed. Review the current details and try again.")
                     reason = request.POST.get("reason","").strip()
                     if not reason or len(reason)>500 or ticket.status in FINAL or ticket.escalated_at:
@@ -233,8 +268,8 @@ def ticket_detail(request, reference):
                     success = "Ticket escalated."
                 elif action in {"note", "reply"}:
                     nonce = None
-                    if request.POST.get("reply_token"):
-                        nonce = reply_key(request.user, ticket, f"staff_{action}", request.POST["reply_token"])
+                    if request.POST.get("reply_token") or settings.SUPPORT_REQUIRE_SIGNED_MUTATIONS:
+                        nonce = reply_key(request.user, ticket, f"staff_{action}", request.POST.get("reply_token",""))
                         if ticket.comments.filter(submission_nonce=nonce).exists():
                             return redirect("internal_ops:ticket_detail", reference=ticket.reference)
                     body = request.POST.get("body", "").strip()
@@ -295,11 +330,12 @@ def ticket_detail(request, reference):
         "support_diagnostics": (InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.SUPPORT,
             action="support.intake.created", target_type="support_ticket", target_id=ticket.reference)
             .values_list("metadata", flat=True).first() or {}).get("diagnostics", {}),
-        "employees": [profile for profile in eligible_assignees() if eligible_profile(profile)] if manager else [],
+        "employees": assignment_choices(ticket) if manager else [],
+        "current_assignee_unavailable": bool(ticket.assignee_id and not eligible_profile(ticket.assignee)) if manager else False,
         "departments": Department.objects.filter(is_active=True) if manager else [],
         "status_choices": SupportTicket.Status.choices, "priority_choices": SupportTicket.Priority.choices,
         "public_comments": list(reversed(list(public_page.object_list))),
         "internal_comments": list(reversed(list(internal_page.object_list))),
         "public_page": public_page, "internal_page": internal_page,
-        "initial_attachments": ticket.attachments.filter(comment__isnull=True),
+        "initial_attachments": ticket.attachments.filter(comment__isnull=True).order_by("created_at","pk")[:25],
     })

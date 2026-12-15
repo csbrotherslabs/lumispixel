@@ -146,13 +146,16 @@ def scoped_clocks(scope):
 
 def summary(scope, now):
     clocks = scoped_clocks(scope)
-    open_clocks = clocks.exclude(ticket__status__in=FINAL).filter(completed_at__isnull=True,cancelled_at__isnull=True)
-    measured = clocks.filter(completed_at__isnull=False).aggregate(total=Count("pk"),met=Count("pk",filter=Q(completed_at__lte=F("deadline"))))
-    return dict(configured=clocks.exists(), approaching=open_clocks.filter(warning_at__lte=now,deadline__gt=now).values("ticket_id").distinct().count(),
-                breached=open_clocks.filter(deadline__lte=now).values("ticket_id").distinct().count(),
-                completed=measured["total"], met=measured["met"],
-                cancelled=clocks.filter(cancelled_at__isnull=False).count(),
-                compliance=round(100*measured["met"]/measured["total"],1) if measured["total"] else None)
+    active=~Q(ticket__status__in=FINAL) & Q(completed_at__isnull=True,cancelled_at__isnull=True)
+    data=clocks.aggregate(configured=Count("pk"),
+        approaching=Count("ticket_id",distinct=True,filter=active & Q(warning_at__lte=now,deadline__gt=now)),
+        breached=Count("ticket_id",distinct=True,filter=active & Q(deadline__lte=now)),
+        completed=Count("pk",filter=Q(completed_at__isnull=False)),
+        met=Count("pk",filter=Q(completed_at__isnull=False,completed_at__lte=F("deadline"))),
+        cancelled=Count("pk",filter=Q(cancelled_at__isnull=False)))
+    data["configured"]=bool(data["configured"])
+    data["compliance"]=round(100*data["met"]/data["completed"],1) if data["completed"] else None
+    return data
 
 
 @transaction.atomic

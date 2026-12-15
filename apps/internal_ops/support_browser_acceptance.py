@@ -26,7 +26,7 @@ class SupportBrowserTests(StaticLiveServerTestCase):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         override = override_settings(MEDIA_ROOT=Path(self.temp.name)/"public",
-            PRIVATE_MEDIA_ROOT=Path(self.temp.name)/"private", USER_UPLOAD_STORAGE_BACKEND="local")
+            PRIVATE_MEDIA_ROOT=Path(self.temp.name)/"private", USER_UPLOAD_STORAGE_BACKEND="local", SUPPORT_REQUIRE_SIGNED_MUTATIONS=True)
         override.enable()
         self.addCleanup(override.disable)
         self.owner_cookie = self.cookie_for(self.owner)

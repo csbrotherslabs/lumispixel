@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.core import signing
 from django.db.models import Exists, OuterRef, Prefetch, Q, Value, BigIntegerField
 from django.db.models.functions import Coalesce
@@ -8,7 +9,7 @@ from urllib.parse import urlencode
 from django.utils import timezone
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, PermissionDenied, SuspiciousFileOperation
 from django.http import FileResponse, Http404
 from django.core.paginator import Paginator
 from django.views.decorators.cache import never_cache
@@ -55,7 +56,7 @@ def help_center(request):
         posted_token = request.POST.get("submission_token", "")
         key = ""
         invalid_token = False
-        if posted_token:
+        if posted_token or settings.SUPPORT_REQUIRE_SIGNED_MUTATIONS:
             try:
                 key = submission_key(request.user, posted_token)
                 if not key:
@@ -81,7 +82,9 @@ def help_center(request):
         if form.is_valid():
             with transaction.atomic():
                 # Serialize submissions from the same account across web workers.
-                get_user_model().objects.select_for_update().get(pk=request.user.pk)
+                current = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+                if not current.is_active or not current.can_login:
+                    raise PermissionDenied
                 if key:
                     previous = SupportTicket.objects.filter(requester=request.user, submission_nonce=key).first()
                     if previous:
@@ -103,7 +106,7 @@ def help_center(request):
                 ticket.requester = request.user
                 ticket.submission_nonce = key or None
                 ticket.requester_type = _requester_type(request.user)
-                ticket.queue = Department.objects.filter(code="customer-support", is_active=True).first()
+                ticket.queue = Department.objects.select_for_update().filter(code="customer-support", is_active=True).first()
                 ticket.save()
                 initialize_sla(ticket)
                 if upload:
@@ -182,7 +185,7 @@ def support_ticket_detail(request, reference):
         action = request.POST.get("action", "reply")
         posted_token = request.POST.get("reply_token", "")
         nonce = None
-        if posted_token:
+        if posted_token or settings.SUPPORT_REQUIRE_SIGNED_MUTATIONS:
             try:
                 nonce = reply_key(request.user, ticket, action, posted_token)
                 if action == "reply":
@@ -215,6 +218,9 @@ def support_ticket_detail(request, reference):
 
         if not reply_error:
             with transaction.atomic():
+                current = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+                if not current.is_active or not current.can_login:
+                    raise PermissionDenied
                 # Check current state under a row lock, not the stale GET state.
                 ticket = get_object_or_404(SupportTicket.objects.select_for_update(),
                     pk=ticket.pk, requester=request.user)
@@ -263,7 +269,7 @@ def support_ticket_detail(request, reference):
             | Q(customer_last_read_at=newest.created_at, customer_last_read_comment_id__isnull=True)
             | Q(customer_last_read_at=newest.created_at, customer_last_read_comment_id__lt=newest.pk)
         ).update(customer_last_read_at=newest.created_at, customer_last_read_comment_id=newest.pk)
-    initial_attachments = ticket.attachments.filter(comment__isnull=True, is_internal=False)
+    initial_attachments = ticket.attachments.filter(comment__isnull=True, is_internal=False).order_by("created_at","pk")[:25]
     return render(request, "core/support_ticket_detail.html", {
         "ticket": ticket,
         "conversation": conversation,
@@ -285,15 +291,20 @@ def support_attachment_download(request, reference, attachment_id):
         pk=attachment_id,
         ticket__reference=reference,
     )
-    if attachment.comment_id and attachment.comment.ticket_id != attachment.ticket_id:
+    if attachment.comment_id and (attachment.comment.ticket_id != attachment.ticket_id or attachment.comment.is_internal != attachment.is_internal):
         get_object_or_404(SupportTicketAttachment, pk=None)
-    internal_access = can_access_ticket(request.user, attachment.ticket)
+    current = get_user_model().objects.select_related("employee_profile__role","employee_profile__department").filter(pk=request.user.pk,is_active=True).first()
+    if current is None or not current.can_login:
+        raise Http404("Attachment not available.")
+    internal_access = can_access_ticket(current, attachment.ticket)
     if not internal_access:
-        if attachment.ticket.requester_id != request.user.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
+        if attachment.ticket.requester_id != current.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
             get_object_or_404(SupportTicketAttachment, pk=None)
     try:
+        if not attachment.file.name.startswith(f"support-attachments/{attachment.ticket.reference}/"):
+            raise Http404("Attachment not available.")
         stream = attachment.file.open("rb")
-    except FileNotFoundError:
+    except (FileNotFoundError, SuspiciousFileOperation):
         raise Http404("Attachment not available.")
     response = FileResponse(
         stream,

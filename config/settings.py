@@ -16,6 +16,8 @@ def env_list(name, default=None):
     return (default or []) if value is None else [item.strip() for item in value.split(",") if item.strip()]
 
 DEBUG = env_bool("DJANGO_DEBUG", True)
+# Browser support mutations carry signed nonces/versions. Temporary legacy compatibility is explicit.
+SUPPORT_REQUIRE_SIGNED_MUTATIONS = env_bool("SUPPORT_REQUIRE_SIGNED_MUTATIONS", not DEBUG)
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-development-only-change-me")
 if not DEBUG and SECRET_KEY == "django-insecure-development-only-change-me":
     raise RuntimeError("DJANGO_SECRET_KEY must be set in production.")

@@ -82,6 +82,8 @@ PUBLIC_BASE_URL = "https://lumispixel.example"
 
 # Ordinary tests must not inherit external infrastructure.
 USER_UPLOAD_STORAGE_BACKEND = "local"
+# Legacy regression fixtures are retained; IW8D and browser gates explicitly exercise strict mode.
+SUPPORT_REQUIRE_SIGNED_MUTATIONS = False
 CELERY_BROKER_URL = "memory://"
 CELERY_RESULT_BACKEND = "cache+memory://"
 # Celery Settings resolves these environment variables ahead of configured

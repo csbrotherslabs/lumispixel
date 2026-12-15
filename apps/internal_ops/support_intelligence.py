@@ -72,12 +72,14 @@ def intelligence_context(actor, params):
         total=Count("pk"),overdue=Count("pk",filter=Q(due_at__lt=now))).order_by("-total","assignee__employee_id")[:20]
     workload=[dict(label=(" ".join(filter(None,(o["assignee__user__first_name"],o["assignee__user__last_name"]))) or o["assignee__employee_id"] or "Unassigned"),
         total=o["total"],overdue=o["overdue"],url=directory_url(active=1,owner=o["assignee__employee_id"] or "unassigned")) for o in owners]
-    ages=[]
-    for label,lower,upper,key in (("Under 24 hours",0,1,"under1"),("1–6 days",1,7,"1to7"),("7–29 days",7,30,"7to30"),("30 days or older",30,None,"30plus")):
-        rows=active.filter(created_at__lte=now-timedelta(days=lower))
+    ranges=(("Under 24 hours",0,1,"under1"),("1–6 days",1,7,"1to7"),("7–29 days",7,30,"7to30"),("30 days or older",30,None,"30plus"))
+    predicates={}
+    for label,lower,upper,key in ranges:
+        predicates[key]=Q(created_at__lte=now-timedelta(days=lower))
         if upper is not None:
-            rows=rows.filter(created_at__gt=now-timedelta(days=upper))
-        ages.append(dict(label=label,total=rows.count(),url=directory_url(active=1,age=key)))
+            predicates[key]&=Q(created_at__gt=now-timedelta(days=upper))
+    counts=active.aggregate(**{key:Count("pk",filter=value) for key,value in predicates.items()})
+    ages=[dict(label=label,total=counts[key],url=directory_url(active=1,age=key)) for label,_,_,key in ranges]
     # Customer reopening event counts are events, not unique tickets or rates.
     reopenings=InternalAuditEvent.objects.filter(category="support",target_type="support_ticket",action="support.customer.reopened",
         target_id__in=scope.values("reference"),created_at__gte=period.start,created_at__lt=period.end).count()

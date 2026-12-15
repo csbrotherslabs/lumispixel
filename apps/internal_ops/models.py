@@ -234,6 +234,10 @@ class SupportTicket(models.Model):
             models.Index(fields=("requester", "created_at"), name="support_ticket_req_idx"),
             models.Index(fields=("requester", "-updated_at", "-id"), name="support_ticket_activity_idx"),
             models.Index(fields=("-updated_at", "-id"), name="support_ticket_recent_idx"),
+            models.Index(fields=["-created_at","-id"], name="support_created_keyset_idx"),
+            models.Index(fields=["assignee","queue","-updated_at","-id"], name="support_owner_recent_idx"),
+            models.Index(fields=["resolved_at","id"], name="support_final_resolved_idx", condition=models.Q(status__in=("resolved","closed"),resolved_at__isnull=False)),
+            models.Index(fields=["due_at","id"], name="support_active_due_idx", condition=~models.Q(status__in=("resolved","closed")) & models.Q(due_at__isnull=False)),
         ]
         constraints = [models.UniqueConstraint(fields=("requester", "submission_nonce"), name="support_intake_nonce_unique")]
 
@@ -307,7 +311,7 @@ class SupportSLAClock(models.Model):
             models.CheckConstraint(condition=models.Q(deadline__gt=models.F("started_at"), warning_at__lt=models.F("deadline")), name="support_sla_clock_dates"),
             models.CheckConstraint(condition=models.Q(completed_at__isnull=True) | models.Q(cancelled_at__isnull=True), name="support_sla_clock_terminal"),
         ]
-        indexes = [models.Index(fields=("next_check_at", "id"), name="support_sla_next_idx")]
+        indexes = [models.Index(fields=("next_check_at", "id"), name="support_sla_next_idx"), models.Index(fields=["completed_at","kind"], name="support_sla_complete_idx", condition=models.Q(completed_at__isnull=False))]
 
 
 class SupportTicketComment(models.Model):
@@ -350,7 +354,7 @@ class SupportNotificationEvent(models.Model):
     error_code = models.CharField(max_length=100, blank=True)
 
     class Meta:
-        indexes = [models.Index(fields=("status", "available_at"), name="support_notify_due_idx")]
+        indexes = [models.Index(fields=("status", "available_at"), name="support_notify_due_idx"), models.Index(fields=["available_at","id"], name="support_event_due_order_idx", condition=models.Q(status__in=("pending","retry")))]
 
 
 class SupportTicketAttachment(models.Model):
