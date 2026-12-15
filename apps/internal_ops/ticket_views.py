@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods, require_GET
+from django.views.decorators.http import require_http_methods, require_GET, require_POST
 
 from apps.core.support_context import new_reply_token, reply_key, safe_related_url
 from .decorators import internal_employee_required
@@ -85,10 +85,61 @@ def support_command(request):
 @require_GET
 def ticket_list(request):
     actor = fresh_actor(request.user)
+    context = directory_context(request,actor)
+    can_bulk = manages_support(actor)
+    if can_bulk:
+        for ticket in context["tickets"]:
+            if ticket.status not in FINAL and ticket.assignee_id is None and ticket.queue_id:
+                ticket.bulk_token = signing.dumps(_version(ticket),salt="support.bulk.assign")
     return render(request, "internal_ops/tickets/list.html", {
         "employee": getattr(actor, "employee_profile", None), "is_internal_superuser": actor.is_superuser,
-        "active_nav": "tickets", "support_tab": "directory", **directory_context(request, actor),
+        "active_nav": "tickets", "support_tab": "directory", "can_bulk_assign":can_bulk, **context,
     })
+
+
+@internal_employee_required
+@never_cache
+@require_POST
+def bulk_assign(request):
+    """Bounded all-or-nothing assignment of unowned tickets in a single queue."""
+    if not manages_support(fresh_actor(request.user)):
+        raise PermissionDenied
+    tokens = request.POST.getlist("ticket_version")
+    events = []
+    try:
+        if not 1 <= len(tokens) <= 20 or any(len(token)>4096 for token in tokens):
+            raise ValidationError("Select between one and twenty tickets.")
+        versions = [signing.loads(token,salt="support.bulk.assign",max_age=3600) for token in tokens]
+        ids = [v["id"] for v in versions]
+        if len(set(ids)) != len(ids):
+            raise ValidationError("Duplicate selection.")
+        with transaction.atomic():
+            _lock_provisioning()
+            actor = fresh_actor(request.user)
+            if not manages_support(actor):
+                raise PermissionDenied
+            request.employee_profile = getattr(actor,"employee_profile",None)
+            owner = eligible_assignees().filter(employee_id=request.POST.get("owner","").strip()[:32]).first()
+            if not eligible_profile(owner):
+                raise ValidationError("Choose an eligible employee ID.")
+            tickets = list(visible_tickets(actor).filter(pk__in=ids).order_by("pk").select_for_update())
+            expected = {v["id"]:v for v in versions}
+            if len(tickets)!=len(ids) or any(_version(t)!=expected[t.pk] or t.status in FINAL or t.assignee_id
+                    or t.queue_id!=owner.department_id for t in tickets):
+                raise ValidationError("Selection changed or includes tickets outside the employee's queue. Reload and try again.")
+            for ticket in tickets:
+                before = _version(ticket)
+                ticket.assignee=owner
+                ticket.save(update_fields=["assignee","updated_at"])
+                _audit(request,ticket,"update",{"before":before,"after":_version(ticket),"bulk":True})
+                events.append(record_event(ticket,"assigned",old_assignee_id=None,assignee_id=owner.pk))
+    except (signing.BadSignature,ValidationError,EmployeeManagementError,KeyError,TypeError) as exc:
+        messages.error(request,"Bulk assignment was not applied. "+(str(exc) if isinstance(exc,ValidationError) else "Reload the directory and try again."))
+    else:
+        for event in events:
+            attempt_event(event)
+        messages.success(request,f"Assigned {len(events)} tickets.")
+    return redirect("internal_ops:tickets")
 
 
 @internal_employee_required(conceal_ineligible_assignment=True)

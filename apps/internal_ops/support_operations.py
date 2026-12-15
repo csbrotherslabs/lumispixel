@@ -123,7 +123,7 @@ def directory_context(request, actor):
         profile = getattr(actor, "employee_profile", None)
         tickets = tickets.filter(assignee=profile) if profile else tickets.none()
     now = timezone.now()
-    if flags["active"] or flags["overdue"] or flags["unassigned"]:
+    if flags["active"] or flags["overdue"] or flags["unassigned"] or flags["escalated"]:
         tickets = tickets.exclude(status__in=FINAL)
     if flags["overdue"]:
         tickets = tickets.filter(due_at__lt=now)
@@ -132,7 +132,7 @@ def directory_context(request, actor):
     if flags["escalated"]:
         tickets = tickets.filter(escalated_at__isnull=False)
     sla_filter = params.get("sla","")
-    clocks = scoped_clocks(scope).filter(completed_at__isnull=True,cancelled_at__isnull=True)
+    clocks = scoped_clocks(scope.exclude(status__in=FINAL)).filter(completed_at__isnull=True,cancelled_at__isnull=True)
     if sla_filter == "breached":
         tickets = tickets.filter(pk__in=clocks.filter(deadline__lte=now).order_by().values("ticket_id"))
     elif sla_filter == "approaching":

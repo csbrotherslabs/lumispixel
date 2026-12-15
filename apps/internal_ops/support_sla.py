@@ -4,6 +4,7 @@ All clock mutations run while the owning ticket is locked (or newly inserted).
 The existing notification event ledger owns retries; the scanner never sends mail.
 """
 from datetime import timedelta
+import logging
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -16,6 +17,7 @@ from .models import InternalAuditEvent, SupportSLAPolicy as Policy, SupportSLACl
 from .support_notification_events import record_event
 
 FINAL = ("resolved", "closed")
+logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
@@ -41,7 +43,7 @@ def configure_policy(user, *, priority, response_minutes, resolution_minutes, wa
 
 
 @transaction.atomic
-def deactivate_policy(user, priority, reason):
+def deactivate_policy(user, priority, reason, expected_version):
     _lock_provisioning()
     actor = fresh_actor(user)
     if not actor.is_superuser:
@@ -49,6 +51,8 @@ def deactivate_policy(user, priority, reason):
     if priority not in SupportTicket.Priority.values or not reason.strip() or len(reason)>500:
         raise ValidationError("Provide a valid priority and deactivation reason.")
     policy = Policy.objects.filter(priority=priority,is_active=True).first()
+    if not policy or str(policy.version) != str(expected_version):
+        raise ValidationError("Policy changed. Reload the active policy and try again.")
     if policy:
         Policy.objects.filter(pk=policy.pk).update(is_active=False)
         InternalAuditEvent.objects.create(actor=getattr(actor,"employee_profile",None),category="support",
@@ -107,8 +111,11 @@ def status_changed(ticket, before, at):
                 at if policy.restart_on_reopen else previous.started_at,
                 original_deadline=None if policy.restart_on_reopen else previous.deadline)
         # Resume an unobserved first response against its original deadline.
-        ticket.sla_clocks.filter(kind=Clock.Kind.RESPONSE,completed_at__isnull=True,cancelled_at__isnull=False).update(
-            cancelled_at=None,next_check_at=F("warning_at"))
+        response = ticket.sla_clocks.filter(kind=Clock.Kind.RESPONSE,completed_at__isnull=True,cancelled_at__isnull=False).first()
+        if response:
+            response.cancelled_at = None
+            response.next_check_at = (None if response.breached_at else response.deadline if response.warned_at else response.warning_at)
+            response.save(update_fields=["cancelled_at","next_check_at"])
 
 
 def clock_label(clock, now):
@@ -139,7 +146,7 @@ def scoped_clocks(scope):
 
 def summary(scope, now):
     clocks = scoped_clocks(scope)
-    open_clocks = clocks.filter(completed_at__isnull=True,cancelled_at__isnull=True)
+    open_clocks = clocks.exclude(ticket__status__in=FINAL).filter(completed_at__isnull=True,cancelled_at__isnull=True)
     measured = clocks.filter(completed_at__isnull=False).aggregate(total=Count("pk"),met=Count("pk",filter=Q(completed_at__lte=F("deadline"))))
     return dict(configured=clocks.exists(), approaching=open_clocks.filter(warning_at__lte=now,deadline__gt=now).values("ticket_id").distinct().count(),
                 breached=open_clocks.filter(deadline__lte=now).values("ticket_id").distinct().count(),
@@ -183,7 +190,13 @@ def scan_due_clocks():
     now = timezone.now()
     ids = list(Clock.objects.filter(next_check_at__lte=now,completed_at__isnull=True,cancelled_at__isnull=True)
                .order_by("next_check_at","pk").values_list("pk",flat=True)[:100])
-    return sum(advance_clock(pk,now) for pk in ids)
+    processed = 0
+    for pk in ids:
+        try:
+            processed += advance_clock(pk,now)
+        except Exception:
+            logger.exception("Support SLA clock %s deferred",pk)
+    return processed
 
 
 def event_current(ticket, context):

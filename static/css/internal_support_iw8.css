@@ -49,3 +49,10 @@
 @media(max-width:1150px){.iw8-filter-main{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){.iw8-pair{grid-template-columns:1fr}.iw8-advanced-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.iw8-filter-main,.iw8-advanced-fields{grid-template-columns:1fr}.iw8-panel{padding:13px}.iw8-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.iw8-metric{padding:12px}.iw8-metric strong{font-size:1.15rem}.iw8-page .it-card{padding:14px}.iw8-page .it-card__head{flex-wrap:wrap}.iw8-filter-actions>*{flex:1}}
+
+.iw8-bulk-form{display:grid;gap:12px;min-width:0}
+.iw8-bulk-form .iw8-checks{align-items:end}
+.iw8-bulk-form .iw8-checks label{display:grid;min-width:0}
+.iw8-bulk-form input:not([type=checkbox]),.iw8-page .it-control-form textarea{max-width:100%;width:100%;box-sizing:border-box;border:1px solid rgba(128,128,128,.45);border-radius:8px;padding:8px;font:inherit;background:transparent;color:inherit}
+.iw8-page .it-control-form p{display:grid;gap:5px;min-width:0;margin:0}
+.iw8-page .it-control-form input[type=checkbox]{width:auto}

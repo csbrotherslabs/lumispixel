@@ -69,7 +69,7 @@ def sla_policies(request):
     if request.method == "POST":
         if request.POST.get("action") == "deactivate":
             try:
-                deactivate_policy(actor,request.POST.get("priority",""),request.POST.get("reason",""))
+                deactivate_policy(actor,request.POST.get("priority",""),request.POST.get("reason",""),request.POST.get("version",""))
             except (ValidationError,EmployeeManagementError) as exc:
                 messages.error(request,str(exc))
             else:
