@@ -13,7 +13,7 @@ from apps.billing.models import Plan, PlanPrice, Subscription, SubscriptionLifec
 from apps.billing.services import PlanUnavailableError, select_plan
 from .financial_contracts import platform_money, photographer_invoice_snapshot
 from .intelligence_snapshots import sync_registry, _current_day
-from .models import Department, EmployeeProfile, InternalRole, MetricAggregationRun, MetricSnapshot
+from .models import ApprovalRequest, Department, EmployeeProfile, InternalRole, MetricAggregationRun, MetricSnapshot
 
 
 class FinancialFoundationTests(TestCase):
@@ -127,6 +127,18 @@ class FinancialFoundationTests(TestCase):
         detail = self.client.get(self.detail)
         self.assertContains(detail, 'id="iw9-override-drawer"')
         self.assertContains(detail, f'name="photographer" value="{self.profile.pk}"')
+        # The contextual form uses the unchanged approval service, not a
+        # subscription mutation. The new history section reflects that request.
+        response = self.client.post(reverse("internal_ops:request_plan_override"), {
+            "photographer": self.profile.pk, "plan": self.pro.code, "reason": "Managed workspace plan review",
+        })
+        approval = ApprovalRequest.objects.get(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, target_id=str(self.profile.pk))
+        self.assertRedirects(response, reverse("internal_ops:approval_detail", args=[approval.reference]), fetch_redirect_response=False)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.plan_id, self.free.pk)
+        self.assertEqual(approval.status, ApprovalRequest.Status.PENDING)
+        self.assertContains(self.client.get(self.url, {"section": "approvals", "approval_status": "pending"}), approval.reference)
+        self.assertNotContains(self.client.get(self.url, {"section": "approvals", "approval_status": "executed"}), approval.reference)
         Subscription.objects.filter(pk=self.sub.pk).update(provider="stripe", provider_subscription_id="secret-provider-id")
         detail = self.client.get(self.detail)
         self.assertNotContains(detail, 'id="iw9-override-drawer"')
