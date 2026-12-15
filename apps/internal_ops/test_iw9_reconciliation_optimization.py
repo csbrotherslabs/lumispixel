@@ -124,6 +124,14 @@ class ReconciliationProjectionTests(TestCase):
         self.assertEqual(currency["count"],12)
         self.assertEqual(len(currency["sample"]),10)
         self.assertEqual(currency["sample"], sorted(currency["sample"]))
+        # A record violating multiple predicates must still appear under each
+        # independent category after clean-row filtering.
+        by_label = {row["label"]: row for row in exceptions}
+        self.assertEqual(
+            set(by_label["Payment fee exceeds amount"]["sample"]) &
+            set(by_label["Completed payment on non-issued invoice"]["sample"]),
+            set(InvoicePayment.objects.filter(invoice=draft).values_list("pk", flat=True)),
+        )
         private = self.projection(samples=False)
         self.assertEqual(private,self.projection(samples=False,reference=True))
         self.assertTrue(all(not row["sample"] for row in private[1]))
@@ -186,6 +194,19 @@ class ReconciliationProjectionTests(TestCase):
         self.credit(i, original_amount=0, remaining_amount=0, status="applied")
         self.assertEqual(self.projection(), self.projection(reference=True))
         self.assertEqual(self.projection()[1][0]["label"],"Credit application evidence mismatch")
+
+        # Currency extrema must detect both low and high mismatches even when
+        # the total applied amount exactly matches consumed credit.
+        for currency in ("CAD", "ZZZ"):
+            mixed = self.credit(self.invoice(currency="USD"))
+            CreditApplication.objects.create(credit=mixed, amount=5, currency="USD")
+            CreditApplication.objects.create(credit=mixed, amount=5, currency=currency)
+        self.assertEqual(self.projection(), self.projection(reference=True))
+        finding = next(row for row in self.projection()[1]
+                       if row["label"] == "Credit application evidence mismatch")
+        self.assertEqual(finding["count"], 3)
+        self.assertEqual(len(finding["sample"]), 3)
+        self.assertEqual(self.projection(samples=False), self.projection(samples=False, reference=True))
 
     def test_shared_live_flow_projection_matches_independent_orm(self):
         now = timezone.now()
