@@ -39,3 +39,8 @@
 
 .iw10-drawer-trigger[hidden]{display:none!important}
 .iw10-drawer:not([open]){display:none!important}
+
+.iw10-filter select{min-width:0;max-width:100%;border:1px solid var(--rw-border);border-radius:8px;padding:9px 12px;min-height:var(--lp-control-height,40px);box-sizing:border-box;background:var(--lp-color-surface,#fff)}
+.iw10-page .iw10-contract>dl{margin:0}
+.iw10-page .iw10-contract>dl dd{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.iw10-filter select{flex:1 1 100%}}

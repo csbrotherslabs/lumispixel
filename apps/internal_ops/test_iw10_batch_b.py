@@ -1,0 +1,131 @@
+"""Focused processing, telemetry, privacy and worker observation acceptance."""
+from datetime import timedelta
+from unittest.mock import patch, mock_open
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, SimpleTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import PhotographerProfile
+from apps.ai_engine.models import AIJob, ProcessingAttempt, WorkerObservation
+from apps.ai_engine.telemetry import begin_attempt, finish_attempt
+from apps.ai_engine.worker_observations import summarize_replies, collect_worker_observation
+from apps.galleries.models import Gallery, GalleryPhoto
+from apps.visual_search.models import FaceIndexJob, SemanticIndexJob, GallerySemanticSearchPolicy
+from apps.visual_search.semantic_tasks import index_semantic_photo
+
+
+class WorkerEvidenceTests(SimpleTestCase):
+    def test_reply_summary_is_bounded_and_minimized(self):
+        data = {"private-worker": [{"name": "celery", "secret": "not retained"}],
+                "second-worker": [{"name": "visual_index"}]}
+        self.assertEqual(summarize_replies(data, True), {"status": "observed", "responding_workers": 2,
+            "default_queue_workers": 1, "visual_queue_workers": 1})
+        self.assertEqual(summarize_replies(data, False)["visual_queue_workers"], None)
+        self.assertIsNone(summarize_replies(None, True)["responding_workers"])
+        self.assertEqual(summarize_replies({"a": [{"name": "visual_index"}]}, True)["default_queue_workers"], 0)
+        self.assertEqual(summarize_replies({str(i): [] for i in range(120)}, True)["responding_workers"], 100)
+
+
+class ProcessingEvidenceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser(email="iw10b-admin@example.invalid", password="test-password")
+        cls.owner = User.objects.create_user(email="iw10b-private@example.invalid", password="test-password",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        cls.profile = PhotographerProfile.objects.create(user=cls.owner, slug="iw10b-studio")
+        cls.gallery = Gallery.objects.create(photographer=cls.profile, name="PRIVATE-GALLERY-IW10B", slug="iw10b-gallery")
+        cls.photo = GalleryPhoto.objects.create(gallery=cls.gallery, photographer=cls.profile,
+            file=f"galleries/{cls.profile.pk}/{cls.gallery.pk}/originals/PRIVATE-KEY-IW10B.jpg",
+            status=GalleryPhoto.Status.COMPLETED)
+        cls.job = AIJob.objects.create(photographer=cls.profile, gallery=cls.gallery,
+            task_type=AIJob.TaskType.BLUR_DETECTION)
+        cls.face = FaceIndexJob.objects.create(photo=cls.photo, source_key=cls.photo.file.name,
+            status="failed", last_error="PRIVATE-ERROR-IW10B")
+        cls.semantic, _ = SemanticIndexJob.objects.get_or_create(photo=cls.photo, source_key=cls.photo.file.name,
+            model_version="iw10b-test")
+        cls.url = reverse("internal_ops:ai_operations")
+
+    def test_gallery_attempts_are_observed_not_backfilled(self):
+        self.assertEqual(ProcessingAttempt.objects.count(), 0)
+        for status in ("running", "failed", "queued", "running", "completed"):
+            self.job.status = status
+            self.job.save(update_fields=["status", "updated_at"])
+        rows = list(ProcessingAttempt.objects.filter(gallery_job=self.job).order_by("sequence"))
+        self.assertEqual([(row.sequence, row.outcome) for row in rows], [(1, "failed"), (2, "completed")])
+        self.assertTrue(all(row.ended_at >= row.started_at for row in rows))
+        finish_attempt("gallery", self.job.pk, 2, "failed")
+        rows[1].refresh_from_db()
+        self.assertEqual(rows[1].outcome, "completed")
+
+    def test_superseded_attempt_has_no_fabricated_duration(self):
+        begin_attempt("face", self.face.pk, 1)
+        begin_attempt("face", self.face.pk, 2)
+        finish_attempt("face", self.face.pk, 1, "completed")
+        first = ProcessingAttempt.objects.get(face_job=self.face, sequence=1)
+        self.assertEqual(first.outcome, "interrupted")
+        self.assertIsNone(first.ended_at)
+        self.face.delete()
+        self.assertFalse(ProcessingAttempt.objects.filter(face_job__isnull=False).exists())
+
+    @override_settings(VISUAL_SEARCH_SEMANTIC_ENABLED=True, VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED=True)
+    def test_semantic_stale_claim_cannot_publish(self):
+        GallerySemanticSearchPolicy.objects.update_or_create(gallery=self.gallery, defaults={"processing_authorized": True})
+        def supersede(stream):
+            SemanticIndexJob.objects.filter(pk=self.semantic.pk).update(claim_token=uuid4())
+            return [0.1]
+        with patch("apps.visual_search.semantic_tasks.authorized", return_value=True), \
+             patch("apps.visual_search.semantic_tasks.release_inference_connection"), \
+             patch.object(GalleryPhoto, "open_owned_file", mock_open(read_data=b"image")), \
+             patch("apps.visual_search.semantic_tasks.embed_image", side_effect=supersede), \
+             patch("apps.visual_search.semantic_tasks.replace_photo") as publish:
+            self.assertEqual(index_semantic_photo.run(self.semantic.pk), "superseded")
+            publish.assert_not_called()
+        attempt = ProcessingAttempt.objects.get(semantic_job=self.semantic)
+        self.assertEqual(attempt.outcome, "interrupted")
+        self.assertIsNone(attempt.ended_at)
+
+    @override_settings(VISUAL_SEARCH_SEMANTIC_ENABLED=True, VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED=True)
+    def test_semantic_completion_and_duplicate_delivery(self):
+        GallerySemanticSearchPolicy.objects.update_or_create(gallery=self.gallery, defaults={"processing_authorized": True})
+        with patch("apps.visual_search.semantic_tasks.authorized", return_value=True), \
+             patch("apps.visual_search.semantic_tasks.release_inference_connection"), \
+             patch.object(GalleryPhoto, "open_owned_file", mock_open(read_data=b"image")), \
+             patch("apps.visual_search.semantic_tasks.embed_image", return_value=[0.1]), \
+             patch("apps.visual_search.semantic_tasks.replace_photo") as publish:
+            self.assertEqual(index_semantic_photo.run(self.semantic.pk), "indexed")
+            self.assertEqual(index_semantic_photo.run(self.semantic.pk), "already_completed")
+            publish.assert_called_once()
+        self.assertEqual(ProcessingAttempt.objects.get(semantic_job=self.semantic).outcome, "completed")
+
+    def test_pages_are_scoped_bounded_and_do_not_contact_broker(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.url, {"section": "workers"}).status_code, 403)
+        self.client.force_login(self.admin)
+        with patch("apps.ai_engine.worker_observations.current_app.control.inspect") as inspect:
+            for section in ("jobs", "attempts", "exceptions", "workers"):
+                response = self.client.get(self.url, {"section": section, "pipeline": "face"})
+                self.assertEqual(response.status_code, 200)
+                for value in ("PRIVATE-GALLERY-IW10B", "PRIVATE-KEY-IW10B", "PRIVATE-ERROR-IW10B", self.owner.email):
+                    self.assertNotContains(response, value)
+            inspect.assert_not_called()
+        self.assertEqual(self.client.get(self.url, {"section": "jobs", "pipeline": "bogus"}).status_code, 404)
+        response = self.client.get(self.url, {"section": "exceptions", "pipeline": "face"})
+        self.assertContains(response, "Processing failed")
+        self.assertLessEqual(len(response.context["processing_rows"]), 50)
+
+    @override_settings(IW10_WORKER_OBSERVATION_ENABLED=True, CELERY_DEDICATED_QUEUES_ENABLED=True)
+    def test_worker_observation_unavailable_and_stale(self):
+        with patch("apps.ai_engine.worker_observations.current_app.control.inspect") as inspect:
+            inspect.return_value.active_queues.return_value = {"private-node": [{"name": "visual_index"}]}
+            self.assertEqual(collect_worker_observation(), "observed")
+            self.assertEqual(WorkerObservation.objects.get(pk=1).responding_workers, 1)
+            inspect.return_value.active_queues.return_value = None
+            self.assertEqual(collect_worker_observation(), "unavailable")
+            self.assertIsNone(WorkerObservation.objects.get(pk=1).responding_workers)
+        WorkerObservation.objects.filter(pk=1).update(observed_at=timezone.now()-timedelta(minutes=10))
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(self.url, {"section": "workers"}), "Stale")

@@ -209,6 +209,19 @@ jobs:
           path: iw10-resource-browser.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW10 processing browser acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw10_batch_b_browser_acceptance.ProcessingBrowserAcceptance --verbosity 2 2>&1 | tee iw10-processing-browser.log
+          python scripts/report_test_skips.py iw10-processing-browser.log --no-skips
+      - name: Preserve IW10 processing browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-processing-browser
+          path: iw10-processing-browser.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run onboarding persistence contracts
         run: |
           python manage.py test \
@@ -343,6 +356,18 @@ jobs:
         with:
           name: iw10-foundation
           path: iw10-foundation.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 processing acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_b apps.ai_engine.tests_usage_integration apps.visual_search.test_semantic_journey --verbosity 2 2>&1 | tee iw10-processing-functional.log
+      - name: Preserve IW10 processing evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-processing-functional
+          path: iw10-processing-functional.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run Django test suite

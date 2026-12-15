@@ -25,6 +25,7 @@ from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
 from .resource_contracts import contract_rows, select_section
+from .ai_processing import pipeline_counts, processing_rows, attempt_rows, worker_summary
 
 
 GIB = 1024 ** 3
@@ -92,7 +93,8 @@ def _photographer_rows(query="", limit=100, *, purpose, ids=None):
     return rows
 
 
-AI_SECTIONS = (("overview", "Overview"), ("jobs", "Processing jobs"), ("balances", "AI credits & usage"),
+AI_SECTIONS = (("overview", "Overview"), ("jobs", "Processing jobs"), ("attempts", "Attempts"), ("workers", "Workers & queues"),
+               ("exceptions", "Exceptions"), ("balances", "AI credits & usage"),
                ("ledger", "Ledger"), ("approvals", "Credit adjustments"), ("evidence", "Data evidence"))
 STORAGE_SECTIONS = (("overview", "Overview"), ("workspaces", "Photographer storage"),
                     ("galleries", "Gallery storage"), ("evidence", "Data evidence"))
@@ -111,7 +113,7 @@ def ai_operations(request):
     context = _resource_context(request, "ai", AI_SECTIONS, "ai_operations")
     section, q = context["resource_section"], context["query"]
     # Overview retains bounded existing job/balance previews and cursor contracts.
-    if section in ("overview", "jobs"):
+    if section == "overview" or (section == "jobs" and request.GET.get("pipeline", "gallery") == "gallery"):
         jobs = AIJob.objects.filter(photographer_id=F("gallery__photographer_id"),
             gallery_id__in=consistent(Gallery.objects.all()).values("pk"))
         if section == "overview":
@@ -123,6 +125,17 @@ def ai_operations(request):
         job_rows, job_nav = window(request, jobs.values("pk", "photographer_id", "gallery_id", "task_type",
             "status", "attempts", "queued_at"), ("-queued_at", "-pk"), key="cursor_job")
         context.update(recent_jobs=[job_display(row) for row in job_rows], job_nav=job_nav)
+    if section == "overview":
+        context["pipeline_counts"] = [pipeline_counts("gallery", context), pipeline_counts("face"), pipeline_counts("semantic")]
+    if section in ("jobs", "exceptions"):
+        context.update(processing_rows(request, exceptions=section == "exceptions"))
+        # The original gallery jobs projection remains available for Batch A consumers.
+        context.setdefault("recent_jobs", [])
+    if section == "attempts":
+        context.update(attempt_rows(request))
+    if section == "workers":
+        context["worker_observation"] = worker_summary()
+        context["pipeline_counts"] = [pipeline_counts(key) for key in ("gallery", "face", "semantic")]
     if section in ("overview", "balances", "approvals"):
         workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
         context.update(workspace_rows=_photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),
