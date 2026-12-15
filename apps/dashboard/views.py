@@ -3353,6 +3353,11 @@ def bookings_dashboard(request):
                     return JsonResponse({"ok": False, "error": "Invalid pricing-only request."}, status=400)
                 if session.status == ClientSession.Status.CANCELLED or session.contracts.exclude(status=Contract.Status.VOIDED).exclude(status=Contract.Status.DRAFT).exists():
                     return JsonResponse({"ok": False, "error": "Discard any unsent signed agreement or arrange an amendment before changing pricing."}, status=409)
+                from .schedule_mutations import validate_booking_financial_change
+                try:
+                    validate_booking_financial_change(session, terms)
+                except ValidationError as exc:
+                    return JsonResponse({"ok": False, "error": exc.messages[0]}, status=409)
                 for field, value in terms.items():
                     setattr(session, field, value)
                 session.save(update_fields=[*terms, "updated_at"])
@@ -5362,7 +5367,10 @@ def _action_errors(exc):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def financial_action(request, action):
+    from .schedule_mutations import refreshed_schedule_access
+    refreshed_schedule_access(request)
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create","credit_apply":"create"})
@@ -5589,10 +5597,23 @@ def invoice_action(request, pk, action):
         return HttpResponse(status=403)
     profile = request.studio
     with transaction.atomic():
-        type(profile).objects.select_for_update().get(pk=profile.pk)
+        from .schedule_mutations import refreshed_schedule_access
+        from .route_permissions import require_dispatch_action
+        refreshed_schedule_access(request)
+        if request.studio_access.membership is not None:
+            require_dispatch_action(request.studio_access, "financials", action, {"duplicate":"create","send":"update","resend":"update","void":"update","payment_review":"create","payment_resume":"update","payment_discard":"delete","payment":"create","payment_reverse":"update","receipt":"view"})
+        if not request.studio_access.allows_view("financials"):
+            raise PermissionDenied
         invoice = get_object_or_404(ClientInvoice.objects.for_photographer(profile).select_for_update(of=("self",)), pk=pk)
         if action == "duplicate":
             source = ClientInvoice.objects.prefetch_related("line_items", "payment_schedule").get(pk=invoice.pk)
+            if source.booking_id:
+                from .invoices import validate_booking_invoice
+                try:
+                    validate_booking_invoice(source.booking, profile, source.client, source.currency, source.total)
+                except ValidationError as exc:
+                    messages.error(request, "; ".join(exc.messages))
+                    return redirect("photographer_workspace:invoice_view", pk=source.pk)
             duplicate = ClientInvoice.objects.create(photographer=profile, client=source.client, booking=source.booking,
                 invoice_number=next_invoice_number(profile), issue_date=timezone.localdate(), due_date=timezone.localdate() + timedelta(days=source.payment_terms),
                 payment_terms=source.payment_terms, currency=source.currency, subtotal=source.subtotal, discount_total=source.discount_total,

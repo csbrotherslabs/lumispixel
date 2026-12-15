@@ -41,6 +41,12 @@ def queue_receipt(payment):
 
 def outstanding_booking(booking):
     from apps.clients.financial_ledger import with_balances
+    from apps.clients.payment_terms import SUPPORTED_CURRENCIES
+    from apps.dashboard.tenant_integrity import inconsistent
+    linked = booking.invoices.exclude(status="void")
+    if booking.payment_currency not in SUPPORTED_CURRENCIES or inconsistent(linked).exists() or linked.exclude(
+            photographer_id=booking.photographer_id, client_id=booking.client_id, currency=booking.payment_currency).exists():
+        return None
     invoices = with_balances(booking.invoices.filter(
         photographer_id=booking.photographer_id, client_id=booking.client_id,
         currency=booking.payment_currency, status__in=["sent", "partially_paid", "paid"]))
@@ -56,7 +62,8 @@ def reminder_eligible(booking, day, *, balance=None):
         and booking.client.photographer_id == booking.photographer_id
         and booking.photographer.user.can_login
         and timezone.localdate(booking.starts_at) in [day - timedelta(days=1), day + timedelta(days=1)]
-        and (outstanding_booking(booking) if balance is None else balance) > 0
+        and (resolved := outstanding_booking(booking) if balance is None else balance) is not None
+        and resolved > 0
     )
 
 

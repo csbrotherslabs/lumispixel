@@ -75,6 +75,22 @@ def calculate_items(post):
     return rows
 
 
+def validate_booking_invoice(booking, profile, client, currency, total, *, exclude_pk=None):
+    """Same agreed-value guard for save, duplication and draft issuance."""
+    if (booking.photographer_id != profile.pk or booking.client_id != client.pk or
+            booking.status == ClientSession.Status.CANCELLED or not booking.pricing_confirmed
+            or booking.payment_currency != currency):
+        raise ValidationError({"booking": "Confirm booking pricing, ownership and agreed currency."})
+    from django.db.models import Sum
+    from apps.dashboard.tenant_integrity import inconsistent
+    linked = ClientInvoice.objects.filter(booking=booking).exclude(status=ClientInvoice.Status.VOID).exclude(pk=exclude_pk)
+    if (inconsistent(linked).exists() or linked.exclude(photographer=profile, client=client, currency=currency).exists()):
+        raise ValidationError({"booking": "Reconcile existing booking invoices first."})
+    billed = linked.aggregate(value=Sum("total"))["value"] or ZERO
+    if billed + total > booking.booking_value:
+        raise ValidationError({"booking": "Combined invoices cannot exceed the agreed booking value."})
+
+
 def queue_invoice_email(invoice, profile, *, purpose="issue"):
     """Persist a single intentional send per invoice/purpose/day (issue is once)."""
     from apps.notifications.email_delivery import queue_transactional_email
@@ -85,6 +101,8 @@ def queue_invoice_email(invoice, profile, *, purpose="issue"):
         raise ValidationError("Invalid email purpose.")
     from apps.clients.financial_ledger import require_reconciled_invoice
     balance = require_reconciled_invoice(invoice)
+    if purpose == "issue" and invoice.booking_id:
+        validate_booking_invoice(invoice.booking, profile, invoice.client, invoice.currency, invoice.total, exclude_pk=invoice.pk)
     if purpose == "reminder" and (invoice.status not in ("sent", "partially_paid") or not invoice.reminders_enabled or balance <= ZERO):
         raise ValidationError("Invoice is no longer eligible for a reminder.")
     prefix = f"invoice:{profile.pk}:{invoice.pk}:"
@@ -169,12 +187,7 @@ def save_invoice(profile, post, invoice=None, send=False):
     if currency not in SUPPORTED_CURRENCIES:
         raise ValidationError({"currency": "Select a supported currency."})
     if booking:
-        if not booking.pricing_confirmed or booking.payment_currency != currency:
-            raise ValidationError({"booking": "Confirm booking pricing and use its agreed currency."})
-        from django.db.models import Sum
-        billed = ClientInvoice.objects.filter(booking=booking, photographer=profile).exclude(status=ClientInvoice.Status.VOID).exclude(pk=invoice.pk).aggregate(value=Sum("total"))["value"] or ZERO
-        if billed + total > booking.booking_value:
-            raise ValidationError({"booking": "Combined invoices cannot exceed the agreed booking value."})
+        validate_booking_invoice(booking, profile, client, currency, total, exclude_pk=invoice.pk)
     invoice.currency = currency
     invoice.subtotal, invoice.discount_total, invoice.tax_total, invoice.total = subtotal, discounts, taxes, total
     invoice.client_notes, invoice.internal_notes, invoice.terms = post.get("client_notes", ""), post.get("internal_notes", ""), post.get("terms", "")

@@ -118,6 +118,9 @@ def run_bulk_action(profile, values, action, note=""):
                 raise ValidationError("Draft invoice contains financial records; reconcile it first.")
             from apps.clients.financial_ledger import require_reconciled_invoice
             require_reconciled_invoice(invoice)
+            if invoice.booking_id:
+                from .invoices import validate_booking_invoice
+                validate_booking_invoice(invoice.booking, profile, invoice.client, invoice.currency, invoice.total, exclude_pk=invoice.pk)
             invoice.status, invoice.sent_at = ClientInvoice.Status.SENT, now
             invoice.save(update_fields=["status", "sent_at"])
             InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="sent",

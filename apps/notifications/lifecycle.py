@@ -96,7 +96,7 @@ def eligible(delivery):
             pk=context.get("booking_id"), photographer_id=context.get("studio_id")).first()
         balance = outstanding_booking(booking) if booking else None
         return bool(booking and context.get("day") == timezone.localdate().isoformat()
-            and reminder_eligible(booking, timezone.localdate(), balance=balance)
+            and balance is not None and reminder_eligible(booking, timezone.localdate(), balance=balance)
             and booking.starts_at.isoformat() == context.get("starts_at")
             and booking.payment_currency == context.get("currency")
             and str(balance) == context.get("balance")
