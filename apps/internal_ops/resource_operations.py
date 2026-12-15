@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from apps.billing.models import AIUsageAccount, AIUsageTransaction, Plan, Subscription
 from apps.billing.services import is_provider_managed, select_plan
+from apps.billing.commercial_terms import execute_terms
 
 from .approval_permissions import can_execute_resource
 from .approval_validation import has_review_evidence
@@ -137,19 +138,29 @@ def execute_plan_override(*, approval, photographer, executor_user, executor_emp
         raise ValueError("The current plan has changed; submit a new approval.")
     if is_provider_managed(previous):
         raise ValueError("Provider-managed subscriptions require a dedicated billing workflow.")
-    subscription = select_plan(photographer, plan_code, enforce_customer_selectable=False,
-                               approval_reference=approval.reference)
+    commercial = None
+    if "commercial_terms" in changes:
+        subscription, commercial = execute_terms(previous, changes, approval.reference)
+    else:
+        # Existing two-field approvals retain their pre-IW9.14.2 managed
+        # assignment contract only when no commercial terms exist.
+        subscription = select_plan(photographer, plan_code, enforce_customer_selectable=False,
+                                   approval_reference=approval.reference)
+    evidence = {"subscription_id": subscription.pk, "before_plan": previous_code,
+                "after_plan": subscription.plan.code}
+    if commercial is not None:
+        evidence.update({"commercial_terms_id": commercial.pk, "commercial_status": commercial.status,
+                         "currency": commercial.currency, "agreed_amount_cents": commercial.agreed_amount_cents})
     record_audit(
         actor=executor_employee,
         category=InternalAuditEvent.Category.BILLING,
         action="internal.billing.plan_override.execute",
         target_type="photographer_profile",
         target_id=photographer.pk,
-        summary=f"Changed plan from {previous_code or 'none'} to {subscription.plan.code} via {approval.reference}",
+        summary=(f"Recorded {commercial.get_status_display()} commercial terms via {approval.reference}" if commercial
+                 else f"Changed plan from {previous_code or 'none'} to {subscription.plan.code} via {approval.reference}"),
         reason=note,
-        metadata={"approval_reference": approval.reference, "before_plan": previous_code, "after_plan": subscription.plan.code},
+        metadata={"approval_reference": approval.reference, **evidence},
     )
-    _complete_execution(approval, executor_user, executor_employee, note,
-                        {"subscription_id": subscription.pk, "before_plan": previous_code,
-                         "after_plan": subscription.plan.code})
+    _complete_execution(approval, executor_user, executor_employee, note, evidence)
     return subscription
