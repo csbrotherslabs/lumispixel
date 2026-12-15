@@ -83,7 +83,7 @@ def intelligence_context(actor, params):
     # Customer reopening event counts are events, not unique tickets or rates.
     reopenings=InternalAuditEvent.objects.filter(category="support",target_type="support_ticket",action="support.customer.reopened",
         target_id__in=scope.values("reference"),created_at__gte=period.start,created_at__lt=period.end).count()
-    return dict(days=days,period=period,cards=cards,series=series,categories=categories,priorities=priorities,
+    return dict(days=days,period=period,cards=cards,series=series,chart_peak=peak,categories=categories,priorities=priorities,
                 workload=workload,ages=ages,reopenings=reopenings,sla_period=period_sla(scope,period),
                 sla_live=summary(scope,now),readings=readings)
 
