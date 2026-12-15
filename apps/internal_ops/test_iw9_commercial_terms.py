@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -94,8 +94,11 @@ class CommercialTermsTests(TestCase):
             self.execute(approval)
         with self.assertRaises(PlanUnavailableError):
             select_plan(self.profile, "studio", enforce_customer_selectable=False)
-        self.client.force_login(self.owner)
-        response = self.client.get(reverse("photographer_workspace:billing"))
+        # Model distinct employee and photographer browsers. force_login on
+        # the employee client retains its signed flash-message cookie.
+        photographer_client = Client()
+        photographer_client.force_login(self.owner)
+        response = photographer_client.get(reverse("photographer_workspace:billing"))
         self.assertContains(response, "USD 28.50")
         self.assertContains(response, "Approved offer — not active")
         self.assertNotContains(response, approval.reference)
