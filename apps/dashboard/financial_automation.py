@@ -109,19 +109,18 @@ def scan_booking_reminders():
 
 def financial_metrics():
     from django.db.models import Count, Q
-    from apps.clients.financial_ledger import with_balances
-    invoices = with_balances(ClientInvoice.objects.filter(status__in=["sent", "partially_paid", "paid"]))
-    outstanding = Q(balance_due__gt=0)
-    today = timezone.localdate()
+    from apps.internal_ops.financial_operations import financial_scope, grouped_balances
+    _, payments, _, _, _, completed, _, balances, checks = financial_scope()
+    valid = not any(rows.exists() for _, rows in checks)
+    grouped = grouped_balances(balances, timezone.localdate()) if valid else []
     emails = EmailDelivery.objects.filter(lifecycle_kind__in=["invoice.email", "payment.receipt", "booking.balance"])
     return {
-        **invoices.aggregate(
-            upcoming_payments=Count("pk", filter=outstanding & Q(due_date__gte=today)),
-            invoices_issued=Count("pk"),
-            late_payments=Count("pk", filter=outstanding & Q(due_date__lt=today))),
+        "upcoming_payments": sum(row["upcoming_count"] for row in grouped) if valid else None,
+        "invoices_issued": sum(row["issued"] for row in grouped) if valid else None,
+        "late_payments": sum(row["overdue_count"] for row in grouped) if valid else None,
         **emails.aggregate(
             invoices_sent=Count("pk", filter=Q(lifecycle_kind="invoice.email", lifecycle_context__purpose="issue", status="sent")),
             receipts_sent=Count("pk", filter=Q(lifecycle_kind="payment.receipt", status="sent")),
             failed_financial_emails=Count("pk", filter=Q(status__in=["dead", "failed", "uncertain"]))),
-        "payments_processed": InvoicePayment.objects.filter(status="completed").count(),
+        "payments_processed": completed.count() if valid else None,
     }

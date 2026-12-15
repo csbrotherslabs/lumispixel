@@ -1,0 +1,132 @@
+"""One explicit isolated local PostgreSQL moderate/enterprise exercise.
+
+Synthetic fixtures only, no external provider or production access. Query budgets
+and reconciliation identities are hard gates; timing is reported with a separate
+optional strict gate because local hardware differs.
+"""
+import json
+import os
+from datetime import timedelta
+from decimal import Decimal
+from statistics import mean
+from time import perf_counter
+
+from django.db import connection
+from django.test import TestCase
+from django.utils import timezone
+from django.contrib.auth import get_user_model
+from apps.accounts.models import PhotographerProfile
+from apps.billing.models import Subscription, SubscriptionLifecycleEvent
+from apps.clients.models import Client, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
+from .iw3_fixtures import assert_test_database, seed_workspaces
+from .iw5_scale_acceptance import RequestSQL, percentile95
+from .financial_operations import financial_report
+from .financial_history import history_report, PLATFORM_STOCK, PLATFORM_FLOW, PHOTO_STOCK, PHOTO_FLOW, RECONCILIATION
+from .intelligence_contracts import REGISTRY, Period
+from .intelligence_snapshots import capture, sync_registry, _current_day
+from .intelligence_finance import _financial_readings
+from .intelligence_subscriptions import _subscription_intelligence
+from .models import MetricSnapshot, MetricAggregationRun
+
+
+def seed_finances(start, end):
+    assert_test_database()
+    seed_workspaces(start, end-start)
+    now = timezone.now()
+    for offset in range(start, end, 200):
+        profiles = list(PhotographerProfile.objects.filter(user__email__in=[
+            f"iw3-studio-{i}@example.invalid" for i in range(offset, min(end, offset+200))]).order_by("pk"))
+        clients = Client.objects.bulk_create([Client(photographer=p, first_name="Synthetic") for p in profiles])
+        invoices = ClientInvoice.objects.bulk_create([ClientInvoice(photographer=c.photographer, client=c,
+            currency="USD" if i%2==0 else "EUR", total=Decimal("100"), amount_paid=Decimal("30"),
+            status="partially_paid", due_date=timezone.localdate()+timedelta(days=i-2))
+            for c in clients for i in range(5)], batch_size=1000)
+        payments = InvoicePayment.objects.bulk_create([InvoicePayment(photographer_id=v.photographer_id,
+            invoice=v, amount=Decimal("50"), paid_at=now-timedelta(hours=2)) for v in invoices], batch_size=1000)
+        PaymentRefund.objects.bulk_create([PaymentRefund(photographer_id=v.photographer_id,
+            payment=p, amount=Decimal("20"), refunded_at=now-timedelta(hours=1)) for v,p in zip(invoices,payments)], batch_size=1000)
+        credits = InvoiceCredit.objects.bulk_create([InvoiceCredit(photographer_id=v.photographer_id, invoice=v,
+            amount=20, original_amount=20, remaining_amount=10, status="draft") for v in invoices], batch_size=1000)
+        CreditApplication.objects.bulk_create([CreditApplication(credit=c, amount=10, currency=v.currency)
+            for v,c in zip(invoices,credits)], batch_size=1000)
+        state = {"plan":"free","status":"active","interval":"free","provider":"none",
+                 "cancel_at_period_end":False,"period_start":None,"period_end":None,"ended_at":None}
+        SubscriptionLifecycleEvent.objects.bulk_create([SubscriptionLifecycleEvent(subscription_id=pk,
+            source="provision", previous_state={}, current_state=state) for pk in
+            Subscription.objects.filter(photographer__in=profiles).values_list("pk",flat=True)])
+
+
+def seed_history(day, now, depth):
+    defs = sync_registry()
+    keys = set(PLATFORM_STOCK+PLATFORM_FLOW+PHOTO_STOCK+PHOTO_FLOW+RECONCILIATION)
+    unavailable = {"subscription.mrr","subscription.arr","subscription.collections","subscription.paid_retention",
+        "subscription.paid_churn","subscription.provider_health","finance_reconciliation.missing_invoice_email"}
+    for offset in range(depth, 0, -1):
+        start = day.start-timedelta(days=offset)
+        end = start+timedelta(days=1)
+        run = MetricAggregationRun.objects.create(requested_start=start, requested_end=end, status="partial", finished_at=now)
+        rows = []
+        for key in sorted(keys):
+            missing = key in unavailable
+            dims = ("USD","EUR") if REGISTRY[key].unit=="currency" and not missing else ("",)
+            for dim in dims:
+                rows.append(MetricSnapshot(definition=defs[key],run=run,dimension=dim,
+                    period_start=start,period_end=end,calculated_at=end-timedelta(minutes=5),
+                    value=None if missing else 10,status="unavailable" if missing else "measured"))
+        MetricSnapshot.objects.bulk_create(rows,batch_size=500)
+
+
+class FinancialScaleAcceptance(TestCase):
+    def test_moderate_and_enterprise_financial_operations(self):
+        assert_test_database()
+        self.assertEqual(connection.vendor, "postgresql")
+        admin = get_user_model().objects.create_superuser(email="iw9d-scale@example.invalid",password="test")
+        now = timezone.now()
+        day = _current_day(now)
+        period = Period(day.start-timedelta(days=1), day.start)
+        strict = os.getenv("IW9_STRICT_LATENCY")=="1"
+        previous=0
+        for stage, workspaces, history_depth in (("moderate",1000,90),("enterprise",10000,400)):
+            with self.subTest(stage=stage):
+                seed_finances(previous,workspaces)
+                previous=workspaces
+                MetricSnapshot.objects.all().delete()
+                seed_history(day, now, history_depth)
+                started=perf_counter()
+                run=capture(admin,period)
+                capture_ms=(perf_counter()-started)*1000
+                self.assertEqual(run.status,"partial")
+                print("IW9_SCALE "+json.dumps({"stage":stage,"workspaces":workspaces,
+                    "invoices":ClientInvoice.objects.count(),"payments":InvoicePayment.objects.count(),
+                    "refunds":PaymentRefund.objects.count(),"applications":CreditApplication.objects.count(),
+                    "snapshot_rows":MetricSnapshot.objects.count(),"capture_ms":round(capture_ms,2)},sort_keys=True),flush=True)
+                scenarios=(
+                    ("platform_history", lambda:history_report(admin,"platform","90"),5,1500),
+                    ("photographer_history",lambda:history_report(admin,"photographer","90","USD"),5,1500),
+                    ("live_financial_report",lambda:financial_report(admin,"30"),35,15000),
+                )
+                for name, call, budget, latency in scenarios:
+                    probe=RequestSQL()
+                    with connection.execute_wrapper(probe):
+                        result=call()
+                    self.assertLessEqual(len(probe.rows),budget)
+                    if name=="live_financial_report":
+                        self.assertTrue(result["valid"],result["exceptions"])
+                        self.assertEqual(sum(r["issued"] for r in result["currencies"]),workspaces*5)
+                        self.assertEqual(sum(r["outstanding"] for r in result["currencies"]),Decimal(workspaces*5*60))
+                        for row in result["currencies"]:
+                            self.assertEqual(row["outstanding"],row["overdue"]+row["upcoming"]+row["undated"])
+                    else:
+                        self.assertTrue(result["has_observations"])
+                        self.assertEqual(len(result["daily"]),90)
+                        self.assertEqual(sum("internal_ops_metricsnapshot" in row[0].lower() for row in probe.rows),1)
+                    samples=[]
+                    for _ in range(5):
+                        started=perf_counter()
+                        call()
+                        samples.append((perf_counter()-started)*1000)
+                    record={"stage":stage,"scenario":name,"queries":len(probe.rows),"samples":len(samples),
+                        "mean_ms":round(mean(samples),2),"p95_ms":round(percentile95(samples),2),"target_ms":latency}
+                    print("IW9_BENCH "+json.dumps(record,sort_keys=True),flush=True)
+                    if strict:
+                        self.assertLessEqual(record["p95_ms"],latency,record)
