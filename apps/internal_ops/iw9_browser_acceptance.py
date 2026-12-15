@@ -9,7 +9,7 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.accounts.models import PhotographerProfile
-from apps.billing.models import Plan, Subscription
+from apps.billing.models import Plan, PlanPrice, Subscription
 from .iw3_fixtures import assert_test_database
 
 try:
@@ -28,7 +28,8 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
     def setUp(self):
         # TransactionTestCase flushes can remove seed data; create our own.
         Plan.objects.update_or_create(code="free", defaults={"name": "Free", "is_active": True, "customer_selectable": True})
-        Plan.objects.update_or_create(code="pro", defaults={"name": "Pro", "is_active": True, "customer_selectable": False})
+        pro, _ = Plan.objects.update_or_create(code="pro", defaults={"name": "Pro", "is_active": True, "customer_selectable": False})
+        PlanPrice.objects.update_or_create(plan=pro, billing_interval="monthly", currency="USD", defaults={"amount_cents": 2000, "is_active": True, "checkout_enabled": False})
         User = get_user_model()
         admin = User.objects.create_superuser(email="iw9-browser-admin@example.invalid", password="Browser-test-123")
         owner = User.objects.create_user(email="iw9-browser-owner@example.invalid", password="Browser-test-123",
@@ -80,6 +81,13 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(drawer).to_be_visible()
                 expect(drawer.get_by_label("Target plan")).to_be_focused()
                 drawer.get_by_label("Target plan").select_option("pro")
+                expect(drawer.locator("#iw9-base-preview")).to_have_text("$20.00")
+                drawer.get_by_label("Pricing arrangement", exact=True).select_option("percent")
+                drawer.locator('input[name="discount_percent"]').fill("25")
+                expect(drawer.locator("#iw9-agreed-preview")).to_have_text("$15.00")
+                drawer.get_by_label("Pricing arrangement", exact=True).select_option("complimentary")
+                expect(drawer.locator("#iw9-agreed-preview")).to_have_text("$0.00")
+                expect(drawer.locator('input[name="discount_percent"]')).not_to_be_visible()
                 page.keyboard.press("Escape")
                 expect(drawer).not_to_be_visible()
                 expect(opener).to_be_focused()
@@ -100,6 +108,7 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(page.get_by_role("link", name="New plan upgrade request")).to_be_visible()
                 nav.get_by_role("link", name="Financial Intelligence").click()
                 expect(page.get_by_role("heading", name="Platform billing readiness")).to_be_visible()
+                expect(page.get_by_role("heading", name="Subscription pricing intelligence")).to_be_visible()
                 page.set_viewport_size({"width": 390, "height": 844})
                 nav.get_by_role("link", name="Subscriptions").click()
                 toggle = page.get_by_role("button", name="Filters", exact=True)
