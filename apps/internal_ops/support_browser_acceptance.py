@@ -85,7 +85,7 @@ class SupportBrowserTests(StaticLiveServerTestCase):
             staff_page = staff.new_page()
             for width in (1440, 768, 390, 320):
                 staff_page.set_viewport_size({"width": width, "height": 900})
-                for route, heading in (("support_command", "Support Command Center"), ("support_queues", "Support Queues"), ("sla_policies", "SLA Policies"), ("tickets", "All Tickets")):
+                for route, heading in (("support_command", "Support Command Center"), ("support_queues", "Support Queues"), ("support_sla_policies", "SLA Policies"), ("tickets", "All Tickets")):
                     staff_page.goto(self.live_server_url + reverse("internal_ops:" + route), wait_until="domcontentloaded")
                     expect(staff_page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
                     self.assertTrue(staff_page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
