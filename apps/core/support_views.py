@@ -294,11 +294,11 @@ def support_attachment_download(request, reference, attachment_id):
     if attachment.comment_id and (attachment.comment.ticket_id != attachment.ticket_id or attachment.comment.is_internal != attachment.is_internal):
         get_object_or_404(SupportTicketAttachment, pk=None)
     current = get_user_model().objects.select_related("employee_profile__role","employee_profile__department").filter(pk=request.user.pk,is_active=True).first()
-    if current is None or not current.can_login:
+    if current is None:
         raise Http404("Attachment not available.")
     internal_access = can_access_ticket(current, attachment.ticket)
     if not internal_access:
-        if attachment.ticket.requester_id != current.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
+        if not current.can_login or attachment.ticket.requester_id != current.pk or attachment.is_internal or (attachment.comment_id and attachment.comment.is_internal):
             get_object_or_404(SupportTicketAttachment, pk=None)
     try:
         if not attachment.file.name.startswith(f"support-attachments/{attachment.ticket.reference}/"):

@@ -68,3 +68,6 @@
 .iw8-trend-bar--resolved{background:#278566}
 .iw8-page .iw8-library-form textarea{width:100%;max-width:100%;box-sizing:border-box}
 @media(max-width:420px){.iw8-draft-picker{grid-template-columns:1fr}.iw8-trend-row{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr)}}
+
+.iw8-page [data-assignee-picker]{display:grid;gap:7px;min-width:0}
+.iw8-page [data-assignee-picker] input,.iw8-page [data-assignee-picker] select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}

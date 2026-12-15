@@ -95,6 +95,8 @@ class SupportBrowserTests(StaticLiveServerTestCase):
                 expect(staff_page.get_by_role("heading", name="Related requests")).to_be_visible()
                 self.assertTrue(staff_page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
             staff_page.set_viewport_size({"width": 1440, "height": 900})
+            staff_page.get_by_role("button",name="Find employees").click()
+            expect(staff_page.locator("[data-assignee-status]")).to_contain_text("eligible employees found")
             staff_page.locator('textarea[id="staff-note-body"]').fill("Private investigation")
             staff_page.get_by_role("button", name="Add internal note").click()
             expect(staff_page.get_by_text("Private investigation")).to_be_visible()

@@ -51,12 +51,29 @@ def _version(ticket):
             "updated": ticket.updated_at.isoformat()}
 
 
+def safe_diagnostics(ticket,request):
+    raw=(InternalAuditEvent.objects.filter(category="support",action="support.intake.created",
+        target_type="support_ticket",target_id=ticket.reference).values_list("metadata",flat=True).first() or {})
+    data=raw.get("diagnostics",{}) if isinstance(raw,dict) else {}
+    if not isinstance(data,dict):
+        return {}
+    allowed={"browser":{"Edge","Opera","Firefox","Chrome","Safari","Unknown"},
+        "os":{"Android","iOS","Windows","macOS","Linux","Unknown"},
+        "device":{"Tablet","Mobile","Desktop","Unknown"}}
+    result={key:value for key,values in allowed.items() if isinstance((value:=data.get(key)),str) and value in values}
+    # Studio IDs can be sensitive tenant context; only preserve a bounded scalar.
+    studio=data.get("studio_id")
+    if type(studio) is int and 0<studio<2**63:
+        result["studio_id"]=studio
+    return result
+
+
 def assignment_choices(ticket):
     # At most 50 eligible choices in the current queue, plus a preserved current
     # selection. A scoped endpoint searches other queues without loading all staff.
     rows=list(eligible_assignees().filter(department_id=ticket.queue_id).order_by("user__last_name","user__first_name","pk")[:50])
     if ticket.assignee_id and not any(p.pk==ticket.assignee_id for p in rows):
-        existing=eligible_assignees().filter(pk=ticket.assignee_id).first()
+        existing=eligible_assignees().filter(pk=ticket.assignee_id,department_id=ticket.queue_id).first()
         if existing:
             rows.insert(0,existing)
     return rows
@@ -199,13 +216,12 @@ def ticket_detail(request, reference):
                 manager = manages_support(current_user)
                 ticket = get_object_or_404(visible_tickets(current_user).select_for_update(), pk=ticket.pk)
                 if action == "update":
-                    # Legacy API submissions omit the version; browser forms always include it.
+                    if not manager:
+                        raise PermissionDenied("Support management access is required.")
+                    # Legacy compatibility is explicit; production requires a current signed version.
                     version = request.POST.get("version")
                     if (version or settings.SUPPORT_REQUIRE_SIGNED_MUTATIONS) and (not version or len(version)>4096 or signing.loads(version, salt="support.ticket.version", max_age=3600) != _version(ticket)):
                         raise ValidationError("This request changed. Review the current details and try again.")
-                    if not manager:
-                        # Routed specialists can collaborate but only support managers route or change controls.
-                        raise PermissionDenied("Support management access is required.")
                     form = TicketUpdateForm(request.POST)
                     if not form.is_valid():
                         raise ValidationError([str(message) for errors in form.errors.values() for message in errors])
@@ -242,7 +258,7 @@ def ticket_detail(request, reference):
                     if not manager or not eligible_profile(actor):
                         raise PermissionDenied("Support management access is required.")
                     version=request.POST.get("version")
-                    if not version or signing.loads(version,salt="support.ticket.version",max_age=3600)!=_version(ticket):
+                    if not version or len(version)>4096 or signing.loads(version,salt="support.ticket.version",max_age=3600)!=_version(ticket):
                         raise ValidationError("This request changed. Reload before claiming.")
                     if ticket.status in FINAL or ticket.assignee_id or ticket.queue_id!=actor.department_id:
                         raise ValidationError("Only an unowned active ticket in your department can be claimed.")
@@ -256,7 +272,7 @@ def ticket_detail(request, reference):
                     if not manager:
                         raise PermissionDenied("Support management access is required.")
                     version = request.POST.get("version")
-                    if not version or signing.loads(version,salt="support.ticket.version",max_age=3600) != _version(ticket):
+                    if not version or len(version)>4096 or signing.loads(version,salt="support.ticket.version",max_age=3600) != _version(ticket):
                         raise ValidationError("This request changed. Review the current details and try again.")
                     reason = request.POST.get("reason","").strip()
                     if not reason or len(reason)>500 or ticket.status in FINAL or ticket.escalated_at:
@@ -327,11 +343,9 @@ def ticket_detail(request, reference):
         "staff_note_token": new_reply_token(request.user, ticket, "staff_note"),
         "ticket_version": signing.dumps(_version(ticket), salt="support.ticket.version"),
         "duplicate_reference": (ticket.duplicate_of.reference if ticket.duplicate_of_id and visible_tickets(request.user).filter(pk=ticket.duplicate_of_id).exists() else ""),
-        "support_diagnostics": (InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.SUPPORT,
-            action="support.intake.created", target_type="support_ticket", target_id=ticket.reference)
-            .values_list("metadata", flat=True).first() or {}).get("diagnostics", {}),
+        "support_diagnostics": safe_diagnostics(ticket,request),
         "employees": assignment_choices(ticket) if manager else [],
-        "current_assignee_unavailable": bool(ticket.assignee_id and not eligible_profile(ticket.assignee)) if manager else False,
+        "current_assignee_unavailable": bool(ticket.assignee_id and (not eligible_profile(ticket.assignee) or ticket.assignee.department_id!=ticket.queue_id)) if manager else False,
         "departments": Department.objects.filter(is_active=True) if manager else [],
         "status_choices": SupportTicket.Status.choices, "priority_choices": SupportTicket.Priority.choices,
         "public_comments": list(reversed(list(public_page.object_list))),

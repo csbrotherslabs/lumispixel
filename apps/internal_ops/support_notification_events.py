@@ -97,7 +97,9 @@ def snapshot():
 
 @transaction.atomic
 def retry_failed(event_id, user, reason):
-    if not (user.is_authenticated and user.is_active and user.is_superuser):
+    from .intelligence_contracts import fresh_actor
+    user=fresh_actor(user)
+    if not user.is_superuser:
         raise PermissionDenied
     reason = (reason or "").strip()
     if not reason or len(reason) > 500:

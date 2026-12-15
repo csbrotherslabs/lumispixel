@@ -197,8 +197,8 @@ def scan_due_clocks():
     for pk in ids:
         try:
             processed += advance_clock(pk,now)
-        except Exception:
-            logger.exception("Support SLA clock %s deferred",pk)
+        except Exception as exc:
+            logger.error("Support SLA clock %s deferred (%s)",pk,type(exc).__name__)
     return processed
 
 
