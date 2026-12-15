@@ -92,7 +92,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
                             +'.storage-premium .st-drawer[open] footer button,.ai-premium .opx-hero h1,.ai-premium .iw10-nav a[aria-current=page],'
                             +'.ai-premium .ops-panel h2,.ai-premium .ai-workload-counts strong,.ai-premium .ai-action,'
-                            +'.ai-premium .ai-drawer[open] header h2,.ai-premium .ai-drawer[open] footer button';
+                            +'.ai-premium .ai-drawer[open] header h2,.ai-premium .ai-drawer[open] footer button,.ai-command-center .ac-kpi>strong,.ai-command-center .ac-health-main strong';
                         return Array.from(document.querySelectorAll(selector)).filter(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible')
                             .map(el=>{
                                 const backgrounds=[];
@@ -135,8 +135,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     nav = page.get_by_role("navigation", name="Resource operations sections")
                     with self.subTest(width=width, section="Overview"):
                         assert_layout(width, "Overview")
-                        expect(page.get_by_role("heading",name="Processing workload")).to_be_visible()
-                        expect(page.locator(".rw-pipeline-grid .rw-pipeline")).to_have_count(3)
+                        expect(page.get_by_role("heading",name="Processing pipelines")).to_be_visible()
+                        expect(page.locator(".ac-kpis .ac-kpi")).to_have_count(3)
+                        expect(page.locator(".ac-pipeline-table tbody tr")).to_have_count(3)
                         expect(page.locator(".iw10-link-grid")).to_have_count(0)
                         assert_storage_contrast(width,"AI overview")
                     for section in ("Processing jobs", "Attempts", "Workers & queues", "Exceptions"):
@@ -265,6 +266,52 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertEqual(page.goto(profile_url, wait_until="load").status, 200)
                     expect(page.get_by_role("heading",name="Storage and capacity")).to_be_visible()
                     assert_layout(width, "Photographer resource profile")
+                context.close()
+            finally:
+                browser.close()
+
+    def test_ai_command_center_only(self):
+        """Fast page-specific acceptance; leave other sections to existing consolidated gate."""
+        origin=urlsplit(self.live_server_url)
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch(headless=True)
+            try:
+                context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce")
+                context.add_cookies([self.cookie])
+                def local_only(route):
+                    target=urlsplit(route.request.url)
+                    if (target.scheme,target.netloc)==(origin.scheme,origin.netloc):
+                        route.continue_()
+                    else:
+                        route.abort()
+                context.route("**/*",local_only)
+                page=context.new_page()
+                url=self.live_server_url+reverse("internal_ops:ai_operations")
+                for width in (1440,768,390,320):
+                    with self.subTest(width=width):
+                        page.set_viewport_size({"width":width,"height":900})
+                        self.assertEqual(page.goto(url,wait_until="load").status,200)
+                        page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                        expect(page.locator(".opx-hero h1")).to_have_text("AI Operations")
+                        expect(page.locator(".ac-kpi")).to_have_count(3)
+                        expect(page.locator("[data-ai-total=failed]")).to_have_text("1")
+                        expect(page.locator(".ac-pipeline-table tbody tr")).to_have_count(3)
+                        expect(page.get_by_role("heading",name="Processing health")).to_be_visible()
+                        expect(page.get_by_role("heading",name="Worker monitoring")).to_be_visible()
+                        expect(page.get_by_role("heading",name="Recent gallery processing")).to_be_visible()
+                        expect(page.locator(".ac-activity-row")).to_have_count(1)
+                        expect(page.get_by_text("PRIVATE-IW10-BROWSER-GALLERY",exact=True)).to_have_count(0)
+                        expect(page.locator(".iw10-preview")).to_have_count(0)
+                        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                        # At wide desktop sizes the health panels share one aligned row.
+                        if width==1440:
+                            panels=page.locator(".ac-health")
+                            first,second=panels.nth(0).bounding_box(),panels.nth(1).bounding_box()
+                            self.assertLessEqual(abs(first["y"]-second["y"]),2)
+                            self.assertLessEqual(abs(first["height"]-second["height"]),2)
+                        page.get_by_role("link",name="Review 1 failed Gallery AI jobs").click()
+                        expect(page.get_by_role("navigation",name="Resource operations sections").get_by_role("link",name="Exceptions",exact=True)).to_have_attribute("aria-current","page")
+                        expect(page.get_by_label("Status",exact=True)).to_have_value("failed")
                 context.close()
             finally:
                 browser.close()

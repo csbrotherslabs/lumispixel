@@ -135,3 +135,29 @@ boolean derived from existing history context adds no queries. Existing
 Batch B/C functional modules and consolidated four-width browser suite
 cover the redesign, including populated failure, contrast, controls,
 evidence drawer and missing history. Runtime and visual acceptance pending.
+
+## IW10.18.6.1 — AI Operations command center only
+
+Page-by-page review begins with the AI overview. Shared hero and eleven
+navigation destinations remain unchanged, as do the ten other AI pages.
+Three primary counts sum retained ownership-consistent job records across
+the gallery, face and semantic pipelines. They are not unique photo counts,
+equivalent workloads or broker depth. A compact pipeline matrix supports
+direct job and failed-record inspection. The health panel does not infer
+healthy operation from zero failures; aged jobs require separate review.
+Worker monitoring reads the existing aggregate observation once; missing,
+disabled and stale evidence remain distinct. No live broker inspection.
+
+Recent gallery activity uses the existing safe projection, showing five
+records by default; original filtered and cursor-based reads retain their
+50-row bound. Face and semantic records remain in Processing Jobs. The
+old workspace context and independent cursor remain for prior projection
+contracts but the overview credit accordion is removed. Credit balances
+and terminal job history are available on their dedicated pages.
+No schema, authorization, processing or credit changes. One extra DB
+statement for the existing worker sample; existing 25-query gate retained.
+Focused functional tests cover mixed pipeline totals, privacy, query count,
+stale samples and empty state. Page-specific browser test covers four
+viewport widths, populated failure, aligned desktop health panels and
+direct exception navigation. Actual local render and visual approval
+remain required before changing another page.

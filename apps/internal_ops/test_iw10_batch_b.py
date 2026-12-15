@@ -151,3 +151,60 @@ class ProcessingEvidenceTests(TestCase):
         response=self.client.get(self.url,{"section":"history","days":"7"})
         self.assertContains(response,"No measured days in this window",count=1)
         self.assertNotContains(response,'class="iw10-history-chart"')
+
+    @override_settings(IW10_WORKER_OBSERVATION_ENABLED=False)
+    def test_command_center_uses_record_totals_and_safe_recent_gallery_projection(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        AIJob.objects.filter(pk=self.job.pk).update(status="running")
+        FaceIndexJob.objects.filter(pk=self.face.pk).update(status="failed")
+        SemanticIndexJob.objects.filter(pk=self.semantic.pk).update(status="pending")
+        WorkerObservation.objects.all().delete()
+        self.client.force_login(self.admin)
+        with patch("apps.ai_engine.worker_observations.current_app.control.inspect") as inspect:
+            with CaptureQueriesContext(connection) as captured:
+                response=self.client.get(self.url)
+            inspect.assert_not_called()
+        self.assertEqual(response.status_code,200)
+        self.assertLessEqual(len(captured),25)
+        self.assertEqual(response.context["ai_overview_totals"],{"queued":1,"running":1,"failed":1})
+        self.assertEqual(len(response.context["pipeline_counts"]),3)
+        self.assertContains(response,"Processing pipelines")
+        self.assertContains(response,"1 failed job record")
+        self.assertContains(response,"Scheduled collection is disabled.")
+        self.assertContains(response,"Recent gallery processing")
+        self.assertContains(response,f"Gallery {self.gallery.pk}")
+        self.assertNotContains(response,"Completed and cancelled job history")
+        self.assertNotContains(response,"Workspace credit balances")
+        for marker in (self.owner.email,"PRIVATE-GALLERY-IW10B","PRIVATE-KEY-IW10B","PRIVATE-ERROR-IW10B"):
+            self.assertNotContains(response,marker)
+        self.assertEqual(len(response.context["workspace_rows"]),1)
+        self.assertEqual(len(response.context["recent_jobs"]),1)
+        self.assertEqual(self.client.get(self.url,{"q":"PRIVATE-GALLERY-IW10B"}).context["recent_jobs"],[])
+
+    @override_settings(IW10_WORKER_OBSERVATION_ENABLED=True)
+    def test_command_center_labels_stale_and_missing_worker_samples(self):
+        self.client.force_login(self.admin)
+        WorkerObservation.objects.update_or_create(pk=1,defaults={"status":"observed",
+            "observed_at":timezone.now()-timedelta(minutes=10),"responding_workers":2})
+        response=self.client.get(self.url)
+        self.assertContains(response,"2 responding workers")
+        self.assertContains(response,"Stale")
+        self.assertContains(response,"Sample only, not fleet inventory.")
+        WorkerObservation.objects.filter(pk=1).update(status="unavailable",responding_workers=None)
+        response=self.client.get(self.url)
+        self.assertContains(response,"No usable worker response has been collected.")
+        self.assertContains(response,"Stale")
+        self.assertNotContains(response,"2 responding workers")
+
+    def test_command_center_empty_activity_and_no_false_health_claim(self):
+        AIJob.objects.all().delete()
+        FaceIndexJob.objects.all().delete()
+        SemanticIndexJob.objects.all().delete()
+        self.client.force_login(self.admin)
+        response=self.client.get(self.url)
+        self.assertEqual(response.context["ai_overview_totals"],{"queued":0,"running":0,"failed":0})
+        self.assertContains(response,"No recorded failed jobs")
+        self.assertContains(response,"Counts alone do not certify processing health.")
+        self.assertContains(response,"No matching gallery processing records",count=1)
+        self.assertNotContains(response,'class="ac-activity-row"')

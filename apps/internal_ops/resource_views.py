@@ -123,6 +123,12 @@ def ai_operations(request):
         context.update(recent_jobs=[job_display(row) for row in job_rows], job_nav=job_nav)
     if section == "overview":
         context["pipeline_counts"] = [pipeline_counts("gallery", context), pipeline_counts("face"), pipeline_counts("semantic")]
+        # These totals count retained job records, not equivalent workloads or unique photos.
+        context["ai_overview_totals"] = {status: sum(row[status] for row in context["pipeline_counts"])
+                                         for status in ("queued", "running", "failed")}
+        context["worker_observation"] = worker_summary()
+        # Preserve legacy search/cursor bookmarks and the bounded projection contract.
+        context["ai_overview_filtered"] = bool(q or request.GET.get("cursor_job") or request.GET.get("cursor_workspace"))
     if section in ("jobs", "exceptions"):
         context.update(processing_rows(request, exceptions=section == "exceptions"))
         # The original gallery jobs projection remains available for Batch A consumers.
