@@ -1,10 +1,11 @@
 """Reference parity for the set-based PostgreSQL evidence projection."""
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import connection
-from django.test import TestCase
+from django.db import DatabaseError, connection, transaction
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.accounts.models import PhotographerProfile
@@ -12,7 +13,7 @@ from apps.billing.models import Subscription, SubscriptionLifecycleEvent
 from apps.clients.models import (Client, ClientSession, ClientInvoice, InvoicePayment,
     PaymentRefund, InvoiceCredit, CreditApplication)
 from .financial_operations import financial_scope, reconciliation_projection, financial_report
-from .financial_reconciliation_sql import CHECK_LABELS
+from .financial_reconciliation_sql import CHECK_LABELS, _execute_projection
 from .intelligence_subscriptions import _subscription_stock
 
 
@@ -185,6 +186,69 @@ class ReconciliationProjectionTests(TestCase):
         self.credit(i, original_amount=0, remaining_amount=0, status="applied")
         self.assertEqual(self.projection(), self.projection(reference=True))
         self.assertEqual(self.projection()[1][0]["label"],"Credit application evidence mismatch")
+
+    def test_shared_live_flow_projection_matches_independent_orm(self):
+        now = timezone.now()
+        start = now - timedelta(days=30)
+        usd = self.invoice(amount_paid=Decimal("40"))
+        p1 = self.payment(usd, amount=Decimal("30"), paid_at=start)
+        p2 = self.payment(usd, amount=Decimal("20"), paid_at=start-timedelta(seconds=1))
+        self.refund(p1, amount=Decimal("5"), refunded_at=start)
+        self.refund(p2, amount=Decimal("5"), refunded_at=now)
+        self.refund(p1, status="pending", refunded_at=start)
+        self.refund(p1, status="failed", refunded_at=start)
+        self.payment(usd, status="pending", paid_at=start)
+        self.payment(usd, status="failed", paid_at=start)
+        eur = self.invoice(currency="EUR", amount_paid=Decimal("20"))
+        self.payment(eur, paid_at=now-timedelta(seconds=1))
+        credit = self.credit(eur)
+        a1 = CreditApplication.objects.create(credit=credit, amount=5, currency="EUR")
+        a2 = CreditApplication.objects.create(credit=credit, amount=5, currency="EUR")
+        CreditApplication.objects.filter(pk=a1.pk).update(applied_at=start)
+        CreditApplication.objects.filter(pk=a2.pk).update(applied_at=now)
+
+        with patch("apps.internal_ops.financial_operations.timezone.now", return_value=now):
+            actual = financial_report(self.admin)
+            with patch("apps.internal_ops.financial_operations.reconciliation_projection",
+                    side_effect=lambda *args, **kwargs: reconciliation_projection(*args, **kwargs, reference=True)):
+                expected = financial_report(self.admin)
+            self.assertEqual(actual, expected)
+            self.assertTrue(actual["valid"], actual["exceptions"])
+            rows = {row["currency"]: row for row in actual["currencies"]}
+            self.assertEqual(rows["USD"]["received"], Decimal("30"))
+            self.assertEqual(rows["USD"]["refunded"], Decimal("5"))
+            self.assertEqual(rows["USD"]["payment_count"], 1)
+            self.assertEqual(rows["USD"]["refund_count"], 1)
+            self.assertEqual(rows["EUR"]["received"], Decimal("20"))
+            self.assertEqual(rows["EUR"]["applied"], Decimal("5"))
+            self.assertEqual(rows["EUR"]["application_count"], 1)
+            for name in ("failed_payments", "pending_payments", "failed_refunds", "pending_refunds"):
+                self.assertEqual(actual[name], 1, name)
+            self.invoice(currency="XXX")
+            actual = financial_report(self.admin)
+            with patch("apps.internal_ops.financial_operations.reconciliation_projection",
+                    side_effect=lambda *args, **kwargs: reconciliation_projection(*args, **kwargs, reference=True)):
+                self.assertEqual(actual, financial_report(self.admin))
+            self.assertFalse(actual["valid"])
+            self.assertEqual(actual["currencies"], [])
+
+    @override_settings(IW9_LEDGER_WORK_MEM_MB=16)
+    def test_projection_memory_is_restored_on_success_and_failure(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL execution setting required")
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT set_config('work_mem', '4MB', true)")
+            self.assertEqual(_execute_projection("SELECT current_setting('work_mem')", ()), [("16MB",)])
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT current_setting('work_mem')")
+                self.assertEqual(cursor.fetchone()[0], "4MB")
+            with self.assertRaises(DatabaseError):
+                _execute_projection("SELECT 1 / 0", ())
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT current_setting('work_mem')")
+                self.assertEqual(cursor.fetchone()[0], "4MB")
+            transaction.set_rollback(True)
 
     def test_subscription_latest_event_and_duplicate_reference_parity(self):
         s1 = Subscription.objects.get(photographer=self.profile1)
