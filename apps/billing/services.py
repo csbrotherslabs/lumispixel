@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from .models import Plan, PlanAllowance, Subscription, SubscriptionLifecycleEvent
+from .models import Plan, PlanAllowance, Subscription, SubscriptionLifecycleEvent, SubscriptionCommercialTerms
 
 
 class PlanUnavailableError(ValueError):
@@ -123,6 +123,14 @@ def select_plan(photographer, plan_code, *, enforce_customer_selectable=True, ap
         subscription = Subscription.objects.select_for_update().get(photographer=photographer)
         if is_provider_managed(subscription):
             raise PlanUnavailableError("Provider-managed subscriptions require a dedicated billing workflow.")
+        # Do not allow a legacy plan write to silently invalidate approved
+        # commercial arrangements. The commercial executor creates the
+        # approved zero-price version in this same transaction first.
+        current_terms = subscription.commercial_terms.filter(status__in=("active", "pending_payment"))
+        if current_terms.exists() and not (not enforce_customer_selectable and approval_reference and
+                current_terms.filter(status="active", plan=plan, approval_reference=approval_reference,
+                                     agreed_amount_cents=0).exists()):
+            raise PlanUnavailableError("This workspace has managed commercial terms; use the governed billing workflow.")
         before = _state(subscription)
         subscription.plan = plan
         subscription.status = Subscription.Status.ACTIVE
