@@ -38,10 +38,10 @@ SECTIONS = (
     ("People & customer support", (
         ("employee.eligible","Eligible employees","bi-person-check","employees"),
         ("employee.departments","Active departments","bi-diagram-3","employees"),
-        ("support.backlog","Active support backlog","bi-ticket-perforated","tickets"),
-        ("support.created","New support tickets","bi-ticket","tickets"),
-        ("support.response_seconds","First response time","bi-clock","tickets"),
-        ("support.resolution_seconds","Resolution time","bi-check-circle","tickets"),
+        ("support.backlog","Active support backlog","bi-ticket-perforated","support_intelligence"),
+        ("support.created","New support tickets","bi-ticket","support_intelligence"),
+        ("support.response_seconds","First response time","bi-clock","support_intelligence"),
+        ("support.resolution_seconds","Resolution time","bi-check-circle","support_intelligence"),
     )),
     ("AI & storage", (
         ("ai.submitted","AI submissions","bi-stars","ai_operations"),
@@ -201,7 +201,7 @@ def dashboard_intelligence(actor,profile,requested_days):
             result.update(dimension=dim,change=f"{change:+.1f}%" if change is not None else None)
             values.append(result)
         return {"key":key,"label":label,"icon":icon,"definition":contract.description,
-            "kind":contract.kind,"values":values,"url":reverse("internal_ops:"+route) if route else None}
+            "kind":contract.kind,"values":values,"url":(reverse("internal_ops:"+route)+("?days="+str(n) if route=="support_intelligence" else "")) if route else None}
     sections=[]
     for title,specs in SECTIONS:
         cards=[card(*spec) for spec in specs if _allowed(actor,profile,spec[0])]

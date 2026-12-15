@@ -1,0 +1,8 @@
+<nav class="iw8-nav" aria-label="Support module navigation">
+  <a href="{% url 'internal_ops:support_command' %}" {% if support_tab == 'command' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Command center</a>
+  <a href="{% url 'internal_ops:tickets' %}" {% if support_tab == 'directory' %}aria-current="page"{% elif support_tab == 'detail' %}aria-current="location"{% endif %}><i class="bi bi-ticket-perforated" aria-hidden="true"></i> All tickets</a>
+  <a href="{% url 'internal_ops:support_queues' %}" {% if support_tab == 'queues' %}aria-current="page"{% endif %}><i class="bi bi-inboxes" aria-hidden="true"></i> Support queues</a>
+  <a href="{% url 'internal_ops:support_intelligence' %}" {% if support_tab == 'intelligence' %}aria-current="page"{% endif %}><i class="bi bi-graph-up" aria-hidden="true"></i> Intelligence</a>
+  {% if can_manage_library or can_manage_support or can_bulk_assign or is_internal_superuser %}<a href="{% url 'internal_ops:support_reply_library' %}" {% if support_tab == 'library' %}aria-current="page"{% endif %}><i class="bi bi-chat-square-text" aria-hidden="true"></i> Reply library</a>{% endif %}
+  {% if is_internal_superuser %}<a href="{% url 'internal_ops:support_sla_policies' %}" {% if support_tab == 'sla' %}aria-current="page"{% endif %}><i class="bi bi-clock" aria-hidden="true"></i> SLA policies</a>{% endif %}
+</nav>

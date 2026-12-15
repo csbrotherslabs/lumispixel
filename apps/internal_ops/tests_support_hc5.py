@@ -111,11 +111,12 @@ class SupportOperationsHC5Tests(TestCase):
         SupportTicket.objects.filter(pk=self.ticket.pk).update(created_at=now-timedelta(hours=3), due_at=now-timedelta(hours=1))
         comment = SupportTicketComment.objects.create(ticket=self.ticket, author_employee=self.manager, body="First public reply")
         SupportTicketComment.objects.filter(pk=comment.pk).update(created_at=now-timedelta(hours=2))
-        response = self.client.get(reverse("internal_ops:tickets"), {"overdue": "1"})
-        self.assertEqual(response.context["overdue_count"], 1)
-        self.assertEqual(response.context["unassigned_count"], 1)
-        self.assertEqual(response.context["avg_response_hours"], 1.0)
-        self.assertEqual(response.context["ticket_page"].paginator.count, 1)
+        response = self.client.get(reverse("internal_ops:support_command"))
+        self.assertEqual(response.context["readings"]["overdue"], 1)
+        self.assertEqual(response.context["readings"]["unassigned"], 1)
+        self.assertEqual(response.context["readings"]["response_seconds"], 3600)
+        directory = self.client.get(reverse("internal_ops:tickets"), {"overdue": "1"})
+        self.assertEqual(len(directory.context["tickets"]), 1)
 
     def test_notification_failure_recovery_is_idempotent(self):
         self.client.force_login(self.customer)

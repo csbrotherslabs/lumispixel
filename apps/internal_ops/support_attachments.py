@@ -44,12 +44,20 @@ def validate_support_attachment(upload):
 
 def create_support_attachment(*, ticket, upload, comment=None, user=None, employee=None, is_internal=False):
     validate_support_attachment(upload)
+    if comment is not None and (comment.ticket_id != ticket.pk or comment.is_internal != is_internal):
+        raise ValidationError("Attachment must match its ticket and conversation audience.")
+    if comment is None and is_internal:
+        raise ValidationError("Private attachments require an internal note.")
+    if bool(user) == bool(employee):
+        raise ValidationError("Exactly one attachment author is required.")
+    if comment is not None and (comment.author_user_id != getattr(user,"pk",None) or comment.author_employee_id != getattr(employee,"pk",None)):
+        raise ValidationError("Attachment author must match the comment author.")
     return SupportTicketAttachment.objects.create(
         ticket=ticket,
         comment=comment,
         file=upload,
-        original_name=os.path.basename(upload.name)[:255],
-        content_type=getattr(upload, "content_type", "") or "",
+        original_name="".join(ch for ch in os.path.basename(upload.name.replace("\\","/")) if ord(ch)>=32 and ord(ch)!=127)[:255] or "attachment",
+        content_type=(getattr(upload, "content_type", "") or "")[:120],
         size_bytes=upload.size,
         uploaded_by_user=user,
         uploaded_by_employee=employee,

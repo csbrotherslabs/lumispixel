@@ -15,7 +15,10 @@ from .organization_views import (department_list, department_detail, department_
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
 from .system_views import system_alert_action, system_monitor
-from .ticket_views import ticket_detail, ticket_list
+from .ticket_views import ticket_detail, ticket_list, support_command, bulk_assign, assignee_options
+from .support_productivity import reply_library
+from .support_intelligence import support_intelligence
+from .support_queue_views import queues, sla_policies
 from .workspace_navigation import workspace_options
 
 app_name = "internal_ops"
@@ -45,6 +48,13 @@ urlpatterns = [
     path("customers/photographers/", photographer_list, name="photographer_list"),
     path("customers/photographers/<int:workspace_id>/", photographer_detail, name="photographer_detail"),
     path("tickets/", ticket_list, name="tickets"),
+    path("tickets/overview/", support_command, name="support_command"),
+    path("tickets/queues/", queues, name="support_queues"),
+    path("tickets/sla-policies/", sla_policies, name="support_sla_policies"),
+    path("tickets/bulk-assign/", bulk_assign, name="support_bulk_assign"),
+    path("tickets/intelligence/", support_intelligence, name="support_intelligence"),
+    path("tickets/reply-library/", reply_library, name="support_reply_library"),
+    path("tickets/<str:reference>/assignees/", assignee_options, name="support_assignee_options"),
     path("tickets/<str:reference>/", ticket_detail, name="ticket_detail"),
     path("people/overview/", employee_command, name="employee_command"),
     path("people/onboarding/", employee_onboarding, name="employee_onboarding"),

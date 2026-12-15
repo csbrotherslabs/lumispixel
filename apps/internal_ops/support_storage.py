@@ -33,10 +33,22 @@ class SupportAttachmentStorage(Storage):
         return self._name(filename)
 
     def _open(self, name, mode="rb"):
-        return self.backend().open(self._name(name), mode)
+        backend=self.backend()
+        key=self._name(name)
+        if isinstance(backend,FileSystemStorage):
+            root=Path(backend.location).resolve()
+            if not Path(backend.path(key)).resolve().is_relative_to(root):
+                raise SuspiciousFileOperation("Invalid private attachment location.")
+        return backend.open(key,mode)
 
     def _save(self, name, content):
-        return self.backend().save(self._name(name), content)
+        backend=self.backend()
+        key=self._name(name)
+        if isinstance(backend,FileSystemStorage):
+            root=Path(backend.location).resolve()
+            if not Path(backend.path(key)).resolve().is_relative_to(root):
+                raise SuspiciousFileOperation("Invalid private attachment location.")
+        return backend.save(key,content)
 
     def exists(self, name):
         return self.backend().exists(self._name(name))

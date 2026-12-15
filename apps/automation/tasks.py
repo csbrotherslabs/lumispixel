@@ -34,4 +34,6 @@ def reconcile_jobs():
 @shared_task
 def reconcile_support_notifications():
     from apps.internal_ops.support_notification_events import scan_due_events
+    from apps.internal_ops.support_sla import scan_due_clocks
+    scan_due_clocks()
     return scan_due_events()

@@ -1,0 +1,13 @@
+<form method="get" class="iw8-period">
+  <label for="{{ period_id }}">Reporting period</label>
+  <div class="iw8-period-field">
+    <i class="bi bi-calendar3 iw8-period-calendar" aria-hidden="true"></i>
+    <select id="{{ period_id }}" name="days">
+      <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 days</option>
+      <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 days</option>
+      <option value="90" {% if days == 90 %}selected{% endif %}>Last 90 days</option>
+    </select>
+    <i class="bi bi-chevron-down iw8-period-chevron" aria-hidden="true"></i>
+  </div>
+  <button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control iw8-hero-action">Apply</button>
+</form>
