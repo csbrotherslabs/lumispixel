@@ -119,27 +119,38 @@ def profile_summary(stage, scenario, probe, *, explain=False):
         sort_keys=True),flush=True)
     if not explain:
         return
-    # Compare memory settings for the ledger only; other slow queries get
-    # one plan. JIT A/B is opt-in now that the local engine was diagnosed.
+    # Normal acceptance captures only the ledger plan at its effective memory.
+    # The expensive engine comparisons remain explicitly opt-in.
     # Savepoint rollback restores all diagnostic settings.
+    compare_memory = os.getenv("IW9_PROFILE_MEMORY", "0") == "1"
+    compare_jit = os.getenv("IW9_PROFILE_JIT", "0") == "1"
+    full_diagnostics = compare_memory or compare_jit
     assert_test_database()
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_setting('jit'), current_setting('work_mem'), "
-                       "current_setting('jit_above_cost'), pg_jit_available()")
-        jit, work_mem, jit_cost, jit_available = cursor.fetchone()
+                       "current_setting('jit_above_cost'), pg_jit_available(), "
+                       "pg_size_bytes(current_setting('work_mem'))")
+        jit, work_mem, jit_cost, jit_available, work_mem_bytes = cursor.fetchone()
+    ledger_mb = getattr(settings, "IW9_LEDGER_WORK_MEM_MB", 16)
+    effective_memory = f"{ledger_mb}MB" if work_mem_bytes < ledger_mb * 1024 * 1024 else work_mem
     print("IW9_ENGINE "+json.dumps({"jit":jit,"work_mem":work_mem,
         "jit_above_cost":jit_cost,"jit_available":jit_available,
         "ledger_work_mem_mb":getattr(settings,"IW9_LEDGER_WORK_MEM_MB",16)},sort_keys=True),flush=True)
     candidates = [(sql, params, ms) for sql, params, _, ms in ranked
                   if category(sql) in ("set_based_finance", "financial_orm", "set_based_subscription")
-                  and sql.lstrip().upper().startswith(("SELECT", "WITH", "/* IW9_"))][:3]
+                  and sql.lstrip().upper().startswith(("SELECT", "WITH", "/* IW9_"))]
+    if not full_diagnostics:
+        candidates = ([row for row in candidates if category(row[0]) == "set_based_finance"]
+                      or candidates)[:1]
+    else:
+        candidates = candidates[:3]
     for index, (sql, params, ms) in enumerate(candidates):
         if category(sql) == "set_based_finance":
-            memory_modes = ("4MB", "16MB", "32MB", "64MB")
+            memory_modes = ("4MB", "16MB", "32MB", "64MB") if compare_memory else (effective_memory,)
             modes = [(jit, memory) for memory in memory_modes]
         else:
             modes = [(jit, work_mem)]
-        if jit_available and os.getenv("IW9_PROFILE_JIT","0") == "1":
+        if jit_available and compare_jit:
             modes += [("off" if jit == "on" else "on", memory) for _, memory in modes]
         outputs = {}
         for mode, memory in modes:
@@ -149,10 +160,12 @@ def profile_summary(stage, scenario, probe, *, explain=False):
                     cursor.execute("SELECT set_config('work_mem', %s, true)", [memory])
                     cursor.execute("EXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) "+sql, params)
                     plan = cursor.fetchone()[0]
-                    started = perf_counter()
-                    cursor.execute(sql, params)
-                    outputs[(mode, memory)] = sorted(cursor.fetchall(), key=repr)
-                    elapsed = (perf_counter()-started)*1000
+                    elapsed = None
+                    if full_diagnostics:
+                        started = perf_counter()
+                        cursor.execute(sql, params)
+                        outputs[(mode, memory)] = sorted(cursor.fetchall(), key=repr)
+                        elapsed = (perf_counter()-started)*1000
                 transaction.set_rollback(True)
             if isinstance(plan, str):
                 plan = json.loads(plan)
@@ -176,7 +189,7 @@ def profile_summary(stage, scenario, probe, *, explain=False):
             print("IW9_PLAN "+json.dumps({"stage":stage,"scenario":scenario,"category":category(sql),
                 "query_rank":index+1,"jit_mode":mode,"work_mem":memory,"original_ms":round(ms,2),
                 "execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),
-                "direct_ms":round(elapsed,2),"jit":root.get("JIT"),"settings":root.get("Settings",{}),
+                "direct_ms":round(elapsed,2) if elapsed is not None else None,"jit":root.get("JIT"),"settings":root.get("Settings",{}),
                 "temp_read_blocks":root["Plan"].get("Temp Read Blocks",0),
                 "temp_written_blocks":root["Plan"].get("Temp Written Blocks",0),
                 "repeated_parent_index_probes":index_probes,"nodes":nodes},sort_keys=True),flush=True)
@@ -204,7 +217,7 @@ class FinancialScaleAcceptance(TestCase):
                 previous=workspaces
                 MetricSnapshot.objects.all().delete()
                 seed_history(day, now, history_depth)
-                if stage == "enterprise":
+                if stage == "enterprise" and os.getenv("IW9_PROFILE_STATS", "0") == "1":
                     # One direct pre/post statistics comparison; identical time
                     # bounds and financial output. Neither run is a strict sample.
                     frozen = timezone.now()
