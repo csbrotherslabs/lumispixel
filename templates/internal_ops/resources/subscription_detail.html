@@ -17,8 +17,8 @@
   <p class="ops-callout">Creates a high-risk approval. The plan changes only after an authorized operator executes the approved request.</p>
   <form method="post" action="{% url 'internal_ops:request_plan_override' %}" class="ops-form lp-internal-form">
     {% csrf_token %}<input type="hidden" name="photographer" value="{{ subscription.photographer_id }}">
-    <label for="iw9-target-plan">Target plan<select id="iw9-target-plan" name="plan" required autofocus><option value="">Choose plan</option>{% for plan in override_plans %}<option value="{{ plan.code }}">{{ plan.name }}</option>{% endfor %}</select></label>
-    <label for="iw9-override-reason">Business reason<textarea id="iw9-override-reason" name="reason" rows="4" required placeholder="Document the business reason for this request."></textarea></label>
+    <label for="iw9-target-plan"><span id="iw9-target-plan-label">Target plan</span><select id="iw9-target-plan" aria-labelledby="iw9-target-plan-label" name="plan" required autofocus><option value="">Choose plan</option>{% for plan in override_plans %}<option value="{{ plan.code }}">{{ plan.name }}</option>{% endfor %}</select></label>
+    <label for="iw9-override-reason"><span id="iw9-override-reason-label">Business reason</span><textarea id="iw9-override-reason" aria-labelledby="iw9-override-reason-label" name="reason" rows="4" required placeholder="Document the business reason for this request."></textarea></label>
     <button class="ops-btn lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">Create approval request</button>
   </form>
 </dialog>{% endif %}
