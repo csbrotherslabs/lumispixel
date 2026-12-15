@@ -5361,6 +5361,8 @@ def financial_action(request, action):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create","credit_apply":"create"})
+        if action == "credit_apply" and not request.studio_access.allows_action("financials.update"):
+            raise PermissionDenied
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     """Run a confirmed financial mutation and return refresh targets to the client."""
@@ -5410,7 +5412,7 @@ def financial_action(request, action):
     return JsonResponse({
         "ok": True, "duplicate": duplicate, "record_type": record.__class__.__name__, "record_id": record.pk,
         "invoice_id": invoice.pk, "detail_url": reverse("photographer_workspace:financial_record_detail", args=[action, record.pk]),
-        "message": {"payment": "Payment recorded.", "refund": "Refund completed.", "credit": "Credit added."}[action],
+        "message": {"payment": "Payment recorded.", "refund": "Refund recorded. No funds were transferred.", "credit": "Credit issued."}[action],
     })
 
 
@@ -5422,7 +5424,7 @@ def financial_record_detail_view(request, record_type, pk):
                                      getattr(request.studio, "default_currency", "USD"))
     if detail is None:
         return JsonResponse({"error": "This financial record was not found."}, status=404)
-    detail["can_apply"] = detail.get("can_apply", False) and (request.studio_access.membership is None or request.studio_access.allows_action("financials.create"))
+    detail["can_apply"] = detail.get("can_apply", False) and (request.studio_access.membership is None or (request.studio_access.allows_action("financials.create") and request.studio_access.allows_action("financials.update")))
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         if record_type == "invoice":
             return redirect(detail["invoice_url"])

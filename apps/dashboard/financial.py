@@ -79,8 +79,8 @@ def _dated(queryset, field, start, end):
 
 def scoped_financial_records(profile, start, end, today=None, currency="USD"):
     """Selected-currency recorded flows; current outstanding across all issue dates."""
-    if currency not in SUPPORTED_CURRENCIES:
-        raise ValueError("Unsupported reporting currency.")
+    # Filter the stored code exactly, including legacy workspace defaults.
+    # Writers and internal reconciled reports validate supported currencies.
     today = today or timezone.localdate()
     invoices = ClientInvoice.objects.for_photographer(profile).filter(currency=currency,
         status__in=("sent", "partially_paid", "paid"))

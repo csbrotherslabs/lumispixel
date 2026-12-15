@@ -164,3 +164,28 @@ class FinancialIntegrityTests(TestCase):
         self.assertEqual(self.client.post(url, data).status_code, 200)
         self.assertEqual(credit.applications.count(), 1)
         self.assertContains(self.client.get(reverse("photographer_workspace:financial_record_detail", args=["credit", credit.pk])), "Credit applications")
+
+    def test_cross_workspace_credit_is_not_applicable(self):
+        credit = self.credit()
+        User = get_user_model()
+        outsider = User.objects.create_user(email="iw9b-outsider@example.invalid", password="test-password",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER, account_status="active", email_verified=True)
+        studio = PhotographerProfile.objects.create(user=outsider, slug="iw9b-outsider", onboarding_completed=True)
+        with self.assertRaises(ValidationError):
+            use_credit(studio, credit.pk, "10", submission_key="foreign")
+        self.assertFalse(credit.applications.exists())
+
+    def test_credit_settlement_suppresses_booking_balance_reminder(self):
+        from apps.clients.models import ClientSession
+        from apps.dashboard.financial_automation import outstanding_booking
+        booking = ClientSession.objects.create(photographer=self.profile, client=self.customer,
+            session_type="Portrait", starts_at=timezone.now()+timedelta(days=1), status="confirmed",
+            pricing_confirmed=True, booking_value=100, payment_currency="USD")
+        self.invoice.booking = booking
+        self.invoice.save(update_fields=["booking"])
+        credit = self.credit(amount="100")
+        use_credit(self.profile, credit.pk, "100", submission_key="cover")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.amount_paid, Decimal("0"))
+        self.assertEqual(self.invoice.status, "paid")
+        self.assertEqual(outstanding_booking(booking), Decimal("0"))

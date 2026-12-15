@@ -91,32 +91,38 @@ def _chart_points(values, maximum):
 
 
 def _status_rows(profile, start, end, currency, today):
-    invoices = with_balances(_invoice_scope(profile, start, end, currency))
-    balance = F("balance_due")
-    overdue = invoices.filter(due_date__lt=today).exclude(status=ClientInvoice.Status.PAID)
+    invoices = with_balances(_invoice_scope(profile, start, end, currency).filter(
+        status__in=("sent", "partially_paid", "paid")))
+    open_rows = invoices.filter(balance_due__gt=0)
+    not_overdue = Q(due_date__gte=today) | Q(due_date=None)
     groups = [
-        ("paid", "Paid", invoices.filter(status=ClientInvoice.Status.PAID), F("total")),
-        ("partial", "Partially paid", invoices.filter(Q(due_date__gte=today) | Q(due_date=None), status=ClientInvoice.Status.PARTIALLY_PAID), balance),
-        ("awaiting", "Awaiting payment", invoices.filter(Q(due_date__gte=today) | Q(due_date=None), status__in=(ClientInvoice.Status.DRAFT, ClientInvoice.Status.SENT)), balance),
-        ("overdue", "Overdue", overdue, balance),
+        ("paid", "Settled", invoices.filter(balance_due=0), F("total")),
+        ("partial", "Partially settled", open_rows.filter(not_overdue, status=ClientInvoice.Status.PARTIALLY_PAID), F("balance_due")),
+        ("awaiting", "Awaiting payment", open_rows.filter(not_overdue).exclude(status=ClientInvoice.Status.PARTIALLY_PAID), F("balance_due")),
+        ("overdue", "Overdue", open_rows.filter(due_date__lt=today), F("balance_due")),
     ]
     raw = []
     for key, label, queryset, amount in groups:
         total = queryset.aggregate(value=Coalesce(Sum(amount), Value(ZERO), output_field=MONEY_FIELD))["value"]
         raw.append((key, label, queryset.count(), total))
+    count_total = sum(item[2] for item in raw)
+    return [{"key": key, "label": label, "count": count, "total": total,
+             "formatted_total": format_currency(total, currency),
+             "percentage": int((Decimal(count) / count_total * 100).quantize(Decimal("1"))) if count_total else 0}
+            for key, label, count, total in raw]
+
+
+def _adjustments(profile, start, end, currency):
     refunds = PaymentRefund.objects.for_photographer(profile).filter(
-        payment__invoice__currency=currency, payment__invoice__status__in=("sent", "partially_paid", "paid"), payment__status=InvoicePayment.Status.COMPLETED,
-        status=PaymentRefund.Status.COMPLETED, refunded_at__date__gte=start, refunded_at__date__lte=end)
+        payment__invoice__currency=currency, payment__invoice__status__in=("sent", "partially_paid", "paid"),
+        payment__status=InvoicePayment.Status.COMPLETED, status=PaymentRefund.Status.COMPLETED,
+        refunded_at__date__gte=start, refunded_at__date__lte=end)
     credits = CreditApplication.objects.filter(credit__in=InvoiceCredit.objects.for_photographer(profile).filter(
         invoice__currency=currency, invoice__status__in=("sent", "partially_paid", "paid")).exclude(status=InvoiceCredit.Status.VOID),
         currency=currency, applied_at__date__gte=start, applied_at__date__lte=end)
-    raw.append(("refunded", "Recorded refunds", refunds.count(), refunds.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]))
-    raw.append(("credited", "Credits applied", credits.count(), credits.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]))
-    relevant_total = sum((item[3] for item in raw), ZERO)
-    return [{"key": key, "label": label, "count": count, "total": total,
-             "formatted_total": format_currency(total, currency),
-             "percentage": int((total / relevant_total * Decimal("100")).quantize(Decimal("1"))) if relevant_total else 0}
-            for key, label, count, total in raw]
+    return [{"view": view, "label": label, "count": rows.count(), "formatted_total": format_currency(
+        rows.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"], currency)}
+        for view, label, rows in (("refunds", "Recorded refunds (cash)", refunds), ("credits", "Recorded credit applications (non-cash)", credits))]
 
 
 def financial_analytics(profile, range_key, currency="USD", today=None):
@@ -140,4 +146,5 @@ def financial_analytics(profile, range_key, currency="USD", today=None):
             "current_points": _chart_points(current, maximum), "previous_points": _chart_points(previous, maximum),
             "current_total": format_currency(current_total, currency), "previous_total": format_currency(previous_total, currency),
             "has_revenue": any(current) or any(previous), "summary": summary,
-            "statuses": _status_rows(profile, start, window.end, currency, today)}
+            "statuses": _status_rows(profile, start, window.end, currency, today),
+            "adjustments": _adjustments(profile, start, window.end, currency)}

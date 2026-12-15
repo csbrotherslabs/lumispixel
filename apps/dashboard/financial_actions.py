@@ -24,9 +24,13 @@ def money(value, field="amount"):
 
 
 def _fee(value):
-    if value in (None, "", "0", "0.00", 0):
-        return ZERO
-    return money(value, "processor_fee")
+    try:
+        fee = Decimal(str(value or "0")).quantize(CENT, rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError({"processor_fee": "Enter a valid processor fee."})
+    if not fee.is_finite() or fee < ZERO or fee >= Decimal("10000000000"):
+        raise ValidationError({"processor_fee": "Enter a valid nonnegative processor fee."})
+    return fee
 
 
 def _invoice_status(invoice):
@@ -100,6 +104,8 @@ def issue_refund(profile, data):
     if duplicate:
         if str(duplicate.payment_id) != str(data.get("payment")) or duplicate.amount != money(data.get("amount")):
             raise ValidationError("Submission key already belongs to a different refund.")
+        if duplicate.status != PaymentRefund.Status.COMPLETED:
+            raise ValidationError("The existing refund is not completed; reconcile its status first.")
         return duplicate, True
     payment = (InvoicePayment.objects.select_for_update().for_photographer(profile)
                .select_related("invoice").filter(pk=data.get("payment"), status=InvoicePayment.Status.COMPLETED).first())

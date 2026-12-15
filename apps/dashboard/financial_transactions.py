@@ -21,7 +21,8 @@ SORTS = {
 
 def _decimal(value):
     try:
-        return Decimal(value) if value else None
+        amount = Decimal(value) if value else None
+        return amount if amount is None or amount.is_finite() else None
     except InvalidOperation:
         return None
 
@@ -68,13 +69,14 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
     window = date_window(filters.get("range") or "this_month")
     bookings = ClientSession.objects.for_photographer(profile).exclude(status=ClientSession.Status.CANCELLED).order_by("-starts_at")
     prefetch = Prefetch("client__sessions", queryset=bookings, to_attr="transaction_bookings")
-    invoices = ClientInvoice.objects.for_photographer(profile).select_related("client").prefetch_related(prefetch)
+    safe_credits = InvoiceCredit.objects.for_photographer(profile)
+    invoices = ClientInvoice.objects.for_photographer(profile).select_related("client").prefetch_related(prefetch, Prefetch("credits", queryset=safe_credits))
     payments = InvoicePayment.objects.for_photographer(profile).select_related("invoice__client").prefetch_related(
-        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"))
+        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"), Prefetch("invoice__credits", queryset=safe_credits))
     refunds = PaymentRefund.objects.for_photographer(profile).select_related("payment__invoice__client").prefetch_related(
-        Prefetch("payment__invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"))
+        Prefetch("payment__invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"), Prefetch("payment__invoice__credits", queryset=safe_credits))
     credits = InvoiceCredit.objects.for_photographer(profile).select_related("invoice__client").prefetch_related(
-        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"))
+        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"), Prefetch("invoice__credits", queryset=safe_credits))
 
     query, client, booking = filters.get("q", ""), filters.get("client", ""), filters.get("booking", "")
     if client:
