@@ -119,10 +119,10 @@ def scan_booking_reminders():
 
 def financial_metrics():
     from django.db.models import Count, Q
-    from apps.internal_ops.financial_operations import financial_scope, grouped_balances
+    from apps.internal_ops.financial_operations import financial_scope, reconciliation_projection
     _, payments, _, _, _, completed, _, balances, checks = financial_scope()
-    valid = not any(rows.exists() for _, rows in checks)
-    grouped = grouped_balances(balances, timezone.localdate()) if valid else []
+    counts, _, grouped = reconciliation_projection(checks, balances, timezone.localdate())
+    valid = not any(counts)
     emails = EmailDelivery.objects.filter(lifecycle_kind__in=["invoice.email", "payment.receipt", "booking.balance"])
     return {
         "upcoming_payments": sum(row["upcoming_count"] for row in grouped) if valid else None,

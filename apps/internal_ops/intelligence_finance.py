@@ -6,7 +6,7 @@ from apps.clients.financial_ledger import ZERO
 from apps.clients.models import CreditApplication, InvoicePayment
 from apps.notifications.models import EmailDelivery
 from apps.notifications.business_reconciliation import missing_email_queries
-from .financial_operations import financial_scope, grouped_balances
+from .financial_operations import financial_scope, reconciliation_projection
 from .intelligence_contracts import REGISTRY, Reading, authorize, require_elapsed_period
 
 
@@ -25,12 +25,11 @@ def _currency_readings(query, key, currency_field, value_field="amount", conditi
 
 def _financial_readings(period, *, include_reconciliation=False):
     invoices, payments, refunds, credits, issued, completed, returned, balances, checks = financial_scope()
-    counts = [rows.count() for _, rows in checks] if include_reconciliation else None
-    invalid = any(counts) if counts is not None else any(rows.exists() for _, rows in checks)
+    counts, _, grouped = reconciliation_projection(checks, balances, timezone.now().date())
+    invalid = any(counts)
     if invalid:
         result = [Reading(key, None, status="unavailable") for key in REGISTRY if key.startswith("finance.")]
     else:
-        grouped = grouped_balances(balances, timezone.now().date())
         currencies = tuple(row["currency"] for row in grouped)
         period_payments = _in_period(completed, "paid_at", period)
         period_refunds = _in_period(returned, "refunded_at", period)

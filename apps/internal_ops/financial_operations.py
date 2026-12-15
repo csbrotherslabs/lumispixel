@@ -61,6 +61,34 @@ def grouped_balances(balances, today):
         undated_count=Count("pk", filter=open_balance & undated)))
 
 
+def reconciliation_projection(checks, balances, today, *, samples=False, reference=False):
+    """Preserve all 15 check categories and bounded authorized samples.
+
+    Ten ownership/status/currency predicates retain the canonical ORM checks.
+    Five ledger checks and stock share a set-based PostgreSQL statement.
+    """
+    from .financial_reconciliation_sql import CHECK_LABELS, ledger_projection
+    optimized = connection.vendor == "postgresql" and not reference
+    ledger, grouped = ledger_projection(today, samples=samples) if optimized else ({}, [])
+    exceptions = []
+    counts = []
+    for label, rows in checks:
+        if label in ledger:
+            count, ids = ledger[label]
+        else:
+            count = rows.count()
+            ids = list(rows.order_by("pk").values_list("pk", flat=True)[:10]) if count and samples else []
+        counts.append(count)
+        if count:
+            exceptions.append({"label": label, "count": count, "model": rows.model._meta.label_lower,
+                               "sample": ids})
+    if any(counts):
+        grouped = []
+    elif not optimized:
+        grouped = grouped_balances(balances, today)
+    return counts, exceptions, sorted(grouped, key=lambda row: row["currency"])
+
+
 def financial_report(user, days="30"):
     # Normal PostgreSQL requests observe one coherent database snapshot.
     # Existing outer test/worker transactions own their isolation level.
@@ -79,15 +107,9 @@ def _financial_report(user, days="30"):
     start = now - timedelta(days=days)
     today = timezone.localdate()
     invoices, payments, refunds, credits, issued, completed, returned, balances, checks = financial_scope()
-    exceptions = []
-    for label, rows in checks:
-        count = rows.count()
-        if count:
-            exceptions.append({"label": label, "count": count, "model": rows.model._meta.label_lower,
-                "sample": list(rows.order_by("pk").values_list("pk", flat=True)[:10]) if actor.is_superuser else []})
+    counts, exceptions, grouped = reconciliation_projection(checks, balances, today, samples=actor.is_superuser)
     valid = not exceptions
     currency_rows = []
-    grouped = grouped_balances(balances, today) if valid else []
     if valid:
         groups = {row["currency"]: row.copy() for row in grouped}
         def merge(rows, field, metrics):
