@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.db import connection
 from django.db.models import CharField, Count, DecimalField, F, Q, Sum, Value
 from django.db.models.functions import Cast, Coalesce
@@ -30,6 +31,7 @@ from .ai_processing import pipeline_counts, processing_rows, attempt_rows, worke
 from .ai_credit_intelligence import ledger_summary, reconciliation_context, approval_context
 from .storage_intelligence import format_bytes, storage_population, platform_capacity, quota_fields, reconciliation, upload_context, deletion_context
 from .storage_inventory import inventory_summary
+from .storage_intelligence import storage_health, capacity_presentation, _id as storage_workspace_id
 from .infrastructure_intelligence import cost_context
 
 
@@ -172,6 +174,7 @@ def storage_operations(request):
                                         galleries=Count("pk"))
             context.update(total_storage=_format_bytes(totals["total"]), gallery_count=totals["galleries"])
             context["capacity"] = platform_capacity()
+            context["storage_health"] = storage_health()
             context["inventory"] = inventory_summary()
             context["physical_display"] = format_bytes(context["inventory"].get("observed_bytes"))
         if q:
@@ -182,15 +185,27 @@ def storage_operations(request):
         context.update(largest_galleries=[{"gallery_id": row["pk"], "workspace": workspace_label(row["photographer_id"]),
             "storage_used": row["storage_used"], "storage_display": _format_bytes(row["storage_used"]),
             "image_count": row["image_count"], "updated_at": row["updated_at"]} for row in gallery_rows], gallery_nav=gallery_nav)
+        maximum=max((row["storage_used"] for row in context["largest_galleries"]),default=0)
+        for row in context["largest_galleries"]:
+            row["relative_percent"]=max(0,min(100,int(Decimal(row["storage_used"])*100/maximum))) if maximum>0 else 0
     if section in ("overview", "workspaces"):
         workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
-        context.update(workspace_rows=_photographer_rows(purpose="storage", ids=[row["pk"] for row in workspace_ids]),
+        context.update(workspace_rows=[capacity_presentation(row) for row in _photographer_rows(purpose="storage", ids=[row["pk"] for row in workspace_ids])],
                        workspace_nav=workspace_nav)
+        if section=="workspaces" and request.GET.get("inspect"):
+            selected=storage_workspace_id(request.GET["inspect"])
+            evidence=reconciliation(request,selected=selected,preview=True)
+            selected_rows=_photographer_rows(purpose="storage",ids=[selected])
+            if not selected_rows:
+                raise Http404("Unknown workspace")
+            context["storage_inspect"]={**evidence,"row":capacity_presentation(selected_rows[0])}
     if section == "reconciliation":
         context.update(reconciliation(request))
     if section == "inventory":
         context["inventory"] = inventory_summary()
+        inventory_total=context["inventory"].get("observed_bytes",0)
         for asset in context["inventory"].get("assets", []):
+            asset["share_percent"]=int(Decimal(asset.get("current_bytes",0)+asset.get("retained_bytes",0))*100/inventory_total) if inventory_total>0 else 0
             asset["current_display"] = format_bytes(asset.get("current_bytes"))
             asset["retained_display"] = format_bytes(asset.get("retained_bytes"))
         context["physical_display"] = format_bytes(context["inventory"].get("observed_bytes"))

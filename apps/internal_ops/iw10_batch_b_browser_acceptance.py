@@ -13,6 +13,23 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
         owner = User.objects.create_user(email="iw10-profile-browser@example.invalid",
             password="test-password", primary_role=User.PrimaryRole.PHOTOGRAPHER)
         self.workspace_id = PhotographerProfile.objects.create(user=owner, slug="iw10-profile-browser").pk
+        from django.conf import settings
+        from django.utils import timezone
+        from datetime import timedelta
+        from apps.galleries.models import Gallery, GalleryPhoto, GalleryMultipartUpload, GalleryStorageDeletion
+        gallery=Gallery.objects.create(photographer_id=self.workspace_id, name="PRIVATE-IW10-BROWSER-GALLERY",
+            slug="iw10-browser-gallery", storage_used=2048, image_count=1)
+        self.gallery_id=gallery.pk
+        GalleryPhoto.objects.create(photographer_id=self.workspace_id,gallery=gallery,
+            file=f"galleries/{self.workspace_id}/{gallery.pk}/originals/"+("a"*32)+".jpg",
+            original_name="PRIVATE-IW10-BROWSER-PHOTO",file_size=1024,status="completed")
+        upload=GalleryMultipartUpload.objects.create(photographer_id=self.workspace_id,gallery=gallery,
+            object_key=f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/galleries/{self.workspace_id}/{gallery.pk}/originals/"+("b"*32)+".jpg",
+            upload_id="PRIVATE-IW10-BROWSER-UPLOAD",original_name="private.jpg",content_type="image/jpeg",file_size=512)
+        GalleryMultipartUpload.objects.filter(pk=upload.pk).update(last_activity_at=timezone.now()-timedelta(seconds=settings.B2_MULTIPART_STALE_AFTER_SECONDS+10))
+        GalleryStorageDeletion.objects.create(storage_backend="b2",object_key="PRIVATE-IW10-BROWSER-DELETE",
+            photographer_id=self.workspace_id,gallery_id=gallery.pk,attempts=settings.GALLERY_STORAGE_DELETION_MAX_ATTEMPTS,
+            last_error="PRIVATE-IW10-BROWSER-ERROR")
 
     def test_bookmarks_drawer_and_responsive_layout(self):
         origin = urlsplit(self.live_server_url)
@@ -86,6 +103,25 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("State", exact=True)).to_have_value("exhausted")
                     assert_layout(width, "Filtered deletions")
+                    expect(page.get_by_role("cell",name="Exhausted",exact=True)).to_be_visible()
+                    nav.get_by_role("link", name="Photographer storage", exact=True).click()
+                    expect(page.get_by_role("meter",name="Committed quota")).to_be_visible()
+                    page.get_by_role("link",name="View details").first.click()
+                    drawer=page.get_by_role("dialog")
+                    expect(drawer).to_be_visible()
+                    expect(drawer.get_by_text("Review mismatch",exact=False)).to_be_visible()
+                    expect(drawer.get_by_role("link",name="Full reconciliation")).to_be_visible()
+                    expect(drawer.locator("header")).to_be_in_viewport()
+                    expect(drawer.locator("footer")).to_be_in_viewport()
+                    page.keyboard.press("Escape")
+                    expect(drawer).not_to_be_visible()
+                    expect(page.get_by_role("button",name="Open workspace details")).to_be_focused()
+                    assert_layout(width,"Populated capacity drawer")
+                    nav.get_by_role("link",name="Overview",exact=True).click()
+                    expect(page.get_by_text("Operational health",exact=True)).to_be_visible()
+                    expect(page.get_by_role("link",name="Stale upload candidates 1")).to_be_visible()
+                    expect(page.get_by_text("PRIVATE-IW10-BROWSER-GALLERY",exact=True)).to_have_count(0)
+                    assert_layout(width,"Populated storage overview")
                     cost_url = self.live_server_url + reverse("internal_ops:infrastructure_economics")
                     self.assertEqual(page.goto(cost_url, wait_until="load").status, 200)
                     for section in ("Overview", "Provider costs", "Rate cards", "Allocations", "Unit economics"):

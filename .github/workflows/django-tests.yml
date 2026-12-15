@@ -422,6 +422,19 @@ jobs:
           path: iw10-history-functional.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Focused IW10 premium storage acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_storage_premium apps.internal_ops.test_iw10_batch_d apps.internal_ops.test_iw10_batch_f --verbosity 2 2>&1 | tee iw10-storage-premium-functional.log
+          python scripts/report_test_skips.py iw10-storage-premium-functional.log --no-skips
+      - name: Preserve IW10 premium storage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-storage-premium-functional
+          path: iw10-storage-premium-functional.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run Django test suite
         run: |
           set -o pipefail

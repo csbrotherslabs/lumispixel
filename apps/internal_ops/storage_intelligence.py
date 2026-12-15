@@ -48,8 +48,12 @@ def platform_capacity_counts():
 
 def platform_capacity():
     used,held,count=platform_capacity_counts()
+    total=used+held
     return {"quota_used":format_bytes(used),"reserved":format_bytes(held),
-            "committed":format_bytes(used+held),"active_uploads":count}
+            "committed":format_bytes(total),"active_uploads":count,
+            "billed_percent":int(Decimal(used)*100/total) if total>0 else 0,
+            "reserved_percent":100-int(Decimal(used)*100/total) if total>0 else 0,
+            "has_commitment":total>0}
 
 
 def quota_fields(pop, allowance):
@@ -71,8 +75,8 @@ def _id(value):
     return int(value)
 
 
-def reconciliation(request):
-    raw=request.GET.get("workspace","").strip()
+def reconciliation(request, *, selected=None, preview=False):
+    raw=request.GET.get("workspace","").strip() if selected is None else str(selected)
     if not raw:
         rows,nav=window(request,PhotographerProfile.objects.values("pk"),("pk",),key="cursor_storage_reconcile")
         return {"reconcile_workspaces":[{"id":row["pk"],"label":workspace_label(row["pk"])} for row in rows],"reconcile_nav":nav}
@@ -82,7 +86,11 @@ def reconciliation(request):
         raise Http404("Unknown workspace")
     pop=pop[0]
     galleries=Gallery._base_manager.filter(photographer_id=workspace)
-    rows,nav=window(request,galleries.values("pk","storage_used","image_count"),("pk",),key="cursor_storage_gallery")
+    if preview:
+        rows=list(galleries.order_by("-storage_used","-pk").values("pk","storage_used","image_count")[:5])
+        nav={}
+    else:
+        rows,nav=window(request,galleries.values("pk","storage_used","image_count"),("pk",),key="cursor_storage_gallery")
     ids=[r["pk"] for r in rows]
     photos=consistent(GalleryPhoto.objects.filter(gallery_id__in=ids,photographer_id=workspace,
         status=GalleryPhoto.Status.COMPLETED)).exclude(file="")
@@ -106,12 +114,7 @@ def upload_context(request):
     status=request.GET.get("state","")
     if status not in ("","active","stale","completed","aborted","conflict"):
         raise Http404("Unknown upload filter")
-    qs=consistent(GalleryMultipartUpload.objects.all()).filter(gallery_id__in=consistent(Gallery.objects.all()).values("pk"))
-    cutoff=timezone.now()-timedelta(seconds=settings.B2_MULTIPART_STALE_AFTER_SECONDS)
-    active=Q(completed_at__isnull=True,aborted_at__isnull=True)
-    stale=active & (Q(last_activity_at__lt=cutoff)|Q(last_activity_at__isnull=True,created_at__lt=cutoff))
-    predicates={"active":active,"stale":stale,"completed":Q(completed_at__isnull=False,aborted_at__isnull=True),
-        "aborted":Q(aborted_at__isnull=False,completed_at__isnull=True),"conflict":Q(completed_at__isnull=False,aborted_at__isnull=False)}
+    qs,predicates,cutoff=multipart_population()
     counts=qs.aggregate(**{k:Count("pk",filter=v) for k,v in predicates.items()})
     if status: qs=qs.filter(predicates[status])
     q=request.GET.get("q","").strip()[:160]
@@ -144,11 +147,7 @@ def deletion_context(request):
     status=request.GET.get("state","")
     if status not in ("","pending","retry","exhausted","completed"):
         raise Http404("Unknown deletion filter")
-    max_attempts=settings.GALLERY_STORAGE_DELETION_MAX_ATTEMPTS
-    qs=GalleryStorageDeletion.objects.all()
-    pending=Q(completed_at__isnull=True)
-    predicates={"pending":pending & Q(attempts=0),"retry":pending & Q(attempts__gt=0,attempts__lt=max_attempts),
-        "exhausted":pending & Q(attempts__gte=max_attempts),"completed":Q(completed_at__isnull=False)}
+    qs,predicates,max_attempts=deletion_population()
     counts=qs.aggregate(**{k:Count("pk",filter=v) for k,v in predicates.items()})
     if status: qs=qs.filter(predicates[status])
     q=request.GET.get("q","").strip()[:160]
@@ -158,3 +157,39 @@ def deletion_context(request):
         row["workspace"]=workspace_label(row["photographer_id"]) if row["photographer_id"] else "Unavailable"
         row["status"]="Completed" if row["completed_at"] else "Exhausted" if row["attempts"]>=max_attempts else "Retry" if row["attempts"] else "Pending"
     return {"storage_state":status,"storage_states":tuple((k,k.title()) for k in predicates),"deletion_counts":counts,"deletion_rows":rows,"deletion_nav":nav}
+
+
+def multipart_population():
+    qs=consistent(GalleryMultipartUpload.objects.all()).filter(gallery_id__in=consistent(Gallery.objects.all()).values("pk"))
+    cutoff=timezone.now()-timedelta(seconds=settings.B2_MULTIPART_STALE_AFTER_SECONDS)
+    active=Q(completed_at__isnull=True,aborted_at__isnull=True)
+    stale=active & (Q(last_activity_at__lt=cutoff)|Q(last_activity_at__isnull=True,created_at__lt=cutoff))
+    predicates={"active":active,"stale":stale,"completed":Q(completed_at__isnull=False,aborted_at__isnull=True),
+        "aborted":Q(aborted_at__isnull=False,completed_at__isnull=True),"conflict":Q(completed_at__isnull=False,aborted_at__isnull=False)}
+    return qs,predicates,cutoff
+
+
+def deletion_population():
+    max_attempts=settings.GALLERY_STORAGE_DELETION_MAX_ATTEMPTS
+    qs=GalleryStorageDeletion.objects.all()
+    pending=Q(completed_at__isnull=True)
+    predicates={"pending":pending & Q(attempts=0),"retry":pending & Q(attempts__gt=0,attempts__lt=max_attempts),
+        "exhausted":pending & Q(attempts__gte=max_attempts),"completed":Q(completed_at__isnull=False)}
+    return qs,predicates,max_attempts
+
+
+def storage_health():
+    """Two aggregate statements, same populations as the operational directories."""
+    uploads,up,_=multipart_population()
+    deletes,dp,_=deletion_population()
+    u=uploads.aggregate(stale=Count("pk",filter=up["stale"]),conflict=Count("pk",filter=up["conflict"]))
+    d=deletes.aggregate(**{k:Count("pk",filter=dp[k]) for k in ("pending","retry","exhausted")})
+    return {"stale":u["stale"],"conflict":u["conflict"],**d}
+
+
+def capacity_presentation(row):
+    """Presentation only: clamp bars, not the underlying quota utilization."""
+    percent=row["capacity_percent"]
+    row["bar_percent"]=max(0,min(100,percent)) if percent is not None else None
+    row["tone"]={"Over quota":"danger","Near limit":"warning","Within quota":"normal"}.get(row["capacity_status"],"neutral")
+    return row
