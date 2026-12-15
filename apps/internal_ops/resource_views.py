@@ -10,7 +10,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.accounts.models import PhotographerProfile
 from apps.ai_engine.models import AIJob
 from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, PlanPrice, Subscription, SubscriptionCommercialTerms
-from apps.billing.commercial_terms import build_request, commercial_summary, current_terms
+from apps.billing.commercial_terms import build_request, commercial_summary, current_terms, proposal_display
 from apps.billing.services import is_provider_managed, customer_can_select
 from apps.galleries.models import Gallery
 from apps.dashboard.tenant_integrity import consistent
@@ -365,6 +365,7 @@ def approved_operation(request, reference):
         "workspace_label": workspace_label(photographer.pk),
         "can_execute": can_execute,
         "is_ai_operation": approval.kind == ApprovalRequest.Kind.AI_CREDITS,
+        "commercial_proposal": proposal_display(approval.proposed_changes),
         "plan_name": (Subscription.objects.filter(photographer=photographer).values_list("plan__name", flat=True).first()
                       if approval.kind == ApprovalRequest.Kind.PLAN_OVERRIDE else None),
         "ai_balance": read_ai_balance(photographer.pk) if approval.kind == ApprovalRequest.Kind.AI_CREDITS else None,
