@@ -1,0 +1,24 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Infrastructure Economics | LumisPixel Internal{% endblock %}
+{% block page_title %}Infrastructure Economics{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}">{% endblock %}
+{% block content %}
+<div class="ops-page opx-page iw10-page">
+<section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Resource operations</span><h1>Infrastructure Economics</h1><p>Cost evidence and resource efficiency, separate from subscription values and collected revenue.</p></div><div class="iw10-hero-aside"><span class="li-kicker">Evidence-first</span><strong>Cost coverage</strong><small>Operational records and explicit data coverage.</small></div></section>
+{% include "internal_ops/components/resource_navigation.html" %}
+{% if resource_section == "overview" %}
+<section class="iw10-metrics" aria-label="Cost evidence overview">
+{% include "photographer_workspace/components/kpi_card.html" with label="Provider-reported cost" value="Unavailable" icon="bi-receipt" supporting_text="Verified billing evidence not yet collected" progress_value=None only %}
+{% include "photographer_workspace/components/kpi_card.html" with label="Estimated cost" value="Unavailable" icon="bi-calculator" supporting_text="No approved rates or quantities" progress_value=None only %}
+{% include "photographer_workspace/components/kpi_card.html" with label="Platform collections" value="Unavailable" icon="bi-wallet2" supporting_text="No verified payment evidence" progress_value=None only %}
+{% include "photographer_workspace/components/kpi_card.html" with label="Profitability" value="Unavailable" icon="bi-graph-up" supporting_text="Requires sufficient revenue and cost evidence" progress_value=None only %}
+</section>
+<section class="ops-panel lp-internal-panel"><h2>Infrastructure cost readiness</h2><p class="ops-muted">Provider collection and allocations are not enabled. An unavailable amount is not zero. Expected subscription value is not collected revenue.</p><a class="ops-btn lp-button lp-button--outline lp-button--md" href="?section=evidence">Review cost evidence contracts</a></section>
+{% else %}
+{% include "internal_ops/components/resource_evidence.html" %}
+{% endif %}
+</div>
+<script src="{% static 'js/internal_resource_workspace.js' %}" defer></script>
+{% endblock %}

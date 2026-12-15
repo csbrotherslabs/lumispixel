@@ -1,0 +1,3 @@
+<nav class="iw10-nav" aria-label="Resource operations sections">
+{% for key,label in resource_sections %}<a href="?section={{ key }}"{% if resource_section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>

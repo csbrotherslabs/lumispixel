@@ -58,6 +58,7 @@ class Capability(StrEnum):
     PHOTOGRAPHER_READ = "photographer.read"
     AI_READ = "ai.read"
     STORAGE_READ = "storage.read"
+    INFRASTRUCTURE_COST_READ = "infrastructure.cost.read"
     BILLING_READ = "billing.read"
     FINANCE_PLATFORM_READ = "finance.platform.read"
     FINANCE_PHOTOGRAPHER_AGGREGATE_READ = "finance.photographer.aggregate_read"
@@ -73,6 +74,7 @@ _DEPARTMENT_GRANTS = {
         Capability.CUSTOMER_LIFECYCLE_REQUEST, Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ}),
     "ai-operations": frozenset({Capability.AI_READ, Capability.STORAGE_READ}),
     "finance": frozenset({Capability.AI_READ, Capability.BILLING_READ, Capability.FINANCE_PLATFORM_READ,
+                          Capability.INFRASTRUCTURE_COST_READ,
                           Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ}),
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
@@ -81,7 +83,7 @@ _DEPARTMENT_GRANTS = {
                             Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
                             Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
                             Capability.FINANCE_PLATFORM_READ, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ,
-                            Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
+                            Capability.INFRASTRUCTURE_COST_READ, Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
@@ -91,7 +93,7 @@ _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
     Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
     Capability.FINANCE_PLATFORM_READ, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ,
-    Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
+    Capability.INFRASTRUCTURE_COST_READ, Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
 })
 
 
@@ -153,6 +155,7 @@ MODULE_CAPABILITIES = {
     "ai_operations": Capability.AI_READ,
     "storage_operations": Capability.STORAGE_READ,
     "billing_operations": Capability.BILLING_READ,
+    "infrastructure_economics": Capability.INFRASTRUCTURE_COST_READ,
     "automation_center": Capability.AUTOMATION_READ,
 }
 

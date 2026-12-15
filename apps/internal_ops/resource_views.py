@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import CharField, Count, DecimalField, Q, Sum, Value
+from django.db.models import CharField, Count, DecimalField, F, Q, Sum, Value
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -24,6 +24,7 @@ from .data_projection import job_display, ledger_display, read_ai_balance, read_
 from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
+from .resource_contracts import contract_rows, select_section
 
 
 GIB = 1024 ** 3
@@ -91,59 +92,96 @@ def _photographer_rows(query="", limit=100, *, purpose, ids=None):
     return rows
 
 
+AI_SECTIONS = (("overview", "Overview"), ("jobs", "Processing jobs"), ("balances", "AI credits & usage"),
+               ("ledger", "Ledger"), ("approvals", "Credit adjustments"), ("evidence", "Data evidence"))
+STORAGE_SECTIONS = (("overview", "Overview"), ("workspaces", "Photographer storage"),
+                    ("galleries", "Gallery storage"), ("evidence", "Data evidence"))
+
+
+def _resource_context(request, domain, sections, nav):
+    section = select_section(request, dict(sections))
+    return {**_base_context(request, nav), "resource_section": section,
+            "resource_sections": sections, "resource_domain": domain,
+            "query": request.GET.get("q", "").strip()[:160]}
+
+
 @internal_capability_required(Capability.AI_READ)
+@require_GET
 def ai_operations(request):
-    q = request.GET.get("q", "").strip()
-    jobs = AIJob.objects.all()
-    if q:
-        jobs = jobs.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("gallery_id", CharField())).filter(
-            Q(_workspace__icontains=q) | Q(_gallery__icontains=q) | Q(task_type__icontains=q) | Q(status__icontains=q))
-    counts = AIJob.objects.aggregate(**{f"{status}_count": Count("pk", filter=Q(status=status))
-        for status in (AIJob.Status.QUEUED, AIJob.Status.RUNNING, AIJob.Status.FAILED, AIJob.Status.COMPLETED)})
-    workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
-    job_rows, job_nav = window(request, jobs.values("pk", "photographer_id", "gallery_id", "task_type",
-        "status", "attempts", "queued_at"), ("-queued_at", "-pk"), key="cursor_job")
-    ledger_rows, ledger_nav = window(request, AIUsageTransaction.objects.values("pk", "account__photographer_id",
-        "kind", "included_units", "purchased_units", "operation__name", "created_at"), ("-created_at", "-pk"), key="cursor_ledger")
-    context = _base_context(request, "ai_operations")
-    context.update({
-        "query": q,
-        **counts,
-        "recent_jobs": [job_display(row) for row in job_rows],
-        "recent_transactions": [ledger_display(row) for row in ledger_rows],
-        "workspace_rows": _photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),
-        "workspace_nav": workspace_nav, "job_nav": job_nav, "ledger_nav": ledger_nav,
-        "pending_ai_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
-    })
+    context = _resource_context(request, "ai", AI_SECTIONS, "ai_operations")
+    section, q = context["resource_section"], context["query"]
+    # Overview retains bounded existing job/balance previews and cursor contracts.
+    if section in ("overview", "jobs"):
+        jobs = AIJob.objects.filter(photographer_id=F("gallery__photographer_id"),
+            gallery_id__in=consistent(Gallery.objects.all()).values("pk"))
+        if section == "overview":
+            context.update(jobs.aggregate(**{f"{status}_count": Count("pk", filter=Q(status=status))
+                for status in AIJob.Status.values}))
+        if q:
+            jobs = jobs.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("gallery_id", CharField())).filter(
+                Q(_workspace__icontains=q) | Q(_gallery__icontains=q) | Q(task_type__icontains=q) | Q(status__icontains=q))
+        job_rows, job_nav = window(request, jobs.values("pk", "photographer_id", "gallery_id", "task_type",
+            "status", "attempts", "queued_at"), ("-queued_at", "-pk"), key="cursor_job")
+        context.update(recent_jobs=[job_display(row) for row in job_rows], job_nav=job_nav)
+    if section in ("overview", "balances", "approvals"):
+        workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
+        context.update(workspace_rows=_photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),
+                       workspace_nav=workspace_nav)
+    if section == "ledger":
+        ledger = AIUsageTransaction.objects.filter(
+            Q(period__isnull=True) | Q(period__account_id=F("account_id"))).filter(
+            Q(related_transaction__isnull=True) | Q(related_transaction__account_id=F("account_id")))
+        if q:
+            ledger = ledger.annotate(_workspace=Cast("account__photographer_id", CharField())).filter(
+                Q(_workspace__icontains=q) | Q(kind__icontains=q))
+        ledger_rows, ledger_nav = window(request, ledger.values("pk", "account__photographer_id",
+            "kind", "included_units", "purchased_units", "operation__name", "created_at"),
+            ("-created_at", "-pk"), key="cursor_ledger")
+        context.update(recent_transactions=[ledger_display(row) for row in ledger_rows], ledger_nav=ledger_nav)
+    if section == "approvals":
+        context["pending_ai_approvals"] = visible_approvals(request.user).filter(
+            kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]
+        ).select_related("requester_user")[:30]
+    if section == "evidence":
+        context["resource_contracts"] = contract_rows(request.user, "ai")
     return render(request, "internal_ops/resources/ai_operations.html", context)
 
 
 @internal_capability_required(Capability.STORAGE_READ)
+@require_GET
 def storage_operations(request):
-    q = request.GET.get("q", "").strip()
-    galleries = consistent(Gallery.objects.all())
-    if q:
-        galleries = galleries.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("pk", CharField())).filter(
-            Q(_workspace__icontains=q) | Q(_gallery__icontains=q))
-    totals = consistent(Gallery.objects.all()).aggregate(
-        total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()),
-        galleries=Count("pk"),
-    )
-    workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
-    gallery_rows, gallery_nav = window(request, galleries.values("pk", "photographer_id", "storage_used", "image_count", "updated_at"),
-        ("-storage_used", "-pk"), key="cursor_gallery")
-    context = _base_context(request, "storage_operations")
-    context.update({
-        "query": q,
-        "total_storage": _format_bytes(totals["total"]),
-        "gallery_count": totals["galleries"],
-        "largest_galleries": [{"gallery_id": row["pk"], "workspace": workspace_label(row["photographer_id"]),
-            "storage_used": row["storage_used"], "image_count": row["image_count"], "updated_at": row["updated_at"]}
-            for row in gallery_rows],
-        "workspace_rows": sorted(_photographer_rows(purpose="storage", ids=[row["pk"] for row in workspace_ids]), key=lambda item: item["storage_bytes"], reverse=True),
-        "workspace_nav": workspace_nav, "gallery_nav": gallery_nav,
-    })
+    context = _resource_context(request, "storage", STORAGE_SECTIONS, "storage_operations")
+    section, q = context["resource_section"], context["query"]
+    if section in ("overview", "galleries"):
+        galleries = consistent(Gallery.objects.all())
+        if section == "overview":
+            totals = galleries.aggregate(total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()),
+                                        galleries=Count("pk"))
+            context.update(total_storage=_format_bytes(totals["total"]), gallery_count=totals["galleries"])
+        if q:
+            galleries = galleries.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("pk", CharField())).filter(
+                Q(_workspace__icontains=q) | Q(_gallery__icontains=q))
+        gallery_rows, gallery_nav = window(request, galleries.values("pk", "photographer_id", "storage_used", "image_count", "updated_at"),
+            ("-storage_used", "-pk"), key="cursor_gallery")
+        context.update(largest_galleries=[{"gallery_id": row["pk"], "workspace": workspace_label(row["photographer_id"]),
+            "storage_used": row["storage_used"], "storage_display": _format_bytes(row["storage_used"]),
+            "image_count": row["image_count"], "updated_at": row["updated_at"]} for row in gallery_rows], gallery_nav=gallery_nav)
+    if section in ("overview", "workspaces"):
+        workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
+        context.update(workspace_rows=_photographer_rows(purpose="storage", ids=[row["pk"] for row in workspace_ids]),
+                       workspace_nav=workspace_nav)
+    if section == "evidence":
+        context["resource_contracts"] = contract_rows(request.user, "storage")
     return render(request, "internal_ops/resources/storage_operations.html", context)
+
+
+@internal_capability_required(Capability.INFRASTRUCTURE_COST_READ)
+@require_GET
+def infrastructure_economics(request):
+    context = _resource_context(request, "cost", (("overview", "Overview"), ("evidence", "Data evidence")),
+                                "infrastructure_economics")
+    context["resource_contracts"] = contract_rows(request.user, "cost")
+    return render(request, "internal_ops/resources/infrastructure_economics.html", context)
 
 
 @internal_capability_required(Capability.BILLING_READ)
