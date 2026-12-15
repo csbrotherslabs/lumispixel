@@ -4,6 +4,7 @@ from decimal import Decimal
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import UUID, uuid4
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
@@ -122,3 +123,30 @@ class InfrastructureEconomicsTests(TestCase):
             file.write_text(json.dumps({"costs":[row]}),encoding="utf-8")
             call_command("import_infrastructure_evidence",str(file),actor_id=self.admin.pk,apply=True)
             self.assertEqual(InfrastructureCostRecord.objects.get().amount,Decimal("1.25"))
+            self.assertEqual(InfrastructureCostRecord.objects.get().reviewed_by_id,self.admin.pk)
+            for bad_actor in ("not-a-uuid", 1, uuid4(), self.owner.pk):
+                with self.subTest(actor=bad_actor), self.assertRaises(CommandError):
+                    call_command("import_infrastructure_evidence",str(file),actor_id=bad_actor,apply=True)
+            self.assertEqual(InfrastructureCostRecord.objects.count(),1)
+
+    def test_reviewer_uuid_persisted_and_conflicting_reviewer_rejected(self):
+        self.assertIsInstance(self.admin.pk,UUID)
+        rate=import_rate(self.admin,self.evidence(unit="gb_month",unit_rate="0.12345678"))
+        cost=self.actual()
+        run=allocate_cost(self.admin,self.evidence(policy="direct",unit="workspace",total_weight="1",
+            shares=[{"workspace_id":self.workspace.pk,"weight":"1"}]))
+        for record in (rate,cost,run):
+            record.refresh_from_db()
+            self.assertIsInstance(record.reviewed_by_id,UUID)
+            self.assertEqual(record.reviewed_by_id,self.admin.pk)
+        other=get_user_model().objects.create_superuser(email="iw10e-second-admin@example.invalid",password="test-password")
+        with self.assertRaises(ValidationError):
+            import_rate(other,self.evidence(unit="gb_month",unit_rate="0.12345678"))
+        with self.assertRaises(ValidationError):
+            import_cost(other,self.evidence(provenance="provider_reported",amount="10.123456",quantity="5",unit="gb_month"))
+        with self.assertRaises(ValidationError):
+            allocate_cost(other,self.evidence(policy="direct",unit="workspace",total_weight="1",
+                shares=[{"workspace_id":self.workspace.pk,"weight":"1"}]))
+        get_user_model().objects.filter(pk=self.admin.pk).update(is_active=False)
+        with self.assertRaises(PermissionDenied):
+            import_rate(self.admin,self.evidence(unit="gb_month",unit_rate="0.12345678"))

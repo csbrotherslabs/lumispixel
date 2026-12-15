@@ -540,7 +540,7 @@ class InfrastructureRateCard(models.Model):
     unit = models.CharField(max_length=24)
     unit_rate = models.DecimalField(max_digits=20, decimal_places=8)
     evidence_digest = models.CharField(max_length=64)
-    reviewed_by_id = models.PositiveBigIntegerField()
+    reviewed_by_id = models.UUIDField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -562,7 +562,7 @@ class InfrastructureCostRecord(models.Model):
     unit = models.CharField(max_length=24, blank=True)
     rate_card = models.ForeignKey("InfrastructureRateCard", null=True, blank=True, on_delete=models.PROTECT)
     evidence_digest = models.CharField(max_length=64)
-    reviewed_by_id = models.PositiveBigIntegerField()
+    reviewed_by_id = models.UUIDField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -584,7 +584,7 @@ class InfrastructureAllocationRun(models.Model):
     allocated_amount = models.DecimalField(max_digits=20,decimal_places=6)
     unallocated_amount = models.DecimalField(max_digits=20,decimal_places=6)
     evidence_digest = models.CharField(max_length=64)
-    reviewed_by_id = models.PositiveBigIntegerField()
+    reviewed_by_id = models.UUIDField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

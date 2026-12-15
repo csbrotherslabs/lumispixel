@@ -1,6 +1,7 @@
 """Local operator import. No API credentials, raw bills or payment operations."""
 import json
 from pathlib import Path
+from uuid import UUID
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management.base import BaseCommand, CommandError
@@ -25,7 +26,7 @@ class Command(BaseCommand):
 
     def add_arguments(self,parser):
         parser.add_argument("manifest")
-        parser.add_argument("--actor-id",type=int,required=True)
+        parser.add_argument("--actor-id",type=UUID,required=True,help="Active superuser account UUID.")
         parser.add_argument("--apply",action="store_true",help="Commit; default validates and rolls back.")
 
     def handle(self,*args,**options):
@@ -40,7 +41,7 @@ class Command(BaseCommand):
             groups=[document.get(k,[]) for k in ("rates","costs","allocations")]
             if any(not isinstance(rows,list) for rows in groups) or not 0<sum(map(len,groups))<=MAX_RECORDS:
                 raise ValueError
-            actor=get_user_model().objects.get(pk=options["actor_id"])
+            actor=get_user_model().objects.get(pk=UUID(str(options["actor_id"])))
             require_operator(actor)
             with transaction.atomic():
                 for rows,fn in zip(groups,(import_rate,import_cost,allocate_cost)):

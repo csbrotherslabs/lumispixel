@@ -31,8 +31,8 @@ during concurrent imports. Plan attribution and historic commercial terms
 integration belong in Batch F; collections and profitability remain unavailable.
 
 Operator command (default dry-run, atomic rollback):
-    python manage.py import_infrastructure_evidence reviewed.json --actor-id <active-superuser-id>
-    python manage.py import_infrastructure_evidence reviewed.json --actor-id <active-superuser-id> --apply
+    python manage.py import_infrastructure_evidence reviewed.json --actor-id <active-superuser-uuid>
+    python manage.py import_infrastructure_evidence reviewed.json --actor-id <active-superuser-uuid> --apply
 
 No manifest is generated or imported by default. A manifest contains optional
 arrays rates, costs, allocations; each row has provider, service, currency,
@@ -48,3 +48,18 @@ and conflicting replays fail closed. Max 500 records per manifest, 8 MiB file,
 Operator identity is explicitly selected at trusted CLI; not a web entitlement.
 All pages retain INFRASTRUCTURE_COST_READ and GET only, keyset directories,
 currency-separated summaries, and previous responsive acceptance thresholds.
+
+## IW10.E1 reviewer identity compatibility
+
+Initial local acceptance: 33/38 functional tests passed; four inserts failed
+with PostgreSQL bigint out of range and CLI actor parsing failed because the
+account primary key is UUID, not integer. Both browser tests passed.
+Migration 0025 replaces the three incorrectly typed reviewer columns with
+UUID fields, preserving the full account identifier without a live FK.
+It locks the three tables on PostgreSQL and fails closed if evidence exists;
+no existing evidence is deleted or converted to an assumed identity.
+The migration is intentionally irreversible. Numeric photographer workspace
+IDs are unchanged. The CLI accepts an account UUID and keeps active-superuser
+authorization, dry-run rollback and conflicting replay checks. New focused
+regression verifies all three reviewer identifiers after database round-trip
+and rejects malformed, unknown, unauthorized and revoked actor identities.
