@@ -94,8 +94,39 @@ class SupportBrowserTests(StaticLiveServerTestCase):
                         heights=staff_page.locator(".iw8-metric").evaluate_all("(cards)=>cards.map(card=>card.getBoundingClientRect().height)")
                         self.assertGreater(len(heights),1)
                         self.assertLessEqual(max(heights)-min(heights),2)
+                    if route in ("support_command","support_queues","support_intelligence") and width==1440:
+                        grid=staff_page.locator(".iw8-metrics")
+                        columns=grid.evaluate("(grid)=>getComputedStyle(grid).gridTemplateColumns.split(' ').length")
+                        expected={"support_command":5,"support_queues":4,"support_intelligence":3}[route]
+                        self.assertEqual(columns,expected)
+                    if route in ("support_command","support_intelligence"):
+                        select=staff_page.locator(".iw8-period select")
+                        apply=staff_page.get_by_role("button",name="Apply",exact=True)
+                        a,b=select.bounding_box(),apply.bounding_box()
+                        self.assertAlmostEqual(a["height"],b["height"],delta=1)
+                        if width==1440:
+                            self.assertAlmostEqual(a["y"],b["y"],delta=1)
+                        self.assertEqual(select.evaluate("(e)=>getComputedStyle(e).backgroundColor"),"rgb(44, 48, 59)")
+                        self.assertEqual(apply.evaluate("(e)=>getComputedStyle(e).backgroundColor"),"rgb(215, 0, 6)")
+                        expect(staff_page.locator(".iw8-period-chevron")).to_be_visible()
+                    if route=="tickets":
+                        expect(staff_page.get_by_role("link",name="View command center")).to_have_class("lp-button lp-button--outline lp-button--md lp-internal-control iw8-hero-action iw8-hero-action--secondary")
+                    if route in ("support_reply_library","support_sla_policies"):
+                        marks=staff_page.locator(".iw8-form-field label .iw8-required")
+                        self.assertEqual(marks.count(),3 if route=="support_reply_library" else 7)
                     if route=="support_intelligence":
-                        expect(staff_page.get_by_role("table",name="Daily UTC demand and recorded resolutions")).to_be_visible()
+                        expect(staff_page.locator(".iw8-chart")).to_be_visible()
+                        table=staff_page.get_by_role("table",name="Daily UTC demand and recorded resolutions")
+                        disclosure=staff_page.locator(".iw8-trend-details summary")
+                        disclosure.focus()
+                        staff_page.keyboard.press("Enter")
+                        expect(table).to_be_visible()
+                        if width==1440:
+                            staff_page.locator(".iw8-period select").select_option("90")
+                            staff_page.get_by_role("button",name="Apply",exact=True).click()
+                            self.assertIn("days=90",staff_page.url)
+                            self.assertGreaterEqual(staff_page.locator(".iw8-chart-day").count(),90)
+                            self.assertTrue(staff_page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
                 staff_page.locator(".iw8-advanced summary").focus()
                 staff_page.keyboard.press("Enter")
                 expect(staff_page.locator('select[name="category"]')).to_be_visible()
