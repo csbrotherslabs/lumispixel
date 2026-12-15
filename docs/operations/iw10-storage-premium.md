@@ -72,3 +72,22 @@ KPI values, evidence actions and open drawer heading/footer, in addition to
 the unchanged 2px root-overflow tolerance at 1440/768/390/320.
 No schema migration, external calls, new permissions or mutation services.
 Actual browser rendering and local runtime acceptance still required.
+
+## IW10.18.3 — business-first simplification
+
+The recording showed readable text but a nonstandard light page header,
+duplicate logical/committed/reservation metrics and oversized lifetime
+lifecycle counters. Restore the same opx-hero markup used in AI Operations
+and Infrastructure Economics, with explicit dark background fallback for
+contrast. Consolidate committed, billed, reserved and logical storage in
+one capacity panel; physical evidence remains a compact status link.
+Only nonzero operational exceptions are listed; zero exceptions use an
+explicit retained-record empty state. Completed and aborted lifecycle
+records remain filterable, but cumulative success counts no longer dominate
+the UI. Remove redundant lifecycle navigation and overview search; direct
+directory filters and prior URL queries remain available. Keep technical
+evidence and accounting definitions, including all query/context contracts.
+Use one storage-only 42px control height for inputs, selects, submit and
+clear actions; wrap deliberately on narrow viewports. Browser assertions
+check rendered control geometry and shared hero heading. No schema,
+authorization, provider or payment changes. Runtime visual acceptance pending.

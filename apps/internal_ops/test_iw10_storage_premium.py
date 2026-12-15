@@ -148,3 +148,19 @@ class StoragePremiumTests(TestCase):
             self.assertNotContains(response,"PRIVATE-PREMIUM-PHOTO")
         for filters in ({"tab":"bad"},{"state":"bad"},{"tab":"photos","photo_state":"bad"}):
             self.assertEqual(self.client.get(self.url,{"section":"uploads",**filters}).status_code,404)
+
+    def test_business_overview_uses_one_capacity_summary_and_actionable_exceptions(self):
+        self.client.force_login(self.admin)
+        response=self.client.get(self.url)
+        self.assertContains(response,"<span>Committed storage</span>",count=1,html=True)
+        self.assertContains(response,"opx-hero lp-internal-header lp-internal-header--hero")
+        self.assertNotContains(response,"Completed multipart sessions")
+        self.assertNotContains(response,"Conflicting upload states")
+        self.assertContains(response,"Stale upload candidates")
+        self.assertContains(response,"Exhausted deletions")
+        self.assertContains(response,"Physical inventory")
+        for section in ("uploads","deletions"):
+            response=self.client.get(self.url,{"section":section})
+            self.assertContains(response,"Completed records")
+            self.assertNotContains(response,'class="st-state-strip"')
+            self.assertContains(response,'class="st-control-actions"')

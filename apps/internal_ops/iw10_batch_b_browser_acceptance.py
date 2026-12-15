@@ -82,7 +82,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         const blend=(front,back)=>front.slice(0,3).map((v,i)=>v*front[3]+back[i]*(1-front[3]));
                         const luminance=rgb=>rgb.map(x=>x/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
                             .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
-                        const selector='.storage-premium .st-header h1,.storage-premium .st-nav a[aria-current=page],'
+                        const selector='.storage-premium .opx-hero h1,.storage-premium .st-primary-metric>strong,.storage-premium .st-nav a[aria-current=page],'
                             +'.storage-premium .st-kpi>strong,.storage-premium .st-panel h2,'
                             +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
                             +'.storage-premium .st-drawer[open] footer button';
@@ -102,6 +102,25 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             }).filter(row=>row.ratio<4.5);
                     }""")
                     self.assertEqual(failures,[],f"Storage contrast viewport={width} section={section}: {failures}")
+
+                def assert_storage_controls(width, section):
+                    result=page.evaluate("""() => {
+                        const forms=Array.from(document.querySelectorAll('.storage-premium .st-control-form'));
+                        return forms.flatMap(form=>{
+                            const controls=Array.from(form.querySelectorAll('.st-control-field input,.st-control-field select,.st-control-actions button,.st-control-actions a'))
+                                .filter(el=>el.getClientRects().length).map(el=>{
+                                    const r=el.getBoundingClientRect();
+                                    return {text:el.textContent.trim()||el.name,height:r.height,bottom:r.bottom,top:r.top};
+                                });
+                            const failures=controls.filter(c=>Math.abs(c.height-42)>1);
+                            for(let i=0;i<controls.length;i++) for(let j=i+1;j<controls.length;j++){
+                                const a=controls[i],b=controls[j];
+                                if(Math.abs(a.top-b.top)<10 && Math.abs(a.bottom-b.bottom)>1) failures.push({a,b});
+                            }
+                            return failures;
+                        });
+                    }""")
+                    self.assertEqual(result,[],f"Storage control alignment viewport={width} section={section}: {result}")
 
                 for width in (1440, 768, 390, 320):
                     page.set_viewport_size({"width": width, "height": 900})
@@ -136,6 +155,8 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, "Storage " + section)
                             assert_storage_contrast(width,section)
+                            assert_storage_controls(width,section)
+                            expect(page.locator(".storage-premium .opx-hero h1")).to_have_text("Storage Operations")
                     page.get_by_label("State", exact=True).select_option("exhausted")
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("State", exact=True)).to_have_value("exhausted")
@@ -172,9 +193,11 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     page.get_by_role("button",name="Filter photos").click()
                     expect(page.get_by_role("cell",name="Completed",exact=True)).to_be_visible()
                     assert_layout(width,"Photo upload tab")
+                    assert_storage_controls(width,"Photo upload tab")
                     nav.get_by_role("link",name="History",exact=True).click()
                     expect(page.get_by_text("No measured days in this window",exact=True)).to_have_count(1)
                     assert_layout(width,"Storage history empty state")
+                    assert_storage_controls(width,"Storage history")
                     nav.get_by_role("link",name="Data evidence",exact=True).click()
                     assert_storage_contrast(width,"Evidence directory")
                     evidence_button=page.get_by_role("button",name="Open evidence").first
