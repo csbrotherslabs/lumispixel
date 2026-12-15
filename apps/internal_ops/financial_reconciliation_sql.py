@@ -5,7 +5,8 @@ each ledger at its own grain before joining, so multiple payments, refunds,
 credits or applications cannot multiply amounts. No writes or persisted cache.
 The ORM reference remains in financial_operations for other databases and parity.
 Parent context is materialized before exception predicates to prevent repeated
-primary-key probes for rare or empty exception sets.
+primary-key probes for rare or empty exception sets. Compatible checks share
+one findings scan per evidence grain; a row may emit multiple independent findings.
 """
 from django.db import connection
 from apps.clients.models import Client, ClientSession, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
@@ -109,50 +110,50 @@ def ledger_projection(today, *, samples=False):
         LEFT JOIN credit_by_invoice c ON c.invoice_id = i.id AND c.photographer_id = i.photographer_id
         WHERE i.status IN ('sent', 'partially_paid', 'paid')
     ), findings AS (
-        SELECT 0 AS check_id, id FROM payment_evidence WHERE returned_all > amount
+        -- Evaluate each evidence grain once. ProjectSet expands only actual
+        -- violations, retaining independent checks on the same record.
+        SELECT unnest(array_remove(ARRAY[
+            CASE WHEN returned_all > amount THEN 0 END,
+            CASE WHEN invoice_owner <> photographer_id OR client_owner <> photographer_id THEN 6 END,
+            CASE WHEN status = 'completed' AND invoice_status NOT IN ('sent', 'partially_paid', 'paid') THEN 11 END,
+            CASE WHEN processor_fee > amount THEN 12 END
+        ], NULL)) AS check_id, id
+        FROM payment_evidence
         UNION ALL
-        SELECT 1, id FROM credit_evidence
-        WHERE consumed <> observed
-           OR (original_amount > 0 AND original_amount <> amount)
-           OR (status = 'draft' AND original_amount = 0)
-           OR (status = 'applied' AND remaining_amount > 0)
-           OR (status = 'draft' AND original_amount > 0 AND remaining_amount = 0)
-           OR wrong_currency OR status NOT IN ('draft', 'applied', 'void')
+        SELECT unnest(array_remove(ARRAY[
+            CASE WHEN consumed <> observed
+                OR (original_amount > 0 AND original_amount <> amount)
+                OR (status = 'draft' AND original_amount = 0)
+                OR (status = 'applied' AND remaining_amount > 0)
+                OR (status = 'draft' AND original_amount > 0 AND remaining_amount = 0)
+                OR wrong_currency OR status NOT IN ('draft', 'applied', 'void') THEN 1 END,
+            CASE WHEN invoice_owner <> photographer_id OR client_owner <> photographer_id THEN 8 END,
+            CASE WHEN invoice_status NOT IN ('sent', 'partially_paid', 'paid') AND status <> 'void'
+                AND (status = 'applied' OR remaining_amount < original_amount) THEN 14 END
+        ], NULL)), id
+        FROM credit_evidence
         UNION ALL
-        SELECT 2, id FROM invoice_evidence WHERE amount_paid <> cash - returned
+        SELECT unnest(array_remove(ARRAY[
+            CASE WHEN amount_paid <> cash - returned THEN 2 END,
+            CASE WHEN total < amount_paid + consumed THEN 3 END,
+            CASE WHEN status = 'paid' AND balance > 0 THEN 4 END
+        ], NULL)), id
+        FROM invoice_evidence
         UNION ALL
-        SELECT 3, id FROM invoice_evidence WHERE total < amount_paid + consumed
+        SELECT unnest(array_remove(ARRAY[
+            CASE WHEN client_owner <> photographer_id OR
+                (booking_id IS NOT NULL AND (booking_owner <> photographer_id OR booking_client <> client_id)) THEN 5 END,
+            CASE WHEN NOT (currency = ANY(%s)) THEN 9 END,
+            CASE WHEN booking_id IS NOT NULL AND currency <> booking_currency THEN 10 END
+        ], NULL)), id
+        FROM invoice_context
         UNION ALL
-        SELECT 4, id FROM invoice_evidence WHERE status = 'paid' AND balance > 0
-        UNION ALL
-        SELECT 5, id FROM invoice_context
-        WHERE client_owner <> photographer_id OR
-            (booking_id IS NOT NULL AND (booking_owner <> photographer_id OR booking_client <> client_id))
-        UNION ALL
-        SELECT 6, id FROM payment_context
-        WHERE invoice_owner <> photographer_id OR client_owner <> photographer_id
-        UNION ALL
-        SELECT 7, id FROM refund_context
-        WHERE payment_owner <> photographer_id OR invoice_owner <> photographer_id
-            OR client_owner <> photographer_id
-        UNION ALL
-        SELECT 8, id FROM credit_context
-        WHERE invoice_owner <> photographer_id OR client_owner <> photographer_id
-        UNION ALL
-        SELECT 9, id FROM invoice_context WHERE NOT (currency = ANY(%s))
-        UNION ALL
-        SELECT 10, id FROM invoice_context WHERE booking_id IS NOT NULL AND currency <> booking_currency
-        UNION ALL
-        SELECT 11, id FROM payment_context
-        WHERE status = 'completed' AND invoice_status NOT IN ('sent', 'partially_paid', 'paid')
-        UNION ALL
-        SELECT 12, id FROM payment_context WHERE processor_fee > amount
-        UNION ALL
-        SELECT 13, id FROM refund_context WHERE status = 'completed' AND payment_status <> 'completed'
-        UNION ALL
-        SELECT 14, id FROM credit_context
-        WHERE invoice_status NOT IN ('sent', 'partially_paid', 'paid') AND status <> 'void'
-            AND (status = 'applied' OR remaining_amount < original_amount)
+        SELECT unnest(array_remove(ARRAY[
+            CASE WHEN payment_owner <> photographer_id OR invoice_owner <> photographer_id
+                OR client_owner <> photographer_id THEN 7 END,
+            CASE WHEN status = 'completed' AND payment_status <> 'completed' THEN 13 END
+        ], NULL)), id
+        FROM refund_context
     ), ranked AS (
         SELECT check_id, id, ROW_NUMBER() OVER (PARTITION BY check_id ORDER BY id) AS rn
         FROM findings
