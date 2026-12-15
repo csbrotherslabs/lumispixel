@@ -35,6 +35,8 @@
 {% include "internal_ops/components/ai_credit_reconciliation.html" %}
 {% elif resource_section == "approvals" %}
 {% include "internal_ops/components/ai_credit_approvals.html" %}
+{% elif resource_section == "history" %}
+{% include "internal_ops/components/resource_history.html" %}
 {% else %}
 {% include "internal_ops/components/resource_evidence.html" %}
 {% endif %}

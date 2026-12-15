@@ -17,6 +17,8 @@
 {% include "internal_ops/components/infrastructure_rates.html" %}
 {% elif resource_section == "allocations" %}
 {% include "internal_ops/components/infrastructure_allocations.html" %}
+{% elif resource_section == "history" %}
+{% include "internal_ops/components/infrastructure_history.html" %}
 {% else %}
 {% include "internal_ops/components/resource_evidence.html" %}
 {% endif %}

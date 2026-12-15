@@ -31,7 +31,7 @@ def storage_population(ids):
     ).values("pk","logical","quota_used","quota_reserved")
 
 
-def platform_capacity():
+def platform_capacity_counts():
     # No correlated query per photographer for fleet-level stock totals.
     from django.db import connection
     # Independent scalar subqueries share one statement snapshot; no per-studio scan.
@@ -43,6 +43,11 @@ def platform_capacity():
                        f"(SELECT COALESCE(SUM(file_size),0) FROM {upload} WHERE completed_at IS NULL AND aborted_at IS NULL), "
                        f"(SELECT COUNT(*) FROM {upload} WHERE completed_at IS NULL AND aborted_at IS NULL)")
         used,held,count=map(int,cursor.fetchone())
+    return used,held,count
+
+
+def platform_capacity():
+    used,held,count=platform_capacity_counts()
     return {"quota_used":format_bytes(used),"reserved":format_bytes(held),
             "committed":format_bytes(used+held),"active_uploads":count}
 

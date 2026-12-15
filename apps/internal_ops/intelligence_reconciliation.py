@@ -40,6 +40,12 @@ def reconcile_readings(readings):
     v = [value(k) for k in keys]
     if all(x is not None for x in v) and (v[0] != v[1]+v[2]-v[3] or v[3]>min(v[1],v[2])):
         invalid.update(keys)
+    if all(k in groups for k in ("resource.committed_bytes","resource.billed_bytes","resource.reserved_bytes")):
+        identity("resource.committed_bytes", ["resource.billed_bytes","resource.reserved_bytes"])
+    if all(k in groups for k in ("resource.attempt_failures","resource.attempt_ends")):
+        failed,ended=value("resource.attempt_failures"),value("resource.attempt_ends")
+        if failed is not None and ended is not None and failed>ended:
+            invalid.update(("resource.attempt_failures","resource.attempt_ends"))
     identity("subscription.total", ["subscription.by_provider_status"], grouped=True)
     identity("subscription.active", ["subscription.active_by_plan"], grouped=True)
     identity("employee.active", ["employee.eligible", "employee.assignment_exceptions"])

@@ -42,6 +42,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertLessEqual(result["scroll"], result["width"] + 2,
                                          f"viewport={width} section={section} url={page.url}: {result}")
 
+                from apps.accounts.models import User, PhotographerProfile
+                owner = User.objects.create_user(email="iw10-profile-browser@example.invalid", password="test-password", primary_role=User.PrimaryRole.PHOTOGRAPHER)
+                workspace = PhotographerProfile.objects.create(user=owner, slug="iw10-profile-browser")
                 for width in (1440, 768, 390, 320):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertEqual(page.goto(url, wait_until="load").status, 200)
@@ -89,6 +92,14 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("Evidence basis", exact=True)).to_have_value("estimated")
                     assert_layout(width, "Filtered unit economics")
+                    for route in ("ai_operations","storage_operations","infrastructure_economics"):
+                        history_url = self.live_server_url + reverse("internal_ops:"+route) + "?section=history"
+                        self.assertEqual(page.goto(history_url, wait_until="load").status, 200)
+                        assert_layout(width, route+" history")
+                    profile_url = self.live_server_url + reverse("internal_ops:photographer_detail", args=[workspace.pk]) + "?section=resources"
+                    self.assertEqual(page.goto(profile_url, wait_until="load").status, 200)
+                    expect(page.get_by_role("heading",name="Storage and capacity")).to_be_visible()
+                    assert_layout(width, "Photographer resource profile")
                 context.close()
             finally:
                 browser.close()

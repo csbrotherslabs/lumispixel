@@ -34,6 +34,8 @@
 {% include "internal_ops/components/storage_uploads.html" %}
 {% elif resource_section == "deletions" %}
 {% include "internal_ops/components/storage_deletions.html" %}
+{% elif resource_section == "history" %}
+{% include "internal_ops/components/resource_history.html" %}
 {% else %}
 {% include "internal_ops/components/resource_evidence.html" %}
 {% endif %}

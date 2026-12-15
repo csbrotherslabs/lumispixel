@@ -87,10 +87,10 @@ def _photographer_rows(query="", limit=100, *, purpose, ids=None):
 
 AI_SECTIONS = (("overview", "Overview"), ("jobs", "Processing jobs"), ("attempts", "Attempts"), ("workers", "Workers & queues"),
                ("exceptions", "Exceptions"), ("balances", "AI credits & usage"),
-               ("ledger", "Ledger"), ("reconciliation", "Reconciliation"), ("approvals", "Credit adjustments"), ("evidence", "Data evidence"))
+               ("ledger", "Ledger"), ("reconciliation", "Reconciliation"), ("approvals", "Credit adjustments"), ("history", "History"), ("evidence", "Data evidence"))
 STORAGE_SECTIONS = (("overview", "Overview"), ("workspaces", "Photographer storage"),
                     ("galleries", "Gallery storage"), ("reconciliation", "Reconciliation"), ("inventory", "Physical inventory"),
-                    ("uploads", "Uploads"), ("deletions", "Deletions"), ("evidence", "Data evidence"))
+                    ("uploads", "Uploads"), ("deletions", "Deletions"), ("history", "History"), ("evidence", "Data evidence"))
 
 
 def _resource_context(request, domain, sections, nav):
@@ -105,6 +105,7 @@ def _resource_context(request, domain, sections, nav):
 def ai_operations(request):
     context = _resource_context(request, "ai", AI_SECTIONS, "ai_operations")
     section, q = context["resource_section"], context["query"]
+    context["can_open_resource_profile"] = has_capability(request.user,Capability.CUSTOMER_READ) and has_capability(request.user,Capability.PHOTOGRAPHER_READ)
     # Overview retains bounded existing job/balance previews and cursor contracts.
     if section == "overview" or (section == "jobs" and request.GET.get("pipeline", "gallery") == "gallery"):
         jobs = AIJob.objects.filter(photographer_id=F("gallery__photographer_id"),
@@ -150,6 +151,9 @@ def ai_operations(request):
         context.update(recent_transactions=[ledger_display(row) for row in ledger_rows], ledger_nav=ledger_nav)
     if section == "approvals":
         context.update(approval_context(request))
+    if section == "history":
+        from .resource_history import history_context
+        context.update(history_context(request, "ai"))
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "ai")
     return render(request, "internal_ops/resources/ai_operations.html", context)
@@ -160,6 +164,7 @@ def ai_operations(request):
 def storage_operations(request):
     context = _resource_context(request, "storage", STORAGE_SECTIONS, "storage_operations")
     section, q = context["resource_section"], context["query"]
+    context["can_open_resource_profile"] = has_capability(request.user,Capability.CUSTOMER_READ) and has_capability(request.user,Capability.PHOTOGRAPHER_READ)
     if section in ("overview", "galleries"):
         galleries = consistent(Gallery.objects.all())
         if section == "overview":
@@ -196,6 +201,9 @@ def storage_operations(request):
         context.update(upload_context(request))
     if section == "deletions":
         context.update(deletion_context(request))
+    if section == "history":
+        from .resource_history import history_context
+        context.update(history_context(request, "storage"))
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "storage")
     return render(request, "internal_ops/resources/storage_operations.html", context)
@@ -205,11 +213,14 @@ def storage_operations(request):
 @require_GET
 def infrastructure_economics(request):
     context = _resource_context(request, "cost", (("overview", "Overview"), ("costs", "Provider costs"),
-        ("rates", "Rate cards"), ("allocations", "Allocations"), ("units", "Unit economics"), ("evidence", "Data evidence")),
+        ("rates", "Rate cards"), ("allocations", "Allocations"), ("units", "Unit economics"), ("history", "History"), ("evidence", "Data evidence")),
         "infrastructure_economics")
     section = context["resource_section"]
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "cost")
+    elif section == "history":
+        from .resource_history import cost_history
+        context.update(cost_history(request))
     else:
         context.update(cost_context(request, section))
     return render(request, "internal_ops/resources/infrastructure_economics.html", context)

@@ -67,3 +67,14 @@
 }
 
 .iw10-page .iw10-grant-form{display:grid;gap:12px;min-width:0;max-width:720px}.iw10-page .iw10-grant-form :is(input,select,textarea){width:100%;min-width:0;max-width:100%;box-sizing:border-box}.iw10-page .iw10-grant-form label{min-width:0;overflow-wrap:anywhere}
+
+/* IW10 F: bounded history and 360 resource panels. */
+.iw10-history-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.iw10-history-chart{display:flex;align-items:flex-end;gap:2px;width:100%;min-width:0;height:112px;padding:8px 0;border-bottom:1px solid var(--lp-border,#cbd5e1);box-sizing:border-box}
+.iw10-history-slot{position:relative;display:flex;align-items:flex-end;flex:1 1 0;min-width:0;height:100%}
+.iw10-history-bar{width:100%;background:#5478ad;border-radius:3px 3px 0 0}
+.iw10-history-unavailable,.iw10-history-stale{min-height:3px;background:#94a3b8;opacity:.65}
+.iw10-profile{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;max-width:100%}
+.iw10-profile>*{min-width:0;max-width:100%;box-sizing:border-box}
+.iw10-profile .lp-internal-table-region{display:block;overflow-x:auto;min-width:0;width:100%;max-width:100%}
+.iw10-profile .li-usage-grid>*{min-width:0;overflow-wrap:anywhere}
