@@ -1,10 +1,11 @@
 """Server-owned commercial terms. No provider calls, collection or paid activation."""
+import re
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum
 from django.utils import timezone
 
 from .models import PlanPrice, Subscription, SubscriptionCommercialTerms as Terms
@@ -27,7 +28,10 @@ def _integer(value, label, maximum):
 
 def minor_units(value):
     try:
-        number = Decimal(str(value))
+        text = str(value).strip()
+        if len(text) > 16 or not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", text):
+            raise ValueError
+        number = Decimal(text)
         if not number.is_finite() or number < 0 or number > Decimal(MAX_CENTS) / 100:
             raise ValueError
         units = number * 100
@@ -215,13 +219,19 @@ def commercial_summary():
     for row in pending_values:
         row["display"] = f'{row["currency"]} {Decimal(row["total"]) / 100:,.2f}'
     distribution = list(pending.order_by().values("mode").annotate(total=Count("pk")).order_by("mode"))
+    concessions = list(Terms.objects.filter(status__in=(Terms.Status.ACTIVE, Terms.Status.PENDING_PAYMENT),
+        catalog_amount_cents__gt=F("agreed_amount_cents")).order_by().values("status", "currency", "billing_interval")
+        .annotate(total=Sum(F("catalog_amount_cents") - F("agreed_amount_cents"))).order_by("status", "currency", "billing_interval"))
+    for row in concessions:
+        row["display"] = f'{row["currency"]} {Decimal(row["total"]) / 100:,.2f}'
+        row["label"] = Terms.Status(row["status"]).label
     for row in distribution:
         row["label"] = Terms.Mode(row["mode"]).label
     return {
         "active_count": active.count(), "pending_count": pending.count(),
         "expiring_count": active.filter(ends_on__gt=day, ends_on__lte=day + timedelta(days=30)).count(),
         "expired_count": active.filter(ends_on__lte=day).count(),
-        "distribution": distribution, "pending_values": pending_values,
+        "distribution": distribution, "pending_values": pending_values, "concessions": concessions,
         "renewal_attention": active.filter(ends_on__lte=day + timedelta(days=30)).select_related("subscription", "plan").order_by("ends_on", "pk")[:30],
     }
 
