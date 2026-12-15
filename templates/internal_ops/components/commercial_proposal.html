@@ -1,4 +1,5 @@
 {% if commercial_proposal %}
+<section class="iw9-commercial-review"><span class="li-kicker">Reviewed commercial arrangement</span><div class="iw9-commercial-review__price">{{ commercial_proposal.agreed }} <small>/ {{ commercial_proposal.interval }}</small></div>
 <dl class="gov-info">
   <div><dt>Plan</dt><dd>{{ commercial_proposal.previous_plan|capfirst }} → {{ commercial_proposal.target_plan|capfirst }}</dd></div>
   <div><dt>Pricing arrangement</dt><dd>{{ commercial_proposal.mode }}</dd></div>
@@ -8,5 +9,5 @@
   <div><dt>Earliest effective date (UTC)</dt><dd>{{ commercial_proposal.effective|default:"Authorized execution" }}</dd></div>
 </dl>
 <p><strong>{% if commercial_proposal.requires_payment %}Approval execution records an offer only. Paid activation requires future customer acceptance and verified payment.{% else %}Zero-price access can activate through authorized execution on or after the effective date.{% endif %}</strong></p>
-<p>Renewal requires review. No automatic charge or downgrade.</p>
+<p>Renewal requires review. No automatic charge or downgrade.</p></section>
 {% endif %}
