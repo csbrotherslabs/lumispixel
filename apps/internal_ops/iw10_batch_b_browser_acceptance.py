@@ -78,6 +78,17 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("State", exact=True)).to_have_value("exhausted")
                     assert_layout(width, "Filtered deletions")
+                    cost_url = self.live_server_url + reverse("internal_ops:infrastructure_economics")
+                    self.assertEqual(page.goto(cost_url, wait_until="load").status, 200)
+                    for section in ("Overview", "Provider costs", "Rate cards", "Allocations", "Unit economics"):
+                        with self.subTest(width=width, cost_section=section):
+                            nav.get_by_role("link", name=section, exact=True).click()
+                            expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
+                            assert_layout(width, "Infrastructure " + section)
+                    page.get_by_label("Evidence basis", exact=True).select_option("estimated")
+                    page.get_by_role("button", name="Apply filters").click()
+                    expect(page.get_by_label("Evidence basis", exact=True)).to_have_value("estimated")
+                    assert_layout(width, "Filtered unit economics")
                 context.close()
             finally:
                 browser.close()

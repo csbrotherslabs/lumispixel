@@ -396,6 +396,19 @@ jobs:
           path: iw10-storage-functional.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Focused IW10 infrastructure economics acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_e apps.internal_ops.test_iw10_batch_a --verbosity 2 2>&1 | tee iw10-economics-functional.log
+          python scripts/report_test_skips.py iw10-economics-functional.log --no-skips
+      - name: Preserve IW10 economics evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-economics-functional
+          path: iw10-economics-functional.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run Django test suite
         run: |
           set -o pipefail

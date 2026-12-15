@@ -30,6 +30,7 @@ from .ai_processing import pipeline_counts, processing_rows, attempt_rows, worke
 from .ai_credit_intelligence import ledger_summary, reconciliation_context, approval_context
 from .storage_intelligence import format_bytes, storage_population, platform_capacity, quota_fields, reconciliation, upload_context, deletion_context
 from .storage_inventory import inventory_summary
+from .infrastructure_intelligence import cost_context
 
 
 _format_bytes = format_bytes
@@ -203,9 +204,14 @@ def storage_operations(request):
 @internal_capability_required(Capability.INFRASTRUCTURE_COST_READ)
 @require_GET
 def infrastructure_economics(request):
-    context = _resource_context(request, "cost", (("overview", "Overview"), ("evidence", "Data evidence")),
-                                "infrastructure_economics")
-    context["resource_contracts"] = contract_rows(request.user, "cost")
+    context = _resource_context(request, "cost", (("overview", "Overview"), ("costs", "Provider costs"),
+        ("rates", "Rate cards"), ("allocations", "Allocations"), ("units", "Unit economics"), ("evidence", "Data evidence")),
+        "infrastructure_economics")
+    section = context["resource_section"]
+    if section == "evidence":
+        context["resource_contracts"] = contract_rows(request.user, "cost")
+    else:
+        context.update(cost_context(request, section))
     return render(request, "internal_ops/resources/infrastructure_economics.html", context)
 
 
