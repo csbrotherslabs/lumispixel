@@ -32,8 +32,10 @@ class AIHistoryBrowserAcceptance(StaticLiveServerTestCase):
         origin = urlsplit(self.live_server_url)
         today = _current_day(timezone.now()).start
         day = today - timedelta(days=1)
-        definition = sync_registry()["resource.attempt_starts"]
+        definition = sync_registry()["ai.settled_units"]
         run = MetricAggregationRun.objects.create(requested_start=day, requested_end=today, status="succeeded")
+        MetricSnapshot.objects.create(definition=definition, run=run, period_start=day,
+            period_end=today, calculated_at=today, status="measured", value=0)
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             try:
@@ -48,29 +50,33 @@ class AIHistoryBrowserAcceptance(StaticLiveServerTestCase):
                 context.route("**/*", local_only)
                 page = context.new_page()
                 for width in (1440, 1024, 768, 390):
-                    page.set_viewport_size({"width": width, "height": 900})
-                    self.assertEqual(page.goto(url, wait_until="load").status, 200)
-                    page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
-                    expect(page.get_by_text("No measured days in this window")).to_be_visible()
-                    select = page.locator("#history-days")
-                    select.select_option("7")
-                    button = page.get_by_role("button", name="Apply", exact=True)
-                    self.assertAlmostEqual(select.bounding_box()["height"], button.bounding_box()["height"], delta=1)
-                    button.click()
-                    expect(select).to_have_value("7")
-                    self.assertIn("days=7", page.url)
-                    page.locator(".ah-records summary").first.click()
-                    expect(page.locator(".ah-records table").first).to_be_visible()
-                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
-                MetricSnapshot.objects.create(definition=definition, run=run, period_start=day,
-                    period_end=today, calculated_at=today, status="measured", value=0)
-                for width in (1440, 1024, 768, 390):
-                    page.set_viewport_size({"width": width, "height": 900})
-                    self.assertEqual(page.goto(url + "&days=90", wait_until="load").status, 200)
-                    page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
-                    expect(page.locator(".ah-mark.ah-zero")).to_have_count(1)
-                    expect(page.locator(".ah-mark.ah-missing")).to_have_count(89)
-                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                    with self.subTest(width=width):
+                        page.set_viewport_size({"width": width, "height": 900})
+                        self.assertEqual(page.goto(url, wait_until="load").status, 200)
+                        page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                        expect(page.get_by_text("No historical processing data")).to_be_visible()
+                        expect(page.locator(".ah-panel")).to_have_count(2)
+                        expect(page.locator(".ah-kpi")).to_have_count(4)
+                        expect(page.locator(".ah-svg")).to_have_count(1)
+                        expect(page.locator(".ah-dots.ah-trace-settled")).to_have_attribute("d", "M600.00,144.00h0.01")
+                        for heading in page.locator(".ah-history h2, .ah-history h3").all():
+                            expect(heading).to_have_css("color", "rgb(23, 32, 51)")
+                        select = page.locator("#history-days")
+                        select.select_option("7")
+                        button = page.get_by_role("button", name="Apply", exact=True)
+                        self.assertAlmostEqual(select.bounding_box()["height"], button.bounding_box()["height"], delta=1)
+                        self.assertAlmostEqual(select.bounding_box()["y"], button.bounding_box()["y"], delta=1)
+                        button.click()
+                        expect(select).to_have_value("7")
+                        self.assertIn("days=7", page.url)
+                        page.locator(".ah-records summary").click()
+                        expect(page.locator(".ah-table")).to_be_visible()
+                        expect(page.locator(".ah-table tbody tr")).to_have_count(7)
+                        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                        page.get_by_role("link", name="Reset", exact=True).click()
+                        expect(select).to_have_value("30")
+                self.assertEqual(page.goto(url + "&days=90", wait_until="load").status, 200)
+                expect(page.locator(".ah-records summary")).to_contain_text("90 days")
                 context.close()
             finally:
                 browser.close()
