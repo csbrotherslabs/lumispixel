@@ -11,6 +11,11 @@
           event.clientY < rect.top || event.clientY > rect.bottom) drawer.close();
     }});
     drawer.addEventListener("close", () => opener.focus());
+    // Direct directory actions enter the same governed subscription drawer.
+    // The server only renders it for an eligible subscription.
+    if (new URLSearchParams(window.location.search).get("request") === "upgrade") {
+      drawer.showModal();
+    }
   }
   const filter = document.getElementById("iw9-directory-filters");
   const toggle = document.getElementById("iw9-filter-toggle");
