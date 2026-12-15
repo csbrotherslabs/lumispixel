@@ -61,7 +61,7 @@ def grouped_balances(balances, today):
         undated_count=Count("pk", filter=open_balance & undated)))
 
 
-def reconciliation_projection(checks, balances, today, *, samples=False, reference=False):
+def reconciliation_projection(checks, balances, today, *, samples=False, reference=False, flow_period=None):
     """Preserve all 15 check categories and bounded authorized samples.
 
     All fifteen checks and stock share one set-based PostgreSQL statement.
@@ -69,7 +69,14 @@ def reconciliation_projection(checks, balances, today, *, samples=False, referen
     """
     from .financial_reconciliation_sql import CHECK_LABELS, ledger_projection
     optimized = connection.vendor == "postgresql" and not reference
-    ledger, grouped = ledger_projection(today, samples=samples) if optimized else ({}, [])
+    flows = None
+    if optimized:
+        projected = ledger_projection(today, samples=samples, flow_period=flow_period)
+        ledger, grouped = projected[:2]
+        if flow_period is not None:
+            flows = projected[2]
+    else:
+        ledger, grouped = {}, []
     if optimized and set(ledger) != {label for label, _ in checks}:
         raise RuntimeError("Financial reconciliation check catalog mismatch.")
     exceptions = []
@@ -88,7 +95,8 @@ def reconciliation_projection(checks, balances, today, *, samples=False, referen
         grouped = []
     elif not optimized:
         grouped = grouped_balances(balances, today)
-    return counts, exceptions, sorted(grouped, key=lambda row: row["currency"])
+    result = counts, exceptions, sorted(grouped, key=lambda row: row["currency"])
+    return (*result, flows) if flow_period is not None else result
 
 
 def financial_report(user, days="30"):
@@ -109,21 +117,27 @@ def _financial_report(user, days="30"):
     start = now - timedelta(days=days)
     today = timezone.localdate()
     invoices, payments, refunds, credits, issued, completed, returned, balances, checks = financial_scope()
-    counts, exceptions, grouped = reconciliation_projection(checks, balances, today, samples=actor.is_superuser)
+    counts, exceptions, grouped, flows = reconciliation_projection(
+        checks, balances, today, samples=actor.is_superuser, flow_period=(start, now))
     valid = not exceptions
     currency_rows = []
     if valid:
         groups = {row["currency"]: row.copy() for row in grouped}
-        def merge(rows, field, metrics):
-            for row in rows.order_by().values(field).annotate(**metrics):
-                code = row.pop(field)
-                groups.setdefault(code, {"currency": code}).update(row)
-        merge(completed.filter(paid_at__gte=start, paid_at__lt=now), "invoice__currency",
-            {"received": Sum("amount"), "payment_count": Count("pk")})
-        merge(returned.filter(refunded_at__gte=start, refunded_at__lt=now), "payment__invoice__currency",
-            {"refunded": Sum("amount"), "refund_count": Count("pk")})
-        merge(CreditApplication.objects.filter(applied_at__gte=start, applied_at__lt=now), "currency",
-            {"applied": Sum("amount"), "application_count": Count("pk")})
+        if flows is not None:
+            for flow in flows:
+                groups.setdefault(flow["currency"], {"currency": flow["currency"]}).update(flow)
+        else:
+            # Keep the independent ORM reference and portable fallback.
+            def merge(rows, field, metrics):
+                for row in rows.order_by().values(field).annotate(**metrics):
+                    code = row.pop(field)
+                    groups.setdefault(code, {"currency": code}).update(row)
+            merge(completed.filter(paid_at__gte=start, paid_at__lt=now), "invoice__currency",
+                {"received": Sum("amount"), "payment_count": Count("pk")})
+            merge(returned.filter(refunded_at__gte=start, refunded_at__lt=now), "payment__invoice__currency",
+                {"refunded": Sum("amount"), "refund_count": Count("pk")})
+            merge(CreditApplication.objects.filter(applied_at__gte=start, applied_at__lt=now), "currency",
+                {"applied": Sum("amount"), "application_count": Count("pk")})
         for code in sorted(groups):
             row = groups[code]
             for key in ("received", "refunded", "applied", "outstanding", "overdue", "upcoming", "undated"):
