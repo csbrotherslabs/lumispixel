@@ -59,6 +59,18 @@ def _execute_projection(sql, params):
             return rows
 
 
+def _findings_branch(source, predicates):
+    """Filter clean rows before expanding independent check IDs.
+
+    All callers pass fixed internal SQL predicates, never request input.
+    """
+    cases = ", ".join(f"CASE WHEN {predicate} THEN {check_id} END"
+                      for check_id, predicate in predicates)
+    condition = " OR ".join(f"({predicate})" for _, predicate in predicates)
+    return (f"SELECT unnest(array_remove(ARRAY[{cases}], NULL)) AS check_id, id "
+            f"FROM {source} WHERE {condition}")
+
+
 def ledger_projection(today, *, samples=False, flow_period=None):
     """Return checks and stock; optionally include period flows from shared evidence."""
 
@@ -95,14 +107,43 @@ def ledger_projection(today, *, samples=False, flow_period=None):
         AND NOT EXISTS (SELECT 1 FROM counts)
     GROUP BY currency
     """ if flow_period is not None else ""
+    findings_sql = "\\n        UNION ALL\\n        ".join((
+        _findings_branch("payment_evidence", (
+            (0, "returned_all > amount"),
+            (6, "owner_mismatch"),
+            (11, "status = 'completed' AND invoice_status NOT IN ('sent', 'partially_paid', 'paid')"),
+            (12, "processor_fee > amount"),
+        )),
+        _findings_branch("credit_evidence", (
+            (1, "evidence_mismatch"),
+            (8, "owner_mismatch"),
+            (14, "consumed_on_nonissued"),
+        )),
+        _findings_branch("invoice_evidence", (
+            (2, "amount_paid <> cash - returned"),
+            (3, "total < amount_paid + consumed"),
+            (4, "status = 'paid' AND balance > 0"),
+        )),
+        _findings_branch("invoice_context", (
+            (5, "owner_mismatch"),
+            (9, "invalid_currency"),
+            (10, "booking_currency_mismatch"),
+        )),
+        _findings_branch("refund_context", (
+            (7, "owner_mismatch"),
+            (13, "invalid_parent"),
+        )),
+    ))
     sql = f"""
     /* iw9_ledger_projection */
     WITH invoice_context AS MATERIALIZED (
         SELECT i.id, i.photographer_id, i.currency, i.status, i.due_date,
-            i.total, i.amount_paid, i.client_id, i.booking_id,
-            c.photographer_id AS client_owner,
-            b.photographer_id AS booking_owner, b.client_id AS booking_client,
-            b.payment_currency AS booking_currency
+            i.total, i.amount_paid, c.photographer_id AS client_owner,
+            c.photographer_id <> i.photographer_id OR
+                (i.booking_id IS NOT NULL AND
+                    (b.photographer_id <> i.photographer_id OR b.client_id <> i.client_id)) AS owner_mismatch,
+            NOT (i.currency = ANY(%s)) AS invalid_currency,
+            i.booking_id IS NOT NULL AND i.currency <> b.payment_currency AS booking_currency_mismatch
         FROM {invoice} i
         JOIN {client} c ON c.id = i.client_id
         LEFT JOIN {booking} b ON b.id = i.booking_id
@@ -111,48 +152,65 @@ def ledger_projection(today, *, samples=False, flow_period=None):
             i.status AS invoice_status, i.photographer_id AS invoice_owner, i.client_owner{payment_flow_columns}
         FROM {payment} p JOIN invoice_context i ON i.id = p.invoice_id
     ), refund_context AS MATERIALIZED (
-        SELECT r.id, r.payment_id, r.photographer_id, r.amount, r.status,
-            p.status AS payment_status, p.photographer_id AS payment_owner,
-            p.invoice_owner, p.client_owner{refund_flow_columns}
+        SELECT r.id, r.amount, r.status,
+            r.photographer_id <> p.photographer_id OR r.photographer_id <> p.invoice_owner
+                OR r.photographer_id <> p.client_owner AS owner_mismatch,
+            r.status = 'completed' AND p.status <> 'completed' AS invalid_parent{refund_flow_columns}
         FROM {refund} r JOIN payment_context p ON p.id = r.payment_id
     ), refund_by_payment AS (
         -- Cap checks include ALL completed refunds, even corrupt owners.
         -- Invoice cash evidence includes only same-owner completed refunds.
-        SELECT payment_id, SUM(amount) AS returned_all,
-            SUM(amount) FILTER (WHERE photographer_id = payment_owner) AS returned_owner
-        FROM refund_context WHERE status = 'completed'
-        GROUP BY payment_id
+        -- Aggregate directly from narrow base rows rather than the wide
+        -- refund context and its upstream invoice/customer ownership joins.
+        SELECT r.payment_id, SUM(r.amount) AS returned_all,
+            SUM(r.amount) FILTER (WHERE r.photographer_id = p.photographer_id) AS returned_owner
+        FROM {refund} r JOIN {payment} p ON p.id = r.payment_id
+        WHERE r.status = 'completed'
+        GROUP BY r.payment_id
     ), payment_evidence AS MATERIALIZED (
-        SELECT p.*, COALESCE(r.returned_all, 0) AS returned_all,
+        SELECT p.id, p.invoice_id, p.amount, p.status, p.processor_fee, p.invoice_status,
+            p.photographer_id = p.invoice_owner AS invoice_owned,
+            p.invoice_owner <> p.photographer_id OR p.client_owner <> p.photographer_id AS owner_mismatch,
+            COALESCE(r.returned_all, 0) AS returned_all,
             COALESCE(r.returned_owner, 0) AS returned_owner
         FROM payment_context p LEFT JOIN refund_by_payment r ON r.payment_id = p.id
     ), cash_by_invoice AS (
         -- The old owner-key join admitted only the invoice owner's evidence.
         SELECT invoice_id, SUM(amount) FILTER (WHERE status = 'completed') AS cash,
             SUM(returned_owner) AS returned
-        FROM payment_evidence WHERE photographer_id = invoice_owner GROUP BY invoice_id
-    ), credit_context AS MATERIALIZED (
+        FROM payment_evidence WHERE invoice_owned GROUP BY invoice_id
+    ), credit_context AS (
         SELECT c.id, c.invoice_id, c.photographer_id, c.status,
             c.original_amount, c.remaining_amount, c.amount,
             i.currency AS invoice_currency, i.status AS invoice_status,
-            i.photographer_id AS invoice_owner, i.client_owner
-        FROM {credit} c JOIN invoice_context i ON i.id = c.invoice_id
-    ), applications AS (
-        SELECT a.credit_id, SUM(a.amount) AS observed,
-            BOOL_OR(a.currency <> c.invoice_currency) AS wrong_currency
-        FROM {application} a JOIN credit_context c ON c.id = a.credit_id
-        GROUP BY a.credit_id
-    ), credit_evidence AS MATERIALIZED (
-        SELECT c.*,
+            i.photographer_id AS invoice_owner, i.client_owner,
             CASE WHEN c.status = 'void' THEN 0
                  WHEN c.original_amount > 0 THEN c.original_amount - c.remaining_amount
-                 WHEN c.status = 'applied' THEN c.amount ELSE 0 END AS consumed,
-            COALESCE(a.observed, 0) AS observed,
-            COALESCE(a.wrong_currency, FALSE) AS wrong_currency
+                 WHEN c.status = 'applied' THEN c.amount ELSE 0 END AS consumed
+        FROM {credit} c JOIN invoice_context i ON i.id = c.invoice_id
+    ), applications AS (
+        -- Currency is a non-null CharField. Every application matches the
+        -- invoice currency iff both extrema match it (empty groups are absent).
+        SELECT credit_id, SUM(amount) AS observed,
+            MIN(currency) AS min_currency, MAX(currency) AS max_currency
+        FROM {application} GROUP BY credit_id
+    ), credit_evidence AS MATERIALIZED (
+        SELECT c.id, c.invoice_id, c.consumed,
+            c.photographer_id = c.invoice_owner AS invoice_owned,
+            c.invoice_owner <> c.photographer_id OR c.client_owner <> c.photographer_id AS owner_mismatch,
+            c.consumed <> COALESCE(a.observed, 0)
+                OR (c.original_amount > 0 AND c.original_amount <> c.amount)
+                OR (c.status = 'draft' AND c.original_amount = 0)
+                OR (c.status = 'applied' AND c.remaining_amount > 0)
+                OR (c.status = 'draft' AND c.original_amount > 0 AND c.remaining_amount = 0)
+                OR COALESCE(a.min_currency <> c.invoice_currency OR a.max_currency <> c.invoice_currency, FALSE)
+                OR c.status NOT IN ('draft', 'applied', 'void') AS evidence_mismatch,
+            c.invoice_status NOT IN ('sent', 'partially_paid', 'paid') AND c.status <> 'void'
+                AND (c.status = 'applied' OR c.remaining_amount < c.original_amount) AS consumed_on_nonissued
         FROM credit_context c LEFT JOIN applications a ON a.credit_id = c.id
     ), credit_by_invoice AS (
         SELECT invoice_id, SUM(consumed) AS consumed
-        FROM credit_evidence WHERE photographer_id = invoice_owner GROUP BY invoice_id
+        FROM credit_evidence WHERE invoice_owned GROUP BY invoice_id
     ), invoice_evidence AS MATERIALIZED (
         SELECT i.id, i.currency, i.status, i.due_date, i.total, i.amount_paid,
             COALESCE(p.cash, 0) AS cash, COALESCE(p.returned, 0) AS returned,
@@ -163,50 +221,7 @@ def ledger_projection(today, *, samples=False, flow_period=None):
         LEFT JOIN credit_by_invoice c ON c.invoice_id = i.id
         WHERE i.status IN ('sent', 'partially_paid', 'paid')
     ), findings AS (
-        -- Evaluate each evidence grain once. ProjectSet expands only actual
-        -- violations, retaining independent checks on the same record.
-        SELECT unnest(array_remove(ARRAY[
-            CASE WHEN returned_all > amount THEN 0 END,
-            CASE WHEN invoice_owner <> photographer_id OR client_owner <> photographer_id THEN 6 END,
-            CASE WHEN status = 'completed' AND invoice_status NOT IN ('sent', 'partially_paid', 'paid') THEN 11 END,
-            CASE WHEN processor_fee > amount THEN 12 END
-        ], NULL)) AS check_id, id
-        FROM payment_evidence
-        UNION ALL
-        SELECT unnest(array_remove(ARRAY[
-            CASE WHEN consumed <> observed
-                OR (original_amount > 0 AND original_amount <> amount)
-                OR (status = 'draft' AND original_amount = 0)
-                OR (status = 'applied' AND remaining_amount > 0)
-                OR (status = 'draft' AND original_amount > 0 AND remaining_amount = 0)
-                OR wrong_currency OR status NOT IN ('draft', 'applied', 'void') THEN 1 END,
-            CASE WHEN invoice_owner <> photographer_id OR client_owner <> photographer_id THEN 8 END,
-            CASE WHEN invoice_status NOT IN ('sent', 'partially_paid', 'paid') AND status <> 'void'
-                AND (status = 'applied' OR remaining_amount < original_amount) THEN 14 END
-        ], NULL)), id
-        FROM credit_evidence
-        UNION ALL
-        SELECT unnest(array_remove(ARRAY[
-            CASE WHEN amount_paid <> cash - returned THEN 2 END,
-            CASE WHEN total < amount_paid + consumed THEN 3 END,
-            CASE WHEN status = 'paid' AND balance > 0 THEN 4 END
-        ], NULL)), id
-        FROM invoice_evidence
-        UNION ALL
-        SELECT unnest(array_remove(ARRAY[
-            CASE WHEN client_owner <> photographer_id OR
-                (booking_id IS NOT NULL AND (booking_owner <> photographer_id OR booking_client <> client_id)) THEN 5 END,
-            CASE WHEN NOT (currency = ANY(%s)) THEN 9 END,
-            CASE WHEN booking_id IS NOT NULL AND currency <> booking_currency THEN 10 END
-        ], NULL)), id
-        FROM invoice_context
-        UNION ALL
-        SELECT unnest(array_remove(ARRAY[
-            CASE WHEN payment_owner <> photographer_id OR invoice_owner <> photographer_id
-                OR client_owner <> photographer_id THEN 7 END,
-            CASE WHEN status = 'completed' AND payment_status <> 'completed' THEN 13 END
-        ], NULL)), id
-        FROM refund_context
+        {findings_sql}
     ), ranked AS (
         SELECT check_id, id, ROW_NUMBER() OVER (PARTITION BY check_id ORDER BY id) AS rn
         FROM findings
