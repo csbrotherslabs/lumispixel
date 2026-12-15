@@ -160,13 +160,13 @@ def read_snapshot(user, key, period):
     contract = authorize(user, key)
     if not isinstance(period, Period):
         raise ValidationError("Invalid reporting period.")
-    rows = MetricSnapshot.objects.filter(definition__key=key,
+    now = timezone.now()
+    rows = MetricSnapshot.objects.filter(calculated_at__lte=now, definition__key=key,
         definition__version=contract.version,
         run__status__in=(MetricAggregationRun.Status.SUCCEEDED, MetricAggregationRun.Status.PARTIAL),
         period_start=period.start, period_end=period.end,
         **{"definition__" + field: value for field, value in contract.metadata().items()}
     ).order_by("dimension")
-    now = timezone.now()
     # Historical stocks are observations; assess proximity to period close.
     freshness_reference = min(now, period.end) if contract.kind == "stock" else now
     result = []

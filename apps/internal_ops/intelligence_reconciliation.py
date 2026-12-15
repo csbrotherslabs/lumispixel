@@ -72,6 +72,14 @@ def reconcile_readings(readings):
             if (not terminal and m is not None) or (terminal and (m is None or
                 abs(m-Decimal(n)*100/terminal)>Decimal("0.000001"))):
                 invalid.update((key,"ai.completed","ai.failed"))
+    # Monetary stock identity is dimension-specific, never a sum across currencies.
+    balance_keys = ("finance.outstanding", "finance.overdue_value", "finance.upcoming_value", "finance.undated_value")
+    if all(key in groups for key in balance_keys):
+        dimensions = [{r.dimension: r.value for r in groups[key] if r.status == "measured"} for key in balance_keys]
+        if all(dimensions) and (any(set(d) != set(dimensions[0]) for d in dimensions[1:]) or
+                any(dimensions[0][code] != sum(d[code] for d in dimensions[1:])
+                    for code in dimensions[0] if all(code in d for d in dimensions[1:]))):
+            invalid.update(balance_keys)
     # Propagate invalid components to dependent ratios.
     for key,(num,den,_) in WEIGHTED.items():
         if num in invalid or den in invalid:

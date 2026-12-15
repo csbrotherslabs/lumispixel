@@ -89,7 +89,7 @@ def _load(actor,profile,keys,start,end,stock_baseline):
     for key in permitted:
         versions |= Q(definition__key=key,definition__version=REGISTRY[key].version)
     rows=MetricSnapshot.objects.filter(versions,
-        period_start__gte=start,period_end__lte=end,
+        period_start__gte=start,period_end__lte=end,calculated_at__lte=timezone.now(),
         run__status__in=("succeeded","partial"),
         period_end=F("period_start")+timedelta(days=1)).filter(
         Q(definition__kind="flow") | Q(definition__kind="stock",period_start__in=(end-timedelta(days=1),stock_baseline))

@@ -14,3 +14,22 @@ def photographer_financial_operations(request):
     return render(request, "internal_ops/resources/photographer_financial_operations.html", {
         "employee": actor_for_request(request), "is_internal_superuser": request.user.is_superuser,
         "active_nav": "billing_operations", "report": report})
+
+
+
+@internal_capability_required(Capability.FINANCE_PLATFORM_READ)
+@require_GET
+def subscription_intelligence_view(request):
+    from .financial_history import history_report
+    report = history_report(request.user, "platform", request.GET.get("days", "30"))
+    return render(request, "internal_ops/resources/financial_intelligence.html", {
+        "employee": actor_for_request(request), "active_nav": "billing_operations", "report": report})
+
+
+@internal_capability_required(Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
+@require_GET
+def photographer_intelligence_view(request):
+    from .financial_history import history_report
+    report = history_report(request.user, "photographer", request.GET.get("days", "30"), request.GET.get("currency", "USD"))
+    return render(request, "internal_ops/resources/financial_intelligence.html", {
+        "employee": actor_for_request(request), "active_nav": "billing_operations", "report": report})

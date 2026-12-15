@@ -26,7 +26,7 @@ def _load(user, keys, buckets):
     for key in keys:
         contract=authorize(user,key)
         rows=MetricSnapshot.objects.filter(definition__key=key,definition__version=contract.version,
-            period_start__gte=buckets[0].start,period_end__lte=buckets[-1].end,
+            period_start__gte=buckets[0].start,period_end__lte=buckets[-1].end,calculated_at__lte=now,
             run__status__in=("succeeded","partial"),
             **{"definition__"+field:value for field,value in contract.metadata().items()})
         # Restrict exact day grain in Python, never compose overlapping windows.
