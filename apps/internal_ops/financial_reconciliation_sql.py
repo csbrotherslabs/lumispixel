@@ -8,7 +8,8 @@ Parent context is materialized before exception predicates to prevent repeated
 primary-key probes for rare or empty exception sets. Compatible checks share
 one findings scan per evidence grain; a row may emit multiple independent findings.
 """
-from django.db import connection
+from django.conf import settings
+from django.db import connection, transaction
 from apps.clients.models import Client, ClientSession, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
 from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 
@@ -34,14 +35,66 @@ BALANCE_FIELDS = ("currency", "issued", "outstanding", "overdue", "upcoming", "u
                   "overdue_count", "upcoming_count", "undated_count")
 
 
-def ledger_projection(today, *, samples=False):
-    """Return counts/samples and currency stock from a single database statement."""
+def _execute_projection(sql, params):
+    """Bound the work_mem increase to this SELECT, never the whole connection."""
+    mb = getattr(settings, "IW9_LEDGER_WORK_MEM_MB", 16)
+    if mb not in (0, 4, 16, 32, 64):
+        raise ValueError("IW9_LEDGER_WORK_MEM_MB must be 0, 4, 16, 32 or 64.")
+    if not mb:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params)
+            return cursor.fetchall()
+    # A savepoint also restores local GUCs on failure inside an outer transaction.
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('work_mem'), pg_size_bytes(current_setting('work_mem'))")
+            previous, previous_bytes = cursor.fetchone()
+            changed = previous_bytes < mb * 1024 * 1024
+            if changed:
+                cursor.execute("SELECT set_config('work_mem', %s, true)", [f"{mb}MB"])
+            cursor.execute(sql, params)
+            rows = cursor.fetchall()
+            if changed:
+                cursor.execute("SELECT set_config('work_mem', %s, true)", [previous])
+            return rows
+
+
+def ledger_projection(today, *, samples=False, flow_period=None):
+    """Return checks and stock; optionally include period flows from shared evidence."""
+
     if connection.vendor != "postgresql":
         raise RuntimeError("PostgreSQL projection requires PostgreSQL.")
     invoice, payment, refund, credit, application, client, booking = (
         connection.ops.quote_name(model._meta.db_table)
         for model in (ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication, Client, ClientSession))
-    # All identifiers are trusted model metadata, never request parameters.
+    # Only fixed SQL fragments and trusted model metadata enter the statement.
+    # Snapshot callers do not need flow dates or the additional aggregations.
+    payment_flow_columns = ", p.paid_at, i.currency AS invoice_currency" if flow_period is not None else ""
+    refund_flow_columns = ", r.refunded_at, p.invoice_currency" if flow_period is not None else ""
+    period_columns = ", %s::timestamptz AS period_start, %s::timestamptz AS period_end" if flow_period is not None else ""
+    flow_sql = f"""
+    UNION ALL
+    SELECT 'received', invoice_currency, COUNT(*), NULL::bigint[], SUM(amount),
+        NULL::numeric, NULL::numeric, NULL::numeric, NULL::bigint, NULL::bigint, NULL::bigint
+    FROM payment_context CROSS JOIN due
+    WHERE status = 'completed' AND paid_at >= period_start AND paid_at < period_end
+        AND NOT EXISTS (SELECT 1 FROM counts)
+    GROUP BY invoice_currency
+    UNION ALL
+    SELECT 'refunded', invoice_currency, COUNT(*), NULL::bigint[], SUM(amount),
+        NULL::numeric, NULL::numeric, NULL::numeric, NULL::bigint, NULL::bigint, NULL::bigint
+    FROM refund_context CROSS JOIN due
+    WHERE status = 'completed' AND refunded_at >= period_start AND refunded_at < period_end
+        AND NOT EXISTS (SELECT 1 FROM counts)
+    GROUP BY invoice_currency
+    UNION ALL
+    SELECT 'applied', currency, COUNT(*), NULL::bigint[], SUM(amount),
+        NULL::numeric, NULL::numeric, NULL::numeric, NULL::bigint, NULL::bigint, NULL::bigint
+    FROM {application} CROSS JOIN due
+    WHERE applied_at >= period_start AND applied_at < period_end
+        AND NOT EXISTS (SELECT 1 FROM counts)
+    GROUP BY currency
+    """ if flow_period is not None else ""
     sql = f"""
     /* iw9_ledger_projection */
     WITH invoice_context AS MATERIALIZED (
@@ -55,12 +108,12 @@ def ledger_projection(today, *, samples=False):
         LEFT JOIN {booking} b ON b.id = i.booking_id
     ), payment_context AS MATERIALIZED (
         SELECT p.id, p.invoice_id, p.photographer_id, p.amount, p.status, p.processor_fee,
-            i.status AS invoice_status, i.photographer_id AS invoice_owner, i.client_owner
+            i.status AS invoice_status, i.photographer_id AS invoice_owner, i.client_owner{payment_flow_columns}
         FROM {payment} p JOIN invoice_context i ON i.id = p.invoice_id
     ), refund_context AS MATERIALIZED (
         SELECT r.id, r.payment_id, r.photographer_id, r.amount, r.status,
             p.status AS payment_status, p.photographer_id AS payment_owner,
-            p.invoice_owner, p.client_owner
+            p.invoice_owner, p.client_owner{refund_flow_columns}
         FROM {refund} r JOIN payment_context p ON p.id = r.payment_id
     ), refund_by_payment AS (
         -- Cap checks include ALL completed refunds, even corrupt owners.
@@ -74,10 +127,10 @@ def ledger_projection(today, *, samples=False):
             COALESCE(r.returned_owner, 0) AS returned_owner
         FROM payment_context p LEFT JOIN refund_by_payment r ON r.payment_id = p.id
     ), cash_by_invoice AS (
-        SELECT invoice_id, photographer_id,
-            SUM(amount) FILTER (WHERE status = 'completed') AS cash,
+        -- The old owner-key join admitted only the invoice owner's evidence.
+        SELECT invoice_id, SUM(amount) FILTER (WHERE status = 'completed') AS cash,
             SUM(returned_owner) AS returned
-        FROM payment_evidence GROUP BY invoice_id, photographer_id
+        FROM payment_evidence WHERE photographer_id = invoice_owner GROUP BY invoice_id
     ), credit_context AS MATERIALIZED (
         SELECT c.id, c.invoice_id, c.photographer_id, c.status,
             c.original_amount, c.remaining_amount, c.amount,
@@ -98,16 +151,16 @@ def ledger_projection(today, *, samples=False):
             COALESCE(a.wrong_currency, FALSE) AS wrong_currency
         FROM credit_context c LEFT JOIN applications a ON a.credit_id = c.id
     ), credit_by_invoice AS (
-        SELECT invoice_id, photographer_id, SUM(consumed) AS consumed
-        FROM credit_evidence GROUP BY invoice_id, photographer_id
+        SELECT invoice_id, SUM(consumed) AS consumed
+        FROM credit_evidence WHERE photographer_id = invoice_owner GROUP BY invoice_id
     ), invoice_evidence AS MATERIALIZED (
         SELECT i.id, i.currency, i.status, i.due_date, i.total, i.amount_paid,
             COALESCE(p.cash, 0) AS cash, COALESCE(p.returned, 0) AS returned,
             COALESCE(c.consumed, 0) AS consumed,
             GREATEST(0, i.total - i.amount_paid - COALESCE(c.consumed, 0)) AS balance
         FROM invoice_context i
-        LEFT JOIN cash_by_invoice p ON p.invoice_id = i.id AND p.photographer_id = i.photographer_id
-        LEFT JOIN credit_by_invoice c ON c.invoice_id = i.id AND c.photographer_id = i.photographer_id
+        LEFT JOIN cash_by_invoice p ON p.invoice_id = i.id
+        LEFT JOIN credit_by_invoice c ON c.invoice_id = i.id
         WHERE i.status IN ('sent', 'partially_paid', 'paid')
     ), findings AS (
         -- Evaluate each evidence grain once. ProjectSet expands only actual
@@ -161,7 +214,7 @@ def ledger_projection(today, *, samples=False):
         SELECT check_id, COUNT(*) AS n,
             ARRAY_AGG(id::bigint ORDER BY id) FILTER (WHERE %s AND rn <= 10) AS sample
         FROM ranked GROUP BY check_id
-    ), due AS (SELECT %s::date AS today)
+    ), due AS (SELECT %s::date AS today{period_columns})
     SELECT 'check', check_id::text, n, sample,
         NULL::numeric, NULL::numeric, NULL::numeric, NULL::numeric,
         NULL::bigint, NULL::bigint, NULL::bigint
@@ -176,14 +229,22 @@ def ledger_projection(today, *, samples=False):
         COUNT(*) FILTER (WHERE balance > 0 AND due_date >= today),
         COUNT(*) FILTER (WHERE balance > 0 AND due_date IS NULL)
     FROM invoice_evidence CROSS JOIN due GROUP BY currency
+    {flow_sql}
     """
     counts = {label: (0, []) for label in CHECK_LABELS}
     grouped = []
-    with connection.cursor() as cursor:
-        cursor.execute(sql, (sorted(SUPPORTED_CURRENCIES), samples, today))
-        for kind, key, n, ids, *amounts in cursor.fetchall():
-            if kind == "check":
-                counts[CHECK_LABELS[int(key)]] = (n, ids or [])
-            else:
-                grouped.append(dict(zip(BALANCE_FIELDS, (key, n, *amounts))))
-    return counts, sorted(grouped, key=lambda row: row["currency"])
+    flows = {}
+    flow_counts = {"received": "payment_count", "refunded": "refund_count", "applied": "application_count"}
+    params = (sorted(SUPPORTED_CURRENCIES), samples, today)
+    if flow_period is not None:
+        params += tuple(flow_period)
+    for kind, key, n, ids, *amounts in _execute_projection(sql, params):
+        if kind == "check":
+            counts[CHECK_LABELS[int(key)]] = (n, ids or [])
+        elif kind == "balance":
+            grouped.append(dict(zip(BALANCE_FIELDS, (key, n, *amounts))))
+        else:
+            row = flows.setdefault(key, {"currency": key})
+            row[kind], row[flow_counts[kind]] = amounts[0], n
+    result = counts, sorted(grouped, key=lambda row: row["currency"])
+    return (*result, [flows[k] for k in sorted(flows)]) if flow_period is not None else result
