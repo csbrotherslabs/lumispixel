@@ -12,7 +12,7 @@ from statistics import mean
 from time import perf_counter
 from unittest.mock import patch
 
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase
 from django.utils import timezone
 from django.contrib.auth import get_user_model
@@ -104,34 +104,63 @@ def profile_summary(stage, scenario, probe, *, explain=False):
         sort_keys=True),flush=True)
     if not explain:
         return
-    # Re-run only the single slowest SELECT on the explicitly isolated fixture.
+    # Compare only the three slowest financial SELECTs on the isolated fixture.
+    # Savepoint rollback restores transaction-local settings even inside TestCase.
     assert_test_database()
-    for sql, params, _, ms in ranked:
-        if not sql.lstrip().upper().startswith(("SELECT", "WITH", "/* IW9_")):
-            continue
-        with connection.cursor() as cursor:
-            cursor.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+sql, params)
-            plan = cursor.fetchone()[0]
-        if isinstance(plan, str):
-            plan = json.loads(plan)
-        root = plan[0]
-        nodes = []
-        def walk(node):
-            nodes.append({k:node[k] for k in ("Node Type","Relation Name","Index Name",
-                "Actual Rows","Actual Loops","Rows Removed by Filter","Shared Hit Blocks","Shared Read Blocks")
-                if k in node})
-            for child in node.get("Plans", []):
-                walk(child)
-        walk(root["Plan"])
-        index_probes = [{"relation": node.get("Relation Name"), "index":node.get("Index Name"),
-            "loops":node.get("Actual Loops",0), "shared_hits":node.get("Shared Hit Blocks",0)}
-            for node in nodes if node.get("Relation Name") in ("clients_clientinvoice","clients_invoicepayment")
-            and node.get("Index Name") and node.get("Actual Loops",0)>1]
-        print("IW9_PLAN "+json.dumps({"stage":stage,"scenario":scenario,"category":category(sql),
-            "execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),
-            "repeated_parent_index_probes":index_probes,
-            "nodes":nodes},sort_keys=True),flush=True)
-        break
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('jit'), current_setting('work_mem'), "
+                       "current_setting('jit_above_cost'), pg_jit_available()")
+        jit, work_mem, jit_cost, jit_available = cursor.fetchone()
+    print("IW9_ENGINE "+json.dumps({"jit":jit,"work_mem":work_mem,
+        "jit_above_cost":jit_cost,"jit_available":jit_available},sort_keys=True),flush=True)
+    candidates = [(sql, params, ms) for sql, params, _, ms in ranked
+                  if category(sql) in ("set_based_finance", "financial_orm", "set_based_subscription")
+                  and sql.lstrip().upper().startswith(("SELECT", "WITH", "/* IW9_"))][:3]
+    for index, (sql, params, ms) in enumerate(candidates):
+        modes = ("on", "off") if jit_available else ("off",)
+        outputs = {}
+        # Alternate comparison order between queries to reduce warm-cache bias.
+        if index % 2:
+            modes = tuple(reversed(modes))
+        for mode in modes:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT set_config('jit', %s, true)", [mode])
+                    cursor.execute("EXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) "+sql, params)
+                    plan = cursor.fetchone()[0]
+                    started = perf_counter()
+                    cursor.execute(sql, params)
+                    outputs[mode] = sorted(cursor.fetchall(), key=repr)
+                    elapsed = (perf_counter()-started)*1000
+                transaction.set_rollback(True)
+            if isinstance(plan, str):
+                plan = json.loads(plan)
+            root = plan[0]
+            nodes = []
+            def walk(node, path="0"):
+                fields = ("Node Type","Relation Name","Index Name","Actual Rows","Actual Loops",
+                    "Actual Startup Time","Actual Total Time","Plan Rows","Total Cost",
+                    "Rows Removed by Filter","Shared Hit Blocks","Shared Read Blocks",
+                    "Temp Read Blocks","Temp Written Blocks","Sort Method","Sort Space Used",
+                    "Sort Space Type","Hash Batches","Original Hash Batches","Peak Memory Usage",
+                    "Disk Usage","HashAgg Batches")
+                nodes.append({"path":path, **{k:node[k] for k in fields if k in node}})
+                for i, child in enumerate(node.get("Plans", [])):
+                    walk(child, f"{path}.{i}")
+            walk(root["Plan"])
+            index_probes = [{"relation":node.get("Relation Name"),"index":node.get("Index Name"),
+                "loops":node.get("Actual Loops",0),"shared_hits":node.get("Shared Hit Blocks",0)}
+                for node in nodes if node.get("Relation Name") in ("clients_clientinvoice","clients_invoicepayment")
+                and node.get("Index Name") and node.get("Actual Loops",0)>1]
+            print("IW9_PLAN "+json.dumps({"stage":stage,"scenario":scenario,"category":category(sql),
+                "query_rank":index+1,"jit_mode":mode,"original_ms":round(ms,2),
+                "execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),
+                "direct_ms":round(elapsed,2),"jit":root.get("JIT"),"settings":root.get("Settings",{}),
+                "repeated_parent_index_probes":index_probes,"nodes":nodes},sort_keys=True),flush=True)
+        if len(outputs)==2:
+            if outputs["on"] != outputs["off"]:
+                raise AssertionError("JIT comparison changed financial query results")
+            print("IW9_ENGINE_PARITY "+json.dumps({"query_rank":index+1,"equal":True}),flush=True)
 
 
 class FinancialScaleAcceptance(TestCase):
