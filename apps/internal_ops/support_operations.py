@@ -173,7 +173,7 @@ def directory_context(request, actor):
     departments = Department.objects.filter(pk__in=scope.order_by().values("queue_id")).order_by("name","pk")[:100]
     return dict(tickets=rows, nav=nav, query=q, selected_status=status, selected_priority=priority,
                 selected_category=category, selected_department=department, selected_owner=owner,
-                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter, selected_age=age, customer_id=customer_id[:80],
+                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter, selected_age=age, customer_id=customer_id if len(customer_id)<=80 else 'invalid-filter',
                 status_choices=SupportTicket.Status.choices, priority_choices=SupportTicket.Priority.choices,
                 category_choices=SupportTicket.Category.choices, departments=departments, sort_choices=SORT_CHOICES,
                 advanced=bool(cohort or sla_filter or age or customer_id or category!="all" or department!="all" or owner or sort!="recent" or any(flags.values())), **flags)

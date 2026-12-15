@@ -1,15 +1,14 @@
 """Small scoped support summaries for already authorized 360 records."""
 from django.db.models import Count, Q
 from django.utils import timezone
-from .intelligence_contracts import fresh_actor
 from .models import SupportTicket
 from .support_operations import directory_url
 from .support_permissions import visible_tickets
 
 
 def record_summary(actor, *, customer_id=None, employee_id=None):
-    current=fresh_actor(actor)
-    scope=visible_tickets(current).order_by()
+    # Caller has already refreshed actor and authorized the outer 360 record.
+    scope=visible_tickets(actor).order_by()
     if customer_id is not None and employee_id is None:
         scope=scope.filter(requester_id=customer_id)
         filters={"customer_id":str(customer_id)}

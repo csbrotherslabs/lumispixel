@@ -22,6 +22,7 @@ from .audit_permissions import project_events, summary_rows, visible_audit_event
 from .models import Department, EmployeeProfile, InternalAuditEvent, InternalRole, ApprovalRequest
 from .approval_permissions import visible_approvals
 from .support_integrations import record_summary
+from .intelligence_contracts import fresh_actor
 from .employee_overview import (ACTIVE, SETUP_REQUIRED, filter_directory, workforce_totals,
                                 invitation_summaries, profile_access)
 from .record_permissions import (can_view_employee_private, directory_manager_visible, visible_employees)
@@ -133,7 +134,7 @@ def employee_detail(request, employee_id):
         events, audit_navigation = window(request, events, ("-created_at", "-pk"), size=30, key="cursor_audit")
         audit_events = project_events(events, include_metadata=False)
     access_details = profile_access(target) if private else None
-    support=record_summary(request.user,employee_id=target.employee_id) if private else None
+    support=record_summary(fresh_actor(request.user),employee_id=target.employee_id) if private else None
     context.update({
         "people_tab": "profile", "target_employee": target,
         "can_manage_target": can_manage_employee_target(request.user, target, request.employee_profile),
