@@ -11,6 +11,7 @@ from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 from .intelligence_contracts import REGISTRY, Period, Reading, authorize, require_elapsed_period
 from .intelligence_customers import _customer_readings, _subscription_readings
 from .intelligence_finance import _financial_readings
+from .intelligence_subscriptions import _subscription_intelligence
 from .intelligence_people import _employee_readings, _support_readings
 from .intelligence_resources import _ai_readings, _storage_readings
 from .intelligence_risk import _system_readings, _approval_readings, _automation_readings, _email_readings
@@ -121,7 +122,7 @@ def _capture(period, *, user=None, flow_only=False):
             # Record observation start after locks, not completion time; long
             # scans crossing midnight must not be labeled next-day observations.
             measured_at = timezone.now()
-            readings = (*_customer_readings(period), *_subscription_readings(), *_financial_readings(period),
+            readings = (*_customer_readings(period), *_subscription_readings(), *_subscription_intelligence(period), *_financial_readings(period, include_reconciliation=True),
                         *_employee_readings(), *_support_readings(visible_tickets(actor) if actor is not None else SupportTicket.objects.all(), period),
                         *_ai_readings(period), *_storage_readings(), *_system_readings(actor),
                         *_approval_readings(actor), *_automation_readings(), *_email_readings(period))

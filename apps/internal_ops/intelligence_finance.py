@@ -1,114 +1,70 @@
-"""IW5 photographer financial records, never platform revenue.
-
-Existing financial_actions writers increment/decrement invoice.amount_paid for
-completed cash payments/refunds. Credits are issued as draft and consumption
-changes remaining_amount/status, not invoice.amount_paid. Do not silently net
-credits against cash or infer historical credit-use events.
-"""
-from decimal import Decimal
-
-from django.db.models import Count, DecimalField, F, OuterRef, Q, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+"""IW9 reconciled photographer intelligence; no platform revenue inference."""
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
-from apps.clients.models import ClientInvoice, InvoicePayment, InvoiceCredit, PaymentRefund
-from apps.clients.payment_terms import SUPPORTED_CURRENCIES
-from apps.dashboard.tenant_integrity import inconsistent
-from .intelligence_contracts import Reading, authorize, require_elapsed_period
-
-ZERO = Decimal("0.00")
-MONEY = DecimalField(max_digits=30, decimal_places=2)
-ISSUED = (ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID, ClientInvoice.Status.PAID)
-
-
-def _money_sum(query, group):
-    return Coalesce(Subquery(query.order_by().values(group).annotate(
-        value=Sum("amount")).values("value")[:1], output_field=MONEY),
-        Value(ZERO), output_field=MONEY)
+from apps.clients.financial_ledger import ZERO
+from apps.clients.models import CreditApplication, InvoicePayment
+from apps.notifications.models import EmailDelivery
+from apps.notifications.business_reconciliation import missing_email_queries
+from .financial_operations import financial_scope
+from .intelligence_contracts import REGISTRY, Reading, authorize, require_elapsed_period
 
 
 def _in_period(query, field, period):
     return query.filter(**{field + "__gte": period.start, field + "__lt": period.end})
 
 
-def _currency_readings(query, key, currency_field, value_field="amount", condition=None):
-    result = []
-    for row in query.order_by().values(currency_field).annotate(value=Sum(value_field, filter=condition, default=ZERO)):
-        currency = row[currency_field]
-        if currency not in SUPPORTED_CURRENCIES:
-            return [Reading(key, None, status="unavailable")]
-        result.append(Reading(key, row["value"], currency))
-    # No currency was observed. Do not invent a USD total.
-    return result or [Reading(key, None, status="unavailable")]
+def _currency_readings(query, key, currency_field, value_field="amount", condition=None, currencies=()):
+    observed = {row[currency_field]: row["value"] for row in query.order_by().values(currency_field).annotate(
+        value=Sum(value_field, filter=condition, default=ZERO))}
+    for currency in currencies:
+        observed.setdefault(currency, ZERO)
+    return [Reading(key, value, code) for code, value in sorted(observed.items())] or [
+        Reading(key, None, status="unavailable")]
 
 
-def _financial_readings(period):
-    invoices = ClientInvoice.objects.order_by()
-    payments = InvoicePayment.objects.order_by()
-    refunds = PaymentRefund.objects.order_by()
-    credits = InvoiceCredit.objects.order_by()
-    # Cross-record clean() checks are not guaranteed for bulk/legacy writers.
-    invalid = (
-        any(inconsistent(rows).exists() for rows in (invoices, payments, refunds, credits))
-        or invoices.filter(booking__isnull=False).exclude(booking__payment_currency=F("currency")).exists()
-        or invoices.exclude(currency__in=SUPPORTED_CURRENCIES).exists()
-        or payments.filter(status=InvoicePayment.Status.COMPLETED, invoice__status=ClientInvoice.Status.DRAFT).exists()
-    )
-    keys = ("issued_invoices", "completed_payments", "gross_payments", "completed_refunds",
-            "refund_volume", "applied_credits", "failed_payments", "outstanding",
-            "overdue", "upcoming", "undated", "overdue_value", "platform_revenue")
+def _financial_readings(period, *, include_reconciliation=False):
+    invoices, payments, refunds, credits, issued, completed, returned, balances, checks = financial_scope()
+    counts = [rows.count() for _, rows in checks] if include_reconciliation else None
+    invalid = any(counts) if counts is not None else any(rows.exists() for _, rows in checks)
     if invalid:
-        return tuple(Reading("finance." + key, None, status="unavailable") for key in keys)
-
-    issued = invoices.filter(status__in=ISSUED)
-    completed = payments.filter(status=InvoicePayment.Status.COMPLETED)
-    returned = refunds.filter(status=PaymentRefund.Status.COMPLETED)
-    period_payments = _in_period(completed, "paid_at", period)
-    period_refunds = _in_period(returned, "refunded_at", period)
-    failed = _in_period(payments.filter(status=InvoicePayment.Status.FAILED), "created_at", period)
-    # Refunds must reconcile to their original completed payment, never exceed it.
-    refund_total = _money_sum(returned.filter(payment_id=OuterRef("pk")), "payment_id")
-    refund_invalid = (returned.exclude(payment__status=InvoicePayment.Status.COMPLETED).exists()
-                      or completed.annotate(returned_total=refund_total).filter(
-                          returned_total__gt=F("amount")).exists())
-    result = [
-        Reading("finance.issued_invoices", issued.count()),
-        Reading("finance.completed_payments", period_payments.count()),
-        Reading("finance.failed_payments", failed.count()),
-        Reading("finance.platform_revenue", None, status="unavailable"),
-        # applied_at is initialized on issuance; use_credit does not update it.
-        # Partial consumption is still draft. No valid period application series.
-        Reading("finance.applied_credits", None, status="unavailable"),
-    ]
-    result.extend(_currency_readings(period_payments, "finance.gross_payments", "invoice__currency"))
-    if refund_invalid:
-        result.extend(Reading("finance." + key, None, status="unavailable")
-                      for key in ("completed_refunds", "refund_volume"))
+        result = [Reading(key, None, status="unavailable") for key in REGISTRY if key.startswith("finance.")]
     else:
-        result.append(Reading("finance.completed_refunds", period_refunds.count()))
-        result.extend(_currency_readings(period_refunds, "finance.refund_volume", "payment__invoice__currency"))
-
-    cash = _money_sum(completed.filter(invoice_id=OuterRef("pk")), "invoice_id")
-    returned_cash = _money_sum(returned.filter(payment__invoice_id=OuterRef("pk")), "payment__invoice_id")
-    reconciled = issued.annotate(cash_total=cash, returned_total=returned_cash)
-    # Existing writer leaves credits separate from amount_paid. The photographer
-    # overview can subtract applied credit amounts; partial-credit treatment and
-    # legacy balances need a unified approved contract before reporting these.
-    balance_keys = ("outstanding", "overdue", "upcoming", "undated", "overdue_value")
-    if (refund_invalid or reconciled.exclude(amount_paid=F("cash_total") - F("returned_total")).exists()
-            or credits.filter(invoice__status__in=ISSUED).exclude(status=InvoiceCredit.Status.VOID).exists()):
-        result.extend(Reading("finance." + key, None, status="unavailable") for key in balance_keys)
-    else:
+        currencies = tuple(issued.order_by().values_list("currency", flat=True).distinct())
+        period_payments = _in_period(completed, "paid_at", period)
+        period_refunds = _in_period(returned, "refunded_at", period)
+        applications = _in_period(CreditApplication.objects.filter(
+            credit__invoice__in=issued).exclude(credit__status="void"), "applied_at", period)
+        failed = _in_period(payments.filter(status=InvoicePayment.Status.FAILED), "created_at", period)
+        result = [Reading("finance.issued_invoices", issued.count()),
+            Reading("finance.completed_payments", period_payments.count()),
+            Reading("finance.completed_refunds", period_refunds.count()),
+            Reading("finance.failed_payments", failed.count()),
+            Reading("finance.credit_applications", applications.count()),
+            Reading("finance.platform_revenue", None, status="unavailable")]
+        for query, key, field in ((period_payments, "gross_payments", "invoice__currency"),
+                (period_refunds, "refund_volume", "payment__invoice__currency"),
+                (applications, "applied_credits", "currency")):
+            result.extend(_currency_readings(query, "finance."+key, field, currencies=currencies))
         today = timezone.now().date()
-        balances = reconciled.annotate(balance=F("total") - F("amount_paid"))
-        counts = balances.filter(total__gt=F("amount_paid")).aggregate(
+        counts_by_due = balances.filter(balance_due__gt=0).aggregate(
             overdue=Count("pk", filter=Q(due_date__lt=today)),
             upcoming=Count("pk", filter=Q(due_date__gte=today)),
-            undated=Count("pk", filter=Q(due_date__isnull=True)),
-        )
-        result.extend(Reading("finance." + key, value) for key, value in counts.items())
-        result.extend(_currency_readings(balances, "finance.outstanding", "currency", "balance"))
-        result.extend(_currency_readings(balances, "finance.overdue_value", "currency", "balance", Q(due_date__lt=today)))
+            undated=Count("pk", filter=Q(due_date__isnull=True)))
+        result.extend(Reading("finance."+key, value) for key, value in counts_by_due.items())
+        for key, condition in (("outstanding", None), ("overdue_value", Q(due_date__lt=today)),
+                ("upcoming_value", Q(due_date__gte=today)), ("undated_value", Q(due_date__isnull=True))):
+            result.extend(_currency_readings(balances, "finance."+key, "currency", "balance_due", condition))
+    if include_reconciliation:
+        email = EmailDelivery.objects.filter(lifecycle_kind__in=("invoice.email", "payment.receipt", "booking.balance"))
+        metrics = email.aggregate(email_uncertain=Count("pk", filter=Q(status="uncertain")),
+            email_failed=Count("pk", filter=Q(status__in=("dead", "failed"))))
+        missing = missing_email_queries().get("invoice_issue")
+        result.extend([Reading("finance_reconciliation.failed_checks", sum(n > 0 for n in counts)),
+            Reading("finance_reconciliation.findings", sum(counts)),
+            Reading("finance_reconciliation.missing_invoice_email", missing.count() if missing is not None else None,
+                status="measured" if missing is not None else "unavailable")])
+        result.extend(Reading("finance_reconciliation."+key, value) for key, value in metrics.items())
     return tuple(result)
 
 

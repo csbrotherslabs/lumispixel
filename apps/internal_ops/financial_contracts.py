@@ -63,6 +63,8 @@ def photographer_invoice_snapshot(user):
     contract = REGISTRY["finance.issued_invoices"]
     row = MetricSnapshot.objects.filter(definition__key=contract.key, definition__version=contract.version,
         dimension="", period_start=period.start, period_end=period.end, status="measured",
+        run__status__in=("succeeded", "partial"),
+        **{"definition__" + field: value for field, value in contract.metadata().items()},
         refresh_failed_at__isnull=True, calculated_at__lte=now).values("value", "calculated_at").first()
     if row is None or (now - row["calculated_at"]).total_seconds() > contract.freshness_seconds:
         return {"value": None, "as_of": None}

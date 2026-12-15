@@ -14,12 +14,8 @@ from apps.dashboard.tenant_integrity import inconsistent
 from .access import Capability, fresh_capability_actor
 
 
-def financial_report(user, days="30"):
-    actor = fresh_capability_actor(user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
-    days = int(days) if days in ("7", "30", "90") else 30
-    now = timezone.now()
-    start = now - timedelta(days=days)
-    today = timezone.localdate()
+def financial_scope():
+    """Shared Batch B source predicates; caller controls authorization and transaction."""
     invoices = ClientInvoice.objects.order_by()
     payments = InvoicePayment.objects.order_by()
     refunds = PaymentRefund.objects.order_by()
@@ -45,6 +41,16 @@ def financial_report(user, days="30"):
         ("Invoice over-settled", balances.filter(total__lt=F("amount_paid")+F("credit_total"))),
         ("Paid invoice with remaining balance", balances.filter(status=ClientInvoice.Status.PAID, balance_due__gt=0)),
     ]
+    return invoices, payments, refunds, credits, issued, completed, returned, balances, checks
+
+
+def financial_report(user, days="30"):
+    actor = fresh_capability_actor(user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
+    days = int(days) if days in ("7", "30", "90") else 30
+    now = timezone.now()
+    start = now - timedelta(days=days)
+    today = timezone.localdate()
+    invoices, payments, refunds, credits, issued, completed, returned, balances, checks = financial_scope()
     exceptions = []
     for label, rows in checks:
         count = rows.count()
