@@ -107,7 +107,7 @@ def ledger_projection(today, *, samples=False, flow_period=None):
         AND NOT EXISTS (SELECT 1 FROM counts)
     GROUP BY currency
     """ if flow_period is not None else ""
-    findings_sql = "\\n        UNION ALL\\n        ".join((
+    findings_sql = " UNION ALL ".join((
         _findings_branch("payment_evidence", (
             (0, "returned_all > amount"),
             (6, "owner_mismatch"),
