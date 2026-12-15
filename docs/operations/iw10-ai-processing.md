@@ -27,3 +27,12 @@ bounded keyset pages. Exceptions are heuristic, not automated recovery.
 Attempt records display a seven-day window; no historical aggregates yet.
 No payment or infrastructure activation. Apply migrations to local test/dev
 only as authorized. PostgreSQL/Chromium CI and local focused acceptance required.
+
+## IW10.B1 responsive correction
+Local functional acceptance: 43 tests passed (24.195s), both new migrations applied.
+Browser acceptance: Batch A passed; Batch B page-width assertion failed. The
+original log lacked section and viewport context. Explicit single-column page
+tracks, local table/navigation scroll regions, and grid-based processing filters
+address possible width propagation. The browser test now waits for sidebar
+initialization, checks 1440/768/390/320 widths and reports section, URL and offending
+boxes. The original root width tolerance is unchanged. Browser rerun required.

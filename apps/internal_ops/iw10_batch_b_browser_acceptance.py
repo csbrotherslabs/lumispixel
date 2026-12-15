@@ -22,18 +22,43 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                 context.route("**/*", local_only)
                 page = context.new_page()
                 url = self.live_server_url + reverse("internal_ops:ai_operations")
-                for width in (1440, 390):
+                def assert_layout(width, section):
+                    # Match Batch A: inspect the completed sidebar initialization.
+                    page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                    expect(page.locator("#internalMainContent h1")).to_be_visible()
+                    result = page.evaluate("""() => {
+                        const root = document.documentElement;
+                        return {width: root.clientWidth, scroll: root.scrollWidth,
+                            offenders: Array.from(document.querySelectorAll('#internalMainContent *'))
+                                .filter(el => {
+                                    const r = el.getBoundingClientRect();
+                                    return r.width && r.right > root.clientWidth + 2 &&
+                                        !el.closest('.lp-internal-table-region, .iw10-nav');
+                                }).slice(0, 10).map(el => ({
+                                    tag: el.tagName, className: String(el.className).slice(0, 120),
+                                    right: Math.round(el.getBoundingClientRect().right)
+                                }))};
+                    }""")
+                    self.assertLessEqual(result["scroll"], result["width"] + 2,
+                                         f"viewport={width} section={section} url={page.url}: {result}")
+
+                for width in (1440, 768, 390, 320):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertEqual(page.goto(url, wait_until="load").status, 200)
                     nav = page.get_by_role("navigation", name="Resource operations sections")
+                    with self.subTest(width=width, section="Overview"):
+                        assert_layout(width, "Overview")
                     for section in ("Processing jobs", "Attempts", "Workers & queues", "Exceptions"):
-                        nav.get_by_role("link", name=section, exact=True).click()
-                        expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
-                        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
+                        with self.subTest(width=width, section=section):
+                            nav.get_by_role("link", name=section, exact=True).click()
+                            expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
+                            assert_layout(width, section)
                     page.get_by_label("Pipeline", exact=True).select_option("semantic")
                     page.get_by_role("button", name="Apply filters").click()
-                    self.assertIn("pipeline=semantic", page.url)
                     expect(page.get_by_label("Pipeline", exact=True)).to_have_value("semantic")
+                    self.assertIn("pipeline=semantic", page.url)
+                    with self.subTest(width=width, section="Filtered exceptions"):
+                        assert_layout(width, "Filtered exceptions")
                 context.close()
             finally:
                 browser.close()

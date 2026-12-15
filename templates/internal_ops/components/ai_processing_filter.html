@@ -1,6 +1,8 @@
-<form method="get" class="iw10-filter" aria-label="Processing filters">
+<form method="get" class="iw10-filter iw10-processing-filter lp-internal-filters" aria-label="Processing filters">
 <input type="hidden" name="section" value="{{ resource_section }}">
 {% if job_filter %}<input type="hidden" name="job" value="{{ job_filter }}">{% endif %}
-<label for="iw10-pipeline">Pipeline</label><select id="iw10-pipeline" name="pipeline">{% for key,label in pipelines %}<option value="{{ key }}"{% if pipeline == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-{% if statuses %}<label for="iw10-status">Status</label><select id="iw10-status" name="status"><option value="">All statuses</option>{% for key in statuses %}<option value="{{ key }}"{% if status == key %} selected{% endif %}>{{ key|capfirst }}</option>{% endfor %}</select>{% endif %}
-<label for="iw10-processing-query">Search IDs</label><input id="iw10-processing-query" name="q" maxlength="160" value="{{ query }}" placeholder="Workspace or gallery ID"><button type="submit" class="ops-btn lp-button lp-button--outline lp-button--md">Apply filters</button><a class="ops-btn lp-button lp-button--outline lp-button--md" href="?section={{ resource_section }}">Clear</a></form>
+<div class="iw10-filter-field"><label for="iw10-pipeline">Pipeline</label><select id="iw10-pipeline" name="pipeline">{% for key,label in pipelines %}<option value="{{ key }}"{% if pipeline == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+{% if statuses %}<div class="iw10-filter-field"><label for="iw10-status">Status</label><select id="iw10-status" name="status"><option value="">All statuses</option>{% for key in statuses %}<option value="{{ key }}"{% if status == key %} selected{% endif %}>{{ key|capfirst }}</option>{% endfor %}</select></div>{% endif %}
+<div class="iw10-filter-field"><label for="iw10-processing-query">Search IDs</label><input id="iw10-processing-query" name="q" maxlength="160" value="{{ query }}" placeholder="Workspace or gallery ID"></div>
+<div class="iw10-filter-actions"><button type="submit" class="ops-btn lp-button lp-button--outline lp-button--md">Apply filters</button><a class="ops-btn lp-button lp-button--outline lp-button--md" href="?section={{ resource_section }}">Clear</a></div>
+</form>

@@ -44,3 +44,24 @@
 .iw10-page .iw10-contract>dl{margin:0}
 .iw10-page .iw10-contract>dl dd{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.iw10-filter select{flex:1 1 100%}}
+
+
+/* IW10.B1: constrain grid tracks and keep horizontal scrolling local to data regions.
+   Do not conceal page overflow with a global overflow-x rule. */
+.li-body .iw10-page{width:100%;box-sizing:border-box;grid-template-columns:minmax(0,1fr)}
+.li-body .iw10-page>*{min-width:0;max-width:100%;box-sizing:border-box}
+.li-body .iw10-page .iw10-nav{width:100%;box-sizing:border-box}
+.li-body .iw10-page .ops-panel{width:100%;min-width:0;max-width:100%}
+.li-body .iw10-page .lp-internal-table-region{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto;overscroll-behavior-inline:contain}
+.li-body .iw10-page .iw10-processing-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:end;gap:10px;width:100%;max-width:100%;min-width:0;margin:12px 0;box-sizing:border-box}
+.li-body .iw10-page .iw10-processing-filter .iw10-filter-field{display:grid;gap:6px;min-width:0;max-width:100%}
+.li-body .iw10-page .iw10-processing-filter .iw10-filter-field :is(input,select){display:block;width:100%;max-width:100%;min-width:0;height:var(--lp-control-height,40px);margin:0;box-sizing:border-box}
+.li-body .iw10-page .iw10-filter-actions{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px;min-width:0;max-width:100%}
+.li-body .iw10-page .iw10-filter-actions :is(a,button){width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;padding-inline:8px;margin:0;box-sizing:border-box}
+.li-body .iw10-page .iw10-metrics{width:100%;max-width:100%;min-width:0}
+.li-body .iw10-page .iw10-metrics>*{overflow-wrap:anywhere}
+@media(max-width:600px){
+    .li-body .iw10-page .iw10-processing-filter{grid-template-columns:minmax(0,1fr)}
+    .li-body .iw10-page .iw10-filter-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .li-body .iw10-page .iw10-metrics,.li-body .iw10-page .iw10-contract-grid,.li-body .iw10-page .iw10-link-grid{grid-template-columns:minmax(0,1fr)}
+}
