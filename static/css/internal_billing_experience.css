@@ -104,3 +104,37 @@
 .iw9-price-preview { display: grid; gap: 5px; padding: 14px; border: 1px solid #e1e4e9; border-radius: 10px; background: #f7f8fa; }
 .iw9-price-preview span,.iw9-price-preview small { font-size: 12px; color: #4d5562; }
 .iw9-price-preview strong { font-size: 18px; color: #171b24; }
+
+/* Shared header flex-basis/wrapping rules conflict with the column hero
+   at mobile sizes. Use explicit tracks, not wrapped flex columns. */
+@media (max-width: 900px) {
+    .li-body .iw9-page .opx-hero.lp-internal-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-flow: row;
+        align-items: stretch;
+        justify-items: stretch;
+        gap: 14px;
+        padding: 20px;
+    }
+    .li-body .iw9-page .opx-hero.lp-internal-header > div {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        flex: none;
+    }
+    .li-body .iw9-page .opx-hero.lp-internal-header > .opx-hero__aside {
+        padding: 0;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+    .li-body .iw9-page .opx-hero__aside > :is(a, button) {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
