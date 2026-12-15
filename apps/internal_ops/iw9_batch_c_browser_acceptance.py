@@ -73,7 +73,11 @@ class FinancialIntelligenceBrowserTests(StaticLiveServerTestCase):
                 expect(page.get_by_text("EUR 120.00", exact=True)).to_be_visible()
                 expect(page.get_by_label("History period", exact=True)).to_have_value("7")
                 page.set_viewport_size({"width": 390, "height": 844})
+                expect(page.get_by_role("heading", name="Measured trends")).to_be_visible()
+                expect(page.get_by_text("No measured daily trend points", exact=True)).to_be_visible()
+                page.get_by_text("View daily evidence · 7 days", exact=True).click()
                 expect(page.get_by_role("region", name="Daily observation history")).to_be_visible()
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - window.innerWidth"), 2)
                 expect(page.get_by_role("link", name="Live financial exceptions")).to_be_visible()
                 context.close()
             finally:
