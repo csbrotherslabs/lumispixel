@@ -16,6 +16,7 @@ from .governance_views import approval_create, approval_detail, approval_list, a
 from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
 from .system_views import system_alert_action, system_monitor
 from .ticket_views import ticket_detail, ticket_list, support_command
+from .support_queue_views import queues, sla_policies
 from .workspace_navigation import workspace_options
 
 app_name = "internal_ops"
@@ -46,6 +47,8 @@ urlpatterns = [
     path("customers/photographers/<int:workspace_id>/", photographer_detail, name="photographer_detail"),
     path("tickets/", ticket_list, name="tickets"),
     path("tickets/overview/", support_command, name="support_command"),
+    path("tickets/queues/", queues, name="support_queues"),
+    path("tickets/sla-policies/", sla_policies, name="support_sla_policies"),
     path("tickets/<str:reference>/", ticket_detail, name="ticket_detail"),
     path("people/overview/", employee_command, name="employee_command"),
     path("people/onboarding/", employee_onboarding, name="employee_onboarding"),

@@ -20,6 +20,9 @@ from .support_notification_events import record_event, attempt_event
 from .intelligence_contracts import fresh_actor
 from .support_operations import command_context, directory_context
 from .support_360 import ticket_context
+from .employee_services import _lock_provisioning, EmployeeManagementError
+from .support_lifecycle import apply_status, duplicate_target
+from .support_sla import staff_replied
 
 FINAL = [SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]
 
@@ -39,6 +42,8 @@ def _version(ticket):
     return {"id": ticket.pk, "status": ticket.status, "priority": ticket.priority,
             "queue": ticket.queue_id, "assignee": ticket.assignee_id,
             "due": ticket.due_at.isoformat() if ticket.due_at else None,
+            "resolution_reason": ticket.resolution_reason, "duplicate_of": ticket.duplicate_of_id,
+            "escalated": ticket.escalated_at.isoformat() if ticket.escalated_at else None,
             "updated": ticket.updated_at.isoformat()}
 
 
@@ -48,6 +53,8 @@ class TicketUpdateForm(forms.Form):
     queue = forms.ModelChoiceField(queryset=Department.objects.none(), required=False)
     assignee = forms.ModelChoiceField(queryset=EmployeeProfile.objects.none(), required=False)
     due_at = forms.DateTimeField(required=False)
+    resolution_reason = forms.CharField(max_length=500, required=False)
+    duplicate_reference = forms.CharField(max_length=16, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -97,10 +104,13 @@ def ticket_detail(request, reference):
         events = []
         try:
             with transaction.atomic():
-                if action == "update":
-                    from .employee_services import _lock_provisioning
-                    _lock_provisioning()
-                ticket = get_object_or_404(visible_tickets(request.user).select_for_update(), pk=ticket.pk)
+                # All staff writes serialize with cooperating IW7 provisioning.
+                _lock_provisioning()
+                current_user = fresh_actor(request.user)
+                actor = getattr(current_user, "employee_profile", None)
+                request.employee_profile = actor
+                manager = manages_support(current_user)
+                ticket = get_object_or_404(visible_tickets(current_user).select_for_update(), pk=ticket.pk)
                 if action == "update":
                     # Legacy API submissions omit the version; browser forms always include it.
                     version = request.POST.get("version")
@@ -121,23 +131,40 @@ def ticket_detail(request, reference):
                         form.cleaned_data["queue"] = current_queue
                     old = _version(ticket)
                     old_status, old_assignee_id = ticket.status, ticket.assignee_id
-                    for field, value in form.cleaned_data.items():
-                        setattr(ticket, field, value)
-                    if old_status == SupportTicket.Status.CLOSED and ticket.status != old_status:
-                        raise ValidationError("Closed requests cannot be reopened; create a new request.")
-                    if ticket.status in FINAL:
-                        if not ticket.resolved_at:
-                            ticket.resolved_at = timezone.now()
-                    else:
-                        ticket.resolved_at = None
+                    for field in ("status", "priority", "queue", "assignee", "due_at"):
+                        setattr(ticket, field, form.cleaned_data[field])
+                    if old_status == "closed" and (ticket.status != old_status or ticket.queue_id != old["queue"] or ticket.assignee_id != old["assignee"]):
+                        raise ValidationError("Closed requests cannot be reopened or rerouted.")
+                    # Existing tokenless clients remain compatible; new browser
+                    # finalization must include a reason for prospective evidence.
+                    reason = form.cleaned_data["resolution_reason"]
+                    if version and old_status not in FINAL and ticket.status in FINAL and not reason:
+                        raise ValidationError("Enter a resolution reason before finalizing the request.")
+                    if "duplicate_reference" in request.POST:
+                        ticket.duplicate_of = duplicate_target(current_user,ticket,form.cleaned_data["duplicate_reference"])
+                    apply_status(ticket,old_status,reason)
                     if _version(ticket) != old:
-                        ticket.save(update_fields=["status", "priority", "queue", "assignee", "due_at", "resolved_at", "updated_at"])
+                        ticket.save(update_fields=["status", "priority", "queue", "assignee", "due_at", "resolved_at", "resolution_reason", "duplicate_of", "escalated_at", "updated_at"])
                         _audit(request, ticket, "update", {"before": old, "after": _version(ticket)})
                         if old_status != ticket.status:
                             events.append(record_event(ticket, "status", old_status=old_status, status=ticket.status))
                         if old_assignee_id != ticket.assignee_id and ticket.assignee_id:
                             events.append(record_event(ticket, "assigned", old_assignee_id=old_assignee_id, assignee_id=ticket.assignee_id))
                     success = "Ticket updated."
+                elif action == "escalate":
+                    if not manager:
+                        raise PermissionDenied("Support management access is required.")
+                    version = request.POST.get("version")
+                    if not version or signing.loads(version,salt="support.ticket.version") != _version(ticket):
+                        raise ValidationError("This request changed. Review the current details and try again.")
+                    reason = request.POST.get("reason","").strip()
+                    if not reason or len(reason)>500 or ticket.status in FINAL or ticket.escalated_at:
+                        raise ValidationError("An active, not-yet-escalated ticket and reason are required.")
+                    ticket.escalated_at = timezone.now()
+                    ticket.save(update_fields=["escalated_at","updated_at"])
+                    _audit(request,ticket,"escalate",{"reason":reason})
+                    events.append(record_event(ticket,"manual_escalation",at=ticket.escalated_at.isoformat()))
+                    success = "Ticket escalated."
                 elif action in {"note", "reply"}:
                     nonce = None
                     if request.POST.get("reply_token"):
@@ -166,6 +193,7 @@ def ticket_detail(request, reference):
                         if ticket.status not in FINAL:
                             ticket.status = SupportTicket.Status.WAITING_CUSTOMER
                         ticket.save(update_fields=["status", "updated_at"])
+                        staff_replied(ticket,comment.created_at)
                         events.append(record_event(ticket, "staff_reply", comment=comment))
                     success = "Internal note added." if is_internal else "Reply sent to the customer thread."
                 else:
@@ -174,6 +202,8 @@ def ticket_detail(request, reference):
             messages.error(request, "Invalid ticket version. Reload the request.")
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
+        except EmployeeManagementError:
+            messages.error(request, "Support changes are temporarily unavailable. Try again.")
         else:
             for event in events:
                 attempt_event(event)
@@ -194,6 +224,7 @@ def ticket_detail(request, reference):
         "staff_reply_token": new_reply_token(request.user, ticket, "staff_reply"),
         "staff_note_token": new_reply_token(request.user, ticket, "staff_note"),
         "ticket_version": signing.dumps(_version(ticket), salt="support.ticket.version"),
+        "duplicate_reference": (ticket.duplicate_of.reference if ticket.duplicate_of_id and visible_tickets(request.user).filter(pk=ticket.duplicate_of_id).exists() else ""),
         "support_diagnostics": (InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.SUPPORT,
             action="support.intake.created", target_type="support_ticket", target_id=ticket.reference)
             .values_list("metadata", flat=True).first() or {}).get("diagnostics", {}),

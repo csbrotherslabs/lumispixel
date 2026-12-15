@@ -12,6 +12,7 @@ from .intelligence_people import FINAL, _support_readings, response_observations
 from .models import Department, SupportTicket
 from .pagination import window
 from .support_permissions import visible_tickets
+from .support_sla import summary as sla_summary, scoped_clocks
 
 SORTS = {"recent": ("-updated_at", "-pk"), "oldest": ("updated_at", "pk"),
          "newest": ("-created_at", "-pk"), "created_oldest": ("created_at", "pk")}
@@ -75,7 +76,7 @@ def command_context(actor, params):
                  dict(label="Urgent unassigned", total=readings["urgent_unassigned"], url=directory_url(priority="urgent",unassigned=1)),
                  dict(label="Open requests", total=readings["open"], url=directory_url(status="open"))]
     return dict(cards=cards, departments=departments, employees=employees, attention=attention,
-                days=days, period=period, readings=readings, additional=additional)
+                days=days, period=period, readings=readings, additional=additional, sla=sla_summary(scope,now))
 
 
 def directory_context(request, actor):
@@ -90,7 +91,7 @@ def directory_context(request, actor):
     sort = params.get("sort", "recent")
     if sort not in SORTS:
         sort = "recent"
-    flags = {key: params.get(key) == "1" for key in ("mine", "overdue", "unassigned", "active")}
+    flags = {key: params.get(key) == "1" for key in ("mine", "overdue", "unassigned", "active", "escalated")}
     tickets = scope.select_related("requester", "assignee__user", "queue").defer("description")
     if q:
         tickets = tickets.filter(Q(reference__icontains=q) | Q(subject__icontains=q) | Q(requester__email__icontains=q) | Q(requester__first_name__icontains=q) | Q(requester__last_name__icontains=q))
@@ -128,6 +129,16 @@ def directory_context(request, actor):
         tickets = tickets.filter(due_at__lt=now)
     if flags["unassigned"]:
         tickets = tickets.filter(assignee__isnull=True)
+    if flags["escalated"]:
+        tickets = tickets.filter(escalated_at__isnull=False)
+    sla_filter = params.get("sla","")
+    clocks = scoped_clocks(scope).filter(completed_at__isnull=True,cancelled_at__isnull=True)
+    if sla_filter == "breached":
+        tickets = tickets.filter(pk__in=clocks.filter(deadline__lte=now).order_by().values("ticket_id"))
+    elif sla_filter == "approaching":
+        tickets = tickets.filter(pk__in=clocks.filter(warning_at__lte=now,deadline__gt=now).order_by().values("ticket_id"))
+    else:
+        sla_filter = ""
     period, days = reporting_period(params, now)
     cohort = params.get("cohort", "")
     if cohort == "created":
@@ -143,7 +154,7 @@ def directory_context(request, actor):
     departments = Department.objects.filter(pk__in=scope.order_by().values("queue_id")).order_by("name","pk")[:100]
     return dict(tickets=rows, nav=nav, query=q, selected_status=status, selected_priority=priority,
                 selected_category=category, selected_department=department, selected_owner=owner,
-                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(),
+                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter,
                 status_choices=SupportTicket.Status.choices, priority_choices=SupportTicket.Priority.choices,
                 category_choices=SupportTicket.Category.choices, departments=departments, sort_choices=SORT_CHOICES,
-                advanced=bool(cohort or category!="all" or department!="all" or owner or sort!="recent" or any(flags.values())), **flags)
+                advanced=bool(cohort or sla_filter or category!="all" or department!="all" or owner or sort!="recent" or any(flags.values())), **flags)

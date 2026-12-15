@@ -217,6 +217,9 @@ class SupportTicket(models.Model):
     assignee = models.ForeignKey(EmployeeProfile, on_delete=models.SET_NULL, related_name="assigned_tickets", null=True, blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution_reason = models.CharField(max_length=500, blank=True)
+    duplicate_of = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="duplicate_requests")
+    escalated_at = models.DateTimeField(null=True, blank=True)
     customer_last_read_at = models.DateTimeField(null=True, blank=True)
     customer_last_read_comment_id = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     submission_nonce = models.CharField(max_length=32, null=True, blank=True, editable=False)
@@ -236,6 +239,56 @@ class SupportTicket(models.Model):
 
     def __str__(self):
         return f"{self.reference} — {self.subject}"
+
+
+class SupportSLAPolicy(models.Model):
+    """Append-only policy versions, selected prospectively at intake."""
+    priority = models.CharField(max_length=16, choices=SupportTicket.Priority.choices)
+    version = models.PositiveIntegerField()
+    response_minutes = models.PositiveIntegerField()
+    resolution_minutes = models.PositiveIntegerField()
+    warning_minutes = models.PositiveIntegerField()
+    restart_on_reopen = models.BooleanField()
+    is_active = models.BooleanField(default=False)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    approval_reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("priority", "version"), name="support_sla_policy_version"),
+            models.UniqueConstraint(fields=("priority",), condition=models.Q(is_active=True), name="support_sla_policy_active"),
+            models.CheckConstraint(condition=models.Q(response_minutes__gt=0, resolution_minutes__gte=models.F("response_minutes"),
+                warning_minutes__gt=0, warning_minutes__lt=models.F("response_minutes")), name="support_sla_policy_targets"),
+        ]
+
+
+class SupportSLAClock(models.Model):
+    """A frozen deadline per ticket, metric and lifecycle cycle."""
+    class Kind(models.TextChoices):
+        RESPONSE = "response", "First response"
+        RESOLUTION = "resolution", "Resolution"
+
+    ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="sla_clocks")
+    policy = models.ForeignKey(SupportSLAPolicy, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    cycle = models.PositiveIntegerField(default=1)
+    started_at = models.DateTimeField()
+    deadline = models.DateTimeField()
+    warning_at = models.DateTimeField()
+    next_check_at = models.DateTimeField(null=True, blank=True)
+    warned_at = models.DateTimeField(null=True, blank=True)
+    breached_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("ticket", "kind", "cycle"), name="support_sla_clock_cycle"),
+            models.CheckConstraint(condition=models.Q(deadline__gt=models.F("started_at"), warning_at__lt=models.F("deadline")), name="support_sla_clock_dates"),
+            models.CheckConstraint(condition=models.Q(completed_at__isnull=True) | models.Q(cancelled_at__isnull=True), name="support_sla_clock_terminal"),
+        ]
+        indexes = [models.Index(fields=("next_check_at", "id"), name="support_sla_next_idx")]
 
 
 class SupportTicketComment(models.Model):

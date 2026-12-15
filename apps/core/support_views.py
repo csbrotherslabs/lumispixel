@@ -19,6 +19,8 @@ from django.views.decorators.http import require_http_methods
 from apps.internal_ops.models import Department, InternalAuditEvent, SupportTicket, SupportTicketAttachment, SupportTicketComment
 from apps.internal_ops.support_permissions import can_access_ticket
 from apps.internal_ops.support_notification_events import record_event, attempt_event
+from apps.internal_ops.support_sla import initialize as initialize_sla
+from apps.internal_ops.support_lifecycle import apply_status
 from apps.internal_ops.support_attachments import create_support_attachment, validate_support_attachment
 from apps.internal_ops.support_notifications import notify_customer_reply, notify_ticket_created
 
@@ -103,6 +105,7 @@ def help_center(request):
                 ticket.requester_type = _requester_type(request.user)
                 ticket.queue = Department.objects.filter(code="customer-support", is_active=True).first()
                 ticket.save()
+                initialize_sla(ticket)
                 if upload:
                     create_support_attachment(ticket=ticket, upload=upload, user=request.user)
                 InternalAuditEvent.objects.create(
@@ -222,6 +225,7 @@ def support_ticket_detail(request, reference):
                 elif action == "reopen" and ticket.status != SupportTicket.Status.RESOLVED:
                     reply_error = "Only resolved requests can be reopened."
                 else:
+                    old_status = ticket.status
                     reopened = ticket.status == SupportTicket.Status.RESOLVED
                     comment = SupportTicketComment.objects.create(
                         ticket=ticket, author_user=request.user,
@@ -232,8 +236,8 @@ def support_ticket_detail(request, reference):
                         create_support_attachment(ticket=ticket, comment=comment, upload=upload, user=request.user)
                     if ticket.status in {SupportTicket.Status.WAITING_CUSTOMER, SupportTicket.Status.RESOLVED}:
                         ticket.status = SupportTicket.Status.OPEN
-                        ticket.resolved_at = None
-                    ticket.save(update_fields=["status", "resolved_at", "updated_at"])
+                        apply_status(ticket,old_status)
+                    ticket.save(update_fields=["status", "resolved_at", "resolution_reason", "escalated_at", "updated_at"])
                     if reopened:
                         InternalAuditEvent.objects.create(category=InternalAuditEvent.Category.SUPPORT,
                             action="support.customer.reopened", target_type="support_ticket",

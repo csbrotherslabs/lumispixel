@@ -225,3 +225,20 @@ def notify_ticket_assigned(ticket, old_assignee_id, *, event_id=None):
         message="Open your assigned support request.",
         profiles=[ticket.assignee],
     )
+
+
+def notify_escalation(ticket, event_id, stage):
+    """Only currently authorized, eligible internal recipients; no customer content."""
+    from .support_permissions import manages_support
+    profiles = {p.pk:p for p in _support_profiles(ticket) if can_access_ticket(p.user,ticket)}
+    # Central support retains the existing global management grant.
+    for profile in eligible_assignees().filter(department__code="customer-support"):
+        if manages_support(profile.user):
+            profiles[profile.pk] = profile
+    if not profiles:
+        raise ValueError("No eligible escalation recipient")
+    title = {"warning":"Approaching support SLA deadline","breach":"Support SLA deadline breached","manual":"Support request escalated"}[stage]
+    _notify_internal(ticket,title=title,message="An authorized support request requires review.",profiles=list(profiles.values()))
+    _send(title, "Review the support request: "+_internal_ticket_url(ticket),
+          _html(title,"An authorized request requires review.",ticket,"Open ticket",_internal_ticket_url(ticket)),
+          [p.user.email for p in profiles.values() if p.user.email],event_key=f"support.escalation:{event_id}")

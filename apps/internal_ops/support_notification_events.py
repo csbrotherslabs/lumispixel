@@ -43,6 +43,15 @@ def process_event(event_id, callback=None):
                     event.status = Event.Status.SUPERSEDED
                 else:
                     notifications.notify_ticket_assigned(ticket, event.context["old_assignee_id"], event_id=event.pk)
+            elif event.kind in {"sla_escalation","manual_escalation"}:
+                from .support_sla import event_current
+                current = (event_current(ticket,event.context) if event.kind=="sla_escalation"
+                           else ticket.status not in ("resolved","closed") and ticket.escalated_at is not None
+                           and ticket.escalated_at.isoformat()==event.context.get("at"))
+                if not current:
+                    event.status = Event.Status.SUPERSEDED
+                else:
+                    notifications.notify_escalation(ticket,event.pk,event.context.get("stage","manual"))
             else:
                 raise ValueError("Unknown event kind")
     except Exception as exc:
