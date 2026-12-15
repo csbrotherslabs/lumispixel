@@ -7,7 +7,8 @@ from django.core.exceptions import ValidationError
 from django.db import connection
 
 from apps.accounts.models import PhotographerProfile
-from apps.billing.models import Plan
+from apps.billing.models import Plan, Subscription
+from apps.billing.commercial_terms import validate_request_terms
 from .access import Capability, can_enter_internal, has_capability
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent
 
@@ -69,11 +70,17 @@ def validate_request(*, user, employee, kind, risk, title, reason, target_type, 
                 raise ValueError("AI grants require a positive integer purchased_units payload.")
             minimum = ApprovalRequest.Risk.HIGH if units >= 10000 else ApprovalRequest.Risk.MEDIUM
         else:
-            if set(changes) != {"plan_code", "previous_plan_code"} or any(
-                not isinstance(v, str) or not v or len(v) > 40 for v in changes.values()):
+            legacy_keys = {"plan_code", "previous_plan_code"}
+            if set(changes) not in (legacy_keys, legacy_keys | {"commercial_terms"}) or any(
+                not isinstance(changes[k], str) or not changes[k] or len(changes[k]) > 40 for k in legacy_keys):
                 raise ValueError("Plan overrides require valid current and requested plan codes.")
             if not Plan.objects.filter(code=changes["plan_code"], is_active=True).exists():
                 raise ValueError("The requested plan is unavailable.")
+            if "commercial_terms" in changes:
+                subscription = Subscription.objects.select_related("plan").filter(photographer_id=target_id).first()
+                if subscription is None:
+                    raise ValueError("Subscription is not provisioned.")
+                validate_request_terms(subscription, changes)
             minimum = ApprovalRequest.Risk.HIGH
         if RISK_ORDER[risk] < RISK_ORDER[minimum]:
             raise ValueError("The requested risk level is below the required minimum.")
