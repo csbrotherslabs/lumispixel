@@ -1,0 +1,12 @@
+{% if commercial_proposal %}
+<dl class="gov-info">
+  <div><dt>Plan</dt><dd>{{ commercial_proposal.previous_plan|capfirst }} → {{ commercial_proposal.target_plan|capfirst }}</dd></div>
+  <div><dt>Pricing arrangement</dt><dd>{{ commercial_proposal.mode }}</dd></div>
+  <div><dt>Catalog price at request</dt><dd>{{ commercial_proposal.catalog }}</dd></div>
+  <div><dt>Proposed price</dt><dd><strong>{{ commercial_proposal.agreed }}</strong> / {{ commercial_proposal.interval }}</dd></div>
+  <div><dt>Duration</dt><dd>{% if commercial_proposal.duration %}{{ commercial_proposal.duration }} months{% else %}Indefinite{% endif %}</dd></div>
+  <div><dt>Earliest effective date (UTC)</dt><dd>{{ commercial_proposal.effective|default:"Authorized execution" }}</dd></div>
+</dl>
+<p><strong>{% if commercial_proposal.requires_payment %}Approval execution records an offer only. Paid activation requires future customer acceptance and verified payment.{% else %}Zero-price access can activate through authorized execution on or after the effective date.{% endif %}</strong></p>
+<p>Renewal requires review. No automatic charge or downgrade.</p>
+{% endif %}
