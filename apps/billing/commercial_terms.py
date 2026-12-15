@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from .models import PlanPrice, Subscription, SubscriptionCommercialTerms as Terms
@@ -211,11 +211,16 @@ def commercial_summary():
     active = Terms.objects.filter(status=Terms.Status.ACTIVE)
     pending = Terms.objects.filter(status=Terms.Status.PENDING_PAYMENT)
     day = today()
+    pending_values = list(pending.order_by().values("currency", "billing_interval").annotate(total=Sum("agreed_amount_cents")).order_by("currency", "billing_interval"))
+    for row in pending_values:
+        row["display"] = f'{row["currency"]} {Decimal(row["total"]) / 100:,.2f}'
+    distribution = list(pending.order_by().values("mode").annotate(total=Count("pk")).order_by("mode"))
+    for row in distribution:
+        row["label"] = Terms.Mode(row["mode"]).label
     return {
         "active_count": active.count(), "pending_count": pending.count(),
         "expiring_count": active.filter(ends_on__gt=day, ends_on__lte=day + timedelta(days=30)).count(),
         "expired_count": active.filter(ends_on__lte=day).count(),
-        "distribution": list(pending.order_by().values("mode").annotate(total=Count("pk")).order_by("mode")),
-        "pending_values": list(pending.order_by().values("currency", "billing_interval").annotate(total=Sum("agreed_amount_cents")).order_by("currency", "billing_interval")),
+        "distribution": distribution, "pending_values": pending_values,
         "renewal_attention": active.filter(ends_on__lte=day + timedelta(days=30)).select_related("subscription", "plan").order_by("ends_on", "pk")[:30],
     }
