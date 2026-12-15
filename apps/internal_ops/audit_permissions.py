@@ -47,6 +47,8 @@ CONTRACTS = {
     "internal.ticket.note": ("support", "support_ticket", "Added internal support note"),
     "internal.ticket.reply": ("support", "support_ticket", "Replied to support ticket"),
     "internal.ticket.escalate": ("support", "support_ticket", "Escalated support ticket"),
+    "support.template.created": ("support", "support_reply_template", "Created shared support draft"),
+    "support.template.updated": ("support", "support_reply_template", "Updated shared support draft"),
     "support.customer.reopened": ("support", "support_ticket", "Customer reopened support ticket"),
     "support.sla.warning": ("support", "support_ticket", "SLA warning threshold reached"),
     "support.sla.breach": ("support", "support_ticket", "SLA deadline breached"),

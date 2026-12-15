@@ -23,6 +23,7 @@ from .support_360 import ticket_context
 from .employee_services import _lock_provisioning, EmployeeManagementError
 from .support_lifecycle import apply_status, duplicate_target
 from .support_sla import staff_replied
+from .support_productivity import draft_context
 
 FINAL = [SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]
 
@@ -202,6 +203,20 @@ def ticket_detail(request, reference):
                         if old_assignee_id != ticket.assignee_id and ticket.assignee_id:
                             events.append(record_event(ticket, "assigned", old_assignee_id=old_assignee_id, assignee_id=ticket.assignee_id))
                     success = "Ticket updated."
+                elif action == "claim":
+                    if not manager or not eligible_profile(actor):
+                        raise PermissionDenied("Support management access is required.")
+                    version=request.POST.get("version")
+                    if not version or signing.loads(version,salt="support.ticket.version")!=_version(ticket):
+                        raise ValidationError("This request changed. Reload before claiming.")
+                    if ticket.status in FINAL or ticket.assignee_id or ticket.queue_id!=actor.department_id:
+                        raise ValidationError("Only an unowned active ticket in your department can be claimed.")
+                    before=_version(ticket)
+                    ticket.assignee=actor
+                    ticket.save(update_fields=["assignee","updated_at"])
+                    _audit(request,ticket,"update",{"before":before,"after":_version(ticket),"claim":True})
+                    events.append(record_event(ticket,"assigned",old_assignee_id=None,assignee_id=actor.pk))
+                    success="Ticket assigned to you."
                 elif action == "escalate":
                     if not manager:
                         raise PermissionDenied("Support management access is required.")
@@ -269,7 +284,8 @@ def ticket_detail(request, reference):
     return render(request, "internal_ops/tickets/detail.html", {
         "employee": actor, "is_internal_superuser": request.user.is_superuser, "active_nav": "tickets",
         "ticket": ticket, "can_manage_support": manager, "support_tab": "detail",
-        **ticket_context(request.user, ticket),
+        **ticket_context(request.user, ticket), **draft_context(),
+        "can_claim": bool(manager and eligible_profile(actor) and ticket.status not in FINAL and not ticket.assignee_id and ticket.queue_id==actor.department_id),
         "customer_360_url": account_link(request.user,ticket.requester_id),
         "safe_related_url": safe_related_url(request, ticket.related_url),
         "staff_reply_token": new_reply_token(request.user, ticket, "staff_reply"),

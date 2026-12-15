@@ -241,6 +241,25 @@ class SupportTicket(models.Model):
         return f"{self.reference} — {self.subject}"
 
 
+class SupportReplyTemplate(models.Model):
+    """Shared plain-text drafts, never automatically sent."""
+    class Kind(models.TextChoices):
+        PUBLIC = "public", "Public reply"
+        INTERNAL = "internal", "Internal note"
+
+    title = models.CharField(max_length=100)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    body = models.TextField(max_length=4000)
+    is_active = models.BooleanField(default=True)
+    revision = models.PositiveIntegerField(default=1)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("title", "pk")
+        indexes = [models.Index(fields=("kind", "is_active", "title"), name="support_reply_library_idx")]
+
+
 class SupportSLAPolicy(models.Model):
     """Append-only policy versions, selected prospectively at intake."""
     priority = models.CharField(max_length=16, choices=SupportTicket.Priority.choices)

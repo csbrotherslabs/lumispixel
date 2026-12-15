@@ -56,3 +56,15 @@
 .iw8-bulk-form input:not([type=checkbox]),.iw8-page .it-control-form textarea{max-width:100%;width:100%;box-sizing:border-box;border:1px solid rgba(128,128,128,.45);border-radius:8px;padding:8px;font:inherit;background:transparent;color:inherit}
 .iw8-page .it-control-form p{display:grid;gap:5px;min-width:0;margin:0}
 .iw8-page .it-control-form input[type=checkbox]{width:auto}
+
+.iw8-draft-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;min-width:0}
+.iw8-draft-picker label,.iw8-draft-picker small{grid-column:1/-1}
+.iw8-draft-picker select{width:100%;min-width:0}
+.iw8-trend{display:grid;gap:7px;max-height:420px;overflow:auto}
+.iw8-trend-row{display:grid;grid-template-columns:80px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.iw8-trend-cell{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center}
+.iw8-trend-track{height:8px;background:rgba(128,128,128,.16);border-radius:5px;overflow:hidden}
+.iw8-trend-bar{height:100%;display:block;background:#377ed8;border-radius:5px}
+.iw8-trend-bar--resolved{background:#278566}
+.iw8-page .iw8-library-form textarea{width:100%;max-width:100%;box-sizing:border-box}
+@media(max-width:420px){.iw8-draft-picker{grid-template-columns:1fr}.iw8-trend-row{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr)}}

@@ -85,7 +85,7 @@ class SupportBrowserTests(StaticLiveServerTestCase):
             staff_page = staff.new_page()
             for width in (1440, 768, 390, 320):
                 staff_page.set_viewport_size({"width": width, "height": 900})
-                for route, heading in (("support_command", "Support Command Center"), ("support_queues", "Support Queues"), ("support_sla_policies", "SLA Policies"), ("tickets", "All Tickets")):
+                for route, heading in (("support_command", "Support Command Center"), ("support_queues", "Support Queues"), ("support_sla_policies", "SLA Policies"), ("support_intelligence", "Support Intelligence"), ("support_reply_library", "Reply Library"), ("tickets", "All Tickets")):
                     staff_page.goto(self.live_server_url + reverse("internal_ops:" + route), wait_until="domcontentloaded")
                     expect(staff_page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
                     self.assertTrue(staff_page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
@@ -98,6 +98,9 @@ class SupportBrowserTests(StaticLiveServerTestCase):
             staff_page.locator('textarea[id="staff-note-body"]').fill("Private investigation")
             staff_page.get_by_role("button", name="Add internal note").click()
             expect(staff_page.get_by_text("Private investigation")).to_be_visible()
+            staff_page.locator("#iw8-public-draft").select_option(index=1)
+            staff_page.locator('[data-target="staff-reply-body"] [data-insert-draft]').click()
+            expect(staff_page.locator("#staff-reply-body")).to_have_value("Thank you for reaching out to LumisPixel Support. We are reviewing your request and will follow up here.")
             staff_page.locator('textarea[id="staff-reply-body"]').fill("Public support response")
             staff_page.get_by_role("button", name="Send customer reply").click()
             expect(staff_page.get_by_text("Public support response")).to_be_visible()

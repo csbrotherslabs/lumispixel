@@ -3,6 +3,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.db.models import Count, Q, F
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -119,12 +120,28 @@ def directory_context(request, actor):
         tickets = tickets.filter(assignee__isnull=True)
     elif owner:
         tickets = tickets.filter(assignee__employee_id__iexact=owner)
+    customer_id=params.get("customer_id","")[:80]
+    if customer_id:
+        try:
+            customer_pk=SupportTicket._meta.get_field("requester").target_field.to_python(customer_id)
+            tickets=tickets.filter(requester_id=customer_pk)
+        except (ValidationError,ValueError,TypeError,OverflowError):
+            tickets=tickets.none()
     if flags["mine"]:
         profile = getattr(actor, "employee_profile", None)
         tickets = tickets.filter(assignee=profile) if profile else tickets.none()
     now = timezone.now()
     if flags["active"] or flags["overdue"] or flags["unassigned"] or flags["escalated"]:
         tickets = tickets.exclude(status__in=FINAL)
+    age=params.get("age","")
+    ranges={"under1":(0,1),"1to7":(1,7),"7to30":(7,30),"30plus":(30,None)}
+    if age in ranges:
+        lower,upper=ranges[age]
+        tickets=tickets.exclude(status__in=FINAL).filter(created_at__lte=now-timedelta(days=lower))
+        if upper is not None:
+            tickets=tickets.filter(created_at__gt=now-timedelta(days=upper))
+    else:
+        age=""
     if flags["overdue"]:
         tickets = tickets.filter(due_at__lt=now)
     if flags["unassigned"]:
@@ -154,7 +171,7 @@ def directory_context(request, actor):
     departments = Department.objects.filter(pk__in=scope.order_by().values("queue_id")).order_by("name","pk")[:100]
     return dict(tickets=rows, nav=nav, query=q, selected_status=status, selected_priority=priority,
                 selected_category=category, selected_department=department, selected_owner=owner,
-                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter,
+                selected_sort=sort, cohort=cohort, days=days, as_of=period.end.isoformat(), selected_sla=sla_filter, selected_age=age, customer_id=customer_id,
                 status_choices=SupportTicket.Status.choices, priority_choices=SupportTicket.Priority.choices,
                 category_choices=SupportTicket.Category.choices, departments=departments, sort_choices=SORT_CHOICES,
-                advanced=bool(cohort or sla_filter or category!="all" or department!="all" or owner or sort!="recent" or any(flags.values())), **flags)
+                advanced=bool(cohort or sla_filter or age or customer_id or category!="all" or department!="all" or owner or sort!="recent" or any(flags.values())), **flags)

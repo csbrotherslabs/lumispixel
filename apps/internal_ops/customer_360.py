@@ -6,7 +6,7 @@ from apps.galleries.models import Gallery
 from .access import Capability, fresh_capability_actor, has_capability
 from .customer_identity import classify, _member_rows
 from .customer_privacy import _customer_scope
-from .support_permissions import visible_tickets
+from .support_integrations import record_summary
 from .audit_permissions import customer_view_events
 from .models import SupportTicket, InternalAuditEvent, ApprovalRequest
 from .approval_permissions import visible_approvals, scope_approval_audit
@@ -100,11 +100,9 @@ def customer_context(actor,user_id):
         memberships=list(members.order_by("pk").values("studio_id","role","status","studio__business_name","studio__display_name")[:RELATION_LIMIT+1])
         for m in memberships:
             m["name"]=m.pop("studio__business_name") or m.pop("studio__display_name") or f"Workspace {m['studio_id']}"
-    tickets=visible_tickets(current).filter(requester_id=user_id)
-    open_count=tickets.exclude(status__in=(SupportTicket.Status.RESOLVED,SupportTicket.Status.CLOSED)).count()
-    recent=list(tickets.order_by("-created_at","-pk").values("reference","status","created_at")[:8])
-    for t in recent:
-        t["status_label"]=label(SupportTicket.Status.choices,t["status"])
+    support=record_summary(current,customer_id=user_id)
+    open_count=support["active"]
+    recent=support["recent"]
     # Approval history is scoped independently from customer visibility.
     # Only dedicated lifecycle requests, no reason/raw proposed changes.
     evidence=InternalAuditEvent.objects.filter(category="security",
@@ -117,7 +115,7 @@ def customer_context(actor,user_id):
     protected=row["is_staff"] or row["is_superuser"] or row["employee_profile__pk"] is not None or current.pk==user_id
     return {"customer":customer,"owned":owned,"memberships":memberships[:RELATION_LIMIT],
         "more_memberships":len(memberships)>RELATION_LIMIT,"show_workspace_relationships":photo,
-        "resources":resources,"show_customer_private":private,"support_tickets":recent,"open_ticket_count":open_count,
+        "resources":resources,"show_customer_private":private,"support_tickets":recent,"open_ticket_count":open_count,"support_summary":support,
         "can_request_lifecycle":not protected and has_capability(current,Capability.CUSTOMER_LIFECYCLE_REQUEST),
         "lifecycle_approvals":approvals,"actor":current}
 
