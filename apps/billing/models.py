@@ -165,6 +165,28 @@ class Subscription(models.Model):
         return f"{self.photographer} — {self.plan.name}"
 
 
+class SubscriptionLifecycleEvent(models.Model):
+    """Observed local subscription transition, not a payment or complete historical ledger.
+
+    Retained with the subscription; deletion follows workspace retention policy.
+    The service only appends events and never reconstructs historical events.
+    """
+
+    subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name="lifecycle_events")
+    source = models.CharField(max_length=24, choices=[
+        ("provision", "Free provisioning"), ("customer", "Customer selection"),
+        ("managed", "Managed assignment"), ("approval", "Approved override"),
+    ])
+    previous_state = models.JSONField(default=dict)
+    current_state = models.JSONField()
+    approval_reference = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["subscription", "-created_at", "-id"], name="billing_life_sub_recent")]
+
+
 class AIOperation(models.Model):
     """Server-owned AI operation definition used to classify ledger activity."""
 

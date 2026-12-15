@@ -1,0 +1,96 @@
+"""Batch A: subscription safety, authorization and separate finance read contracts."""
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import PhotographerProfile
+from apps.billing.models import Plan, PlanPrice, Subscription, SubscriptionLifecycleEvent
+from apps.billing.services import PlanUnavailableError, select_plan
+from .financial_contracts import platform_money, photographer_invoice_snapshot
+from .models import Department, EmployeeProfile, InternalRole
+
+
+class FinancialFoundationTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.free, _ = Plan.objects.update_or_create(code="free", defaults={"name": "Free", "is_active": True, "customer_selectable": True})
+        self.pro, _ = Plan.objects.update_or_create(code="pro", defaults={"name": "Pro", "is_active": True, "customer_selectable": False})
+        PlanPrice.objects.update_or_create(plan=self.pro, billing_interval="monthly", currency="USD", defaults={"amount_cents": 2000, "checkout_enabled": False})
+        self.owner = User.objects.create_user(email="iw9-owner@example.invalid", password="test-password", primary_role=User.PrimaryRole.PHOTOGRAPHER, account_status="active", email_verified=True)
+        self.profile = PhotographerProfile.objects.create(user=self.owner, display_name="IW9 Studio", business_name="IW9 Studio", slug="iw9-studio")
+        self.sub = Subscription.objects.get(photographer=self.profile)
+        self.finance = self.employee("finance")
+        self.support = self.employee("customer-support")
+        self.url = reverse("internal_ops:billing_operations")
+        self.detail = reverse("internal_ops:subscription_detail", args=[self.sub.pk])
+
+    def employee(self, code):
+        department, _ = Department.objects.get_or_create(code=code, defaults={"name": code})
+        role = InternalRole.objects.create(code="iw9-" + code, name="IW9 " + code, department=department)
+        user = get_user_model().objects.create_user(email=f"iw9-{code}@example.invalid", password="test-password", account_status="active", email_verified=True)
+        EmployeeProfile.objects.create(user=user, employee_id="IW9-" + code, department=department, role=role, status="active")
+        return user
+
+    def test_provision_and_local_transition_evidence_is_idempotent(self):
+        self.assertEqual(self.sub.lifecycle_events.count(), 1)
+        select_plan(self.profile, "free")
+        self.assertEqual(self.sub.lifecycle_events.count(), 1)
+        select_plan(self.profile, "pro", enforce_customer_selectable=False)
+        select_plan(self.profile, "pro", enforce_customer_selectable=False)
+        self.assertEqual(self.sub.lifecycle_events.count(), 2)
+        event = self.sub.lifecycle_events.first()
+        self.assertEqual(event.previous_state["plan"], "free")
+        self.assertEqual(event.current_state["plan"], "pro")
+        self.assertEqual(event.current_state["interval"], "custom")
+        self.assertEqual(event.source, "managed")
+
+    def test_provider_owned_and_inconsistent_identity_cannot_be_reset(self):
+        for provider, external in (("stripe", "sub-private"), ("none", "sub-orphan"), ("stripe", "")):
+            with self.subTest(provider=provider, external=external):
+                Subscription.objects.filter(pk=self.sub.pk).update(provider=provider, provider_subscription_id=external, current_period_end=timezone.now())
+                for enforce in (True, False):
+                    with self.assertRaises(PlanUnavailableError):
+                        select_plan(self.profile, "free", enforce_customer_selectable=enforce)
+                self.sub.refresh_from_db()
+                self.assertEqual(self.sub.provider, provider)
+                self.assertEqual(self.sub.provider_subscription_id, external)
+                self.assertIsNotNone(self.sub.current_period_end)
+        self.assertEqual(self.sub.lifecycle_events.count(), 1)
+
+    def test_paid_catalog_flag_never_activates_checkout_or_entitlements(self):
+        self.pro.customer_selectable = True
+        self.pro.save(update_fields=["customer_selectable"])
+        with self.assertRaises(PlanUnavailableError):
+            select_plan(self.profile, "pro")
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.plan.code, "free")
+        self.assertFalse(PlanPrice.objects.filter(plan=self.pro, checkout_enabled=True).exists())
+
+    def test_finance_routes_are_authorized_and_read_only(self):
+        for user in (self.owner, self.support):
+            self.client.force_login(user)
+            for url in (self.url, self.detail):
+                self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.finance)
+        before = SubscriptionLifecycleEvent.objects.count()
+        response = self.client.get(self.url)
+        self.assertContains(response, "Platform billing readiness")
+        self.assertContains(response, "Photographer-managed invoices and payments are not LumisPixel revenue.")
+        self.assertContains(response, "USD 20.00")
+        self.assertTrue(all(row["value"] is None for row in platform_money(self.finance)))
+        self.assertIsNone(photographer_invoice_snapshot(self.finance)["value"])
+        self.assertContains(self.client.get(self.detail), "Subscription lifecycle")
+        self.assertEqual(self.client.post(self.detail).status_code, 405)
+        self.assertEqual(SubscriptionLifecycleEvent.objects.count(), before)
+
+    def test_filters_apply_only_to_directory_and_provider_ids_not_exposed(self):
+        Subscription.objects.filter(pk=self.sub.pk).update(provider="stripe", provider_subscription_id="secret-provider-id")
+        self.client.force_login(self.finance)
+        response = self.client.get(self.url, {"provider": "none"})
+        self.assertEqual(response.context["subscriptions"], [])
+        self.assertEqual(response.context["active_count"], 1)
+        response = self.client.get(self.url, {"provider": "stripe", "plan": "free", "status": "active", "interval": "free"})
+        self.assertEqual([s.pk for s in response.context["subscriptions"]], [self.sub.pk])
+        self.assertNotContains(response, "secret-provider-id")
+        self.assertNotContains(self.client.get(self.detail), "secret-provider-id")

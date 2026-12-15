@@ -49,7 +49,15 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "provider_subscription_id",
     )
     autocomplete_fields = ("photographer", "plan")
-    readonly_fields = ("created_at", "updated_at")
+    # Subscription writes must go through the billing service and approval path.
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(PlanPrice)

@@ -5,15 +5,17 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import CharField, Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.models import PhotographerProfile
 from apps.ai_engine.models import AIJob
 from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, Subscription
+from apps.billing.services import is_provider_managed, customer_can_select
 from apps.galleries.models import Gallery
 from apps.dashboard.tenant_integrity import consistent
 
-from .access import Capability
+from .access import Capability, has_capability
+from .financial_contracts import platform_summary, platform_money, photographer_invoice_snapshot, catalog_prices
 from .pagination import window
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
 from .decorators import internal_capability_required, internal_employee_required
@@ -144,28 +146,56 @@ def storage_operations(request):
 
 
 @internal_capability_required(Capability.BILLING_READ)
+@require_GET
 def billing_operations(request):
-    q = request.GET.get("q", "").strip()
+    q = request.GET.get("q", "").strip()[:200]
     subscriptions = Subscription.objects.select_related("photographer__user", "plan")
+    plans = list(Plan.objects.filter(is_active=True).prefetch_related("prices", "allowances", "entitlements").order_by("sort_order", "pk"))
+    filters = {}
+    choices = {"status": Subscription.Status.choices, "provider": Subscription.Provider.choices,
+               "interval": Subscription.BillingInterval.choices, "plan": [(p.code, p.name) for p in plans]}
+    for key, options in choices.items():
+        value = request.GET.get(key, "")
+        if value in dict(options):
+            filters[key] = value
+            field = {"plan": "plan__code", "interval": "billing_interval"}.get(key, key)
+            subscriptions = subscriptions.filter(**{field: value})
     if q:
         subscriptions = subscriptions.filter(Q(photographer__user__email__icontains=q) | Q(photographer__business_name__icontains=q) | Q(plan__name__icontains=q))
-    plan_counts = list(
-        Subscription.objects.values("plan__name", "plan__code").annotate(total=Count("pk")).order_by("plan__sort_order")
-    )
-    counts = Subscription.objects.aggregate(active_count=Count("pk", filter=Q(status=Subscription.Status.ACTIVE)),
-        past_due_count=Count("pk", filter=Q(status=Subscription.Status.PAST_DUE)),
-        provider_none_count=Count("pk", filter=Q(provider=Subscription.Provider.NONE)))
+    plan_counts = list(Subscription.objects.values("plan__name", "plan__code").annotate(total=Count("pk")).order_by("plan__sort_order", "plan__code"))
+    counts = platform_summary(request.user)
     subscriptions, navigation = window(request, subscriptions, ("-created_at", "-pk"))
+    for sub in subscriptions:
+        sub.provider_managed = is_provider_managed(sub)
+    for plan in plans:
+        plan.display_prices = catalog_prices(plan)
+        plan.effective_selectable = customer_can_select(plan)
     context = _base_context(request, "billing_operations")
     context.update({
-        "query": q,
-        "subscriptions": subscriptions, "navigation": navigation,
-        "plans": Plan.objects.filter(is_active=True).prefetch_related("prices", "allowances").order_by("sort_order"),
-        "plan_counts": plan_counts,
-        **counts,
+        "query": q, "filters": filters, "filter_groups": [
+            {"name": key, "label": label, "choices": choices[key], "selected": filters.get(key, "")}
+            for key, label in (("plan", "Plan"), ("status", "Status"), ("provider", "Provider"), ("interval", "Billing interval"))],
+        "subscriptions": subscriptions, "navigation": navigation, "plans": plans,
+        "plan_counts": plan_counts, **counts, "platform_money": platform_money(request.user),
+        "photographer_invoice": photographer_invoice_snapshot(request.user) if has_capability(request.user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ) else None,
         "pending_plan_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
     })
     return render(request, "internal_ops/resources/billing_operations.html", context)
+
+
+@internal_capability_required(Capability.BILLING_READ)
+@require_GET
+def subscription_detail(request, subscription_id):
+    # Scope is platform-wide for the existing Finance/Executive billing grant.
+    platform_money(request.user)  # fresh authorization; no financial side effects
+    sub = get_object_or_404(Subscription.objects.select_related("photographer", "plan"), pk=subscription_id)
+    events, navigation = window(request, sub.lifecycle_events.all(), ("-created_at", "-pk"))
+    context = _base_context(request, "billing_operations")
+    context.update({"subscription": sub, "provider_managed": is_provider_managed(sub),
+        "events": events, "navigation": navigation, "prices": catalog_prices(sub.plan),
+        "allowances": sub.plan.allowances.order_by("key")[:100],
+        "entitlements": sub.plan.entitlements.filter(enabled=True).order_by("code")[:100]})
+    return render(request, "internal_ops/resources/subscription_detail.html", context)
 
 
 @internal_capability_required(Capability.AI_READ)
@@ -211,7 +241,7 @@ def request_plan_override(request):
         messages.error(request, "A business reason is required.")
         return redirect("internal_ops:billing_operations")
     current = Subscription.objects.filter(photographer=photographer).select_related("plan").first()
-    if current is None or current.provider != Subscription.Provider.NONE or current.provider_customer_id or current.provider_subscription_id:
+    if current is None or is_provider_managed(current):
         messages.error(request, "An existing unmanaged subscription is required for this workflow.")
         return redirect("internal_ops:billing_operations")
     finance = Department.objects.filter(code="finance", is_active=True).first()

@@ -3,7 +3,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.billing.models import AIUsageAccount, AIUsageTransaction, Plan, Subscription
-from apps.billing.services import select_plan
+from apps.billing.services import is_provider_managed, select_plan
 
 from .approval_permissions import can_execute_resource
 from .approval_validation import has_review_evidence
@@ -135,9 +135,10 @@ def execute_plan_override(*, approval, photographer, executor_user, executor_emp
     previous_code = previous.plan.code if previous else None
     if previous is None or previous_code != previous_plan_code:
         raise ValueError("The current plan has changed; submit a new approval.")
-    if previous.provider != Subscription.Provider.NONE or previous.provider_customer_id or previous.provider_subscription_id:
+    if is_provider_managed(previous):
         raise ValueError("Provider-managed subscriptions require a dedicated billing workflow.")
-    subscription = select_plan(photographer, plan_code, enforce_customer_selectable=False)
+    subscription = select_plan(photographer, plan_code, enforce_customer_selectable=False,
+                               approval_reference=approval.reference)
     record_audit(
         actor=executor_employee,
         category=InternalAuditEvent.Category.BILLING,

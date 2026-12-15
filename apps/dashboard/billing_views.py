@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from apps.billing.ai_usage import get_usage_balance
 from apps.billing.models import Plan, PlanAllowance, PlanPrice
-from apps.billing.services import PlanUnavailableError, ensure_subscription, select_plan
+from apps.billing.services import PlanUnavailableError, customer_can_select, ensure_subscription, select_plan
 from apps.galleries.models import Gallery
 
 from .views import _dashboard_context, photographer_workspace_required
@@ -75,7 +75,7 @@ def _plan_cards(current_plan):
             "name": plan.name,
             "description": plan.description,
             "is_current": plan.pk == current_plan.pk,
-            "selectable": plan.customer_selectable,
+            "selectable": customer_can_select(plan),
             "price": _price_copy(plan),
             "allowances": [
                 ("Storage", _allowance_display(allowances.get("storage_bytes"))) if allowances.get("storage_bytes") else ("Storage", "—"),
