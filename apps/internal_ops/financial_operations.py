@@ -64,12 +64,14 @@ def grouped_balances(balances, today):
 def reconciliation_projection(checks, balances, today, *, samples=False, reference=False):
     """Preserve all 15 check categories and bounded authorized samples.
 
-    Ten ownership/status/currency predicates retain the canonical ORM checks.
-    Five ledger checks and stock share a set-based PostgreSQL statement.
+    All fifteen checks and stock share one set-based PostgreSQL statement.
+    The canonical ORM predicates remain the reference and portable fallback.
     """
     from .financial_reconciliation_sql import CHECK_LABELS, ledger_projection
     optimized = connection.vendor == "postgresql" and not reference
     ledger, grouped = ledger_projection(today, samples=samples) if optimized else ({}, [])
+    if optimized and set(ledger) != {label for label, _ in checks}:
+        raise RuntimeError("Financial reconciliation check catalog mismatch.")
     exceptions = []
     counts = []
     for label, rows in checks:

@@ -1,11 +1,12 @@
 """Local subscription evidence, not provider settlement or complete history."""
+from django.db import connection
 from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.db.models.fields.json import KeyTextTransform
 from apps.billing.models import Plan, PlanPrice, Subscription, SubscriptionLifecycleEvent
 from .intelligence_contracts import Reading, authorize, require_elapsed_period
 
 
-def _subscription_intelligence(period):
+def _subscription_stock_orm():
     rows = Subscription.objects.order_by()
     none = Q(provider=Subscription.Provider.NONE)
     refs = ~Q(provider_customer_id="") | ~Q(provider_subscription_id="")
@@ -36,6 +37,53 @@ def _subscription_intelligence(period):
         without_lifecycle=Count("pk", filter=Q(has_event=False)),
         lifecycle_drift=Count("pk", filter=Q(has_event=True) & (missing | ~same)),
     )
+    return data
+
+
+def _subscription_stock(*, reference=False):
+    if connection.vendor != "postgresql" or reference:
+        return _subscription_stock_orm()
+    # Same stable-field comparison and duplicate record count as the ORM.
+    # DISTINCT ON selects one latest event per subscription (including ties).
+    sub, event, plan = (connection.ops.quote_name(model._meta.db_table)
+                        for model in (Subscription, SubscriptionLifecycleEvent, Plan))
+    sql = f"""
+    /* iw9_subscription_stock */
+    WITH latest AS (
+        SELECT DISTINCT ON (subscription_id) subscription_id, current_state
+        FROM {event} ORDER BY subscription_id, created_at DESC, id DESC
+    ), duplicates AS (
+        SELECT provider, provider_subscription_id FROM {sub}
+        WHERE provider_subscription_id <> ''
+        GROUP BY provider, provider_subscription_id HAVING COUNT(*) > 1
+    )
+    SELECT
+        COUNT(*) FILTER (WHERE s.provider <> 'none' OR s.provider_customer_id <> '' OR s.provider_subscription_id <> '') AS provider_managed,
+        COUNT(*) FILTER (WHERE s.provider = 'none' AND (s.provider_customer_id <> '' OR s.provider_subscription_id <> '')) AS provider_none_with_refs,
+        COUNT(*) FILTER (WHERE s.provider <> 'none' AND (s.provider_customer_id = '' OR s.provider_subscription_id = '')) AS provider_missing_refs,
+        COUNT(*) FILTER (WHERE d.provider_subscription_id IS NOT NULL) AS duplicate_provider_refs,
+        COUNT(*) FILTER (WHERE NOT (s.provider = ANY(%s))) AS invalid_provider,
+        COUNT(*) FILTER (WHERE s.current_period_end <= s.current_period_start) AS invalid_period,
+        COUNT(*) FILTER (WHERE s.cancel_at_period_end) AS cancel_scheduled,
+        COUNT(*) FILTER (WHERE l.subscription_id IS NULL) AS without_lifecycle,
+        COUNT(*) FILTER (WHERE l.subscription_id IS NOT NULL AND (
+            l.current_state->>'plan' IS DISTINCT FROM p.code OR
+            l.current_state->>'status' IS DISTINCT FROM s.status OR
+            l.current_state->>'interval' IS DISTINCT FROM s.billing_interval OR
+            l.current_state->>'provider' IS DISTINCT FROM s.provider OR
+            l.current_state->>'cancel_at_period_end' IS DISTINCT FROM s.cancel_at_period_end::text
+        )) AS lifecycle_drift
+    FROM {sub} s JOIN {plan} p ON p.id = s.plan_id
+    LEFT JOIN latest l ON l.subscription_id = s.id
+    LEFT JOIN duplicates d ON d.provider = s.provider AND d.provider_subscription_id = s.provider_subscription_id
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql, (list(Subscription.Provider.values),))
+        return dict(zip([col[0] for col in cursor.description], cursor.fetchone()))
+
+
+def _subscription_intelligence(period):
+    data = _subscription_stock()
     data["checkout_flags"] = PlanPrice.objects.filter(is_active=True, checkout_enabled=True).exclude(plan__code="free").count()
     result = [Reading("subscription."+key, value) for key, value in data.items()]
     events = SubscriptionLifecycleEvent.objects.filter(created_at__gte=period.start, created_at__lt=period.end)

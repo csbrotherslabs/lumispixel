@@ -1,12 +1,13 @@
 """Set-based PostgreSQL global evidence projection, private trusted readers only.
 
-The five expensive checks reproduce financial_scope() semantics. Preaggregate
+All fifteen checks reproduce financial_scope() semantics. Preaggregate
 each ledger at its own grain before joining, so multiple payments, refunds,
 credits or applications cannot multiply amounts. No writes or persisted cache.
 The ORM reference remains in financial_operations for other databases and parity.
 """
 from django.db import connection
-from apps.clients.models import ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
+from apps.clients.models import Client, ClientSession, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
+from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 
 CHECK_LABELS = (
     "Payment over-refunded",
@@ -14,6 +15,16 @@ CHECK_LABELS = (
     "Cash ledger differs from invoice",
     "Invoice over-settled",
     "Paid invoice with remaining balance",
+    "Invoice ownership mismatch",
+    "Payment ownership mismatch",
+    "Refund ownership mismatch",
+    "Credit ownership mismatch",
+    "Invalid invoice currency",
+    "Booking / invoice currency mismatch",
+    "Completed payment on non-issued invoice",
+    "Payment fee exceeds amount",
+    "Refund without completed payment",
+    "Consumed credit on non-issued invoice",
 )
 
 BALANCE_FIELDS = ("currency", "issued", "outstanding", "overdue", "upcoming", "undated",
@@ -24,9 +35,9 @@ def ledger_projection(today, *, samples=False):
     """Return counts/samples and currency stock from a single database statement."""
     if connection.vendor != "postgresql":
         raise RuntimeError("PostgreSQL projection requires PostgreSQL.")
-    invoice, payment, refund, credit, application = (
+    invoice, payment, refund, credit, application, client, booking = (
         connection.ops.quote_name(model._meta.db_table)
-        for model in (ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication))
+        for model in (ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication, Client, ClientSession))
     # All identifiers are trusted model metadata, never request parameters.
     sql = f"""
     /* iw9_ledger_projection */
@@ -92,12 +103,48 @@ def ledger_projection(today, *, samples=False):
             (3, i.total < i.amount_paid + i.consumed),
             (4, i.status = 'paid' AND i.balance > 0)
         ) AS f(check_id, invalid) WHERE f.invalid
+        UNION ALL
+        SELECT 5, i.id FROM {invoice} i
+        JOIN {client} c ON c.id = i.client_id
+        LEFT JOIN {booking} b ON b.id = i.booking_id
+        WHERE c.photographer_id <> i.photographer_id OR
+            (i.booking_id IS NOT NULL AND (b.photographer_id <> i.photographer_id OR b.client_id <> i.client_id))
+        UNION ALL
+        SELECT 6, p.id FROM {payment} p JOIN {invoice} i ON i.id = p.invoice_id
+        JOIN {client} c ON c.id = i.client_id
+        WHERE i.photographer_id <> p.photographer_id OR c.photographer_id <> p.photographer_id
+        UNION ALL
+        SELECT 7, r.id FROM {refund} r JOIN {payment} p ON p.id = r.payment_id
+        JOIN {invoice} i ON i.id = p.invoice_id JOIN {client} c ON c.id = i.client_id
+        WHERE p.photographer_id <> r.photographer_id OR i.photographer_id <> r.photographer_id
+            OR c.photographer_id <> r.photographer_id
+        UNION ALL
+        SELECT 8, cr.id FROM {credit} cr JOIN {invoice} i ON i.id = cr.invoice_id
+        JOIN {client} c ON c.id = i.client_id
+        WHERE i.photographer_id <> cr.photographer_id OR c.photographer_id <> cr.photographer_id
+        UNION ALL
+        SELECT 9, i.id FROM {invoice} i WHERE NOT (i.currency = ANY(%s))
+        UNION ALL
+        SELECT 10, i.id FROM {invoice} i JOIN {booking} b ON b.id = i.booking_id
+        WHERE i.currency <> b.payment_currency
+        UNION ALL
+        SELECT 11, p.id FROM {payment} p JOIN {invoice} i ON i.id = p.invoice_id
+        WHERE p.status = 'completed' AND i.status NOT IN ('sent', 'partially_paid', 'paid')
+        UNION ALL
+        SELECT 12, p.id FROM {payment} p WHERE p.processor_fee > p.amount
+        UNION ALL
+        SELECT 13, r.id FROM {refund} r JOIN {payment} p ON p.id = r.payment_id
+        WHERE r.status = 'completed' AND p.status <> 'completed'
+        UNION ALL
+        SELECT 14, c.id FROM {credit} c JOIN {invoice} i ON i.id = c.invoice_id
+        WHERE i.status NOT IN ('sent', 'partially_paid', 'paid') AND c.status <> 'void'
+            AND (c.status = 'applied' OR c.remaining_amount < c.original_amount)
     ), ranked AS (
         SELECT check_id, id, ROW_NUMBER() OVER (PARTITION BY check_id ORDER BY id) AS rn
         FROM findings
     ), counts AS (
         SELECT check_id, COUNT(*) AS n,
-            ARRAY_AGG(id ORDER BY id) FILTER (WHERE %s AND rn <= 10) AS sample
+            ARRAY_AGG(id::bigint ORDER BY id) FILTER (WHERE %s AND rn <= 10) AS sample
         FROM ranked GROUP BY check_id
     ), due AS (SELECT %s::date AS today)
     SELECT 'check', check_id::text, n, sample,
@@ -118,7 +165,7 @@ def ledger_projection(today, *, samples=False):
     counts = {label: (0, []) for label in CHECK_LABELS}
     grouped = []
     with connection.cursor() as cursor:
-        cursor.execute(sql, (samples, today))
+        cursor.execute(sql, (sorted(SUPPORTED_CURRENCIES), samples, today))
         for kind, key, n, ids, *amounts in cursor.fetchall():
             if kind == "check":
                 counts[CHECK_LABELS[int(key)]] = (n, ids or [])
