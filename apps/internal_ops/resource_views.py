@@ -148,38 +148,78 @@ def storage_operations(request):
 @internal_capability_required(Capability.BILLING_READ)
 @require_GET
 def billing_operations(request):
-    q = request.GET.get("q", "").strip()[:200]
-    subscriptions = Subscription.objects.select_related("photographer__user", "plan")
-    plans = list(Plan.objects.filter(is_active=True).prefetch_related("prices", "allowances", "entitlements").order_by("sort_order", "pk"))
-    filters = {}
-    choices = {"status": Subscription.Status.choices, "provider": Subscription.Provider.choices,
-               "interval": Subscription.BillingInterval.choices, "plan": [(p.code, p.name) for p in plans]}
-    for key, options in choices.items():
-        value = request.GET.get(key, "")
-        if value in dict(options):
-            filters[key] = value
-            field = {"plan": "plan__code", "interval": "billing_interval"}.get(key, key)
-            subscriptions = subscriptions.filter(**{field: value})
-    if q:
-        subscriptions = subscriptions.filter(Q(photographer__user__email__icontains=q) | Q(photographer__business_name__icontains=q) | Q(plan__name__icontains=q))
-    plan_counts = list(Subscription.objects.values("plan__name", "plan__code").annotate(total=Count("pk")).order_by("plan__sort_order", "plan__code"))
-    counts = platform_summary(request.user)
-    subscriptions, navigation = window(request, subscriptions, ("-created_at", "-pk"))
-    for sub in subscriptions:
-        sub.provider_managed = is_provider_managed(sub)
-    for plan in plans:
-        plan.display_prices = catalog_prices(plan)
-        plan.effective_selectable = customer_can_select(plan)
+    # Each section loads only its own data. Legacy directory filter URLs
+    # continue to work; pagination binds the section and filter state.
+    sections = ("overview", "subscriptions", "plans", "intelligence", "approvals")
+    section = request.GET.get("section", "")
+    if not section:
+        section = "subscriptions" if any(key in request.GET for key in
+            ("q", "status", "provider", "interval", "plan", "cursor")) else "overview"
+    if section not in sections:
+        section = "overview"
+    fresh_capability_actor(request.user, Capability.FINANCE_PLATFORM_READ)
     context = _base_context(request, "billing_operations")
-    context.update({
-        "query": q, "filters": filters, "filter_groups": [
+    context["billing_section"] = section
+    photo_access = has_capability(request.user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
+    context["photo_access"] = photo_access
+
+    if section in ("overview", "subscriptions"):
+        context.update(platform_summary(request.user))
+    if section == "overview":
+        context.update({
+            "plan_total": Plan.objects.filter(is_active=True).count(),
+            "plan_counts": list(Subscription.objects.values("plan__name", "plan__code")
+                .annotate(total=Count("pk")).order_by("plan__sort_order", "plan__code")),
+            "recent_subscriptions": Subscription.objects.select_related("photographer__user", "plan")
+                .order_by("-created_at", "-pk")[:5],
+            "pending_override_count": visible_approvals(request.user).filter(
+                kind=ApprovalRequest.Kind.PLAN_OVERRIDE,
+                status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).count(),
+            "photographer_invoice": photographer_invoice_snapshot(request.user) if photo_access else None,
+        })
+        context["distribution_total"] = sum(row["total"] for row in context["plan_counts"])
+    elif section == "subscriptions":
+        q = request.GET.get("q", "").strip()[:200]
+        subscriptions = Subscription.objects.select_related("photographer__user", "plan")
+        filters = {}
+        choices = {"status": Subscription.Status.choices, "provider": Subscription.Provider.choices,
+                   "interval": Subscription.BillingInterval.choices,
+                   "plan": list(Plan.objects.filter(is_active=True).order_by("sort_order", "pk").values_list("code", "name"))}
+        for key, options in choices.items():
+            value = request.GET.get(key, "")
+            if value in dict(options):
+                filters[key] = value
+                field = {"plan": "plan__code", "interval": "billing_interval"}.get(key, key)
+                subscriptions = subscriptions.filter(**{field: value})
+        if q:
+            subscriptions = subscriptions.filter(Q(photographer__user__email__icontains=q) |
+                Q(photographer__business_name__icontains=q) | Q(plan__name__icontains=q))
+        subscriptions, navigation = window(request, subscriptions, ("-created_at", "-pk"))
+        for sub in subscriptions:
+            sub.provider_managed = is_provider_managed(sub)
+        context.update({"query": q, "filters": filters, "filter_groups": [
             {"name": key, "label": label, "choices": choices[key], "selected": filters.get(key, "")}
             for key, label in (("plan", "Plan"), ("status", "Status"), ("provider", "Provider"), ("interval", "Billing interval"))],
-        "subscriptions": subscriptions, "navigation": navigation, "plans": plans,
-        "plan_counts": plan_counts, **counts, "platform_money": platform_money(request.user),
-        "photographer_invoice": photographer_invoice_snapshot(request.user) if has_capability(request.user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ) else None,
-        "pending_plan_approvals": visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]).select_related("requester_user")[:30],
-    })
+            "subscriptions": subscriptions, "navigation": navigation})
+    elif section == "plans":
+        plans = list(Plan.objects.filter(is_active=True).prefetch_related("prices", "allowances", "entitlements").order_by("sort_order", "pk"))
+        for plan in plans:
+            plan.display_prices = catalog_prices(plan)
+            plan.effective_selectable = customer_can_select(plan)
+        context["plans"] = plans
+    elif section == "intelligence":
+        context["platform_money"] = platform_money(request.user)
+        context["photographer_invoice"] = photographer_invoice_snapshot(request.user) if photo_access else None
+    elif section == "approvals":
+        approvals = visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE)
+        status = request.GET.get("approval_status", "")
+        if status in dict(ApprovalRequest.Status.choices):
+            approvals = approvals.filter(status=status)
+        else:
+            status = ""
+        approvals, navigation = window(request, approvals.select_related("requester_user"), ("-created_at", "-pk"))
+        context.update({"plan_approvals": approvals, "approval_status": status,
+                        "approval_status_choices": ApprovalRequest.Status.choices, "navigation": navigation})
     return render(request, "internal_ops/resources/billing_operations.html", context)
 
 
@@ -191,7 +231,8 @@ def subscription_detail(request, subscription_id):
     sub = get_object_or_404(Subscription.objects.select_related("photographer", "plan"), pk=subscription_id)
     events, navigation = window(request, sub.lifecycle_events.all(), ("-created_at", "-pk"))
     context = _base_context(request, "billing_operations")
-    context.update({"subscription": sub, "provider_managed": is_provider_managed(sub),
+    context.update({"billing_section": "subscriptions", "subscription": sub, "provider_managed": is_provider_managed(sub),
+        "override_plans": list(Plan.objects.filter(is_active=True).exclude(pk=sub.plan_id).order_by("sort_order", "pk").values("code", "name")) if not is_provider_managed(sub) else [],
         "events": events, "navigation": navigation, "prices": catalog_prices(sub.plan),
         "allowances": sub.plan.allowances.order_by("key")[:100],
         "entitlements": sub.plan.entitlements.filter(enabled=True).order_by("code")[:100]})
