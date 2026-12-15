@@ -187,6 +187,66 @@ class SubscriptionLifecycleEvent(models.Model):
         indexes = [models.Index(fields=["subscription", "-created_at", "-id"], name="billing_life_sub_recent"), models.Index(fields=["created_at"], name="iw9_lifecycle_date")]
 
 
+
+class SubscriptionCommercialTerms(models.Model):
+    """Versioned, approved commercial arrangements; never payment evidence."""
+
+    class Mode(models.TextChoices):
+        STANDARD = "standard", "Standard pricing"
+        PERCENT = "percent", "Percentage discount"
+        FIXED = "fixed", "Fixed amount discount"
+        CUSTOM = "custom", "Custom negotiated price"
+        COMPLIMENTARY = "complimentary", "Complimentary"
+
+    class Status(models.TextChoices):
+        PENDING_PAYMENT = "pending_payment", "Awaiting acceptance and payment"
+        ACTIVE = "active", "Active"
+        SUPERSEDED = "superseded", "Superseded"
+
+    subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name="commercial_terms")
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="+")
+    catalog_price = models.ForeignKey(PlanPrice, on_delete=models.PROTECT, related_name="+")
+    mode = models.CharField(max_length=16, choices=Mode.choices)
+    currency = models.CharField(max_length=3)
+    billing_interval = models.CharField(max_length=12, choices=[("monthly", "Monthly"), ("annual", "Annual")])
+    catalog_amount_cents = models.PositiveIntegerField(null=True, blank=True)
+    agreed_amount_cents = models.PositiveIntegerField()
+    discount_basis_points = models.PositiveSmallIntegerField(null=True, blank=True)
+    fixed_discount_cents = models.PositiveIntegerField(null=True, blank=True)
+    duration_months = models.PositiveSmallIntegerField(default=0)
+    starts_on = models.DateField()
+    ends_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices)
+    approval_reference = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["subscription"], condition=models.Q(status="active"), name="billing_terms_one_active"),
+            models.UniqueConstraint(fields=["subscription"], condition=models.Q(status="pending_payment"), name="billing_terms_one_pending"),
+            models.CheckConstraint(condition=models.Q(ends_on__isnull=True) | models.Q(ends_on__gt=models.F("starts_on")), name="billing_terms_date_order"),
+            models.CheckConstraint(condition=models.Q(discount_basis_points__isnull=True) | models.Q(discount_basis_points__lte=10000), name="billing_terms_percent_limit"),
+            models.CheckConstraint(condition=~models.Q(status="active") | models.Q(agreed_amount_cents=0), name="billing_terms_active_zero"),
+        ]
+        indexes = [models.Index(fields=["status", "ends_on"], name="billing_terms_expiry_idx")]
+
+    @property
+    def amount_display(self):
+        from decimal import Decimal
+        return f"{self.currency} {Decimal(self.agreed_amount_cents) / 100:,.2f}"
+
+    @property
+    def catalog_display(self):
+        from decimal import Decimal
+        return "Custom / unavailable" if self.catalog_amount_cents is None else f"{self.currency} {Decimal(self.catalog_amount_cents) / 100:,.2f}"
+
+    @property
+    def needs_renewal_review(self):
+        return self.status == self.Status.ACTIVE and self.ends_on is not None and self.ends_on <= timezone.now().date()
+
+
 class AIOperation(models.Model):
     """Server-owned AI operation definition used to classify ledger activity."""
 
