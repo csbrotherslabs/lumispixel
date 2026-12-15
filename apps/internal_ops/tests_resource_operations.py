@@ -124,6 +124,10 @@ class InternalResourceOperationsTests(TestCase):
         self.assertEqual(approval.status, ApprovalRequest.Status.EXECUTED)
         self.assertEqual(current.plan.code, "pro")
         self.assertEqual(current.provider, Subscription.Provider.NONE)
+        event = current.lifecycle_events.get(approval_reference=approval.reference)
+        self.assertEqual(event.source, "approval")
+        self.assertEqual(event.previous_state["plan"], "free")
+        self.assertEqual(event.current_state["plan"], "pro")
         self.assertTrue(InternalAuditEvent.objects.filter(action="internal.billing.plan_override.execute", target_id=str(self.photographer.pk)).exists())
 
 

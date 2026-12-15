@@ -91,7 +91,7 @@ _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
     Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
     Capability.FINANCE_PLATFORM_READ, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ,
-                            Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
+    Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
 })
 
 

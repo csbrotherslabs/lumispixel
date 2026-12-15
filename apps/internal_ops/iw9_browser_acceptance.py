@@ -1,0 +1,78 @@
+"""One focused local browser smoke test for the Batch A navigation and filters."""
+from unittest import skipUnless
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import Client
+from django.urls import reverse
+
+from apps.accounts.models import PhotographerProfile
+from apps.billing.models import Plan, Subscription
+from .iw3_fixtures import assert_test_database
+
+try:
+    from playwright.sync_api import expect, sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
+@skipUnless(sync_playwright is not None, "Install Playwright and Chromium for IW9 browser acceptance")
+class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
+    @classmethod
+    def setUpClass(cls):
+        assert_test_database()
+        super().setUpClass()
+
+    def setUp(self):
+        # TransactionTestCase flushes can remove seed data; create our own.
+        Plan.objects.update_or_create(code="free", defaults={"name": "Free", "is_active": True, "customer_selectable": True})
+        User = get_user_model()
+        admin = User.objects.create_superuser(email="iw9-browser-admin@example.invalid", password="Browser-test-123")
+        owner = User.objects.create_user(email="iw9-browser-owner@example.invalid", password="Browser-test-123",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER, account_status="active", email_verified=True)
+        profile = PhotographerProfile.objects.create(user=owner, business_name="IW9 Browser Studio", display_name="IW9 Browser Studio", slug="iw9-browser-studio")
+        sub = Subscription.objects.get(photographer=profile)
+        self.detail = reverse("internal_ops:subscription_detail", args=[sub.pk])
+        self.overview = reverse("internal_ops:billing_operations")
+        client = Client()
+        client.force_login(admin)
+        self.cookie = {"name": settings.SESSION_COOKIE_NAME,
+            "value": client.cookies[settings.SESSION_COOKIE_NAME].value, "url": self.live_server_url}
+
+    def test_overview_filter_detail_and_mobile(self):
+        # All ORM and session initialization completed before Playwright.
+        origin = urlsplit(self.live_server_url)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                context = browser.new_context(viewport={"width": 1366, "height": 900})
+                context.add_cookies([self.cookie])
+                def local_only(route):
+                    target = urlsplit(route.request.url)
+                    if (target.scheme, target.netloc) == (origin.scheme, origin.netloc):
+                        route.continue_()
+                    else:
+                        route.abort()
+                context.route("**/*", local_only)
+                page = context.new_page()
+                response = page.goto(self.live_server_url + self.overview, wait_until="load")
+                self.assertEqual(response.status, 200)
+                expect(page.locator("#internalMainContent h1")).to_have_text("Financial Operations")
+                expect(page.get_by_text("Platform billing readiness", exact=True)).to_be_visible()
+                expect(page.get_by_text("Photographer financial activity", exact=True)).to_be_visible()
+                filters = page.get_by_role("form", name="Subscription filters")
+                filters.get_by_label("Status", exact=True).select_option("past_due")
+                filters.get_by_role("button", name="Apply filters").click()
+                expect(page.get_by_text("No subscriptions found.", exact=True)).to_be_visible()
+                page.get_by_role("link", name="Clear filters").click()
+                page.locator(f'a[href="{self.detail}"]').first.click()
+                expect(page.get_by_role("heading", name="Subscription lifecycle")).to_be_visible()
+                page.set_viewport_size({"width": 390, "height": 844})
+                expect(page.get_by_role("link", name="Back to Financial Operations")).to_be_visible()
+                page.get_by_role("link", name="Back to Financial Operations").click()
+                expect(page.get_by_role("heading", name="Financial Operations", exact=True)).to_be_visible()
+                context.close()
+            finally:
+                browser.close()

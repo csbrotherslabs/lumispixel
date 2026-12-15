@@ -14,7 +14,7 @@ from apps.billing.services import is_provider_managed, customer_can_select
 from apps.galleries.models import Gallery
 from apps.dashboard.tenant_integrity import consistent
 
-from .access import Capability, has_capability
+from .access import Capability, has_capability, fresh_capability_actor
 from .financial_contracts import platform_summary, platform_money, photographer_invoice_snapshot, catalog_prices
 from .pagination import window
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
@@ -187,7 +187,7 @@ def billing_operations(request):
 @require_GET
 def subscription_detail(request, subscription_id):
     # Scope is platform-wide for the existing Finance/Executive billing grant.
-    platform_money(request.user)  # fresh authorization; no financial side effects
+    fresh_capability_actor(request.user, Capability.FINANCE_PLATFORM_READ)
     sub = get_object_or_404(Subscription.objects.select_related("photographer", "plan"), pk=subscription_id)
     events, navigation = window(request, sub.lifecycle_events.all(), ("-created_at", "-pk"))
     context = _base_context(request, "billing_operations")

@@ -1,5 +1,9 @@
 """Batch A: subscription safety, authorization and separate finance read contracts."""
+from datetime import timedelta
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -8,7 +12,8 @@ from apps.accounts.models import PhotographerProfile
 from apps.billing.models import Plan, PlanPrice, Subscription, SubscriptionLifecycleEvent
 from apps.billing.services import PlanUnavailableError, select_plan
 from .financial_contracts import platform_money, photographer_invoice_snapshot
-from .models import Department, EmployeeProfile, InternalRole
+from .intelligence_snapshots import sync_registry, _current_day
+from .models import Department, EmployeeProfile, InternalRole, MetricAggregationRun, MetricSnapshot
 
 
 class FinancialFoundationTests(TestCase):
@@ -94,3 +99,33 @@ class FinancialFoundationTests(TestCase):
         self.assertEqual([s.pk for s in response.context["subscriptions"]], [self.sub.pk])
         self.assertNotContains(response, "secret-provider-id")
         self.assertNotContains(self.client.get(self.detail), "secret-provider-id")
+
+    def test_transition_evidence_failure_rolls_back_plan_assignment(self):
+        with patch("apps.billing.services.SubscriptionLifecycleEvent.objects.create", side_effect=RuntimeError("evidence unavailable")):
+            with self.assertRaises(RuntimeError):
+                select_plan(self.profile, "pro", enforce_customer_selectable=False)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.plan_id, self.free.pk)
+        self.assertEqual(self.sub.lifecycle_events.count(), 1)
+
+    def test_photographer_snapshot_is_narrow_fresh_and_separate(self):
+        definition = sync_registry()["finance.issued_invoices"]
+        now = timezone.now()
+        period = _current_day(now)
+        run = MetricAggregationRun.objects.create(requested_start=period.start, requested_end=period.end, status="succeeded", finished_at=now)
+        row = MetricSnapshot.objects.create(definition=definition, run=run, dimension="", period_start=period.start,
+            period_end=period.end, calculated_at=now, status="measured", value=17)
+        self.assertEqual(photographer_invoice_snapshot(self.finance)["value"], 17)
+        self.assertTrue(all(item["value"] is None for item in platform_money(self.finance)))
+        with self.assertRaises(PermissionDenied):
+            photographer_invoice_snapshot(self.support)
+        row.refresh_failed_at = now
+        row.save(update_fields=["refresh_failed_at"])
+        self.assertIsNone(photographer_invoice_snapshot(self.finance)["value"])
+        row.refresh_failed_at = None
+        row.calculated_at = now - timedelta(hours=2)
+        row.save(update_fields=["refresh_failed_at", "calculated_at"])
+        self.assertIsNone(photographer_invoice_snapshot(self.finance)["value"])
+        EmployeeProfile.objects.filter(user=self.finance).update(status="leave")
+        with self.assertRaises(PermissionDenied):
+            platform_money(self.finance)

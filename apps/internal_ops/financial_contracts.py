@@ -22,6 +22,7 @@ class FinancialContract:
     unit: str
     availability: str
     capability: Capability
+    version: int = 1
 
 
 P = Capability.FINANCE_PLATFORM_READ

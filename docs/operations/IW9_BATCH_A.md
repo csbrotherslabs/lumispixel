@@ -13,5 +13,6 @@ Base: 55cd9f280e536ce4e74763f555fd0908b9537b1a. No checkout activation, provider
 Local validation (Windows CMD):
 ```cmd
 python manage.py makemigrations --check --dry-run --settings=config.settings_test
-python manage.py test apps.internal_ops.test_iw9_batch_a apps.internal_ops.tests_resource_operations apps.billing.tests apps.dashboard.tests_billing_account --settings=config.settings_test --verbosity 2 > iw9-batch-a.log 2>&1
+python manage.py test apps.internal_ops.test_iw9_batch_a apps.internal_ops.tests_resource_operations apps.billing.tests apps.dashboard.tests_billing_account apps.internal_ops.test_capabilities --settings=config.settings_test --verbosity 2 > iw9-batch-a.log 2>&1
+python manage.py test apps.internal_ops.iw9_browser_acceptance --settings=config.settings_test --verbosity 2 > iw9-batch-a-browser.log 2>&1
 ```
