@@ -167,6 +167,8 @@ class BatchDScaleTests(TestCase):
             subject="Synthetic workload",description="Fixture",queue=self.department,assignee=self.person if i%5==0 else None,
             status="resolved" if i%2==0 else "open",resolved_at=now if i%2==0 else None,
             priority="urgent" if i%3==0 else "normal",due_at=now-timedelta(days=1)) for i in range(10000)],batch_size=500)
+        # Keep the synthetic resolution timestamps after creation.
+        SupportTicket.objects.filter(status="resolved").update(created_at=now-timedelta(days=2))
         evidence={}
         for route in routes:
             response,stats=measure(route)
@@ -178,6 +180,7 @@ class BatchDScaleTests(TestCase):
             elif route in ("support_command","support_intelligence"):
                 self.assertEqual(response.context["readings"]["backlog"],5000)
                 self.assertEqual(response.context["readings"]["overdue"],5000)
+                self.assertEqual(response.context["readings"]["resolution_count"],5000)
             else:
                 self.assertEqual(next(c["total"] for c in response.context["cards"] if c["label"]=="Unassigned"),4000)
         with self.assertNumQueries(1):

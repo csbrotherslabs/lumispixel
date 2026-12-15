@@ -36,6 +36,11 @@ def _actor(request):
 
 
 def _audit(request, ticket, action, metadata=None):
+    metadata=dict(metadata or {})
+    if isinstance(metadata.get("before"),dict) and isinstance(metadata.get("after"),dict):
+        before,after=metadata["before"].copy(),metadata["after"].copy()
+        metadata["resolution_reason_changed"]=before.pop("resolution_reason_hash",None)!=after.pop("resolution_reason_hash",None)
+        metadata.update(before=before,after=after)
     InternalAuditEvent.objects.create(actor=_actor(request), category=InternalAuditEvent.Category.SUPPORT,
         action=f"internal.ticket.{action}", target_type="support_ticket", target_id=ticket.reference,
         summary=f"Support ticket {action}", metadata={"superuser": request.user.is_superuser,
