@@ -36,3 +36,6 @@
 .iw10-drawer header button{background:transparent;border:0;font-size:26px;cursor:pointer}
 .iw10-drawer-body{overflow:auto;min-height:0;padding:18px;overflow-wrap:anywhere}
 @media(max-width:600px){.iw10-filter label{flex-basis:100%}.iw10-filter input:not([type=hidden]){flex-basis:100%;max-width:none}.iw10-page .opx-hero{padding:16px}.iw10-contract-head{flex-wrap:wrap}}
+
+.iw10-drawer-trigger[hidden]{display:none!important}
+.iw10-drawer:not([open]){display:none!important}

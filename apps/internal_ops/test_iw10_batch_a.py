@@ -23,6 +23,9 @@ class ResourceContractTests(SimpleTestCase):
         ResourceReading("cost.storage", Decimal("1.25"), "partial", "estimated", "USD", "rate-1")
         for args in (
             ("cost.storage", 0, "unavailable", "unavailable"),
+            ("cost.collections", 10, "current", "estimated", "USD", "catalog"),
+            ("cost.profitability", 10, "current", "estimated", "USD", "estimate"),
+            ("cost.allocation", 10, "current", "provider_reported", "USD", "bill"),
             ("cost.storage", 1.25, "current", "estimated", "USD", "rate-1"),
             ("cost.storage", 1, "current", "measured", "USD", "bill-1"),
             ("cost.storage", 1, "current", "estimated", "", "rate-1"),

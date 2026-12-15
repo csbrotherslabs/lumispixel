@@ -96,6 +96,12 @@ class ResourceReading:
             if self.value is not None or self.provenance != "unavailable" or self.currency or self.evidence_reference:
                 raise ValidationError("Unavailable observations cannot contain evidence or values.")
             return
+        if self.key == "cost.profitability":
+            raise ValidationError("Profitability requires a future verified revenue and expense contract.")
+        if self.key == "cost.collections" and self.provenance != "provider_reported":
+            raise ValidationError("Collections cannot be estimated.")
+        if self.key == "cost.allocation" and self.provenance != "estimated":
+            raise ValidationError("Allocated costs must retain calculated provenance.")
         if self.provenance not in ("measured", "provider_reported", "estimated"):
             raise ValidationError("Invalid resource provenance.")
         if not isinstance(self.value, (int, Decimal)) or isinstance(self.value, bool) or not Decimal(self.value).is_finite():
