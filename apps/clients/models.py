@@ -917,7 +917,11 @@ class ClientInvoice(PhotographerOwnedModel):
 
     @property
     def balance(self):
-        return self.total - self.amount_paid
+        """Current amount due, separating cash from non-cash settlement."""
+        from .financial_ledger import credit_applied
+        applied = sum((credit_applied(c) for c in self.credits.all()
+                       if c.photographer_id == self.photographer_id), Decimal("0")) if self.pk else Decimal("0")
+        return max(Decimal("0"), self.total - self.amount_paid - applied)
 
     @property
     def is_locked(self):
@@ -1082,3 +1086,22 @@ class InvoiceCredit(PhotographerOwnedModel):
     def clean(self):
         if self.invoice_id and self.photographer_id != self.invoice.photographer_id:
             raise ValidationError({"invoice": "The invoice must belong to this photographer."})
+
+
+
+class CreditApplication(models.Model):
+    """Observed non-cash consumption. No historical dates are inferred."""
+    credit = models.ForeignKey(InvoiceCredit, on_delete=models.CASCADE, related_name="applications")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    submission_key = models.CharField(max_length=64, blank=True)
+    applied_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-applied_at", "-pk"]
+        indexes = [models.Index(fields=["credit", "-applied_at"], name="credit_application_recent")]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="credit_application_positive"),
+            models.UniqueConstraint(fields=["credit", "submission_key"], condition=~Q(submission_key=""),
+                                    name="credit_application_submission"),
+        ]

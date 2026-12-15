@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import PhotographerProfile, User
 from apps.clients.models import Client, ClientInvoice, InvoiceCredit, InvoicePayment, PaymentRefund
@@ -46,7 +47,7 @@ class FinancialActionTests(TestCase):
 
     def test_credit_tracks_original_remaining_and_cannot_be_overused(self):
         credit, _ = add_credit(self.profile, {"client": self.client_record.pk, "invoice": self.invoice.pk,
-            "amount": "80", "reason": "Service recovery", "expires_at": date(2027, 1, 1), "submission_key": "credit-once"})
+            "amount": "80", "reason": "Service recovery", "expires_at": timezone.localdate() + timedelta(days=30), "submission_key": "credit-once"})
         use_credit(self.profile, credit.pk, "25.25")
         credit.refresh_from_db()
         self.assertEqual(credit.original_amount, Decimal("80.00"))

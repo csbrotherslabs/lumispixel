@@ -122,6 +122,8 @@ def save_invoice(profile, post, invoice=None, send=False):
         invoice = ClientInvoice.objects.select_for_update().get(pk=invoice.pk, photographer=profile)
     if invoice and invoice.status != ClientInvoice.Status.DRAFT:
         raise ValidationError("Only draft invoices can be edited.")
+    if invoice and (invoice.payments.exists() or invoice.credits.exists()):
+        raise ValidationError("An invoice with financial records cannot be edited; reconcile the records first.")
     client_id = post.get("client")
     if client_id:
         client = Client.objects.for_photographer(profile).filter(pk=client_id).first()

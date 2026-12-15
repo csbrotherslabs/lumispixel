@@ -6,7 +6,8 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from apps.clients.models import Client, ClientInvoice, InvoiceActivity, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.models import Client, ClientInvoice, CreditApplication, InvoiceActivity, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.financial_ledger import require_reconciled_invoice
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -17,15 +18,16 @@ def money(value, field="amount"):
         result = Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
     except (InvalidOperation, TypeError, ValueError):
         raise ValidationError({field: "Enter a valid monetary amount."})
-    if not result.is_finite() or result <= ZERO:
+    if not result.is_finite() or result <= ZERO or result >= Decimal("10000000000"):
         raise ValidationError({field: "Amount must be greater than zero."})
     return result
 
 
 def _invoice_status(invoice):
-    if invoice.amount_paid <= ZERO:
-        return ClientInvoice.Status.SENT
-    return ClientInvoice.Status.PAID if invoice.amount_paid == invoice.total else ClientInvoice.Status.PARTIALLY_PAID
+    remaining = invoice.balance
+    if remaining == ZERO:
+        return ClientInvoice.Status.PAID
+    return ClientInvoice.Status.SENT if remaining == invoice.total else ClientInvoice.Status.PARTIALLY_PAID
 
 
 def _duplicate(model, profile, key):
@@ -54,8 +56,10 @@ def record_payment(profile, data, *, send_receipt=True):
     if invoice.status in {ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID}:
         raise ValidationError({"invoice": "Payments cannot be recorded against this invoice."})
     amount, fee = money(data.get("amount")), money(data.get("processor_fee"), "processor_fee") if data.get("processor_fee") else ZERO
-    if amount > invoice.balance:
+    if amount > require_reconciled_invoice(invoice):
         raise ValidationError({"amount": "Payment cannot exceed the invoice balance."})
+    if fee > amount:
+        raise ValidationError({"processor_fee": "Processor fee cannot exceed the payment."})
     method = data.get("method")
     if method not in dict(InvoicePayment.Method.choices):
         raise ValidationError({"method": "Select a supported payment method."})
@@ -98,9 +102,12 @@ def issue_refund(profile, data):
     refunded = payment.refunds.filter(status=PaymentRefund.Status.COMPLETED).aggregate(total=Sum("amount"))["total"] or ZERO
     if amount > payment.amount - refunded:
         raise ValidationError({"amount": "Refund cannot exceed the remaining refundable amount."})
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).get(pk=payment.invoice_id)
+    if invoice.status not in ("sent", "partially_paid", "paid"):
+        raise ValidationError("Refunds require an issued invoice.")
+    require_reconciled_invoice(invoice)
     refund = PaymentRefund.objects.create(photographer=profile, payment=payment, amount=amount, reason=reason,
         internal_note=str(data.get("internal_note", "")).strip(), submission_key=key)
-    invoice = ClientInvoice.objects.select_for_update().get(pk=payment.invoice_id)
     if amount > invoice.amount_paid:
         raise ValidationError("Refund exceeds recorded invoice payments; reconcile the ledger first.")
     invoice.amount_paid -= amount
@@ -135,6 +142,9 @@ def add_credit(profile, data):
     reason = str(data.get("reason", "")).strip()
     if not reason:
         raise ValidationError({"reason": "A credit reason is required."})
+    if invoice.status not in ("sent", "partially_paid"):
+        raise ValidationError("Credits require an open issued invoice.")
+    require_reconciled_invoice(invoice)
     amount = money(data.get("amount"))
     credit = InvoiceCredit.objects.create(photographer=profile, invoice=invoice, amount=amount,
         original_amount=amount, remaining_amount=amount, status=InvoiceCredit.Status.DRAFT, reason=reason,
@@ -145,17 +155,37 @@ def add_credit(profile, data):
 
 
 @transaction.atomic
-def use_credit(profile, credit_id, amount):
-    """Atomically consume part of a credit without allowing a negative remainder."""
+def use_credit(profile, credit_id, amount, *, submission_key=""):
+    """Apply non-cash credit to its own invoice and append dated evidence atomically."""
+    key = str(submission_key or "").strip()
+    if len(key) > 64:
+        raise ValidationError("Invalid submission key.")
+    value = money(amount)
+    type(profile).objects.select_for_update().get(pk=profile.pk)
     credit = InvoiceCredit.objects.select_for_update().for_photographer(profile).filter(pk=credit_id).first()
     if not credit:
         raise ValidationError({"credit": "Credit was not found."})
-    value = money(amount)
-    if value > credit.remaining_amount:
-        raise ValidationError({"amount": "Credit use cannot exceed the remaining value."})
+    invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).get(pk=credit.invoice_id)
+    if key:
+        existing = credit.applications.filter(submission_key=key).first()
+        if existing:
+            if existing.amount != value or existing.currency != invoice.currency:
+                raise ValidationError("Submission key already belongs to a different application.")
+            return credit
+    if (credit.status != InvoiceCredit.Status.DRAFT or
+            (credit.expires_at and credit.expires_at < timezone.localdate()) or
+            invoice.status not in ("sent", "partially_paid")):
+        raise ValidationError("Credit is not eligible for application.")
+    if value > credit.remaining_amount or value > require_reconciled_invoice(invoice):
+        raise ValidationError({"amount": "Credit use cannot exceed the remaining credit or invoice balance."})
     credit.remaining_amount -= value
     credit.status = InvoiceCredit.Status.APPLIED if credit.remaining_amount == ZERO else InvoiceCredit.Status.DRAFT
     credit.save(update_fields=["remaining_amount", "status"])
+    CreditApplication.objects.create(credit=credit, amount=value, currency=invoice.currency, submission_key=key)
+    invoice.status = _invoice_status(invoice)
+    invoice.save(update_fields=["status"])
+    InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="credit_applied",
+        description=f"Credit CRD-{credit.pk:06d}: {invoice.currency} {value} applied.")
     return credit
 
 
@@ -167,7 +197,7 @@ def save_payment_draft(profile, invoice_id, data):
     type(profile).objects.select_for_update().get(pk=profile.pk)
     invoice = ClientInvoice.objects.select_for_update().for_photographer(profile).filter(pk=invoice_id).first()
     amount = money(data.get("amount"))
-    if not invoice or invoice.status not in ("sent", "partially_paid") or amount > invoice.balance:
+    if not invoice or invoice.status not in ("sent", "partially_paid") or amount > require_reconciled_invoice(invoice):
         raise ValidationError("Payment exceeds the available invoice balance.")
     method = data.get("method", InvoicePayment.Method.OTHER)
     if method not in dict(InvoicePayment.Method.choices):
@@ -217,7 +247,7 @@ def confirm_payment_draft(profile, invoice_id, draft_id, snapshot, *, send_recei
         raise ValidationError("Payment changed. Review it again.")
     if draft.status == InvoicePayment.Status.COMPLETED:
         return draft, True
-    if draft.status != InvoicePayment.Status.PENDING or invoice.status not in ("sent", "partially_paid") or draft.amount > invoice.balance:
+    if draft.status != InvoicePayment.Status.PENDING or invoice.status not in ("sent", "partially_paid") or draft.amount > require_reconciled_invoice(invoice):
         raise ValidationError("Payment is no longer eligible for confirmation.")
     draft.status = InvoicePayment.Status.COMPLETED
     draft.save(update_fields=["status"])
@@ -256,6 +286,7 @@ def reverse_payment(profile, invoice_id, payment_id, reason, actor):
         raise ValidationError("Externally processed payments require reconciliation before reversal.")
     if invoice.amount_paid < payment.amount or invoice.status == ClientInvoice.Status.VOID:
         raise ValidationError("Reconcile the invoice ledger before reversal.")
+    require_reconciled_invoice(invoice)
     from apps.notifications.models import EmailDelivery
     deliveries = EmailDelivery.objects.select_for_update().filter(event_key=f"payment.receipt:{payment.pk}")
     if deliveries.filter(status__in=["sending", "uncertain"]).exists():
