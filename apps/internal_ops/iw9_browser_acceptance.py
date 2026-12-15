@@ -108,7 +108,27 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                 drawer.get_by_role("button", name="Close plan override").click()
                 page.get_by_role("link", name="Back to subscriptions").click()
                 expect(page.get_by_role("heading", name="Workspace subscriptions", exact=True)).to_be_visible()
-                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - window.innerWidth"), 2)
+                overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                self.assertLessEqual(overflow, 2, page.evaluate("""() => {
+                    const viewport = window.innerWidth;
+                    return [...document.querySelectorAll('#internalMainContent *')]
+                        .filter(el => {
+                            const rect = el.getBoundingClientRect();
+                            if (!rect.width || rect.right <= viewport + 2) return false;
+                            // Ignore content intentionally inside a bounded horizontal scroller.
+                            for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+                                if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(parent).overflowX)
+                                    && parent.getBoundingClientRect().right <= viewport + 2) return false;
+                            }
+                            return true;
+                        }).slice(0, 20).map(el => ({
+                            element: el.tagName, id: el.id, className: String(el.className),
+                            right: Math.round(el.getBoundingClientRect().right)
+                        }));
+                }""") if overflow > 2 else "")
+                table_region = page.get_by_role("region", name="Workspace subscriptions table scroll area")
+                expect(table_region).to_be_visible()
+                self.assertTrue(table_region.evaluate("(el) => el.scrollWidth > el.clientWidth"))
                 context.close()
             finally:
                 browser.close()
