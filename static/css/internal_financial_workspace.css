@@ -101,3 +101,7 @@
 .iw9-drawer-footer .iw9-price-preview small{line-height:1.3}
 .iw9-drawer--commercial .iw9-footer-actions .ops-btn{height:auto;min-height:44px}
 @media(max-height:560px){.iw9-drawer--commercial .iw9-drawer__head{padding-block:8px}.iw9-drawer-footer{padding-block:8px}.iw9-drawer-footer .iw9-price-preview{gap:2px 8px}.iw9-drawer--commercial .iw9-drawer__head p{display:none}}
+
+.iw9-currency-card[hidden],.iw9-currency-filter[hidden]{display:none!important}
+.iw9-currency-filter{display:grid;gap:6px;font-size:12px;font-weight:600}
+.iw9-currency-filter select{min-height:var(--lp-control-height);border:1px solid var(--lp-color-border-strong);border-radius:8px;background:#fff;padding:8px 12px}
