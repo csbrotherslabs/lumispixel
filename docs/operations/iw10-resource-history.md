@@ -40,3 +40,13 @@ The fleet quota stock collector shares the same single-statement capacity
 read as the Storage Operations overview. Resource profile links appear in
 storage and AI balance directories only for actors with both IW6 permissions.
 Eight focused tests cover authorization, commercial terms and anomaly coverage.
+
+## IW10.F1 browser fixture correction
+
+Initial local acceptance: 69/69 functional tests passed (33.700 s).
+The foundation browser test passed; the consolidated browser test stopped
+during fixture creation with Django SynchronousOnlyOperation (19.282 s total).
+Create the photographer and workspace in synchronous setUp before entering
+Playwright, then use the saved numeric workspace ID in the browser test.
+No application logic, viewport thresholds, authorization or async safety
+settings changed. Consolidated browser retest required.
