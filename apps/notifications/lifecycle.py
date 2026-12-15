@@ -108,12 +108,15 @@ def eligible(delivery):
         try:
             expected_paid = Decimal(context["amount_paid"])
             expected_total = Decimal(context["total"])
+            # Legacy messages without credit-aware evidence are safe only if no credit was applied.
+            expected_balance = Decimal(context.get("balance", str(expected_total - expected_paid)))
         except (KeyError, TypeError, ValueError, InvalidOperation):
             return False
         return bool(invoice and invoice.photographer.user.can_login
             and invoice.client.photographer_id == invoice.photographer_id
             and invoice.status in (ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID)
-            and invoice.amount_paid < invoice.total
+            and invoice.balance > 0
+            and invoice.balance == expected_balance
             and (context.get("purpose") != "reminder" or invoice.reminders_enabled)
             and invoice.amount_paid == expected_paid
             and invoice.total == expected_total

@@ -30,9 +30,11 @@ def parse_record_ids(values):
             pk = int(raw_pk)
         except (AttributeError, TypeError, ValueError):
             raise ValidationError("The selected financial records are invalid.")
-        if kind not in {"invoice", "payment", "refund", "credit"} or pk < 1 or (kind, pk) in parsed:
+        if kind not in {"invoice", "payment", "refund", "credit"} or not 0 < pk <= 2**63-1 or (kind, pk) in parsed:
             raise ValidationError("The selected financial records are invalid.")
         parsed.append((kind, pk))
+    if len(parsed) > 200:
+        raise ValidationError("Select at most 200 financial records per operation.")
     if not parsed:
         raise ValidationError("Select at least one financial record.")
     return parsed
@@ -84,6 +86,11 @@ def available_actions(rows):
 
 @transaction.atomic
 def run_bulk_action(profile, values, action, note=""):
+    # Same lock ordering as the payment, credit and single-invoice writers.
+    type(profile).objects.select_for_update().get(pk=profile.pk)
+    rows = selected_objects(profile, values)
+    invoice_ids = sorted({record.pk if kind == "invoice" else record.payment.invoice_id if kind == "refund" else record.invoice_id for kind, record in rows})
+    list(ClientInvoice.objects.for_photographer(profile).select_for_update().filter(pk__in=invoice_ids).order_by("pk").values_list("pk", flat=True))
     rows = selected_objects(profile, values)
     if action not in available_actions(rows) or action in {"export", "download"}:
         raise ValidationError("That action is not safe for the selected record types and statuses.")
@@ -107,11 +114,17 @@ def run_bulk_action(profile, values, action, note=""):
             InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="reminder",
                                            description=f"Invoice reminder outbox #{delivery.pk}: {delivery.get_status_display()}.")
         elif action == "mark_sent":
+            if invoice.payments.exists() or invoice.credits.exists():
+                raise ValidationError("Draft invoice contains financial records; reconcile it first.")
+            from apps.clients.financial_ledger import require_reconciled_invoice
+            require_reconciled_invoice(invoice)
             invoice.status, invoice.sent_at = ClientInvoice.Status.SENT, now
             invoice.save(update_fields=["status", "sent_at"])
             InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="sent",
                                            description="External invoice marked as sent.")
         elif action == "void":
+            if invoice.payments.exists() or invoice.credits.exists() or invoice.amount_paid:
+                raise ValidationError("Draft invoice contains financial records; reconcile it first.")
             invoice.status = ClientInvoice.Status.VOID
             invoice.save(update_fields=["status"])
             InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="void",
@@ -130,7 +143,10 @@ def csv_bytes(rows, requested_columns=None):
         values = []
         for key in columns:
             value = row.get(EXPORT_COLUMNS[key][1], "")
-            values.append(value.isoformat() if hasattr(value, "isoformat") else value)
+            value = value.isoformat() if hasattr(value, "isoformat") else value
+            if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) and key not in ("gross_amount", "fees", "net_amount", "balance"):
+                value = "\u0027" + value
+            values.append(value)
         writer.writerow(values)
     return "\ufeff".encode() + stream.getvalue().encode("utf-8")
 

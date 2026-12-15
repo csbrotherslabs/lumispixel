@@ -78,6 +78,16 @@ class ClientSessionAdmin(PhotographerOwnedAdmin):
 
 @admin.register(ClientInvoice)
 class ClientInvoiceAdmin(PhotographerOwnedAdmin):
+    # Financial transitions belong to governed workspace services.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     list_display = ("client", "total", "amount_paid", "due_date", "status", "photographer")
     list_filter = ("status",)
     search_fields = ("client__first_name", "client__last_name")

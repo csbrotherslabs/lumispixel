@@ -48,7 +48,7 @@ def outstanding_booking(booking):
     return max(Decimal("0"), booking.booking_value - settled)
 
 
-def reminder_eligible(booking, day):
+def reminder_eligible(booking, day, *, balance=None):
     return (
         booking.event_kind == ClientSession.EventKind.BOOKING
         and booking.status in [ClientSession.Status.CONFIRMED, ClientSession.Status.COMPLETED]
@@ -56,7 +56,7 @@ def reminder_eligible(booking, day):
         and booking.client.photographer_id == booking.photographer_id
         and booking.photographer.user.can_login
         and timezone.localdate(booking.starts_at) in [day - timedelta(days=1), day + timedelta(days=1)]
-        and outstanding_booking(booking) > 0
+        and (outstanding_booking(booking) if balance is None else balance) > 0
     )
 
 
@@ -64,22 +64,23 @@ def reminder_eligible(booking, day):
 def queue_booking_reminder(booking_id, day):
     booking = ClientSession.objects.select_for_update(of=("self",)).select_related(
         "photographer__user", "client").get(pk=booking_id)
-    if not reminder_eligible(booking, day):
+    balance = outstanding_booking(booking)
+    if not reminder_eligible(booking, day, balance=balance):
         return False
     key = f"booking.balance:{booking.pk}:{day.isoformat()}"
     if EmailDelivery.objects.filter(event_key=key).exists():
         return False
     return bool(queue_transactional_email(
         event_key=key, subject="Booking payment reminder",
-        plain_body=f"Booking #{booking.pk} ({timezone.localdate(booking.starts_at)}): outstanding agreed balance {booking.payment_currency} {outstanding_booking(booking):.2f}. Please review your booking payments.",
+        plain_body=f"Booking #{booking.pk} ({timezone.localdate(booking.starts_at)}): outstanding agreed balance {booking.payment_currency} {balance:.2f}. Please review your booking payments.",
         html_body=render_to_string("email/booking_balance.html", {
             "booking": booking, "date": timezone.localdate(booking.starts_at),
-            "balance": format(outstanding_booking(booking), ".2f"),
+            "balance": format(balance, ".2f"),
         }),
         recipients=[booking.photographer.user.email], lifecycle_kind="booking.balance",
         lifecycle_context={"booking_id": booking.pk, "studio_id": booking.photographer_id,
                            "day": day.isoformat(), "starts_at": booking.starts_at.isoformat(),
-                           "balance": str(outstanding_booking(booking)), "currency": booking.payment_currency},
+                           "balance": str(balance), "currency": booking.payment_currency},
     ))
 
 

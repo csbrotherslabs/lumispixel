@@ -73,6 +73,8 @@ def over_refunded(payments):
 
 def require_reconciled_invoice(invoice):
     from apps.dashboard.tenant_integrity import inconsistent
+    if inconsistent(ClientInvoice.objects.filter(pk=invoice.pk)).exists():
+        raise ValidationError("Reconcile invoice ownership before recording activity.")
     if invoice.currency not in SUPPORTED_CURRENCIES or (
             invoice.booking_id and invoice.booking.payment_currency != invoice.currency):
         raise ValidationError("Reconcile the invoice currency before recording activity.")

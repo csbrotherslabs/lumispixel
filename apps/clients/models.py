@@ -74,14 +74,11 @@ class ClientQuerySet(PhotographerOwnedQuerySet):
         ).exclude(status=ClientSession.Status.CANCELLED)
 
     def outstanding_balances(self):
-        balance = ExpressionWrapper(
-            F("total") - F("amount_paid"),
-            output_field=DecimalField(max_digits=12, decimal_places=2),
-        )
-        return ClientInvoice.objects.filter(
-            client__in=self,
-            photographer_id=F("client__photographer_id"),
-        ).exclude(status__in=(ClientInvoice.Status.PAID, ClientInvoice.Status.VOID)).annotate(balance_due=balance)
+        from .financial_ledger import ISSUED, with_balances
+        from apps.dashboard.tenant_integrity import consistent
+        return with_balances(consistent(ClientInvoice.objects.filter(
+            client__in=self, photographer_id=F("client__photographer_id"),
+            status__in=ISSUED))).filter(balance_due__gt=0)
 
     def recent_activity(self, since=None):
         activities = ClientActivity.objects.filter(

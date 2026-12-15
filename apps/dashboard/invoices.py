@@ -83,6 +83,10 @@ def queue_invoice_email(invoice, profile, *, purpose="issue"):
         raise ValidationError("Invoice recipient is unavailable.")
     if purpose not in {"issue", "resend", "reminder"}:
         raise ValidationError("Invalid email purpose.")
+    from apps.clients.financial_ledger import require_reconciled_invoice
+    balance = require_reconciled_invoice(invoice)
+    if purpose == "reminder" and (invoice.status not in ("sent", "partially_paid") or not invoice.reminders_enabled or balance <= ZERO):
+        raise ValidationError("Invoice is no longer eligible for a reminder.")
     prefix = f"invoice:{profile.pk}:{invoice.pk}:"
     key = prefix + purpose
     if purpose != "issue":
@@ -106,7 +110,7 @@ def queue_invoice_email(invoice, profile, *, purpose="issue"):
             html_body=render_to_string("clients/invoices/email/invoice.html", context),
             recipients=[invoice.client.email], lifecycle_kind="invoice.email",
             lifecycle_context={"invoice_id": invoice.pk, "studio_id": profile.pk, "purpose": purpose,
-                "amount_paid": str(invoice.amount_paid), "total": str(invoice.total),
+                "amount_paid": str(invoice.amount_paid), "total": str(invoice.total), "balance": str(balance),
                 "currency": invoice.currency, "due_date": invoice.due_date.isoformat() if invoice.due_date else None})
     except (ValueError, ValidationError) as exc:
         raise InvoiceDeliveryError("Invoice email could not be queued.") from exc
