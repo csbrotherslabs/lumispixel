@@ -9,6 +9,7 @@
   <section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Support operations</span><h1>All Tickets</h1><p>Search, prioritize and manage authorized customer requests.</p></div><div class="opx-hero__aside"><span>Support workspace</span><strong>{{ tickets|length }} records on this page</strong><a href="{% url 'internal_ops:support_command' %}">View command center <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></section>
   {% include "internal_ops/components/support_module_nav.html" %}
   <section class="iw8-panel lp-internal-panel">
+    <div class="iw8-heading"><h2>Find tickets</h2><small>Search and combine filters</small></div>
     <form method="get" class="iw8-filters lp-internal-filters" aria-label="Filter records">
       {% if customer_id %}<input type="hidden" name="customer_id" value="{{ customer_id }}"><p class="iw8-muted">Customer account filter applied. Clear filters to return to all authorized tickets.</p>{% endif %}
       {% if cohort %}<input type="hidden" name="cohort" value="{{ cohort }}"><input type="hidden" name="days" value="{{ days }}"><input type="hidden" name="as_of" value="{{ as_of }}"><p class="iw8-muted">Reporting cohort: {{ cohort }} · {{ days }} days. Clear filters to leave the cohort.</p>{% endif %}
@@ -32,7 +33,7 @@
   <section class="iw8-panel lp-internal-panel">
     <div class="iw8-heading"><h2>Ticket records</h2><small>Up to 50 per page · authorized records only</small></div>
     {% if can_bulk_assign %}<form method="post" action="{% url 'internal_ops:support_bulk_assign' %}" class="iw8-bulk-form">{% csrf_token %}<div class="iw8-checks"><label>Assign selected unowned tickets to employee ID <input name="owner" maxlength="32" required></label><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Assign selected</button><small>Up to 20, same department only</small></div>{% endif %}
-    <div class="li-customer-table-wrap lp-internal-table-region iw8-table-scroll" role="region" aria-label="Support tickets table scroll area" tabindex="0">
+    <p class="iw8-help">Scroll the table horizontally on narrow screens to view all fields and actions.</p><div class="li-customer-table-wrap lp-internal-table-region iw8-table-scroll" role="region" aria-label="Support tickets table scroll area" tabindex="0">
       <table class="li-customer-table lp-internal-table iw8-table" aria-label="Support tickets">
         <thead><tr>{% if can_bulk_assign %}<th scope="col">Select</th>{% endif %}<th scope="col">Ticket</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Department / owner</th><th scope="col">Created / updated</th><th scope="col">Due date</th><th scope="col">Actions</th></tr></thead>
         <tbody>{% for ticket in tickets %}<tr>{% if can_bulk_assign %}<td>{% if ticket.bulk_token %}<input type="checkbox" name="ticket_version" value="{{ ticket.bulk_token }}" aria-label="Select {{ ticket.reference }}">{% endif %}</td>{% endif %}
@@ -44,7 +45,7 @@
           <td>{{ ticket.created_at|date:"M j, Y" }}<small class="iw8-subline">{{ ticket.updated_at|date:"M j, Y H:i" }}</small></td>
           <td>{{ ticket.due_at|date:"M j, Y H:i"|default:"Not set" }}</td>
           <td><a class="li-row-action" href="{% url 'internal_ops:ticket_detail' ticket.reference %}" aria-label="Open ticket {{ ticket.reference }}">Open <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
-        </tr>{% empty %}<tr><td colspan="{% if can_bulk_assign %}9{% else %}8{% endif %}" class="lp-internal-empty">No tickets match these filters. Clear filters or try a different search.</td></tr>{% endfor %}</tbody>
+        </tr>{% empty %}<tr><td colspan="{% if can_bulk_assign %}9{% else %}8{% endif %}" class="lp-internal-empty"><div class="iw8-empty"><i class="bi bi-search" aria-hidden="true"></i><strong>No matching tickets</strong><p>No tickets match these filters. Clear filters or try a different search.</p><a href="{% url 'internal_ops:tickets' %}" class="lp-button lp-button--outline lp-button--md lp-internal-control">Clear all filters</a></div></td></tr>{% endfor %}</tbody>
       </table>
     </div>
     {% if can_bulk_assign %}</form>{% endif %}
