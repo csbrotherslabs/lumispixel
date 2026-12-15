@@ -62,6 +62,23 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                 response = page.goto(self.live_server_url + self.overview, wait_until="load")
                 self.assertEqual(response.status, 200)
                 expect(page.locator("#internalMainContent h1")).to_have_text("Financial Operations")
+
+                def control_rects(selector):
+                    return page.locator(selector).evaluate_all("""elements => elements.map(el => {
+                        const r = el.getBoundingClientRect();
+                        return {height: r.height, width: r.width, bottom: r.bottom};
+                    })""")
+
+                def assert_aligned(selector, count, *, same_width=False, same_baseline=True):
+                    rects = control_rects(selector)
+                    self.assertEqual(len(rects), count)
+                    for key in ("height", "bottom", "width"):
+                        if key == "bottom" and not same_baseline or key == "width" and not same_width:
+                            continue
+                        values = [r[key] for r in rects]
+                        self.assertLessEqual(max(values) - min(values), 1.5, (selector, rects))
+
+                assert_aligned(".iw9-page .opx-hero__aside > a", 2, same_width=True)
                 expect(page.get_by_text("Platform billing readiness", exact=True)).to_be_visible()
                 expect(page.get_by_text("Photographer financial activity", exact=True)).to_be_visible()
                 nav = page.get_by_role("navigation", name="Financial operations sections")
@@ -69,6 +86,9 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(page.get_by_role("form", name="Subscription filters")).to_have_count(0)
                 nav.get_by_role("link", name="Subscriptions").click()
                 filters = page.get_by_role("form", name="Subscription filters")
+                assert_aligned(".iw9-filter > label > :is(input, select)", 5)
+                assert_aligned(".iw9-filter__actions > .ops-btn", 2)
+                assert_aligned(".iw9-row-actions > .iw9-action", 2)
                 filters.get_by_label("Status", exact=True).select_option("past_due")
                 filters.get_by_role("button", name="Apply filters").click()
                 expect(page.get_by_text("No subscriptions found.", exact=True)).to_be_visible()
@@ -106,6 +126,7 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                 nav.get_by_role("link", name="Approvals", exact=True).click()
                 expect(page.get_by_role("heading", name="Plan override approvals")).to_be_visible()
                 expect(page.get_by_role("link", name="New plan upgrade request")).to_be_visible()
+                assert_aligned(".iw9-approval-filter > label > select, .iw9-approval-filter > .ops-btn", 3)
                 nav.get_by_role("link", name="Financial Intelligence").click()
                 expect(page.get_by_role("heading", name="Platform billing readiness")).to_be_visible()
                 expect(page.get_by_role("heading", name="Subscription pricing intelligence")).to_be_visible()
