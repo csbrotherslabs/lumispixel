@@ -1,14 +1,18 @@
 """Explicit HC6 browser gate (run with Playwright/Chromium installed)."""
+from importlib import import_module
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest import skipUnless
 from unittest.mock import patch
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 from django.urls import reverse
+
+from apps.internal_ops.models import SupportTicketComment
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -19,6 +23,10 @@ except ImportError:
 @skipUnless(sync_playwright is not None, "Install Playwright and Chromium to run HC6 browser gate")
 class SupportBrowserTests(StaticLiveServerTestCase):
     def setUp(self):
+        # TransactionTestCase.flush removes data-migration rows. This live
+        # server fixture must work after other transactional/worker tests.
+        seed = import_module("apps.internal_ops.migrations.0002_seed_departments")
+        seed.seed_departments(apps, None)
         User = get_user_model()
         self.owner = User.objects.create_user(email="hc6-browser@example.com", password="Browser-test-123",
             account_status=User.AccountStatus.ACTIVE, email_verified=True)
@@ -140,7 +148,13 @@ class SupportBrowserTests(StaticLiveServerTestCase):
             staff_page.get_by_role("button",name="Find employees").click()
             expect(staff_page.locator("[data-assignee-status]")).to_contain_text("eligible employees found")
             staff_page.locator('textarea[id="staff-note-body"]').fill("Private investigation")
-            staff_page.get_by_role("button", name="Add internal note").click()
+            with staff_page.expect_response(lambda response: response.request.method == "POST"
+                    and response.url == self.live_server_url + reverse("internal_ops:ticket_detail", args=[reference])) as note_response:
+                staff_page.get_by_role("button", name="Add internal note").click()
+            self.assertEqual(note_response.value.status, 302)
+            self.assertTrue(SupportTicketComment.objects.filter(ticket__reference=reference,
+                body="Private investigation", is_internal=True).exists(),
+                "Staff note POST did not persist the private comment")
             expect(staff_page.get_by_text("Private investigation")).to_be_visible()
             staff_page.locator("#iw8-public-draft").select_option(index=1)
             staff_page.locator('[data-target="staff-reply-body"] [data-insert-draft]').click()
