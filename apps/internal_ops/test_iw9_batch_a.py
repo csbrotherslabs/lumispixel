@@ -131,6 +131,7 @@ class FinancialFoundationTests(TestCase):
         # subscription mutation. The new history section reflects that request.
         response = self.client.post(reverse("internal_ops:request_plan_override"), {
             "photographer": self.profile.pk, "plan": self.pro.code, "reason": "Managed workspace plan review",
+            "pricing_mode": "standard", "billing_interval": "monthly", "currency": "USD", "duration_months": "0",
         })
         approval = ApprovalRequest.objects.get(kind=ApprovalRequest.Kind.PLAN_OVERRIDE, target_id=str(self.profile.pk))
         self.assertRedirects(response, reverse("internal_ops:approval_detail", args=[approval.reference]), fetch_redirect_response=False)
