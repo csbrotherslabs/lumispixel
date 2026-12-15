@@ -8,7 +8,7 @@
     <div class="lp-page-heading">
       <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:dashboard' %}">Business Hub</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Financial</strong></nav>
       <h1 class="lp-page-title" id="workspace-page-title">Overview</h1>
-      <p class="lpw-dashboard-summary lp-page-description">Track revenue, payments, refunds, balances, and financial activity.</p>
+      <p class="lpw-dashboard-summary lp-page-description">Summary and charts use {{ request.studio.default_currency }} only, without exchange-rate conversion. Individual records retain their invoice currency.</p>
     </div>
     <div class="lpw-command-header__actions lp-header-actions" role="group" aria-label="Financial actions">
       {% include "photographer_workspace/components/button.html" with variant="primary" label="Create Invoice" leading_icon="bi-plus-lg" href=create_invoice_url %}

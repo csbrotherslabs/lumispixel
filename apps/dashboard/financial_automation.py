@@ -95,8 +95,9 @@ def scan_booking_reminders():
 
 def financial_metrics():
     from django.db.models import Count, Q
-    invoices = ClientInvoice.objects.filter(status__in=["sent", "partially_paid", "paid"])
-    outstanding = Q(total__gt=F("amount_paid"))
+    from apps.clients.financial_ledger import with_balances
+    invoices = with_balances(ClientInvoice.objects.filter(status__in=["sent", "partially_paid", "paid"]))
+    outstanding = Q(balance_due__gt=0)
     today = timezone.localdate()
     emails = EmailDelivery.objects.filter(lifecycle_kind__in=["invoice.email", "payment.receipt", "booking.balance"])
     return {

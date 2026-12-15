@@ -21,12 +21,14 @@ def financial_record_detail(profile, kind, pk, currency="USD"):
     if not item:
         return None
     invoice = item if kind == "invoice" else item.payment.invoice if kind == "refund" else item.invoice
+    currency = invoice.currency
     client = invoice.client
     booking = invoice.booking
-    payments = list(invoice.payments.all())
-    credits = list(invoice.credits.all())
+    payments = list(invoice.payments.for_photographer(profile))
+    credits = list(invoice.credits.for_photographer(profile))
     paid = sum((p.amount for p in payments if p.status == InvoicePayment.Status.COMPLETED), Decimal("0"))
-    credited = sum((c.amount for c in credits if c.status == InvoiceCredit.Status.APPLIED), Decimal("0"))
+    from apps.clients.financial_ledger import credit_applied
+    credited = sum((credit_applied(c) for c in credits), Decimal("0"))
 
     if kind == "invoice":
         amount, occurred = item.total, item.created_at
@@ -49,10 +51,10 @@ def financial_record_detail(profile, kind, pk, currency="USD"):
                    ("Refund date", item.refunded_at), ("Status", item.get_status_display())]
         notes = item.internal_note
     else:
-        amount, occurred = item.amount, item.applied_at
-        remaining = item.amount if item.status == InvoiceCredit.Status.DRAFT else Decimal("0")
+        amount, occurred = item.amount, item.created_at
+        remaining = item.remaining_amount if item.status == InvoiceCredit.Status.DRAFT else Decimal("0")
         summary = [("Original amount", format_currency(item.amount, currency)), ("Remaining amount", format_currency(remaining, currency))]
-        details = [("Reason", item.reason or "Not recorded"), ("Expiration date", item.expires_at or "No expiration"), ("Applied date", item.applied_at)]
+        details = [("Reason", item.reason or "Not recorded"), ("Expiration date", item.expires_at or "No expiration"), ("Issued date", item.created_at)]
         notes = item.internal_note
 
     related_records = [{"label": f"Payment PAY-{p.pk:06d}", "url": reverse("photographer_workspace:financial_record_detail", args=["payment", p.pk])} for p in payments if kind != "payment" or p.pk != item.pk]

@@ -13,7 +13,9 @@ from django.db.models import DecimalField, F, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
-from apps.clients.models import ClientInvoice, ClientSession, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.models import ClientInvoice, ClientSession, CreditApplication, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.financial_ledger import with_balances
+from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 
 ZERO = Decimal("0.00")
 MONEY_FIELD = DecimalField(max_digits=14, decimal_places=2)
@@ -75,50 +77,36 @@ def _dated(queryset, field, start, end):
     return queryset.filter(**filters)
 
 
-def scoped_financial_records(profile, start, end, today=None):
-    """Return all overview values in a bounded number of owner-scoped queries."""
+def scoped_financial_records(profile, start, end, today=None, currency="USD"):
+    """Selected-currency recorded flows; current outstanding across all issue dates."""
+    if currency not in SUPPORTED_CURRENCIES:
+        raise ValueError("Unsupported reporting currency.")
     today = today or timezone.localdate()
-    invoices = ClientInvoice.objects.for_photographer(profile).exclude(status__in=(ClientInvoice.Status.VOID, ClientInvoice.Status.DRAFT))
+    invoices = ClientInvoice.objects.for_photographer(profile).filter(currency=currency,
+        status__in=("sent", "partially_paid", "paid"))
     period_invoices = _dated(invoices, "created_at", start, end)
-    payment_subquery = (InvoicePayment.objects.filter(invoice_id=OuterRef("pk"), photographer=profile, status=InvoicePayment.Status.COMPLETED)
-                        .values("invoice_id").annotate(value=Sum("amount")).values("value"))
-    refund_subquery = (PaymentRefund.objects.filter(payment__invoice_id=OuterRef("pk"), photographer=profile, status=PaymentRefund.Status.COMPLETED)
-                       .values("payment__invoice_id").annotate(value=Sum("amount")).values("value"))
-    credit_subquery = (InvoiceCredit.objects.filter(invoice_id=OuterRef("pk"), photographer=profile, status=InvoiceCredit.Status.APPLIED)
-                       .values("invoice_id").annotate(value=Sum("amount")).values("value"))
-    invoice_rows = period_invoices.annotate(
-        payment_total=Coalesce(Subquery(payment_subquery, output_field=MONEY_FIELD), Value(ZERO), output_field=MONEY_FIELD),
-        refund_total=Coalesce(Subquery(refund_subquery, output_field=MONEY_FIELD), Value(ZERO), output_field=MONEY_FIELD),
-        credit_total=Coalesce(Subquery(credit_subquery, output_field=MONEY_FIELD), Value(ZERO), output_field=MONEY_FIELD),
-    ).annotate(
-        effective_paid=Greatest(F("amount_paid"), F("payment_total") - F("refund_total")),
-        balance=Greatest(Value(ZERO), F("total") - Greatest(F("amount_paid"), F("payment_total") - F("refund_total")) - F("credit_total")),
-    )
-    invoice_values = invoice_rows.aggregate(
-        invoice_value=Coalesce(Sum("total"), Value(ZERO), output_field=MONEY_FIELD),
-        outstanding=Coalesce(Sum("balance"), Value(ZERO), output_field=MONEY_FIELD),
-    )
-    overdue = invoice_rows.filter(due_date__lt=today).exclude(status=ClientInvoice.Status.PAID).aggregate(
-        value=Coalesce(Sum("balance"), Value(ZERO), output_field=MONEY_FIELD)
-    )["value"]
-    payments = _dated(InvoicePayment.objects.for_photographer(profile).filter(status=InvoicePayment.Status.COMPLETED), "paid_at", start, end)
-    payment_total = payments.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
-    # amount_paid is retained as a legacy cash record only when no first-class payment exists.
-    legacy_cash = period_invoices.filter(amount_paid__gt=ZERO).exclude(payments__status=InvoicePayment.Status.COMPLETED).aggregate(
-        value=Coalesce(Sum("amount_paid"), Value(ZERO), output_field=MONEY_FIELD)
-    )["value"]
-    refunds = _dated(PaymentRefund.objects.for_photographer(profile).filter(status=PaymentRefund.Status.COMPLETED), "refunded_at", start, end)
-    refund_total = refunds.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
-    credits = _dated(InvoiceCredit.objects.for_photographer(profile).filter(status=InvoiceCredit.Status.APPLIED), "applied_at", start, end)
-    credit_total = credits.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
-    bookings = ClientSession.objects.for_photographer(profile).filter(status__in=(ClientSession.Status.CONFIRMED, ClientSession.Status.COMPLETED), starts_at__date__lte=end)
+    invoice_rows = with_balances(invoices)
+    def total(rows, field):
+        return rows.aggregate(value=Coalesce(Sum(field), Value(ZERO), output_field=MONEY_FIELD))["value"]
+    invoice_values = {"invoice_value": total(period_invoices, "total"),
+        "outstanding": total(invoice_rows, "balance_due")}
+    overdue = total(invoice_rows.filter(due_date__lt=today), "balance_due")
+    payments = _dated(InvoicePayment.objects.for_photographer(profile).filter(
+        invoice__in=invoices, status=InvoicePayment.Status.COMPLETED), "paid_at", start, end)
+    refunds = _dated(PaymentRefund.objects.for_photographer(profile).filter(
+        payment__invoice__in=invoices, payment__status=InvoicePayment.Status.COMPLETED,
+        status=PaymentRefund.Status.COMPLETED), "refunded_at", start, end)
+    credits = _dated(CreditApplication.objects.filter(credit__in=InvoiceCredit.objects.for_photographer(profile).filter(
+        invoice__in=invoices).exclude(status=InvoiceCredit.Status.VOID), currency=currency), "applied_at", start, end)
+    bookings = ClientSession.objects.for_photographer(profile).filter(payment_currency=currency,
+        status__in=(ClientSession.Status.CONFIRMED, ClientSession.Status.COMPLETED), starts_at__date__lte=end)
     if start:
         bookings = bookings.filter(starts_at__date__gte=start)
-    booking_total = bookings.aggregate(value=Coalesce(Sum("booking_value"), Value(ZERO), output_field=MONEY_FIELD))["value"]
-    collected = payment_total + legacy_cash
-    return {**invoice_values, "collected": collected, "refunds": refund_total, "credits": credit_total,
-            "net_revenue": collected - refund_total, "overdue": overdue, "booking_value": booking_total,
-            "has_activity": period_invoices.exists() or payments.exists() or refunds.exists() or credits.exists() or bookings.exists()}
+    collected, refund_total = total(payments, "amount"), total(refunds, "amount")
+    return {**invoice_values, "collected": collected, "refunds": refund_total,
+            "credits": total(credits, "amount"), "net_revenue": collected - refund_total,
+            "overdue": overdue, "booking_value": total(bookings, "booking_value"),
+            "has_activity": invoices.exists() or payments.exists() or refunds.exists() or credits.exists() or bookings.exists()}
 
 
 def _comparison(current, previous):
@@ -130,10 +118,10 @@ def _comparison(current, previous):
 
 def financial_summary(profile, range_key, currency="USD", today=None):
     window = date_window(range_key, today)
-    current = scoped_financial_records(profile, window.start, window.end, today)
-    previous = scoped_financial_records(profile, window.previous_start, window.previous_end, today) if window.previous_end else None
+    current = scoped_financial_records(profile, window.start, window.end, today, currency)
+    previous = scoped_financial_records(profile, window.previous_start, window.previous_end, today, currency) if window.previous_end else None
     definitions = [
-        ("Total Revenue", "net_revenue", "bi-graph-up-arrow", "Completed payments less completed refunds in the selected period."),
+        ("Total Revenue", "net_revenue", "bi-graph-up-arrow", "Recorded completed payments less recorded completed refunds; not accounting profit."),
         ("Payments Received", "collected", "bi-cash-coin", "Completed payments received in the selected period."),
         ("Total Refunded", "refunds", "bi-arrow-counterclockwise", "Completed refunds issued in the selected period."),
     ]

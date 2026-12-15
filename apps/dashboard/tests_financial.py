@@ -10,6 +10,7 @@ from apps.clients.models import (
     Client,
     ClientInvoice,
     ClientSession,
+    CreditApplication,
     InvoiceCredit,
     InvoicePayment,
     PaymentRefund,
@@ -86,12 +87,14 @@ class FinancialDatabaseSelectorTests(TestCase):
             amount=Decimal("25.00"),
             refunded_at=timezone.make_aware(datetime(2026, 7, 12)),
         )
-        InvoiceCredit.objects.create(
-            photographer=profile,
-            invoice=invoice,
-            amount=Decimal("50.00"),
-            applied_at=timezone.make_aware(datetime(2026, 7, 15)),
+        credit = InvoiceCredit.objects.create(
+            photographer=profile, invoice=invoice, amount=Decimal("50.00"),
+            original_amount=Decimal("50.00"), remaining_amount=Decimal("0.00"),
+            status=InvoiceCredit.Status.APPLIED,
         )
+        application = CreditApplication.objects.create(credit=credit, amount=Decimal("50.00"), currency="USD")
+        CreditApplication.objects.filter(pk=application.pk).update(applied_at=timezone.make_aware(datetime(2026, 7, 15)))
+        ClientInvoice.objects.filter(pk=invoice.pk).update(amount_paid=Decimal("175.00"))
         ClientSession.objects.create(
             photographer=profile,
             client=invoice.client,

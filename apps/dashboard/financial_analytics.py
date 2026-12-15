@@ -7,14 +7,15 @@ from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum, Value
 from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncWeek
 from django.utils import timezone
 
-from apps.clients.models import ClientInvoice, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.models import ClientInvoice, CreditApplication, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.financial_ledger import with_balances
 from apps.dashboard.financial import ZERO, date_window, format_currency
 
 MONEY_FIELD = DecimalField(max_digits=14, decimal_places=2)
 
 
-def _invoice_scope(profile, start, end):
-    invoices = ClientInvoice.objects.for_photographer(profile).exclude(status=ClientInvoice.Status.VOID)
+def _invoice_scope(profile, start, end, currency="USD"):
+    invoices = ClientInvoice.objects.for_photographer(profile).filter(currency=currency).exclude(status=ClientInvoice.Status.VOID)
     if start:
         invoices = invoices.filter(created_at__date__gte=start)
     return invoices.filter(created_at__date__lte=end)
@@ -45,15 +46,17 @@ def _bucket_start(day, grouping):
     return day
 
 
-def _series(profile, start, end, grouping, truncator):
+def _series(profile, start, end, grouping, truncator, currency="USD"):
     truncator = type(truncator)("paid_at")
     rows = (InvoicePayment.objects.for_photographer(profile).filter(
+        invoice__currency=currency, invoice__status__in=("sent", "partially_paid", "paid"),
         status=InvoicePayment.Status.COMPLETED, paid_at__date__gte=start, paid_at__date__lte=end
     ).annotate(bucket=truncator).values("bucket").annotate(
         total=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD)).order_by("bucket"))
     values = {(row["bucket"].date() if hasattr(row["bucket"], "date") else row["bucket"]): row["total"] for row in rows}
     refund_truncator = type(truncator)("refunded_at")
     refund_rows = (PaymentRefund.objects.for_photographer(profile).filter(
+        payment__invoice__currency=currency, payment__invoice__status__in=("sent", "partially_paid", "paid"), payment__status=InvoicePayment.Status.COMPLETED,
         status=PaymentRefund.Status.COMPLETED, refunded_at__date__gte=start, refunded_at__date__lte=end
     ).annotate(bucket=refund_truncator).values("bucket").annotate(
         total=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD)))
@@ -88,8 +91,8 @@ def _chart_points(values, maximum):
 
 
 def _status_rows(profile, start, end, currency, today):
-    invoices = _invoice_scope(profile, start, end)
-    balance = ExpressionWrapper(F("total") - F("amount_paid"), output_field=MONEY_FIELD)
+    invoices = with_balances(_invoice_scope(profile, start, end, currency))
+    balance = F("balance_due")
     overdue = invoices.filter(due_date__lt=today).exclude(status=ClientInvoice.Status.PAID)
     groups = [
         ("paid", "Paid", invoices.filter(status=ClientInvoice.Status.PAID), F("total")),
@@ -102,9 +105,11 @@ def _status_rows(profile, start, end, currency, today):
         total = queryset.aggregate(value=Coalesce(Sum(amount), Value(ZERO), output_field=MONEY_FIELD))["value"]
         raw.append((key, label, queryset.count(), total))
     refunds = PaymentRefund.objects.for_photographer(profile).filter(
+        payment__invoice__currency=currency, payment__invoice__status__in=("sent", "partially_paid", "paid"), payment__status=InvoicePayment.Status.COMPLETED,
         status=PaymentRefund.Status.COMPLETED, refunded_at__date__gte=start, refunded_at__date__lte=end)
-    credits = InvoiceCredit.objects.for_photographer(profile).filter(
-        status=InvoiceCredit.Status.APPLIED, applied_at__date__gte=start, applied_at__date__lte=end)
+    credits = CreditApplication.objects.filter(credit__in=InvoiceCredit.objects.for_photographer(profile).filter(
+        invoice__currency=currency, invoice__status__in=("sent", "partially_paid", "paid")).exclude(status=InvoiceCredit.Status.VOID),
+        currency=currency, applied_at__date__gte=start, applied_at__date__lte=end)
     adjustment_total = refunds.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
     adjustment_total += credits.aggregate(value=Coalesce(Sum("amount"), Value(ZERO), output_field=MONEY_FIELD))["value"]
     raw.append(("refunded", "Refunded or credited", refunds.count() + credits.count(), adjustment_total))
@@ -119,13 +124,13 @@ def financial_analytics(profile, range_key, currency="USD", today=None):
     """Build display-ready revenue comparison and payment-status analytics."""
     today = today or timezone.localdate()
     window = date_window(range_key, today)
-    start = window.start or (_invoice_scope(profile, None, window.end).order_by("created_at")
+    start = window.start or (_invoice_scope(profile, None, window.end, currency).order_by("created_at")
                              .values_list("created_at__date", flat=True).first()) or today
     grouping, truncator = _grouping(start, window.end)
-    current = _series(profile, start, window.end, grouping, truncator)
+    current = _series(profile, start, window.end, grouping, truncator, currency)
     previous = []
     if window.previous_start and window.previous_end:
-        previous = _series(profile, window.previous_start, window.previous_end, grouping, truncator)
+        previous = _series(profile, window.previous_start, window.previous_end, grouping, truncator, currency)
     maximum = max(current + previous + [Decimal("1")])
     current_total, previous_total = sum(current, ZERO), sum(previous, ZERO)
     labels = _labels(start, len(current), grouping)

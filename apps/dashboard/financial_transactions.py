@@ -89,7 +89,7 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
         refunds = refunds.filter(payment__invoice__booking__session_type__icontains=booking).distinct()
         credits = credits.filter(invoice__booking__session_type__icontains=booking).distinct()
 
-    dated = (("invoice", invoices, "created_at"), ("payment", payments, "paid_at"), ("refund", refunds, "refunded_at"), ("credit", credits, "applied_at"))
+    dated = (("invoice", invoices, "created_at"), ("payment", payments, "paid_at"), ("refund", refunds, "refunded_at"), ("credit", credits, "created_at"))
     rows = []
     selected_type = filters.get("record_type") or ({"invoices": "invoice", "payments": "payment", "refunds": "refund", "credits": "credit"}.get(view_key))
     minimum, maximum = _decimal(filters.get("amount_min")), _decimal(filters.get("amount_max"))
@@ -102,10 +102,11 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
         queryset = queryset.filter(**{f"{date_field}__date__lte": window.end})
         for item in queryset:
             invoice = item if kind == "invoice" else item.payment.invoice if kind == "refund" else item.invoice
+            currency = invoice.currency
             amount = item.total if kind == "invoice" else item.amount
             status = item.status
             status_label = item.get_status_display()
-            if kind == "invoice" and invoice.due_date and invoice.due_date < today and status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID):
+            if kind == "invoice" and invoice.due_date and invoice.due_date < today and status in (ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID) and invoice.balance > 0:
                 status, status_label = "overdue", "Overdue"
             if view_key == "overdue" and status != "overdue":
                 continue
@@ -141,7 +142,7 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
                 row["net_amount"] = -amount
                 row["net_label"] = "Net"
             else:
-                remaining = amount if status == InvoiceCredit.Status.DRAFT else Decimal("0.00")
+                remaining = item.remaining_amount if status == InvoiceCredit.Status.DRAFT else Decimal("0.00")
                 row["net"] = format_currency(remaining, currency)
                 row["net_amount"] = remaining
                 row["net_label"] = "Remaining"
