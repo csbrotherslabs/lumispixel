@@ -123,8 +123,13 @@ def profile_summary(stage, scenario, probe, *, explain=False):
             for child in node.get("Plans", []):
                 walk(child)
         walk(root["Plan"])
+        index_probes = [{"relation": node.get("Relation Name"), "index":node.get("Index Name"),
+            "loops":node.get("Actual Loops",0), "shared_hits":node.get("Shared Hit Blocks",0)}
+            for node in nodes if node.get("Relation Name") in ("clients_clientinvoice","clients_invoicepayment")
+            and node.get("Index Name") and node.get("Actual Loops",0)>1]
         print("IW9_PLAN "+json.dumps({"stage":stage,"scenario":scenario,"category":category(sql),
             "execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),
+            "repeated_parent_index_probes":index_probes,
             "nodes":nodes},sort_keys=True),flush=True)
         break
 
@@ -145,9 +150,9 @@ class FinancialScaleAcceptance(TestCase):
                 previous=workspaces
                 MetricSnapshot.objects.all().delete()
                 seed_history(day, now, history_depth)
-                # One reference measurement at enterprise scale, outside all
-                # optimized timing samples. The same fixture and contracts apply.
-                if stage == "enterprise" and os.getenv("IW9_PROFILE_REFERENCE","1") == "1":
+                # The expensive IW9.13.1 reference profile is already recorded.
+                # Opt in only when re-establishing a baseline on a new environment.
+                if stage == "enterprise" and os.getenv("IW9_PROFILE_REFERENCE","0") == "1":
                     reference_probe = RequestSQL()
                     with connection.execute_wrapper(reference_probe), patch(
                             "apps.internal_ops.financial_operations.reconciliation_projection",

@@ -129,6 +129,56 @@ class ReconciliationProjectionTests(TestCase):
         self.assertFalse(financial_report(self.admin)["valid"])
         self.assertEqual(financial_report(self.admin)["currencies"],[])
 
+    def test_join_predicates_preserve_parent_status_and_refund_owner_grain(self):
+        # Only the same-owner completed refunds affect invoice cash evidence,
+        # but all completed refunds count toward the per-payment refund cap.
+        issued = self.invoice(amount_paid=Decimal("25"))
+        paid = self.payment(issued, amount=Decimal("40"))
+        self.refund(paid, amount=Decimal("15"))
+        foreign_refund = self.refund(paid, amount=Decimal("30"), photographer=self.profile2)
+        self.refund(paid, amount=Decimal("100"), status="pending")
+        self.refund(paid, amount=Decimal("100"), status="failed")
+
+        # Completed payments on both draft and void invoices are findings;
+        # non-completed payment records alone are not.
+        draft = self.invoice(status="draft")
+        void = self.invoice(status="void")
+        draft_paid = self.payment(draft)
+        void_paid = self.payment(void)
+        self.payment(draft, status="pending")
+        self.payment(void, status="failed")
+
+        # Completed refunds against non-completed parents count individually,
+        # irrespective of the parent status or refund ownership.
+        pending = self.payment(self.invoice(), status="pending")
+        failed = self.payment(self.invoice(), status="failed")
+        canceled = self.payment(self.invoice(), status="canceled")
+        bad_refunds = [self.refund(pending), self.refund(pending), self.refund(failed),
+                       self.refund(canceled)]
+        self.refund(pending, status="pending")
+        self.refund(failed, status="failed")
+        self.refund(canceled, status="canceled")
+
+        actual = self.projection()
+        self.assertEqual(actual, self.projection(reference=True))
+        _, exceptions, grouped = actual
+        by_label = {row["label"]: row for row in exceptions}
+        expected = {
+            "Payment over-refunded": [paid.pk],
+            "Refund ownership mismatch": [foreign_refund.pk],
+            "Completed payment on non-issued invoice": sorted([draft_paid.pk, void_paid.pk]),
+            "Refund without completed payment": sorted(row.pk for row in bad_refunds),
+            # Refunds on non-completed payments also reduce the cash-evidence
+            # total under the original ORM rule, so these invoices disagree.
+            "Cash ledger differs from invoice": sorted([pending.invoice_id, failed.invoice_id, canceled.invoice_id]),
+        }
+        self.assertEqual(set(by_label), set(expected))
+        for label, ids in expected.items():
+            self.assertEqual(by_label[label]["count"], len(ids), label)
+            self.assertEqual(by_label[label]["sample"], ids, label)
+        self.assertEqual(grouped, [])
+        self.assertEqual(self.projection(samples=False), self.projection(samples=False, reference=True))
+
     def test_empty_and_legacy_credit_projection(self):
         self.assertEqual(self.projection(),([0]*15,[],[]))
         i = self.invoice()
