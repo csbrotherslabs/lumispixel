@@ -28,22 +28,11 @@ from .resource_operations import execute_ai_credit_grant, execute_plan_override
 from .resource_contracts import contract_rows, select_section
 from .ai_processing import pipeline_counts, processing_rows, attempt_rows, worker_summary
 from .ai_credit_intelligence import ledger_summary, reconciliation_context, approval_context
+from .storage_intelligence import format_bytes, storage_population, platform_capacity, quota_fields, reconciliation, upload_context, deletion_context
+from .storage_inventory import inventory_summary
 
 
-GIB = 1024 ** 3
-
-
-def _format_bytes(value):
-    value = int(value or 0)
-    if value >= 1024 ** 4:
-        return f"{value / 1024 ** 4:.1f} TB"
-    if value >= GIB:
-        return f"{value / GIB:.1f} GB"
-    if value >= 1024 ** 2:
-        return f"{value / 1024 ** 2:.1f} MB"
-    if value >= 1024:
-        return f"{value / 1024:.1f} KB"
-    return f"{value} B"
+_format_bytes = format_bytes
 
 
 def _base_context(request, nav):
@@ -71,9 +60,7 @@ def _photographer_rows(query="", limit=100, *, purpose, ids=None):
     balances = read_ai_balances(ids) if purpose == "ai" else {}
     storage_by_id, allowances = {}, {}
     if purpose == "storage":
-        storage_by_id = {row["photographer_id"]: row["total"] for row in
-            consistent(Gallery.objects.filter(photographer_id__in=ids)).order_by()
-            .values("photographer_id").annotate(total=Sum("storage_used"))}
+        storage_by_id = {row["pk"]: row for row in storage_population(ids)}
         allowances = {row.plan_id: row for row in PlanAllowance.objects.filter(
             plan_id__in={sub.plan_id for sub in subscriptions.values()}, key="storage_bytes")}
     rows = []
@@ -84,13 +71,15 @@ def _photographer_rows(query="", limit=100, *, purpose, ids=None):
         if purpose == "ai":
             row["ai"] = balances.get(pk)
         else:
-            storage = storage_by_id.get(pk, 0) or 0
+            population = storage_by_id.get(pk, {"logical":0,"quota_used":0,"quota_reserved":0})
+            storage = population["logical"]
             allowance = allowances.get(subscription.plan_id) if subscription else None
-            limit_bytes = int(allowance.value or 0) if allowance and allowance.limit_type == PlanAllowance.LimitType.NUMERIC else None
+            limit_bytes = int(allowance.value) if allowance and allowance.limit_type == PlanAllowance.LimitType.NUMERIC and allowance.value is not None else None
             row.update(storage_bytes=int(storage), storage_display=_format_bytes(storage),
                 storage_limit_display=_format_bytes(limit_bytes) if limit_bytes is not None else
                     (allowance.get_limit_type_display() if allowance else "Not configured"),
                 storage_percent=round((Decimal(storage) / Decimal(limit_bytes)) * 100) if limit_bytes else None)
+            row.update(quota_fields(population, allowance))
         rows.append(row)
     return rows
 
@@ -99,7 +88,8 @@ AI_SECTIONS = (("overview", "Overview"), ("jobs", "Processing jobs"), ("attempts
                ("exceptions", "Exceptions"), ("balances", "AI credits & usage"),
                ("ledger", "Ledger"), ("reconciliation", "Reconciliation"), ("approvals", "Credit adjustments"), ("evidence", "Data evidence"))
 STORAGE_SECTIONS = (("overview", "Overview"), ("workspaces", "Photographer storage"),
-                    ("galleries", "Gallery storage"), ("evidence", "Data evidence"))
+                    ("galleries", "Gallery storage"), ("reconciliation", "Reconciliation"), ("inventory", "Physical inventory"),
+                    ("uploads", "Uploads"), ("deletions", "Deletions"), ("evidence", "Data evidence"))
 
 
 def _resource_context(request, domain, sections, nav):
@@ -175,6 +165,9 @@ def storage_operations(request):
             totals = galleries.aggregate(total=Coalesce(Sum("storage_used"), Value(0), output_field=DecimalField()),
                                         galleries=Count("pk"))
             context.update(total_storage=_format_bytes(totals["total"]), gallery_count=totals["galleries"])
+            context["capacity"] = platform_capacity()
+            context["inventory"] = inventory_summary()
+            context["physical_display"] = format_bytes(context["inventory"].get("observed_bytes"))
         if q:
             galleries = galleries.annotate(_workspace=Cast("photographer_id", CharField()), _gallery=Cast("pk", CharField())).filter(
                 Q(_workspace__icontains=q) | Q(_gallery__icontains=q))
@@ -187,6 +180,21 @@ def storage_operations(request):
         workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
         context.update(workspace_rows=_photographer_rows(purpose="storage", ids=[row["pk"] for row in workspace_ids]),
                        workspace_nav=workspace_nav)
+    if section == "reconciliation":
+        context.update(reconciliation(request))
+    if section == "inventory":
+        context["inventory"] = inventory_summary()
+        for asset in context["inventory"].get("assets", []):
+            asset["current_display"] = format_bytes(asset.get("current_bytes"))
+            asset["retained_display"] = format_bytes(asset.get("retained_bytes"))
+        context["physical_display"] = format_bytes(context["inventory"].get("observed_bytes"))
+        context["current_display"] = format_bytes(context["inventory"].get("current_bytes"))
+        context["retained_display"] = format_bytes(context["inventory"].get("retained_bytes"))
+        context["candidate_display"] = format_bytes(context["inventory"].get("counts", {}).get("candidate_bytes"))
+    if section == "uploads":
+        context.update(upload_context(request))
+    if section == "deletions":
+        context.update(deletion_context(request))
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "storage")
     return render(request, "internal_ops/resources/storage_operations.html", context)

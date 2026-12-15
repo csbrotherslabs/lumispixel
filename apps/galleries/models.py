@@ -363,6 +363,7 @@ class GalleryPhoto(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["photographer", "status", "-created_at"], name="photo_owner_status_created"),
+            models.Index(fields=["file"], name="iw10_photo_file_idx"),
             models.Index(fields=["gallery", "status", "is_visible", "-created_at"], name="photo_gallery_visible_date"),
         ]
 

@@ -67,6 +67,17 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     page.get_by_text("New credit grant request", exact=True).click()
                     expect(page.get_by_label("Purchased AI units")).to_be_visible()
                     assert_layout(width, "Grant form")
+                    storage_url = self.live_server_url + reverse("internal_ops:storage_operations")
+                    self.assertEqual(page.goto(storage_url, wait_until="load").status, 200)
+                    for section in ("Overview", "Photographer storage", "Gallery storage", "Reconciliation", "Physical inventory", "Uploads", "Deletions"):
+                        with self.subTest(width=width, storage_section=section):
+                            nav.get_by_role("link", name=section, exact=True).click()
+                            expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
+                            assert_layout(width, "Storage " + section)
+                    page.get_by_label("State", exact=True).select_option("exhausted")
+                    page.get_by_role("button", name="Apply filters").click()
+                    expect(page.get_by_label("State", exact=True)).to_have_value("exhausted")
+                    assert_layout(width, "Filtered deletions")
                 context.close()
             finally:
                 browser.close()

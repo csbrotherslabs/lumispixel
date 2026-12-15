@@ -515,3 +515,17 @@ class CustomerOperationalNote(models.Model):
     class Meta:
         ordering = ("-id",)
         indexes = [models.Index(fields=["customer", "-id"], name="iw612_note_customer_idx")]
+
+
+class StorageInventoryObservation(models.Model):
+    """Latest bounded provider listing observation for the configured gallery scope."""
+    scope = models.CharField(max_length=64, primary_key=True)
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField()
+    status = models.CharField(max_length=12, choices=[("complete", "Complete listing"), ("partial", "Partial listing"), ("unavailable", "Unavailable")])
+    pages = models.PositiveIntegerField(default=0)
+    payload = models.JSONField(default=dict)
+    reason = models.CharField(max_length=32, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(finished_at__gte=models.F("started_at")), name="iw10_inventory_time_order")]

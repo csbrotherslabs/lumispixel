@@ -383,6 +383,19 @@ jobs:
           path: iw10-credit-functional.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Focused IW10 storage acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_d apps.galleries.test_storage_quota apps.galleries.test_multipart_cleanup apps.galleries.test_storage_cleanup apps.internal_ops.test_data_projection apps.internal_ops.test_iw3_performance --verbosity 2 2>&1 | tee iw10-storage-functional.log
+          python scripts/report_test_skips.py iw10-storage-functional.log --no-skips
+      - name: Preserve IW10 storage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-storage-functional
+          path: iw10-storage-functional.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run Django test suite
         run: |
           set -o pipefail
