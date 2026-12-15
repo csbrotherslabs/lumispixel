@@ -9,7 +9,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.accounts.models import PhotographerProfile
 from apps.ai_engine.models import AIJob
-from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, Subscription
+from apps.billing.models import AIUsageTransaction, Plan, PlanAllowance, PlanPrice, Subscription, SubscriptionCommercialTerms
+from apps.billing.commercial_terms import build_request, commercial_summary, current_terms
 from apps.billing.services import is_provider_managed, customer_can_select
 from apps.galleries.models import Gallery
 from apps.dashboard.tenant_integrity import consistent
@@ -209,6 +210,7 @@ def billing_operations(request):
         context["plans"] = plans
     elif section == "intelligence":
         context["platform_money"] = platform_money(request.user)
+        context["commercial_summary"] = commercial_summary()
         context["photographer_invoice"] = photographer_invoice_snapshot(request.user) if photo_access else None
     elif section == "approvals":
         approvals = visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.PLAN_OVERRIDE)
@@ -231,8 +233,16 @@ def subscription_detail(request, subscription_id):
     sub = get_object_or_404(Subscription.objects.select_related("photographer", "plan"), pk=subscription_id)
     events, navigation = window(request, sub.lifecycle_events.all(), ("-created_at", "-pk"))
     context = _base_context(request, "billing_operations")
-    context.update({"billing_section": "subscriptions", "subscription": sub, "provider_managed": is_provider_managed(sub),
-        "override_plans": list(Plan.objects.filter(is_active=True).exclude(pk=sub.plan_id).order_by("sort_order", "pk").values("code", "name")) if not is_provider_managed(sub) else [],
+    eligible = not is_provider_managed(sub)
+    terms = current_terms(sub)
+    context.update({"billing_section": "subscriptions", "subscription": sub, "provider_managed": not eligible,
+        "override_plans": list(Plan.objects.filter(is_active=True).order_by("sort_order", "pk").values("code", "name")) if eligible else [],
+        "commercial_prices": list(PlanPrice.objects.filter(is_active=True, plan__is_active=True)
+            .order_by("plan__sort_order", "billing_interval", "currency")
+            .values("plan__code", "billing_interval", "currency", "amount_cents")) if eligible else [],
+        "pricing_modes": SubscriptionCommercialTerms.Mode.choices,
+        "active_terms": terms.get("active"), "pending_terms": terms.get("pending_payment"),
+        "terms_history": sub.commercial_terms.select_related("plan").order_by("-pk")[:30],
         "events": events, "navigation": navigation, "prices": catalog_prices(sub.plan),
         "allowances": sub.plan.allowances.order_by("key")[:100],
         "entitlements": sub.plan.entitlements.filter(enabled=True).order_by("code")[:100]})
@@ -287,21 +297,22 @@ def request_plan_override(request):
         return redirect("internal_ops:billing_operations")
     finance = Department.objects.filter(code="finance", is_active=True).first()
     try:
+        changes = build_request(current, plan, request.POST)
         approval = create_approval(
             requester_user=request.user,
             requester_employee=actor_for_request(request),
             kind=ApprovalRequest.Kind.PLAN_OVERRIDE,
             risk_level=ApprovalRequest.Risk.HIGH,
-            title=f"Managed plan override: {current.plan.name} → {plan.name}",
+            title=f"Subscription terms: {current.plan.name} → {plan.name}",
             reason=reason,
             target_type="photographer_profile",
             target_id=str(photographer.pk),
-            proposed_changes={"plan_code": plan.code, "previous_plan_code": current.plan.code},
+            proposed_changes=changes,
             approver_department=finance,
         )
     except (ValueError, PermissionError):
-        messages.error(request, "Invalid resource approval request. Check the amount, target and Finance routing.")
-        return redirect("internal_ops:billing_operations")
+        messages.error(request, "Invalid subscription terms. Check pricing, effective date, duration and Finance routing.")
+        return redirect("internal_ops:subscription_detail", subscription_id=current.pk)
     messages.success(request, f"Approval request {approval.reference} created.")
     return redirect("internal_ops:approval_detail", reference=approval.reference)
 
@@ -343,7 +354,7 @@ def approved_operation(request, reference):
                     executor_employee=actor_for_request(request),
                     note=note,
                 )
-                messages.success(request, "Approved managed plan override executed.")
+                messages.success(request, "Approved subscription operation executed. Positive-price terms remain pending customer acceptance and payment." if "commercial_terms" in approval.proposed_changes else "Approved managed plan override executed.")
         except (ValueError, PermissionError) as exc:
             messages.error(request, str(exc))
         return redirect("internal_ops:approval_detail", reference=approval.reference)
