@@ -1,0 +1,162 @@
+"""Reference parity for the set-based PostgreSQL evidence projection."""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import TestCase
+from django.utils import timezone
+
+from apps.accounts.models import PhotographerProfile
+from apps.billing.models import Subscription, SubscriptionLifecycleEvent
+from apps.clients.models import (Client, ClientSession, ClientInvoice, InvoicePayment,
+    PaymentRefund, InvoiceCredit, CreditApplication)
+from .financial_operations import financial_scope, reconciliation_projection, financial_report
+from .financial_reconciliation_sql import CHECK_LABELS
+from .intelligence_subscriptions import _subscription_stock
+
+
+class ReconciliationProjectionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser(email="iw9131-admin@example.invalid", password="test")
+        for n in (1, 2):
+            user = User.objects.create_user(email=f"iw9131-{n}@example.invalid", password="test",
+                primary_role=User.PrimaryRole.PHOTOGRAPHER, account_status="active", email_verified=True)
+            profile = PhotographerProfile.objects.create(user=user, slug=f"iw9131-{n}", onboarding_completed=True)
+            client = Client.objects.create(photographer=profile, first_name=f"Client {n}")
+            setattr(cls, f"profile{n}", profile)
+            setattr(cls, f"client{n}", client)
+
+    def invoice(self, **kwargs):
+        fields = dict(photographer=self.profile1, client=self.client1, total=Decimal("100"),
+            currency="USD", status="sent")
+        fields.update(kwargs)
+        return ClientInvoice.objects.create(**fields)
+
+    def payment(self, invoice, **kwargs):
+        fields = dict(photographer=self.profile1, invoice=invoice, amount=Decimal("20"), status="completed")
+        fields.update(kwargs)
+        return InvoicePayment.objects.create(**fields)
+
+    def refund(self, payment, **kwargs):
+        fields = dict(photographer=self.profile1, payment=payment, amount=Decimal("5"), status="completed")
+        fields.update(kwargs)
+        return PaymentRefund.objects.create(**fields)
+
+    def credit(self, invoice, **kwargs):
+        fields = dict(photographer=self.profile1, invoice=invoice, amount=Decimal("20"),
+            original_amount=Decimal("20"), remaining_amount=Decimal("10"), status="draft")
+        fields.update(kwargs)
+        return InvoiceCredit.objects.create(**fields)
+
+    def projection(self, *, samples=True, reference=False):
+        *_, balances, checks = financial_scope()
+        return reconciliation_projection(checks, balances, timezone.localdate(),
+            samples=samples, reference=reference)
+
+    def test_multiple_ledger_children_do_not_multiply_balances(self):
+        today = timezone.localdate()
+        invoice = self.invoice(amount_paid=Decimal("40"), due_date=today-timedelta(days=1))
+        p1 = self.payment(invoice, amount=Decimal("30"))
+        p2 = self.payment(invoice, amount=Decimal("25"))
+        self.refund(p1)
+        self.refund(p1)
+        self.refund(p2)
+        self.refund(p2, amount=Decimal("100"), status="pending")
+        self.payment(invoice, amount=Decimal("100"), status="pending")
+        for _ in range(2):
+            c = self.credit(invoice)
+            for _ in range(2):
+                CreditApplication.objects.create(credit=c, amount=Decimal("5"), currency="USD")
+        self.invoice(currency="EUR", due_date=today)
+        self.invoice(currency="USD")
+        self.invoice(currency="USD", status="draft")
+        self.invoice(currency="USD", status="void")
+        actual = self.projection()
+        self.assertEqual(actual, self.projection(reference=True))
+        counts, exceptions, grouped = actual
+        self.assertEqual(counts,[0]*15)
+        self.assertEqual(exceptions,[])
+        rows = {row["currency"]:row for row in grouped}
+        self.assertEqual(rows["USD"]["issued"],2)
+        self.assertEqual(rows["USD"]["outstanding"],Decimal("140"))
+        self.assertEqual(rows["USD"]["overdue"],Decimal("40"))
+        self.assertEqual(rows["USD"]["undated"],Decimal("100"))
+        self.assertEqual(rows["EUR"]["upcoming"],Decimal("100"))
+        self.assertEqual(rows["EUR"]["upcoming_count"],1)
+        report = financial_report(self.admin)
+        self.assertTrue(report["valid"])
+
+    def test_all_fifteen_checks_and_bounded_samples_match_reference(self):
+        foreign = self.invoice(client=self.client2)
+        self.payment(foreign, photographer=self.profile2)
+        p = self.payment(foreign)
+        self.refund(p, photographer=self.profile2)
+        self.credit(foreign, photographer=self.profile2)
+        for _ in range(12):
+            self.invoice(currency="XXX")
+        booking = ClientSession.objects.create(photographer=self.profile1, client=self.client1,
+            session_type="Portrait", starts_at=timezone.now(), payment_currency="EUR",
+            pricing_confirmed=True, booking_value=100, balance_due_date=timezone.localdate())
+        self.invoice(booking=booking)
+        draft = self.invoice(status="draft")
+        self.payment(draft, processor_fee=Decimal("21"))
+        c = self.credit(draft)
+        CreditApplication.objects.create(credit=c, amount=10, currency="EUR")
+        p = self.payment(self.invoice(), status="pending")
+        self.refund(p, amount=Decimal("25"))
+        self.invoice(status="paid")
+        over = self.invoice(amount_paid=Decimal("90"))
+        self.payment(over, amount=Decimal("90"))
+        c = self.credit(over, status="applied", remaining_amount=0)
+        CreditApplication.objects.create(credit=c, amount=20, currency="USD")
+        actual = self.projection()
+        self.assertEqual(actual,self.projection(reference=True))
+        counts, exceptions, grouped = actual
+        self.assertEqual(len(counts),15)
+        self.assertEqual({row["label"] for row in exceptions},set(CHECK_LABELS))
+        self.assertTrue(all(n>0 for n in counts))
+        self.assertEqual(grouped,[])
+        currency = next(row for row in exceptions if row["label"]=="Invalid invoice currency")
+        self.assertEqual(currency["count"],12)
+        self.assertEqual(len(currency["sample"]),10)
+        self.assertEqual(currency["sample"], sorted(currency["sample"]))
+        private = self.projection(samples=False)
+        self.assertEqual(private,self.projection(samples=False,reference=True))
+        self.assertTrue(all(not row["sample"] for row in private[1]))
+        self.assertFalse(financial_report(self.admin)["valid"])
+        self.assertEqual(financial_report(self.admin)["currencies"],[])
+
+    def test_empty_and_legacy_credit_projection(self):
+        self.assertEqual(self.projection(),([0]*15,[],[]))
+        i = self.invoice()
+        self.credit(i, original_amount=0, remaining_amount=0, status="applied")
+        self.assertEqual(self.projection(), self.projection(reference=True))
+        self.assertEqual(self.projection()[1][0]["label"],"Credit application evidence mismatch")
+
+    def test_subscription_latest_event_and_duplicate_reference_parity(self):
+        s1 = Subscription.objects.get(photographer=self.profile1)
+        s2 = Subscription.objects.get(photographer=self.profile2)
+        Subscription.objects.filter(pk__in=(s1.pk,s2.pk)).update(provider="stripe",
+            provider_subscription_id="shared", provider_customer_id="")
+        SubscriptionLifecycleEvent.objects.filter(subscription=s2).delete()
+        now = timezone.now()
+        state = {"plan":s1.plan.code,"status":s1.status,"interval":s1.billing_interval,
+            "provider":"stripe","cancel_at_period_end":False}
+        older = SubscriptionLifecycleEvent.objects.create(subscription=s1,source="managed",
+            previous_state={},current_state={**state,"status":"past_due"})
+        newer = SubscriptionLifecycleEvent.objects.create(subscription=s1,source="managed",
+            previous_state={},current_state=state)
+        SubscriptionLifecycleEvent.objects.filter(pk__in=(older.pk,newer.pk)).update(created_at=now)
+        actual = _subscription_stock()
+        self.assertEqual(actual,_subscription_stock(reference=True))
+        self.assertEqual(actual["duplicate_provider_refs"],2)
+        self.assertEqual(actual["provider_missing_refs"],2)
+        self.assertEqual(actual["without_lifecycle"],1)
+        self.assertEqual(actual["lifecycle_drift"],0)
+        SubscriptionLifecycleEvent.objects.filter(pk=newer.pk).update(current_state={**state,"status":None})
+        # Null/missing JSON keys are drift, not a matching state.
+        self.assertEqual(_subscription_stock()["lifecycle_drift"],1)
+        self.assertEqual(_subscription_stock(),_subscription_stock(reference=True))

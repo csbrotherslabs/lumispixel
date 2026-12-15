@@ -132,11 +132,12 @@ def _financial_report(user, days="30"):
                 row.setdefault(key, 0)
             row["net_cash"] = row["received"] - row["refunded"]
             currency_rows.append(row)
+    payment_status = payments.aggregate(failed_payments=Count("pk", filter=Q(status=InvoicePayment.Status.FAILED)),
+        pending_payments=Count("pk", filter=Q(status=InvoicePayment.Status.PENDING)))
+    refund_status = refunds.aggregate(failed_refunds=Count("pk", filter=Q(status=PaymentRefund.Status.FAILED)),
+        pending_refunds=Count("pk", filter=Q(status=PaymentRefund.Status.PENDING)))
     return {"days": days, "start": start, "as_of": now, "valid": valid, "currencies": currency_rows,
-        "exceptions": exceptions, "failed_payments": payments.filter(status=InvoicePayment.Status.FAILED).count(),
-        "pending_payments": payments.filter(status=InvoicePayment.Status.PENDING).count(),
-        "failed_refunds": refunds.filter(status=PaymentRefund.Status.FAILED).count(),
-        "pending_refunds": refunds.filter(status=PaymentRefund.Status.PENDING).count(),
+        "exceptions": exceptions, **payment_status, **refund_status,
         "overdue_count": sum(row["overdue_count"] for row in grouped) if valid else None,
         "upcoming_count": sum(row["upcoming_count"] for row in grouped) if valid else None,
         "undated_count": sum(row["undated_count"] for row in grouped) if valid else None}

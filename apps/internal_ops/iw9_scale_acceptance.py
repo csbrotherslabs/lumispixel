@@ -10,6 +10,7 @@ from datetime import timedelta
 from decimal import Decimal
 from statistics import mean
 from time import perf_counter
+from unittest.mock import patch
 
 from django.db import connection
 from django.test import TestCase
@@ -20,12 +21,12 @@ from apps.billing.models import Subscription, SubscriptionLifecycleEvent
 from apps.clients.models import Client, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
 from .iw3_fixtures import assert_test_database, seed_workspaces
 from .iw5_scale_acceptance import RequestSQL, percentile95
-from .financial_operations import financial_report
+from .financial_operations import financial_report, reconciliation_projection
 from .financial_history import history_report, PLATFORM_STOCK, PLATFORM_FLOW, PHOTO_STOCK, PHOTO_FLOW, RECONCILIATION
 from .intelligence_contracts import REGISTRY, Period
 from .intelligence_snapshots import capture, sync_registry, _current_day
 from .intelligence_finance import _financial_readings
-from .intelligence_subscriptions import _subscription_intelligence
+from .intelligence_subscriptions import _subscription_intelligence, _subscription_stock
 from .models import MetricSnapshot, MetricAggregationRun
 
 
@@ -76,6 +77,58 @@ def seed_history(day, now, depth):
         MetricSnapshot.objects.bulk_create(rows,batch_size=500)
 
 
+def profile_summary(stage, scenario, probe, *, explain=False):
+    """Actual execution timings; structural plan metrics only, no SQL or binds."""
+    ranked = sorted((r for r in probe.rows if not r[2]), key=lambda r: r[3], reverse=True)
+    def category(sql):
+        lower = sql.lower()
+        if "iw9_ledger_projection" in lower:
+            return "set_based_finance"
+        if "iw9_subscription_stock" in lower:
+            return "set_based_subscription"
+        if "clients_" in lower:
+            return "financial_orm"
+        if "billing_subscription" in lower:
+            return "subscription_orm"
+        if "internal_ops_metricsnapshot" in lower:
+            return "snapshot_publication_or_read"
+        return "other"
+    groups = {}
+    for sql, _, _, ms in probe.rows:
+        entry = groups.setdefault(category(sql), {"queries": 0, "ms": 0})
+        entry["queries"] += 1
+        entry["ms"] += ms
+    print("IW9_PROFILE "+json.dumps({"stage":stage,"scenario":scenario,
+        "groups":{k:{"queries":v["queries"],"ms":round(v["ms"],2)} for k,v in groups.items()},
+        "slowest":[{"category":category(sql),"ms":round(ms,2)} for sql,_,_,ms in ranked[:5]]},
+        sort_keys=True),flush=True)
+    if not explain:
+        return
+    # Re-run only the single slowest SELECT on the explicitly isolated fixture.
+    assert_test_database()
+    for sql, params, _, ms in ranked:
+        if not sql.lstrip().upper().startswith(("SELECT", "WITH", "/* IW9_")):
+            continue
+        with connection.cursor() as cursor:
+            cursor.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+sql, params)
+            plan = cursor.fetchone()[0]
+        if isinstance(plan, str):
+            plan = json.loads(plan)
+        root = plan[0]
+        nodes = []
+        def walk(node):
+            nodes.append({k:node[k] for k in ("Node Type","Relation Name","Index Name",
+                "Actual Rows","Actual Loops","Rows Removed by Filter","Shared Hit Blocks","Shared Read Blocks")
+                if k in node})
+            for child in node.get("Plans", []):
+                walk(child)
+        walk(root["Plan"])
+        print("IW9_PLAN "+json.dumps({"stage":stage,"scenario":scenario,"category":category(sql),
+            "execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),
+            "nodes":nodes},sort_keys=True),flush=True)
+        break
+
+
 class FinancialScaleAcceptance(TestCase):
     def test_moderate_and_enterprise_financial_operations(self):
         assert_test_database()
@@ -92,9 +145,35 @@ class FinancialScaleAcceptance(TestCase):
                 previous=workspaces
                 MetricSnapshot.objects.all().delete()
                 seed_history(day, now, history_depth)
+                # One reference measurement at enterprise scale, outside all
+                # optimized timing samples. The same fixture and contracts apply.
+                if stage == "enterprise" and os.getenv("IW9_PROFILE_REFERENCE","1") == "1":
+                    reference_probe = RequestSQL()
+                    with connection.execute_wrapper(reference_probe), patch(
+                            "apps.internal_ops.financial_operations.reconciliation_projection",
+                            side_effect=lambda *a, **kw: reconciliation_projection(*a, **kw, reference=True)):
+                        reference = financial_report(admin,"30")
+                    profile_summary(stage,"reference_live_report",reference_probe,
+                        explain=os.getenv("IW9_EXPLAIN_ANALYZE","1")=="1")
+                    optimized = financial_report(admin,"30")
+                    for key in ("valid","currencies","exceptions","overdue_count","upcoming_count","undated_count",
+                                "failed_payments","pending_payments","failed_refunds","pending_refunds"):
+                        self.assertEqual(reference[key],optimized[key],key)
+                    subscription_probe = RequestSQL()
+                    with connection.execute_wrapper(subscription_probe):
+                        reference_subscription = _subscription_stock(reference=True)
+                    profile_summary(stage,"reference_subscription_stock",subscription_probe,
+                        explain=os.getenv("IW9_EXPLAIN_ANALYZE","1")=="1")
+                    self.assertEqual(reference_subscription,_subscription_stock())
+                capture_probe = RequestSQL()
                 started=perf_counter()
-                run=capture(admin,period)
+                with connection.execute_wrapper(capture_probe):
+                    run=capture(admin,period)
                 capture_ms=(perf_counter()-started)*1000
+                profile_summary(stage,"snapshot_capture",capture_probe)
+                latency_failures = []
+                if strict and stage == "enterprise" and capture_ms >= 15000:
+                    latency_failures.append(f"snapshot capture {capture_ms:.2f} ms >= 15000 ms")
                 self.assertEqual(run.status,"partial")
                 print("IW9_SCALE "+json.dumps({"stage":stage,"workspaces":workspaces,
                     "invoices":ClientInvoice.objects.count(),"payments":InvoicePayment.objects.count(),
@@ -103,13 +182,15 @@ class FinancialScaleAcceptance(TestCase):
                 scenarios=(
                     ("platform_history", lambda:history_report(admin,"platform","90"),5,1500),
                     ("photographer_history",lambda:history_report(admin,"photographer","90","USD"),5,1500),
-                    ("live_financial_report",lambda:financial_report(admin,"30"),35,15000),
+                    ("live_financial_report",lambda:financial_report(admin,"30"),12,2000),
                 )
                 for name, call, budget, latency in scenarios:
                     probe=RequestSQL()
                     with connection.execute_wrapper(probe):
                         result=call()
                     self.assertLessEqual(len(probe.rows),budget)
+                    if name=="live_financial_report":
+                        profile_summary(stage,name,probe,explain=stage=="enterprise" and os.getenv("IW9_EXPLAIN_ANALYZE","1")=="1")
                     if name=="live_financial_report":
                         self.assertTrue(result["valid"],result["exceptions"])
                         self.assertEqual(sum(r["issued"] for r in result["currencies"]),workspaces*5)
@@ -130,5 +211,6 @@ class FinancialScaleAcceptance(TestCase):
                     record={"stage":stage,"scenario":name,"queries":len(probe.rows),"samples":len(samples),
                         "mean_ms":round(mean(samples),2),"p95_ms":round(percentile95(samples),2),"target_ms":latency}
                     print("IW9_BENCH "+json.dumps(record,sort_keys=True),flush=True)
-                    if strict:
-                        self.assertLessEqual(record["p95_ms"],latency,record)
+                    if strict and record["p95_ms"] >= latency:
+                        latency_failures.append(f"{name}: {record['p95_ms']} ms >= {latency} ms")
+                self.assertFalse(latency_failures, latency_failures)
