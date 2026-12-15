@@ -5360,11 +5360,12 @@ def _action_errors(exc):
 def financial_action(request, action):
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
-        require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create"})
+        require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create","credit_apply":"create"})
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     """Run a confirmed financial mutation and return refresh targets to the client."""
-    handlers = {"payment": record_payment, "refund": issue_refund, "credit": add_credit}
+    from .financial_actions import use_credit
+    handlers = {"payment": record_payment, "refund": issue_refund, "credit": add_credit, "credit_apply": use_credit}
     if action not in handlers:
         return JsonResponse({"error": "Unknown financial action."}, status=404)
     if request.POST.get("confirmed") != "yes":
@@ -5385,8 +5386,25 @@ def financial_action(request, action):
                 "confirm_url": reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]),
                 "discard_url": reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_discard"]),
                 "detail_url": reverse("photographer_workspace:invoice_view", args=[invoice.pk])})
+        if action == "credit_apply":
+            from apps.clients.models import InvoiceCredit
+            try:
+                credit_id = int(request.POST.get("credit", ""))
+            except (TypeError, ValueError):
+                raise ValidationError("Select a valid credit.")
+            key = request.POST.get("submission_key", "").strip()
+            if not key:
+                raise ValidationError("A submission key is required to apply credit.")
+            record = use_credit(request.studio, credit_id, request.POST.get("amount"), submission_key=key)
+            if request.POST.get("return_to_record") == "yes":
+                messages.success(request, "Credit application recorded.")
+                return redirect("photographer_workspace:financial_record_detail", record_type="credit", pk=record.pk)
+            return JsonResponse({"ok": True, "record_id": record.pk, "invoice_id": record.invoice_id})
         record, duplicate = handlers[action](request.studio, request.POST)
     except ValidationError as exc:
+        if action == "credit_apply" and request.POST.get("return_to_record") == "yes":
+            messages.error(request, str(exc))
+            return redirect("photographer_workspace:transactions")
         return JsonResponse({"errors": _action_errors(exc)}, status=400)
     invoice = record.payment.invoice if isinstance(record, PaymentRefund) else record.invoice
     return JsonResponse({

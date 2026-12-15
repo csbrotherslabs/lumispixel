@@ -1,0 +1,87 @@
+"""Current photographer financial exceptions and currency-specific recorded flows.
+
+No platform prices, provider settlement claims or cross-currency aggregation.
+Aggregate access only; bounded record identifiers are restricted to superusers.
+"""
+from datetime import timedelta
+from django.db.models import Count, F, Q, Sum
+from django.utils import timezone
+from apps.clients.financial_ledger import (ISSUED, ZERO, invalid_credits, invalid_refunds,
+    over_refunded, with_cash_evidence)
+from apps.clients.models import ClientInvoice, CreditApplication, InvoiceCredit, InvoicePayment, PaymentRefund
+from apps.clients.payment_terms import SUPPORTED_CURRENCIES
+from apps.dashboard.tenant_integrity import inconsistent
+from .access import Capability, fresh_capability_actor
+
+
+def financial_report(user, days="30"):
+    actor = fresh_capability_actor(user, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
+    days = int(days) if days in ("7", "30", "90") else 30
+    now = timezone.now()
+    start = now - timedelta(days=days)
+    today = timezone.localdate()
+    invoices = ClientInvoice.objects.order_by()
+    payments = InvoicePayment.objects.order_by()
+    refunds = PaymentRefund.objects.order_by()
+    credits = InvoiceCredit.objects.order_by()
+    issued = invoices.filter(status__in=ISSUED)
+    completed = payments.filter(status=InvoicePayment.Status.COMPLETED)
+    returned = refunds.filter(status=PaymentRefund.Status.COMPLETED)
+    balances = with_cash_evidence(issued)
+    checks = [
+        ("Invoice ownership mismatch", inconsistent(invoices)),
+        ("Payment ownership mismatch", inconsistent(payments)),
+        ("Refund ownership mismatch", inconsistent(refunds)),
+        ("Credit ownership mismatch", inconsistent(credits)),
+        ("Invalid invoice currency", invoices.exclude(currency__in=SUPPORTED_CURRENCIES)),
+        ("Booking / invoice currency mismatch", invoices.filter(booking__isnull=False).exclude(currency=F("booking__payment_currency"))),
+        ("Completed payment on non-issued invoice", completed.exclude(invoice__status__in=ISSUED)),
+        ("Payment fee exceeds amount", payments.filter(processor_fee__gt=F("amount"))),
+        ("Refund without completed payment", invalid_refunds(refunds)),
+        ("Payment over-refunded", over_refunded(payments)),
+        ("Credit application evidence mismatch", invalid_credits(credits)),
+        ("Consumed credit on non-issued invoice", credits.exclude(invoice__status__in=ISSUED).exclude(status=InvoiceCredit.Status.VOID).filter(Q(status=InvoiceCredit.Status.APPLIED) | Q(remaining_amount__lt=F("original_amount")))),
+        ("Cash ledger differs from invoice", balances.exclude(amount_paid=F("cash_total")-F("returned_total"))),
+        ("Invoice over-settled", balances.filter(total__lt=F("amount_paid")+F("credit_total"))),
+        ("Paid invoice with remaining balance", balances.filter(status=ClientInvoice.Status.PAID, balance_due__gt=0)),
+    ]
+    exceptions = []
+    for label, rows in checks:
+        count = rows.count()
+        if count:
+            exceptions.append({"label": label, "count": count, "model": rows.model._meta.label_lower,
+                "sample": list(rows.order_by("pk").values_list("pk", flat=True)[:10]) if actor.is_superuser else []})
+    valid = not exceptions
+    currency_rows = []
+    if valid:
+        groups = {}
+        def merge(rows, field, metrics):
+            for row in rows.order_by().values(field).annotate(**metrics):
+                code = row.pop(field)
+                groups.setdefault(code, {"currency": code}).update(row)
+        merge(balances, "currency", {"issued": Count("pk"), "outstanding": Sum("balance_due"),
+            "overdue": Sum("balance_due", filter=Q(due_date__lt=today), default=ZERO),
+            "upcoming": Sum("balance_due", filter=Q(due_date__gte=today), default=ZERO),
+            "undated": Sum("balance_due", filter=Q(due_date__isnull=True), default=ZERO)})
+        merge(completed.filter(paid_at__gte=start, paid_at__lt=now), "invoice__currency",
+            {"received": Sum("amount"), "payment_count": Count("pk")})
+        merge(returned.filter(refunded_at__gte=start, refunded_at__lt=now), "payment__invoice__currency",
+            {"refunded": Sum("amount"), "refund_count": Count("pk")})
+        merge(CreditApplication.objects.filter(applied_at__gte=start, applied_at__lt=now), "currency",
+            {"applied": Sum("amount"), "application_count": Count("pk")})
+        for code in sorted(groups):
+            row = groups[code]
+            for key in ("received", "refunded", "applied", "outstanding", "overdue", "upcoming", "undated"):
+                row.setdefault(key, ZERO)
+            for key in ("issued", "payment_count", "refund_count", "application_count"):
+                row.setdefault(key, 0)
+            row["net_cash"] = row["received"] - row["refunded"]
+            currency_rows.append(row)
+    return {"days": days, "start": start, "as_of": now, "valid": valid, "currencies": currency_rows,
+        "exceptions": exceptions, "failed_payments": payments.filter(status=InvoicePayment.Status.FAILED).count(),
+        "pending_payments": payments.filter(status=InvoicePayment.Status.PENDING).count(),
+        "failed_refunds": refunds.filter(status=PaymentRefund.Status.FAILED).count(),
+        "pending_refunds": refunds.filter(status=PaymentRefund.Status.PENDING).count(),
+        "overdue_count": balances.filter(balance_due__gt=0, due_date__lt=today).count() if valid else None,
+        "upcoming_count": balances.filter(balance_due__gt=0, due_date__gte=today).count() if valid else None,
+        "undated_count": balances.filter(balance_due__gt=0, due_date__isnull=True).count() if valid else None}

@@ -1,0 +1,16 @@
+"""IW9 Batch B read-only operations, separate from platform billing."""
+from django.shortcuts import render
+from django.views.decorators.http import require_GET
+from .access import Capability
+from .decorators import internal_capability_required
+from .financial_operations import financial_report
+from .governance import actor_for_request
+
+
+@internal_capability_required(Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ)
+@require_GET
+def photographer_financial_operations(request):
+    report = financial_report(request.user, request.GET.get("days", "30"))
+    return render(request, "internal_ops/resources/photographer_financial_operations.html", {
+        "employee": actor_for_request(request), "is_internal_superuser": request.user.is_superuser,
+        "active_nav": "billing_operations", "report": report})

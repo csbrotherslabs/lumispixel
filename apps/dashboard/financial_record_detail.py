@@ -63,7 +63,13 @@ def financial_record_detail(profile, kind, pk, currency="USD"):
     activities = list(ClientActivity.objects.for_photographer(profile).filter(client=client).order_by("-occurred_at")[:8])
     timeline = [{"label": a.get_event_type_display(), "detail": a.description, "at": a.occurred_at} for a in activities]
     timeline.append({"label": "Created", "detail": f"{kind.title()} record created", "at": item.created_at})
-    return {"kind": kind, "type_label": kind.title(), "reference": f"{PREFIXES[kind]}-{item.pk:06d}",
+    from uuid import uuid4
+    from django.utils import timezone
+    can_apply = kind == "credit" and item.status == InvoiceCredit.Status.DRAFT and item.remaining_amount > 0 and invoice.balance > 0 and invoice.status in ("sent", "partially_paid") and (not item.expires_at or item.expires_at >= timezone.localdate())
+    applications = list(item.applications.order_by("-applied_at", "-pk")[:50]) if kind == "credit" else []
+    return {"record_id": item.pk, "can_apply": can_apply, "application_key": uuid4().hex if can_apply else "",
+            "application_limit": min(item.remaining_amount, invoice.balance) if can_apply else None,
+            "currency": currency, "applications": applications, "kind": kind, "type_label": kind.title(), "reference": f"{PREFIXES[kind]}-{item.pk:06d}",
             "detail_url": reverse("photographer_workspace:financial_record_detail", args=[kind, item.pk]),
             "status": item.status, "status_label": item.get_status_display(), "amount": format_currency(amount, currency),
             "payment_method": item.get_method_display() if kind == "payment" else "",

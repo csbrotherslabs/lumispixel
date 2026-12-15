@@ -49,6 +49,24 @@
     </dl>
   </section>
 
+  {% if record.kind == "credit" %}
+  <section class="lp-card lp-financial-detail__card" aria-labelledby="credit-application-title">
+    <header class="lp-card__header"><h2 id="credit-application-title">Credit applications</h2></header>
+    <div class="lp-card__body"><p>Non-cash reductions to this invoice. Only observed applications are listed; earlier consumption may lack dated evidence.</p>
+      {% if record.can_apply %}
+      <form method="post" action="{% url 'photographer_workspace:financial_action' 'credit_apply' %}">
+        {% csrf_token %}<input type="hidden" name="credit" value="{{ record.record_id }}"><input type="hidden" name="submission_key" value="{{ record.application_key }}"><input type="hidden" name="return_to_record" value="yes">
+        <label for="credit-apply-amount">Amount to apply ({{ record.currency }})</label>
+        <input id="credit-apply-amount" type="number" name="amount" min="0.01" step="0.01" required>
+        <p>Available to apply: {{ record.currency }} {{ record.application_limit|floatformat:2 }}</p>
+        <label><input type="checkbox" name="confirmed" value="yes" required> Confirm this non-cash application to the linked invoice.</label>
+        <button type="submit" class="lp-button lp-button--primary lp-button--md">Apply credit</button>
+      </form>
+      {% endif %}
+      <ul>{% for event in record.applications %}<li>{{ event.applied_at|date:"M j, Y H:i T" }} — {{ event.currency }} {{ event.amount|floatformat:2 }}</li>{% empty %}<li>No dated applications recorded.</li>{% endfor %}</ul>
+    </div>
+  </section>
+  {% endif %}
   <div class="lp-financial-detail__columns">
     <div class="lp-financial-detail__stack">
       <section class="lp-card lp-financial-detail__card" aria-labelledby="record-details-title">
