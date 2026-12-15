@@ -121,9 +121,14 @@ class BatchCTests(TestCase):
 
     def test_sla_period_denominators_are_scoped_and_clock_based(self):
         approved(self.admin)
+        # The visible fixture is urgent; a normal policy must not cover it.
+        initialize(self.owned)
+        self.assertFalse(self.owned.sla_clocks.exists())
+        approved(self.admin,priority=self.owned.priority)
         for case in (self.owned,self.hidden):
             initialize(case)
             response=case.sla_clocks.get(kind="response")
+            self.assertEqual(response.policy.priority,case.priority)
             # Controlled acceptance timestamps within the elapsed reporting window.
             past=timezone.now()-timedelta(hours=3)
             case.sla_clocks.filter(pk=response.pk).update(started_at=past,deadline=past+timedelta(hours=1),warning_at=past+timedelta(minutes=45))
