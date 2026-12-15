@@ -12,13 +12,14 @@ from statistics import mean
 from time import perf_counter
 from unittest.mock import patch
 
+from django.conf import settings
 from django.db import connection, transaction
 from django.test import TestCase
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from apps.accounts.models import PhotographerProfile
 from apps.billing.models import Subscription, SubscriptionLifecycleEvent
-from apps.clients.models import Client, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
+from apps.clients.models import Client, ClientSession, ClientInvoice, InvoicePayment, PaymentRefund, InvoiceCredit, CreditApplication
 from .iw3_fixtures import assert_test_database, seed_workspaces
 from .iw5_scale_acceptance import RequestSQL, percentile95
 from .financial_operations import financial_report, reconciliation_projection
@@ -77,6 +78,20 @@ def seed_history(day, now, depth):
         MetricSnapshot.objects.bulk_create(rows,batch_size=500)
 
 
+def refresh_fixture_statistics(stage):
+    """Make newly inserted synthetic rows visible to the planner, test DB only."""
+    assert_test_database()
+    models = (Client, ClientSession, ClientInvoice, InvoicePayment, PaymentRefund,
+              InvoiceCredit, CreditApplication, Subscription, SubscriptionLifecycleEvent,
+              MetricSnapshot, MetricAggregationRun)
+    tables = ", ".join(connection.ops.quote_name(m._meta.db_table) for m in models)
+    started = perf_counter()
+    with connection.cursor() as cursor:
+        cursor.execute("ANALYZE " + tables)
+    print("IW9_STATS "+json.dumps({"stage":stage,"analyze_ms":round((perf_counter()-started)*1000,2),
+        "tables":len(models)},sort_keys=True),flush=True)
+
+
 def profile_summary(stage, scenario, probe, *, explain=False):
     """Actual execution timings; structural plan metrics only, no SQL or binds."""
     ranked = sorted((r for r in probe.rows if not r[2]), key=lambda r: r[3], reverse=True)
@@ -104,33 +119,39 @@ def profile_summary(stage, scenario, probe, *, explain=False):
         sort_keys=True),flush=True)
     if not explain:
         return
-    # Compare only the three slowest financial SELECTs on the isolated fixture.
-    # Savepoint rollback restores transaction-local settings even inside TestCase.
+    # Compare memory settings for the ledger only; other slow queries get
+    # one plan. JIT A/B is opt-in now that the local engine was diagnosed.
+    # Savepoint rollback restores all diagnostic settings.
     assert_test_database()
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_setting('jit'), current_setting('work_mem'), "
                        "current_setting('jit_above_cost'), pg_jit_available()")
         jit, work_mem, jit_cost, jit_available = cursor.fetchone()
     print("IW9_ENGINE "+json.dumps({"jit":jit,"work_mem":work_mem,
-        "jit_above_cost":jit_cost,"jit_available":jit_available},sort_keys=True),flush=True)
+        "jit_above_cost":jit_cost,"jit_available":jit_available,
+        "ledger_work_mem_mb":getattr(settings,"IW9_LEDGER_WORK_MEM_MB",16)},sort_keys=True),flush=True)
     candidates = [(sql, params, ms) for sql, params, _, ms in ranked
                   if category(sql) in ("set_based_finance", "financial_orm", "set_based_subscription")
                   and sql.lstrip().upper().startswith(("SELECT", "WITH", "/* IW9_"))][:3]
     for index, (sql, params, ms) in enumerate(candidates):
-        modes = ("on", "off") if jit_available else ("off",)
+        if category(sql) == "set_based_finance":
+            memory_modes = ("4MB", "16MB", "32MB", "64MB")
+            modes = [(jit, memory) for memory in memory_modes]
+        else:
+            modes = [(jit, work_mem)]
+        if jit_available and os.getenv("IW9_PROFILE_JIT","0") == "1":
+            modes += [("off" if jit == "on" else "on", memory) for _, memory in modes]
         outputs = {}
-        # Alternate comparison order between queries to reduce warm-cache bias.
-        if index % 2:
-            modes = tuple(reversed(modes))
-        for mode in modes:
+        for mode, memory in modes:
             with transaction.atomic():
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT set_config('jit', %s, true)", [mode])
+                    cursor.execute("SELECT set_config('work_mem', %s, true)", [memory])
                     cursor.execute("EXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT JSON) "+sql, params)
                     plan = cursor.fetchone()[0]
                     started = perf_counter()
                     cursor.execute(sql, params)
-                    outputs[mode] = sorted(cursor.fetchall(), key=repr)
+                    outputs[(mode, memory)] = sorted(cursor.fetchall(), key=repr)
                     elapsed = (perf_counter()-started)*1000
                 transaction.set_rollback(True)
             if isinstance(plan, str):
@@ -153,14 +174,18 @@ def profile_summary(stage, scenario, probe, *, explain=False):
                 for node in nodes if node.get("Relation Name") in ("clients_clientinvoice","clients_invoicepayment")
                 and node.get("Index Name") and node.get("Actual Loops",0)>1]
             print("IW9_PLAN "+json.dumps({"stage":stage,"scenario":scenario,"category":category(sql),
-                "query_rank":index+1,"jit_mode":mode,"original_ms":round(ms,2),
+                "query_rank":index+1,"jit_mode":mode,"work_mem":memory,"original_ms":round(ms,2),
                 "execution_ms":root.get("Execution Time"),"planning_ms":root.get("Planning Time"),
                 "direct_ms":round(elapsed,2),"jit":root.get("JIT"),"settings":root.get("Settings",{}),
+                "temp_read_blocks":root["Plan"].get("Temp Read Blocks",0),
+                "temp_written_blocks":root["Plan"].get("Temp Written Blocks",0),
                 "repeated_parent_index_probes":index_probes,"nodes":nodes},sort_keys=True),flush=True)
-        if len(outputs)==2:
-            if outputs["on"] != outputs["off"]:
-                raise AssertionError("JIT comparison changed financial query results")
-            print("IW9_ENGINE_PARITY "+json.dumps({"query_rank":index+1,"equal":True}),flush=True)
+        if len(outputs)>1:
+            baseline = next(iter(outputs.values()))
+            if any(rows != baseline for rows in outputs.values()):
+                raise AssertionError("Execution setting comparison changed financial query results")
+            print("IW9_ENGINE_PARITY "+json.dumps({"query_rank":index+1,"equal":True,
+                "settings_compared":len(outputs)},sort_keys=True),flush=True)
 
 
 class FinancialScaleAcceptance(TestCase):
@@ -179,6 +204,23 @@ class FinancialScaleAcceptance(TestCase):
                 previous=workspaces
                 MetricSnapshot.objects.all().delete()
                 seed_history(day, now, history_depth)
+                if stage == "enterprise":
+                    # One direct pre/post statistics comparison; identical time
+                    # bounds and financial output. Neither run is a strict sample.
+                    frozen = timezone.now()
+                    with patch("apps.internal_ops.financial_operations.timezone.now",return_value=frozen):
+                        started = perf_counter()
+                        before = financial_report(admin,"30")
+                        before_ms = (perf_counter()-started)*1000
+                        refresh_fixture_statistics(stage)
+                        started = perf_counter()
+                        after = financial_report(admin,"30")
+                        after_ms = (perf_counter()-started)*1000
+                    self.assertEqual(before,after)
+                    print("IW9_STATS "+json.dumps({"stage":stage,"before_ms":round(before_ms,2),
+                        "after_ms":round(after_ms,2),"equal":True},sort_keys=True),flush=True)
+                else:
+                    refresh_fixture_statistics(stage)
                 # The expensive IW9.13.1 reference profile is already recorded.
                 # Opt in only when re-establishing a baseline on a new environment.
                 if stage == "enterprise" and os.getenv("IW9_PROFILE_REFERENCE","0") == "1":
@@ -231,7 +273,15 @@ class FinancialScaleAcceptance(TestCase):
                         by_code = {r["currency"]: r for r in result["currencies"]}
                         self.assertEqual(by_code["USD"]["outstanding"], Decimal(workspaces*3*60))
                         self.assertEqual(by_code["EUR"]["outstanding"], Decimal(workspaces*2*60))
-                        for row in result["currencies"]:
+                        for code, per_workspace in (("USD",3),("EUR",2)):
+                            row = by_code[code]
+                            count = workspaces * per_workspace
+                            self.assertEqual(row["received"], Decimal(count*50))
+                            self.assertEqual(row["refunded"], Decimal(count*20))
+                            self.assertEqual(row["applied"], Decimal(count*10))
+                            self.assertEqual(row["net_cash"], Decimal(count*30))
+                            for field in ("payment_count","refund_count","application_count"):
+                                self.assertEqual(row[field],count,field)
                             self.assertEqual(row["outstanding"],row["overdue"]+row["upcoming"]+row["undated"])
                     else:
                         self.assertTrue(result["has_observations"])
