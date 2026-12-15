@@ -138,6 +138,9 @@ def ai_operations(request):
     if section == "workers":
         context["worker_observation"] = worker_summary()
         context["pipeline_counts"] = [pipeline_counts(key) for key in ("gallery", "face", "semantic")]
+        # Presentation totals from the existing three ownership-consistent populations.
+        context["worker_workload"] = {status: sum(row[status] for row in context["pipeline_counts"])
+                                      for status in ("queued", "running")}
     if section in ("overview", "balances", "approvals"):
         workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
         context.update(workspace_rows=_photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),

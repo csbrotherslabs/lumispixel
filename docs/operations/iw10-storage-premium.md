@@ -161,3 +161,24 @@ stale samples and empty state. Page-specific browser test covers four
 viewport widths, populated failure, aligned desktop health panels and
 direct exception navigation. Actual local render and visual approval
 remain required before changing another page.
+
+## IW10.18.6.2 — Workers & Queues premium monitoring
+
+Only the workers section changes. Keep the shared hero, navigation and
+existing read-only worker observation and ownership-consistent pipeline
+counts. Three headline measures show responding workers (dash if unknown),
+queued job records and running job records. Totals derive from the existing
+three aggregates, not new queries or broker measurements. A compact pipeline
+directory links to each job filter. Completed/cancelled/failed history
+remains on Processing Jobs and Exceptions, not the worker page.
+An aligned observation panel presents disabled, unavailable, observed and
+stale sample states, sample time and queue responders when measured. A
+measured zero is preserved; visual routing not sampled is not zero.
+Responder counts may overlap, and idle workload does not establish health.
+No live inspection, scheduling, provider calls, permissions or schema
+changes. Page-scoped CSS stacks panels on narrow screens.
+Two focused functional tests and a dedicated four-width Chromium test cover
+missing and retained observations, zero versus unavailable, privacy,
+query budget, aligned desktop panels, evidence disclosure and pipeline
+navigation. Existing consolidated tests retain contrast and overflow gates.
+Local runtime and actual visual approval remain required.

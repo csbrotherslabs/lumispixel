@@ -137,7 +137,8 @@ class ProcessingEvidenceTests(TestCase):
         response=self.client.get(self.url,{"section":"workers"})
         self.assertContains(response,"Worker response evidence unavailable",count=1)
         self.assertContains(response,"Scheduled collection is disabled.")
-        self.assertNotContains(response,"Responding workers</span>")
+        self.assertContains(response, '<strong data-worker-metric="responders">—</strong>', html=True)
+        self.assertNotContains(response, 'data-worker-coverage="default"')
         response=self.client.get(self.url,{"section":"attempts","pipeline":"gallery"})
         self.assertContains(response,"No observed attempts in this window.",count=1)
         self.assertNotContains(response,'aria-label="Attempt table scroll area"')
@@ -208,3 +209,59 @@ class ProcessingEvidenceTests(TestCase):
         self.assertContains(response,"Counts alone do not certify processing health.")
         self.assertContains(response,"No matching gallery processing records",count=1)
         self.assertNotContains(response,'class="ac-activity-row"')
+
+    @override_settings(IW10_WORKER_OBSERVATION_ENABLED=False)
+    def test_worker_dashboard_uses_existing_counts_without_live_inspection(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        AIJob.objects.filter(pk=self.job.pk).update(status="running")
+        SemanticIndexJob.objects.filter(pk=self.semantic.pk).update(status="pending")
+        WorkerObservation.objects.all().delete()
+        self.client.force_login(self.admin)
+        with patch("apps.ai_engine.worker_observations.current_app.control.inspect") as inspect:
+            with CaptureQueriesContext(connection) as captured:
+                response=self.client.get(self.url,{"section":"workers"})
+            inspect.assert_not_called()
+        self.assertEqual(response.status_code,200)
+        self.assertLessEqual(len(captured),25)
+        self.assertEqual(response.context["worker_workload"],{"queued":1,"running":1})
+        self.assertEqual(len(response.context["pipeline_counts"]),3)
+        self.assertContains(response,"Worker &amp; Queue Monitoring")
+        self.assertContains(response,"Monitoring disabled")
+        self.assertContains(response,'<strong data-worker-metric="responders">—</strong>',html=True)
+        self.assertContains(response,"No active jobs does not establish worker health.")
+        self.assertNotContains(response,"Completed and cancelled job history")
+        self.assertNotContains(response,"PRIVATE-GALLERY-IW10B")
+        self.assertNotContains(response,"PRIVATE-ERROR-IW10B")
+        self.assertFalse(WorkerObservation.objects.exists())
+
+    @override_settings(IW10_WORKER_OBSERVATION_ENABLED=True)
+    def test_worker_dashboard_distinguishes_sample_zero_unknown_and_stale(self):
+        self.client.force_login(self.admin)
+        WorkerObservation.objects.update_or_create(pk=1,defaults={
+            "observed_at":timezone.now(),"status":"observed","responding_workers":2,
+            "default_queue_workers":0,"visual_queue_workers":2,"dedicated_queues":True})
+        response=self.client.get(self.url,{"section":"workers"})
+        self.assertContains(response,'<strong data-worker-metric="responders">2</strong>',html=True)
+        self.assertContains(response,'<dd data-worker-coverage="default">0</dd>',html=True)
+        self.assertContains(response,'<dd data-worker-coverage="visual">2</dd>',html=True)
+        self.assertContains(response,"Latest sample observed")
+        self.assertContains(response,"Last sampled")
+        WorkerObservation.objects.filter(pk=1).update(observed_at=timezone.now()-timedelta(minutes=10),
+            dedicated_queues=False,visual_queue_workers=None)
+        response=self.client.get(self.url,{"section":"workers"})
+        self.assertContains(response,"Stale sample")
+        self.assertContains(response,'<dd data-worker-coverage="visual">Not measured</dd>',html=True)
+        self.assertContains(response,'<strong data-worker-metric="responders">2</strong>',html=True)
+        with self.settings(IW10_WORKER_OBSERVATION_ENABLED=False):
+            response=self.client.get(self.url,{"section":"workers"})
+            self.assertContains(response,"Monitoring disabled")
+            self.assertContains(response,"Stale observation")
+        WorkerObservation.objects.filter(pk=1).update(status="unavailable",
+            responding_workers=None,default_queue_workers=None)
+        response=self.client.get(self.url,{"section":"workers"})
+        self.assertContains(response,"No usable worker response has been collected.")
+        self.assertContains(response,"Stale sample")
+        self.assertContains(response,'<strong data-worker-metric="responders">—</strong>',html=True)
+        self.assertNotContains(response,'data-worker-coverage="default"')
