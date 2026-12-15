@@ -369,3 +369,9 @@ IW610_LIFECYCLE_ENABLED = env_bool("IW610_LIFECYCLE_ENABLED", False)
 
 # Internal note writes require approved retention and access policy.
 IW612_NOTES_WRITE_ENABLED = env_bool("IW612_NOTES_WRITE_ENABLED", False)
+
+# IW9 reconciliation only: bounded statement-local work memory, not global tuning.
+# 0 preserves the existing database setting. Higher candidates require acceptance.
+IW9_LEDGER_WORK_MEM_MB = int(os.getenv("IW9_LEDGER_WORK_MEM_MB", "16"))
+if IW9_LEDGER_WORK_MEM_MB not in (0, 4, 16, 32, 64):
+    raise ValueError("IW9_LEDGER_WORK_MEM_MB must be 0, 4, 16, 32 or 64.")
