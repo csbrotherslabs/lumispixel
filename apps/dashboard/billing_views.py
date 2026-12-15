@@ -9,6 +9,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from apps.billing.ai_usage import get_usage_balance
+from apps.billing.commercial_terms import current_terms
 from apps.billing.models import Plan, PlanAllowance, PlanPrice
 from apps.billing.services import PlanUnavailableError, customer_can_select, ensure_subscription, select_plan
 from apps.galleries.models import Gallery
@@ -137,9 +138,13 @@ def billing_account(request):
     plan = subscription.plan
     ai_balance = get_usage_balance(profile)
     entitlements = list(plan.entitlements.filter(enabled=True).order_by("label").values_list("label", flat=True))
+    terms = current_terms(subscription)
     context = _dashboard_context(request, "billing", "Billing & Plan")
     context.update({
         "subscription": subscription,
+        "active_terms": terms.get("active"),
+        "pending_terms": terms.get("pending_payment"),
+        "managed_commercial_terms": bool(terms),
         "current_plan": plan,
         "plan_cards": _plan_cards(plan),
         "storage_summary": _storage_summary(profile, plan),
