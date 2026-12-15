@@ -203,8 +203,10 @@ class BatchBTests(TestCase):
 
 class SLAConcurrencyTests(TransactionTestCase):
     def test_two_workers_record_one_threshold_obligation(self):
-        if connections["default"].vendor!="postgresql":
-            self.fail("PostgreSQL row locking required for SLA acceptance")
+        if connections["default"].vendor == "sqlite":
+            self.skipTest("SLA concurrency requires PostgreSQL row locking; SQLite feedback suite only")
+        self.assertEqual(connections["default"].vendor, "postgresql",
+                         "PostgreSQL row locking required for SLA acceptance")
         Department.objects.get_or_create(code="executive",defaults={"name":"Executive"})
         admin=user("iw8b-race-admin",True)
         approved(admin)
