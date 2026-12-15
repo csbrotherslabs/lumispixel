@@ -27,6 +27,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
             object_key=f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/galleries/{self.workspace_id}/{gallery.pk}/originals/"+("b"*32)+".jpg",
             upload_id="PRIVATE-IW10-BROWSER-UPLOAD",original_name="private.jpg",content_type="image/jpeg",file_size=512)
         GalleryMultipartUpload.objects.filter(pk=upload.pk).update(last_activity_at=timezone.now()-timedelta(seconds=settings.B2_MULTIPART_STALE_AFTER_SECONDS+10))
+        GalleryMultipartUpload.objects.create(photographer_id=self.workspace_id,gallery=gallery,
+            object_key=f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/galleries/{self.workspace_id}/{gallery.pk}/originals/"+("c"*32)+".jpg",
+            upload_id="PRIVATE-IW10-BROWSER-COMPLETED",original_name="private.jpg",content_type="image/jpeg",file_size=128,completed_at=timezone.now())
         GalleryStorageDeletion.objects.create(storage_backend="b2",object_key="PRIVATE-IW10-BROWSER-DELETE",
             photographer_id=self.workspace_id,gallery_id=gallery.pk,attempts=settings.GALLERY_STORAGE_DELETION_MAX_ATTEMPTS,
             last_error="PRIVATE-IW10-BROWSER-ERROR")
@@ -67,6 +70,39 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertLessEqual(result["scroll"], result["width"] + 2,
                                          f"viewport={width} section={section} url={page.url}: {result}")
 
+                def assert_storage_contrast(width, section):
+                    # Read actual computed text/background colors, not just visibility.
+                    failures=page.evaluate("""() => {
+                        const rgba = value => {
+                            const match = value.match(/^rgba?\\(([^)]+)\\)$/);
+                            if (!match) throw Error('Unexpected computed color: '+value);
+                            const p=match[1].split(',').map(Number);
+                            return [p[0],p[1],p[2],p.length===4?p[3]:1];
+                        };
+                        const blend=(front,back)=>front.slice(0,3).map((v,i)=>v*front[3]+back[i]*(1-front[3]));
+                        const luminance=rgb=>rgb.map(x=>x/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+                            .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+                        const selector='.storage-premium .st-header h1,.storage-premium .st-nav a[aria-current=page],'
+                            +'.storage-premium .st-kpi>strong,.storage-premium .st-panel h2,'
+                            +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
+                            +'.storage-premium .st-drawer[open] footer button';
+                        return Array.from(document.querySelectorAll(selector)).filter(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible')
+                            .map(el=>{
+                                const backgrounds=[];
+                                for(let node=el;node;node=node.parentElement){
+                                    const bg=rgba(getComputedStyle(node).backgroundColor);
+                                    backgrounds.push(bg);
+                                    if(bg[3]===1) break;
+                                }
+                                let bg=[255,255,255];
+                                for(const layer of backgrounds.reverse()) bg=blend(layer,bg);
+                                const fg=blend(rgba(getComputedStyle(el).color),bg);
+                                const a=luminance(fg),b=luminance(bg);
+                                return {text:el.textContent.trim().slice(0,60),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+                            }).filter(row=>row.ratio<4.5);
+                    }""")
+                    self.assertEqual(failures,[],f"Storage contrast viewport={width} section={section}: {failures}")
+
                 for width in (1440, 768, 390, 320):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertEqual(page.goto(url, wait_until="load").status, 200)
@@ -99,6 +135,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             nav.get_by_role("link", name=section, exact=True).click()
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, "Storage " + section)
+                            assert_storage_contrast(width,section)
                     page.get_by_label("State", exact=True).select_option("exhausted")
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("State", exact=True)).to_have_value("exhausted")
@@ -113,6 +150,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     expect(drawer.get_by_role("link",name="Full reconciliation")).to_be_visible()
                     expect(drawer.locator("header")).to_be_in_viewport()
                     expect(drawer.locator("footer")).to_be_in_viewport()
+                    assert_storage_contrast(width,"Workspace drawer")
                     page.keyboard.press("Escape")
                     expect(drawer).not_to_be_visible()
                     expect(page.get_by_role("button",name="Open workspace details")).to_be_focused()
@@ -122,6 +160,29 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     expect(page.get_by_role("link",name="Stale upload candidates 1")).to_be_visible()
                     expect(page.get_by_text("PRIVATE-IW10-BROWSER-GALLERY",exact=True)).to_have_count(0)
                     assert_layout(width,"Populated storage overview")
+                    assert_storage_contrast(width,"Overview")
+                    nav.get_by_role("link",name="Uploads",exact=True).click()
+                    expect(page.get_by_label("State",exact=True)).to_have_value("attention")
+                    expect(page.get_by_role("cell",name="Stale candidate",exact=True)).to_be_visible()
+                    expect(page.get_by_role("cell",name="Completed",exact=True)).to_have_count(0)
+                    page.get_by_role("link",name="Photo uploads",exact=True).click()
+                    expect(page.get_by_text("No matching photo records.",exact=True)).to_be_visible()
+                    expect(page.get_by_role("heading",name="Multipart upload monitoring")).to_have_count(0)
+                    page.get_by_label("Photo state",exact=True).select_option("completed")
+                    page.get_by_role("button",name="Filter photos").click()
+                    expect(page.get_by_role("cell",name="Completed",exact=True)).to_be_visible()
+                    assert_layout(width,"Photo upload tab")
+                    nav.get_by_role("link",name="History",exact=True).click()
+                    expect(page.get_by_text("No measured days in this window",exact=True)).to_have_count(1)
+                    assert_layout(width,"Storage history empty state")
+                    nav.get_by_role("link",name="Data evidence",exact=True).click()
+                    assert_storage_contrast(width,"Evidence directory")
+                    evidence_button=page.get_by_role("button",name="Open evidence").first
+                    evidence_button.click()
+                    expect(page.get_by_role("dialog")).to_be_visible()
+                    assert_storage_contrast(width,"Evidence drawer")
+                    page.keyboard.press("Escape")
+                    expect(evidence_button).to_be_focused()
                     cost_url = self.live_server_url + reverse("internal_ops:infrastructure_economics")
                     self.assertEqual(page.goto(cost_url, wait_until="load").status, 200)
                     for section in ("Overview", "Provider costs", "Rate cards", "Allocations", "Unit economics"):

@@ -111,52 +111,63 @@ def reconciliation(request, *, selected=None, preview=False):
 
 
 def upload_context(request):
-    status=request.GET.get("state","")
-    if status not in ("","active","stale","completed","aborted","conflict"):
+    """One active directory per request; legacy photo-state/cursor links still work."""
+    tab=request.GET.get("tab")
+    if tab is None:
+        tab="photos" if "photo_state" in request.GET or "cursor_photo_upload" in request.GET else "multipart"
+    if tab not in ("multipart","photos"):
+        raise Http404("Unknown upload directory")
+    status=request.GET.get("state","attention")
+    photo_status=request.GET.get("photo_state","")
+    if status not in ("","attention","active","stale","completed","aborted","conflict"):
         raise Http404("Unknown upload filter")
-    qs,predicates,cutoff=multipart_population()
-    counts=qs.aggregate(**{k:Count("pk",filter=v) for k,v in predicates.items()})
-    if status: qs=qs.filter(predicates[status])
+    if photo_status not in ("","all",*GalleryPhoto.Status.values):
+        raise Http404("Unknown photo upload state")
     q=request.GET.get("q","").strip()[:160]
-    if q: qs=qs.annotate(_workspace=Cast("photographer_id",CharField()),_gallery=Cast("gallery_id",CharField())).filter(Q(_workspace__icontains=q)|Q(_gallery__icontains=q))
-    rows,nav=window(request,qs.values("pk","photographer_id","gallery_id","file_size","created_at","last_activity_at","completed_at","aborted_at"),("-created_at","-pk"),key="cursor_upload")
-    for row in rows:
-        row["workspace"]=workspace_label(row["photographer_id"])
-        row["size"]=format_bytes(row["file_size"])
-        row["activity"]=row["last_activity_at"] or row["created_at"]
-        row["status"]="Conflict" if row["completed_at"] and row["aborted_at"] else "Completed" if row["completed_at"] else "Aborted" if row["aborted_at"] else "Stale candidate" if row["activity"]<cutoff else "Active"
+    def search(qs):
+        return qs.annotate(_workspace=Cast("photographer_id",CharField()),_gallery=Cast("gallery_id",CharField())).filter(Q(_workspace__icontains=q)|Q(_gallery__icontains=q)) if q else qs
+    if tab=="multipart":
+        qs,predicates,cutoff=multipart_population()
+        counts=qs.aggregate(**{k:Count("pk",filter=v) for k,v in predicates.items()})
+        if status=="attention":
+            qs=qs.filter(predicates["active"]|predicates["conflict"])
+        elif status:
+            qs=qs.filter(predicates[status])
+        rows,nav=window(request,search(qs).values("pk","photographer_id","gallery_id","file_size","created_at","last_activity_at","completed_at","aborted_at"),("-created_at","-pk"),key="cursor_upload")
+        for row in rows:
+            row["workspace"]=workspace_label(row["photographer_id"])
+            row["size"]=format_bytes(row["file_size"])
+            row["activity"]=row["last_activity_at"] or row["created_at"]
+            row["status"]="Conflict" if row["completed_at"] and row["aborted_at"] else "Completed" if row["completed_at"] else "Aborted" if row["aborted_at"] else "Stale candidate" if row["activity"]<cutoff else "Active"
+        return {"upload_tab":tab,"storage_state":status,"storage_states":(("attention","Needs attention"),*tuple((k,k.title()) for k in predicates)),"upload_counts":counts,"upload_rows":rows,"upload_nav":nav}
     photo_qs=consistent(GalleryPhoto.objects.filter(gallery_id__in=consistent(Gallery.objects.all()).values("pk")))
     photo_counts=photo_qs.aggregate(**{k:Count("pk",filter=Q(status=k)) for k in GalleryPhoto.Status.values})
-    photo_status=request.GET.get("photo_state","")
-    if photo_status not in ("",*GalleryPhoto.Status.values):
-        raise Http404("Unknown photo upload state")
-    photo_qs=photo_qs.exclude(status=GalleryPhoto.Status.COMPLETED) if not photo_status else photo_qs.filter(status=photo_status)
-    if q:
-        photo_qs=photo_qs.annotate(_workspace=Cast("photographer_id",CharField()),_gallery=Cast("gallery_id",CharField())).filter(Q(_workspace__icontains=q)|Q(_gallery__icontains=q))
-    photo_rows,photo_nav=window(request,photo_qs.values("pk","photographer_id","gallery_id","status","file_size","updated_at"),("-updated_at","-pk"),key="cursor_photo_upload")
+    if photo_status!="all":
+        photo_qs=photo_qs.filter(status=photo_status) if photo_status else photo_qs.exclude(status=GalleryPhoto.Status.COMPLETED)
+    photo_rows,photo_nav=window(request,search(photo_qs).values("pk","photographer_id","gallery_id","status","file_size","updated_at"),("-updated_at","-pk"),key="cursor_photo_upload")
     for row in photo_rows:
         row["workspace"]=workspace_label(row["photographer_id"])
         row["size"]=format_bytes(row["file_size"])
         row["status"]=dict(GalleryPhoto.Status.choices).get(row["status"],"Unknown")
-    return {"storage_state":status,"storage_states":tuple((k,k.title()) for k in predicates),"upload_counts":counts,"upload_rows":rows,"upload_nav":nav,
-        "photo_upload_counts":photo_counts,"photo_upload_rows":photo_rows,"photo_upload_nav":photo_nav,
+    return {"upload_tab":tab,"photo_upload_counts":photo_counts,"photo_upload_rows":photo_rows,"photo_upload_nav":photo_nav,
         "photo_status":photo_status,"photo_statuses":GalleryPhoto.Status.choices}
 
 
 def deletion_context(request):
-    status=request.GET.get("state","")
-    if status not in ("","pending","retry","exhausted","completed"):
+    status=request.GET.get("state","attention")
+    if status not in ("","attention","pending","retry","exhausted","completed"):
         raise Http404("Unknown deletion filter")
     qs,predicates,max_attempts=deletion_population()
     counts=qs.aggregate(**{k:Count("pk",filter=v) for k,v in predicates.items()})
-    if status: qs=qs.filter(predicates[status])
+    if status=="attention": qs=qs.filter(completed_at__isnull=True)
+    elif status: qs=qs.filter(predicates[status])
     q=request.GET.get("q","").strip()[:160]
     if q: qs=qs.annotate(_workspace=Cast("photographer_id",CharField()),_gallery=Cast("gallery_id",CharField())).filter(Q(_workspace__icontains=q)|Q(_gallery__icontains=q))
     rows,nav=window(request,qs.values("pk","photographer_id","gallery_id","storage_backend","attempts","last_attempt_at","completed_at","created_at"),("-created_at","-pk"),key="cursor_deletion")
     for row in rows:
         row["workspace"]=workspace_label(row["photographer_id"]) if row["photographer_id"] else "Unavailable"
         row["status"]="Completed" if row["completed_at"] else "Exhausted" if row["attempts"]>=max_attempts else "Retry" if row["attempts"] else "Pending"
-    return {"storage_state":status,"storage_states":tuple((k,k.title()) for k in predicates),"deletion_counts":counts,"deletion_rows":rows,"deletion_nav":nav}
+    return {"storage_state":status,"storage_states":(("attention","Needs attention"),*tuple((k,k.title()) for k in predicates)),"deletion_counts":counts,"deletion_rows":rows,"deletion_nav":nav}
 
 
 def multipart_population():
@@ -182,9 +193,9 @@ def storage_health():
     """Two aggregate statements, same populations as the operational directories."""
     uploads,up,_=multipart_population()
     deletes,dp,_=deletion_population()
-    u=uploads.aggregate(stale=Count("pk",filter=up["stale"]),conflict=Count("pk",filter=up["conflict"]))
+    u=uploads.aggregate(stale=Count("pk",filter=up["stale"]),conflict=Count("pk",filter=up["conflict"]),completed=Count("pk",filter=up["completed"]))
     d=deletes.aggregate(**{k:Count("pk",filter=dp[k]) for k in ("pending","retry","exhausted")})
-    return {"stale":u["stale"],"conflict":u["conflict"],**d}
+    return {"stale":u["stale"],"conflict":u["conflict"],"completed_uploads":u["completed"],**d}
 
 
 def capacity_presentation(row):

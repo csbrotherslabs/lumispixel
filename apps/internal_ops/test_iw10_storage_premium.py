@@ -100,7 +100,51 @@ class StoragePremiumTests(TestCase):
         with patch("apps.internal_ops.storage_inventory.collect_inventory") as collect:
             self.assertContains(self.client.get(self.url,{"section":"inventory"}),"Physical inventory unavailable")
             response=self.client.get(self.url,{"section":"history","days":"7"})
-            self.assertContains(response,"No measured days in this window")
+            self.assertContains(response,"No measured days in this window",count=1)
             self.assertNotContains(response,'class="iw10-history-chart"')
             self.assertEqual(len(response.context["history_series"]),4)
             collect.assert_not_called()
+
+    def test_lifecycle_default_attention_and_explicit_history(self):
+        now=timezone.now()
+        GalleryMultipartUpload.objects.create(photographer=self.studio,gallery=self.gallery,
+            object_key=f"private/{settings.GALLERY_STORAGE_ENVIRONMENT}/galleries/{self.studio.pk}/{self.gallery.pk}/originals/"+("c"*32)+".jpg",
+            upload_id="PRIVATE-PREMIUM-COMPLETED",original_name="private.jpg",content_type="image/jpeg",
+            file_size=128,completed_at=now)
+        GalleryStorageDeletion.objects.create(storage_backend="b2",object_key="PRIVATE-PREMIUM-CLEANED",
+            photographer_id=self.studio.pk,gallery_id=self.gallery.pk,attempts=1,completed_at=now)
+        self.client.force_login(self.admin)
+        response=self.client.get(self.url,{"section":"uploads"})
+        self.assertEqual(response.context["upload_tab"],"multipart")
+        self.assertEqual(response.context["storage_state"],"attention")
+        self.assertEqual(response.context["upload_counts"]["completed"],1)
+        self.assertEqual([row["status"] for row in response.context["upload_rows"]],["Stale candidate"])
+        self.assertNotIn("photo_upload_rows",response.context)
+        self.assertNotContains(response,"Photo upload records")
+        completed=self.client.get(self.url,{"section":"uploads","state":"completed"})
+        self.assertEqual([row["status"] for row in completed.context["upload_rows"]],["Completed"])
+        self.assertEqual(len(self.client.get(self.url,{"section":"uploads","state":""}).context["upload_rows"]),2)
+        response=self.client.get(self.url,{"section":"deletions"})
+        self.assertEqual(response.context["storage_state"],"attention")
+        self.assertEqual([row["status"] for row in response.context["deletion_rows"]],["Exhausted"])
+        self.assertEqual(response.context["deletion_counts"]["completed"],1)
+        self.assertEqual([row["status"] for row in self.client.get(self.url,{"section":"deletions","state":"completed"}).context["deletion_rows"]],["Completed"])
+        self.assertNotContains(completed,"PRIVATE-PREMIUM-COMPLETED")
+        self.assertEqual(GalleryMultipartUpload.objects.count(),2)
+        self.assertEqual(GalleryStorageDeletion.objects.count(),2)
+
+    def test_photo_tab_and_legacy_filter_bookmarks(self):
+        self.client.force_login(self.admin)
+        response=self.client.get(self.url,{"section":"uploads","tab":"photos"})
+        self.assertEqual(response.context["upload_tab"],"photos")
+        self.assertEqual(response.context["photo_upload_rows"],[])
+        self.assertNotIn("upload_rows",response.context)
+        self.assertContains(response,"No matching photo records.")
+        self.assertNotContains(response,"Multipart upload monitoring")
+        for filters in ({"tab":"photos","photo_state":"completed"},{"photo_state":"completed"},{"tab":"photos","photo_state":"all"}):
+            response=self.client.get(self.url,{"section":"uploads",**filters})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(len(response.context["photo_upload_rows"]),1)
+            self.assertNotContains(response,"PRIVATE-PREMIUM-PHOTO")
+        for filters in ({"tab":"bad"},{"state":"bad"},{"tab":"photos","photo_state":"bad"}):
+            self.assertEqual(self.client.get(self.url,{"section":"uploads",**filters}).status_code,404)

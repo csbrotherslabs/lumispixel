@@ -38,3 +38,37 @@ four-width browser suite now seeds a gallery, mismatched counter, stale
 multipart reservation and exhausted deletion before Playwright starts.
 All existing assertions retained. New visual acceptance requires a local
 browser run; enterprise scale remains Batch G gate.
+
+## IW10.18.2 — refinement and visual quality
+
+Storage-only explicit foreground/background pairs address the white title
+and legacy dark button styles. Compact wrap-capable navigation retains all
+nine direct links rather than requiring a dropdown or hover interaction.
+Overview balances the composition and exception panels, adds completed
+session context from the existing health aggregate, and surfaces a five-row
+capacity preview. Remaining current-page records remain expandable.
+No fleet-wide utilization is inferred from the sampled workspace page.
+
+Multipart defaults to active or conflicting records (stale is a subset of
+active); deletion defaults to incomplete cleanup. Explicit completed,
+aborted, other state filters and empty state= (all states) remain supported.
+Photo uploads have their own bookmarked tab, default non-completed view,
+all-states option and ID filter. Existing photo_state/cursor_photo_upload
+bookmarks select the photo tab automatically. Each tab loads only its own
+bounded directory and aggregate, not both. This is a presentation default,
+not a change to accounting, reservation release, or cleanup rules.
+When all four history series lack measured days, show one empty state with
+four coverage labels and expandable exact evidence tables. Partial observed
+windows retain individual charts. No values or historical stocks fabricated.
+
+Refined evidence actions, drawer header/body/footer, inventory empty state,
+reconciliation filter, typography, table and capacity row treatment are
+scoped to storage. Native dialog behavior, keyboard focus and direct
+navigation remain intact. Two additional functional tests and expanded
+populated browser assertions verify lifecycle history reachability, tab
+isolation and one history empty state. Browser contrast checks use computed
+foreground/background luminance ratio >=4.5 for key headings, current nav,
+KPI values, evidence actions and open drawer heading/footer, in addition to
+the unchanged 2px root-overflow tolerance at 1440/768/390/320.
+No schema migration, external calls, new permissions or mutation services.
+Actual browser rendering and local runtime acceptance still required.
