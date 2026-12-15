@@ -147,14 +147,20 @@ class SimplifiedHelpCenterTests(TestCase):
             subject="Help", description="Problem")
         comment = SupportTicketComment.objects.create(ticket=ticket, body="Internal note", is_internal=True)
         public = SupportTicketAttachment.objects.create(ticket=ticket,
-            file="support-attachments/example/public.txt", original_name="public.txt",
+            file=f"support-attachments/{ticket.reference}/public.txt", original_name="public.txt",
             content_type="text/html", size_bytes=5)
         private = SupportTicketAttachment.objects.create(ticket=ticket, comment=comment,
-            file="support-attachments/example/private.txt", original_name="private.txt",
+            file=f"support-attachments/{ticket.reference}/private.txt", original_name="private.txt",
             size_bytes=5, is_internal=False)
+        wrong_key = SupportTicketAttachment.objects.create(ticket=ticket,
+            file="support-attachments/example/public.txt", original_name="public.txt", size_bytes=5)
         def url(attachment):
             return reverse("support_attachment_download", args=[ticket.reference, attachment.pk])
-        self.assertEqual(self.client.get(url(private)).status_code, 404)
+        # The internal comment cannot become public through inconsistent attachment metadata.
+        with patch("django.db.models.fields.files.FieldFile.open") as opened:
+            self.assertEqual(self.client.get(url(private)).status_code, 404)
+            self.assertEqual(self.client.get(url(wrong_key)).status_code, 404)
+            opened.assert_not_called()
         with patch("django.db.models.fields.files.FieldFile.open", return_value=BytesIO(b"hello")):
             response = self.client.get(url(public))
             self.assertEqual(response.status_code, 200)
