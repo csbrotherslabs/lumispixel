@@ -10,6 +10,7 @@ from .models import (
     PlanEntitlement,
     PlanPrice,
     Subscription,
+    SubscriptionCommercialTerms,
 )
 
 
@@ -164,3 +165,10 @@ class AIUsageTransactionAdmin(ReadOnlyFinanceAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(SubscriptionCommercialTerms)
+class CommercialTermsAdmin(ReadOnlyFinanceAdmin):
+    list_display = ("subscription", "plan", "mode", "currency", "agreed_amount_cents", "billing_interval", "status", "starts_on", "ends_on")
+    list_filter = ("status", "mode", "currency", "billing_interval")
+    search_fields = ("approval_reference", "subscription__photographer__business_name")
