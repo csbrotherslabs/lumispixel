@@ -100,6 +100,15 @@
     window.addEventListener("hashchange", activate);
     activate();
   }
+  const currencyFilter = document.getElementById("iw9-live-currency");
+  if (currencyFilter) {
+    currencyFilter.closest("label").hidden = false;
+    currencyFilter.addEventListener("change", () => {
+      document.querySelectorAll("[data-iw9-currency]").forEach(card => {
+        card.hidden = Boolean(currencyFilter.value && card.dataset.iw9Currency !== currencyFilter.value);
+      });
+    });
+  }
   const filter = document.getElementById("iw9-directory-filters");
   const toggle = document.getElementById("iw9-filter-toggle");
   if (filter && toggle) {
