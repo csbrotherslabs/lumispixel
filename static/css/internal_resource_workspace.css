@@ -65,3 +65,5 @@
     .li-body .iw10-page .iw10-filter-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
     .li-body .iw10-page .iw10-metrics,.li-body .iw10-page .iw10-contract-grid,.li-body .iw10-page .iw10-link-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+.iw10-page .iw10-grant-form{display:grid;gap:12px;min-width:0;max-width:720px}.iw10-page .iw10-grant-form :is(input,select,textarea){width:100%;min-width:0;max-width:100%;box-sizing:border-box}.iw10-page .iw10-grant-form label{min-width:0;overflow-wrap:anywhere}

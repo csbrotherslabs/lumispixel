@@ -5,6 +5,8 @@ serialize ORM objects, arbitrary worker messages, or customer contact fields
 into AI/storage display rows.
 """
 from django.utils import timezone
+from django.db.models import OuterRef, Subquery, Sum, BigIntegerField, Value
+from django.db.models.functions import Coalesce
 
 from apps.billing.models import AIUsagePeriod
 
@@ -19,8 +21,12 @@ def read_ai_balances(photographer_ids, *, now=None):
     if not ids:
         return {}
     now = now or timezone.now()
+    reserved = AIUsagePeriod.objects.filter(account_id=OuterRef("account_id"), purchased_reserved__gt=0).order_by().values("account_id").annotate(
+        total=Sum("purchased_reserved")).values("total")
     periods = AIUsagePeriod.objects.filter(account__photographer_id__in=ids,
-        starts_at__lte=now, ends_at__gt=now).select_related("account").order_by("-starts_at", "-pk")
+        starts_at__lte=now, ends_at__gte=now).select_related("account").annotate(
+        all_purchased_reserved=Coalesce(Subquery(reserved, output_field=BigIntegerField()), Value(0), output_field=BigIntegerField())
+    ).order_by("-starts_at", "-pk")
     balances = {}
     for period in periods:
         # Preserve the latest active period if legacy periods overlap.
@@ -32,7 +38,12 @@ def read_ai_balances(photographer_ids, *, now=None):
             "included_consumed": period.included_consumed,
             "included_reserved": period.included_reserved,
             "included_remaining": period.included_remaining,
-            "purchased_available": max(period.account.purchased_balance - period.purchased_reserved, 0),
+            "purchased_balance": period.account.purchased_balance,
+            "purchased_reserved": period.all_purchased_reserved,
+            "purchased_available": max(period.account.purchased_balance - period.all_purchased_reserved, 0),
+            "reservation_overhang": max(period.all_purchased_reserved - period.account.purchased_balance, 0),
+            "period_starts_at": period.starts_at,
+            "plan_code_snapshot": period.plan_code_snapshot,
             "allowance_limit_type": period.allowance_limit_type,
             "period_ends_at": period.ends_at,
         }

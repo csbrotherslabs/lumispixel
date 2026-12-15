@@ -370,6 +370,19 @@ jobs:
           path: iw10-processing-functional.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Focused IW10 credit governance acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_c apps.billing.tests.AIUsageLedgerTests apps.ai_engine.tests_usage_integration apps.internal_ops.tests_resource_operations --verbosity 2 2>&1 | tee iw10-credit-functional.log
+          python scripts/report_test_skips.py iw10-credit-functional.log --no-skips
+      - name: Preserve IW10 credit governance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-credit-functional
+          path: iw10-credit-functional.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run Django test suite
         run: |
           set -o pipefail

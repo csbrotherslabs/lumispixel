@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import connection
 from django.db.models import CharField, Count, DecimalField, F, Q, Sum, Value
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
@@ -26,6 +27,7 @@ from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
 from .resource_contracts import contract_rows, select_section
 from .ai_processing import pipeline_counts, processing_rows, attempt_rows, worker_summary
+from .ai_credit_intelligence import ledger_summary, reconciliation_context, approval_context
 
 
 GIB = 1024 ** 3
@@ -95,7 +97,7 @@ def _photographer_rows(query="", limit=100, *, purpose, ids=None):
 
 AI_SECTIONS = (("overview", "Overview"), ("jobs", "Processing jobs"), ("attempts", "Attempts"), ("workers", "Workers & queues"),
                ("exceptions", "Exceptions"), ("balances", "AI credits & usage"),
-               ("ledger", "Ledger"), ("approvals", "Credit adjustments"), ("evidence", "Data evidence"))
+               ("ledger", "Ledger"), ("reconciliation", "Reconciliation"), ("approvals", "Credit adjustments"), ("evidence", "Data evidence"))
 STORAGE_SECTIONS = (("overview", "Overview"), ("workspaces", "Photographer storage"),
                     ("galleries", "Gallery storage"), ("evidence", "Data evidence"))
 
@@ -140,6 +142,8 @@ def ai_operations(request):
         workspace_ids, workspace_nav = window(request, _workspace_profiles(q).values("pk"), ("pk",), key="cursor_workspace")
         context.update(workspace_rows=_photographer_rows(purpose="ai", ids=[row["pk"] for row in workspace_ids]),
                        workspace_nav=workspace_nav)
+    if section == "reconciliation":
+        context.update(reconciliation_context(request))
     if section == "ledger":
         ledger = AIUsageTransaction.objects.filter(
             Q(period__isnull=True) | Q(period__account_id=F("account_id"))).filter(
@@ -147,14 +151,14 @@ def ai_operations(request):
         if q:
             ledger = ledger.annotate(_workspace=Cast("account__photographer_id", CharField())).filter(
                 Q(_workspace__icontains=q) | Q(kind__icontains=q))
+        context.update(ledger_summary(request, ledger))
+        ledger = context.pop("filtered_ledger")
         ledger_rows, ledger_nav = window(request, ledger.values("pk", "account__photographer_id",
             "kind", "included_units", "purchased_units", "operation__name", "created_at"),
             ("-created_at", "-pk"), key="cursor_ledger")
         context.update(recent_transactions=[ledger_display(row) for row in ledger_rows], ledger_nav=ledger_nav)
     if section == "approvals":
-        context["pending_ai_approvals"] = visible_approvals(request.user).filter(
-            kind=ApprovalRequest.Kind.AI_CREDITS, status__in=[ApprovalRequest.Status.PENDING, ApprovalRequest.Status.APPROVED]
-        ).select_related("requester_user")[:30]
+        context.update(approval_context(request))
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "ai")
     return render(request, "internal_ops/resources/ai_operations.html", context)
@@ -309,8 +313,9 @@ def request_ai_credit_grant(request):
     except ValueError:
         units = 0
     reason = request.POST.get("reason", "").strip()
-    if units <= 0 or not reason:
-        messages.error(request, "A positive credit amount and business reason are required.")
+    max_units = connection.ops.integer_field_range("PositiveBigIntegerField")[1]
+    if units <= 0 or units > max_units or not reason or len(reason) > 2000:
+        messages.error(request, "A valid positive credit amount and business reason (up to 2000 characters) are required.")
         return redirect("internal_ops:ai_operations")
     finance = Department.objects.filter(code="finance", is_active=True).first()
     try:
@@ -420,5 +425,6 @@ def approved_operation(request, reference):
         "plan_name": (Subscription.objects.filter(photographer=photographer).values_list("plan__name", flat=True).first()
                       if approval.kind == ApprovalRequest.Kind.PLAN_OVERRIDE else None),
         "ai_balance": read_ai_balance(photographer.pk) if approval.kind == ApprovalRequest.Kind.AI_CREDITS else None,
+        "credit_grant_units": (approval.proposed_changes.get("purchased_units") if approval.kind == ApprovalRequest.Kind.AI_CREDITS and isinstance(approval.proposed_changes, dict) and type(approval.proposed_changes.get("purchased_units")) is int else None),
     })
     return render(request, "internal_ops/resources/approved_operation.html", context)

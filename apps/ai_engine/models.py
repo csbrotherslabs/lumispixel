@@ -96,6 +96,18 @@ class AIJob(models.Model):
             entering_running = status_written and self.status == self.Status.RUNNING and previous.status != self.Status.RUNNING
             entering_terminal = status_written and self.status in terminal_statuses and previous.status not in terminal_statuses
 
+            if status_written and previous.status == self.Status.RUNNING and self.status == self.Status.QUEUED:
+                if previous.usage_reservation_id:
+                    release_ai_usage(previous.usage_reservation_id,
+                        idempotency_key=f"ai-job:{self.pk}:attempt:{previous.attempts}:release",
+                        metadata={"job_id": self.pk, "status": "requeued"})
+                self.usage_reservation = None
+                self._extend_update_fields(kwargs, "usage_reservation")
+            elif status_written and previous.status in terminal_statuses and self.status == self.Status.QUEUED:
+                # A queued retry must not retain the prior resolved reservation.
+                self.usage_reservation = None
+                self._extend_update_fields(kwargs, "usage_reservation")
+
             if entering_running:
                 self.attempts = previous.attempts + 1
                 self.started_at = timezone.now()

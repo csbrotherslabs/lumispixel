@@ -59,6 +59,14 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertIn("pipeline=semantic", page.url)
                     with self.subTest(width=width, section="Filtered exceptions"):
                         assert_layout(width, "Filtered exceptions")
+                    for section in ("AI credits & usage", "Ledger", "Reconciliation", "Credit adjustments"):
+                        with self.subTest(width=width, section=section):
+                            nav.get_by_role("link", name=section, exact=True).click()
+                            expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
+                            assert_layout(width, section)
+                    page.get_by_text("New credit grant request", exact=True).click()
+                    expect(page.get_by_label("Purchased AI units")).to_be_visible()
+                    assert_layout(width, "Grant form")
                 context.close()
             finally:
                 browser.close()
