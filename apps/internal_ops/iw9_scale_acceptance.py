@@ -113,7 +113,9 @@ class FinancialScaleAcceptance(TestCase):
                     if name=="live_financial_report":
                         self.assertTrue(result["valid"],result["exceptions"])
                         self.assertEqual(sum(r["issued"] for r in result["currencies"]),workspaces*5)
-                        self.assertEqual(sum(r["outstanding"] for r in result["currencies"]),Decimal(workspaces*5*60))
+                        by_code = {r["currency"]: r for r in result["currencies"]}
+                        self.assertEqual(by_code["USD"]["outstanding"], Decimal(workspaces*3*60))
+                        self.assertEqual(by_code["EUR"]["outstanding"], Decimal(workspaces*2*60))
                         for row in result["currencies"]:
                             self.assertEqual(row["outstanding"],row["overdue"]+row["upcoming"]+row["undated"])
                     else:

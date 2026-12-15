@@ -101,6 +101,8 @@ def queue_invoice_email(invoice, profile, *, purpose="issue"):
         raise ValidationError("Invalid email purpose.")
     from apps.clients.financial_ledger import require_reconciled_invoice
     balance = require_reconciled_invoice(invoice)
+    if purpose == "issue" and invoice.status == ClientInvoice.Status.DRAFT and (invoice.payments.exists() or invoice.credits.exists()):
+        raise ValidationError("Draft invoice contains financial records; reconcile it first.")
     if purpose == "issue" and invoice.booking_id:
         validate_booking_invoice(invoice.booking, profile, invoice.client, invoice.currency, invoice.total, exclude_pk=invoice.pk)
     if purpose == "reminder" and (invoice.status not in ("sent", "partially_paid") or not invoice.reminders_enabled or balance <= ZERO):

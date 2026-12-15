@@ -160,3 +160,13 @@ class FinancialHardeningTests(TestCase):
         for row in report["currencies"]:
             self.assertEqual(data["finance.outstanding", row["currency"]], row["outstanding"])
             self.assertEqual(row["outstanding"], row["overdue"]+row["upcoming"]+row["undated"])
+
+
+    def test_bulk_selection_limit_and_unknown_booking_cash_evidence(self):
+        from apps.dashboard.financial_bulk import parse_record_ids
+        with self.assertRaises(ValidationError):
+            parse_record_ids([f"invoice-{i}" for i in range(1,202)])
+        booking = self.booking()
+        invoice = self.invoice(booking=booking)
+        ClientInvoice.objects.filter(pk=invoice.pk).update(amount_paid=10)
+        self.assertIsNone(outstanding_booking(booking))

@@ -5335,11 +5335,16 @@ def financial_transaction_export(request):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def financial_transaction_bulk(request):
     """Validate the complete selection before performing a bulk mutation or download."""
     values, action = request.POST.getlist("records"), request.POST.get("action", "")
     from .route_permissions import require_dispatch_action
+    from .schedule_mutations import refreshed_schedule_access
+    refreshed_schedule_access(request)
     access = request.studio_access
+    if not access.allows_view("financials"):
+        raise PermissionDenied
     mapping = {"capabilities": "view", "download": "view", "export": "view", "note": "update", "remind": "update", "mark_sent": "update", "void": "update"}
     if access.membership is not None:
         require_dispatch_action(access, "financials", action, mapping)
@@ -5517,7 +5522,11 @@ def invoices_workspace(request):
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def invoice_create(request):
+    if request.method == "POST":
+        from .schedule_mutations import refreshed_schedule_access
+        refreshed_schedule_access(request, operations=("financials.create",))
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     booking_id = request.GET.get("booking")
@@ -5546,7 +5555,11 @@ def invoice_create(request):
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def invoice_edit(request, pk):
+    if request.method == "POST":
+        from .schedule_mutations import refreshed_schedule_access
+        refreshed_schedule_access(request, operations=("financials.update",))
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).prefetch_related("line_items", "payment_schedule"), pk=pk)

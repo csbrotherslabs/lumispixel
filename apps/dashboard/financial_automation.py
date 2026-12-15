@@ -40,16 +40,26 @@ def queue_receipt(payment):
 
 
 def outstanding_booking(booking):
-    from apps.clients.financial_ledger import with_balances
+    from apps.clients.financial_ledger import ISSUED, with_cash_evidence, invalid_credits, invalid_refunds, over_refunded
+    from apps.clients.models import InvoiceCredit, PaymentRefund
     from apps.clients.payment_terms import SUPPORTED_CURRENCIES
     from apps.dashboard.tenant_integrity import inconsistent
     linked = booking.invoices.exclude(status="void")
     if booking.payment_currency not in SUPPORTED_CURRENCIES or inconsistent(linked).exists() or linked.exclude(
             photographer_id=booking.photographer_id, client_id=booking.client_id, currency=booking.payment_currency).exists():
         return None
-    invoices = with_balances(booking.invoices.filter(
-        photographer_id=booking.photographer_id, client_id=booking.client_id,
-        currency=booking.payment_currency, status__in=["sent", "partially_paid", "paid"]))
+    invoices = with_cash_evidence(linked.filter(status__in=ISSUED))
+    payments = InvoicePayment.objects.filter(invoice__in=linked)
+    refunds = PaymentRefund.objects.filter(payment__invoice__in=linked)
+    credits = InvoiceCredit.objects.filter(invoice__in=linked)
+    if (any(inconsistent(rows).exists() for rows in (payments, refunds, credits))
+            or payments.filter(status="completed").exclude(invoice__status__in=ISSUED).exists()
+            or payments.filter(processor_fee__gt=F("amount")).exists()
+            or invalid_refunds(refunds).exists() or over_refunded(payments).exists()
+            or invalid_credits(credits).exists()
+            or invoices.exclude(amount_paid=F("cash_total")-F("returned_total")).exists()
+            or invoices.filter(total__lt=F("amount_paid")+F("credit_total")).exists()):
+        return None
     settled = invoices.aggregate(value=Sum(F("amount_paid") + F("credit_total")))["value"] or Decimal("0")
     return max(Decimal("0"), booking.booking_value - settled)
 
@@ -78,7 +88,7 @@ def queue_booking_reminder(booking_id, day):
     booking = ClientSession.objects.select_for_update(of=("self",)).select_related(
         "photographer__user", "client").get(pk=booking_id)
     balance = outstanding_booking(booking)
-    if not reminder_eligible(booking, day, balance=balance):
+    if balance is None or not reminder_eligible(booking, day, balance=balance):
         return False
     key = f"booking.balance:{booking.pk}:{day.isoformat()}"
     if EmailDelivery.objects.filter(event_key=key).exists():
