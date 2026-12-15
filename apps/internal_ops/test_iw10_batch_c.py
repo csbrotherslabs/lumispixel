@@ -142,3 +142,17 @@ class CreditGovernanceTests(TestCase):
             job.save(update_fields=["status"])
         self.assertEqual(get_usage_balance(self.profile).included_reserved,0)
         self.assertEqual(AIUsageTransaction.objects.filter(account=self.account,kind="release").count(),1)
+
+    def test_premium_credit_directory_keeps_cross_period_evidence(self):
+        self.reserve("premium-older",115,moment=timezone.now()-timedelta(days=40))
+        get_usage_balance(self.profile)
+        self.client.force_login(self.admin)
+        response=self.client.get(self.url,{"section":"balances","q":str(self.profile.pk)})
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,"Included remaining")
+        self.assertContains(response,"Purchased available")
+        self.assertContains(response,"15 held across periods")
+        self.assertContains(response,"Allowance and ledger details")
+        self.assertContains(response,"Included held")
+        self.assertContains(response,"Purchased balance")
+        self.assertEqual(read_ai_balance(self.profile.pk)["purchased_available"],5)

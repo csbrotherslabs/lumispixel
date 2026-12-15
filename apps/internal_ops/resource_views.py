@@ -156,6 +156,7 @@ def ai_operations(request):
     if section == "history":
         from .resource_history import history_context
         context.update(history_context(request, "ai"))
+        context["ai_history_measured"] = any(series["coverage"] for series in context["history_series"])
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "ai")
     return render(request, "internal_ops/resources/ai_operations.html", context)

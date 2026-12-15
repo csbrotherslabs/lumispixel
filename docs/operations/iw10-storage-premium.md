@@ -113,3 +113,25 @@ Grouped AI/infrastructure forms use the same 42px control height as storage.
 The shared hero, read permissions and payment-disabled posture are unchanged.
 Focused assertions cover summary structure, review count, control alignment,
 and continued 4-viewport acceptance. Runtime and visual review pending.
+
+## IW10.18.5 — premium AI Operations experience
+
+Recording review identified repeated unavailable worker KPIs, empty tables,
+unbalanced filter controls, and evidence cards with excessive dark buttons.
+Retain the shared hero and all section URLs. Present queued/running/failed
+counts by pipeline; terminal counts are still accessible. Worker evidence
+uses one empty state when no sample exists; retained or stale observations
+remain labeled, never mistaken for live fleet health. Processing and attempt
+directories preserve filters and pagination, using compact empty states.
+Workspace credit directory emphasizes included remaining and purchased
+available, consumption and all-period holds; allowance/ledger detail remains
+expandable. Reconciliation has aligned controls and a compact selector;
+ledger totals move to disclosure. Grant approval actions and permissions
+are unchanged. History preserves anomaly rule and exact daily tables, with
+a consolidated empty state when no measured observations exist.
+AI-only CSS and native evidence drawers reuse the shared dialog behavior.
+No schema, processing, credit, provider or authorization changes; one
+boolean derived from existing history context adds no queries. Existing
+Batch B/C functional modules and consolidated four-width browser suite
+cover the redesign, including populated failure, contrast, controls,
+evidence drawer and missing history. Runtime and visual acceptance pending.

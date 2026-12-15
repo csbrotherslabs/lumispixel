@@ -20,6 +20,11 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
         gallery=Gallery.objects.create(photographer_id=self.workspace_id, name="PRIVATE-IW10-BROWSER-GALLERY",
             slug="iw10-browser-gallery", storage_used=2048, image_count=1)
         self.gallery_id=gallery.pk
+        from apps.ai_engine.models import AIJob
+        job=AIJob.objects.create(photographer_id=self.workspace_id,gallery=gallery,task_type=AIJob.TaskType.BLUR_DETECTION)
+        # Seed a retained failure without dispatching work or reserving credits.
+        AIJob.objects.filter(pk=job.pk).update(status="failed")
+        self.ai_job_id=job.pk
         GalleryPhoto.objects.create(photographer_id=self.workspace_id,gallery=gallery,
             file=f"galleries/{self.workspace_id}/{gallery.pk}/originals/"+("a"*32)+".jpg",
             original_name="PRIVATE-IW10-BROWSER-PHOTO",file_size=1024,status="completed")
@@ -85,7 +90,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         const selector='.storage-premium .opx-hero h1,.storage-premium .st-primary-metric>strong,.storage-premium .rw-summary-card>strong,.storage-premium .st-nav a[aria-current=page],'
                             +'.storage-premium .st-kpi>strong,.storage-premium .st-panel h2,'
                             +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
-                            +'.storage-premium .st-drawer[open] footer button';
+                            +'.storage-premium .st-drawer[open] footer button,.ai-premium .opx-hero h1,.ai-premium .iw10-nav a[aria-current=page],'
+                            +'.ai-premium .ops-panel h2,.ai-premium .ai-workload-counts strong,.ai-premium .ai-action,'
+                            +'.ai-premium .ai-drawer[open] header h2,.ai-premium .ai-drawer[open] footer button';
                         return Array.from(document.querySelectorAll(selector)).filter(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible')
                             .map(el=>{
                                 const backgrounds=[];
@@ -131,11 +138,18 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         expect(page.get_by_role("heading",name="Processing workload")).to_be_visible()
                         expect(page.locator(".rw-pipeline-grid .rw-pipeline")).to_have_count(3)
                         expect(page.locator(".iw10-link-grid")).to_have_count(0)
+                        assert_storage_contrast(width,"AI overview")
                     for section in ("Processing jobs", "Attempts", "Workers & queues", "Exceptions"):
                         with self.subTest(width=width, section=section):
                             nav.get_by_role("link", name=section, exact=True).click()
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, section)
+                            assert_storage_contrast(width,section)
+                            assert_storage_controls(width,section)
+                            if section=="Exceptions":
+                                expect(page.get_by_text("Processing failed",exact=True)).to_be_visible()
+                            if section=="Workers & queues":
+                                expect(page.get_by_text("Worker response evidence unavailable",exact=True)).to_be_visible()
                     page.get_by_label("Pipeline", exact=True).select_option("semantic")
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("Pipeline", exact=True)).to_have_value("semantic")
@@ -148,9 +162,25 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             nav.get_by_role("link", name=section, exact=True).click()
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, section)
+                            assert_storage_controls(width,section)
+                            assert_storage_contrast(width,section)
                     page.get_by_text("New credit grant request", exact=True).click()
                     expect(page.get_by_label("Purchased AI units")).to_be_visible()
                     assert_layout(width, "Grant form")
+                    nav.get_by_role("link",name="Data evidence",exact=True).click()
+                    expect(page.locator(".ai-evidence-directory")).to_be_visible()
+                    ai_evidence=page.get_by_role("button",name="Open evidence").first
+                    ai_evidence.click()
+                    expect(page.get_by_role("dialog")).to_be_visible()
+                    expect(page.get_by_role("dialog").locator("header")).to_be_in_viewport()
+                    expect(page.get_by_role("dialog").locator("footer")).to_be_in_viewport()
+                    assert_storage_contrast(width,"AI evidence drawer")
+                    page.keyboard.press("Escape")
+                    expect(ai_evidence).to_be_focused()
+                    nav.get_by_role("link",name="History",exact=True).click()
+                    expect(page.get_by_text("No measured days in this window",exact=True)).to_have_count(1)
+                    assert_layout(width,"AI history")
+                    assert_storage_controls(width,"AI history")
                     storage_url = self.live_server_url + reverse("internal_ops:storage_operations")
                     self.assertEqual(page.goto(storage_url, wait_until="load").status, 200)
                     for section in ("Overview", "Photographer storage", "Gallery storage", "Reconciliation", "Physical inventory", "Uploads", "Deletions"):
