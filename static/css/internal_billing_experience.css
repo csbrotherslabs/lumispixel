@@ -96,3 +96,11 @@
     .li-body .iw9-page .iw9-approval-filter { grid-template-columns: minmax(0, 1fr); }
     .li-body .iw9-page .opx-hero__aside .iw9-action { width: 100%; }
 }
+
+.iw9-drawer [data-pricing-field][hidden] { display: none !important; }
+.iw9-drawer .iw9-two { align-items: start; gap: 10px; }
+.iw9-drawer .ops-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+.iw9-drawer label small { font-weight: 400; color: #667085; }
+.iw9-price-preview { display: grid; gap: 5px; padding: 14px; border: 1px solid #e1e4e9; border-radius: 10px; background: #f7f8fa; }
+.iw9-price-preview span,.iw9-price-preview small { font-size: 12px; color: #4d5562; }
+.iw9-price-preview strong { font-size: 18px; color: #171b24; }
