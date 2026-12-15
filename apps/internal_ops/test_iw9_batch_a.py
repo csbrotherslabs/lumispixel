@@ -75,14 +75,15 @@ class FinancialFoundationTests(TestCase):
     def test_finance_routes_are_authorized_and_read_only(self):
         for user in (self.owner, self.support):
             self.client.force_login(user)
-            for url in (self.url, self.detail):
+            for url in (self.url, self.detail, *(self.url + "?section=" + section for section in ("subscriptions", "plans", "intelligence", "approvals"))):
                 self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_login(self.finance)
         before = SubscriptionLifecycleEvent.objects.count()
         response = self.client.get(self.url)
         self.assertContains(response, "Platform billing readiness")
         self.assertContains(response, "Photographer-managed invoices and payments are not LumisPixel revenue.")
-        self.assertContains(response, "USD 20.00")
+        self.assertNotContains(response, "USD 20.00")
+        self.assertContains(self.client.get(self.url, {"section": "plans"}), "USD 20.00")
         self.assertTrue(all(row["value"] is None for row in platform_money(self.finance)))
         self.assertIsNone(photographer_invoice_snapshot(self.finance)["value"])
         self.assertContains(self.client.get(self.detail), "Subscription lifecycle")
@@ -99,6 +100,37 @@ class FinancialFoundationTests(TestCase):
         self.assertEqual([s.pk for s in response.context["subscriptions"]], [self.sub.pk])
         self.assertNotContains(response, "secret-provider-id")
         self.assertNotContains(self.client.get(self.detail), "secret-provider-id")
+
+    def test_billing_sections_are_isolated_and_override_is_contextual(self):
+        self.client.force_login(self.finance)
+        overview = self.client.get(self.url)
+        self.assertContains(overview, "Recent workspace subscriptions")
+        self.assertNotContains(overview, "Subscription filters")
+        self.assertNotContains(overview, "Create approval request")
+        self.assertNotIn("plans", overview.context)
+        self.assertNotIn("subscriptions", overview.context)
+        self.assertNotIn("plan_approvals", overview.context)
+        with patch("apps.internal_ops.resource_views.photographer_invoice_snapshot", side_effect=AssertionError("unexpected finance query")), patch("apps.internal_ops.resource_views.platform_summary", side_effect=AssertionError("unexpected subscription summary")):
+            catalog = self.client.get(self.url, {"section": "plans"})
+            self.assertContains(catalog, "USD 20.00")
+            self.assertNotContains(catalog, "Workspace subscriptions table scroll area")
+            approvals = self.client.get(self.url, {"section": "approvals"})
+            self.assertContains(approvals, "Plan override approvals")
+            self.assertNotIn("plans", approvals.context)
+        directory = self.client.get(self.url, {"section": "subscriptions"})
+        self.assertContains(directory, "Subscription filters")
+        self.assertNotContains(directory, "Create approval request")
+        self.assertNotIn("plans", directory.context)
+        intelligence = self.client.get(self.url, {"section": "intelligence"})
+        self.assertContains(intelligence, "Open historical photographer intelligence and reconciliation monitoring")
+        self.assertNotIn("subscriptions", intelligence.context)
+        detail = self.client.get(self.detail)
+        self.assertContains(detail, 'id="iw9-override-drawer"')
+        self.assertContains(detail, f'name="photographer" value="{self.profile.pk}"')
+        Subscription.objects.filter(pk=self.sub.pk).update(provider="stripe", provider_subscription_id="secret-provider-id")
+        detail = self.client.get(self.detail)
+        self.assertNotContains(detail, 'id="iw9-override-drawer"')
+        self.assertNotContains(detail, "secret-provider-id")
 
     def test_transition_evidence_failure_rolls_back_plan_assignment(self):
         with patch("apps.billing.services.SubscriptionLifecycleEvent.objects.create", side_effect=RuntimeError("evidence unavailable")):
