@@ -175,6 +175,7 @@ def storage_operations(request):
             context.update(total_storage=_format_bytes(totals["total"]), gallery_count=totals["galleries"])
             context["capacity"] = platform_capacity()
             context["storage_health"] = storage_health()
+            context["storage_review_count"] = sum(context["storage_health"][key] for key in ("stale","conflict","pending","retry","exhausted"))
             context["inventory"] = inventory_summary()
             context["physical_display"] = format_bytes(context["inventory"].get("observed_bytes"))
         if q:

@@ -91,3 +91,25 @@ Use one storage-only 42px control height for inputs, selects, submit and
 clear actions; wrap deliberately on narrow viewports. Browser assertions
 check rendered control geometry and shared hero heading. No schema,
 authorization, provider or payment changes. Runtime visual acceptance pending.
+
+## IW10.18.4 — compact business-first resource overviews
+
+Storage overview now shows three primary cards (committed bytes, retained
+galleries, records requiring review), then the existing bounded workspace
+capacity preview, operational health and physical inventory. Review count
+sums disjoint stale/conflicting upload records and pending/retry/exhausted
+deletion records; it counts records rather than incidents or customers.
+No new aggregate queries. Accounting breakdown is expandable; remove the
+ambiguous composition bar. Per-workspace utilization bars remain.
+
+AI overview shows queued, running and failed job counts separately by
+pipeline. Completed/cancelled retained counts move into a disclosure.
+Existing recent job/balance previews, filters and cursors remain.
+Infrastructure overview shows separate reported and estimated subtotals
+by currency, and the breakdown when evidence exists. Missing data has
+one empty state; collections/profitability limitations remain accessible.
+Duplicate destination cards removed, not their routes or data.
+Grouped AI/infrastructure forms use the same 42px control height as storage.
+The shared hero, read permissions and payment-disabled posture are unchanged.
+Focused assertions cover summary structure, review count, control alignment,
+and continued 4-viewport acceptance. Runtime and visual review pending.

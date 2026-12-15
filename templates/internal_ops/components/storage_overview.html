@@ -1,12 +1,11 @@
-<div class="st-dashboard-grid st-simple-overview">
-<section class="ops-panel lp-internal-panel st-panel"><div class="st-panel-head"><h2>Storage capacity</h2><a href="?section=workspaces">View workspaces <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
-<div class="st-primary-metric"><span>Committed storage</span><strong>{{ capacity.committed }}</strong><small>{{ capacity.active_uploads }} active multipart reservations</small></div>
-{% if capacity.has_commitment %}<div class="st-capacity-composition" role="img" aria-label="Committed storage: {{ capacity.quota_used }} billed, {{ capacity.reserved }} reserved"><span style="width:{{ capacity.billed_percent }}%"></span><span style="width:{{ capacity.reserved_percent }}%"></span></div>{% endif %}
-<dl class="st-legend"><div><dt><span class="st-dot"></span>Billed gallery bytes</dt><dd>{{ capacity.quota_used }}</dd></div><div><dt><span class="st-dot st-dot-reserved"></span>Active reservations</dt><dd>{{ capacity.reserved }}</dd></div><div><dt>Logical storage</dt><dd>{{ total_storage }}</dd></div></dl>
-<p class="st-footnote">{{ gallery_count }} ownership-consistent retained galleries. Billed and logical bytes may differ; neither is a physical provider measurement.</p>
-<a class="st-coverage" href="?section=inventory"><i class="bi bi-cloud" aria-hidden="true"></i><span><strong>Physical inventory · {{ physical_display }}</strong><small>{{ inventory.status }}{% if inventory.stale %} · Stale{% endif %} · Review evidence</small></span></a>
+<section class="rw-summary-grid" aria-label="Storage summary">
+<article class="rw-summary-card"><div class="rw-summary-label"><span>Committed storage</span><i class="bi bi-hdd" aria-hidden="true"></i></div><strong>{{ capacity.committed }}</strong><small>{{ capacity.reserved }} reserved</small><details class="rw-inline-details"><summary>Accounting breakdown</summary><dl><div><dt>Billed</dt><dd>{{ capacity.quota_used }}</dd></div><div><dt>Logical</dt><dd>{{ total_storage }}</dd></div><div><dt>Active multipart reservations</dt><dd>{{ capacity.active_uploads }}</dd></div></dl><a href="?section=evidence">Measurement definitions</a></details></article>
+<article class="rw-summary-card"><div class="rw-summary-label"><span>Stored galleries</span><i class="bi bi-images" aria-hidden="true"></i></div><strong>{{ gallery_count }}</strong><small>Ownership-consistent retained galleries</small><a href="?section=galleries">View galleries <i class="bi bi-arrow-right" aria-hidden="true"></i></a></article>
+<article class="rw-summary-card"><div class="rw-summary-label"><span>Records requiring review</span><i class="bi bi-shield-check" aria-hidden="true"></i></div><strong class="{% if storage_review_count %}rw-attention{% endif %}">{{ storage_review_count }}</strong><small>{% if storage_review_count %}Upload or incomplete cleanup records{% else %}No recorded lifecycle exceptions{% endif %}</small><a href="#storage-health">View operational health <i class="bi bi-arrow-right" aria-hidden="true"></i></a></article>
 </section>
-<section class="ops-panel lp-internal-panel st-panel"><div class="st-panel-head"><h2>Operational health</h2><span class="st-muted">Retained records</span></div>
+{% include "internal_ops/components/storage_capacity.html" with preview=True %}
+<div class="rw-panel-grid" id="storage-health">
+<section class="ops-panel lp-internal-panel st-panel"><div class="st-panel-head"><h2>Operational health</h2></div>
 {% if storage_health.stale or storage_health.conflict or storage_health.pending or storage_health.retry or storage_health.exhausted %}
 <div class="st-health-list st-health-compact">
 {% if storage_health.stale %}<a href="?section=uploads&amp;state=stale"><span>Stale upload candidates</span><strong class="st-warning">{{ storage_health.stale }}</strong></a>{% endif %}
@@ -15,10 +14,10 @@
 {% if storage_health.retry %}<a href="?section=deletions&amp;state=retry"><span>Deletion retries</span><strong class="st-warning">{{ storage_health.retry }}</strong></a>{% endif %}
 {% if storage_health.exhausted %}<a href="?section=deletions&amp;state=exhausted"><span>Exhausted deletions</span><strong class="st-danger">{{ storage_health.exhausted }}</strong></a>{% endif %}
 </div>
-{% else %}<div class="st-health-clear"><i class="bi bi-check-circle" aria-hidden="true"></i><div><strong>No recorded lifecycle exceptions</strong><p>No stale or conflicting uploads, or incomplete cleanup records in these populations.</p></div></div>{% endif %}
+{% else %}<div class="st-health-clear"><i class="bi bi-check-circle" aria-hidden="true"></i><div><strong>No recorded lifecycle exceptions</strong></div></div>{% endif %}
 <div class="st-inline-links"><a href="?section=uploads">Uploads <i class="bi bi-arrow-right" aria-hidden="true"></i></a><a href="?section=deletions">Deletions <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
-<p class="st-footnote">Upload counts use ownership-consistent records. Cleanup outcomes are not provider verification.</p>
+
 </section>
+<section class="ops-panel lp-internal-panel st-panel"><div class="st-panel-head"><h2>Physical inventory</h2><i class="bi bi-cloud" aria-hidden="true"></i></div><div class="st-primary-metric"><strong>{{ physical_display }}</strong>{% if physical_display == "Unavailable" %}<small>Awaiting provider evidence</small>{% else %}<small>{{ inventory.status|capfirst }}{% if inventory.stale %} · Stale{% endif %} observation</small>{% endif %}</div><a class="st-detail-link" href="?section=inventory">View inventory <i class="bi bi-arrow-right" aria-hidden="true"></i></a></section>
 </div>
-{% include "internal_ops/components/storage_capacity.html" with preview=True %}
 <details class="iw10-preview st-preview"><summary>Largest galleries</summary>{% include "internal_ops/components/storage_galleries.html" with preview=True %}</details>

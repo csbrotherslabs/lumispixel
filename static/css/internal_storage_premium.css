@@ -207,3 +207,9 @@
 .li-body .storage-premium .st-control-actions :is(button,a){display:inline-flex;align-items:center;justify-content:center;padding:0 14px;text-align:center}
 .li-body .storage-premium .st-window{width:auto;flex:0 1 auto}
 @media(max-width:600px){.li-body .storage-premium .st-control-field{flex-basis:100%}.li-body .storage-premium .st-control-actions{width:100%}.li-body .storage-premium .st-control-actions>*{flex:1 1 0;min-width:0}.li-body .storage-premium .st-window{width:100%}.li-body .storage-premium .opx-hero{flex-wrap:wrap}}
+
+/* Compact capacity rows and shared resource overview cards. */
+.li-body .storage-premium .st-capacity-row{grid-template-columns:minmax(115px,.75fr) minmax(180px,1.75fr) auto;gap:14px}
+.li-body .storage-premium .st-util-head .st-status{font-size:11px}
+.li-body .storage-premium .rw-summary-card .rw-inline-details{border-top:1px solid #edf0f4;padding-top:5px}
+@media(max-width:700px){.li-body .storage-premium .st-capacity-row{grid-template-columns:minmax(0,1fr);gap:8px}.li-body .storage-premium .st-row-actions{align-items:flex-start}}

@@ -82,7 +82,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         const blend=(front,back)=>front.slice(0,3).map((v,i)=>v*front[3]+back[i]*(1-front[3]));
                         const luminance=rgb=>rgb.map(x=>x/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
                             .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
-                        const selector='.storage-premium .opx-hero h1,.storage-premium .st-primary-metric>strong,.storage-premium .st-nav a[aria-current=page],'
+                        const selector='.storage-premium .opx-hero h1,.storage-premium .st-primary-metric>strong,.storage-premium .rw-summary-card>strong,.storage-premium .st-nav a[aria-current=page],'
                             +'.storage-premium .st-kpi>strong,.storage-premium .st-panel h2,'
                             +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
                             +'.storage-premium .st-drawer[open] footer button';
@@ -105,9 +105,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
 
                 def assert_storage_controls(width, section):
                     result=page.evaluate("""() => {
-                        const forms=Array.from(document.querySelectorAll('.storage-premium .st-control-form'));
+                        const forms=Array.from(document.querySelectorAll('.iw10-page .st-control-form,.iw10-page .iw10-processing-filter'));
                         return forms.flatMap(form=>{
-                            const controls=Array.from(form.querySelectorAll('.st-control-field input,.st-control-field select,.st-control-actions button,.st-control-actions a'))
+                            const controls=Array.from(form.querySelectorAll('.st-control-field input,.st-control-field select,.st-control-actions button,.st-control-actions a,.iw10-filter-field input,.iw10-filter-field select,.iw10-filter-actions button,.iw10-filter-actions a'))
                                 .filter(el=>el.getClientRects().length).map(el=>{
                                     const r=el.getBoundingClientRect();
                                     return {text:el.textContent.trim()||el.name,height:r.height,bottom:r.bottom,top:r.top};
@@ -128,6 +128,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     nav = page.get_by_role("navigation", name="Resource operations sections")
                     with self.subTest(width=width, section="Overview"):
                         assert_layout(width, "Overview")
+                        expect(page.get_by_role("heading",name="Processing workload")).to_be_visible()
+                        expect(page.locator(".rw-pipeline-grid .rw-pipeline")).to_have_count(3)
+                        expect(page.locator(".iw10-link-grid")).to_have_count(0)
                     for section in ("Processing jobs", "Attempts", "Workers & queues", "Exceptions"):
                         with self.subTest(width=width, section=section):
                             nav.get_by_role("link", name=section, exact=True).click()
@@ -139,6 +142,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertIn("pipeline=semantic", page.url)
                     with self.subTest(width=width, section="Filtered exceptions"):
                         assert_layout(width, "Filtered exceptions")
+                        assert_storage_controls(width,"AI processing filters")
                     for section in ("AI credits & usage", "Ledger", "Reconciliation", "Credit adjustments"):
                         with self.subTest(width=width, section=section):
                             nav.get_by_role("link", name=section, exact=True).click()
@@ -181,6 +185,8 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     expect(page.get_by_role("link",name="Stale upload candidates 1")).to_be_visible()
                     expect(page.get_by_text("PRIVATE-IW10-BROWSER-GALLERY",exact=True)).to_have_count(0)
                     assert_layout(width,"Populated storage overview")
+                    expect(page.locator(".rw-summary-grid .rw-summary-card")).to_have_count(3)
+                    expect(page.locator(".st-capacity-composition")).to_have_count(0)
                     assert_storage_contrast(width,"Overview")
                     nav.get_by_role("link",name="Uploads",exact=True).click()
                     expect(page.get_by_label("State",exact=True)).to_have_value("attention")
@@ -213,6 +219,10 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             nav.get_by_role("link", name=section, exact=True).click()
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, "Infrastructure " + section)
+                            assert_storage_controls(width,"Infrastructure "+section)
+                            if section=="Overview":
+                                expect(page.get_by_role("heading",name="Infrastructure expenses")).to_be_visible()
+                                expect(page.locator(".iw10-link-grid")).to_have_count(0)
                     page.get_by_label("Evidence basis", exact=True).select_option("estimated")
                     page.get_by_role("button", name="Apply filters").click()
                     expect(page.get_by_label("Evidence basis", exact=True)).to_have_value("estimated")

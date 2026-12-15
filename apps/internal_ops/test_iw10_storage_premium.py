@@ -159,6 +159,9 @@ class StoragePremiumTests(TestCase):
         self.assertContains(response,"Stale upload candidates")
         self.assertContains(response,"Exhausted deletions")
         self.assertContains(response,"Physical inventory")
+        self.assertEqual(response.context["storage_review_count"],2)
+        self.assertContains(response,"Accounting breakdown")
+        self.assertNotContains(response,'class="st-capacity-composition"')
         for section in ("uploads","deletions"):
             response=self.client.get(self.url,{"section":section})
             self.assertContains(response,"Completed records")
