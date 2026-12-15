@@ -7,7 +7,7 @@
     <div class="lp-page-heading">
       <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:dashboard' %}">Business Hub</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{% url 'photographer_workspace:financial_overview' %}">Financial</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Transactions</strong></nav>
       <h1 class="lp-page-title" id="workspace-page-title">Transactions</h1>
-      <p class="lp-page-description">Find and manage invoices, payments, refunds, credits, and financial activity.</p>
+      <p class="lp-page-description">Summary uses {{ request.studio.default_currency }} only; individual records retain their invoice currency. Outstanding balances are current, not historical snapshots.</p>
     </div>
     <div class="lpw-transactions-header__tools">
       <form class="lpw-date-range lpw-transactions-period" method="get">
@@ -23,7 +23,7 @@
             <a role="menuitem" href="{% url 'photographer_workspace:invoices' %}"><i class="bi bi-receipt" aria-hidden="true"></i><span><strong>View All Invoices</strong><small>Open the complete invoice workspace</small></span></a>
             <a role="menuitem" href="{% url 'photographer_workspace:invoice_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i><span><strong>Create Invoice</strong><small>Start a new client invoice</small></span></a>
             <button role="menuitem" type="button" data-financial-open="payment"><i class="bi bi-cash-coin" aria-hidden="true"></i><span><strong>Record Payment</strong><small>Add a received client payment</small></span></button>
-            <button role="menuitem" type="button" data-financial-open="refund"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span><strong>Issue Refund</strong><small>Return a completed payment</small></span></button>
+            <button role="menuitem" type="button" data-financial-open="refund"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span><strong>Record Refund</strong><small>Record an externally returned payment</small></span></button>
             <button role="menuitem" type="button" data-financial-open="credit"><i class="bi bi-plus-circle" aria-hidden="true"></i><span><strong>Add Credit</strong><small>Apply credit to a client balance</small></span></button>
             <a role="menuitem" href="{% url 'photographer_workspace:financial_transaction_export' %}?{{ request.GET.urlencode }}"><i class="bi bi-download" aria-hidden="true"></i><span><strong>Export filtered view</strong><small>Download approved columns as CSV</small></span></a>
           </div>

@@ -13,7 +13,8 @@ from .employee_lifecycle_views import (employee_onboarding, employee_acknowledge
 from .organization_views import (department_list, department_detail, department_edit, role_list, role_detail,
                                  role_edit, organization_chart, employee_manager_edit)
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
-from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations
+from .financial_views import photographer_financial_operations, subscription_intelligence_view, photographer_intelligence_view
+from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations, subscription_detail
 from .system_views import system_alert_action, system_monitor
 from .ticket_views import ticket_detail, ticket_list, support_command, bulk_assign, assignee_options
 from .support_productivity import reply_library
@@ -82,6 +83,10 @@ urlpatterns = [
     path("ai-operations/request-credit-grant/", request_ai_credit_grant, name="request_ai_credit_grant"),
     path("storage-operations/", storage_operations, name="storage_operations"),
     path("billing-operations/", billing_operations, name="billing_operations"),
+    path("billing-operations/photographer-finances/", photographer_financial_operations, name="photographer_financial_operations"),
+    path("billing-operations/photographer-intelligence/", photographer_intelligence_view, name="photographer_intelligence"),
+    path("billing-operations/subscription-intelligence/", subscription_intelligence_view, name="subscription_intelligence"),
+    path("billing-operations/subscriptions/<int:subscription_id>/", subscription_detail, name="subscription_detail"),
     path("billing-operations/request-plan-override/", request_plan_override, name="request_plan_override"),
     path("operations/approvals/<str:reference>/execute/", approved_operation, name="approved_operation"),
     path("approvals/", approval_list, name="approvals"),

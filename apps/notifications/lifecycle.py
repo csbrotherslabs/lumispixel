@@ -94,11 +94,12 @@ def eligible(delivery):
         context = delivery.lifecycle_context
         booking = ClientSession.objects.select_related("photographer__user", "client").filter(
             pk=context.get("booking_id"), photographer_id=context.get("studio_id")).first()
+        balance = outstanding_booking(booking) if booking else None
         return bool(booking and context.get("day") == timezone.localdate().isoformat()
-            and reminder_eligible(booking, timezone.localdate())
+            and balance is not None and reminder_eligible(booking, timezone.localdate(), balance=balance)
             and booking.starts_at.isoformat() == context.get("starts_at")
             and booking.payment_currency == context.get("currency")
-            and str(outstanding_booking(booking)) == context.get("balance")
+            and str(balance) == context.get("balance")
             and [r.casefold() for r in delivery.recipients] == [booking.photographer.user.email.casefold()])
     if delivery.lifecycle_kind == "invoice.email":
         from apps.clients.models import ClientInvoice
@@ -108,12 +109,15 @@ def eligible(delivery):
         try:
             expected_paid = Decimal(context["amount_paid"])
             expected_total = Decimal(context["total"])
+            # Legacy messages without credit-aware evidence are safe only if no credit was applied.
+            expected_balance = Decimal(context.get("balance", str(expected_total - expected_paid)))
         except (KeyError, TypeError, ValueError, InvalidOperation):
             return False
         return bool(invoice and invoice.photographer.user.can_login
             and invoice.client.photographer_id == invoice.photographer_id
             and invoice.status in (ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID)
-            and invoice.amount_paid < invoice.total
+            and invoice.balance > 0
+            and invoice.balance == expected_balance
             and (context.get("purpose") != "reminder" or invoice.reminders_enabled)
             and invoice.amount_paid == expected_paid
             and invoice.total == expected_total

@@ -30,7 +30,7 @@ SECTIONS = (
         ("finance.completed_payments","Recorded payments","bi-wallet2",None),
         ("finance.gross_payments","Gross recorded payments","bi-cash-stack",None),
         ("finance.refund_volume","Recorded refunds","bi-arrow-counterclockwise",None),
-        ("finance.outstanding","Outstanding invoice value","bi-receipt",None),
+        ("finance.outstanding","Outstanding invoice value","bi-receipt","photographer_intelligence"),
         ("finance.overdue","Overdue invoices","bi-clock",None),
         ("finance.upcoming","Current or future due invoices","bi-calendar",None),
         ("finance.platform_revenue","Platform revenue","bi-graph-up",None),
@@ -89,7 +89,7 @@ def _load(actor,profile,keys,start,end,stock_baseline):
     for key in permitted:
         versions |= Q(definition__key=key,definition__version=REGISTRY[key].version)
     rows=MetricSnapshot.objects.filter(versions,
-        period_start__gte=start,period_end__lte=end,
+        period_start__gte=start,period_end__lte=end,calculated_at__lte=timezone.now(),
         run__status__in=("succeeded","partial"),
         period_end=F("period_start")+timedelta(days=1)).filter(
         Q(definition__kind="flow") | Q(definition__kind="stock",period_start__in=(end-timedelta(days=1),stock_baseline))

@@ -1,0 +1,7 @@
+<nav class="iw9-nav" aria-label="Financial operations sections">
+  <a href="{% url 'internal_ops:billing_operations' %}"{% if billing_section == 'overview' %} aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Overview</a>
+  <a href="{% url 'internal_ops:billing_operations' %}?section=subscriptions"{% if billing_section == 'subscriptions' %} aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i> Subscriptions</a>
+  <a href="{% url 'internal_ops:billing_operations' %}?section=plans"{% if billing_section == 'plans' %} aria-current="page"{% endif %}><i class="bi bi-layers" aria-hidden="true"></i> Plans</a>
+  <a href="{% url 'internal_ops:billing_operations' %}?section=intelligence"{% if billing_section == 'intelligence' %} aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i> Financial Intelligence</a>
+  <a href="{% url 'internal_ops:billing_operations' %}?section=approvals"{% if billing_section == 'approvals' %} aria-current="page"{% endif %}><i class="bi bi-clipboard-check" aria-hidden="true"></i> Approvals</a>
+</nav>

@@ -10,6 +10,7 @@ from apps.clients.models import (
     Client,
     ClientInvoice,
     ClientSession,
+    CreditApplication,
     InvoiceCredit,
     InvoicePayment,
     PaymentRefund,
@@ -86,12 +87,14 @@ class FinancialDatabaseSelectorTests(TestCase):
             amount=Decimal("25.00"),
             refunded_at=timezone.make_aware(datetime(2026, 7, 12)),
         )
-        InvoiceCredit.objects.create(
-            photographer=profile,
-            invoice=invoice,
-            amount=Decimal("50.00"),
-            applied_at=timezone.make_aware(datetime(2026, 7, 15)),
+        credit = InvoiceCredit.objects.create(
+            photographer=profile, invoice=invoice, amount=Decimal("50.00"),
+            original_amount=Decimal("50.00"), remaining_amount=Decimal("0.00"),
+            status=InvoiceCredit.Status.APPLIED,
         )
+        application = CreditApplication.objects.create(credit=credit, amount=Decimal("50.00"), currency="USD")
+        CreditApplication.objects.filter(pk=application.pk).update(applied_at=timezone.make_aware(datetime(2026, 7, 15)))
+        ClientInvoice.objects.filter(pk=invoice.pk).update(amount_paid=Decimal("175.00"))
         ClientSession.objects.create(
             photographer=profile,
             client=invoice.client,
@@ -99,7 +102,24 @@ class FinancialDatabaseSelectorTests(TestCase):
             starts_at=timezone.make_aware(datetime(2026, 7, 20)),
             status=ClientSession.Status.CONFIRMED,
             booking_value=Decimal("900.00"),
+            pricing_confirmed=True,
+            payment_currency="USD",
+            balance_due_date=date(2026, 7, 20),
         )
+        # Different currencies and legacy amounts with unknown currency must
+        # not be folded into the USD booking total.
+        for currency, amount, confirmed in (("EUR", "400.00", True), ("", "300.00", False)):
+            ClientSession.objects.create(
+                photographer=profile,
+                client=invoice.client,
+                session_type="Portrait",
+                starts_at=timezone.make_aware(datetime(2026, 7, 21)),
+                status=ClientSession.Status.CONFIRMED,
+                booking_value=Decimal(amount),
+                pricing_confirmed=confirmed,
+                payment_currency=currency,
+                balance_due_date=date(2026, 7, 21) if confirmed else None,
+            )
 
         values = financial_summary(profile, "this_month", today=self.today)["values"]
         self.assertEqual(values["collected"], Decimal("200.00"))
@@ -109,6 +129,8 @@ class FinancialDatabaseSelectorTests(TestCase):
         self.assertEqual(values["outstanding"], Decimal("275.00"))
         self.assertEqual(values["overdue"], Decimal("275.00"))
         self.assertEqual(values["booking_value"], Decimal("900.00"))
+        eur_values = financial_summary(profile, "this_month", currency="EUR", today=self.today)["values"]
+        self.assertEqual(eur_values["booking_value"], Decimal("400.00"))
 
     def test_status_date_and_studio_isolation_exclude_invalid_records(self):
         profile, other = self.profile("owner"), self.profile("other")

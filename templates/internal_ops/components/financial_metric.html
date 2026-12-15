@@ -1,0 +1,1 @@
+<article class="iw9-metric"><div class="iw9-metric__top"><span>{{ label }}</span>{% if icon %}<i class="bi {{ icon }}" aria-hidden="true"></i>{% endif %}</div><strong>{{ value|default_if_none:"Unavailable" }}</strong>{% if note %}<small>{{ note }}</small>{% endif %}</article>

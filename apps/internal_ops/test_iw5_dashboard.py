@@ -207,7 +207,7 @@ class ExecutiveDashboardTests(TestCase):
         self.assertContains(response,"EUR 20.00")
         self.assertContains(response,"USD Observed")
         self.assertContains(response,"EUR Observed")
-        self.assertIsNone(card["url"])
+        self.assertEqual(card["url"], reverse("internal_ops:photographer_intelligence"))
 
 
     def test_activity_preview_cap_and_scope(self):

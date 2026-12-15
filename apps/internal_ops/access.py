@@ -59,6 +59,8 @@ class Capability(StrEnum):
     AI_READ = "ai.read"
     STORAGE_READ = "storage.read"
     BILLING_READ = "billing.read"
+    FINANCE_PLATFORM_READ = "finance.platform.read"
+    FINANCE_PHOTOGRAPHER_AGGREGATE_READ = "finance.photographer.aggregate_read"
     APPROVAL_READ_ALL = "approval.read_all"
     AUDIT_EXPORT = "audit.export"
 
@@ -70,13 +72,15 @@ _DEPARTMENT_GRANTS = {
         Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE,
         Capability.CUSTOMER_LIFECYCLE_REQUEST, Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ}),
     "ai-operations": frozenset({Capability.AI_READ, Capability.STORAGE_READ}),
-    "finance": frozenset({Capability.AI_READ, Capability.BILLING_READ}),
+    "finance": frozenset({Capability.AI_READ, Capability.BILLING_READ, Capability.FINANCE_PLATFORM_READ,
+                          Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ}),
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
                             Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
                             Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
                             Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+                            Capability.FINANCE_PLATFORM_READ, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ,
                             Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
     "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
 }
@@ -86,6 +90,7 @@ _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
     Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
     Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
+    Capability.FINANCE_PLATFORM_READ, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ,
     Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT,
 })
 

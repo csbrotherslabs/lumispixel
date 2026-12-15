@@ -147,3 +147,19 @@ class FinancialConcurrencyTests(TransactionTestCase):
         self.assertEqual(self.invoice.amount_paid, Decimal("25"))
         self.assertEqual(self.invoice.status, "partially_paid")
         self.assertEqual(PaymentRefund.objects.filter(payment=payment).count(), 1)
+
+    def test_concurrent_credit_and_payment_cannot_over_settle(self):
+        from apps.dashboard.financial_actions import add_credit, use_credit
+        from apps.clients.models import CreditApplication
+        credit, _ = add_credit(self.profile, {"client": self.customer.pk, "invoice": self.invoice.pk,
+            "amount": "75", "reason": "Test credit", "submission_key": "issue-race"})
+        def operation(profile, data):
+            if data["kind"] == "credit":
+                return use_credit(profile, credit.pk, "75", submission_key="apply-race"), False
+            return record_payment(profile, {"client": self.customer.pk, "invoice": self.invoice.pk,
+                "amount": "75", "method": "cash", "submission_key": "payment-race"}, send_receipt=False)
+        results = self.race(operation, [{"kind": "credit"}, {"kind": "payment"}])
+        self.assertCountEqual([r[0] for r in results], ["created", "rejected"])
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.balance, Decimal("25"))
+        self.assertEqual(self.invoice.amount_paid + sum((event.amount for event in CreditApplication.objects.filter(credit=credit)), Decimal("0")), Decimal("75"))

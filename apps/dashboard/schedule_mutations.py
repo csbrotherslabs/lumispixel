@@ -89,6 +89,27 @@ def ensure_material_change_allowed(session, proposed):
     from apps.clients.models import Contract
     if not any(getattr(session, field) != value for field, value in proposed.items()):
         return
+    validate_booking_financial_change(session, proposed)
     if session.contracts.filter(status__in=(Contract.Status.READY, Contract.Status.SENT,
             Contract.Status.VIEWED, Contract.Status.SIGNED)).exists():
         raise ValidationError("This booking has a signed or issued agreement. Material changes require a replacement agreement or amendment.")
+
+
+def validate_booking_financial_change(session, proposed):
+    """Do not change agreed currency/client/value beneath existing invoices."""
+    from django.db.models import Sum
+    from apps.clients.models import ClientInvoice
+    if not any(field in proposed and getattr(session, field) != proposed[field]
+               for field in ("client", "client_id", "booking_value", "payment_currency", "pricing_confirmed")):
+        return
+    invoices = ClientInvoice.objects.filter(booking=session).exclude(status=ClientInvoice.Status.VOID)
+    if not invoices.exists():
+        return
+    from .tenant_integrity import inconsistent
+    client_id = proposed.get("client_id", getattr(proposed.get("client", session.client), "pk", None))
+    currency = proposed.get("payment_currency", session.payment_currency)
+    value = proposed.get("booking_value", session.booking_value)
+    if (inconsistent(invoices).exists() or invoices.exclude(photographer_id=session.photographer_id,
+            client_id=client_id, currency=currency).exists() or not proposed.get("pricing_confirmed", session.pricing_confirmed)
+            or (invoices.aggregate(value=Sum("total"))["value"] or 0) > value):
+        raise ValidationError("Existing invoices conflict with the proposed booking terms. Reconcile them before changing pricing or ownership.")

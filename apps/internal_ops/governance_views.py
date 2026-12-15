@@ -1,3 +1,4 @@
+from apps.billing.commercial_terms import proposal_display
 import csv
 import json
 
@@ -231,6 +232,7 @@ def approval_detail(request, reference):
         "can_execute_employee": can_execute_employee_request(request.user, approval),
         "can_withdraw_employee": can_withdraw_employee_request(request.user, approval),
         "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
+        "commercial_proposal": proposal_display(approval.proposed_changes),
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
         "related_audit": project_events(summary_rows(related_audit), include_metadata=False),
     })

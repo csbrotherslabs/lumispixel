@@ -1,5 +1,5 @@
 """IW5 versioned metric contracts; persisted metadata is never executable."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone as utc_timezone
 from decimal import Decimal
 from types import MappingProxyType
@@ -147,6 +147,66 @@ _contracts = [
         ("financial_accepted", "Accepted financial emails", "count", "flow", "Currently sent invoice issue and receipt records created in period."),
     ]),
 ]
+# IW9 changes the source/availability contract. Keep historical v1 definitions
+# intact; never compare v1 observations to v2.
+_finance_v2 = {
+    "issued_invoices": "Current retained issued records; unavailable on shared financial integrity failure.",
+    "completed_payments": "Completed retained payment records by paid_at; only reconciled data, not provider settlement.",
+    "gross_payments": "Reconciled completed recorded cash by paid_at and invoice currency, before refunds.",
+    "completed_refunds": "Completed retained refunds by refunded_at; only reconciled data.",
+    "refund_volume": "Reconciled completed recorded refunds by refunded_at and invoice currency.",
+    "applied_credits": "Dated CreditApplication evidence in period; non-cash; no inferred legacy dates.",
+    "failed_payments": "Currently failed payment records created in period; not provider attempts.",
+    "outstanding": "Current issued total less reconciled net cash and applied credits; observed stock.",
+    "overdue": "Current positive reconciled issued balances due before UTC today.",
+    "upcoming": "Current positive reconciled issued balances due on or after UTC today.",
+    "undated": "Current positive reconciled issued balances with no due date.",
+    "overdue_value": "Current reconciled overdue balances by currency.",
+}
+_contracts = [replace(c, version=2,
+    source="IW9 shared financial_scope / ClientInvoice / InvoicePayment / PaymentRefund / CreditApplication",
+    description=_finance_v2[c.key.split(".", 1)[1]] + (
+        " Zero only for a currency observed on a retained issued invoice; otherwise unavailable."
+        if c.unit == "currency" and c.kind == "flow" else ""))
+    if c.key.startswith("finance.") and c.key.split(".", 1)[1] in _finance_v2 else c
+    for c in _contracts]
+_contracts += _domain("finance", FINANCE_ADMIN, "IW9 reconciled financial evidence", [
+    ("credit_applications", "Recorded credit applications", "count", "flow", "Dated retained non-cash applications in period."),
+    ("upcoming_value", "Upcoming outstanding value", "currency", "stock", "Current reconciled balances due on or after UTC today."),
+    ("undated_value", "Undated outstanding value", "currency", "stock", "Current reconciled balances without a due date."),
+])
+_contracts += _domain("finance_reconciliation", Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ.value,
+    "IW9 shared financial_scope / existing notification reconciliation", [
+    ("failed_checks", "Financial integrity checks with findings", "count", "stock", "Number of failed check categories, not distinct affected records."),
+    ("findings", "Financial integrity findings", "count", "stock", "Sum of affected records across checks; records can appear more than once."),
+    ("email_uncertain", "Financial email outcomes uncertain", "count", "stock", "Current invoice, receipt and booking-balance outbox records; not payment provider outcomes."),
+    ("email_failed", "Financial email failures", "count", "stock", "Current dead or failed financial email records."),
+    ("missing_invoice_email", "Missing invoice issue evidence", "count", "stock", "Existing business-to-outbox invoice issue check; unavailable without configured cutoff."),
+])
+_contracts += _domain("subscription", Capability.FINANCE_PLATFORM_READ.value,
+    "billing.Subscription / SubscriptionLifecycleEvent / PlanPrice (readiness flags only)", [
+    ("provider_managed", "Provider-managed or referenced subscriptions", "count", "stock", "Provider non-none or external identifiers present; not proof of payment."),
+    ("provider_none_with_refs", "Unmanaged subscriptions with provider references", "count", "stock", "Provider none with either external identifier."),
+    ("provider_missing_refs", "Provider subscriptions with missing references", "count", "stock", "Non-none provider lacking either external identifier."),
+    ("duplicate_provider_refs", "Subscriptions sharing a provider subscription reference", "count", "stock", "Affected subscription records, not distinct duplicate keys."),
+    ("invalid_provider", "Unrecognized subscription providers", "count", "stock", "Provider outside configured choices."),
+    ("invalid_period", "Invalid subscription period order", "count", "stock", "Both boundaries present and end is not later than start."),
+    ("cancel_scheduled", "Subscriptions flagged for end-of-period cancellation", "count", "stock", "Current flag only; not observed churn."),
+    ("without_lifecycle", "Subscriptions without lifecycle evidence", "count", "stock", "Retained subscriptions with no local observed event; pre-IW9 coverage may be absent."),
+    ("lifecycle_drift", "Latest lifecycle state differs from current state", "count", "stock", "Compares recorded plan, status, interval, provider and cancel flag only; not a provider reconciliation."),
+    ("checkout_flags", "Active paid-price checkout flags", "count", "stock", "Catalog flags on non-Free plans; hard launch restriction remains independent."),
+    ("provisioned", "Observed subscription provisioning events", "count", "flow", "Retained local provision events; not total customer acquisition."),
+    ("plan_changes", "Observed local plan-change events", "count", "flow", "Retained local events with a changed plan; repeated changes count separately."),
+    ("active_exits", "Observed transitions out of active", "count", "flow", "Retained local transitions from active to another status; not paid churn."),
+    ("active_entries", "Observed transitions into active", "count", "flow", "Retained non-provision local transitions into active; not paid acquisition."),
+    ("invalid_events", "Invalid lifecycle event records", "count", "flow", "Events failing local state/source contract in period; no raw payload exposed."),
+    ("mrr", "Monthly recurring revenue", "currency", "stock", "Unavailable until authoritative recurring charge evidence exists."),
+    ("arr", "Annual recurring revenue", "currency", "stock", "Unavailable until verified MRR exists."),
+    ("collections", "Platform collections", "currency", "flow", "Unavailable: no authoritative platform payment ledger."),
+    ("paid_retention", "Paid subscription retention", "percent", "flow", "Unavailable: no verified paid cohort and complete provider lifecycle."),
+    ("paid_churn", "Paid subscription churn", "percent", "flow", "Unavailable: no verified paid cohort and complete provider lifecycle."),
+    ("provider_health", "Payment provider health", "count", "stock", "Unavailable: no verified live payment provider probe or settlement feed."),
+])
 REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
 if len(REGISTRY) != len(_contracts):
     raise RuntimeError("Duplicate metric contract")
@@ -208,10 +268,16 @@ def fresh_actor(user):
 
 def authorize(user, key):
     """Global snapshot authorization; limited record scopes use live selectors."""
+    if key not in REGISTRY:
+        raise PermissionDenied
+    return authorize_actor(fresh_actor(user), key)
+
+
+def authorize_actor(actor, key):
+    """Private read helper for a freshly loaded actor; no caller-supplied role."""
     contract = REGISTRY.get(key)
     if contract is None:
         raise PermissionDenied
-    actor = fresh_actor(user)
     if contract.capability == FINANCE_ADMIN:
         if not actor.is_superuser:
             raise PermissionDenied

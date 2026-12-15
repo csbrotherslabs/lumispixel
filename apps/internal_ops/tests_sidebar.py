@@ -87,7 +87,7 @@ class InternalSidebarShellTests(TestCase):
 
 
     def test_iw4_forms_keep_native_submission_and_required_controls(self):
-        for route in ("employee_create", "approval_create", "ai_operations", "billing_operations", "audit", "system"):
+        for route in ("employee_create", "approval_create", "ai_operations", "audit", "system"):
             with self.subTest(route=route):
                 response = self.client.get(reverse("internal_ops:" + route))
                 self.assertEqual(response.status_code, 200)
@@ -101,6 +101,74 @@ class InternalSidebarShellTests(TestCase):
         audit = self.client.get(reverse("internal_ops:audit"))
         self.assertContains(audit, reverse("internal_ops:audit_export"))
         self.assertContains(audit, 'name="reason" maxlength="500" required')
+
+    def test_iw4_billing_forms_keep_native_submission_in_iw9_sections(self):
+        import re
+
+        from apps.accounts.models import PhotographerProfile
+        from apps.billing.models import Plan, Subscription
+
+        Plan.objects.get_or_create(code="free", defaults={
+            "name": "Free", "is_active": True, "customer_selectable": True,
+        })
+        owner = User.objects.create_user(
+            email="iw9-sidebar-billing@example.com", password="Test-password-123",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER,
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        profile = PhotographerProfile.objects.create(
+            user=owner, display_name="IW9 Sidebar Billing", slug="iw9-sidebar-billing",
+        )
+        subscription = Subscription.objects.get(photographer=profile)
+        billing = reverse("internal_ops:billing_operations")
+        action = reverse("internal_ops:request_plan_override")
+
+        def find_form(response, attribute):
+            self.assertEqual(response.status_code, 200)
+            # Scope assertions to the actual form, not the shared logout
+            # form, unrelated buttons, or arbitrary page text.
+            forms = re.findall(r"<form\b[^>]*>.*?</form>", response.content.decode(),
+                               flags=re.DOTALL | re.IGNORECASE)
+            matches = [form for form in forms if attribute in form.split(">", 1)[0]]
+            self.assertEqual(len(matches), 1, attribute)
+            form = matches[0]
+            self.assertIn("lp-internal-form", form)
+            self.assertIn("lp-internal-control", form)
+            self.assertIn('type="submit"', form)
+            return form
+
+        overview = self.client.get(billing)
+        self.assertContains(overview, "Recent workspace subscriptions")
+        self.assertNotContains(overview, "Subscription filters")
+        self.assertNotContains(overview, "Approval filters")
+        self.assertNotContains(overview, action)
+
+        directory = self.client.get(billing, {"section": "subscriptions", "q": "IW9"})
+        form = find_form(directory, 'aria-label="Subscription filters"')
+        self.assertIn('method="get"', form)
+        self.assertIn('name="section" value="subscriptions"', form)
+        self.assertIn('name="q" value="IW9"', form)
+        for name in ("plan", "status", "provider", "interval"):
+            self.assertIn(f'name="{name}"', form)
+
+        approvals = self.client.get(billing, {"section": "approvals"})
+        form = find_form(approvals, 'aria-label="Approval filters"')
+        self.assertIn('method="get"', form)
+        self.assertIn('name="section" value="approvals"', form)
+        self.assertIn('name="approval_status"', form)
+
+        detail = self.client.get(reverse("internal_ops:subscription_detail", args=[subscription.pk]))
+        self.assertContains(detail, 'id="iw9-override-drawer"')
+        form = find_form(detail, f'action="{action}"')
+        self.assertIn('method="post"', form)
+        self.assertIn('name="csrfmiddlewaretoken"', form)
+        self.assertIn(f'name="photographer" value="{profile.pk}"', form)
+        for name in ("plan", "billing_interval", "currency", "pricing_mode", "reason"):
+            with self.subTest(control=name):
+                self.assertRegex(form, rf'<(?:select|textarea)\b(?=[^>]*\bname="{name}")(?=[^>]*\brequired\b)[^>]*>')
+        self.assertIn('name="duration_months"', form)
+        self.assertIn('name="effective_on"', form)
+        self.assertIn("Create approval request", form)
 
     def test_iw4_readonly_customer_actions_and_empty_states(self):
         from django.test import override_settings

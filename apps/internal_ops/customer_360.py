@@ -21,8 +21,11 @@ def _workspace_resources(actor, workspace_id):
     """Private helper: caller must resolve canonical owned workspace first."""
     result={}
     if has_capability(actor,Capability.BILLING_READ):
-        sub=Subscription.objects.filter(photographer_id=workspace_id).values("plan__name","status").first()
+        sub=Subscription.objects.filter(photographer_id=workspace_id).values("pk","plan__name","status").first()
         result["billing"]={"plan":sub["plan__name"],"status":label(Subscription.Status.choices,sub["status"])} if sub else None
+        if sub and has_capability(actor, Capability.FINANCE_PLATFORM_READ):
+            from django.urls import reverse
+            result["billing"]["detail_url"] = reverse("internal_ops:subscription_detail", args=[sub["pk"]])
     if has_capability(actor,Capability.STORAGE_READ):
         # Aggregate only a bounded owner slice, not a whole-platform scan.
         from apps.dashboard.tenant_integrity import consistent

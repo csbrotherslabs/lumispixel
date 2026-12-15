@@ -74,6 +74,15 @@
     </article>
   </div>
 
+  {% if active_terms or pending_terms %}
+  <section class="lpb-section" aria-labelledby="commercial-title">
+    <div class="lpb-section__heading"><div><span class="lpb-eyebrow">Your subscription arrangement</span><h3 id="commercial-title">Commercial terms</h3></div><p>Approved pricing is separate from payment confirmation.</p></div>
+    <div class="lpb-grid lpb-grid--summary">
+      {% if active_terms %}<article class="lpb-card"><span class="lpb-card__label">Current arrangement</span><h3>{{ active_terms.plan.name }}</h3><div class="lpb-metric"><strong>{{ active_terms.amount_display }}</strong><span> / {{ active_terms.get_billing_interval_display|lower }}</span></div><p>{{ active_terms.get_mode_display }} · Effective {{ active_terms.starts_on|date:"M j, Y" }}</p><p>{% if active_terms.ends_on %}Renewal review by {{ active_terms.ends_on|date:"M j, Y" }}{% else %}Indefinite until agreed change{% endif %}</p>{% if active_terms.needs_renewal_review %}<p role="status">Your arrangement requires renewal review. Please contact LumisPixel. No automatic charge or downgrade.</p>{% endif %}</article>{% endif %}
+      {% if pending_terms %}<article class="lpb-card"><span class="lpb-card__label">Approved offer — not active</span><h3>{{ pending_terms.plan.name }}</h3><div class="lpb-metric"><strong>{{ pending_terms.amount_display }}</strong><span> / {{ pending_terms.get_billing_interval_display|lower }}</span></div><p>{{ pending_terms.get_mode_display }} · {% if pending_terms.duration_months %}{{ pending_terms.duration_months }} months{% else %}Indefinite{% endif %}</p><p>Earliest start {{ pending_terms.starts_on|date:"M j, Y" }}. Awaiting customer acceptance and verified payment. Your current plan remains unchanged; payment processing is not enabled.</p></article>{% endif %}
+    </div>
+  </section>
+  {% endif %}
   <section class="lpb-section" aria-labelledby="plans-title">
     <div class="lpb-section__heading">
       <div><span class="lpb-eyebrow">Plan catalog</span><h3 id="plans-title">Plans &amp; launch availability</h3></div>
@@ -96,7 +105,7 @@
         <div class="lpb-plan__action">
           {% if plan.is_current %}
             <button class="lpb-action lpb-action--muted" type="button" disabled><span>Current plan</span><i class="bi bi-check2" aria-hidden="true"></i></button>
-          {% elif plan.selectable %}
+          {% elif plan.selectable and not managed_commercial_terms %}
             <form method="post">{% csrf_token %}<input type="hidden" name="plan" value="{{ plan.code }}"><button class="lpb-action lpb-action--primary" type="submit"><span>Select {{ plan.name }}</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button></form>
           {% elif plan.code == 'enterprise' %}
             <a class="lpb-action lpb-action--outline" href="{% url 'core:contact' %}"><span>Contact Sales</span><i class="bi bi-arrow-right" aria-hidden="true"></i></a>

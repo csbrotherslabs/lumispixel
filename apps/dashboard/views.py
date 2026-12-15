@@ -784,7 +784,7 @@ def clients_workspace(request):
         raise PermissionDenied
     profile = request.studio
     now = timezone.now()
-    balance = ExpressionWrapper(F("total") - F("amount_paid"), output_field=DecimalField(max_digits=12, decimal_places=2))
+    from apps.clients.financial_ledger import ISSUED, with_balances
     upcoming = scope_assigned(ClientSession.objects.all(), request.studio_access).filter(
         client=OuterRef("pk"), starts_at__gte=now,
     ).exclude(status=ClientSession.Status.CANCELLED).order_by("starts_at")
@@ -792,8 +792,8 @@ def clients_workspace(request):
     invoices = ClientInvoice.objects.for_photographer(profile).filter(
         client=OuterRef("pk"),
     ) if can_view_financials else ClientInvoice.objects.none()
-    invoices = invoices.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID]).values("client").annotate(
-        due=Sum(balance)
+    invoices = with_balances(invoices.filter(status__in=ISSUED, currency=profile.default_currency)).order_by().values("client").annotate(
+        due=Sum("balance_due")
     )
     activity = ClientActivity.objects.for_photographer(profile).filter(
         client=OuterRef("pk")
@@ -852,7 +852,7 @@ def clients_workspace(request):
         clients = clients.filter(outstanding_balance=0)
     clients = clients.order_by("last_name", "first_name")
 
-    outstanding_total = (all_clients.outstanding_balances().aggregate(
+    outstanding_total = (all_clients.outstanding_balances().filter(currency=profile.default_currency).aggregate(
         total=Coalesce(Sum("balance_due"), Value(Decimal("0.00")), output_field=DecimalField())
     )["total"] if can_view_financials else Decimal("0.00"))
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -866,7 +866,7 @@ def clients_workspace(request):
         {"label": "New This Month", "value": client_counts["new"], "icon": "bi-person-plus", "note": "Added since the start of the month"},
     ]
     if can_view_financials:
-        summary.append({"label": "Outstanding Balance", "value": f"{profile.default_currency} {outstanding_total:,.2f}", "icon": "bi-wallet2", "note": "Across open invoices"})
+        summary.append({"label": "Outstanding Balance", "value": f"{profile.default_currency} {outstanding_total:,.2f}", "icon": "bi-wallet2", "note": "Open invoices in " + profile.default_currency})
     paginator = Paginator(clients, 12)
     page = paginator.get_page(request.GET.get("page"))
     retained = request.GET.copy()
@@ -3020,8 +3020,10 @@ def client_detail(request, pk):
     )
     can_view_financials = request.studio_access.allows_view("financials")
     invoices = ClientInvoice.objects.for_photographer(profile).filter(client=client) if can_view_financials else ClientInvoice.objects.none()
-    open_invoices = invoices.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID])
-    outstanding = sum((invoice.balance for invoice in open_invoices), Decimal("0.00"))
+    from apps.clients.financial_ledger import ISSUED, with_balances
+    open_invoices = with_balances(invoices.filter(status__in=ISSUED)).filter(balance_due__gt=0)
+    outstanding = open_invoices.filter(currency=profile.default_currency).aggregate(
+        value=Sum("balance_due"))["value"] or Decimal("0.00")
     upcoming = sessions.filter(starts_at__gte=now).exclude(status=ClientSession.Status.CANCELLED).first()
     overdue = open_invoices.filter(due_date__lt=today)
     soon = sessions.filter(starts_at__gte=now, starts_at__lte=now + timezone.timedelta(days=7)).exclude(status=ClientSession.Status.CANCELLED)
@@ -3351,6 +3353,11 @@ def bookings_dashboard(request):
                     return JsonResponse({"ok": False, "error": "Invalid pricing-only request."}, status=400)
                 if session.status == ClientSession.Status.CANCELLED or session.contracts.exclude(status=Contract.Status.VOIDED).exclude(status=Contract.Status.DRAFT).exists():
                     return JsonResponse({"ok": False, "error": "Discard any unsent signed agreement or arrange an amendment before changing pricing."}, status=409)
+                from .schedule_mutations import validate_booking_financial_change
+                try:
+                    validate_booking_financial_change(session, terms)
+                except ValidationError as exc:
+                    return JsonResponse({"ok": False, "error": exc.messages[0]}, status=409)
                 for field, value in terms.items():
                     setattr(session, field, value)
                 session.save(update_fields=[*terms, "updated_at"])
@@ -3721,7 +3728,8 @@ def bookings_dashboard(request):
 
     can_view_financials = request.studio_access.allows_view("financials")
     finance_records = ClientInvoice.objects.for_photographer(profile) if can_view_financials else ClientInvoice.objects.none()
-    open_invoices = finance_records.exclude(status__in=[ClientInvoice.Status.PAID, ClientInvoice.Status.VOID])
+    from apps.clients.financial_ledger import ISSUED, with_balances
+    open_invoices = with_balances(finance_records.filter(status__in=ISSUED)).filter(balance_due__gt=0)
     overdue_invoices = open_invoices.filter(due_date__lt=today)
     tentative = upcoming.filter(status=ClientSession.Status.TENTATIVE)
 
@@ -3740,11 +3748,13 @@ def bookings_dashboard(request):
     period_days = int(revenue_period)
     period_start = today - timedelta(days=period_days - 1)
     previous_start = period_start - timedelta(days=period_days)
-    invoices = finance_records.filter(created_at__date__range=(period_start, today)).exclude(status=ClientInvoice.Status.VOID)
-    previous_total = finance_records.filter(created_at__date__range=(previous_start, period_start - timedelta(days=1))).exclude(status=ClientInvoice.Status.VOID).aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
+    invoices = with_balances(finance_records.filter(created_at__date__range=(period_start, today),
+        currency=profile.default_currency, status__in=ISSUED))
+    previous_total = finance_records.filter(created_at__date__range=(previous_start, period_start - timedelta(days=1)), currency=profile.default_currency, status__in=ISSUED).aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
     revenue_total = invoices.aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
     collected = invoices.aggregate(total=Coalesce(Sum("amount_paid"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
     confirmed = invoices.exclude(status=ClientInvoice.Status.DRAFT).aggregate(total=Coalesce(Sum("total"), Value(Decimal("0.00")), output_field=DecimalField()))["total"]
+    pending = invoices.aggregate(value=Sum("balance_due"))["value"] or Decimal("0.00")
     change = ((revenue_total - previous_total) / previous_total * 100) if previous_total else None
 
     stage_counts = {row["status"]: row["count"] for row in all_sessions.values("status").annotate(count=Count("id"))}
@@ -3785,11 +3795,11 @@ def bookings_dashboard(request):
             {"label": "Upcoming Bookings", "value": upcoming.count(), "icon": "bi-calendar2-check", "context": "Tentative and confirmed sessions"},
             {"label": "Bookings This Month", "value": all_sessions.filter(starts_at__date__gte=month_start, starts_at__date__lt=next_month).exclude(status=ClientSession.Status.CANCELLED).count(), "icon": "bi-calendar3", "context": today.strftime("%B %Y")},
             {"label": "Pending Confirmations", "value": tentative.count(), "icon": "bi-clock-history", "context": "Tentative upcoming sessions"},
-            *([{"label": "Booking Revenue", "value": f"{profile.default_currency} {revenue_total:,.2f}", "icon": "bi-graph-up-arrow", "context": revenue_periods[revenue_period]}] if can_view_financials else []),
+            *([{"label": "Issued Invoice Value", "value": f"{profile.default_currency} {revenue_total:,.2f}", "icon": "bi-graph-up-arrow", "context": revenue_periods[revenue_period]}] if can_view_financials else []),
         ],
         "today_focus": focus[:5], "today_sessions": today_sessions, "upcoming_bookings": upcoming_bookings,
         "booking_stages": booking_stages, "revenue_period": revenue_period, "revenue_periods": revenue_periods.items(),
-        "revenue_summary": {"has_data": invoices.exists(), "total": revenue_total, "confirmed": confirmed, "pending": revenue_total - collected, "collected": collected, "change": change, "change_abs": abs(change) if change is not None else None},
+        "revenue_summary": {"has_data": invoices.exists(), "total": revenue_total, "confirmed": confirmed, "pending": pending, "collected": collected, "change": change, "change_abs": abs(change) if change is not None else None},
         "recent_booking_activity": recent_activity,
         "booking_clients": scope_assigned(Client.objects.all(), request.studio_access).order_by("first_name", "last_name"),
         "schedule_members": StudioMembership.objects.filter(
@@ -3900,7 +3910,7 @@ def booking_detail(request, pk):
             {"label": label, "complete": completed[index], "current": index == next_step}
             for index, label in enumerate(("Draft created", "Photographer signed", "Sent to client", "Client viewed", "Client signed"))
         ]
-    invoices = list(ClientInvoice.objects.for_photographer(profile).filter(booking=booking)) if can_view_financials else []
+    invoices = list(ClientInvoice.objects.for_photographer(profile).filter(booking=booking).prefetch_related("credits")) if can_view_financials else []
     currency_totals = {}
     for invoice in invoices:
         if invoice.status in (ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID):
@@ -5325,11 +5335,16 @@ def financial_transaction_export(request):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def financial_transaction_bulk(request):
     """Validate the complete selection before performing a bulk mutation or download."""
     values, action = request.POST.getlist("records"), request.POST.get("action", "")
     from .route_permissions import require_dispatch_action
+    from .schedule_mutations import refreshed_schedule_access
+    refreshed_schedule_access(request)
     access = request.studio_access
+    if not access.allows_view("financials"):
+        raise PermissionDenied
     mapping = {"capabilities": "view", "download": "view", "export": "view", "note": "update", "remind": "update", "mark_sent": "update", "void": "update"}
     if access.membership is not None:
         require_dispatch_action(access, "financials", action, mapping)
@@ -5357,14 +5372,20 @@ def _action_errors(exc):
 
 @photographer_workspace_required
 @require_POST
+@transaction.atomic
 def financial_action(request, action):
+    from .schedule_mutations import refreshed_schedule_access
+    refreshed_schedule_access(request)
     if request.studio_access.membership is not None:
         from .route_permissions import require_dispatch_action
-        require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create"})
+        require_dispatch_action(request.studio_access, "financials", action, {"payment":"create","refund":"create","credit":"create","credit_apply":"create"})
+        if action == "credit_apply" and not request.studio_access.allows_action("financials.update"):
+            raise PermissionDenied
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     """Run a confirmed financial mutation and return refresh targets to the client."""
-    handlers = {"payment": record_payment, "refund": issue_refund, "credit": add_credit}
+    from .financial_actions import use_credit
+    handlers = {"payment": record_payment, "refund": issue_refund, "credit": add_credit, "credit_apply": use_credit}
     if action not in handlers:
         return JsonResponse({"error": "Unknown financial action."}, status=404)
     if request.POST.get("confirmed") != "yes":
@@ -5385,14 +5406,31 @@ def financial_action(request, action):
                 "confirm_url": reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment"]),
                 "discard_url": reverse("photographer_workspace:invoice_action", args=[invoice.pk, "payment_discard"]),
                 "detail_url": reverse("photographer_workspace:invoice_view", args=[invoice.pk])})
+        if action == "credit_apply":
+            from apps.clients.models import InvoiceCredit
+            try:
+                credit_id = int(request.POST.get("credit", ""))
+            except (TypeError, ValueError):
+                raise ValidationError("Select a valid credit.")
+            key = request.POST.get("submission_key", "").strip()
+            if not key:
+                raise ValidationError("A submission key is required to apply credit.")
+            record = use_credit(request.studio, credit_id, request.POST.get("amount"), submission_key=key)
+            if request.POST.get("return_to_record") == "yes":
+                messages.success(request, "Credit application recorded.")
+                return redirect("photographer_workspace:financial_record_detail", record_type="credit", pk=record.pk)
+            return JsonResponse({"ok": True, "record_id": record.pk, "invoice_id": record.invoice_id})
         record, duplicate = handlers[action](request.studio, request.POST)
     except ValidationError as exc:
+        if action == "credit_apply" and request.POST.get("return_to_record") == "yes":
+            messages.error(request, str(exc))
+            return redirect("photographer_workspace:transactions")
         return JsonResponse({"errors": _action_errors(exc)}, status=400)
     invoice = record.payment.invoice if isinstance(record, PaymentRefund) else record.invoice
     return JsonResponse({
         "ok": True, "duplicate": duplicate, "record_type": record.__class__.__name__, "record_id": record.pk,
         "invoice_id": invoice.pk, "detail_url": reverse("photographer_workspace:financial_record_detail", args=[action, record.pk]),
-        "message": {"payment": "Payment recorded.", "refund": "Refund completed.", "credit": "Credit added."}[action],
+        "message": {"payment": "Payment recorded.", "refund": "Refund recorded. No funds were transferred.", "credit": "Credit issued."}[action],
     })
 
 
@@ -5404,6 +5442,7 @@ def financial_record_detail_view(request, record_type, pk):
                                      getattr(request.studio, "default_currency", "USD"))
     if detail is None:
         return JsonResponse({"error": "This financial record was not found."}, status=404)
+    detail["can_apply"] = detail.get("can_apply", False) and (request.studio_access.membership is None or (request.studio_access.allows_action("financials.create") and request.studio_access.allows_action("financials.update")))
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         if record_type == "invoice":
             return redirect(detail["invoice_url"])
@@ -5434,17 +5473,19 @@ def invoices_workspace(request):
     today = timezone.localdate()
     invoices = ClientInvoice.objects.for_photographer(profile).select_related("client", "booking")
     total_count = invoices.count()
-    overdue_query = Q(due_date__lt=today, status__in=[ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID])
+    from apps.clients.financial_ledger import ISSUED, with_balances
+    invoices = with_balances(invoices)
+    open_query = Q(status__in=ISSUED, balance_due__gt=0)
+    overdue_query = open_query & Q(due_date__lt=today)
     summary = {
         "draft": invoices.filter(status=ClientInvoice.Status.DRAFT).count(),
         "sent": invoices.filter(status=ClientInvoice.Status.SENT).exclude(overdue_query).count(),
-        "outstanding": invoices.filter(status__in=[ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID]).count(),
+        "outstanding": invoices.filter(open_query).count(),
         "overdue": invoices.filter(overdue_query).count(),
         "paid": invoices.filter(status=ClientInvoice.Status.PAID).count(),
     }
-    financial_totals = list(invoices.exclude(status__in=[ClientInvoice.Status.DRAFT, ClientInvoice.Status.VOID]).order_by().values("currency").annotate(invoiced=Sum("total"), paid=Sum("amount_paid")))
-    for totals in financial_totals:
-        totals["balance"] = totals["invoiced"] - totals["paid"]
+    financial_totals = list(invoices.filter(status__in=ISSUED).order_by().values("currency").annotate(
+        invoiced=Sum("total"), paid=Sum("amount_paid"), balance=Sum("balance_due")))
     selected = {key: request.GET.get(key, "").strip() for key in ("q", "status", "client", "due_from", "due_to")}
     if selected["q"]:
         invoices = invoices.filter(
@@ -5453,7 +5494,7 @@ def invoices_workspace(request):
             Q(booking__session_type__icontains=selected["q"])
         )
     if selected["status"] == "outstanding":
-        invoices = invoices.filter(status__in=[ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID])
+        invoices = invoices.filter(open_query)
     elif selected["status"] == "overdue":
         invoices = invoices.filter(overdue_query)
     elif selected["status"] in ClientInvoice.Status.values:
@@ -5467,7 +5508,7 @@ def invoices_workspace(request):
             except ValueError:
                 selected[key] = ""
     active_filters = any(selected.values())
-    page = Paginator(invoices.order_by("due_date", "-created_at"), 15).get_page(request.GET.get("page"))
+    page = Paginator(invoices.prefetch_related("credits").order_by("due_date", "-created_at", "-pk"), 15).get_page(request.GET.get("page"))
     for invoice in page:
         invoice.is_overdue = invoice.due_date and invoice.due_date < today and invoice.status in {
             ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID}
@@ -5481,7 +5522,11 @@ def invoices_workspace(request):
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def invoice_create(request):
+    if request.method == "POST":
+        from .schedule_mutations import refreshed_schedule_access
+        refreshed_schedule_access(request, operations=("financials.create",))
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     booking_id = request.GET.get("booking")
@@ -5510,7 +5555,11 @@ def invoice_create(request):
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def invoice_edit(request, pk):
+    if request.method == "POST":
+        from .schedule_mutations import refreshed_schedule_access
+        refreshed_schedule_access(request, operations=("financials.update",))
     if not request.studio_access.allows_view("financials"):
         return HttpResponse(status=403)
     invoice = get_object_or_404(ClientInvoice.objects.for_photographer(request.studio).prefetch_related("line_items", "payment_schedule"), pk=pk)
@@ -5547,7 +5596,7 @@ def invoice_view(request, pk):
     tab = request.GET.get("tab", "invoice")
     context["tab"] = tab if tab in {"invoice", "payments", "receipts", "documents", "notes"} else "invoice"
     context["payment_history"] = payments
-    context["payment_progress"] = min(100, int(invoice.amount_paid / invoice.total * 100)) if invoice.total else 0
+    context["payment_progress"] = min(100, int((invoice.total - invoice.balance) / invoice.total * 100)) if invoice.total else 0
     return render(request, "photographer_workspace/invoices/detail.html", context)
 
 
@@ -5561,10 +5610,23 @@ def invoice_action(request, pk, action):
         return HttpResponse(status=403)
     profile = request.studio
     with transaction.atomic():
-        type(profile).objects.select_for_update().get(pk=profile.pk)
+        from .schedule_mutations import refreshed_schedule_access
+        from .route_permissions import require_dispatch_action
+        refreshed_schedule_access(request)
+        if request.studio_access.membership is not None:
+            require_dispatch_action(request.studio_access, "financials", action, {"duplicate":"create","send":"update","resend":"update","void":"update","payment_review":"create","payment_resume":"update","payment_discard":"delete","payment":"create","payment_reverse":"update","receipt":"view"})
+        if not request.studio_access.allows_view("financials"):
+            raise PermissionDenied
         invoice = get_object_or_404(ClientInvoice.objects.for_photographer(profile).select_for_update(of=("self",)), pk=pk)
         if action == "duplicate":
             source = ClientInvoice.objects.prefetch_related("line_items", "payment_schedule").get(pk=invoice.pk)
+            if source.booking_id:
+                from .invoices import validate_booking_invoice
+                try:
+                    validate_booking_invoice(source.booking, profile, source.client, source.currency, source.total)
+                except ValidationError as exc:
+                    messages.error(request, "; ".join(exc.messages))
+                    return redirect("photographer_workspace:invoice_view", pk=source.pk)
             duplicate = ClientInvoice.objects.create(photographer=profile, client=source.client, booking=source.booking,
                 invoice_number=next_invoice_number(profile), issue_date=timezone.localdate(), due_date=timezone.localdate() + timedelta(days=source.payment_terms),
                 payment_terms=source.payment_terms, currency=source.currency, subtotal=source.subtotal, discount_total=source.discount_total,
@@ -5589,7 +5651,7 @@ def invoice_action(request, pk, action):
                     InvoiceActivity.objects.create(photographer=profile, invoice=invoice, action="email_queued", description=f"Invoice email outbox #{delivery.pk}: {delivery.get_status_display()}.")
                     messages.success(request, f"Invoice email status: {delivery.get_status_display()}.")
         elif action == "void":
-            if invoice.status in {ClientInvoice.Status.PAID, ClientInvoice.Status.VOID} or invoice.amount_paid > 0:
+            if invoice.status in {ClientInvoice.Status.PAID, ClientInvoice.Status.VOID} or invoice.amount_paid > 0 or invoice.credits.exists() or invoice.payments.exists():
                 messages.error(request, "Paid, partially paid, or already void invoices cannot be voided.")
             else:
                 invoice.status = ClientInvoice.Status.VOID; invoice.save(update_fields=["status"])

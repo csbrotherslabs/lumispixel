@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage, storages
@@ -72,14 +74,11 @@ class ClientQuerySet(PhotographerOwnedQuerySet):
         ).exclude(status=ClientSession.Status.CANCELLED)
 
     def outstanding_balances(self):
-        balance = ExpressionWrapper(
-            F("total") - F("amount_paid"),
-            output_field=DecimalField(max_digits=12, decimal_places=2),
-        )
-        return ClientInvoice.objects.filter(
-            client__in=self,
-            photographer_id=F("client__photographer_id"),
-        ).exclude(status__in=(ClientInvoice.Status.PAID, ClientInvoice.Status.VOID)).annotate(balance_due=balance)
+        from .financial_ledger import ISSUED, with_balances
+        from apps.dashboard.tenant_integrity import consistent
+        return with_balances(consistent(ClientInvoice.objects.filter(
+            client__in=self, photographer_id=F("client__photographer_id"),
+            status__in=ISSUED))).filter(balance_due__gt=0)
 
     def recent_activity(self, since=None):
         activities = ClientActivity.objects.filter(
@@ -917,7 +916,11 @@ class ClientInvoice(PhotographerOwnedModel):
 
     @property
     def balance(self):
-        return self.total - self.amount_paid
+        """Current amount due, separating cash from non-cash settlement."""
+        from .financial_ledger import credit_applied
+        applied = sum((credit_applied(c) for c in self.credits.all()
+                       if c.photographer_id == self.photographer_id), Decimal("0")) if self.pk else Decimal("0")
+        return max(Decimal("0"), self.total - self.amount_paid - applied)
 
     @property
     def is_locked(self):
@@ -1008,7 +1011,7 @@ class InvoicePayment(PhotographerOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["photographer", "status", "paid_at"], name="payment_owner_status_date")]
+        indexes = [models.Index(fields=["photographer", "status", "paid_at"], name="payment_owner_status_date"), models.Index(fields=["paid_at", "invoice"], condition=Q(status="completed"), name="iw9_payment_completed_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
             models.CheckConstraint(condition=Q(processor_fee__gte=0), name="payment_fee_nonnegative"),
@@ -1039,7 +1042,7 @@ class PaymentRefund(PhotographerOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["photographer", "status", "refunded_at"], name="refund_owner_status_date")]
+        indexes = [models.Index(fields=["photographer", "status", "refunded_at"], name="refund_owner_status_date"), models.Index(fields=["refunded_at", "payment"], condition=Q(status="completed"), name="iw9_refund_completed_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="refund_amount_positive"),
             models.UniqueConstraint(fields=["photographer", "submission_key"], condition=~Q(submission_key=""), name="refund_owner_submission_unique"),
@@ -1082,3 +1085,22 @@ class InvoiceCredit(PhotographerOwnedModel):
     def clean(self):
         if self.invoice_id and self.photographer_id != self.invoice.photographer_id:
             raise ValidationError({"invoice": "The invoice must belong to this photographer."})
+
+
+
+class CreditApplication(models.Model):
+    """Observed non-cash consumption. No historical dates are inferred."""
+    credit = models.ForeignKey(InvoiceCredit, on_delete=models.CASCADE, related_name="applications")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    submission_key = models.CharField(max_length=64, blank=True)
+    applied_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-applied_at", "-pk"]
+        indexes = [models.Index(fields=["credit", "-applied_at"], name="credit_application_recent"), models.Index(fields=["applied_at", "currency"], name="iw9_credit_applied_date")]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="credit_application_positive"),
+            models.UniqueConstraint(fields=["credit", "submission_key"], condition=~Q(submission_key=""),
+                                    name="credit_application_submission"),
+        ]
