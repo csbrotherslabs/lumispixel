@@ -152,9 +152,6 @@ class SupportBrowserTests(StaticLiveServerTestCase):
                     and response.url == self.live_server_url + reverse("internal_ops:ticket_detail", args=[reference])) as note_response:
                 staff_page.get_by_role("button", name="Add internal note").click()
             self.assertEqual(note_response.value.status, 302)
-            self.assertTrue(SupportTicketComment.objects.filter(ticket__reference=reference,
-                body="Private investigation", is_internal=True).exists(),
-                "Staff note POST did not persist the private comment")
             expect(staff_page.get_by_text("Private investigation")).to_be_visible()
             staff_page.locator("#iw8-public-draft").select_option(index=1)
             staff_page.locator('[data-target="staff-reply-body"] [data-insert-draft]').click()
@@ -183,3 +180,10 @@ class SupportBrowserTests(StaticLiveServerTestCase):
             staff.close()
             context.close()
             browser.close()
+
+        # Playwright's sync API runs an event loop; use Django's synchronous
+        # ORM only after that context exits. Retain durable evidence as well
+        # as the immediate visible-note and customer-isolation assertions.
+        self.assertEqual(SupportTicketComment.objects.filter(ticket__reference=reference,
+            body="Private investigation", is_internal=True).count(), 1,
+            "Staff note POST must persist exactly one private comment")
