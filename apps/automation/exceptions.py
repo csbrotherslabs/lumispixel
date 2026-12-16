@@ -3,6 +3,8 @@
 Only evidence clears a finding. Reconciliation never sends email or replays
 handlers; explicit operator retry delegates to governed domain services.
 """
+from uuid import UUID
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -30,18 +32,26 @@ def _audit(row, actor, action, reason=""):
                                 "assigned_to_id": str(row.assigned_to_id) if row.assigned_to_id else None})
 
 
+def _native_key(qs, value):
+    return qs.model._meta.pk.to_python(value)
+
+
 def _source_row(source, source_id, definitions):
     entry = definitions.get(source)
     if not entry:
         return None
     qs, _ = entry
     # Source lock precedes exception lock. Never lock unrelated joined rows.
-    return qs.select_for_update(of=("self",)).filter(pk=source_id).first()
+    return qs.select_for_update(of=("self",)).filter(pk=_native_key(qs, source_id)).first()
 
 
 @transaction.atomic
 def refresh(source, source_id, definitions=None):
     definitions = sources() if definitions is None else definitions
+    if source in definitions:
+        source_id = str(_native_key(definitions[source][0], source_id))
+    else:
+        source_id = str(source_id)
     data = _source_row(source, source_id, definitions)
     code, evidence = assess(source, data)
     row = ExceptionRecord.objects.select_for_update().filter(source=source, source_id=source_id).first()
@@ -84,10 +94,13 @@ def reconcile(limit=25):
         # Serialize cursor advancement; rollback the cursor if a scan fails.
         with transaction.atomic():
             cursor, _ = ExceptionScanCursor.objects.select_for_update().get_or_create(source=source)
-            ids = list(qs.filter(predicate, pk__gt=cursor.last_pk).order_by("pk").values_list("pk", flat=True)[:limit])
+            candidates = qs.filter(predicate)
+            if cursor.last_pk:
+                candidates = candidates.filter(pk__gt=_native_key(qs, cursor.last_pk))
+            ids = list(candidates.order_by("pk").values_list("pk", flat=True)[:limit])
             for pk in ids:
                 refresh(source, pk, definitions)
-            cursor.last_pk = ids[-1] if len(ids) == limit else 0
+            cursor.last_pk = str(ids[-1]) if len(ids) == limit else ""
             cursor.last_completed_at = timezone.now() if len(ids) < limit else cursor.last_completed_at
             cursor.save(update_fields=["last_pk", "last_completed_at"])
             discovered += len(ids)
@@ -142,8 +155,11 @@ def transition(*, exception_id, user, action, reason, assignee_id=None):
         row.evidence = "pending"
         row.save(update_fields=["evidence"])
     elif action == "assign":
-        if not isinstance(assignee_id, int) or not 0 < assignee_id < 2**63:
-            raise ValidationError("Select an eligible administrator.")
+        try:
+            # The user model has a UUID primary key, not an integer employee ID.
+            assignee_id = UUID(str(assignee_id))
+        except (ValueError, TypeError, AttributeError):
+            raise ValidationError("Select an eligible administrator.") from None
         assignee = get_user_model().objects.filter(pk=assignee_id, is_active=True, is_superuser=True).first()
         if assignee is None:
             raise ValidationError("Select an eligible administrator.")

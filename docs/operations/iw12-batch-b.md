@@ -43,3 +43,8 @@ Run on isolated PostgreSQL:
     python manage.py makemigrations --check --dry-run --settings=config.settings_test
 
 Existing full CI is preserved. New focused tests cover evidence separation, bounded cursors, stale/missing evidence, recovery budget, operator audit and endpoint authorization. Runtime results are not claimed until measured. Batch C owns transport retry classification, provider recipient outcomes, suppression and email recovery; Batch D owns metrics/alert integration; Batch E owns rendered workspace; Batch F owns scale tuning and concurrency/security matrix. No production deployment.
+
+
+### Mixed source identity correction
+
+The exception directory uses a canonical string source identifier because User has a UUID primary key and execution tables use integer keys. Scan cursors serialize the native key but decode through the source model before filtering/ordering, never lexicographically compare numeric identifiers. Assignment accepts a UUID and retains active-superuser checks. Migration 0004 preserves existing exception and audit identities, converts any representable historical account UUIDs, and resets discovery cursors for safe deduplicated replay. It is intentionally forward-only because UUID values cannot be converted losslessly to bigint. No production migration was executed.

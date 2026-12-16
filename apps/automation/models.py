@@ -51,7 +51,8 @@ class OperationalException(models.Model):
         RESOLVED = "resolved", "Resolved"
 
     source = models.CharField(max_length=64)
-    source_id = models.PositiveBigIntegerField()
+    # Source models use both integer and UUID primary keys.
+    source_id = models.CharField(max_length=64)
     code = models.CharField(max_length=64)
     evidence = models.CharField(max_length=64, default="observed")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
@@ -70,5 +71,6 @@ class OperationalException(models.Model):
 
 class ExceptionScanCursor(models.Model):
     source = models.CharField(max_length=64, primary_key=True)
-    last_pk = models.PositiveBigIntegerField(default=0)
+    # Store the native key losslessly; decode through the source model for scans.
+    last_pk = models.CharField(max_length=64, blank=True, default="")
     last_completed_at = models.DateTimeField(null=True, blank=True)

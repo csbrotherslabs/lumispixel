@@ -32,8 +32,7 @@ def exception_directory(request):
 @require_POST
 def exception_action(request, exception_id):
     try:
-        assignee = request.POST.get("assignee_id")
-        assignee_id = int(assignee) if assignee else None
+        assignee_id = request.POST.get("assignee_id") or None
         row = transition(exception_id=exception_id, user=request.user, action=request.POST.get("action"),
                          reason=request.POST.get("reason"), assignee_id=assignee_id)
     except OperationalException.DoesNotExist:

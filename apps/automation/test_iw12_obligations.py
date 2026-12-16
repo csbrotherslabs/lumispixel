@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import UUID
 from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -63,7 +64,7 @@ class ObligationTests(TestCase):
         self.assertTrue(OperationalException.objects.filter(source="platform", source_id=self.job.pk).exists())
         reconcile(limit=1)
         self.assertTrue(OperationalException.objects.filter(source="platform", source_id=other.pk).exists())
-        self.assertEqual(ExceptionScanCursor.objects.get(source="platform").last_pk, other.pk)
+        self.assertEqual(ExceptionScanCursor.objects.get(source="platform").last_pk, str(other.pk))
 
     def test_intent_creation_is_not_transport_acceptance(self):
         intent = EmailIntent.objects.create(key="a"*64, event_key="secure", kind="account.verify")
@@ -136,6 +137,8 @@ class ObligationTests(TestCase):
         self.assertEqual(self.client.get(directory).json()["results"][0]["id"], row.pk)
         self.assertEqual(self.client.get(action).status_code, 405)
         self.assertEqual(self.client.post(action, {"action":"assign", "reason":"Owner", "assignee_id":self.admin.pk}).status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual(row.assigned_to_id, self.admin.pk)
         csrf = Client(enforce_csrf_checks=True)
         csrf.force_login(self.admin)
         self.assertEqual(csrf.post(action, {"action":"acknowledge", "reason":"Missing CSRF"}).status_code, 403)
@@ -158,6 +161,8 @@ class ObligationTests(TestCase):
         with self.settings(EMAIL_RECONCILIATION_START=(now-timedelta(days=1)).isoformat()):
             row = refresh("business.account_verification", user.pk)
             self.assertEqual(row.code, "missing_business_email")
+            self.assertEqual(row.source_id, str(user.pk))
+            self.assertEqual(refresh("business.account_verification", user.pk.hex).pk, row.pk)
             EmailDelivery.objects.create(idempotency_key="d"*64, event_key=f"account.verify:{user.pk}:synthetic",
                 subject="Synthetic", plain_body="", recipients=["synthetic@example.invalid"])
             row = refresh("business.account_verification", user.pk)
@@ -171,3 +176,38 @@ class ObligationTests(TestCase):
         with self.assertRaises(ValidationError):
             transition(exception_id=row.pk, user=self.admin, action="resolve", reason="Repeated")
         self.assertEqual(InternalAuditEvent.objects.filter(action="automation.exception.resolve").count(), 1)
+
+
+    def test_uuid_cursor_preserves_native_order_and_wraps(self):
+        now = timezone.now()
+        keys = [UUID("80000000-0000-4000-8000-000000000001"),
+                UUID("f0000000-0000-4000-8000-000000000002")]
+        for i, key in enumerate(keys):
+            user = User.objects.create_user(id=key, email=f"iw12-uuid-{i}@example.invalid",
+                password="test-pass", account_status="pending_email_verification", email_verified=False)
+            User.objects.filter(pk=user.pk).update(date_joined=now-timedelta(hours=1))
+        source = "business.account_verification"
+        with self.settings(EMAIL_RECONCILIATION_START=(now-timedelta(days=1)).isoformat()):
+            reconcile(limit=1)
+            self.assertEqual(ExceptionScanCursor.objects.get(source=source).last_pk, str(keys[0]))
+            reconcile(limit=1)
+            self.assertEqual(ExceptionScanCursor.objects.get(source=source).last_pk, str(keys[1]))
+            reconcile(limit=1)
+            self.assertEqual(ExceptionScanCursor.objects.get(source=source).last_pk, "")
+            reconcile(limit=1)
+            self.assertEqual(set(OperationalException.objects.filter(source=source).values_list("source_id", flat=True)),
+                             {str(key) for key in keys})
+
+    def test_assignment_validates_uuid_and_active_superuser(self):
+        row = refresh("platform", self.job.pk)
+        url = reverse("internal_ops:automation_exception_action", args=[row.pk])
+        self.client.force_login(self.admin)
+        for invalid in ("not-a-uuid", "123", str(self.studio.user_id), "ffffffff-ffff-ffff-ffff-ffffffffffff"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.client.post(url, {"action": "assign", "reason": "Test",
+                                                       "assignee_id": invalid}).status_code, 400)
+        row.refresh_from_db()
+        self.assertIsNone(row.assigned_to_id)
+        transition(exception_id=row.pk, user=self.admin, action="assign", reason="Verified", assignee_id=self.admin.pk)
+        row.refresh_from_db()
+        self.assertEqual(row.assigned_to_id, self.admin.pk)
