@@ -100,7 +100,7 @@ jobs:
       - name: Run IW11 monitoring foundation and concurrency acceptance
         run: |
           set -o pipefail
-          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation apps.internal_ops.test_iw11_dependency_monitoring apps.internal_ops.test_iw11_external_monitoring apps.internal_ops.test_iw11_incidents apps.internal_ops.test_iw11_reliability --verbosity 2 2>&1 | tee iw11-foundation.log
+          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation apps.internal_ops.test_iw11_dependency_monitoring apps.internal_ops.test_iw11_external_monitoring apps.internal_ops.test_iw11_incidents apps.internal_ops.test_iw11_reliability apps.internal_ops.test_iw11_workspace --verbosity 2 2>&1 | tee iw11-foundation.log
           python scripts/report_test_skips.py iw11-foundation.log --no-skips
       - name: Measure IW11 baseline and candidate System GET
         run: |
@@ -247,6 +247,19 @@ jobs:
         with:
           name: iw10-resource-browser
           path: iw10-resource-browser.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW11 System Health workspace browser acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw11_workspace_browser_acceptance --verbosity 2 2>&1 | tee iw11-workspace-browser.log
+          python scripts/report_test_skips.py iw11-workspace-browser.log --no-skips
+      - name: Preserve IW11 workspace browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw11-workspace-browser
+          path: iw11-workspace-browser.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW10 processing browser acceptance

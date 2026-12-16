@@ -28,7 +28,7 @@ def workspace(user,actor,section):
         links += [("reliability","Capacity & Reliability",reverse("internal_ops:system_reliability")),
                   ("evidence","Data Evidence",root+"?section=evidence")]
     return {"system_section":section,"system_navigation":[{"key":k,"label":l,"url":u} for k,l,u in links],
-            "platform_access":platform}
+            "platform_access":platform,"can_run_checks":has_capability(user,Capability.SYSTEM_RUN_CHECKS,actor)}
 
 
 def decorate_checks(checks):
@@ -37,7 +37,7 @@ def decorate_checks(checks):
         bp = capacity_bp(c["key"], c["metric_values"])
         c["capacity_percent"] = bp/100 if bp is not None else None
         c["capacity_bar"] = min(100,bp/100) if bp is not None else None
-    return checks
+    return format_measurements(checks)
 
 
 def evidence_groups(checks):
@@ -90,3 +90,38 @@ def history_charts(points, labels):
         charts.append({"label":labels[key],"segments":segments,"coords":coords,"scale":scale,
             "known":len(known),"expected":len(points),"latest":values[-1],"first_day":points[0]["day"],"last_day":points[-1]["day"]})
     return charts[:4]
+
+
+def worker_summary(checks):
+    by_key={c["key"]:c for c in checks}
+    worker=by_key.get("platform.worker_responses",{})
+    queue=by_key.get("platform.queue_backlog",{})
+    scheduler=by_key.get("platform.scheduler",{})
+    ready=queue.get("metric_values",{})
+    count=worker.get("metric_values",{}).get("responding_workers")
+    return [
+        {"label":"Responding workers","value":count,"note":"Observed replies, not fleet inventory","icon":"hdd-network"},
+        {"label":"Ready messages","value":sum(ready.values()) if ready else None,"note":"Configured broker queues only","icon":"layers"},
+        {"label":"Dispatcher heartbeat","value":scheduler.get("status_label","Unavailable"),"note":"Task execution, not Beat process health","icon":"clock"},
+    ]
+
+
+def format_measurements(checks):
+    """Keep exact numeric evidence in the drawer; simplify read-only capacity displays."""
+    for c in checks:
+        for m in c["metrics"]:
+            label,value=m["label"],m["value"]
+            if "(bytes)" in label:
+                for suffix,scale in (("TiB",1024**4),("GiB",1024**3),("MiB",1024**2),("KiB",1024)):
+                    if value>=scale:
+                        m["display"]=f"{value/scale:,.2f} {suffix}"
+                        break
+                else:
+                    m["display"]=f"{value:,} B"
+            elif "bytes/s" in label:
+                m["display"]=f"{value/1024**2:,.2f} MiB/s" if value>=1024**2 else f"{value:,} B/s"
+            elif "basis points" in label:
+                m["display"]=f"{value/100:,.1f}%"
+            else:
+                m["display"]=f"{value:,}"
+    return checks

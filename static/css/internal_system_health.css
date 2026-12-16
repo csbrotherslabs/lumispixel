@@ -67,3 +67,5 @@
 .sh-workspace .sh-drawer header h2{font-size:20px;line-height:1.3;color:var(--sh-ink)}
 .sh-drawer header button{min-width:44px;min-height:44px;color:var(--sh-ink)}
 @media(max-width:540px){.sh-filter{grid-template-columns:minmax(0,1fr)}.sh-table{min-width:500px}.sh-chart{padding:10px}.sh-actions>form{max-width:100%}}
+
+.sh-workspace .sh-heading>div{min-width:0;overflow-wrap:anywhere}.sh-workspace .sh-panel-head>div{min-width:0;overflow-wrap:anywhere}.sh-workspace .sh-kpi small{min-width:0}.sh-workspace .sh-filter :is(select,input,button){height:42px;min-height:42px;max-height:42px}.sh-workspace .sh-text-button{min-height:44px}.sh-workspace .sh-nav a{min-height:40px;display:flex;align-items:center;box-sizing:border-box}

@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import Http404
-from .system_presentation import workspace, decorate_checks, evidence_groups, overview_metrics, WORKERS
+from .system_presentation import workspace, decorate_checks, evidence_groups, overview_metrics, WORKERS, worker_summary
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
@@ -56,6 +56,8 @@ def system_monitor(request):
     context.update(employee=actor, is_internal_superuser=request.user.is_superuser,
         can_run_checks=can_run_checks, checks=checks)
     if section in ("infrastructure", "workers", "evidence"):
+        if section == "workers":
+            context["worker_metrics"] = worker_summary(checks)
         context["evidence_groups"] = evidence_groups(checks if section == "evidence" else [
             c for c in checks if (c["key"] in WORKERS) == (section == "workers")])
         return render(request, "internal_ops/system/monitor.html", context)
