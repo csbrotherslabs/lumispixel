@@ -1,0 +1,278 @@
+"""Transactional, evidence-driven incident lifecycle and durable inbox delivery."""
+from datetime import timedelta
+import logging
+
+from django.db import transaction
+from django.utils import timezone
+
+from .incident_policies import POLICIES, ESCALATION_MINUTES, classify
+from .monitoring_contracts import display_status, registry, safe_metrics
+from .models import (DependencyHealthState, EmployeeProfile, IncidentEvent, IncidentNotification,
+    InternalAuditEvent, MaintenanceWindow, MonitoringAlertState, SystemAlert, SystemIncident)
+
+logger = logging.getLogger(__name__)
+
+
+def event(incident, kind, now, *, observation=None, actor=None, detail="", notify=False):
+    row = IncidentEvent.objects.create(incident=incident, kind=kind, created_at=now, actor=actor,
+        evidence_id=observation.pk if observation else None,
+        evidence_at=(observation.source_observed_at or observation.observed_at) if observation else None, detail=detail)
+    if notify:
+        IncidentNotification.objects.create(incident=incident, event=row, kind=kind, due_at=now)
+    return row
+
+
+def locked_state(key):
+    return MonitoringAlertState.objects.select_for_update().get_or_create(dependency=key)[0]
+
+
+def _alert(contract, severity, now):
+    alert, created = SystemAlert.objects.select_for_update().get_or_create(key=contract.key, defaults={
+        "component": contract.component, "title": contract.label + " condition",
+        "message": "Review current monitoring evidence.", "severity": severity})
+    if not created:
+        if alert.status == "resolved":
+            alert.status = "open"
+            alert.acknowledged_at = alert.acknowledged_by = None
+        alert.resolved_at = alert.resolved_by = None
+        alert.severity = severity
+        alert.save(update_fields=["status", "acknowledged_at", "acknowledged_by", "resolved_at",
+                                  "resolved_by", "severity", "last_seen_at"])
+    return alert
+
+
+@transaction.atomic
+def evaluate(contract, observation, *, now=None):
+    policy = POLICIES.get(contract.key)
+    if not policy:
+        return
+    now = now or timezone.now()
+    state = locked_state(contract.key)
+    stamp = observation.source_observed_at or observation.observed_at
+    if state.last_sample_at and stamp <= state.last_sample_at:
+        return
+    if state.policy_version != policy.version or (state.last_sample_at and
+            stamp-state.last_sample_at > timedelta(seconds=contract.freshness)):
+        state.failure_count = state.recovery_count = 0
+        state.first_failure_at = None
+    state.policy_version = policy.version
+    state.last_sample_at, state.last_observation_id = stamp, observation.pk
+    status = display_status(contract, observation, now)
+    classification = classify(policy, status, safe_metrics(contract, observation.metrics))
+    incident = SystemIncident.objects.select_for_update().filter(dependency=contract.key, closed_at__isnull=True).first()
+    if classification == "failure":
+        if not state.failure_count:
+            state.first_failure_at = stamp
+        state.failure_count = min(state.failure_count+1, policy.failure_samples)
+        state.recovery_count = 0
+        if state.failure_count >= policy.failure_samples:
+            alert = _alert(contract, "critical" if policy.severity in ("sev1", "sev2") else "warning", now)
+            if incident is None:
+                incident = SystemIncident.objects.create(dependency=contract.key, alert=alert, severity=policy.severity,
+                    policy_version=policy.version, detected_at=now, first_failure_at=state.first_failure_at)
+                event(incident, "detected", now, observation=observation, notify=True)
+            elif incident.status in ("recovery_verification", "resolved"):
+                # A relapse before close is the same incident. Start a new
+                # acknowledgement and recovery cycle without losing events.
+                incident.status = "detected"
+                incident.recovered_at = incident.resolved_at = incident.acknowledged_at = None
+                incident.save(update_fields=["status", "recovered_at", "resolved_at", "acknowledged_at"])
+                event(incident, "relapsed", now, observation=observation, notify=True)
+    elif classification == "recovery":
+        state.failure_count = 0
+        state.first_failure_at = None
+        state.recovery_count = min(state.recovery_count+1, policy.recovery_samples)
+        if state.recovery_count >= policy.recovery_samples:
+            SystemAlert.objects.filter(key=contract.key).exclude(status="resolved").update(
+                status="resolved", resolved_at=now, resolved_by=None, last_seen_at=now)
+            if incident and incident.status not in ("recovery_verification", "resolved"):
+                incident.status = "recovery_verification"
+                incident.recovered_at = now
+                incident.save(update_fields=["status", "recovered_at"])
+                event(incident, "recovery_verified", now, observation=observation, notify=True)
+    else:
+        # Missing, stale or neutral evidence interrupts the consecutive sample
+        # streak but cannot resolve an active failure.
+        state.failure_count = state.recovery_count = 0
+        state.first_failure_at = None
+    state.save()
+
+
+def maintenance_end(key, now):
+    return MaintenanceWindow.objects.filter(dependency=key, cancelled_at__isnull=True,
+        starts_at__lte=now, ends_at__gt=now).order_by("-ends_at").values_list("ends_at", flat=True).first()
+
+
+def _audit(actor, action, target, key, pk):
+    InternalAuditEvent.objects.create(actor=actor, category="system", action=action,
+        target_type=target, target_id=str(pk), summary="Governed infrastructure operation",
+        metadata={"alert_key": key})
+
+
+def _authorized(user, actor, capability, key):
+    from .access import has_capability, can_view_system_key
+    from django.core.exceptions import PermissionDenied
+    if not has_capability(user, capability, actor) or not can_view_system_key(user, key, actor):
+        raise PermissionDenied("Incident operation access required.")
+
+
+@transaction.atomic
+def transition(user, actor, incident_id, action, assignee_id=None):
+    from django.shortcuts import get_object_or_404
+    from .access import Capability, eligible_employee, can_view_system_key
+    from .incident_permissions import visible_incidents
+    incident = get_object_or_404(visible_incidents(user, actor).select_for_update(), pk=incident_id)
+    _authorized(user, actor, Capability.SYSTEM_INCIDENT_MANAGE, incident.dependency)
+    now = timezone.now()
+    if incident.status == "closed":
+        raise ValueError("Closed incidents cannot be changed.")
+    if action == "assign":
+        _authorized(user, actor, Capability.SYSTEM_INCIDENT_ASSIGN, incident.dependency)
+        assignee = EmployeeProfile.objects.select_related("user", "role", "department").filter(pk=assignee_id).first()
+        if not eligible_employee(assignee) or not can_view_system_key(assignee.user, incident.dependency, assignee):
+            raise ValueError("Assignee is not eligible for this incident.")
+        if incident.assignee_id == assignee.pk:
+            return incident
+        incident.assignee = assignee
+        incident.save(update_fields=["assignee"])
+    else:
+        allowed = {"acknowledge": ("detected",), "investigate": ("acknowledged", "mitigating"),
+                   "mitigate": ("investigating",), "resolve": ("recovery_verification",), "close": ("resolved",)}
+        if incident.status not in allowed.get(action, ()):
+            raise ValueError("Invalid incident transition.")
+        if action in ("resolve", "close"):
+            _authorized(user, actor, Capability.SYSTEM_INCIDENT_RESOLVE, incident.dependency)
+            # Do not trust a historical recovery after new bad/stale evidence.
+            c = next(c for c in registry() if c.key == incident.dependency)
+            latest = DependencyHealthState.objects.filter(pk=c.key).select_related("observation").first()
+            if latest is None or classify(POLICIES[c.key], display_status(c, latest.observation, now),
+                    safe_metrics(c, latest.observation.metrics)) != "recovery":
+                raise ValueError("Fresh recovery evidence is required.")
+        incident.status = {"acknowledge":"acknowledged", "investigate":"investigating",
+            "mitigate":"mitigating", "resolve":"resolved", "close":"closed"}[action]
+        if action == "acknowledge":
+            incident.acknowledged_at = now
+        elif action == "resolve":
+            incident.resolved_at = now
+        elif action == "close":
+            incident.closed_at = now
+        incident.save(update_fields=["status", "acknowledged_at", "resolved_at", "closed_at"])
+    event(incident, action, now, actor=actor, notify=action == "assign")
+    _audit(actor, "internal.system.incident."+action, "system_incident", incident.dependency, incident.pk)
+    return incident
+
+
+@transaction.atomic
+def create_maintenance(user, actor, key, start, end, reason):
+    from .access import Capability
+    _authorized(user, actor, Capability.SYSTEM_MAINTENANCE_MANAGE, key)
+    now = timezone.now()
+    if key not in POLICIES or not start or not end or timezone.is_naive(start) or timezone.is_naive(end):
+        raise ValueError("Invalid maintenance window.")
+    if not now <= start < end <= start+timedelta(hours=24) or start > now+timedelta(days=30):
+        raise ValueError("Maintenance must be scheduled within 30 days and last at most 24 hours.")
+    if reason not in ("planned_change", "provider_maintenance", "investigation"):
+        raise ValueError("Invalid maintenance reason.")
+    locked_state(key)
+    if MaintenanceWindow.objects.filter(dependency=key, cancelled_at__isnull=True, starts_at__lt=end, ends_at__gt=start).exists():
+        raise ValueError("Maintenance windows may not overlap.")
+    window = MaintenanceWindow.objects.create(dependency=key, starts_at=start, ends_at=end, reason=reason, created_by=actor)
+    _audit(actor, "internal.system.maintenance.create", "system_maintenance", key, window.pk)
+    return window
+
+
+@transaction.atomic
+def cancel_maintenance(user, actor, window_id):
+    from django.shortcuts import get_object_or_404
+    from .access import Capability
+    from .incident_permissions import visible_maintenance
+    window = get_object_or_404(visible_maintenance(user, actor).select_for_update(), pk=window_id)
+    _authorized(user, actor, Capability.SYSTEM_MAINTENANCE_MANAGE, window.dependency)
+    if window.cancelled_at is not None or window.ends_at <= timezone.now():
+        raise ValueError("Maintenance is no longer active or scheduled.")
+    window.cancelled_at = timezone.now()
+    window.save(update_fields=["cancelled_at"])
+    _audit(actor, "internal.system.maintenance.cancel", "system_maintenance", window.dependency, window.pk)
+    # A deferred notice becomes eligible immediately; other windows are rechecked at dispatch.
+    IncidentNotification.objects.filter(incident__dependency=window.dependency, status="pending").update(due_at=timezone.now())
+
+
+def escalate(now=None, limit=100):
+    now = now or timezone.now()
+    ids = []
+    for severity, minutes in ESCALATION_MINUTES.items():
+        ids.extend(SystemIncident.objects.filter(status="detected", severity=severity,
+            detected_at__lte=now-timedelta(minutes=minutes)).exclude(events__kind="escalated")
+            .order_by("detected_at", "pk").values_list("pk", flat=True)[:limit])
+    for pk in ids[:limit]:
+        with transaction.atomic():
+            incident = SystemIncident.objects.select_for_update().get(pk=pk)
+            if incident.status == "detected" and not incident.events.filter(kind="escalated").exists():
+                event(incident, "escalated", now, notify=True)
+
+
+@transaction.atomic
+def deliver_notice(pk, now):
+    from .access import eligible_employee, can_view_system_key
+    from apps.notifications.services import notify_user
+    # Same lock order as transition and evaluation: incident then notice.
+    candidate = IncidentNotification.objects.filter(pk=pk).values_list("incident_id", flat=True).first()
+    if candidate is None:
+        return
+    incident = SystemIncident.objects.select_for_update().get(pk=candidate)
+    notice = IncidentNotification.objects.select_for_update().get(pk=pk)
+    if notice.status != "pending" or notice.due_at > now:
+        return
+    if (notice.kind in ("detected", "relapsed", "escalated", "assign") and
+            incident.status in ("recovery_verification", "resolved", "closed")) or (
+            notice.kind == "escalated" and incident.status != "detected"):
+        notice.status, notice.finished_at = "cancelled", now
+        notice.save(update_fields=["status", "finished_at"])
+        return
+    end = maintenance_end(incident.dependency, now)
+    if end:
+        notice.due_at = end
+        notice.save(update_fields=["due_at"])
+        return
+    departments = ["engineering", "executive"] if notice.kind == "escalated" or incident.severity == "sev1" else ["engineering"]
+    recipients = EmployeeProfile.objects.filter(status="active", department__code__in=departments,
+        user__is_active=True).select_related("user", "role", "department")
+    if notice.kind == "assign":
+        recipients = EmployeeProfile.objects.filter(pk=incident.assignee_id).select_related("user", "role", "department")
+    count = 0
+    for employee in recipients:
+        if eligible_employee(employee) and can_view_system_key(employee.user, incident.dependency, employee):
+            notify_user(recipient=employee.user, title="Infrastructure incident update",
+                message="Review the authorized incident timeline in System Monitor.",
+                action_url=f"/internal/system/incidents/{incident.pk}/", action_label="Review incident",
+                metadata={"system_alert_id": incident.alert_id, "system_alert_key": incident.dependency})
+            count += 1
+    notice.attempts += 1
+    notice.recipient_count = count
+    if count:
+        notice.status, notice.finished_at = "sent", now
+    elif notice.attempts >= 5:
+        notice.status, notice.finished_at = "failed", now
+    else:
+        notice.due_at = now+timedelta(minutes=5)
+    notice.save()
+
+
+def dispatch_notices(now=None, limit=100):
+    now = now or timezone.now()
+    ids = list(IncidentNotification.objects.filter(status="pending", due_at__lte=now)
+        .order_by("due_at", "pk").values_list("pk", flat=True)[:limit])
+    for pk in ids:
+        try:
+            deliver_notice(pk, now)
+        except Exception:
+            logger.warning("IW11 incident notification delivery failed")
+            with transaction.atomic():
+                notice = IncidentNotification.objects.select_for_update().filter(pk=pk, status="pending").first()
+                if notice and notice.due_at <= now:
+                    notice.attempts += 1
+                    if notice.attempts >= 5:
+                        notice.status, notice.finished_at = "failed", now
+                    else:
+                        notice.due_at = now+timedelta(minutes=5)
+                    notice.save(update_fields=["attempts", "status", "finished_at", "due_at"])

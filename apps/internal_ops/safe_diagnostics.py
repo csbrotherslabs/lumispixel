@@ -13,7 +13,9 @@ COUNTS = {"support.backlog": "active_ticket_count", "support.overdue": "overdue_
 
 
 def project_alert(alert):
-    title, component = LABELS.get(alert.key, ("Operational alert", "Operations"))
+    from .monitoring_contracts import registry
+    contracts = {c.key: (c.label, c.component) for c in registry()}
+    title, component = LABELS.get(alert.key, contracts.get(alert.key, ("Operational alert", "Operations")))
     metadata = alert.metadata if isinstance(alert.metadata, dict) else {}
     count = metadata.get(COUNTS.get(alert.key))
     message = ("Review the current operational condition." if alert.status != "resolved"

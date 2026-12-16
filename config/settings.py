@@ -303,6 +303,9 @@ if not 30 <= IW11_MONITOR_INTERVAL_SECONDS <= 120 or not 7 <= IW11_MONITOR_RETEN
 CELERY_BEAT_SCHEDULE["iw11-system-monitor-dispatch"] = {
     "task": "apps.internal_ops.tasks.monitor_system_health", "schedule": 30.0, "options": {"expires": 30},
 }
+CELERY_BEAT_SCHEDULE["iw11-system-incidents"] = {
+    "task": "apps.internal_ops.tasks.process_system_incidents", "schedule": 60.0, "options": {"expires": 60},
+}
 if IW11_MONITORING_ENABLED:
     CELERY_BEAT_SCHEDULE["iw11-system-monitor-retention"] = {
         "task": "apps.internal_ops.tasks.prune_system_health", "schedule": 3600.0, "options": {"expires": 600},

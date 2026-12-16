@@ -94,11 +94,16 @@ def store(source, event_id, stamp, readings, digest, now):
             observed_at=stamp, source_observed_at=stamp, status=status, latency_ms=latency, metrics=metrics, reason=reason)
         state, created = DependencyHealthState.objects.select_for_update().get_or_create(
             dependency=contract.key, defaults={"observation": obs})
+        accepted = created
         if not created:
             previous = state.observation
             if previous.contract_version != contract.version or previous.observed_at < stamp:
                 state.observation = obs
                 state.save(update_fields=["observation"])
+                accepted = True
+        if accepted:
+            from .incident_engine import evaluate
+            evaluate(contract, obs, now=now)
     return "accepted"
 
 

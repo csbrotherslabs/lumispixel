@@ -26,3 +26,10 @@ def monitor_system_health():
 def prune_system_health():
     from .monitoring_engine import prune
     return prune()
+
+
+@shared_task(ignore_result=True, soft_time_limit=35, time_limit=45)
+def process_system_incidents():
+    from .incident_engine import escalate, dispatch_notices
+    escalate()
+    dispatch_notices()

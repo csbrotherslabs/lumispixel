@@ -105,18 +105,6 @@ def _latest():
             DependencyHealthState.objects.filter(dependency__in=[c.key for c in registry()]).select_related("observation")}
 
 
-def _legacy_alert(contract, status):
-    if contract.key not in ("platform.database", "platform.celery_broker", "platform.gallery_storage"):
-        return  # New dependency alert policies are governed in IW11.10.
-    if status == "healthy":
-        legacy._resolve_alert(contract.key)
-    elif status == "unhealthy":
-        legacy._upsert_alert(key=contract.key, component=contract.component,
-            severity=SystemAlert.Severity.CRITICAL, title=contract.label + " failure",
-            message="The dependency did not respond successfully to its health check.",
-            metadata={"reason": "probe_failed"}, departments=["engineering"])
-
-
 @transaction.atomic
 def publish(key, token, readings, *, include_legacy=False):
     lease = _locked_lease()
@@ -152,12 +140,13 @@ def publish(key, token, readings, *, include_legacy=False):
                 defaults={"observation": observation})
             try:
                 with transaction.atomic():
-                    _legacy_alert(contract, status)
+                    from .incident_engine import evaluate
+                    evaluate(contract, observation, now=now)
             except SoftTimeLimitExceeded:
                 raise
             except Exception:
                 partial = True
-                logger.warning("IW11 legacy alert synchronization failed")
+                logger.warning("IW11 incident policy evaluation failed")
         results.append(legacy._result(contract.key, contract.component, status == "healthy",
             contract.label, status.replace("_", " ").capitalize(),
             "critical" if status == "unhealthy" else "warning" if status == "degraded" else "info", latency))
