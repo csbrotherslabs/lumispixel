@@ -6,18 +6,20 @@ from datetime import datetime, timedelta, timezone as utc
 from uuid import UUID
 
 from django.conf import settings
-from django.db import transaction
+from django.db import transaction, DatabaseError
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import DependencyHealthState, HealthObservation, MonitoringRun
+from .models import DependencyHealthState, HealthObservation, MonitoringRun, ExternalEvidenceQuota
+from .monitoring_db import database_budget
 from .monitoring_contracts import configured, external_secret, registry, safe_metrics
 
 MAX_BODY = 8192
 SIGNATURE_WINDOW = 300
+MAX_NEW_EVENTS_PER_MINUTE = 30
 MAX_AGE = timedelta(hours=24)
 REASONS = {"", "http_unavailable", "unexpected_response", "probe_failed", "collection_failed", "unsupported", "no_evidence"}
 
@@ -32,7 +34,7 @@ def unique_object(pairs):
 
 
 def validate(body, source, now):
-    data = json.loads(body, object_pairs_hook=unique_object)
+    data = json.loads(body.decode("utf-8"), object_pairs_hook=unique_object)
     if not isinstance(data, dict) or set(data) != {"version", "environment", "source", "event_id", "observed_at", "readings"}:
         raise ValueError("invalid envelope")
     if type(data["version"]) is not int or data["version"] != 1 or data["source"] != source or data["environment"] != settings.GALLERY_STORAGE_ENVIRONMENT:
@@ -84,12 +86,30 @@ def validate(body, source, now):
 
 @transaction.atomic
 def store(source, event_id, stamp, readings, digest, now):
-    run, created = MonitoringRun.objects.get_or_create(
-        key=f"external:{source}:{event_id}", defaults={"kind": "external", "status": "succeeded",
-            "requested_at": now, "started_at": now, "finished_at": now, "evidence_digest": digest})
-    if not created:
-        return "duplicate" if hmac.compare_digest(run.evidence_digest, digest) else "conflict"
+    with database_budget(statement_ms=3000):
+        return _store(source,event_id,stamp,readings,digest,now)
+
+
+def _store(source, event_id, stamp, readings, digest, now):
+    from .incident_engine import locked_state, evaluate
+    # The source lock bounds admission and serializes replay without Redis.
+    minute = now.replace(second=0,microsecond=0)
+    quota = ExternalEvidenceQuota.objects.select_for_update().get_or_create(source=source,defaults={"minute":minute})[0]
+    key = f"external:{source}:{event_id}"
+    existing = MonitoringRun.objects.filter(pk=key).values_list("evidence_digest",flat=True).first()
+    if existing is not None:
+        return "duplicate" if hmac.compare_digest(existing,digest) else "conflict"
+    if quota.minute < minute:
+        quota.minute,quota.accepted = minute,0
+    if quota.accepted >= MAX_NEW_EVENTS_PER_MINUTE:
+        return "rate_limited"
+    quota.accepted += 1
+    quota.save(update_fields=["minute","accepted"])
+    run = MonitoringRun.objects.create(key=key,kind="external",status="succeeded",requested_at=now,
+        started_at=now,finished_at=now,evidence_digest=digest)
     for contract, status, latency, metrics, reason in sorted(readings, key=lambda r: r[0].key):
+        # All writers acquire the dependency policy lock before changing latest evidence.
+        locked_state(contract.key)
         obs = HealthObservation.objects.create(run=run, dependency=contract.key, contract_version=contract.version,
             observed_at=stamp, source_observed_at=stamp, status=status, latency_ms=latency, metrics=metrics, reason=reason)
         state, created = DependencyHealthState.objects.select_for_update().get_or_create(
@@ -102,7 +122,6 @@ def store(source, event_id, stamp, readings, digest, now):
                 state.save(update_fields=["observation"])
                 accepted = True
         if accepted:
-            from .incident_engine import evaluate
             evaluate(contract, obs, now=now)
     return "accepted"
 
@@ -137,5 +156,11 @@ def ingest_external_evidence(request):
         event_id, stamp, readings = validate(body, source, now)
     except (ValueError, TypeError, KeyError, OverflowError, OSError, RecursionError):
         return JsonResponse({"status": "rejected"}, status=400)
-    result = store(source, event_id, stamp, readings, hashlib.sha256(body).hexdigest(), now)
-    return JsonResponse({"status": result}, status=409 if result == "conflict" else 200)
+    try:
+        result = store(source, event_id, stamp, readings, hashlib.sha256(body).hexdigest(), now)
+    except DatabaseError:
+        return JsonResponse({"status":"unavailable"},status=503)
+    response = JsonResponse({"status": result}, status={"conflict":409,"rate_limited":429}.get(result,200))
+    if result == "rate_limited":
+        response["Retry-After"] = "60"
+    return response

@@ -405,7 +405,8 @@ class SystemAlert(models.Model):
 
     class Meta:
         ordering = ("-last_seen_at",)
-        indexes = [models.Index(fields=["-last_seen_at","-id"], name="iw3_alert_recent_idx"), 
+        indexes = [models.Index(fields=["-last_seen_at","-id"], condition=~models.Q(status="resolved"), name="iw11_active_alert_recent"),
+                   models.Index(fields=["-last_seen_at","-id"], name="iw3_alert_recent_idx"), 
             models.Index(fields=("status", "severity", "last_seen_at"), name="system_alert_state_idx"),
             models.Index(fields=("component", "last_seen_at"), name="system_alert_comp_idx"),
         ]
@@ -621,7 +622,8 @@ class MonitoringRun(models.Model):
     evidence_digest = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
-        indexes = [models.Index(fields=["status", "requested_at"], name="iw11_run_pending_idx"),
+        indexes = [models.Index(fields=["kind","status","requested_at"], name="iw11_run_kind_pending"),
+                   models.Index(fields=["status", "requested_at"], name="iw11_run_pending_idx"),
                    models.Index(fields=["finished_at"], name="iw11_run_finished_idx"), models.Index(fields=["-requested_at", "-key"], name="iw11_run_recent_idx")]
         constraints = [models.CheckConstraint(condition=models.Q(kind__in=["scheduled", "manual", "command", "external"]), name="iw11_run_kind_valid"),
                        models.CheckConstraint(condition=models.Q(status__in=["queued", "running", "succeeded", "partial", "failed"]), name="iw11_run_status_valid")]
@@ -647,7 +649,8 @@ class HealthObservation(models.Model):
     reason = models.CharField(max_length=32, blank=True, default='')
 
     class Meta:
-        indexes = [models.Index(fields=["dependency", "-observed_at", "-id"], name="iw11_obs_dependency_idx"),
+        indexes = [models.Index(fields=["source_observed_at","id"], condition=models.Q(source_observed_at__isnull=False), name="iw11_obs_source_period"),
+                   models.Index(fields=["dependency", "-observed_at", "-id"], name="iw11_obs_dependency_idx"),
                    models.Index(fields=["observed_at", "id"], name="iw11_obs_retention_idx")]
         constraints = [models.UniqueConstraint(fields=["run", "dependency"], name="iw11_obs_run_dep_unique"),
                        models.CheckConstraint(condition=(models.Q(status__in=["healthy", "degraded", "unhealthy"]) | models.Q(status__in=["observed", "unavailable", "not_configured"], latency_ms__isnull=True)), name="iw11_obs_evidence_valid")]
@@ -682,7 +685,9 @@ class SystemIncident(models.Model):
     alert = models.ForeignKey("internal_ops.SystemAlert", on_delete=models.PROTECT, related_name="incidents")
 
     class Meta:
-        indexes = [models.Index(fields=["-detected_at", "-id"], name="iw11_incident_recent"),
+        indexes = [models.Index(fields=["severity","-detected_at","-id"], name="iw11_incident_sev_recent"),
+                   models.Index(fields=["dependency","closed_at"], name="iw11_incident_recurrence"),
+                   models.Index(fields=["-detected_at", "-id"], name="iw11_incident_recent"),
                    models.Index(fields=["status", "severity", "response_started_at"], name="iw11_incident_status")]
         constraints = [models.UniqueConstraint(fields=["dependency"], condition=models.Q(closed_at__isnull=True), name="iw11_incident_one_active"),
                        models.CheckConstraint(condition=models.Q(status__in=["detected", "acknowledged", "investigating", "mitigating", "recovery_verification", "resolved", "closed"]), name="iw11_incident_status_valid"),
@@ -701,7 +706,9 @@ class IncidentEvent(models.Model):
     detail = models.CharField(max_length=32, blank=True, default='')
 
     class Meta:
-        indexes = [models.Index(fields=["incident", "-created_at", "-id"], name="iw11_incident_event_recent")]
+        indexes = [models.Index(fields=["incident","kind","-created_at","-id"], name="iw11_event_cycle"),
+                   models.Index(fields=["created_at","id"], name="iw11_event_period"),
+                   models.Index(fields=["incident", "-created_at", "-id"], name="iw11_incident_event_recent")]
 
 
 class MonitoringAlertState(models.Model):
@@ -759,3 +766,10 @@ class SystemHealthRollup(models.Model):
     class Meta:
         indexes = [models.Index(fields=["grain", "period_start", "id"], name="iw11_rollup_retention"), models.Index(fields=["dependency", "grain", "-period_start"], name="iw11_rollup_history")]
         constraints = [models.UniqueConstraint(fields=["dependency", "version", "grain", "period_start"], name="iw11_rollup_unique"), models.CheckConstraint(condition=models.Q(grain__in=["hour", "day"]), name="iw11_rollup_grain_valid")]
+
+
+class ExternalEvidenceQuota(models.Model):
+    """Constant-cardinality, per-source authenticated ingress budget."""
+    source = models.CharField(max_length=16, primary_key=True, serialize=False)
+    minute = models.DateTimeField()
+    accepted = models.PositiveSmallIntegerField(default=0)

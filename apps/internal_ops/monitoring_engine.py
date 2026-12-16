@@ -119,7 +119,11 @@ def publish(key, token, readings, *, include_legacy=False):
     partial = False
     collection_failed = False
     contracts = {c.key: c for c in registry()}
-    for row in readings:
+    from .incident_engine import locked_state, evaluate
+    # Stable lock ordering across publication, reconciliation and employee actions.
+    if len(readings) > len(contracts) or len({row[0].key for row in readings}) != len(readings):
+        raise ValueError("Duplicate or excessive observations")
+    for row in sorted(readings,key=lambda item:item[0].key):
         contract, stamp, status, latency, reason = row[:5]
         metrics, source_at = row[5:] if len(row) == 7 else ({}, None)
         if contract.external_source or contracts.get(contract.key) != contract or timezone.is_naive(stamp) or stamp > now:
@@ -131,16 +135,16 @@ def publish(key, token, readings, *, include_legacy=False):
             "provider_required", "collection_failed", "invalid_source_time") else "collection_failed"
         if reason == "collection_failed":
             collection_failed = True
+        locked_state(contract.key)
         observation = HealthObservation.objects.create(run=run, dependency=contract.key,
             contract_version=contract.version, observed_at=stamp, status=status,
             latency_ms=latency, reason=reason, metrics=safe_metrics(contract, metrics) if status in ("observed", "healthy", "degraded", "unhealthy") else {}, source_observed_at=source_at)
         state = DependencyHealthState.objects.filter(pk=contract.key).select_related("observation").first()
-        if state is None or state.observation.observed_at <= stamp:
+        if state is None or state.observation.contract_version != contract.version or state.observation.observed_at < stamp:
             DependencyHealthState.objects.update_or_create(dependency=contract.key,
                 defaults={"observation": observation})
             try:
                 with transaction.atomic():
-                    from .incident_engine import evaluate
                     evaluate(contract, observation, now=now)
             except SoftTimeLimitExceeded:
                 raise

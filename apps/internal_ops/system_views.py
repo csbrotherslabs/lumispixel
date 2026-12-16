@@ -63,10 +63,9 @@ def system_monitor(request):
         return render(request, "internal_ops/system/monitor.html", context)
     alerts = visible_system_alerts(request.user, actor)
     active = ~Q(status=SystemAlert.Status.RESOLVED)
-    totals = alerts.aggregate(open_count=Count("pk", filter=active),
-        critical_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.CRITICAL)),
-        warning_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.WARNING)),
-        resolved_count=Count("pk", filter=Q(status=SystemAlert.Status.RESOLVED)))
+    totals = alerts.filter(active).aggregate(open_count=Count("pk"),
+        critical_count=Count("pk", filter=Q(severity=SystemAlert.Severity.CRITICAL)),
+        warning_count=Count("pk", filter=Q(severity=SystemAlert.Severity.WARNING)))
     if section == "overview" and context["platform_access"]:
         alerts = alerts.exclude(status="resolved")
     visible_alerts, navigation = window(request, alerts, ("-last_seen_at", "-pk"), size=5 if section == "overview" and context["platform_access"] else 50)

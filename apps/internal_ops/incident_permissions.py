@@ -1,11 +1,13 @@
 from django.db.models import Q
 from .access import Capability, has_capability, system_alert_prefixes
 from .models import SystemIncident, MaintenanceWindow
+from .incident_policies import POLICIES
 
 
 def scope(rows, user, actor):
     if not has_capability(user, Capability.SYSTEM_INCIDENT_READ, actor):
         return rows.none()
+    rows = rows.filter(dependency__in=POLICIES)
     prefixes = system_alert_prefixes(user, actor)
     if prefixes is None:
         return rows

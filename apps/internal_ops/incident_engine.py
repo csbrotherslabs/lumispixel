@@ -3,6 +3,7 @@ from datetime import timedelta
 import logging
 
 from django.db import transaction
+from celery.exceptions import SoftTimeLimitExceeded
 from django.utils import timezone
 
 from .incident_policies import POLICIES, ESCALATION_MINUTES, classify
@@ -110,6 +111,16 @@ def _audit(actor, action, target, key, pk):
         metadata={"alert_key": key})
 
 
+def fresh_identity(user):
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import PermissionDenied
+    current = get_user_model().objects.filter(pk=user.pk,is_active=True).select_related(
+        "employee_profile","employee_profile__department","employee_profile__role").first()
+    if current is None:
+        raise PermissionDenied("Active employee required.")
+    return current,getattr(current,"employee_profile",None)
+
+
 def _authorized(user, actor, capability, key):
     from .access import has_capability, can_view_system_key
     from django.core.exceptions import PermissionDenied
@@ -122,9 +133,11 @@ def transition(user, actor, incident_id, action, assignee_id=None):
     from django.shortcuts import get_object_or_404
     from .access import Capability, eligible_employee, can_view_system_key
     from .incident_permissions import visible_incidents
+    user,actor = fresh_identity(user)
     candidate = get_object_or_404(visible_incidents(user, actor).only("dependency"), pk=incident_id)
     locked_state(candidate.dependency)
     incident = get_object_or_404(visible_incidents(user, actor).select_for_update(), pk=incident_id)
+    user,actor = fresh_identity(user)
     _authorized(user, actor, Capability.SYSTEM_INCIDENT_MANAGE, incident.dependency)
     now = timezone.now()
     if incident.status == "closed":
@@ -151,7 +164,7 @@ def transition(user, actor, incident_id, action, assignee_id=None):
             c = next(c for c in registry() if c.key == incident.dependency)
             latest = DependencyHealthState.objects.filter(pk=c.key).select_related("observation").first()
             policy_state = MonitoringAlertState.objects.filter(pk=c.key).first()
-            if policy_state is None or policy_state.recovery_count < POLICIES[c.key].recovery_samples or latest is None or classify(POLICIES[c.key], display_status(c, latest.observation, now),
+            if policy_state is None or latest is None or policy_state.last_observation_id != latest.observation_id or policy_state.policy_version != POLICIES[c.key].version or policy_state.recovery_count < POLICIES[c.key].recovery_samples or classify(POLICIES[c.key], display_status(c, latest.observation, now),
                     safe_metrics(c, latest.observation.metrics)) != "recovery":
                 raise ValueError("Fresh recovery evidence is required.")
         incident.status = {"acknowledge":"acknowledged", "investigate":"investigating",
@@ -172,6 +185,7 @@ def transition(user, actor, incident_id, action, assignee_id=None):
 @transaction.atomic
 def create_maintenance(user, actor, key, start, end, reason):
     from .access import Capability
+    user,actor = fresh_identity(user)
     _authorized(user, actor, Capability.SYSTEM_MAINTENANCE_MANAGE, key)
     now = timezone.now()
     if key not in POLICIES or not start or not end or timezone.is_naive(start) or timezone.is_naive(end):
@@ -181,6 +195,8 @@ def create_maintenance(user, actor, key, start, end, reason):
     if reason not in ("planned_change", "provider_maintenance", "investigation"):
         raise ValueError("Invalid maintenance reason.")
     locked_state(key)
+    user,actor = fresh_identity(user)
+    _authorized(user, actor, Capability.SYSTEM_MAINTENANCE_MANAGE, key)
     if MaintenanceWindow.objects.filter(dependency=key, cancelled_at__isnull=True, starts_at__lt=end, ends_at__gt=start).exists():
         raise ValueError("Maintenance windows may not overlap.")
     window = MaintenanceWindow.objects.create(dependency=key, starts_at=start, ends_at=end, reason=reason, created_by=actor)
@@ -193,9 +209,11 @@ def cancel_maintenance(user, actor, window_id):
     from django.shortcuts import get_object_or_404
     from .access import Capability
     from .incident_permissions import visible_maintenance
+    user,actor = fresh_identity(user)
     candidate = get_object_or_404(visible_maintenance(user, actor).only("dependency"), pk=window_id)
     locked_state(candidate.dependency)
     window = get_object_or_404(visible_maintenance(user, actor).select_for_update(), pk=window_id)
+    user,actor = fresh_identity(user)
     _authorized(user, actor, Capability.SYSTEM_MAINTENANCE_MANAGE, window.dependency)
     if window.cancelled_at is not None or window.ends_at <= timezone.now():
         raise ValueError("Maintenance is no longer active or scheduled.")
@@ -208,6 +226,8 @@ def cancel_maintenance(user, actor, window_id):
 
 def escalate(now=None, limit=100):
     now = now or timezone.now()
+    if not 1 <= limit <= 100:
+        raise ValueError("Invalid escalation limit")
     ids = []
     for severity, minutes in ESCALATION_MINUTES.items():
         ids.extend(SystemIncident.objects.filter(status="detected", severity=severity,
@@ -272,11 +292,15 @@ def deliver_notice(pk, now):
 
 def dispatch_notices(now=None, limit=100):
     now = now or timezone.now()
+    if not 1 <= limit <= 100:
+        raise ValueError("Invalid notification limit")
     ids = list(IncidentNotification.objects.filter(status="pending", due_at__lte=now)
         .order_by("due_at", "pk").values_list("pk", flat=True)[:limit])
     for pk in ids:
         try:
             deliver_notice(pk, now)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception:
             logger.warning("IW11 incident notification delivery failed")
             with transaction.atomic():
@@ -296,6 +320,10 @@ def reconcile_latest():
     Do not invent gaps or reinterpret historical outage replays as current incidents.
     """
     contracts = {c.key:c for c in registry() if c.key in POLICIES}
-    rows = DependencyHealthState.objects.filter(dependency__in=contracts).select_related("observation")
-    for row in rows:
-        evaluate(contracts[row.dependency], row.observation)
+    # Re-read the projection only after taking the same lock used by publishers.
+    for key in sorted(contracts):
+        with transaction.atomic():
+            state = locked_state(key)
+            row = DependencyHealthState.objects.filter(pk=key).select_related("observation").first()
+            if row is not None and state.last_observation_id != row.observation_id:
+                evaluate(contracts[key], row.observation)
