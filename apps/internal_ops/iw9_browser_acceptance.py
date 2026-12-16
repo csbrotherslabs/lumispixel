@@ -78,6 +78,21 @@ class FinancialWorkspaceBrowserTests(StaticLiveServerTestCase):
                         values = [r[key] for r in rects]
                         self.assertLessEqual(max(values) - min(values), 1.5, (selector, rects))
 
+                def assert_overview_spacing():
+                    gaps = page.locator(".iw9-billing-overview").evaluate("""root => {
+                        const rows = [...root.children].filter(el =>
+                            el.matches('.opx-hero,.iw9-nav,.opx-stats,.iw9-two,.ops-panel'));
+                        const rects = rows.map(el => el.getBoundingClientRect());
+                        return rects.slice(1).map((r, i) => r.top - rects[i].bottom);
+                    }""")
+                    self.assertEqual(len(gaps), 4)
+                    for gap in gaps:
+                        self.assertAlmostEqual(gap, 16, delta=1.5, msg=str(gaps))
+
+                for width in (1366, 768, 390):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    assert_overview_spacing()
+                page.set_viewport_size({"width": 1366, "height": 900})
                 assert_aligned(".iw9-page .opx-hero__aside > a", 2, same_width=True)
                 expect(page.get_by_text("Platform billing readiness", exact=True)).to_be_visible()
                 expect(page.get_by_text("Photographer financial activity", exact=True)).to_be_visible()
