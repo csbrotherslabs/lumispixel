@@ -12,7 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .models import BrevoEmailEvent, EmailDelivery, EmailAttempt
-from .evidence import unique_message, acceptance_complete
+from .evidence import reserve_message, acceptance_complete
 from .suppression import observe, observe_bound_attempt
 
 EVENTS = {"request", "delivered", "deferred", "soft_bounce", "hard_bounce",
@@ -70,7 +70,7 @@ def persist_event(parsed):
     attempt = None
     if delivery and number is not None:
         attempt = EmailAttempt.objects.filter(delivery=delivery, number=number, transport="brevo").first()
-        if not attempt or (attempt.provider_message_id and attempt.provider_message_id != message_id) or not unique_message(attempt, message_id):
+        if not attempt or not reserve_message(attempt, message_id):
             delivery = None
             attempt = None
     record, created = BrevoEmailEvent.objects.get_or_create(fingerprint=fingerprint, defaults={
@@ -81,8 +81,11 @@ def persist_event(parsed):
         return
     if not created:
         if record.delivery_id is None:
+            if not BrevoEmailEvent.objects.filter(pk=record.pk, delivery__isnull=True).update(delivery=delivery):
+                record.refresh_from_db(fields=["delivery"])
+                if record.delivery_id != delivery.pk:
+                    return
             record.delivery = delivery
-            record.save(update_fields=["delivery"])
         elif record.delivery_id != delivery.pk:
             return
     if attempt and event in ACCEPTED and not attempt.provider_message_id:
@@ -97,8 +100,14 @@ def persist_event(parsed):
         return
     if event in ACCEPTED and delivery.status in (EmailDelivery.Status.SENDING, EmailDelivery.Status.UNCERTAIN):
         expected = {digest(r.strip().casefold()) for r in delivery.recipients}
-        accepted = set(delivery.brevo_events.filter(event__in=ACCEPTED, provider_message_id=message_id).values_list("recipient_hash", flat=True))
-        if (acceptance_complete(attempt) if attempt else bool(expected and expected <= accepted)):
+        if attempt:
+            complete = acceptance_complete(attempt)
+        else:
+            accepted = set(delivery.brevo_events.filter(
+                event__in=ACCEPTED, provider_message_id=message_id
+            ).values_list("recipient_hash", flat=True))
+            complete = bool(expected and expected <= accepted)
+        if complete:
             delivery.status = EmailDelivery.Status.SENT
             delivery.sent_at = timezone.now()
             delivery.next_attempt_at = None

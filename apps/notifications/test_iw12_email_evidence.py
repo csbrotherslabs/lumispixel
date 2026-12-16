@@ -3,7 +3,7 @@ from unittest.mock import patch
 import smtplib
 
 from django.core.exceptions import ValidationError, PermissionDenied
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -68,6 +68,26 @@ class IW12EmailEvidenceTests(TestCase):
         self.assertFalse(row.active)
         from apps.internal_ops.models import InternalAuditEvent
         self.assertTrue(InternalAuditEvent.objects.filter(action="automation.email.suppression.clear").exists())
+
+    def test_current_attempt_report_matches_reference(self):
+        from apps.automation.email_monitoring import _orm_counts
+
+        self.event("delivered")
+        self.event("soft_bounce")
+        self.event("spam")
+        self.event("hard_bounce")
+        self.new_delivery("b", status="sent")
+        self.new_delivery("c", status="failed")
+        self.new_delivery("d", status="retry")
+        now = timezone.now()
+        reference = _orm_counts(7, now)
+        reference.pop("accepted_delivered")
+        counts, events, types, backlog = email_snapshot(7, now)
+        self.assertEqual(counts.pop("delivery_evidence_rate"), 100.0)
+        self.assertEqual(counts, reference)
+        self.assertEqual(events, {"total": 4, "unmatched": 0})
+        self.assertEqual(sum(row["total"] for row in types), 4)
+        self.assertEqual(backlog["dead"], 1)
 
     def test_message_id_collision_cannot_resolve_or_suppress(self):
         other = self.new_delivery("b", status="uncertain", attempt_count=1)
@@ -174,3 +194,41 @@ class IW12EmailEvidenceTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.status, "dead")
         self.assertFalse(EmailRecoveryEvent.objects.filter(delivery=row).exists())
+
+
+class ProviderBindingRaceTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_one_owner_for_simultaneous_callbacks(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+
+        now = timezone.now()
+        keys = ["a" * 64, "b" * 64]
+        for key in keys:
+            delivery = EmailDelivery.objects.create(
+                idempotency_key=key, event_key="race:" + key, subject="Synthetic",
+                plain_body="", recipients=["race@example.invalid"], status="uncertain", attempt_count=1,
+            )
+            EmailAttempt.objects.create(delivery=delivery, number=1, started_at=now, transport="brevo")
+
+        ready = Barrier(2, timeout=10)
+
+        def callback(key):
+            try:
+                with transaction.atomic():
+                    EmailDelivery.objects.select_for_update().get(idempotency_key=key)
+                    ready.wait()
+                    persist_event(("delivered", "race@example.invalid", "shared-id",
+                                   int(now.timestamp() * 1000), key, 1))
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(callback, keys))
+
+        owner = EmailAttempt.objects.get(provider_message_id="shared-id")
+        self.assertEqual(BrevoEmailEvent.objects.get(provider_message_id="shared-id").delivery_id, owner.delivery_id)
+        self.assertEqual(owner.delivery.status, "sent")
+        other = EmailAttempt.objects.filter(delivery__idempotency_key__in=keys).exclude(pk=owner.pk).get()
+        self.assertEqual((other.provider_message_id, other.delivery.status), ("", "uncertain"))

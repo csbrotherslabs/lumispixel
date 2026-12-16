@@ -3,7 +3,7 @@ from uuid import UUID
 from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import TestCase, override_settings, Client
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
 
@@ -163,6 +163,11 @@ class ObligationTests(TestCase):
             self.assertEqual(row.code, "missing_business_email")
             self.assertEqual(row.source_id, str(user.pk))
             self.assertEqual(refresh("business.account_verification", user.pk.hex).pk, row.pk)
+            from uuid import uuid4
+            EmailDelivery.objects.create(idempotency_key="c"*64,
+                event_key=f"account.verify:{uuid4()}:synthetic",
+                subject="Synthetic", plain_body="", recipients=["synthetic@example.invalid"])
+            self.assertEqual(refresh("business.account_verification", user.pk).code, "missing_business_email")
             EmailDelivery.objects.create(idempotency_key="d"*64, event_key=f"account.verify:{user.pk}:synthetic",
                 subject="Synthetic", plain_body="", recipients=["synthetic@example.invalid"])
             row = refresh("business.account_verification", user.pk)
@@ -211,3 +216,29 @@ class ObligationTests(TestCase):
         transition(exception_id=row.pk, user=self.admin, action="assign", reason="Verified", assignee_id=self.admin.pk)
         row.refresh_from_db()
         self.assertEqual(row.assigned_to_id, self.admin.pk)
+
+
+class ReconciliationPublicationTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_first_publication_keeps_newest_start(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        from apps.automation.models import OperationalReconciliationState
+        from apps.automation.reconciliation_health import record
+
+        ready = Barrier(2, timeout=10)
+        newest = timezone.now() - timedelta(seconds=5)
+
+        def publish(data):
+            try:
+                ready.wait()
+                record("exceptions", *data)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(publish, [(newest - timedelta(seconds=1), "completed"), (newest, "failed")]))
+
+        row = OperationalReconciliationState.objects.get(key="exceptions")
+        self.assertEqual((row.started_at, row.outcome), (newest, "failed"))

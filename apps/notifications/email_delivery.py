@@ -251,8 +251,8 @@ def deliver_email(delivery_id):
         delivery = EmailDelivery.objects.select_for_update().get(pk=delivery_id)
         attempt = EmailAttempt.objects.get(delivery=delivery, number=attempt_number)
         if transport == "brevo":
-            from .evidence import unique_message
-            if (attempt.provider_message_id and attempt.provider_message_id != provider_message_id) or not unique_message(attempt, provider_message_id):
+            from .evidence import reserve_message
+            if not reserve_message(attempt, provider_message_id):
                 if delivery.attempt_count == attempt_number and delivery.status == EmailDelivery.Status.SENDING:
                     delivery.status = EmailDelivery.Status.UNCERTAIN
                     delivery.failure_kind = EmailDelivery.FailureKind.UNKNOWN
