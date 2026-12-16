@@ -1,4 +1,4 @@
-"""Minimal functional workspace; premium layout remains IW11.15."""
+"""Authorized incident response and maintenance presentation."""
 from datetime import timedelta
 from django import forms
 from django.contrib import messages
@@ -13,6 +13,7 @@ from .incident_policies import POLICIES
 from .models import EmployeeProfile
 from .monitoring_contracts import registry
 from .pagination import window
+from .system_presentation import workspace
 
 
 def label_rows(rows):
@@ -26,8 +27,26 @@ def label_rows(rows):
 @internal_capability_required(Capability.SYSTEM_INCIDENT_READ)
 @require_http_methods(["GET"])
 def incidents(request):
-    rows, navigation = window(request, visible_incidents(request.user, request.employee_profile), ("-detected_at", "-pk"))
-    return render(request, "internal_ops/system/incidents.html", {"incidents": label_rows(rows), "navigation": navigation})
+    actor = request.employee_profile
+    qs = visible_incidents(request.user, actor)
+    from django.db.models import Count, Q
+    totals = qs.aggregate(active=Count("pk",filter=~Q(status__in=("resolved","closed"))),
+        critical=Count("pk",filter=Q(severity="sev1") & ~Q(status__in=("resolved","closed"))),
+        unassigned=Count("pk",filter=Q(assignee__isnull=True) & ~Q(status__in=("resolved","closed"))))
+    status = request.GET.get("status","all")
+    severity = request.GET.get("severity","all")
+    from django.http import Http404
+    if status not in ("all","active","resolved","closed") or severity not in ("all","sev1","sev2","sev3","sev4"):
+        raise Http404("Unknown incident filter")
+    if status == "active":
+        qs = qs.exclude(status__in=("resolved","closed"))
+    elif status != "all":
+        qs = qs.filter(status=status)
+    if severity != "all":
+        qs = qs.filter(severity=severity)
+    rows, navigation = window(request, qs.select_related("assignee"), ("-detected_at", "-pk"))
+    return render(request, "internal_ops/system/incidents.html", {**workspace(request.user,actor,"alerts"),
+        "incidents": label_rows(rows), "navigation": navigation, "totals":totals,"status_filter":status,"severity_filter":severity})
 
 
 @internal_capability_required(Capability.SYSTEM_INCIDENT_READ)
@@ -66,7 +85,7 @@ def incident_detail(request, pk):
         assignees = [{"id": p.pk, "label": p.employee_id} for p in candidates
             if eligible_employee(p) and can_view_system_key(p.user, incident.dependency, p)]
     events, navigation = window(request, incident.events.all(), ("-created_at", "-pk"))
-    return render(request, "internal_ops/system/incident_detail.html", {"incident":incident,
+    return render(request, "internal_ops/system/incident_detail.html", {**workspace(request.user,actor,"alerts"), "incident":incident,
         "events": events, "navigation": navigation, "related": related, "impact": sorted(capabilities),
         "actions": actions, "assignees": assignees, "notices": incident.notices.order_by("-pk")[:10]})
 
@@ -113,4 +132,4 @@ def maintenance(request):
     for row in rows:
         row.dependency_label = labels.get(row.dependency,"Infrastructure condition")
         row.can_cancel = can_manage and row.cancelled_at is None and row.ends_at > timezone.now()
-    return render(request,"internal_ops/system/maintenance.html", {"windows":rows,"navigation":navigation,"form":form,"can_manage":can_manage})
+    return render(request,"internal_ops/system/maintenance.html", {**workspace(request.user,actor,"alerts"),"windows":rows,"navigation":navigation,"form":form,"can_manage":can_manage})

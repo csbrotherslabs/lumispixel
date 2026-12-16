@@ -56,3 +56,37 @@ def overview_metrics(checks, totals):
             {"label":"Unresolved alerts","value":totals["open_count"],"note":"Open and acknowledged","icon":"bell"},
             {"label":"Critical alerts","value":totals["critical_count"],"note":"Require review","icon":"exclamation-circle"},
             {"label":"Warnings","value":totals["warning_count"],"note":"Operational attention","icon":"exclamation-triangle"}]
+
+
+def history_charts(points, labels):
+    """Small accessible chart series, preserving gaps; no synthetic zero."""
+    from decimal import Decimal
+    preferred = ("observed_availability","coverage_percent","mean_capacity_percent","max_capacity_percent",
+        "mean_latency_ms","max_latency_ms","rx_mean_bytes_per_second","tx_mean_bytes_per_second",
+        "incident_count","mttd_seconds","mtta_seconds","mttr_seconds")
+    charts=[]
+    for key in preferred:
+        values=[p["values"].get(key) for p in points]
+        known=[Decimal(v) for v in values if v is not None]
+        if not known:
+            continue
+        maximum=max(known)
+        scale=max(Decimal(100),maximum) if key in ("observed_availability","coverage_percent","mean_capacity_percent","max_capacity_percent") else max(Decimal(1),maximum)
+        coords=[]
+        segments=[]
+        segment=[]
+        for i,v in enumerate(values):
+            if v is None:
+                if segment:
+                    segments.append(" ".join(segment))
+                    segment=[]
+                continue
+            x=round(28+544*i/max(1,len(values)-1),2)
+            y=round(126-112*float(Decimal(v)/scale),2)
+            coords.append({"x":x,"y":y,"day":points[i]["day"],"value":v})
+            segment.append(f"{x},{y}")
+        if segment:
+            segments.append(" ".join(segment))
+        charts.append({"label":labels[key],"segments":segments,"coords":coords,"scale":scale,
+            "known":len(known),"expected":len(points),"latest":values[-1],"first_day":points[0]["day"],"last_day":points[-1]["day"]})
+    return charts[:4]

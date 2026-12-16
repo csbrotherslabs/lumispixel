@@ -5,6 +5,8 @@ from .access import Capability, can_view_system_key
 from .decorators import internal_capability_required
 from .monitoring_contracts import registry
 from .reliability_history import history_points, PUBLIC, INCIDENTS
+from .monitoring_engine import latest_checks
+from .system_presentation import workspace, decorate_checks, CAPACITY, history_charts
 
 
 @internal_capability_required(Capability.SYSTEM_INCIDENT_READ)
@@ -30,5 +32,6 @@ def reliability(request):
         "mtta_seconds":"Mean acknowledgement (s)","mttr_seconds":"Mean verified recovery (s)"}
     for point in points:
         point["metrics"] = [(labels[k],v) for k,v in point["values"].items() if k in labels]
-    return render(request,"internal_ops/system/reliability.html",{"choices":choices,"selected":key,
+    return render(request,"internal_ops/system/reliability.html",{**workspace(request.user,actor,"reliability"),"capacity_checks":[c for c in decorate_checks(latest_checks(request.user,actor)) if c["key"] in CAPACITY],
+        "charts":history_charts(points,labels),"choices":choices,"selected":key,
         "selected_label":dict(choices)[key],"days":days,"points":points})
