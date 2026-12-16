@@ -165,6 +165,9 @@ def open_spool(path):
     db = sqlite3.connect(path, timeout=2)
     db.execute("CREATE TABLE IF NOT EXISTS pending (id TEXT PRIMARY KEY, observed INTEGER NOT NULL, body BLOB NOT NULL)")
     db.execute("CREATE TABLE IF NOT EXISTS notified (key TEXT PRIMARY KEY, status TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS rejected (singleton INTEGER PRIMARY KEY CHECK(singleton=1), count INTEGER NOT NULL)")
+    db.execute("INSERT OR IGNORE INTO rejected VALUES (1,0)")
+    db.commit()
     return db
 
 
@@ -185,6 +188,7 @@ def enqueue(db, environment, source, readings):
 
 def deliver(db, origin, source, secret):
     # Re-sign each retry; original observation time and event identity never change.
+    all_delivered = True
     for event_id, body in db.execute("SELECT id,body FROM pending ORDER BY observed,id LIMIT 8").fetchall():
         sent = str(int(time.time()))
         sig = hmac.new(secret.encode(), source.encode()+b"\n"+sent.encode()+b"\n"+body, hashlib.sha256).hexdigest()
@@ -192,13 +196,21 @@ def deliver(db, origin, source, secret):
             status, content = http(origin+"/api/monitoring/v1/evidence/", body=body, headers={
                 "Content-Type": "application/json", "X-IW11-Source": source,
                 "X-IW11-Timestamp": sent, "X-IW11-Signature": sig})
+            # Only explicit permanent protocol rejections are discarded; retain
+            # auth/configuration errors and transient backpressure for retry.
+            if status in (400,409,413,415):
+                with db:
+                    db.execute("UPDATE rejected SET count=count+1 WHERE singleton=1")
+                    db.execute("DELETE FROM pending WHERE id=?", (event_id,))
+                all_delivered = False
+                continue
             if status != 200 or json.loads(content).get("status") not in ("accepted", "duplicate"):
                 return False
         except (OSError, urllib.error.URLError, http.client.HTTPException, ValueError, AttributeError):
             return False
         with db:
             db.execute("DELETE FROM pending WHERE id=?", (event_id,))
-    return True
+    return all_delivered
 
 
 def notify(db, webhook, environment, readings):
@@ -262,7 +274,8 @@ def main():
                 heartbeat_ok = 200 <= code < 300
             except (OSError, urllib.error.URLError, http.client.HTTPException):
                 heartbeat_ok = False
-            print(json.dumps({"source": args.source, "sampled": len(readings), "dropped": dropped,
+            rejected = db.execute("SELECT count FROM rejected WHERE singleton=1").fetchone()[0]
+            print(json.dumps({"source": args.source, "sampled": len(readings), "dropped": dropped, "permanently_rejected_total": rejected,
                               "alert_delivery_ok": notified, "evidence_delivery_ok": delivered,
                               "heartbeat_ok": heartbeat_ok}))
             return 0 if notified and delivered and heartbeat_ok and not dropped else 1
