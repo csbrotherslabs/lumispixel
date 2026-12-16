@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.core.health import live, ready
+from apps.internal_ops.external_monitoring import ingest_external_evidence
 from apps.internal_ops.public_media import serve_public_media
 from apps.core.support_views import help_center, support_attachment_download, support_ticket_detail
 from apps.dashboard.client_contracts import client_contracts
@@ -21,6 +22,7 @@ urlpatterns = [
     path("p/<slug:slug>/book/", request_booking, name="public-photographer-booking"),
     path("p/<slug:slug>/reviews/<int:booking_id>/", submit_review, name="public-photographer-review"),
     path("p/<slug:slug>/", public_website, name="public-photographer-website"),
+    path("api/monitoring/v1/evidence/", ingest_external_evidence, name="iw11_external_evidence"),
     path("health/live/", live, name="health_live"),
     path("health/ready/", ready, name="health_ready"),
     path("admin/", admin.site.urls),

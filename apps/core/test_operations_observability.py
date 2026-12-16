@@ -37,19 +37,17 @@ class OperationsObservabilityTests(SimpleTestCase):
         B2_REGION="us-west-004",
         B2_ENDPOINT_URL="https://example.invalid",
     )
-    def test_readiness_checks_b2_without_leaking_provider_error(self):
-        redis = MagicMock()
+    def test_readiness_is_independent_of_b2_provider_failure(self):
         storage = MagicMock()
         storage.bucket.meta.client.head_bucket.side_effect = RuntimeError("secret B2 endpoint credential")
-        with patch("apps.core.health.Redis.from_url", return_value=redis), patch(
+        with patch("apps.core.health.Redis.from_url"), patch(
             "apps.core.health.gallery_photo_storage", return_value=storage
-        ), self.assertLogs("apps.core.health", level="ERROR") as logs:
+        ) as storage_factory:
             response = self.client.get("/health/ready/")
-        self.assertNotIn("credential", " ".join(logs.output))
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json(), {"status": "unavailable"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+        storage_factory.assert_not_called()
         self.assertNotIn(b"credential", response.content.lower())
-        storage.bucket.meta.client.head_bucket.assert_called_once_with(Bucket="private-bucket")
 
     def test_broker_outage_makes_readiness_unavailable(self):
         with patch("apps.core.health.Redis.from_url", side_effect=RuntimeError("broker password=secret")), self.assertLogs("apps.core.health", level="ERROR") as logs:

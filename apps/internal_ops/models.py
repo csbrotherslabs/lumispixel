@@ -618,11 +618,12 @@ class MonitoringRun(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     error_code = models.CharField(max_length=32, blank=True, default='')
+    evidence_digest = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         indexes = [models.Index(fields=["status", "requested_at"], name="iw11_run_pending_idx"),
                    models.Index(fields=["finished_at"], name="iw11_run_finished_idx"), models.Index(fields=["-requested_at", "-key"], name="iw11_run_recent_idx")]
-        constraints = [models.CheckConstraint(condition=models.Q(kind__in=["scheduled", "manual", "command"]), name="iw11_run_kind_valid"),
+        constraints = [models.CheckConstraint(condition=models.Q(kind__in=["scheduled", "manual", "command", "external"]), name="iw11_run_kind_valid"),
                        models.CheckConstraint(condition=models.Q(status__in=["queued", "running", "succeeded", "partial", "failed"]), name="iw11_run_status_valid")]
 
 

@@ -89,8 +89,11 @@ class DependencyMonitoringTests(TestCase):
     def test_no_activity_is_not_healthy_and_provider_gaps_explicit(self):
         self.assertEqual(deps.ai_processing()[0], "unavailable")
         self.assertEqual(deps.email_delivery()[0], "unavailable")
-        for key in ("platform.cdn_delivery", "platform.database_pool", "platform.queue_age", "platform.application_errors"):
+        for key in ("platform.queue_age", "platform.application_errors"):
             self.assertEqual(engine._probe(contract(key))[2], "unavailable")
+        with override_settings(IW11_EXTERNAL_AVAILABILITY_SECRET="", IW11_EXTERNAL_PROVIDER_SECRET=""):
+            for key in ("platform.cdn_delivery", "platform.database_pool"):
+                self.assertEqual(engine._probe(contract(key))[2], "not_configured")
         self.assertEqual(safe_metrics(contract("platform.worker_responses"), {"responding_workers": 0,
                          "default_queue_workers": True, "private": "secret"}), {"responding_workers": 0})
 

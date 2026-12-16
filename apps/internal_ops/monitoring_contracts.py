@@ -17,6 +17,7 @@ class Dependency:
     source: str
     version: int = 1
     metric_labels: tuple = ()
+    external_source: str = ""
 
 
 def registry():
@@ -35,7 +36,8 @@ def registry():
                    metric_labels=(("database_sessions", "Database sessions"), ("cluster_connection_limit", "Cluster connection limit"),
                                   ("visible_long_transactions", "Visible transactions over 60s"))),
         Dependency("platform.database_pool", "Database pool saturation", "Database", 300, 900, False,
-                   ("Database operations",), "Requires pool or provider telemetry"),
+                   ("Database operations",), "Authorized provider pool measurements; no inferred denominator", version=2,
+                   metric_labels=(("used_connections", "Used pool connections"), ("connection_limit", "Pool connection limit")), external_source="provider"),
         Dependency("platform.application_errors", "Application HTTP error rates", "Application", 300, 900, False,
                    ("Web application",), "Requires an independent request telemetry source"),
         Dependency("platform.worker_responses", "Worker responses", "Background processing", 120, 300, False,
@@ -54,7 +56,7 @@ def registry():
                    ("Monitoring",), "Latest up to five terminal monitoring runs finished in 15 minutes; not a historical error rate",
                    metric_labels=(("sample_runs", "Sampled runs"), ("failed_runs", "Failed runs"), ("partial_runs", "Partial runs"))),
         Dependency("platform.cdn_delivery", "Cloudflare media delivery", "Delivery", 300, 900, False,
-                   ("Gallery delivery",), "No verified synthetic delivery target or provider telemetry configured"),
+                   ("Gallery delivery",), "External synthetic object response with expected SHA-256", version=2, external_source="availability"),
         Dependency("platform.email_delivery", "Email delivery evidence", "Email", 300, 900, False,
                    ("Transactional email",), "Latest up to 100 outbox records created in 15 minutes; sent means transport accepted, not inbox delivery",
                    metric_labels=(("sample_deliveries", "Sampled deliveries"), ("accepted", "Transport accepted"), ("terminal_failures", "Terminal failures"),
@@ -64,10 +66,36 @@ def registry():
         Dependency("platform.ai_processing", "AI processing evidence", "AI processing", 300, 900, False,
                    ("Intelligent image processing",), "Latest up to 100 IW10 observed attempts started in 15 minutes; not queue age or model endpoint health",
                    metric_labels=(("sample_attempts", "Sampled attempts"), ("failed", "Failed attempts"), ("interrupted", "Interrupted attempts"))),
+        Dependency("platform.public_live", "Public application availability", "Application", 60, 180, True,
+                   ("Web application",), "Independent HTTPS liveness probe", external_source="availability"),
+        Dependency("platform.public_ready", "Public application readiness", "Application", 60, 180, True,
+                   ("Account access", "Bookings"), "Independent HTTPS readiness probe; does not identify failed dependency", external_source="availability"),
+        Dependency("platform.host_cpu", "Host CPU utilization", "Host", 60, 180, False,
+                   ("Platform capacity",), "Linux aggregate CPU counter delta; host, not container quota",
+                   metric_labels=(("busy_basis_points", "CPU busy (basis points)"),), external_source="host"),
+        Dependency("platform.host_memory", "Host memory utilization", "Host", 60, 180, False,
+                   ("Platform capacity",), "Linux MemTotal and MemAvailable",
+                   metric_labels=(("total_bytes", "Memory total (bytes)"), ("available_bytes", "Memory available (bytes)")), external_source="host"),
+        Dependency("platform.host_disk", "Host filesystem capacity", "Host", 60, 180, False,
+                   ("Platform capacity",), "Approved filesystem usage, not all attached volumes",
+                   metric_labels=(("total_bytes", "Filesystem total (bytes)"), ("used_bytes", "Filesystem used (bytes)")), external_source="host"),
+        Dependency("platform.host_network", "Host network throughput", "Host", 60, 180, False,
+                   ("Platform capacity",), "Configured interface counter delta; not link saturation",
+                   metric_labels=(("rx_bytes_per_second", "Received bytes/s"), ("tx_bytes_per_second", "Sent bytes/s")), external_source="host"),
+        Dependency("platform.beat_process", "Celery Beat service state", "Scheduler", 60, 180, False,
+                   ("Scheduled background processing",), "Read-only systemd service state on monitored host; not task completion", external_source="host"),
     )
 
 
+def external_secret(source):
+    return getattr(settings, "IW11_EXTERNAL_" + source.upper() + "_SECRET", "") if source in ("availability", "host", "provider") else ""
+
+
 def configured(contract):
+    if contract.external_source:
+        return bool(external_secret(contract.external_source)) and (
+            contract.key != "platform.cdn_delivery" or settings.IW11_EXTERNAL_CDN_ENABLED)
+
     switches = {
         "platform.gallery_storage": settings.GALLERY_STORAGE_BACKEND == "b2",
         "platform.application_http": bool(settings.IW11_APPLICATION_PROBE_PORT),

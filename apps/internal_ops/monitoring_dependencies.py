@@ -131,7 +131,7 @@ def record_dispatcher_heartbeat():
 
 def monitor_outcomes():
     now = timezone.now()
-    rows = list(MonitoringRun.objects.filter(status__in=("succeeded", "partial", "failed"),
+    rows = list(MonitoringRun.objects.exclude(kind="external").filter(status__in=("succeeded", "partial", "failed"),
         finished_at__gte=now-timedelta(minutes=15), finished_at__lte=now)
         .order_by("-finished_at", "-pk").values_list("status", "finished_at")[:5])
     if not rows:

@@ -280,6 +280,16 @@ if IW10_WORKER_OBSERVATION_ENABLED:
     }
 # IW11: periodic probes are opt-in; queued employee requests are processed independently.
 IW11_MONITORING_ENABLED = env_bool("IW11_MONITORING_ENABLED", False)
+# Each source has independent least-privilege signing credentials. Empty disables ingestion.
+IW11_EXTERNAL_AVAILABILITY_SECRET = os.getenv("IW11_EXTERNAL_AVAILABILITY_SECRET", "")
+IW11_EXTERNAL_HOST_SECRET = os.getenv("IW11_EXTERNAL_HOST_SECRET", "")
+IW11_EXTERNAL_PROVIDER_SECRET = os.getenv("IW11_EXTERNAL_PROVIDER_SECRET", "")
+IW11_EXTERNAL_CDN_ENABLED = env_bool("IW11_EXTERNAL_CDN_ENABLED", False)
+_iw11_keys = [key for key in (IW11_EXTERNAL_AVAILABILITY_SECRET, IW11_EXTERNAL_HOST_SECRET,
+                             IW11_EXTERNAL_PROVIDER_SECRET) if key]
+if any(len(key.encode("utf-8")) < 32 or key == SECRET_KEY for key in _iw11_keys) or len(set(_iw11_keys)) != len(_iw11_keys):
+    raise RuntimeError("IW11 external evidence requires distinct signing keys of at least 32 bytes.")
+
 # Loopback probe and Redis list inspection are separately opt-in.
 IW11_APPLICATION_PROBE_PORT = int(os.getenv("IW11_APPLICATION_PROBE_PORT", "0"))
 IW11_QUEUE_OBSERVATION_ENABLED = env_bool("IW11_QUEUE_OBSERVATION_ENABLED", False)

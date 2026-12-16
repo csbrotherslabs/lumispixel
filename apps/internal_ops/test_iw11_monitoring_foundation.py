@@ -59,8 +59,8 @@ class MonitoringFoundationTests(TestCase):
         run = engine.request_run("manual", key="manual:test")
         with patch.object(engine.legacy, "_check_celery_broker"):
             engine.execute(run.pk)
-        self.assertEqual(HealthObservation.objects.count(), len(registry()))
-        self.assertEqual(DependencyHealthState.objects.count(), len(registry()))
+        self.assertEqual(HealthObservation.objects.count(), len([c for c in registry() if not c.external_source]))
+        self.assertEqual(DependencyHealthState.objects.count(), len([c for c in registry() if not c.external_source]))
         row = DependencyHealthState.objects.get(pk="platform.gallery_storage").observation
         self.assertEqual(row.status, "not_configured")
         self.assertIsNone(row.latency_ms)
@@ -70,7 +70,7 @@ class MonitoringFoundationTests(TestCase):
         self.assertEqual(display_status(contract, database, database.observed_at + timedelta(seconds=contract.freshness)), "stale")
         self.assertContains(self.client.get(reverse("internal_ops:system")), "Healthy")
         self.assertEqual(engine.execute(run.pk), [])
-        self.assertEqual(HealthObservation.objects.count(), len(registry()))
+        self.assertEqual(HealthObservation.objects.count(), len([c for c in registry() if not c.external_source]))
 
     def test_retention_preserves_latest_and_running(self):
         now = timezone.now()

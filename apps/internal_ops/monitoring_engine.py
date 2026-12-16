@@ -72,6 +72,8 @@ def _probe(contract):
         "platform.celery_broker": legacy._check_celery_broker,
         "platform.gallery_storage": legacy._check_gallery_storage,
     }
+    if contract.external_source:
+        return (contract, timezone.now(), "unavailable" if configured(contract) else "not_configured", None, "provider_required", {}, None)
     if not configured(contract):
         return (contract, timezone.now(), "not_configured", None, "not_enabled", {}, None)
     started = monotonic()
@@ -132,7 +134,7 @@ def publish(key, token, readings, *, include_legacy=False):
     for row in readings:
         contract, stamp, status, latency, reason = row[:5]
         metrics, source_at = row[5:] if len(row) == 7 else ({}, None)
-        if contracts.get(contract.key) != contract or timezone.is_naive(stamp) or stamp > now:
+        if contract.external_source or contracts.get(contract.key) != contract or timezone.is_naive(stamp) or stamp > now:
             raise ValueError("Invalid observation contract or timestamp")
         if source_at is not None and (timezone.is_naive(source_at) or source_at > stamp):
             status, latency, reason, metrics, source_at = "unavailable", None, "invalid_source_time", {}, None
@@ -196,10 +198,10 @@ def execute(key):
         run = MonitoringRun.objects.get(pk=key)
         latest = _latest()
         now = timezone.now()
-        due = [c for c in registry() if run.kind != "scheduled" or c.key not in latest
+        due = [c for c in registry() if not c.external_source and (run.kind != "scheduled" or c.key not in latest
                or latest[c.key].contract_version != c.version
                or (configured(c) != (latest[c.key].status != "not_configured"))
-               or latest[c.key].observed_at <= now - timedelta(seconds=c.interval)]
+               or latest[c.key].observed_at <= now - timedelta(seconds=c.interval))]
         readings = [_probe(c) for c in due]
         result = publish(key, token, readings, include_legacy=run.kind != "scheduled")
         return result if result is not None else []
