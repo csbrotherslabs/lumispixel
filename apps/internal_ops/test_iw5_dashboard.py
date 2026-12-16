@@ -166,6 +166,9 @@ class ExecutiveDashboardTests(TestCase):
 
     def test_refined_hierarchy_preserves_every_authorized_metric_once(self):
         from .intelligence_dashboard import SECTIONS
+        iw11_keys = {"system.critical_dependencies_unknown", "system.active_incidents",
+            "system.capabilities_at_risk", "system.public_availability", "system.public_coverage",
+            "system.mttr_seconds"}
         for user in (self.admin,self.support,self.engineer):
             self.client.force_login(user)
             response=self.client.get(self.url)
@@ -182,9 +185,12 @@ class ExecutiveDashboardTests(TestCase):
                 self.assertTrue(all(c["key"] in authorized for c in section["summary_cards"]))
             if user==self.admin:
                 self.assertEqual(len(headline),6)
-                self.assertEqual(len(authorized),35)
+                self.assertEqual(len(authorized),41)
+                self.assertTrue(iw11_keys.issubset(authorized))
                 self.assertTrue({"resource.committed_bytes", "resource.attempt_starts",
                                  "resource.cost_pool_coverage"}.issubset(authorized))
+            else:
+                self.assertTrue(iw11_keys.isdisjoint(authorized))
 
     def test_attention_summary_prioritizes_review_stale_and_missing(self):
         self.put("system.critical",0,0)
@@ -192,11 +198,15 @@ class ExecutiveDashboardTests(TestCase):
         self.put("ai.failed",0,5,stale=True)
         self.client.force_login(self.admin)
         data=self.client.get(self.url).context["intelligence"]
-        self.assertEqual(data["attention_summary"],{"review":1,"stale":1,"unavailable":5})
+        self.assertEqual(data["attention_summary"],{"review":1,"stale":1,"unavailable":6})
+        sev1 = next(a for a in data["attention"] if a["label"] == "Active SEV1 incidents")
+        self.assertEqual(sev1["status"],"unavailable")
+        self.assertIsNone(sev1["value"])
+        self.assertEqual(sev1["url"],reverse("internal_ops:system_incidents"))
         self.assertEqual(data["attention"][0]["label"],"Email exceptions")
         self.assertEqual(data["attention"][1]["status"],"stale")
         self.assertEqual(data["attention"][-1]["value"],0)
-        self.assertEqual(len(data["attention"]),8)
+        self.assertEqual(len(data["attention"]),9)
 
     def test_refined_currency_and_timestamp_details_remain_available(self):
         self.put("finance.outstanding",0,10,"USD")

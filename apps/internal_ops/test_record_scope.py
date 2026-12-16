@@ -90,15 +90,47 @@ class RecordScopeTests(TestCase):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(reverse("internal_ops:system")).context["open_count"], 3)
 
-    @patch("apps.internal_ops.system_views.run_system_monitoring")
-    def test_engineering_check_results_do_not_expose_support_or_automation(self, run):
-        run.return_value = [{"key": f"{key}.test", "label": key, "healthy": True}
-                            for key in ("platform", "support", "automation")]
+    @patch("apps.internal_ops.monitoring_engine._probe")
+    def test_engineering_check_results_do_not_expose_support_or_automation(self, probe):
+        from .models import MonitoringRun, HealthObservation, DependencyHealthState
+
         self.login("engineering")
-        response = self.client.post(reverse("internal_ops:system"), {"action": "run_checks"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual([check["key"] for check in response.context["checks"]], ["platform.test"])
-        run.assert_called_once()
+        url = reverse("internal_ops:system")
+        response = self.client.post(url, {"action": "run_checks"})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        run = MonitoringRun.objects.get(kind="manual")
+        self.assertEqual(run.status, "queued")
+        self.assertFalse(HealthObservation.objects.exists())
+        probe.assert_not_called()
+
+        # Seed persisted results at the worker boundary, including deliberately
+        # out-of-contract evidence to test the registry and record-scope filters.
+        now = timezone.now()
+        for key in ("platform.database", "support.test", "automation.test"):
+            observation = HealthObservation.objects.create(
+                run=run, dependency=key, contract_version=1, observed_at=now,
+                status="healthy", latency_ms=1)
+            DependencyHealthState.objects.create(dependency=key, observation=observation)
+        run.status = "succeeded"
+        run.started_at = run.finished_at = now
+        run.save(update_fields=["status", "started_at", "finished_at"])
+
+        for key in ("support", "automation"):
+            SystemAlert.objects.create(key=f"{key}.test", component=key,
+                title=f"Private {key} check marker", message=f"Private {key} check marker")
+        for section in ("overview", "infrastructure", "workers", "evidence"):
+            with self.subTest(section=section):
+                response = self.client.get(url, {"section": section})
+                self.assertEqual(response.status_code, 200)
+                checks = {check["key"]: check for check in response.context["checks"]}
+                self.assertEqual(checks["platform.database"]["status"], "healthy")
+                self.assertTrue(all(key.startswith("platform.") for key in checks))
+                self.assertNotIn("support.test", checks)
+                self.assertNotIn("automation.test", checks)
+                self.assertNotContains(response, "Private support check marker")
+                self.assertNotContains(response, "Private automation check marker")
+        self.assertEqual(HealthObservation.objects.count(), 3)
+        probe.assert_not_called()
 
     def test_employee_and_system_audits_are_scoped_in_dashboard_detail_and_export(self):
         self.login("customer-support")
