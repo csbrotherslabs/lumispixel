@@ -27,6 +27,7 @@ from .governance import actor_for_request, create_approval
 from .models import ApprovalRequest, Department, InternalAuditEvent
 from .resource_operations import execute_ai_credit_grant, execute_plan_override
 from .resource_contracts import contract_rows, select_section
+from .resource_evidence_presentation import evidence_groups
 from .ai_processing import pipeline_counts, processing_rows, attempt_rows, worker_summary
 from .ai_credit_intelligence import ledger_summary, reconciliation_context, approval_context
 from .storage_intelligence import format_bytes, storage_population, platform_capacity, quota_fields, reconciliation, upload_context, deletion_context
@@ -173,6 +174,7 @@ def ai_operations(request):
         context["history_dashboard"] = ai_history_dashboard(context["history_series"])
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "ai")
+        context["evidence_groups"] = evidence_groups(context["resource_contracts"], "ai")
     return render(request, "internal_ops/resources/ai_operations.html", context)
 
 
@@ -238,6 +240,7 @@ def storage_operations(request):
         context["storage_history_measured"] = any(series["coverage"] for series in context["history_series"])
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "storage")
+        context["evidence_groups"] = evidence_groups(context["resource_contracts"], "storage")
     return render(request, "internal_ops/resources/storage_operations.html", context)
 
 
@@ -250,6 +253,7 @@ def infrastructure_economics(request):
     section = context["resource_section"]
     if section == "evidence":
         context["resource_contracts"] = contract_rows(request.user, "cost")
+        context["evidence_groups"] = evidence_groups(context["resource_contracts"], "cost")
     elif section == "history":
         from .resource_history import cost_history
         context.update(cost_history(request))

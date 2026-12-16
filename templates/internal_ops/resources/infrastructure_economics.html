@@ -3,7 +3,7 @@
 {% block title %}Infrastructure Economics | LumisPixel Internal{% endblock %}
 {% block page_title %}Infrastructure Economics{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
-{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}">{% if resource_section == "evidence" %}<link rel="stylesheet" href="{% static 'css/internal_resource_evidence.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <div class="ops-page opx-page iw10-page">
 <section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Resource operations</span><h1>Infrastructure Economics</h1><p>Cost evidence and resource efficiency, separate from subscription values and collected revenue.</p></div><div class="iw10-hero-aside"><span class="li-kicker">Evidence-first</span><strong>Cost coverage</strong><small>Operational records and explicit data coverage.</small></div></section>

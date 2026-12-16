@@ -3,7 +3,7 @@
 {% block title %}Storage Operations | LumisPixel Internal{% endblock %}
 {% block page_title %}Storage Operations{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
-{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}"><link rel="stylesheet" href="{% static 'css/internal_storage_premium.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}"><link rel="stylesheet" href="{% static 'css/internal_storage_premium.css' %}">{% if resource_section == "evidence" %}<link rel="stylesheet" href="{% static 'css/internal_resource_evidence.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <div class="ops-page opx-page iw10-page storage-premium">
 <section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Resource operations</span><h1>Storage Operations</h1><p>Monitor storage capacity, workspace quotas and upload or cleanup exceptions.</p></div><div class="iw10-hero-aside"><span class="li-kicker">Evidence-first</span><strong>Storage command center</strong><small>Read-only capacity and operational evidence.</small></div></section>

@@ -3,7 +3,7 @@
 {% block title %}AI Operations | LumisPixel Internal{% endblock %}
 {% block page_title %}AI Operations{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
-{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}"><link rel="stylesheet" href="{% static 'css/internal_ai_premium.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}"><link rel="stylesheet" href="{% static 'css/internal_ai_premium.css' %}">{% if resource_section == "evidence" %}<link rel="stylesheet" href="{% static 'css/internal_resource_evidence.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <div class="ops-page opx-page iw10-page ai-premium">
 <section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Resource operations</span><h1>AI Operations</h1><p>Monitor gallery AI, face and semantic indexing, observed attempts and approval-backed credits.</p></div><div class="iw10-hero-aside"><span class="li-kicker">Evidence-first</span><strong>Processing command center</strong><small>Operational records and explicit data coverage.</small></div></section>

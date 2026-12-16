@@ -1,10 +1,40 @@
-<section class="ops-panel lp-internal-panel">
-<div class="iw10-panel-head"><div><span class="li-kicker">Source of truth</span><h2>Resource evidence contracts</h2><p class="ops-muted">Existing sources are not a guarantee of current measurement. Unavailable evidence is never represented as zero.</p></div></div>
-<div class="iw10-contract-grid">{% for row in resource_contracts %}
-<article class="iw10-contract"><div class="iw10-contract-head"><h3>{{ row.label }}</h3><span class="ops-badge">{{ row.availability }}</span></div>
-<p>{{ row.basis }}</p>
-<details><summary>Technical evidence</summary><dl><dt>Source</dt><dd>{{ row.source }}</dd><dt>Unit</dt><dd>{{ row.unit }}</dd><dt>Time basis</dt><dd>{{ row.kind }}</dd><dt>Contract version</dt><dd>{{ row.version }}</dd></dl></details>
-<button type="button" class="ops-btn lp-button lp-button--outline lp-button--md iw10-drawer-trigger" hidden data-iw10-open="iw10-evidence-{{ forloop.counter }}">Open evidence</button>
-<dialog id="iw10-evidence-{{ forloop.counter }}" class="iw10-drawer" aria-labelledby="iw10-title-{{ forloop.counter }}"><header><div><span class="li-kicker">Resource evidence</span><h2 id="iw10-title-{{ forloop.counter }}">{{ row.label }}</h2></div><button type="button" data-iw10-close aria-label="Close evidence">×</button></header><div class="iw10-drawer-body"><p>{{ row.basis }}</p><dl><dt>Source</dt><dd>{{ row.source }}</dd><dt>Availability</dt><dd>{{ row.availability }}</dd><dt>Unit</dt><dd>{{ row.unit }}</dd><dt>Time basis</dt><dd>{{ row.kind }}</dd><dt>Contract version</dt><dd>{{ row.version }}</dd></dl></div><footer><button type="button" class="ops-btn lp-button lp-button--outline lp-button--md" data-iw10-close>Close</button></footer></dialog>
-</article>{% endfor %}</div>
-</section>
+<div class="ae-workspace">
+  <header class="ae-heading">
+    <div><h2>Data Evidence</h2><p>Understand the sources and definitions behind {% if resource_domain == 'ai' %}AI operational metrics{% elif resource_domain == 'storage' %}storage metrics{% else %}infrastructure cost and financial metrics{% endif %}.</p></div>
+  </header>
+  <aside class="ae-notice"><span class="ae-notice-icon"><i class="bi bi-info-circle" aria-hidden="true"></i></span><div><strong>How to interpret evidence</strong><p>An existing source confirms a defined measurement contract, not a current observation. Unavailable evidence is never represented as zero.</p></div></aside>
+  {% for group in evidence_groups %}
+  <section class="ae-group" aria-labelledby="ae-group-{{ forloop.counter }}">
+    <h3 class="ae-group-title" id="ae-group-{{ forloop.counter }}">{{ group.title }}</h3>
+    <div class="ae-grid{% if group.pair %} ae-grid-pair{% endif %}">
+    {% for row in group.cards %}
+    <article class="ae-card" aria-labelledby="ae-card-title-{{ row.display_id }}">
+      <div class="ae-card-top">
+        <span class="ae-icon"><i class="bi bi-{{ row.icon }}" aria-hidden="true"></i></span>
+        <span class="ae-state{% if row.availability == 'Unavailable' %} ae-state-unavailable{% endif %}"><i class="bi {% if row.availability == 'Unavailable' %}bi-dash-circle{% else %}bi-link-45deg{% endif %}" aria-hidden="true"></i>{{ row.availability }}</span>
+      </div>
+      <h4 id="ae-card-title-{{ row.display_id }}">{{ row.label }}</h4>
+      <p class="ae-basis">{{ row.summary }}</p>
+      <p class="ae-meta-line">{{ row.unit|capfirst }} <span aria-hidden="true">·</span> {% if row.kind == 'stock' %}Point in time{% elif row.kind == 'flow' %}Over time{% else %}{{ row.kind|capfirst }}{% endif %}</p>
+      <footer class="ae-card-footer">
+        <button type="button" class="ae-open iw10-drawer-trigger" hidden data-iw10-open="iw10-evidence-{{ row.display_id }}">Open evidence <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+        <details class="ae-fallback" data-iw10-evidence-fallback><summary>Technical evidence</summary><p>{{ row.basis }}</p><dl><div><dt>Source</dt><dd>{{ row.source }}</dd></div><div><dt>Version</dt><dd>{{ row.version }}</dd></div><div><dt>Unit</dt><dd>{{ row.unit }}</dd></div><div><dt>Time basis</dt><dd>{{ row.kind }}</dd></div></dl></details>
+      </footer>
+      <dialog id="iw10-evidence-{{ row.display_id }}" class="iw10-drawer ae-drawer" aria-labelledby="iw10-title-{{ row.display_id }}">
+        <header><div><span class="ae-drawer-kicker">Technical evidence</span><h2 id="iw10-title-{{ row.display_id }}">{{ row.label }}</h2></div><button type="button" data-iw10-close aria-label="Close evidence">×</button></header>
+        <div class="iw10-drawer-body">
+          <section class="ae-detail-panel"><span class="ae-detail-label">Contract availability</span><strong>{{ row.availability }}</strong><p>Definition status, not a guarantee of a current observation.</p></section>
+          <section class="ae-detail-panel"><h3>Measurement basis</h3><p>{{ row.basis }}</p></section>
+          <section class="ae-detail-panel"><h3>Technical contract</h3><dl class="ae-detail-meta"><div class="ae-source"><dt>Source</dt><dd>{{ row.source }}</dd></div><div><dt>Unit</dt><dd>{{ row.unit }}</dd></div><div><dt>Time basis</dt><dd>{{ row.kind }}</dd></div><div><dt>Version</dt><dd>{{ row.version }}</dd></div></dl></section>
+          <p class="ae-readonly"><i class="bi bi-lock" aria-hidden="true"></i> Read-only evidence. No provider calls or accounting changes are initiated here.</p>
+        </div>
+        <footer><button type="button" class="ae-close" data-iw10-close>Close</button></footer>
+      </dialog>
+    </article>
+    {% endfor %}
+    </div>
+  </section>
+  {% empty %}
+  <div class="ae-empty"><i class="bi bi-database" aria-hidden="true"></i><div><strong>No evidence contracts available</strong><p>No measurement definitions are available in this view.</p></div></div>
+  {% endfor %}
+</div>

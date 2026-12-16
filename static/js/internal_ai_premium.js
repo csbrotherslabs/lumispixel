@@ -1,15 +1,5 @@
 (() => {
   "use strict";
-  // Keep technical details available without native dialog support.
-  document.querySelectorAll(".ae-workspace .ae-card").forEach(row => {
-    const trigger = row.querySelector("[data-iw10-open]");
-    const fallback = row.querySelector(".ae-fallback");
-    if (trigger && !trigger.hidden && fallback) fallback.hidden = true;
-  });
-})();
-
-(() => {
-  "use strict";
   // The shared native drawer handler runs first; retain the disclosure if unsupported.
   document.querySelectorAll(".credit-management .cm-card").forEach(card => {
     const trigger = card.querySelector("[data-iw10-open]");

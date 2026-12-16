@@ -60,7 +60,7 @@ class ResourceWorkspaceTests(TestCase):
             if allowed:
                 self.assertContains(response, "Unavailable")
                 self.assertContains(response, "Expected subscription value is not collected revenue.")
-                self.assertContains(self.client.get(url, {"section": "evidence"}), "Resource evidence contracts")
+                self.assertContains(self.client.get(url, {"section": "evidence"}), "Data Evidence")
                 self.assertEqual(self.client.post(url).status_code, 405)
             else:
                 self.assertNotContains(self.client.get(reverse("internal_ops:dashboard")), url)

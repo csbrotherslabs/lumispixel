@@ -12,5 +12,7 @@
       if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) drawer.close();
     } });
     drawer.addEventListener("close", () => button.focus());
+    const fallback = button.nextElementSibling;
+    if (fallback && fallback.hasAttribute("data-iw10-evidence-fallback")) fallback.hidden = true;
   });
 })();
