@@ -12,3 +12,5 @@ Preserve EmailIntent, EmailDelivery, EmailAttempt, secure payload encryption, li
 - Runtime acceptance, migration drift, full CI, production provider behavior and scale are unverified until tested. Batch D owns historical aggregate contracts and durable operational intelligence, E owns premium UI, F owns concurrency/scale acceptance. Concurrent cross-delivery first-binding races need database-level provider identity reservation and validation in hardening; do not infer universal provider uniqueness from an application lookup.
 
 A failure callback preceding provider message binding is evaluated once the correlated ID is recorded. Task retry exceptions carry only the exception type, not raw SMTP response content.
+
+Correction: restore the recovery evidence helper and explicitly veto replay when a provider message identity exists, even without a callback. This is conservative evidence of a possible submission, not proof of recipient delivery.

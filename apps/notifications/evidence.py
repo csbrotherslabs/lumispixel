@@ -26,6 +26,17 @@ def attempt_events(attempt):
         recipient_hash__in=recipient_hashes(attempt.delivery))
 
 
+def has_submission_evidence(attempt):
+    """Conservative recovery veto, not proof of successful delivery.
+
+    A recorded provider message identity alone prevents replay, even if the
+    callback is missing or the ID conflicts with another attempt. Correlated
+    events also prevent replay. Definitive failures without such evidence
+    remain subject to the other recovery eligibility checks.
+    """
+    return bool(attempt.provider_message_id or attempt_events(attempt).exists())
+
+
 def acceptance_complete(attempt):
     expected = recipient_hashes(attempt.delivery)
     accepted = set(attempt_events(attempt).filter(event__in=("request", "delivered")).values_list("recipient_hash", flat=True))

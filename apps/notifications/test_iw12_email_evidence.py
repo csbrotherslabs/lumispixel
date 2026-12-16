@@ -160,3 +160,17 @@ class IW12EmailEvidenceTests(TestCase):
         self.assertFalse(EmailRecipientSuppression.objects.exists())
         self.event("request")
         self.assertTrue(EmailRecipientSuppression.objects.filter(recipient_hash=digest("a@example.invalid"), active=True).exists())
+
+
+    def test_recovery_blocks_recorded_provider_identity_without_callback(self):
+        row = self.new_delivery("b", status="dead", attempt_count=1,
+                                failure_kind="permanent", last_error="ProviderRejected")
+        EmailAttempt.objects.create(delivery=row, number=1, started_at=self.now,
+            finished_at=self.now, transport="brevo", outcome="dead",
+            provider_message_id="recorded-provider-id")
+        self.assertFalse(row.brevo_events.exists())
+        with self.assertRaises(ValidationError):
+            requeue_dead(delivery_id=row.pk, user=self.admin, reason="Investigated")
+        row.refresh_from_db()
+        self.assertEqual(row.status, "dead")
+        self.assertFalse(EmailRecoveryEvent.objects.filter(delivery=row).exists())
