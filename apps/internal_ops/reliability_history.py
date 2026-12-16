@@ -2,7 +2,6 @@
 from collections import defaultdict
 from datetime import timedelta, timezone as utc
 from decimal import Decimal
-from django.conf import settings
 from django.db import transaction
 from django.db.models import OuterRef, Subquery, Exists
 from django.utils import timezone
@@ -10,7 +9,6 @@ from django.utils import timezone
 from .models import (HealthObservation, SystemHealthRollup, MetricAggregationLease,
                      IncidentEvent, SystemIncident, DependencyHealthState)
 from .monitoring_contracts import registry, display_status, safe_metrics
-from .incident_policies import POLICIES
 from .intelligence_contracts import Reading
 from .access import Capability, has_capability
 
@@ -147,15 +145,17 @@ def incident_day(start):
 
 
 @transaction.atomic
-def capture(now=None):
+def capture(now=None, *, repair_end=None):
     now = now or timezone.now()
-    end = hour(now)
+    end = hour(now) if repair_end is None else repair_end
+    if timezone.is_naive(end) or end != hour(end) or not hour(now)-timedelta(days=5) <= end <= hour(now):
+        raise ValueError("Invalid bounded UTC repair end")
     # Revisit 26 completed hours to accommodate the 24h external replay window.
     # Older periods are never re-created from pruned raw evidence.
     start = end-timedelta(hours=26)
     lease = MetricAggregationLease.objects.select_for_update().get_or_create(key="iw11-reliability")[0]
     slot = now.replace(minute=now.minute//15*15, second=0, microsecond=0)
-    if lease.last_slot and lease.last_slot >= slot:
+    if repair_end is None and lease.last_slot and lease.last_slot >= slot:
         return {"status":"duplicate"}
     contracts = {c.key:c for c in registry()}
     raw = list(HealthObservation.objects.filter(observed_at__gte=start, observed_at__lt=min(now,end+timedelta(minutes=15)),
@@ -208,8 +208,9 @@ def capture(now=None):
         summary, any_events = incident_day(stamp)
         if hourly or any_events:
             _write(INCIDENTS,"day",stamp,summary,now)
-    lease.last_slot, lease.last_success_at, lease.last_error_code = slot,now,""
-    lease.save(update_fields=["last_slot","last_success_at","last_error_code"])
+    if repair_end is None:
+        lease.last_slot, lease.last_success_at, lease.last_error_code = slot,now,""
+        lease.save(update_fields=["last_slot","last_success_at","last_error_code"])
     return {"status":"succeeded","hourly_changed":len(changed)}
 
 
@@ -252,7 +253,7 @@ def executive_readings(actor, period=None, now=None):
         known = sum(s in ("healthy","unhealthy","degraded") for s in states)
         stock["dependency_health"] = states.count("healthy") if known else None
         stock["critical_dependencies_unknown"] = len(critical)-known
-        active = list(SystemIncident.objects.exclude(status__in=("resolved","closed")).values_list("dependency","severity"))
+        active = list(SystemIncident.objects.filter(closed_at__isnull=True).exclude(status="resolved").values_list("dependency","severity"))
         stock["active_incidents"] = len(active)
         stock["critical_incidents"] = sum(s=="sev1" for _,s in active)
         stock["capabilities_at_risk"] = len({cap for key,_ in active if key in contracts for cap in contracts[key].capabilities})
@@ -271,3 +272,47 @@ def executive_readings(actor, period=None, now=None):
                     count, total = inc[key+"_count"], Decimal(inc[key+"_sum_ms"])/1000
                     flow[key+"_count"],flow[key+"_total_seconds"],flow[key+"_seconds"] = count,total,ratio(total,count)
     return tuple(reading(k,v) for k,v in {**stock,**flow}.items())
+
+
+def history_points(user, actor, key, days_count, now=None):
+    """Only scoped, allowlisted rollups; no raw history scan in HTTP."""
+    from django.http import Http404
+    from .access import can_view_system_key
+    contracts = {c.key:c for c in registry()}
+    if key not in contracts and key != INCIDENTS or not can_view_system_key(user,key,actor) or days_count not in (7,30,90):
+        raise Http404("History not found")
+    if not has_capability(user,Capability.SYSTEM_INCIDENT_READ,actor):
+        raise Http404("History not found")
+    end = day(now or timezone.now())
+    start = end-timedelta(days=days_count)
+    rows = {r.period_start:r.summary for r in SystemHealthRollup.objects.filter(dependency=key,
+        version=VERSION,grain="day",period_start__gte=start,period_start__lt=end)}
+    result = []
+    for offset in range(days_count):
+        stamp = start+timedelta(days=offset)
+        data = rows.get(stamp)
+        values = {}
+        if data is not None and key == INCIDENTS:
+            for metric in ("incident_count","recurrences","relapses","recovered","resolved"):
+                values[metric] = data[metric]
+            for metric in ("mttd","mtta","mttr"):
+                values[metric+"_seconds"] = ratio(data[metric+"_sum_ms"],data[metric+"_count"],Decimal("0.001"))
+        elif data is not None:
+            values["samples"] = data["samples"]
+            if key in DIRECT:
+                values["observed_availability"] = ratio(data["healthy"],data["healthy"]+data["failed"],100)
+                values["definitive_minutes"] = data["healthy"]+data["failed"]
+            if key == PUBLIC:
+                values["coverage_percent"] = ratio(data["healthy"]+data["failed"],1440,100)
+            if data["latency_count"]:
+                values["mean_latency_ms"] = ratio(data["latency_sum_ms"],data["latency_count"])
+                values["max_latency_ms"] = data["latency_max_ms"]
+            if data["capacity_count"]:
+                values["mean_capacity_percent"] = ratio(data["capacity_sum_bp"],data["capacity_count"],Decimal("0.01"))
+                values["max_capacity_percent"] = Decimal(data["capacity_max_bp"])/100
+            for name in ("rx","tx"):
+                if data[name+"_count"]:
+                    values[name+"_mean_bytes_per_second"] = ratio(data[name+"_sum"],data[name+"_count"])
+                    values[name+"_max_bytes_per_second"] = data[name+"_max"]
+        result.append({"day":stamp.date(),"status":"observed" if data is not None else "unavailable","values":values})
+    return result

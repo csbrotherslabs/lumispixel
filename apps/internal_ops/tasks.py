@@ -38,6 +38,9 @@ def process_system_incidents():
 
 @shared_task(ignore_result=True, soft_time_limit=45, time_limit=60)
 def aggregate_system_reliability():
+    from django.conf import settings
+    if not settings.IW11_RELIABILITY_ENABLED:
+        return {"status":"disabled"}
     from .reliability_history import capture, prune_rollups
     result = capture()
     if result["status"] == "succeeded":

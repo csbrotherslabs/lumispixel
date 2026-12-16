@@ -17,6 +17,7 @@ from .financial_views import photographer_financial_operations, subscription_int
 from .resource_views import infrastructure_economics, ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations, subscription_detail
 from .system_views import system_alert_action, system_monitor
 from .incident_views import incidents, incident_detail, maintenance
+from .reliability_views import reliability
 from .ticket_views import ticket_detail, ticket_list, support_command, bulk_assign, assignee_options
 from .support_productivity import reply_library
 from .support_intelligence import support_intelligence
@@ -101,5 +102,6 @@ urlpatterns = [
     path("system/incidents/", incidents, name="system_incidents"),
     path("system/incidents/<int:pk>/", incident_detail, name="system_incident_detail"),
     path("system/maintenance/", maintenance, name="system_maintenance"),
+    path("system/reliability/", reliability, name="system_reliability"),
     path("system/alerts/<int:alert_id>/action/", system_alert_action, name="system_alert_action"),
 ]
