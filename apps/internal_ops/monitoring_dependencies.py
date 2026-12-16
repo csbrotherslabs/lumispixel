@@ -130,12 +130,15 @@ def record_dispatcher_heartbeat():
 
 
 def monitor_outcomes():
-    statuses = list(MonitoringRun.objects.filter(status__in=("succeeded", "partial", "failed"))
-        .order_by("-requested_at", "-pk").values_list("status", flat=True)[:5])
-    if not statuses:
+    now = timezone.now()
+    rows = list(MonitoringRun.objects.filter(status__in=("succeeded", "partial", "failed"),
+        finished_at__gte=now-timedelta(minutes=15), finished_at__lte=now)
+        .order_by("-finished_at", "-pk").values_list("status", "finished_at")[:5])
+    if not rows:
         return unavailable()
+    statuses = [status for status, _ in rows]
     return reading(metrics={"sample_runs": len(statuses), "failed_runs": statuses.count("failed"),
-                            "partial_runs": statuses.count("partial")})
+                            "partial_runs": statuses.count("partial")}, stamp=rows[0][1])
 
 
 def email_delivery():

@@ -1,6 +1,5 @@
 from datetime import timedelta
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -9,7 +8,7 @@ from django.utils import timezone
 from apps.ai_engine.models import WorkerObservation
 from . import monitoring_dependencies as deps, monitoring_engine as engine
 from .monitoring_contracts import registry, display_status, safe_metrics
-from .models import DependencyHealthState, HealthObservation, MonitoringHeartbeat
+from .models import DependencyHealthState, HealthObservation, MonitoringHeartbeat, MonitoringRun
 
 
 def contract(key):
@@ -104,3 +103,29 @@ class DependencyMonitoringTests(TestCase):
         row = HealthObservation.objects.get(run=run)
         self.assertEqual(row.metrics, {"responding_workers": 1})
         self.assertIsNone(row.latency_ms)
+
+
+    def test_monitor_run_samples_do_not_retimestamp_old_outcomes(self):
+        now = timezone.now()
+        MonitoringRun.objects.create(key="old:failure", kind="command", status="failed",
+            requested_at=now-timedelta(hours=1), finished_at=now-timedelta(hours=1))
+        self.assertEqual(deps.monitor_outcomes()[0], "unavailable")
+        stamp = now-timedelta(minutes=2)
+        MonitoringRun.objects.create(key="recent:failure", kind="command", status="failed",
+            requested_at=stamp, finished_at=stamp)
+        status, metrics, source_at, _ = deps.monitor_outcomes()
+        self.assertEqual(status, "observed")
+        self.assertEqual(metrics, {"sample_runs": 1, "failed_runs": 1, "partial_runs": 0})
+        self.assertEqual(source_at, stamp)
+
+    def test_collection_error_is_partial_and_never_persists_exception(self):
+        c = contract("platform.database_activity")
+        with patch.dict(deps.ADAPTERS, {c.key: lambda: (_ for _ in ()).throw(RuntimeError("private secret"))}):
+            row = engine._probe(c)
+        self.assertEqual(row[2], "unavailable")
+        run = engine.request_run("command", key="collection-error")
+        engine.publish(run.pk, engine.claim(run.pk), [row])
+        run.refresh_from_db()
+        self.assertEqual(run.status, "partial")
+        self.assertEqual(run.error_code, "collection_failed")
+        self.assertEqual(HealthObservation.objects.get(run=run).reason, "collection_failed")

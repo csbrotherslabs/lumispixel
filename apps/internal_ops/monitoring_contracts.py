@@ -51,7 +51,7 @@ def registry():
         Dependency("platform.scheduler", "Monitoring dispatch heartbeat", "Scheduler", 60, 180, False,
                    ("Scheduled background processing",), "Last execution of scheduled dispatcher task; not proof of Beat process health"),
         Dependency("platform.monitor_runs", "Monitoring execution outcomes", "Scheduler", 120, 360, False,
-                   ("Monitoring",), "Latest five terminal monitoring runs; not a historical error rate",
+                   ("Monitoring",), "Latest up to five terminal monitoring runs finished in 15 minutes; not a historical error rate",
                    metric_labels=(("sample_runs", "Sampled runs"), ("failed_runs", "Failed runs"), ("partial_runs", "Partial runs"))),
         Dependency("platform.cdn_delivery", "Cloudflare media delivery", "Delivery", 300, 900, False,
                    ("Gallery delivery",), "No verified synthetic delivery target or provider telemetry configured"),

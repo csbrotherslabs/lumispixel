@@ -127,6 +127,7 @@ def publish(key, token, readings, *, include_legacy=False):
         return None
     results = []
     partial = False
+    collection_failed = False
     contracts = {c.key: c for c in registry()}
     for row in readings:
         contract, stamp, status, latency, reason = row[:5]
@@ -138,6 +139,8 @@ def publish(key, token, readings, *, include_legacy=False):
         reason = reason if reason in ("", "not_enabled", "probe_failed", "http_unavailable", "unexpected_response",
             "unsupported", "no_evidence", "configuration_changed", "no_worker_reply", "source_stale",
             "provider_required", "collection_failed", "invalid_source_time") else "collection_failed"
+        if reason == "collection_failed":
+            collection_failed = True
         observation = HealthObservation.objects.create(run=run, dependency=contract.key,
             contract_version=contract.version, observed_at=stamp, status=status,
             latency_ms=latency, reason=reason, metrics=safe_metrics(contract, metrics) if status in ("observed", "healthy", "degraded", "unhealthy") else {}, source_observed_at=source_at)
@@ -165,8 +168,8 @@ def publish(key, token, readings, *, include_legacy=False):
         except Exception:
             partial = True
             logger.warning("IW11 legacy operational checks failed")
-    run.status = "partial" if partial else "succeeded"
-    run.error_code = "legacy_sync_failed" if partial else ""
+    run.status = "partial" if partial or collection_failed else "succeeded"
+    run.error_code = "legacy_sync_failed" if partial else "collection_failed" if collection_failed else ""
     run.finished_at = timezone.now()
     run.save(update_fields=["status", "error_code", "finished_at"])
     lease.run_key, lease.token, lease.expires_at = "", None, None
