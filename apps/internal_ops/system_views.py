@@ -3,6 +3,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404
+from .system_presentation import workspace, decorate_checks, evidence_groups, overview_metrics, WORKERS
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
@@ -45,26 +47,41 @@ def system_monitor(request):
         messages.success(request, "System check request recorded or coalesced with an existing request. Background monitoring processes queued requests.")
         return redirect("internal_ops:system")
 
+    section = request.GET.get("section", "overview")
+    context = workspace(request.user, actor, section)
+    allowed = {row["key"] for row in context["system_navigation"]}
+    if section not in allowed or section == "reliability":
+        raise Http404("System section not found")
+    checks = decorate_checks(latest_checks(request.user, actor)) if section != "alerts" else []
+    context.update(employee=actor, is_internal_superuser=request.user.is_superuser,
+        can_run_checks=can_run_checks, checks=checks)
+    if section in ("infrastructure", "workers", "evidence"):
+        context["evidence_groups"] = evidence_groups(checks if section == "evidence" else [
+            c for c in checks if (c["key"] in WORKERS) == (section == "workers")])
+        return render(request, "internal_ops/system/monitor.html", context)
     alerts = visible_system_alerts(request.user, actor)
     active = ~Q(status=SystemAlert.Status.RESOLVED)
     totals = alerts.aggregate(open_count=Count("pk", filter=active),
         critical_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.CRITICAL)),
         warning_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.WARNING)),
         resolved_count=Count("pk", filter=Q(status=SystemAlert.Status.RESOLVED)))
-    visible_alerts, navigation = window(request, alerts, ("-last_seen_at", "-pk"))
+    if section == "overview" and context["platform_access"]:
+        alerts = alerts.exclude(status="resolved")
+    visible_alerts, navigation = window(request, alerts, ("-last_seen_at", "-pk"), size=5 if section == "overview" and context["platform_access"] else 50)
     from .incident_policies import POLICIES
     for alert in visible_alerts:
         alert.can_manage = alert.key not in POLICIES and can_manage_system_alert(request.user, alert, actor)
-    context = {
+    context.update({
         "employee": actor,
         "is_internal_superuser": request.user.is_superuser,
         "alerts": [project_alert(alert) for alert in visible_alerts], "navigation": navigation,
         "can_run_checks": can_run_checks,
         "can_view_incidents": has_capability(request.user, Capability.SYSTEM_INCIDENT_READ, actor),
-        "checks": latest_checks(request.user, actor),
+        "summary_metrics": overview_metrics(checks, totals),
+        "critical_checks": [c for c in checks if c["critical"]],
         "latest_monitoring_run": (MonitoringRun.objects.exclude(kind="external").order_by("-requested_at", "-pk").values("status", "requested_at", "finished_at").first() if can_run_checks else None),
         **totals,
-    }
+    })
     return render(request, "internal_ops/system/monitor.html", context)
 
 

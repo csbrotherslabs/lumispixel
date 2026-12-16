@@ -1,53 +1,20 @@
-{% extends "internal_ops/base.html" %}
-{% block title %}System Monitor | LumisPixel Internal{% endblock %}
-{% block page_title %}System Monitor{% endblock %}
-{% block content %}
-<section class="li-page-head lp-internal-header lp-internal-header--hero">
-  <div><span class="li-kicker">Operations health</span><h1>System monitoring & alerts</h1><p>Track support operations, platform configuration, and actionable internal alerts from one place.</p></div>
-  {% if can_run_checks %}<form method="post" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button lp-button lp-button--primary lp-button--md lp-internal-control" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Run checks</button></form>{% endif %}
-</section>
-
-{% if can_view_incidents %}<section class="li-panel lp-internal-panel"><a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system_incidents' %}">Infrastructure incidents</a> <a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system_maintenance' %}">Maintenance windows</a> <a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system_reliability' %}">Reliability history</a></section>{% endif %}
-
-<section class="li-metric-grid lp-internal-metrics">
-  <article><span>Open alerts</span><strong>{{ open_count }}</strong></article>
-  <article><span>Critical</span><strong>{{ critical_count }}</strong></article>
-  <article><span>Warnings</span><strong>{{ warning_count }}</strong></article>
-  <article><span>Resolved</span><strong>{{ resolved_count }}</strong></article>
-</section>
-
-{% if latest_monitoring_run %}<section class="li-panel lp-internal-panel"><div class="li-panel__head"><div><span class="li-kicker">Monitoring execution</span><h2>Latest request</h2></div><small>{{ latest_monitoring_run.status|capfirst }}</small></div><p>Requested {{ latest_monitoring_run.requested_at|date:"M j, Y g:i A" }}{% if latest_monitoring_run.finished_at %} · Finished {{ latest_monitoring_run.finished_at|date:"M j, Y g:i A" }}{% endif %}</p></section>{% endif %}
-
-{% if checks %}
-<section class="li-panel lp-internal-panel">
-  <div class="li-panel__head"><div><span class="li-kicker">Latest persisted evidence</span><h2>Health checks</h2></div><small>{{ checks|length }} checks</small></div>
-  <div class="li-health-list">
-    {% for check in checks %}
-    <article class="li-health-item {% if check.status == "healthy" %}is-healthy{% elif check.status == "unhealthy" %}is-critical{% elif check.status == "degraded" %}is-warning{% endif %}">
-      <div class="li-health-icon"><i class="bi {% if check.status == "healthy" %}bi-check-circle{% elif check.status == "unhealthy" %}bi-exclamation-octagon{% else %}bi-info-circle{% endif %}" aria-hidden="true"></i></div>
-      <div><strong>{{ check.label }}</strong><span>{{ check.component }}</span><p>{{ check.detail }}</p><small>{% if check.observed_at %}Observed {{ check.observed_at|date:"M j, Y g:i A" }}{% else %}No observation recorded{% endif %}{% if check.latency_ms != None %} · {{ check.latency_ms }} ms{% endif %}</small>{% if check.metrics %}<dl>{% for metric in check.metrics %}<dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd>{% endfor %}</dl>{% endif %}</div>
-      <em>{{ check.status_label }}</em>
-    </article>
-    {% endfor %}
-  </div>
-</section>
+{% extends "internal_ops/system/base.html" %}
+{% block system_content %}
+{% if system_section == "overview" %}
+<header class="sh-heading"><div><h2>Health overview</h2><p>Current verified conditions and operational priorities.</p></div></header>
+<section class="sh-kpis" aria-label="Health summary">{% for metric in summary_metrics %}<article class="sh-kpi"><div><span>{{ metric.label }}</span><i class="bi bi-{{ metric.icon }}" aria-hidden="true"></i></div><strong>{{ metric.value|default_if_none:"Unavailable" }}</strong><small>{{ metric.note }}</small></article>{% endfor %}</section>
+{% if platform_access %}<div class="sh-grid-two"><section class="ops-panel lp-internal-panel sh-panel"><header class="sh-panel-head"><div><h2>Critical dependencies</h2><p>Latest persisted evidence</p></div><a href="?section=infrastructure">View infrastructure</a></header><div class="sh-list">{% for check in critical_checks %}<article class="sh-row"><div><strong>{{ check.label }}</strong><small>{% if check.observed_at %}{{ check.observed_at|date:"M j, H:i T" }}{% else %}No observation{% endif %}</small></div>{% include "internal_ops/system/status.html" %}</article>{% endfor %}</div></section>
+<section class="ops-panel lp-internal-panel sh-panel"><header class="sh-panel-head"><div><h2>Monitoring execution</h2><p>Background check requests</p></div><a href="?section=workers">Workers &amp; scheduler</a></header>{% if latest_monitoring_run %}<div class="sh-callout"><strong>{{ latest_monitoring_run.status|capfirst }}</strong><p>Requested {{ latest_monitoring_run.requested_at|date:"M j, H:i T" }}{% if latest_monitoring_run.finished_at %}<br>Finished {{ latest_monitoring_run.finished_at|date:"M j, H:i T" }}{% endif %}</p></div>{% else %}<div class="sh-empty"><strong>No monitoring request recorded</strong><p>Request checks to establish evidence. Collection runs in the background.</p></div>{% endif %}<p class="sh-note">Evidence may be stale or unavailable. A successful request is not proof of every dependency's health.</p></section></div>{% endif %}
+{% include "internal_ops/system/alert_list.html" %}
+{% elif system_section == "alerts" %}
+<header class="sh-heading"><div><h2>Operational alerts</h2><p>Review and manage alerts within your authorized scope.</p></div>{% if platform_access %}<a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system_incidents' %}">Incident register</a>{% endif %}</header>
+{% include "internal_ops/system/alert_list.html" %}
+{% elif system_section == "evidence" %}
+<header class="sh-heading"><div><h2>Data Evidence</h2><p>Measurement definitions, collection sources and evidence freshness.</p></div></header>
+<div class="sh-callout"><strong>Understanding your data</strong><p>Defined contracts do not guarantee observations. Unavailable evidence is never represented as zero.</p></div>
+{% for group in evidence_groups %}<section class="ops-panel lp-internal-panel sh-panel sh-evidence-group"><header class="sh-panel-head"><div class="sh-identity"><i class="bi bi-{{ group.icon }}" aria-hidden="true"></i><div><h2>{{ group.title }}</h2><p>Measurement contracts</p></div></div></header><div class="sh-card-grid">{% for check in group.cards %}{% include "internal_ops/system/evidence_card.html" %}{% endfor %}</div></section>{% endfor %}
+{% else %}
+<header class="sh-heading"><div>{% if system_section == "workers" %}<h2>Workers &amp; Scheduler</h2><p>Worker responses, ready queues and scheduling evidence.</p>{% else %}<h2>Infrastructure monitoring</h2><p>Verified dependency evidence, not inferred service availability.</p>{% endif %}</div></header>
+{% for group in evidence_groups %}<section class="ops-panel lp-internal-panel sh-panel"><header class="sh-panel-head"><div class="sh-identity"><i class="bi bi-{{ group.icon }}" aria-hidden="true"></i><h2>{{ group.title }}</h2></div></header><div class="sh-list">{% for check in group.cards %}<article class="sh-signal"><div class="sh-row"><div><strong>{{ check.label }}</strong><small>{% if check.observed_at %}Observed {{ check.observed_at|date:"M j, H:i T" }}{% else %}No observation recorded{% endif %}</small></div>{% include "internal_ops/system/status.html" %}</div>{% if check.metrics %}<dl class="sh-values">{% for metric in check.metrics %}<div><dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd></div>{% endfor %}</dl>{% elif check.latency_ms != None %}<p class="sh-note">Response {{ check.latency_ms }} ms</p>{% endif %}<details class="sh-definition"><summary>Measurement details</summary><p>{{ check.detail }}</p></details></article>{% endfor %}</div></section>{% endfor %}
 {% endif %}
-
-<section class="li-panel lp-internal-panel">
-  <div class="li-panel__head"><div><span class="li-kicker">Operational alerts</span><h2>Alert history</h2></div><small>Newest activity first</small></div>
-  <div class="li-alert-list">
-    {% for alert in alerts %}
-    <article class="li-alert-card is-{{ alert.severity }}">
-      <div class="li-alert-card__top"><div><span class="li-alert-severity">{{ alert.severity_label }}</span><strong>{{ alert.title }}</strong></div><span class="li-alert-status">{{ alert.status_label }}</span></div>
-      <p>{{ alert.message }}</p>
-      <div class="li-alert-meta"><span>{{ alert.component }}</span><span>First seen {{ alert.first_seen_at|date:"M j, Y g:i A" }}</span><span>Last seen {{ alert.last_seen_at|date:"M j, Y g:i A" }}</span></div>
-      {% if alert.can_manage %}<div class="li-alert-actions">
-        {% if alert.status == 'open' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="acknowledge"><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Acknowledge</button></form>{% endif %}
-        {% if alert.status != 'resolved' %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="resolve"><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Resolve</button></form>{% else %}<form method="post" action="{% url 'internal_ops:system_alert_action' alert.pk %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="reopen"><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Reopen</button></form>{% endif %}
-      </div>{% endif %}
-    </article>
-    {% empty %}<div class="li-empty-state lp-internal-empty">No system alerts have been recorded yet.{% if can_run_checks %} Request checks to establish the first health observation.{% endif %}</div>{% endfor %}{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="System alert pages" %}
-  </div>
-</section>
-
 {% endblock %}

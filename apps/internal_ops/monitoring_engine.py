@@ -243,6 +243,8 @@ def latest_checks(user, actor, *, now=None):
         result.append({"key": contract.key, "label": contract.label, "component": contract.component,
             "status": status, "status_label": status.replace("_", " ").capitalize(),
             "observed_at": (observation.source_observed_at or observation.observed_at) if observation else None,
+            "critical": contract.critical, "version": contract.version, "interval": contract.interval, "freshness": contract.freshness,
+            "external_source": contract.external_source, "capabilities": contract.capabilities, "metric_values": values,
             "metrics": [{"label": label, "value": values[key]} for key, label in contract.metric_labels if key in values],
             "latency_ms": observation.latency_ms if observation and status in ("healthy", "degraded", "unhealthy") else None,
             "detail": contract.source})
