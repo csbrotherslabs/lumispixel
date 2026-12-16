@@ -744,3 +744,18 @@ class IncidentNotification(models.Model):
     class Meta:
         indexes = [models.Index(fields=["status", "due_at", "id"], name="iw11_notice_due")]
         constraints = [models.CheckConstraint(condition=models.Q(status__in=["pending", "sent", "cancelled", "failed"]), name="iw11_notice_status_valid")]
+
+
+class SystemHealthRollup(models.Model):
+    """Versioned, bounded historical evidence summaries, never inferred uptime."""
+    id = models.BigAutoField(primary_key=True, serialize=False)
+    dependency = models.CharField(max_length=80)
+    version = models.PositiveSmallIntegerField(default=1)
+    grain = models.CharField(max_length=8)
+    period_start = models.DateTimeField()
+    calculated_at = models.DateTimeField()
+    summary = models.JSONField(default=dict)
+
+    class Meta:
+        indexes = [models.Index(fields=["grain", "period_start", "id"], name="iw11_rollup_retention"), models.Index(fields=["dependency", "grain", "-period_start"], name="iw11_rollup_history")]
+        constraints = [models.UniqueConstraint(fields=["dependency", "version", "grain", "period_start"], name="iw11_rollup_unique"), models.CheckConstraint(condition=models.Q(grain__in=["hour", "day"]), name="iw11_rollup_grain_valid")]

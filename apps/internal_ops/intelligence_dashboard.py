@@ -57,7 +57,12 @@ SECTIONS = (
     )),
     ("Platform & communications", (
         ("system.active","Unresolved alerts","bi-activity","system"),
-        ("system.dependency_health","Dependency health","bi-heart-pulse","system"),
+        ("system.dependency_health","Verified healthy critical dependencies","bi-heart-pulse","system"),
+        ("system.critical_dependencies_unknown","Unverified critical dependencies","bi-question-circle","system"),
+        ("system.active_incidents","Active infrastructure incidents","bi-exclamation-circle","system_incidents"),
+        ("system.public_availability","Observed public availability","bi-globe","system"),
+        ("system.public_coverage","Public monitoring coverage","bi-activity","system"),
+        ("system.mttr_seconds","Mean verified recovery time","bi-stopwatch","system_incidents"),
         ("automation.overdue","Overdue automation jobs","bi-gear","automation_center"),
         ("email.accepted","Accepted email records","bi-envelope","email_operations"),
         ("email.delivery_rate","Delivery evidence rate","bi-envelope-check","email_operations"),
@@ -65,6 +70,7 @@ SECTIONS = (
 )
 ATTENTION = (
     ("system.critical","Critical unresolved alerts","system",""),
+    ("system.critical_incidents","Active SEV1 incidents","system_incidents",""),
     ("support.overdue","Overdue support tickets","tickets","?overdue=1"),
     ("support.urgent_unassigned","Urgent unassigned tickets","tickets","?priority=urgent&unassigned=1"),
     ("approval.pending","Pending approvals","approvals","?status=pending"),

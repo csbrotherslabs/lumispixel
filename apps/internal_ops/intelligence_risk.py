@@ -15,14 +15,14 @@ from .intelligence_contracts import Reading, authorize, fresh_actor, require_ela
 from .intelligence_resources import percent
 
 
-def _system_readings(actor):
+def _system_readings(actor, period=None):
     rows = (SystemAlert.objects.all() if actor is None else visible_system_alerts(actor)).order_by()
     active = ~Q(status=SystemAlert.Status.RESOLVED)
     data = rows.aggregate(active=Count("pk", filter=active),
         critical=Count("pk", filter=active & Q(severity=SystemAlert.Severity.CRITICAL)),
         warning=Count("pk", filter=active & Q(severity=SystemAlert.Severity.WARNING)))
-    return tuple(Reading("system."+k,v) for k,v in data.items()) + (
-        Reading("system.dependency_health",None,status="unavailable"),)
+    from .reliability_history import executive_readings
+    return tuple(Reading("system."+k,v) for k,v in data.items()) + executive_readings(actor,period)
 
 
 def system_readings(user):

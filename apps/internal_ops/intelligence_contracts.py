@@ -222,6 +222,33 @@ _contracts += [
         ("cost_pool_coverage","Reported cost pools for previous closed month","count","stock","Number of imported reported pools in previous closed UTC month; not expense completeness or collected revenue."),
     ]),
 ]
+# IW11: new semantics are versioned; v1 remains immutable in storage.
+_contracts = [replace(c, version=2, label="Verified healthy critical dependencies",
+    source="IW11 latest dependency evidence", description="Count of fresh healthy critical dependency checks; unavailable without definitive evidence.")
+    if c.key == "system.dependency_health" else c for c in _contracts]
+_contracts += _domain("system", Capability.SYSTEM_ALERT_ANY.value, "IW11 reliability rollups and current incident evidence", [
+    ("critical_dependencies_unknown", "Critical dependencies unverified", "count", "stock", "Configured or unconfigured critical contracts without fresh definitive evidence."),
+    ("active_incidents", "Active infrastructure incidents", "count", "stock", "Recorded incidents not resolved or closed; includes recovery verification."),
+    ("critical_incidents", "Active SEV1 incidents", "count", "stock", "Recorded unresolved SEV1 incidents."),
+    ("capabilities_at_risk", "Potentially affected capabilities", "count", "stock", "Distinct registered capabilities linked to active incidents; not affected customers."),
+    ("public_availability", "Observed public availability", "percent", "flow", "Healthy public liveness minute bins / definitive bins; not time-weighted uptime."),
+    ("public_coverage", "Public monitoring coverage", "percent", "flow", "Definitive public liveness minute bins / nominal 1440 minutes per UTC day."),
+    ("public_healthy_minutes", "Healthy public minute bins", "count", "flow", "Definitive healthy bins; failure takes precedence within a minute."),
+    ("public_observed_minutes", "Definitive public minute bins", "count", "flow", "Healthy or failed bins; missing evidence excluded."),
+    ("public_expected_minutes", "Nominal public monitoring minutes", "count", "flow", "1440 per represented complete UTC day; not evidence of historical configuration."),
+    ("incident_count", "Recorded detected incidents", "count", "flow", "Detection event cohort, not total actual outages."),
+    ("incident_recurrences", "Recorded recurrent incidents", "count", "flow", "Detected incidents with a prior closed occurrence on same dependency."),
+    ("incident_relapses", "Recorded incident relapses", "count", "flow", "Relapse events in period."),
+    ("mttd_seconds", "Mean detection time", "seconds", "flow", "First failing evidence to detection; event cohort with valid timestamps."),
+    ("mttd_count", "MTTD valid samples", "count", "flow", "Valid timing event count."),
+    ("mttd_total_seconds", "MTTD total seconds", "seconds", "flow", "Sum of valid timing event durations."),
+    ("mtta_seconds", "Mean acknowledgement time", "seconds", "flow", "Response cycle start to acknowledgement; event cohort with valid timestamps."),
+    ("mtta_count", "MTTA valid samples", "count", "flow", "Valid timing event count."),
+    ("mtta_total_seconds", "MTTA total seconds", "seconds", "flow", "Sum of valid timing event durations."),
+    ("mttr_seconds", "Mean verified recovery time", "seconds", "flow", "Response cycle start to verified recovery; event cohort with valid timestamps."),
+    ("mttr_count", "MTTR valid samples", "count", "flow", "Valid timing event count."),
+    ("mttr_total_seconds", "MTTR total seconds", "seconds", "flow", "Sum of valid timing event durations."),
+])
 REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
 if len(REGISTRY) != len(_contracts):
     raise RuntimeError("Duplicate metric contract")

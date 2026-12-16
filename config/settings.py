@@ -306,6 +306,11 @@ CELERY_BEAT_SCHEDULE["iw11-system-monitor-dispatch"] = {
 CELERY_BEAT_SCHEDULE["iw11-system-incidents"] = {
     "task": "apps.internal_ops.tasks.process_system_incidents", "schedule": 60.0, "options": {"expires": 60},
 }
+IW11_RELIABILITY_ENABLED = env_bool("IW11_RELIABILITY_ENABLED", False)
+if IW11_RELIABILITY_ENABLED:
+    CELERY_BEAT_SCHEDULE["iw11-reliability-rollups"] = {
+        "task": "apps.internal_ops.tasks.aggregate_system_reliability", "schedule": 900.0, "options": {"expires": 600},
+    }
 if IW11_MONITORING_ENABLED:
     CELERY_BEAT_SCHEDULE["iw11-system-monitor-retention"] = {
         "task": "apps.internal_ops.tasks.prune_system_health", "schedule": 3600.0, "options": {"expires": 600},
