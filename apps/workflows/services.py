@@ -1,4 +1,5 @@
 from datetime import timedelta
+import logging
 
 from django.conf import settings
 from apps.notifications.email_delivery import queue_transactional_email
@@ -95,6 +96,8 @@ def ensure_default_rules(photographer):
 
 
 def dispatch_event(*, trigger, photographer, target, event_key, context=None):
+    if not event_key or len(event_key) > 255 or getattr(target, "photographer_id", None) != photographer.pk:
+        raise ValueError("Invalid workflow identity or owner")
     ensure_default_rules(photographer)
     queued = []
     rules = AutomationRule.objects.filter(photographer=photographer, trigger=trigger, enabled=True)
@@ -113,10 +116,18 @@ def dispatch_event(*, trigger, photographer, target, event_key, context=None):
             )
         except IntegrityError:
             continue
+        if (execution.photographer_id != photographer.pk or execution.target_id != target.pk
+                or execution.target_type != target._meta.label_lower or execution.trigger != trigger):
+            raise ValueError("Workflow event identity collision")
         if not created:
             continue
-        from .tasks import execute_automation
-        transaction.on_commit(lambda execution_id=execution.pk: execute_automation.delay(execution_id))
+        def dispatch(execution_id=execution.pk):
+            from .tasks import execute_automation
+            try:
+                execute_automation.delay(execution_id)
+            except Exception:
+                logging.getLogger(__name__).error("Workflow dispatch deferred: %s", execution_id)
+        transaction.on_commit(dispatch)
         queued.append(execution)
     return queued
 

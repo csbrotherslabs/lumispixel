@@ -1,8 +1,12 @@
+import logging
+
 from celery import shared_task
 from django.utils import timezone
 
 from .models import AutomationJob
-from .services import execute
+from .services import execute, recover_stale_claims
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task
@@ -13,12 +17,17 @@ def execute_job(job_id):
 @shared_task
 def scan_due_jobs():
     # PostgreSQL is the source of truth; repeated dispatch is safe.
+    recover_stale_claims()
     ids = list(AutomationJob.objects.filter(
         status__in=[AutomationJob.Status.PENDING, AutomationJob.Status.RETRY],
         available_at__lte=timezone.now(),
     ).order_by("available_at", "pk").values_list("pk", flat=True)[:200])
     for job_id in ids:
-        execute_job.delay(job_id)
+        try:
+            execute_job.delay(job_id)
+        except Exception:
+            logger.error("Platform automation dispatch deferred: %s", job_id)
+            break  # avoid hammering a failed broker; the next scan recovers
     return len(ids)
 
 

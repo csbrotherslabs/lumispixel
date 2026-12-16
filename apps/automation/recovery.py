@@ -10,7 +10,9 @@ from .registry import definition
 @transaction.atomic
 def retry_failed(*, job_id, user, reason):
     # Initially restricted to active superusers; delegated roles require explicit policy.
-    if not (user.is_authenticated and user.is_active and user.is_superuser):
+    from apps.internal_ops.intelligence_contracts import fresh_actor
+    user = fresh_actor(user)
+    if not user.is_superuser:
         raise PermissionDenied("Automation recovery requires superuser access.")
     reason = (reason or "").strip()
     if not reason or len(reason) > 500:
@@ -22,12 +24,17 @@ def retry_failed(*, job_id, user, reason):
         spec = definition(job.kind)
     except KeyError:
         raise ValidationError("This automation handler is not registered.")
+    if job.manual_recoveries or job.max_attempts > spec.max_attempts:
+        raise ValidationError("Lifetime manual recovery budget exhausted.")
     previous_limit = job.max_attempts
-    job.max_attempts = job.attempts + spec.max_attempts
+    job.max_attempts = min(job.attempts + spec.max_attempts, 2 * spec.max_attempts)
+    if job.max_attempts <= job.attempts:
+        raise ValidationError("Lifetime attempt budget exhausted.")
+    job.manual_recoveries += 1
     job.status = AutomationJob.Status.RETRY
     job.available_at = timezone.now()
     job.finished_at = None
-    job.save(update_fields=["max_attempts", "status", "available_at", "finished_at"])
+    job.save(update_fields=["max_attempts", "status", "available_at", "finished_at", "manual_recoveries"])
     InternalAuditEvent.objects.create(
         actor=getattr(user, "employee_profile", None),
         category=InternalAuditEvent.Category.SYSTEM,
