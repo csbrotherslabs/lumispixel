@@ -5,6 +5,10 @@ from django.core.exceptions import ImproperlyConfigured
 
 from .settings import *  # noqa: F403,F401
 
+# Explicit provenance for test-only fixture guards. Unlike SETTINGS_MODULE,
+# this setting survives Django's live-server and per-test settings wrappers.
+LUMISPIXEL_ISOLATED_TEST_SETTINGS = True
+
 # Tests render templates directly and do not run collectstatic. Using the
 # non-manifest backend keeps static() resolution deterministic while leaving
 # production on WhiteNoise's CompressedManifestStaticFilesStorage.

@@ -1,5 +1,7 @@
 """Focused processing, telemetry, privacy and worker observation acceptance."""
+import os
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch, mock_open
 from uuid import uuid4
 
@@ -267,3 +269,41 @@ class ProcessingEvidenceTests(TestCase):
         self.assertContains(response,"Stale sample")
         self.assertContains(response,'<strong data-worker-metric="responders">—</strong>',html=True)
         self.assertNotContains(response,'data-worker-coverage="default"')
+
+
+class BrowserFixtureSafetyTests(SimpleTestCase):
+    """A settings override must not bypass the isolated database boundary."""
+
+    def _check(self, vendor="postgresql", host="127.0.0.1",
+               name="test_lumispixel_e2e", allowed=True):
+        from .iw3_fixtures import assert_test_database
+
+        connection = SimpleNamespace(vendor=vendor, settings_dict={"HOST": host, "NAME": name})
+        with patch("apps.internal_ops.iw3_fixtures.connection", connection):
+            if allowed:
+                assert_test_database()
+            else:
+                with self.assertRaisesRegex(RuntimeError, "isolated local Django test database"):
+                    assert_test_database()
+
+    @override_settings(ALLOWED_HOSTS=["localhost"])
+    def test_fixture_guard_accepts_live_server_and_nested_overrides(self):
+        with patch.dict(os.environ, {"DJANGO_SETTINGS_MODULE": "config.settings_test"}):
+            self._check()
+            with self.settings(IW10_WORKER_OBSERVATION_ENABLED=False):
+                self._check()
+                self._check(vendor="sqlite", host="", name="file:memorydb_default?mode=memory&cache=shared")
+                self._check(vendor="sqlite", host="", name=":memory:")
+
+    @override_settings(ALLOWED_HOSTS=["localhost"])
+    def test_fixture_guard_rejects_unsafe_targets(self):
+        with patch.dict(os.environ, {"DJANGO_SETTINGS_MODULE": "config.settings_test"}):
+            self._check(host="remote.example.invalid", allowed=False)
+            self._check(name="lumispixel_e2e", allowed=False)
+            self._check(vendor="sqlite", host="", name="db.sqlite3", allowed=False)
+            with self.settings(LUMISPIXEL_ISOLATED_TEST_SETTINGS=False):
+                self._check(allowed=False)
+            with self.settings(SETTINGS_MODULE="config.settings"):
+                self._check(allowed=False)
+        with patch.dict(os.environ, {"DJANGO_SETTINGS_MODULE": "config.settings"}):
+            self._check(allowed=False)
