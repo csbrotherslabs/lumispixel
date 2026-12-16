@@ -422,12 +422,21 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         search=page.get_by_label("Search workspace",exact=True)
                         search.fill(str(profile.pk))
                         page.get_by_role("button",name="Search",exact=True).click()
-                        search=page.get_by_label("Search workspace",exact=True)
-                        button=page.get_by_role("button",name="Search",exact=True)
-                        clear=page.get_by_role("link",name="Clear",exact=True)
-                        boxes=[control.bounding_box() for control in (search,button,clear)]
-                        for box in boxes:
-                            self.assertLessEqual(abs(box["height"]-42),1)
+                        form=page.get_by_role("form",name="Filter credit workspaces")
+                        search=form.get_by_label("Search workspace",exact=True)
+                        button=form.get_by_role("button",name="Search",exact=True)
+                        clear=form.get_by_role("link",name="Clear",exact=True)
+                        boxes=[]
+                        for name,control in (("workspace input",search),("Search",button),("Clear",clear)):
+                            expect(control).to_be_visible()
+                            box=control.bounding_box()
+                            boxes.append(box)
+                            self.assertLessEqual(abs(box["height"]-42),1,
+                                f"{name} viewport={width} box={box}, style="+str(control.evaluate(
+                                    """el => { const s=getComputedStyle(el);
+                                    return {display:s.display,height:s.height,minHeight:s.minHeight,
+                                            maxHeight:s.maxHeight,boxSizing:s.boxSizing,padding:s.padding,
+                                            lineHeight:s.lineHeight,zoom:s.zoom}; }""")))
                         if width==1440:
                             self.assertLessEqual(abs(boxes[0]["y"]-boxes[1]["y"]),1)
                             self.assertLessEqual(abs(boxes[1]["y"]-boxes[2]["y"]),1)

@@ -367,3 +367,30 @@
 @media(max-width:1000px){.ca-main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.ca-panel{padding:12px;gap:12px}.ca-search{padding:12px}.ca-search-field{flex-basis:100%}.ca-search .ca-actions{width:100%}.ca-search .ca-actions>*{flex:1 1 0}.ca-status-filter{width:100%}.ca-status-filter .ca-field{flex:1 1 115px;min-width:0}.ca-form-footer>div{flex-basis:100%}.ca-form-footer .ca-submit{width:100%}.ca-empty{padding:12px}.ca-heading{gap:8px}}
 
+
+/* IW10 CI visual regression: keep credit search controls at their actual
+   rendered height, including narrow viewports and shared mobile form rules. */
+.li-body .iw10-page.ai-premium .credit-management .cm-search .cm-input-wrap {
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+}
+.li-body .iw10-page.ai-premium .credit-management .cm-search .cm-input-wrap > input,
+.li-body .iw10-page.ai-premium .credit-management .cm-search .cm-search-actions > :is(a, button) {
+    box-sizing: border-box;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    margin: 0 !important;
+    padding-block: 0 !important;
+}
+.li-body .iw10-page.ai-premium .credit-management .cm-search .cm-search-actions {
+    align-items: center;
+}
+.li-body .iw10-page.ai-premium .credit-management .cm-search .cm-search-actions > :is(a, button) {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1.3;
+}

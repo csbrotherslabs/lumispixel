@@ -182,7 +182,9 @@ class ExecutiveDashboardTests(TestCase):
                 self.assertTrue(all(c["key"] in authorized for c in section["summary_cards"]))
             if user==self.admin:
                 self.assertEqual(len(headline),6)
-                self.assertEqual(len(authorized),32)
+                self.assertEqual(len(authorized),35)
+                self.assertTrue({"resource.committed_bytes", "resource.attempt_starts",
+                                 "resource.cost_pool_coverage"}.issubset(authorized))
 
     def test_attention_summary_prioritizes_review_stale_and_missing(self):
         self.put("system.critical",0,0)
