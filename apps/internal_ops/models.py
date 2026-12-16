@@ -354,7 +354,8 @@ class SupportNotificationEvent(models.Model):
     error_code = models.CharField(max_length=100, blank=True)
 
     class Meta:
-        indexes = [models.Index(fields=("status", "available_at"), name="support_notify_due_idx"), models.Index(fields=["available_at","id"], name="support_event_due_order_idx", condition=models.Q(status__in=("pending","retry")))]
+        indexes = [models.Index(fields=("status", "available_at"), name="support_notify_due_idx"), models.Index(fields=["available_at","id"], name="support_event_due_order_idx", condition=models.Q(status__in=("pending","retry"))),
+            models.Index(fields=["finished_at"], name="iw12_support_event_end_idx")]
 
 
 class SupportTicketAttachment(models.Model):

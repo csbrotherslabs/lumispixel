@@ -1,11 +1,8 @@
 """IW5.8 permission-scoped exceptions; never run infrastructure probes."""
-from datetime import timedelta
+from decimal import Decimal
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from django.utils import timezone
-from apps.automation.monitoring import snapshot as automation_snapshot
 from apps.automation.email_monitoring import delivery_rows
-from apps.notifications.models import EmailDelivery
 from .access import can_view_system
 from .approval_permissions import visible_approvals
 from .record_permissions import visible_system_alerts
@@ -45,9 +42,23 @@ def approval_readings(user):
     return _approval_readings(fresh_actor(user))
 
 
-def _automation_readings():
-    data=automation_snapshot()
-    return tuple(Reading("automation."+k,data[k]) for k in ("failed","overdue"))
+def _mean_attempt_duration(key, total, count):
+    return Reading(key, (Decimal(total)/count).quantize(Decimal("0.000001")) if count else None,
+                   status="measured" if count else "unavailable")
+
+
+def _automation_readings(period=None):
+    from apps.automation.operational_intelligence import automation_stock, automation_flow
+    readings = [Reading("automation."+k,v) for k,v in automation_stock().items()]
+    if period is not None:
+        flow = automation_flow(period)
+        readings.extend(Reading("automation."+k,v) for k,v in flow.items())
+        for prefix in ("platform", "workflow"):
+            readings.append(percent("automation."+prefix+"_attempt_success_rate",
+                flow[prefix+"_attempt_succeeded"], flow[prefix+"_attempt_ends"]))
+            readings.append(_mean_attempt_duration("automation."+prefix+"_attempt_seconds",
+                flow[prefix+"_attempt_total_seconds"], flow[prefix+"_attempt_ends"]))
+    return tuple(readings)
 
 
 def automation_readings(user):
@@ -56,15 +67,9 @@ def automation_readings(user):
 
 
 def _email_readings(period):
-    now=timezone.now()
-    rows=EmailDelivery.objects.order_by()
-    dead=Q(status__in=("dead","failed"))
-    uncertain=Q(status="uncertain")
-    cutoff=now-timedelta(minutes=15)
-    data=rows.aggregate(dead=Count("pk",filter=dead),uncertain=Count("pk",filter=uncertain),
-        exceptions=Count("pk",filter=dead|uncertain),
-        overdue=Count("pk",filter=Q(status__in=("pending","retry"),created_at__lt=cutoff)
-            & (Q(next_attempt_at__isnull=True)|Q(next_attempt_at__lt=cutoff))))
+    from apps.automation.operational_intelligence import email_stock, email_flow
+    data = email_stock()
+    data.update(email_flow(period))
     # Reuse the existing provider-evidence annotations, then enforce exact
     # half-open bounds. The helper accepts fractional days through timedelta.
     days=(period.end-period.start).total_seconds()/86400
@@ -72,6 +77,10 @@ def _email_readings(period):
     accepted=Q(status="sent")
     provider=accepted & Q(current_message_id__isnull=False)
     data.update(cohort.aggregate(
+        created=Count("pk"),
+        partial_delivery=Count("pk",filter=Q(delivered_count__gt=0,has_delivery=False)),
+        provider_failure=Count("pk",filter=Q(has_failure=True)),
+        complaint=Count("pk",filter=Q(has_complaint=True)),
         accepted=Count("pk",filter=accepted),
         provider_accepted=Count("pk",filter=provider),
         provider_delivered=Count("pk",filter=provider & Q(has_delivery=True)),
@@ -79,7 +88,8 @@ def _email_readings(period):
             Q(lifecycle_kind="invoice.email",lifecycle_context__purpose="issue") |
             Q(lifecycle_kind="payment.receipt")))))
     return tuple(Reading("email."+k,v) for k,v in data.items()) + (
-        percent("email.delivery_rate",data["provider_delivered"],data["provider_accepted"]),)
+        percent("email.delivery_rate",data["provider_delivered"],data["provider_accepted"]),
+        _mean_attempt_duration("email.attempt_seconds",data["attempt_total_seconds"],data["attempt_ends"]))
 
 
 def email_readings(user,period):

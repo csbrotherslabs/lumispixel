@@ -29,7 +29,18 @@ def deliver_transactional_email(self, delivery_id):
 
 @shared_task
 def reconcile_pending_transactional_emails(limit=100):
-    now = timezone.now()
+    from apps.automation.reconciliation_health import record, record_failure
+    started = timezone.now()
+    try:
+        count, healthy = _reconcile_pending_transactional_emails(limit, started)
+    except Exception:
+        record_failure("email", started)
+        raise
+    record("email", started, "completed" if healthy else "degraded")
+    return count
+
+
+def _reconcile_pending_transactional_emails(limit, now):
     from django.core.cache import cache
     cache.set('email:reconcile:last_started', now.isoformat(), timeout=86400)
     healthy = True
@@ -76,7 +87,7 @@ def reconcile_pending_transactional_emails(limit=100):
             logger.exception("Could not enqueue recoverable transactional email %s", delivery_id)
     cache.set('email:reconcile:last_finished', timezone.now().isoformat(), timeout=86400)
     cache.set('email:reconcile:last_result', 'completed' if healthy else 'degraded', timeout=86400)
-    return len(set(ids))
+    return len(set(ids)), healthy
 
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=True, max_retries=3)

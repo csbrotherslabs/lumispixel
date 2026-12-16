@@ -103,3 +103,5 @@ class WorkflowAttempt(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["execution", "number"], name="iw12_workflow_attempt_unique")]
+        indexes = [models.Index(fields=["started_at"], name="iw12_wf_attempt_start_idx"),
+                   models.Index(fields=["finished_at"], name="iw12_wf_attempt_end_idx")]

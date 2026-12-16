@@ -41,6 +41,8 @@ class AutomationAttempt(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["job", "number"], name="platform_job_attempt_unique")]
+        indexes = [models.Index(fields=["started_at"], name="iw12_job_attempt_start_idx"),
+                   models.Index(fields=["finished_at"], name="iw12_job_attempt_end_idx")]
 
 
 class OperationalException(models.Model):
@@ -74,3 +76,11 @@ class ExceptionScanCursor(models.Model):
     # Store the native key losslessly; decode through the source model for scans.
     last_pk = models.CharField(max_length=64, blank=True, default="")
     last_completed_at = models.DateTimeField(null=True, blank=True)
+
+
+class OperationalReconciliationState(models.Model):
+    """Latest durable outcome of a scheduled reconciliation, not delivery proof."""
+    key = models.CharField(primary_key=True, max_length=32, serialize=False)
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField()
+    outcome = models.CharField(max_length=12, choices=(("completed", "Completed"), ("degraded", "Degraded"), ("failed", "Failed")))

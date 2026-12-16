@@ -51,4 +51,12 @@ def reconcile_support_notifications():
 @shared_task
 def reconcile_operational_exceptions():
     from .exceptions import reconcile
-    return reconcile()
+    from .reconciliation_health import record, record_failure
+    started = timezone.now()
+    try:
+        result = reconcile()
+    except Exception:
+        record_failure("exceptions", started)
+        raise
+    record("exceptions", started, "completed")
+    return result

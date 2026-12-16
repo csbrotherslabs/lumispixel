@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
 from .access import Capability, has_capability, can_enter_internal
+from apps.automation.metric_contracts import automation_rows, email_rows
 
 FINANCE_ADMIN = "superuser-only"
 
@@ -249,6 +250,11 @@ _contracts += _domain("system", Capability.SYSTEM_ALERT_ANY.value, "IW11 reliabi
     ("mttr_count", "MTTR valid samples", "count", "flow", "Valid timing event count."),
     ("mttr_total_seconds", "MTTR total seconds", "seconds", "flow", "Sum of valid timing event durations."),
 ])
+# IW12 additions use new metric keys; previously published definitions stay immutable.
+_contracts += _domain("automation", Capability.AUTOMATION_READ.value,
+    "IW12 execution records / attempts / operational exceptions", automation_rows())
+_contracts += _domain("email", Capability.EMAIL_READ.value,
+    "IW12 outbox / attempt / provider / suppression / intent evidence", email_rows())
 REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
 if len(REGISTRY) != len(_contracts):
     raise RuntimeError("Duplicate metric contract")

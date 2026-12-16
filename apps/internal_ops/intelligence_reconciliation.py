@@ -17,6 +17,11 @@ WEIGHTED = {
     "support.resolution_seconds": ("support.resolution_total_seconds", "support.resolution_count", 1),
     "ai.processing_seconds": ("ai.processing_total_seconds", "ai.processing_count", 1),
     "ai.queue_seconds": ("ai.queue_total_seconds", "ai.queue_count", 1),
+    "automation.platform_attempt_success_rate": ("automation.platform_attempt_succeeded", "automation.platform_attempt_ends", 100),
+    "automation.workflow_attempt_success_rate": ("automation.workflow_attempt_succeeded", "automation.workflow_attempt_ends", 100),
+    "automation.platform_attempt_seconds": ("automation.platform_attempt_total_seconds", "automation.platform_attempt_ends", 1),
+    "automation.workflow_attempt_seconds": ("automation.workflow_attempt_total_seconds", "automation.workflow_attempt_ends", 1),
+    "email.attempt_seconds": ("email.attempt_total_seconds", "email.attempt_ends", 1),
     "email.delivery_rate": ("email.provider_delivered", "email.provider_accepted", 100),
     "storage.average_bytes": ("storage.logical_bytes", "storage.galleries", 1),
 }
@@ -68,6 +73,36 @@ def reconcile_readings(readings):
         a,b=value(child),value(parent)
         if a is not None and b is not None and a>b:
             invalid.update((child,parent))
+    # IW12 contracts: subsets of the same grain only. Missing readings remain
+    # unavailable; no identity is inferred from a missing pre-IW12 metric.
+    for child, parent in (
+        ("automation.exceptions_unavailable", "automation.exceptions_active"),
+        ("automation.exceptions_unassigned", "automation.exceptions_active"),
+        ("automation.exception_sources_complete", "automation.exception_sources_expected"),
+        ("automation.platform_stale", "automation.platform_running"),
+        ("automation.workflow_stale", "automation.workflow_running"),
+        ("email.blocked", "email.retrying"),
+        ("email.events_unmatched", "email.events_received"),
+        ("email.partial_delivery", "email.created"),
+        ("email.provider_failure", "email.created"),
+        ("email.complaint", "email.created"),
+        ("email.accepted", "email.created"),
+    ):
+        if child in groups and parent in groups:
+            a,b=value(child),value(parent)
+            if a is not None and b is not None and a>b:
+                invalid.update((child,parent))
+    for prefix, parts in (
+        ("automation.platform_", ("succeeded","failed","retry","interrupted")),
+        ("automation.workflow_", ("succeeded","failed","retry","interrupted")),
+        ("email.", ("sent","uncertain","dead","retry")),
+    ):
+        keys=[prefix+"attempt_"+part for part in parts]
+        end=prefix+"attempt_ends"
+        if all(k in groups for k in [end,*keys]):
+            counts=[value(k) for k in [end,*keys]]
+            if all(v is not None for v in counts) and sum(counts[1:])>counts[0]:
+                invalid.update([end,*keys])
     for key,(num,den,scale) in WEIGHTED.items():
         n,d,m=value(num),value(den),value(key)
         if n is None or d is None:

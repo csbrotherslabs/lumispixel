@@ -65,8 +65,11 @@ SECTIONS = (
         ("system.public_coverage","Public monitoring coverage","bi-activity","system_reliability"),
         ("system.mttr_seconds","Mean verified recovery time","bi-stopwatch","system_reliability"),
         ("automation.overdue","Overdue automation jobs","bi-gear","automation_center"),
+        ("automation.workflow_overdue","Overdue workflow executions","bi-clock","automation_center"),
+        ("automation.exceptions_active","Active automation findings","bi-exclamation-circle","automation_center"),
         ("email.accepted","Accepted email records","bi-envelope","email_operations"),
         ("email.delivery_rate","Delivery evidence rate","bi-envelope-check","email_operations"),
+        ("email.attempt_uncertain","Uncertain email attempts","bi-question-circle","email_operations"),
     )),
 )
 ATTENTION = (

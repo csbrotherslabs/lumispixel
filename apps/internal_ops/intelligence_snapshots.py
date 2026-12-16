@@ -126,7 +126,7 @@ def _capture(period, *, user=None, flow_only=False):
             readings = (*resource_readings(period, flow_only=flow_only), *_customer_readings(period), *_subscription_readings(), *_subscription_intelligence(period), *_financial_readings(period, include_reconciliation=True),
                         *_employee_readings(), *_support_readings(visible_tickets(actor) if actor is not None else SupportTicket.objects.all(), period),
                         *_ai_readings(period), *_storage_readings(), *_system_readings(actor,period),
-                        *_approval_readings(actor), *_automation_readings(), *_email_readings(period))
+                        *_approval_readings(actor), *_automation_readings(period), *_email_readings(period))
             if {r.key for r in readings} != set(REGISTRY):
                 raise ValidationError("Incomplete metric capture.")
             from .intelligence_reconciliation import reconcile_readings

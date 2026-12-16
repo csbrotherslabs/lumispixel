@@ -90,7 +90,7 @@ def email_operations(request):
         status = "all"
     now = timezone.now()
     metrics, events, event_types, backlog = email_snapshot(days, now)
-    from apps.automation.email_health import reconciliation_health
+    from apps.automation.email_health import persisted_reconciliation_health
     rows = filtered_rows(delivery_rows(days, now), status).only("pk", "status", "created_at",
         "lifecycle_kind", "attempt_count", "sent_at").order_by("-created_at", "-pk")
     query = request.GET.get("q", "").strip()[:80]
@@ -112,7 +112,7 @@ def email_operations(request):
         "business_missing": business_snapshot(),
         "employee": request.employee_profile, "is_internal_superuser": True,
         "days": days, "periods": PERIODS, "selected_status": status, "filters": FILTERS,
-        "query": query, "daily": daily, "reconciliation_health": reconciliation_health(backlog, now),
+        "query": query, "daily": daily, "reconciliation_health": persisted_reconciliation_health(backlog, now),
         "metrics": metrics, "events": events, "event_types": event_types, "backlog": backlog,
         "deliveries": Paginator(rows.prefetch_related(Prefetch("attempt_history",
             queryset=EmailAttempt.objects.order_by("-number")[:3], to_attr="preview_attempts")), 50).get_page(request.GET.get("page")),

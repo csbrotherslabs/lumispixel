@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from .automation_exception_views import exception_directory, exception_action
+from .automation_intelligence_views import automation_history, email_history
 from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider, support_notification_retry
 from .customer_views import customer_detail, customer_list, photographer_list, photographer_detail
 from .customer_lifecycle_views import lifecycle_request_view, lifecycle_execute_view
@@ -28,6 +29,8 @@ from .workspace_navigation import workspace_options
 app_name = "internal_ops"
 
 urlpatterns = [
+    path('automation/intelligence/', automation_history, name='automation_history'),
+    path('automation/email/intelligence/', email_history, name='email_history'),
     path('automation/email/<int:delivery_id>/detail/', email_delivery_detail, name='email_delivery_detail'),
     path('automation/email/<int:delivery_id>/reconcile/', email_reconcile_provider, name='email_reconcile_provider'),
     path('automation/email/intents/<int:intent_id>/cancel/', email_intent_cancel, name='email_intent_cancel'),

@@ -18,9 +18,9 @@ def require_email(*, event_key, recipients, kind=""):
         raise ValidationError("Email intent is cancelled or its policy changed.")
     return intent
 
-def missing_intents():
+def missing_intents(now=None):
     return EmailIntent.objects.filter(delivery__isnull=True, cancelled_at__isnull=True,
-        created_at__lt=timezone.now()-timedelta(minutes=15))
+        created_at__lt=(now or timezone.now())-timedelta(minutes=15))
 
 @transaction.atomic
 def cancel_missing_intent(*, intent_id, user, reason):
