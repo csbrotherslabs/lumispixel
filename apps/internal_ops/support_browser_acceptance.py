@@ -54,14 +54,15 @@ class SupportBrowserTests(StaticLiveServerTestCase):
     def test_responsive_intake_and_full_support_lifecycle(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
-            context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+            context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True,
+                                          reduced_motion="reduce")
             context.add_cookies([self.owner_cookie])
             page = context.new_page()
             home = self.live_server_url + reverse("support_help_center")
             for width in (1440, 768, 390, 320):
                 with self.subTest(width=width):
                     page.set_viewport_size({"width": width, "height": 900})
-                    page.goto(home, wait_until="domcontentloaded")
+                    self.assertEqual(page.goto(home, wait_until="load").status, 200)
                     expect(page.locator(".hc2-hero h1")).to_be_visible()
                     page.wait_for_function("document.querySelector('.lpp-nav')?.hasAttribute('data-lpp-enhanced')")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
@@ -88,13 +89,18 @@ class SupportBrowserTests(StaticLiveServerTestCase):
                 page.get_by_role("link", name="report.txt", exact=False).click()
             self.assertEqual(download.value.suggested_filename, "report.txt")
 
-            staff = browser.new_context(viewport={"width": 1440, "height": 900})
+            staff = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
             staff.add_cookies([self.admin_cookie])
             staff_page = staff.new_page()
             for width in (1440, 768, 390, 320):
                 staff_page.set_viewport_size({"width": width, "height": 900})
                 for route, heading in (("support_command", "Support Command Center"), ("support_queues", "Support Queues"), ("support_sla_policies", "SLA Policies"), ("support_intelligence", "Support Intelligence"), ("support_reply_library", "Reply Library"), ("tickets", "All Tickets")):
-                    staff_page.goto(self.live_server_url + reverse("internal_ops:" + route), wait_until="domcontentloaded")
+                    self.assertEqual(staff_page.goto(self.live_server_url + reverse("internal_ops:" + route),
+                                                     wait_until="load").status, 200)
+                    staff_page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                    missing = staff_page.evaluate("""() => [...document.querySelectorAll('link[rel="stylesheet"]')]
+                        .filter(link => !link.disabled && !link.sheet).map(link => link.href)""")
+                    self.assertEqual(missing, [], f"Missing stylesheets: {route}, width={width}")
                     expect(staff_page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
                     self.assertTrue(staff_page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
                     expect(staff_page.get_by_role("navigation",name="Support module navigation").locator('[aria-current="page"]')).to_have_count(1)
@@ -114,8 +120,8 @@ class SupportBrowserTests(StaticLiveServerTestCase):
                         self.assertAlmostEqual(a["height"],b["height"],delta=1)
                         if width==1440:
                             self.assertAlmostEqual(a["y"],b["y"],delta=1)
-                        self.assertEqual(select.evaluate("(e)=>getComputedStyle(e).backgroundColor"),"rgb(44, 48, 59)")
-                        self.assertEqual(apply.evaluate("(e)=>getComputedStyle(e).backgroundColor"),"rgb(215, 0, 6)")
+                        expect(select).to_have_css("background-color", "rgb(44, 48, 59)")
+                        expect(apply).to_have_css("background-color", "rgb(215, 0, 6)")
                         expect(staff_page.locator(".iw8-period-chevron")).to_be_visible()
                     if route=="tickets":
                         expect(staff_page.get_by_role("link",name="View command center")).to_have_class("lp-button lp-button--outline lp-button--md lp-internal-control iw8-hero-action iw8-hero-action--secondary")
@@ -131,7 +137,10 @@ class SupportBrowserTests(StaticLiveServerTestCase):
                         expect(table).to_be_visible()
                         if width==1440:
                             staff_page.locator(".iw8-period select").select_option("90")
-                            staff_page.get_by_role("button",name="Apply",exact=True).click()
+                            with staff_page.expect_navigation(wait_until="load") as navigation:
+                                staff_page.get_by_role("button",name="Apply",exact=True).click()
+                            self.assertEqual(navigation.value.status, 200)
+                            staff_page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                             self.assertIn("days=90",staff_page.url)
                             self.assertGreaterEqual(staff_page.locator(".iw8-chart-day").count(),90)
                             self.assertTrue(staff_page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
