@@ -12,7 +12,7 @@ from .safe_diagnostics import project_alert
 from .pagination import window
 from .decorators import internal_employee_required
 from .models import InternalAuditEvent, SystemAlert
-from .system_monitoring import run_system_monitoring
+from .monitoring_engine import latest_checks, request_run
 
 
 def _actor(request):
@@ -22,7 +22,6 @@ def _actor(request):
 @internal_employee_required
 @require_http_methods(["GET", "POST"])
 def system_monitor(request):
-    checks = None
     actor = _actor(request)
     if not can_view_system(request.user, actor):
         raise PermissionDenied("System monitor access is required.")
@@ -33,17 +32,18 @@ def system_monitor(request):
         if request.POST.get("action") != "run_checks":
             messages.error(request, "Unsupported system action.")
             return redirect("internal_ops:system")
-        all_checks = run_system_monitoring()
-        checks = [check for check in all_checks if can_view_system_key(request.user, check["key"], actor)]
-        InternalAuditEvent.objects.create(
-            actor=actor,
-            category=InternalAuditEvent.Category.SYSTEM,
-            action="internal.system.checks.run",
-            target_type="system_monitor",
-            summary="Ran internal system monitoring checks",
-            metadata={"check_count": len(all_checks), "superuser": request.user.is_superuser},
-        )
-        messages.success(request, "System checks completed.")
+        with transaction.atomic():
+            run = request_run("manual")
+            InternalAuditEvent.objects.create(
+                actor=actor,
+                category=InternalAuditEvent.Category.SYSTEM,
+                action="internal.system.checks.request",
+                target_type="system_monitor",
+                summary="Requested background system monitoring checks",
+                metadata={"run_key": run.pk, "superuser": request.user.is_superuser},
+            )
+        messages.success(request, "System check request recorded. Background monitoring processes queued requests.")
+        return redirect("internal_ops:system")
 
     alerts = visible_system_alerts(request.user, actor)
     active = ~Q(status=SystemAlert.Status.RESOLVED)
@@ -59,7 +59,7 @@ def system_monitor(request):
         "is_internal_superuser": request.user.is_superuser,
         "alerts": [project_alert(alert) for alert in visible_alerts], "navigation": navigation,
         "can_run_checks": can_run_checks,
-        "checks": checks,
+        "checks": latest_checks(request.user, actor),
         **totals,
     }
     return render(request, "internal_ops/system/monitor.html", context)

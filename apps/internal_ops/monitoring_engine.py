@@ -1,0 +1,245 @@
+"""IW11 execution and latest-state projection. Database-only request path."""
+import logging
+from datetime import timedelta
+from time import monotonic
+from uuid import uuid4
+
+from celery.exceptions import SoftTimeLimitExceeded
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from . import system_monitoring as legacy
+from .monitoring_contracts import configured, display_status, registry
+from .models import DependencyHealthState, HealthObservation, MonitoringLease, MonitoringRun, SystemAlert
+
+logger = logging.getLogger(__name__)
+LEASE_SECONDS = 90
+QUEUE_SECONDS = 600
+TERMINAL = ("succeeded", "partial", "failed")
+
+
+def request_run(kind, *, now=None, key=None):
+    now = now or timezone.now()
+    if kind not in ("manual", "scheduled", "command"):
+        raise ValueError("Unsupported monitoring request")
+    interval = settings.IW11_MONITOR_INTERVAL_SECONDS if kind == "scheduled" else 60
+    key = key or f"{kind}:{int(now.timestamp()) // interval}"
+    return MonitoringRun.objects.get_or_create(key=key, defaults={
+        "kind": kind, "requested_at": now,
+    })[0]
+
+
+def _locked_lease():
+    return MonitoringLease.objects.select_for_update().get_or_create(key="system")[0]
+
+
+def _expire(lease, now):
+    if lease.token and lease.expires_at <= now:
+        MonitoringRun.objects.filter(pk=lease.run_key, status="running").update(
+            status="failed", finished_at=now, error_code="lease_expired")
+        lease.run_key, lease.token, lease.expires_at = "", None, None
+        lease.save(update_fields=["run_key", "token", "expires_at"])
+
+
+@transaction.atomic
+def claim(key):
+    lease = _locked_lease()
+    now = timezone.now()
+    _expire(lease, now)
+    if lease.token:
+        return None
+    run = MonitoringRun.objects.select_for_update().get(pk=key)
+    if run.status != "queued":
+        return None
+    if run.requested_at < now - timedelta(seconds=QUEUE_SECONDS):
+        run.status, run.finished_at, run.error_code = "failed", now, "request_expired"
+        run.save(update_fields=["status", "finished_at", "error_code"])
+        return None
+    token = uuid4()
+    lease.run_key, lease.token, lease.expires_at = key, token, now + timedelta(seconds=LEASE_SECONDS)
+    lease.save(update_fields=["run_key", "token", "expires_at"])
+    run.status, run.started_at = "running", now
+    run.save(update_fields=["status", "started_at"])
+    return token
+
+
+def _probe(contract):
+    checks = {
+        "platform.database": legacy._check_database,
+        "platform.celery_broker": legacy._check_celery_broker,
+        "platform.gallery_storage": legacy._check_gallery_storage,
+    }
+    if not configured(contract):
+        return (contract, timezone.now(), "not_configured", None, "not_enabled")
+    started = monotonic()
+    try:
+        checks[contract.key]()
+        status, reason = "healthy", ""
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception:
+        # Fixed reason only; never serialize exception content or provider topology.
+        status, reason = "unhealthy", "probe_failed"
+    return (contract, timezone.now(), status, min(round((monotonic() - started) * 1000), 2147483647), reason)
+
+
+def _latest():
+    return {row.dependency: row.observation for row in
+            DependencyHealthState.objects.filter(dependency__in=[c.key for c in registry()]).select_related("observation")}
+
+
+def _legacy_alert(contract, status):
+    if status == "healthy":
+        legacy._resolve_alert(contract.key)
+    elif status == "unhealthy":
+        legacy._upsert_alert(key=contract.key, component=contract.component,
+            severity=SystemAlert.Severity.CRITICAL, title=contract.label + " failure",
+            message="The dependency did not respond successfully to its health check.",
+            metadata={"reason": "probe_failed"}, departments=["engineering"])
+
+
+@transaction.atomic
+def publish(key, token, readings, *, include_legacy=False):
+    lease = _locked_lease()
+    now = timezone.now()
+    _expire(lease, now)
+    if lease.run_key != key or lease.token != token:
+        return None  # Fence late or superseded workers before any writes or notifications.
+    run = MonitoringRun.objects.select_for_update().get(pk=key)
+    if run.status != "running":
+        return None
+    results = []
+    partial = False
+    for contract, stamp, status, latency, reason in readings:
+        observation = HealthObservation.objects.create(run=run, dependency=contract.key,
+            contract_version=contract.version, observed_at=stamp, status=status,
+            latency_ms=latency, reason=reason)
+        state = DependencyHealthState.objects.filter(pk=contract.key).select_related("observation").first()
+        if state is None or state.observation.observed_at <= stamp:
+            DependencyHealthState.objects.update_or_create(dependency=contract.key,
+                defaults={"observation": observation})
+            try:
+                with transaction.atomic():
+                    _legacy_alert(contract, status)
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception:
+                partial = True
+                logger.warning("IW11 legacy alert synchronization failed")
+        results.append(legacy._result(contract.key, contract.component, status == "healthy",
+            contract.label, status.replace("_", " ").capitalize(),
+            "critical" if status == "unhealthy" else "info", latency))
+    if include_legacy:
+        try:
+            with transaction.atomic():
+                results.extend(legacy.run_legacy_operational_checks())
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception:
+            partial = True
+            logger.warning("IW11 legacy operational checks failed")
+    run.status = "partial" if partial else "succeeded"
+    run.error_code = "legacy_sync_failed" if partial else ""
+    run.finished_at = timezone.now()
+    run.save(update_fields=["status", "error_code", "finished_at"])
+    lease.run_key, lease.token, lease.expires_at = "", None, None
+    lease.save(update_fields=["run_key", "token", "expires_at"])
+    return results
+
+
+@transaction.atomic
+def fail(key, token):
+    lease = _locked_lease()
+    if lease.run_key != key or lease.token != token:
+        return
+    MonitoringRun.objects.filter(pk=key, status="running").update(
+        status="failed", finished_at=timezone.now(), error_code="execution_failed")
+    lease.run_key, lease.token, lease.expires_at = "", None, None
+    lease.save(update_fields=["run_key", "token", "expires_at"])
+
+
+def execute(key):
+    token = claim(key)
+    if token is None:
+        return []
+    try:
+        run = MonitoringRun.objects.get(pk=key)
+        latest = _latest()
+        now = timezone.now()
+        due = [c for c in registry() if run.kind != "scheduled" or c.key not in latest
+               or latest[c.key].contract_version != c.version
+               or (configured(c) != (latest[c.key].status != "not_configured"))
+               or latest[c.key].observed_at <= now - timedelta(seconds=c.interval)]
+        readings = [_probe(c) for c in due]
+        result = publish(key, token, readings, include_legacy=run.kind != "scheduled")
+        return result if result is not None else []
+    except Exception:
+        try:
+            fail(key, token)
+        except Exception:
+            logger.warning("IW11 could not record execution failure")
+        raise
+
+
+def tick():
+    """Trusted scheduled dispatcher; queued web requests need no request-time broker call."""
+    with transaction.atomic():
+        lease = _locked_lease()
+        now = timezone.now()
+        _expire(lease, now)
+        if lease.token:
+            return "busy"
+        expired = list(MonitoringRun.objects.filter(status="queued",
+            requested_at__lt=now - timedelta(seconds=QUEUE_SECONDS)).order_by("requested_at").values_list("pk", flat=True)[:100])
+        MonitoringRun.objects.filter(pk__in=expired, status="queued").update(
+            status="failed", finished_at=now, error_code="request_expired")
+        manual = MonitoringRun.objects.filter(kind="manual", status="queued",
+            requested_at__gte=now - timedelta(seconds=QUEUE_SECONDS)).order_by("requested_at").first()
+    if manual:
+        execute(manual.pk)
+        return "manual"
+    if settings.IW11_MONITORING_ENABLED:
+        run = request_run("scheduled", now=now)
+        execute(run.pk)
+        return "scheduled"
+    return "disabled"
+
+
+def latest_checks(user, actor, *, now=None):
+    from .access import can_view_system_key
+    now = now or timezone.now()
+    allowed = [c for c in registry() if can_view_system_key(user, c.key, actor)]
+    if not allowed:
+        return []
+    latest = {row.dependency: row.observation for row in DependencyHealthState.objects.filter(
+        dependency__in=[c.key for c in allowed]).select_related("observation")}
+    result = []
+    for contract in allowed:
+        observation = latest.get(contract.key)
+        status = display_status(contract, observation, now)
+        result.append({"key": contract.key, "label": contract.label, "component": contract.component,
+            "status": status, "status_label": status.replace("_", " ").capitalize(),
+            "observed_at": observation.observed_at if observation else None,
+            "latency_ms": observation.latency_ms if observation and status in ("healthy", "degraded", "unhealthy") else None,
+            "detail": contract.source})
+    return result
+
+
+def prune(*, now=None, batch_size=1000):
+    """One bounded batch; preserve latest observations and in-flight runs."""
+    if not 1 <= batch_size <= 5000:
+        raise ValueError("Invalid retention batch size")
+    cutoff = (now or timezone.now()) - timedelta(days=settings.IW11_MONITOR_RETENTION_DAYS)
+    with transaction.atomic():
+        lease = _locked_lease()
+        if lease.token:
+            return (0, 0)
+        ids = list(HealthObservation.objects.filter(observed_at__lt=cutoff)
+            .exclude(pk__in=DependencyHealthState.objects.values("observation_id"))
+            .order_by("observed_at", "pk").values_list("pk", flat=True)[:batch_size])
+        deleted, _ = HealthObservation.objects.filter(pk__in=ids).delete()
+        keys = list(MonitoringRun.objects.filter(status__in=TERMINAL, finished_at__lt=cutoff,
+            healthobservation__isnull=True).order_by("finished_at", "pk").values_list("pk", flat=True)[:batch_size])
+        runs, _ = MonitoringRun.objects.filter(pk__in=keys).delete()
+    return deleted, runs

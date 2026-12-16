@@ -102,7 +102,10 @@ class SystemMonitoringTests(TestCase):
         engineer = self._engineering_user()
         self.client.force_login(engineer)
         response = self.client.post(reverse("internal_ops:system"), {"action": "run_checks"})
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(SystemAlert.objects.filter(key="support.urgent_unassigned").exists())
+        from .monitoring_engine import tick
+        self.assertEqual(tick(), "manual")
         alert = SystemAlert.objects.get(key="support.urgent_unassigned")
         self.client.force_login(self.staff_user)
         response = self.client.post(reverse("internal_ops:system_alert_action", args=[alert.pk]), {"action": "acknowledge"})
@@ -149,14 +152,14 @@ class SystemMonitoringTests(TestCase):
         )
         return user
 
-    @patch("apps.internal_ops.system_views.run_system_monitoring")
+    @patch("apps.internal_ops.system_views.request_run")
     def test_support_cannot_run_platform_checks(self, run):
         self.client.force_login(self.staff_user)
         response = self.client.get(reverse("internal_ops:system"))
         self.assertNotContains(response, 'name="action" value="run_checks"')
         self.assertEqual(self.client.post(reverse("internal_ops:system"), {"action": "run_checks"}).status_code, 403)
         run.assert_not_called()
-        self.assertFalse(InternalAuditEvent.objects.filter(action="internal.system.checks.run").exists())
+        self.assertFalse(InternalAuditEvent.objects.filter(action="internal.system.checks.request").exists())
 
     def test_support_cannot_change_platform_alert(self):
         alert = SystemAlert.objects.create(key="platform.iw2-test", component="Platform", title="Test", message="Test")

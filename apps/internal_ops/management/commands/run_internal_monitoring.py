@@ -1,4 +1,4 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from apps.internal_ops.system_monitoring import run_system_monitoring
 
@@ -8,8 +8,10 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         results = run_system_monitoring()
-        failures = [result for result in results if not result["healthy"]]
+        if not results:
+            raise CommandError("No monitoring results published (busy or expired execution).")
+        failures = [result for result in results if not result["healthy"] and result["detail"] != "Not configured"]
         for result in results:
-            state = "OK" if result["healthy"] else result["severity"].upper()
+            state = "OK" if result["healthy"] else ("NOT CONFIGURED" if result["detail"] == "Not configured" else result["severity"].upper())
             self.stdout.write(f"[{state}] {result['label']}: {result['detail']}")
         self.stdout.write(self.style.SUCCESS(f"Completed {len(results)} checks; {len(failures)} need attention."))

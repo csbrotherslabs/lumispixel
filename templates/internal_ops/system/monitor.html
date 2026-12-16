@@ -16,13 +16,13 @@
 
 {% if checks %}
 <section class="li-panel lp-internal-panel">
-  <div class="li-panel__head"><div><span class="li-kicker">Latest run</span><h2>Health checks</h2></div><small>{{ checks|length }} checks</small></div>
+  <div class="li-panel__head"><div><span class="li-kicker">Latest persisted evidence</span><h2>Health checks</h2></div><small>{{ checks|length }} checks</small></div>
   <div class="li-health-list">
     {% for check in checks %}
-    <article class="li-health-item {% if check.healthy %}is-healthy{% else %}is-{{ check.severity }}{% endif %}">
-      <div class="li-health-icon"><i class="bi {% if check.healthy %}bi-check-circle{% elif check.severity == 'critical' %}bi-exclamation-octagon{% else %}bi-exclamation-triangle{% endif %}" aria-hidden="true"></i></div>
-      <div><strong>{{ check.label }}</strong><span>{{ check.component }}</span><p>{{ check.detail }}</p></div>
-      <em>{% if check.healthy %}Healthy{% else %}{{ check.severity|title }}{% endif %}</em>
+    <article class="li-health-item {% if check.status == "healthy" %}is-healthy{% elif check.status == "unhealthy" %}is-critical{% elif check.status == "degraded" %}is-warning{% endif %}">
+      <div class="li-health-icon"><i class="bi {% if check.status == "healthy" %}bi-check-circle{% elif check.status == "unhealthy" %}bi-exclamation-octagon{% else %}bi-info-circle{% endif %}" aria-hidden="true"></i></div>
+      <div><strong>{{ check.label }}</strong><span>{{ check.component }}</span><p>{{ check.detail }}</p><small>{% if check.observed_at %}Observed {{ check.observed_at|date:"M j, Y g:i A" }}{% else %}No observation recorded{% endif %}{% if check.latency_ms != None %} · {{ check.latency_ms }} ms{% endif %}</small></div>
+      <em>{{ check.status_label }}</em>
     </article>
     {% endfor %}
   </div>
