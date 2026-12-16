@@ -1,6 +1,7 @@
 """Bound PostgreSQL statements/locks without changing pooled session defaults."""
 from contextlib import contextmanager
-from django.db import connection
+from functools import wraps
+from django.db import connection, transaction
 
 
 @contextmanager
@@ -24,3 +25,14 @@ def database_budget(*, statement_ms, lock_ms=1500):
         if not connection.needs_rollback:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT set_config('statement_timeout', %s, true), set_config('lock_timeout', %s, true)",previous)
+
+
+def bounded_transaction(*, statement_ms=5000, lock_ms=2000):
+    """Apply the budget before any row lock, roll back on failure."""
+    def decorate(fn):
+        @wraps(fn)
+        def wrapped(*args,**kwargs):
+            with transaction.atomic(), database_budget(statement_ms=statement_ms,lock_ms=lock_ms):
+                return fn(*args,**kwargs)
+        return wrapped
+    return decorate

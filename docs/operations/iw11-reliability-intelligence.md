@@ -16,3 +16,5 @@ The date above is an example; use a recent complete UTC hour. A repair does not 
 
 ## Acceptance
 Focused rollup, replay, coverage, weighted summary, incident timing and scope tests added to existing consolidated CI. Production calibration, large-scale performance, failure rehearsal and provider configuration remain outstanding. No external connections or prod changes.
+
+Batch G adds indexed source-time range selection, batched daily publication and transaction-local PostgreSQL timeouts. The repair range includes delayed source samples collected after the target hour. The scale acceptance gate tests at least one million raw observations and 10,000 historical incidents on PostgreSQL; results must be verified in CI before release.

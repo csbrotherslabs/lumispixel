@@ -4,6 +4,7 @@ import logging
 
 from django.db import transaction
 from celery.exceptions import SoftTimeLimitExceeded
+from .monitoring_db import bounded_transaction, database_budget
 from django.utils import timezone
 
 from .incident_policies import POLICIES, ESCALATION_MINUTES, classify
@@ -128,7 +129,7 @@ def _authorized(user, actor, capability, key):
         raise PermissionDenied("Incident operation access required.")
 
 
-@transaction.atomic
+@bounded_transaction()
 def transition(user, actor, incident_id, action, assignee_id=None):
     from django.shortcuts import get_object_or_404
     from .access import Capability, eligible_employee, can_view_system_key
@@ -182,7 +183,7 @@ def transition(user, actor, incident_id, action, assignee_id=None):
     return incident
 
 
-@transaction.atomic
+@bounded_transaction()
 def create_maintenance(user, actor, key, start, end, reason):
     from .access import Capability
     user,actor = fresh_identity(user)
@@ -204,7 +205,7 @@ def create_maintenance(user, actor, key, start, end, reason):
     return window
 
 
-@transaction.atomic
+@bounded_transaction()
 def cancel_maintenance(user, actor, window_id):
     from django.shortcuts import get_object_or_404
     from .access import Capability
@@ -234,7 +235,7 @@ def escalate(now=None, limit=100):
             response_started_at__lte=now-timedelta(minutes=minutes), escalated_at__isnull=True)
             .order_by("response_started_at", "pk").values_list("pk", flat=True)[:limit])
     for pk in ids[:limit]:
-        with transaction.atomic():
+        with transaction.atomic(), database_budget(statement_ms=5000,lock_ms=2000):
             incident = SystemIncident.objects.select_for_update().get(pk=pk)
             if incident.status == "detected" and incident.escalated_at is None and incident.response_started_at <= now-timedelta(minutes=ESCALATION_MINUTES[incident.severity]):
                 incident.escalated_at = now
@@ -242,7 +243,7 @@ def escalate(now=None, limit=100):
                 event(incident, "escalated", now, notify=True)
 
 
-@transaction.atomic
+@bounded_transaction()
 def deliver_notice(pk, now):
     from .access import eligible_employee, can_view_system_key
     from apps.notifications.services import notify_user
@@ -331,8 +332,10 @@ def reconcile_latest():
     pending = DependencyHealthState.objects.filter(dependency__in=contracts).annotate(
         evaluated=Subquery(policy_ids)).filter(Q(evaluated__isnull=True) | ~Q(evaluated=F("observation_id")))
     for key in pending.order_by("dependency").values_list("dependency",flat=True):
-        with transaction.atomic():
+        with transaction.atomic(), database_budget(statement_ms=5000,lock_ms=2000):
             state = locked_state(key)
             row = DependencyHealthState.objects.filter(pk=key).select_related("observation").first()
             if row is not None and state.last_observation_id != row.observation_id:
-                evaluate(contracts[key], row.observation)
+                stamp = row.observation.source_observed_at or row.observation.observed_at
+                if state.last_sample_at is None or stamp > state.last_sample_at:
+                    evaluate(contracts[key], row.observation)

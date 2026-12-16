@@ -91,5 +91,5 @@ class EnterpriseScaleAcceptance(TestCase):
             print("IW11_SCALE "+json.dumps({"page":name,"samples":len(timings),
                 "p50_ms":round(median(timings),2),"p95_ms":round(p95,2),"max_queries":max(queries),
                 "target_ms":target}),flush=True)
-            self.assertLessEqual(max(queries),25 if name=="detail" else 20)
+            self.assertLessEqual(max(queries),20 if name=="detail" else 12 if name=="overview" else 20)
             self.assertLessEqual(p95,target,name+" exceeded p95 target")

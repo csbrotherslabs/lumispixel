@@ -14,7 +14,7 @@ from . import system_monitoring as legacy
 from .monitoring_contracts import configured, display_status, registry, safe_metrics
 from . import monitoring_dependencies as dependencies
 from .models import DependencyHealthState, HealthObservation, MonitoringLease, MonitoringRun, SystemAlert
-from .monitoring_db import database_budget
+from .monitoring_db import database_budget, bounded_transaction
 
 logger = logging.getLogger(__name__)
 LEASE_SECONDS = 90
@@ -45,7 +45,7 @@ def _expire(lease, now):
         lease.save(update_fields=["run_key", "token", "expires_at"])
 
 
-@transaction.atomic
+@bounded_transaction()
 def claim(key):
     lease = _locked_lease()
     now = timezone.now()
@@ -178,7 +178,7 @@ def _publish(key, token, readings, *, include_legacy=False):
     return results
 
 
-@transaction.atomic
+@bounded_transaction()
 def fail(key, token):
     lease = _locked_lease()
     if lease.run_key != key or lease.token != token:
@@ -214,7 +214,7 @@ def execute(key):
 
 def tick():
     """Trusted scheduled dispatcher; queued web requests need no request-time broker call."""
-    with transaction.atomic():
+    with transaction.atomic(), database_budget(statement_ms=5000,lock_ms=2000):
         lease = _locked_lease()
         now = timezone.now()
         _expire(lease, now)

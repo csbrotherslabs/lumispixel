@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.db import DatabaseError, connection, transaction
-from django.test import TestCase, override_settings
+from django.db import DatabaseError, connection, transaction, connections
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
 
@@ -51,7 +51,7 @@ class HardeningTests(TestCase):
         sample(key,"unhealthy",now+timedelta(seconds=1))
         item=SystemIncident.objects.get(dependency=key)
         user,profile=employee("engineering","hardening-engineer")
-        EmployeeProfile.objects.filter(pk=profile.pk).update(status="inactive")
+        EmployeeProfile.objects.filter(pk=profile.pk).update(status=EmployeeProfile.Status.SUSPENDED)
         from django.http import Http404
         with self.assertRaises((PermissionDenied,Http404)):
             incidents.transition(user,profile,item.pk,"acknowledge")
@@ -91,3 +91,51 @@ class HardeningTests(TestCase):
             response=self.client.post(reverse("internal_ops:"+name),{"action":"run_checks"})
             self.assertEqual(response.status_code,405)
         self.assertFalse(MonitoringRun.objects.exists())
+
+
+    @override_settings(GALLERY_STORAGE_ENVIRONMENT="dev", IW11_EXTERNAL_AVAILABILITY_SECRET=SECRET)
+    def test_http_ingress_throttle_and_generic_database_failure(self):
+        import hashlib, hmac, json
+        def submit():
+            now=timezone.now()
+            body=json.dumps({"version":1,"environment":"dev","source":"availability","event_id":str(uuid4()),
+                "observed_at":int(now.timestamp()),"readings":[{"key":"platform.public_live",
+                "status":"healthy","latency_ms":1,"metrics":{},"reason":""}]}).encode()
+            sent=str(int(now.timestamp()))
+            signature=hmac.new(SECRET.encode(),b"availability\n"+sent.encode()+b"\n"+body,hashlib.sha256).hexdigest()
+            return self.client.post(reverse("iw11_external_evidence"),body,content_type="application/json",secure=True,
+                HTTP_X_IW11_SOURCE="availability",HTTP_X_IW11_TIMESTAMP=sent,HTTP_X_IW11_SIGNATURE=signature)
+        with patch.object(ingress,"MAX_NEW_EVENTS_PER_MINUTE",0):
+            response=submit()
+            self.assertEqual(response.status_code,429)
+            self.assertEqual(response["Retry-After"],"60")
+        with patch.object(ingress,"store",side_effect=DatabaseError("private database endpoint")):
+            response=submit()
+            self.assertEqual(response.status_code,503)
+            self.assertEqual(response.json(),{"status":"unavailable"})
+            self.assertNotContains(response,"private",status_code=503)
+        self.assertFalse(HealthObservation.objects.exists())
+
+
+@skipUnlessDBFeature("has_select_for_update")
+@override_settings(GALLERY_STORAGE_ENVIRONMENT="dev", IW11_EXTERNAL_AVAILABILITY_SECRET=SECRET)
+class IngressConcurrencyTests(TransactionTestCase):
+    def test_concurrent_source_admission_is_atomic(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        contract=next(c for c in registry() if c.key=="platform.public_live")
+        stamp=timezone.now()
+        event_id=uuid4()
+        barrier=Barrier(2,timeout=10)
+        def submit():
+            try:
+                barrier.wait()
+                return ingress.store("availability",event_id,stamp,[(contract,"healthy",1,{},"")],"a"*64,stamp)
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures=[pool.submit(submit) for _ in range(2)]
+            results=[future.result(timeout=20) for future in futures]
+        self.assertCountEqual(results,["accepted","duplicate"])
+        self.assertEqual(ExternalEvidenceQuota.objects.get(pk="availability").accepted,1)
+        self.assertEqual(HealthObservation.objects.count(),1)
