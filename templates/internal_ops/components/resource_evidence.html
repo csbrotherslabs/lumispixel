@@ -2,10 +2,14 @@
   <header class="ae-heading">
     <div><h2>Data Evidence</h2><p>Understand the sources and definitions behind {% if resource_domain == 'ai' %}AI operational metrics{% elif resource_domain == 'storage' %}storage metrics{% else %}infrastructure cost and financial metrics{% endif %}.</p></div>
   </header>
-  <aside class="ae-notice"><span class="ae-notice-icon"><i class="bi bi-info-circle" aria-hidden="true"></i></span><div><strong>How to interpret evidence</strong><p>An existing source confirms a defined measurement contract, not a current observation. Unavailable evidence is never represented as zero.</p></div></aside>
+  <aside class="ae-notice"><span class="ae-notice-icon"><i class="bi bi-info-circle" aria-hidden="true"></i></span><div><strong>Understanding your data</strong><p>An existing source confirms a defined measurement contract, not a current observation. Unavailable evidence is never represented as zero.</p></div></aside>
   {% for group in evidence_groups %}
   <section class="ae-group" aria-labelledby="ae-group-{{ forloop.counter }}">
-    <h3 class="ae-group-title" id="ae-group-{{ forloop.counter }}">{{ group.title }}</h3>
+    <header class="ae-group-header">
+      <span class="ae-group-icon"><i class="bi bi-{{ group.icon }}" aria-hidden="true"></i></span>
+      <div class="ae-group-heading"><h3 class="ae-group-title" id="ae-group-{{ forloop.counter }}">{{ group.title }}</h3><p>{{ group.description }}</p></div>
+      <span class="ae-group-count">{{ group.cards|length }} definition{{ group.cards|length|pluralize }}</span>
+    </header>
     <div class="ae-grid{% if group.pair %} ae-grid-pair{% endif %}">
     {% for row in group.cards %}
     <article class="ae-card" aria-labelledby="ae-card-title-{{ row.display_id }}">

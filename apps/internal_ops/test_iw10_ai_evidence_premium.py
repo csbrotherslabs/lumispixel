@@ -29,6 +29,12 @@ class AIDataEvidencePremiumTests(TestCase):
         expected = contract_rows(self.admin, domain)
         groups = response.context["evidence_groups"]
         self.assertEqual([len(g["cards"]) for g in groups], group_sizes)
+        self.assertContains(response, 'class="ae-group-header"', count=len(group_sizes))
+        self.assertContains(response, 'class="ae-group-count"', count=len(group_sizes))
+        for group in groups:
+            self.assertTrue(group["icon"])
+            self.assertContains(response, group["description"])
+            self.assertContains(response, f'{len(group["cards"])} definitions')
         self.assertEqual(sorted(c["display_id"] for g in groups for c in g["cards"]),
                          list(range(1, len(expected) + 1)))
         self.assertEqual(response.status_code, 200)

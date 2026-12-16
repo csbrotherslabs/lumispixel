@@ -49,6 +49,26 @@ GROUPS = {
 }
 
 
+# Visual metadata only; counts refer to definitions, never current observations.
+SECTION_DETAILS = {
+    "Processing & indexing": ("layers", "Evidence behind AI processing and image discovery."),
+    "Performance & infrastructure": ("activity", "Processing duration and responding worker availability."),
+    "Credit accounting": ("wallet2", "Definitions supporting AI credit balances and movements."),
+    "Storage capacity & quotas": ("pie-chart", "Logical storage and committed workspace capacity."),
+    "Provider inventory & operations": ("cloud", "Provider inventory and upload or deletion observations."),
+    "Storage & delivery costs": ("cloud", "Object storage, network transfer and delivery cost definitions."),
+    "Compute & platform costs": ("cpu", "Compute, database and background processing cost definitions."),
+    "Financial attribution & outcomes": ("diagram-3", "Cost allocation, verified collections and profitability requirements."),
+}
+
+
+def _group(title, cards):
+    icon, description = SECTION_DETAILS.get(
+        title, ("database", "Additional resource measurement definitions."))
+    return {"title": title, "cards": cards, "pair": len(cards) == 2,
+            "icon": icon, "description": description}
+
+
 def evidence_groups(rows, domain):
     remaining = {row["label"]: dict(row, display_id=i) for i, row in enumerate(rows, 1)}
     groups = []
@@ -59,9 +79,8 @@ def evidence_groups(rows, domain):
             if row is not None:
                 cards.append(dict(row, icon=icon, summary=summary))
         if cards:
-            groups.append({"title": title, "cards": cards, "pair": len(cards) == 2})
+            groups.append(_group(title, cards))
     if remaining:
-        groups.append({"title": "Other evidence", "pair": len(remaining) == 2,
-                       "cards": [dict(row, icon="database", summary=row["basis"])
-                                 for row in remaining.values()]})
+        groups.append(_group("Other evidence", [dict(row, icon="database", summary=row["basis"])
+                                                for row in remaining.values()]))
     return groups

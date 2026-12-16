@@ -53,8 +53,25 @@ class AIDataEvidenceBrowserAcceptance(StaticLiveServerTestCase):
                             page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                             cards = page.locator(".ae-card")
                             expect(cards).to_have_count(len(expected))
-                            for heading in page.locator(".ae-heading h2, .ae-card > h4").all():
+                            for heading in page.locator(".ae-heading h2, .ae-group-title, .ae-card > h4").all():
                                 expect(heading).to_have_css("color", "rgb(23, 32, 51)")
+                            groups = page.locator(".ae-workspace > .ae-group")
+                            self.assertEqual(groups.count(), 2 if domain == "storage" else 3)
+                            for group in groups.all():
+                                expect(group).to_have_css("background-color", "rgb(255, 255, 255)")
+                                expect(group).to_have_css("border-top-style", "solid")
+                                self.assertGreaterEqual(float(group.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)")), 12)
+                                expect(group.locator(":scope > .ae-group-header")).to_be_visible()
+                                nested = group.locator(":scope > .ae-grid > .ae-card")
+                                self.assertGreaterEqual(nested.count(), 2)
+                                bounds = group.bounding_box()
+                                for card in nested.all():
+                                    expect(card).to_have_css("background-color", "rgb(248, 249, 251)")
+                                    box = card.bounding_box()
+                                    self.assertGreater(box["x"], bounds["x"])
+                                    self.assertLess(box["x"] + box["width"], bounds["x"] + bounds["width"])
+                            first_group, second_group = groups.nth(0).bounding_box(), groups.nth(1).bounding_box()
+                            self.assertAlmostEqual(second_group["y"] - first_group["y"] - first_group["height"], 16, delta=2)
                             for grid in page.locator(".ae-grid").all():
                                 columns = grid.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length")
                                 self.assertLessEqual(columns, 3)
