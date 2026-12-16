@@ -1,0 +1,20 @@
+{% extends "internal_ops/base.html" %}{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}"><link rel="stylesheet" href="{% static 'css/internal_system_health.css' %}"><link rel="stylesheet" href="{% static 'css/internal_email_operations.css' %}">{% endblock %}
+{% block content %}
+<div class="ops-page opx-page iw10-page sh-workspace ao" data-area="{{ area }}">
+<header class="opx-hero lp-internal-header lp-internal-header--hero">
+  <div><span class="li-kicker">Platform operations</span><h1>{% block heading %}{% endblock %}</h1><p>{% block intro %}{% endblock %}</p></div>
+  {% if area == "automation" %}<a class="lp-button lp-button--primary lp-button--md" href="{% url 'internal_ops:email_operations' %}"><i class="bi bi-envelope" aria-hidden="true"></i> Email Operations</a>
+  {% else %}<a class="lp-button lp-button--primary lp-button--md" href="{% url 'internal_ops:automation_center' %}">Automation Center</a>{% endif %}
+</header>
+<nav class="iw10-nav sh-nav" aria-label="Automation and email sections">
+  {% for key,label in tabs %}<a href="?section={{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  {% if area == "exceptions" or area == "detail" %}<a href="{% url 'internal_ops:email_operations' %}">Email Operations</a>{% endif %}
+  <a href="{% url 'internal_ops:email_exceptions' %}"{% if area == "exceptions" %} aria-current="page"{% endif %}>Email exceptions</a>
+  {% if area == "detail" %}<a href="{{ request.path }}" aria-current="page">Delivery #{{ delivery.pk }}</a>{% endif %}
+</nav>
+{% for message in messages %}<div class="sh-callout" role="status">{{ message }}</div>{% endfor %}
+{% block workspace %}{% endblock %}
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% load tz %}<section class="sh-panel lp-internal-panel">
+<header class="sh-panel-head"><h2>Historical trends</h2><small>Last {{ days }} complete UTC days</small></header>
+<form class="ao-form" method="get"><input type="hidden" name="section" value="trends">
+<label>Metric<select name="metric">{% for key,label in choices.items %}<option value="{{ key }}"{% if metric_key == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% include "internal_ops/automation/period.html" %}</form>
+<div class="sh-callout"><h3>{{ metric.label }}</h3>
+<strong class="ao-number">{% if metric.summary.value != None %}{{ metric.summary.value|floatformat:"-2g" }}{% if metric.unit == "percent" %}%{% elif metric.unit == "seconds" %} s{% endif %}{% else %}Unavailable{% endif %}</strong>
+<p>{% if metric.kind == "stock" %}Today’s snapshot{% else %}{% if metric.unit == "percent" %}Weighted rate{% elif metric.unit == "seconds" and "total_seconds" not in metric_key %}Mean duration{% else %}Period total{% endif %}{% endif %} · {{ metric.summary.status|capfirst }}{% if metric.summary.calculated_at %} · {{ metric.summary.calculated_at|date:"M j, H:i T" }}{% endif %}</p>
+<p>{{ metric.description }}</p></div>
+{% if coverage %}
+<div class="ao-chart" aria-hidden="true">{% for point in metric.series %}<span class="ao-{{ point.status }}">{% if point.value != None %}<progress value="{{ point.height }}" max="100"></progress>{% endif %}</span>{% endfor %}</div>
+<div class="sh-panel-head"><small>{{ metric.series.0.start|utc|date:"M j" }}</small><small>{{ coverage }}/{{ days }} days with values</small><small>{{ last_day|utc|date:"M j" }}</small></div>
+<p>Striped columns indicate gaps. Amber indicates stale data.</p>
+<details><summary>Daily values and freshness</summary>
+{% for point in metric.series %}<div class="sh-row"><span>{{ point.start|utc|date:"M j, Y" }}</span><strong>{{ point.value|floatformat:"-2g"|default:"—" }}</strong><small>{{ point.status|capfirst }}</small></div>{% endfor %}</details>
+{% else %}<div class="sh-empty">No historical observations for this metric in the selected period.</div>{% endif %}
+</section>

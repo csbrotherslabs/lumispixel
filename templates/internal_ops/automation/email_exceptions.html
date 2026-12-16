@@ -1,22 +1,24 @@
-{% extends "internal_ops/base.html" %}
+{% extends "internal_ops/automation/base.html" %}
 {% block title %}Email Exceptions | LumisPixel Internal{% endblock %}
 {% block page_title %}Email Exceptions{% endblock %}
-{% block content %}
-<section class="li-page-head lp-internal-header lp-internal-header--hero"><div><h1>Email delivery exceptions</h1><p>Verify acceptance in the provider logs before recording an outcome. Do not enter credentials or message content.</p><a href="{% url 'internal_ops:automation_center' %}">Automation Center</a></div></section>
-<section class="li-panel lp-internal-panel">
+{% block heading %}Email delivery exceptions{% endblock %}
+{% block intro %}Verify provider acceptance before recording an outcome. Keep credentials and message content private.{% endblock %}
+{% block workspace %}
+<section class="sh-panel lp-internal-panel">
+<header class="sh-panel-head"><h2>Review queue</h2><form method="get" class="ao-form"><label>Status<select name="status"><option value="">All exceptions</option><option value="uncertain"{% if selected_status == "uncertain" %} selected{% endif %}>Uncertain</option><option value="terminal"{% if selected_status == "terminal" %} selected{% endif %}>All terminal failures</option><option value="dead"{% if selected_status == "dead" %} selected{% endif %}>Dead letter</option><option value="failed"{% if selected_status == "failed" %} selected{% endif %}>Legacy failed</option></select></label><button class="lp-button lp-button--outline lp-button--md">Filter</button></form></header>
 {% for delivery in deliveries %}
 <article class="lp-internal-record">
-<strong>Delivery #{{ delivery.pk }} · {{ delivery.get_status_display }}</strong>
+<div class="sh-row"><a href="{% url 'internal_ops:email_delivery_detail' delivery.pk %}">Delivery #{{ delivery.pk }}</a><span class="ao-tag" data-state="{{ delivery.status }}">{{ delivery.get_status_display }}</span></div>
 <p>Attempts {{ delivery.attempt_count }} · Last attempt {{ delivery.last_attempt_at }} · {% if delivery.last_error %}Delivery exception recorded{% else %}No error recorded{% endif %}</p>
 {% if delivery.status == 'uncertain' %}
-<form method="post" action="{% url 'internal_ops:email_resolve' delivery.pk %}" class="lp-internal-form">{% csrf_token %}
+<details><summary>Record verified outcome</summary><form method="post" action="{% url 'internal_ops:email_resolve' delivery.pk %}" class="ao-form">{% csrf_token %}
 <label for="outcome-{{ delivery.pk }}">Verified provider outcome</label>
 <select id="outcome-{{ delivery.pk }}" name="outcome" required><option value="">Choose outcome</option><option value="accepted">Accepted</option><option value="not_accepted">Not accepted</option></select>
 <label for="evidence-{{ delivery.pk }}">Provider evidence reference</label><input id="evidence-{{ delivery.pk }}" name="evidence" maxlength="500" required>
-<button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Record outcome (no resend)</button></form>
+<button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Record outcome (no resend)</button></form></details>
 {% endif %}
 </article>
 {% empty %}<p class="lp-internal-empty">No delivery exceptions.</p>{% endfor %}
-<nav class="lp-internal-pagination" aria-label="Delivery exception pages">{% if deliveries.has_previous %}<a href="?page={{ deliveries.previous_page_number }}">Previous</a>{% endif %} Page {{ deliveries.number }} of {{ deliveries.paginator.num_pages }} {% if deliveries.has_next %}<a href="?page={{ deliveries.next_page_number }}">Next</a>{% endif %}</nav>
+<nav class="lp-internal-pagination" aria-label="Delivery exception pages">{% if deliveries.has_previous %}<a href="?status={{ selected_status }}&amp;page={{ deliveries.previous_page_number }}">Previous</a>{% endif %} Page {{ deliveries.number }} of {{ deliveries.paginator.num_pages }} {% if deliveries.has_next %}<a href="?status={{ selected_status }}&amp;page={{ deliveries.next_page_number }}">Next</a>{% endif %}</nav>
 </section>
 {% endblock %}

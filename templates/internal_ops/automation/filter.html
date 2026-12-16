@@ -1,0 +1,4 @@
+<form class="ao-form" method="get" aria-label="Filter records"><input type="hidden" name="section" value="{{ section }}">
+{% if section != "findings" %}<label>Record ID<input name="q" inputmode="numeric" value="{{ query }}" maxlength="18"></label>{% endif %}
+<label>Status<select name="status">{% if section != "findings" %}<option value="">All statuses</option>{% endif %}{% for key,label in statuses %}<option value="{{ key }}"{% if selected_status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button class="lp-button lp-button--outline lp-button--md">Filter</button><a href="?section={{ section }}">Clear</a></form>

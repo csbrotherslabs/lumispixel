@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .automation_workspace import finding_action
 from .automation_exception_views import exception_directory, exception_action
 from .automation_intelligence_views import automation_history, email_history
 from .automation_views import automation_center, automation_retry, email_exceptions, email_resolve, email_operations, email_intent_cancel, email_delivery_detail, email_reconcile_provider, support_notification_retry
@@ -29,6 +30,7 @@ from .workspace_navigation import workspace_options
 app_name = "internal_ops"
 
 urlpatterns = [
+    path("automation/findings/<int:exception_id>/", finding_action, name="automation_finding_action"),
     path('automation/intelligence/', automation_history, name='automation_history'),
     path('automation/email/intelligence/', email_history, name='email_history'),
     path('automation/email/<int:delivery_id>/detail/', email_delivery_detail, name='email_delivery_detail'),
