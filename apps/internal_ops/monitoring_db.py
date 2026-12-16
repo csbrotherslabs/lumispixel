@@ -17,8 +17,10 @@ def database_budget(*, statement_ms, lock_ms=1500):
                        [str(statement_ms)+"ms",str(lock_ms)+"ms"])
     try:
         yield
-    finally:
-        # The atomic block will roll back transaction-local settings on failure.
+    except BaseException:
+        # The enclosing atomic block rolls back transaction-local settings.
+        raise
+    else:
         if not connection.needs_rollback:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT set_config('statement_timeout', %s, true), set_config('lock_timeout', %s, true)",previous)

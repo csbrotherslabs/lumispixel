@@ -271,8 +271,13 @@ def deliver_notice(pk, now):
         user__is_active=True).select_related("user", "role", "department")
     if notice.kind == "assign":
         recipients = EmployeeProfile.objects.filter(pk=incident.assignee_id).select_related("user", "role", "department")
+    # A fixed safety ceiling prevents a single event from exhausting the worker.
+    # Never silently mark a partial fan-out as sent.
+    candidates = list(recipients.order_by("pk")[:501])
+    if len(candidates) > 500:
+        raise ValueError("Incident recipient fan-out exceeds safety budget")
     count = 0
-    for employee in recipients:
+    for employee in candidates:
         if eligible_employee(employee) and can_view_system_key(employee.user, incident.dependency, employee):
             notify_user(recipient=employee.user, title="Infrastructure incident update",
                 message="Review the authorized incident timeline in System Monitor.",
@@ -321,7 +326,11 @@ def reconcile_latest():
     """
     contracts = {c.key:c for c in registry() if c.key in POLICIES}
     # Re-read the projection only after taking the same lock used by publishers.
-    for key in sorted(contracts):
+    from django.db.models import OuterRef, Subquery, Q, F
+    policy_ids = MonitoringAlertState.objects.filter(pk=OuterRef("dependency")).values("last_observation_id")[:1]
+    pending = DependencyHealthState.objects.filter(dependency__in=contracts).annotate(
+        evaluated=Subquery(policy_ids)).filter(Q(evaluated__isnull=True) | ~Q(evaluated=F("observation_id")))
+    for key in pending.order_by("dependency").values_list("dependency",flat=True):
         with transaction.atomic():
             state = locked_state(key)
             row = DependencyHealthState.objects.filter(pk=key).select_related("observation").first()

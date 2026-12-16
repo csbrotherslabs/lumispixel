@@ -100,7 +100,7 @@ jobs:
       - name: Run IW11 monitoring foundation and concurrency acceptance
         run: |
           set -o pipefail
-          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation apps.internal_ops.test_iw11_dependency_monitoring apps.internal_ops.test_iw11_external_monitoring apps.internal_ops.test_iw11_incidents apps.internal_ops.test_iw11_reliability apps.internal_ops.test_iw11_workspace --verbosity 2 2>&1 | tee iw11-foundation.log
+          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation apps.internal_ops.test_iw11_dependency_monitoring apps.internal_ops.test_iw11_external_monitoring apps.internal_ops.test_iw11_incidents apps.internal_ops.test_iw11_reliability apps.internal_ops.test_iw11_workspace apps.internal_ops.test_iw11_hardening --verbosity 2 2>&1 | tee iw11-foundation.log
           python scripts/report_test_skips.py iw11-foundation.log --no-skips
       - name: Measure IW11 baseline and candidate System GET
         run: |
@@ -113,6 +113,11 @@ jobs:
           (cd "$BASE_DIR" && python manage.py test apps.internal_ops.iw11_baseline_acceptance --verbosity 2) 2>&1 | tee iw11-baseline.log
           git worktree remove --force "$BASE_DIR"
           python manage.py test apps.internal_ops.iw11_baseline_acceptance --verbosity 2 2>&1 | tee iw11-candidate.log
+      - name: Run IW11 enterprise scale acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw11_scale_acceptance --verbosity 2 2>&1 | tee iw11-scale.log
+          python scripts/report_test_skips.py iw11-scale.log --no-skips
       - name: Preserve IW11 monitoring acceptance and baseline evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -122,6 +127,7 @@ jobs:
             iw11-foundation.log
             iw11-baseline.log
             iw11-candidate.log
+            iw11-scale.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract

@@ -3,7 +3,8 @@ from collections import defaultdict
 from datetime import timedelta, timezone as utc
 from decimal import Decimal
 from django.db import transaction
-from django.db.models import OuterRef, Subquery, Exists
+from django.db.models import OuterRef, Subquery, Exists, Q, F
+from .monitoring_db import database_budget
 from django.utils import timezone
 
 from .models import (HealthObservation, SystemHealthRollup, MetricAggregationLease,
@@ -96,16 +97,20 @@ def combine(rows):
     return result
 
 
-def _write(dependency, grain, stamp, summary, now):
-    # Serialized by the reliability lease; no overwrite of a newer capture.
-    existing = SystemHealthRollup.objects.filter(dependency=dependency, version=VERSION,
-        grain=grain, period_start=stamp).first()
-    if existing and existing.calculated_at > now:
-        return
-    if existing and existing.summary == summary:
-        return
-    SystemHealthRollup.objects.update_or_create(dependency=dependency, version=VERSION,
-        grain=grain, period_start=stamp, defaults={"summary":summary, "calculated_at":now})
+def write_summaries(grain, start, end, summaries, now):
+    """One existing-row read plus batched upsert, under the coordinator lock."""
+    existing = {(r.dependency,r.period_start):r for r in SystemHealthRollup.objects.filter(
+        grain=grain,version=VERSION,period_start__gte=start,period_start__lt=end)}
+    changed = []
+    for (key,stamp), summary in summaries.items():
+        old = existing.get((key,stamp))
+        if old is None or (old.calculated_at <= now and old.summary != summary):
+            changed.append(SystemHealthRollup(dependency=key,version=VERSION,grain=grain,
+                period_start=stamp,calculated_at=now,summary=summary))
+    SystemHealthRollup.objects.bulk_create(changed, update_conflicts=True,
+        unique_fields=["dependency","version","grain","period_start"],
+        update_fields=["summary","calculated_at"],batch_size=250)
+    return len(changed)
 
 
 def incident_day(start):
@@ -146,6 +151,11 @@ def incident_day(start):
 
 @transaction.atomic
 def capture(now=None, *, repair_end=None):
+    with database_budget(statement_ms=10000,lock_ms=2000):
+        return _capture(now,repair_end=repair_end)
+
+
+def _capture(now=None, *, repair_end=None):
     now = now or timezone.now()
     end = hour(now) if repair_end is None else repair_end
     if timezone.is_naive(end) or end != hour(end) or not hour(now)-timedelta(days=5) <= end <= hour(now):
@@ -158,14 +168,18 @@ def capture(now=None, *, repair_end=None):
     if repair_end is None and lease.last_slot and lease.last_slot >= slot:
         return {"status":"duplicate"}
     contracts = {c.key:c for c in registry()}
-    raw = list(HealthObservation.objects.filter(observed_at__gte=start, observed_at__lt=min(now,end+timedelta(minutes=15)),
-        dependency__in=contracts).order_by("observed_at","pk").values(
+    # Source-time range includes delayed internal evidence even when collected after the repaired hour.
+    source_range = Q(source_observed_at__gte=start,source_observed_at__lt=end) | Q(
+        source_observed_at__isnull=True,observed_at__gte=start,observed_at__lt=end)
+    raw = list(HealthObservation.objects.filter(source_range,observed_at__lte=now,
+        dependency__in=contracts).order_by().values(
         "pk","dependency","contract_version","observed_at","source_observed_at","status","latency_ms","metrics")[:MAX_OBSERVATIONS+1])
     if len(raw)>MAX_OBSERVATIONS:
         raise ValueError("Health aggregation batch exceeds bound")
     # Fixed UTC minute bins, not time-weighted uptime. Worst direct outcome in
     # a minute wins; repeated source timestamps never increase coverage.
     bins = {}
+    rank = {"unhealthy":3,"degraded":3,"healthy":2,"observed":2,"unavailable":1,"not_configured":0}
     for row in raw:
         c = contracts[row["dependency"]]
         stamp = row["source_observed_at"] or row["observed_at"]
@@ -175,43 +189,32 @@ def capture(now=None, *, repair_end=None):
         minute = stamp.replace(second=0,microsecond=0)
         key = (c.key,minute)
         old = bins.get(key)
-        rank = {"unhealthy":3,"degraded":3,"healthy":2,"observed":2,"unavailable":1,"not_configured":0}
         if old is None or (rank.get(row["status"],0),stamp,row["pk"]) > (
             rank.get(old["status"],0),old["source_observed_at"] or old["observed_at"],old["pk"]):
             bins[key] = row
     groups = defaultdict(list)
     for (key,minute), row in bins.items():
         groups[key,hour(minute)].append(row)
-    # Batch upsert only changed summaries; one bounded existing-row read.
-    existing = {(r.dependency,r.period_start):r for r in SystemHealthRollup.objects.filter(
-        grain="hour",version=VERSION,period_start__gte=start,period_start__lt=end)}
-    changed = []
-    for (key,stamp), rows in groups.items():
-        summary = summarize_slots(key, rows)
-        old = existing.get((key,stamp))
-        if old is None or (old.calculated_at <= now and old.summary != summary):
-            changed.append(SystemHealthRollup(dependency=key,version=VERSION,grain="hour",
-                period_start=stamp,calculated_at=now,summary=summary))
-    SystemHealthRollup.objects.bulk_create(changed, update_conflicts=True,
-        unique_fields=["dependency","version","grain","period_start"],
-        update_fields=["summary","calculated_at"],batch_size=250)
-    # Daily summaries use hourly sufficient statistics, not averages of averages.
-    # Refresh only complete UTC days touched by the rolling repair window.
-    for offset in range((day(end)-day(start)).days):
-        stamp = day(start)+timedelta(days=offset)
-        hourly = defaultdict(list)
-        for key,summary in SystemHealthRollup.objects.filter(grain="hour",version=VERSION,
-                period_start__gte=stamp,period_start__lt=stamp+timedelta(days=1)).values_list("dependency","summary"):
-            hourly[key].append(summary)
-        for key, summaries in hourly.items():
-            _write(key,"day",stamp,combine(summaries),now)
+    hourly_changed = write_summaries("hour",start,end,
+        {key:summarize_slots(key[0],rows) for key,rows in groups.items()},now)
+    # One range read for every completed day touched by the repair window.
+    day_start, day_end = day(start),day(end)
+    hourly = defaultdict(list)
+    for key,stamp,summary in SystemHealthRollup.objects.filter(grain="hour",version=VERSION,
+            period_start__gte=day_start,period_start__lt=day_end).values_list("dependency","period_start","summary"):
+        hourly[key,day(stamp)].append(summary)
+    daily = {key:combine(summaries) for key,summaries in hourly.items()}
+    represented_days = {stamp for _,stamp in daily}
+    for offset in range((day_end-day_start).days):
+        stamp = day_start+timedelta(days=offset)
         summary, any_events = incident_day(stamp)
-        if hourly or any_events:
-            _write(INCIDENTS,"day",stamp,summary,now)
+        if stamp in represented_days or any_events:
+            daily[INCIDENTS,stamp] = summary
+    daily_changed = write_summaries("day",day_start,day_end,daily,now)
     if repair_end is None:
         lease.last_slot, lease.last_success_at, lease.last_error_code = slot,now,""
         lease.save(update_fields=["last_slot","last_success_at","last_error_code"])
-    return {"status":"succeeded","hourly_changed":len(changed)}
+    return {"status":"succeeded","hourly_changed":hourly_changed,"daily_changed":daily_changed}
 
 
 def prune_rollups(now=None, limit=1000):

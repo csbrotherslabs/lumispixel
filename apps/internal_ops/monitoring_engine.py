@@ -14,6 +14,7 @@ from . import system_monitoring as legacy
 from .monitoring_contracts import configured, display_status, registry, safe_metrics
 from . import monitoring_dependencies as dependencies
 from .models import DependencyHealthState, HealthObservation, MonitoringLease, MonitoringRun, SystemAlert
+from .monitoring_db import database_budget
 
 logger = logging.getLogger(__name__)
 LEASE_SECONDS = 90
@@ -107,6 +108,11 @@ def _latest():
 
 @transaction.atomic
 def publish(key, token, readings, *, include_legacy=False):
+    with database_budget(statement_ms=5000,lock_ms=2000):
+        return _publish(key,token,readings,include_legacy=include_legacy)
+
+
+def _publish(key, token, readings, *, include_legacy=False):
     lease = _locked_lease()
     now = timezone.now()
     _expire(lease, now)

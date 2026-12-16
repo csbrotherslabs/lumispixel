@@ -29,7 +29,9 @@ def system_monitor(request):
         raise PermissionDenied("System monitor access is required.")
     can_run_checks = has_capability(request.user, Capability.SYSTEM_RUN_CHECKS, actor)
     if request.method == "POST":
-        if not can_run_checks:
+        from .incident_engine import fresh_identity
+        user,actor = fresh_identity(request.user)
+        if not has_capability(user,Capability.SYSTEM_RUN_CHECKS,actor):
             raise PermissionDenied("System check access is required.")
         if request.POST.get("action") != "run_checks":
             messages.error(request, "Unsupported system action.")
@@ -90,11 +92,13 @@ def system_monitor(request):
 @require_http_methods(["POST"])
 @transaction.atomic
 def system_alert_action(request, alert_id):
-    actor = _actor(request)
-    if not can_view_system(request.user, actor):
+    from .incident_engine import fresh_identity
+    user,actor = fresh_identity(request.user)
+    if not can_view_system(user, actor):
         raise PermissionDenied("System monitor access is required.")
-    alert = get_object_or_404(visible_system_alerts(request.user, actor).select_for_update(), pk=alert_id)
-    if not can_manage_system_alert(request.user, alert, actor):
+    alert = get_object_or_404(visible_system_alerts(user, actor).select_for_update(), pk=alert_id)
+    user,actor = fresh_identity(user)
+    if not can_manage_system_alert(user, alert, actor):
         raise PermissionDenied("Alert action access is required.")
     from .incident_policies import POLICIES
     if alert.key in POLICIES:

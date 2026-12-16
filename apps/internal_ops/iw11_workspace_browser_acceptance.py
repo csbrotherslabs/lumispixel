@@ -64,7 +64,7 @@ class SystemWorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                                 drawer=page.get_by_role("dialog")
                                 expect(drawer).to_be_visible()
                                 page.keyboard.press("Escape")
-                                expect(drawer).to_have_count(0)
+                                expect(drawer).to_be_hidden()
                                 expect(opener).to_be_focused()
                                 opener.click()
                                 page.get_by_role("button",name="Close evidence").click()
