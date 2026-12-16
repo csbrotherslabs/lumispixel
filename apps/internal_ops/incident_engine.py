@@ -69,14 +69,15 @@ def evaluate(contract, observation, *, now=None):
             alert = _alert(contract, "critical" if policy.severity in ("sev1", "sev2") else "warning", now)
             if incident is None:
                 incident = SystemIncident.objects.create(dependency=contract.key, alert=alert, severity=policy.severity,
-                    policy_version=policy.version, detected_at=now, first_failure_at=state.first_failure_at)
+                    policy_version=policy.version, detected_at=now, response_started_at=now, first_failure_at=state.first_failure_at)
                 event(incident, "detected", now, observation=observation, notify=True)
             elif incident.status in ("recovery_verification", "resolved"):
                 # A relapse before close is the same incident. Start a new
                 # acknowledgement and recovery cycle without losing events.
                 incident.status = "detected"
-                incident.recovered_at = incident.resolved_at = incident.acknowledged_at = None
-                incident.save(update_fields=["status", "recovered_at", "resolved_at", "acknowledged_at"])
+                incident.recovered_at = incident.resolved_at = incident.acknowledged_at = incident.escalated_at = None
+                incident.response_started_at = now
+                incident.save(update_fields=["status", "recovered_at", "resolved_at", "acknowledged_at", "escalated_at", "response_started_at"])
                 event(incident, "relapsed", now, observation=observation, notify=True)
     elif classification == "recovery":
         state.failure_count = 0
@@ -129,7 +130,7 @@ def transition(user, actor, incident_id, action, assignee_id=None):
     if incident.status == "closed":
         raise ValueError("Closed incidents cannot be changed.")
     if action == "assign":
-        if type(assignee_id) is not int or assignee_id <= 0:
+        if type(assignee_id) is not int or not 0 < assignee_id <= 2**63-1:
             raise ValueError("Invalid assignee.")
         _authorized(user, actor, Capability.SYSTEM_INCIDENT_ASSIGN, incident.dependency)
         assignee = EmployeeProfile.objects.select_related("user", "role", "department").filter(pk=assignee_id).first()
@@ -210,12 +211,14 @@ def escalate(now=None, limit=100):
     ids = []
     for severity, minutes in ESCALATION_MINUTES.items():
         ids.extend(SystemIncident.objects.filter(status="detected", severity=severity,
-            detected_at__lte=now-timedelta(minutes=minutes)).exclude(events__kind="escalated")
-            .order_by("detected_at", "pk").values_list("pk", flat=True)[:limit])
+            response_started_at__lte=now-timedelta(minutes=minutes), escalated_at__isnull=True)
+            .order_by("response_started_at", "pk").values_list("pk", flat=True)[:limit])
     for pk in ids[:limit]:
         with transaction.atomic():
             incident = SystemIncident.objects.select_for_update().get(pk=pk)
-            if incident.status == "detected" and not incident.events.filter(kind="escalated").exists():
+            if incident.status == "detected" and incident.escalated_at is None and incident.response_started_at <= now-timedelta(minutes=ESCALATION_MINUTES[incident.severity]):
+                incident.escalated_at = now
+                incident.save(update_fields=["escalated_at"])
                 event(incident, "escalated", now, notify=True)
 
 
@@ -232,9 +235,9 @@ def deliver_notice(pk, now):
     notice = IncidentNotification.objects.select_for_update().get(pk=pk)
     if notice.status != "pending" or notice.due_at > now:
         return
-    if (notice.kind in ("detected", "relapsed", "escalated", "assign") and
+    if (notice.kind == "recovery_verified" and incident.status not in ("recovery_verification", "resolved", "closed")) or (notice.kind == "assign" and incident.events.filter(kind="assign", pk__gt=notice.event_id).exists()) or (notice.kind in ("detected", "relapsed", "escalated", "assign") and
             incident.status in ("recovery_verification", "resolved", "closed")) or (
-            notice.kind == "escalated" and incident.status != "detected"):
+            notice.kind == "escalated" and incident.status != "detected") or (notice.kind in ("detected", "relapsed", "escalated") and notice.event.created_at < incident.response_started_at):
         notice.status, notice.finished_at = "cancelled", now
         notice.save(update_fields=["status", "finished_at"])
         return
@@ -285,3 +288,14 @@ def dispatch_notices(now=None, limit=100):
                     else:
                         notice.due_at = now+timedelta(minutes=5)
                     notice.save(update_fields=["attempts", "status", "finished_at", "due_at"])
+
+
+def reconcile_latest():
+    """Retry any failed internal evaluation from the current bounded projection.
+
+    Do not invent gaps or reinterpret historical outage replays as current incidents.
+    """
+    contracts = {c.key:c for c in registry() if c.key in POLICIES}
+    rows = DependencyHealthState.objects.filter(dependency__in=contracts).select_related("observation")
+    for row in rows:
+        evaluate(contracts[row.dependency], row.observation)

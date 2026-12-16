@@ -30,6 +30,7 @@ def prune_system_health():
 
 @shared_task(ignore_result=True, soft_time_limit=35, time_limit=45)
 def process_system_incidents():
-    from .incident_engine import escalate, dispatch_notices
+    from .incident_engine import escalate, dispatch_notices, reconcile_latest
+    reconcile_latest()
     escalate()
     dispatch_notices()

@@ -671,6 +671,8 @@ class SystemIncident(models.Model):
     status = models.CharField(max_length=24, default='detected')
     policy_version = models.PositiveSmallIntegerField(default=1)
     detected_at = models.DateTimeField()
+    response_started_at = models.DateTimeField()
+    escalated_at = models.DateTimeField(null=True, blank=True)
     first_failure_at = models.DateTimeField()
     acknowledged_at = models.DateTimeField(null=True, blank=True)
     recovered_at = models.DateTimeField(null=True, blank=True)
@@ -681,7 +683,7 @@ class SystemIncident(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["-detected_at", "-id"], name="iw11_incident_recent"),
-                   models.Index(fields=["status", "detected_at"], name="iw11_incident_status")]
+                   models.Index(fields=["status", "severity", "response_started_at"], name="iw11_incident_status")]
         constraints = [models.UniqueConstraint(fields=["dependency"], condition=models.Q(closed_at__isnull=True), name="iw11_incident_one_active"),
                        models.CheckConstraint(condition=models.Q(status__in=["detected", "acknowledged", "investigating", "mitigating", "recovery_verification", "resolved", "closed"]), name="iw11_incident_status_valid"),
                        models.CheckConstraint(condition=models.Q(severity__in=["sev1", "sev2", "sev3", "sev4"]), name="iw11_incident_severity_valid"),
@@ -695,7 +697,7 @@ class IncidentEvent(models.Model):
     created_at = models.DateTimeField()
     actor = models.ForeignKey("internal_ops.EmployeeProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     evidence_at = models.DateTimeField(null=True, blank=True)
-    evidence_id = models.PositiveBigIntegerField(null=True, blank=True)
+    evidence_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
     detail = models.CharField(max_length=32, blank=True, default='')
 
     class Meta:

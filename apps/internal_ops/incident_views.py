@@ -95,7 +95,10 @@ def maintenance(request):
             raise PermissionDenied("Maintenance management access required.")
         try:
             if request.POST.get("action") == "cancel":
-                cancel_maintenance(request.user,actor,int(request.POST["window_id"]))
+                pk = int(request.POST["window_id"])
+                if not 0 < pk <= 2**63-1:
+                    raise ValueError("Invalid maintenance identifier.")
+                cancel_maintenance(request.user,actor,pk)
             elif request.POST.get("action") == "create" and form.is_valid():
                 data = form.cleaned_data
                 create_maintenance(request.user,actor,data["dependency"],data["start"],data["end"],data["reason"])

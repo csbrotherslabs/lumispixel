@@ -258,8 +258,10 @@ def prune(*, now=None, batch_size=1000):
         lease = _locked_lease()
         if lease.token:
             return (0, 0)
+        from .models import IncidentEvent
         ids = list(HealthObservation.objects.filter(observed_at__lt=cutoff)
             .exclude(pk__in=DependencyHealthState.objects.values("observation_id"))
+            .exclude(pk__in=IncidentEvent.objects.filter(evidence_id__isnull=False).values("evidence_id"))
             .order_by("observed_at", "pk").values_list("pk", flat=True)[:batch_size])
         deleted, _ = HealthObservation.objects.filter(pk__in=ids).delete()
         keys = list(MonitoringRun.objects.filter(status__in=TERMINAL, finished_at__lt=cutoff,
