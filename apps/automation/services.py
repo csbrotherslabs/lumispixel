@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .execution_contracts import retry_delay, stale_claim_age
+from .failure_policy import UnknownAutomationDefinition, permanent_failure
 from .models import AutomationAttempt, AutomationJob
 from .registry import definition
 
@@ -67,9 +68,13 @@ def execute_claim(job_id, number):
         return job.status
     try:
         with transaction.atomic():
-            definition(job.kind).handler(photographer_id=job.photographer_id, target_id=job.target_id)
+            try:
+                spec = definition(job.kind)
+            except KeyError:
+                raise UnknownAutomationDefinition from None
+            spec.handler(photographer_id=job.photographer_id, target_id=job.target_id)
     except Exception as exc:
-        outcome = AutomationJob.Status.FAILED if job.attempts >= job.max_attempts else AutomationJob.Status.RETRY
+        outcome = AutomationJob.Status.FAILED if permanent_failure(exc) or job.attempts >= job.max_attempts else AutomationJob.Status.RETRY
         _finish(job, outcome, type(exc).__name__[:100])
     else:
         _finish(job, AutomationJob.Status.SUCCEEDED)

@@ -24,7 +24,9 @@ def missing_intents():
 
 @transaction.atomic
 def cancel_missing_intent(*, intent_id, user, reason):
-    if not (user.is_authenticated and user.is_active and user.is_superuser):
+    from apps.internal_ops.intelligence_contracts import fresh_actor
+    user = fresh_actor(user)
+    if not user.is_superuser:
         raise PermissionDenied
     reason = (reason or "").strip()
     if not reason or len(reason) > 500:
@@ -36,4 +38,9 @@ def cancel_missing_intent(*, intent_id, user, reason):
     intent.cancelled_by = str(user.pk)
     intent.cancellation_reason = reason
     intent.save(update_fields=["cancelled_at", "cancelled_by", "cancellation_reason"])
+    from apps.internal_ops.models import InternalAuditEvent
+    InternalAuditEvent.objects.create(actor=getattr(user, "employee_profile", None),
+        category=InternalAuditEvent.Category.SYSTEM, action="automation.email.intent.cancel",
+        target_type="email_intent", target_id=str(intent.pk), summary="Required communication cancelled",
+        reason=reason, metadata={"user_id": str(user.pk)})
     return intent

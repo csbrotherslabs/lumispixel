@@ -46,3 +46,9 @@ def reconcile_support_notifications():
     from apps.internal_ops.support_sla import scan_due_clocks
     scan_due_clocks()
     return scan_due_events()
+
+
+@shared_task
+def reconcile_operational_exceptions():
+    from .exceptions import reconcile
+    return reconcile()

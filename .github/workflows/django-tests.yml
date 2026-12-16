@@ -100,8 +100,9 @@ jobs:
       - name: Run IW12 execution foundation contracts
         run: |
           set -o pipefail
-          python manage.py test apps.automation.test_iw12_execution apps.workflows.tests config.test_celery_reliability --verbosity 2 2>&1 | tee iw12-foundation.log
+          python manage.py test apps.automation.test_iw12_execution apps.automation.test_iw12_obligations apps.workflows.tests config.test_celery_reliability --verbosity 2 2>&1 | tee iw12-foundation.log
           python scripts/report_test_skips.py iw12-foundation.log --no-skips
+          python scripts/iw12_producer_inventory.py > iw12-producer-inventory.json
       - name: Measure IW12 base and candidate operations GET
         if: github.head_ref == 'feature/iw12-automation-email-operations'
         run: |
@@ -123,6 +124,7 @@ jobs:
             iw12-foundation.log
             iw12-baseline.log
             iw12-candidate.log
+            iw12-producer-inventory.json
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW11 monitoring foundation and concurrency acceptance

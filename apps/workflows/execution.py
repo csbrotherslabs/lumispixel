@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.automation.execution_contracts import retry_delay, stale_claim_age
+from apps.automation.failure_policy import permanent_failure
 from .models import AutomationExecution as Execution, WorkflowAttempt
 
 
@@ -56,7 +57,7 @@ def execute_claim(execution_id, number, handler):
             else:
                 performed, message = handler(row)
     except Exception as exc:
-        status = Execution.Status.FAILED if row.attempts >= row.max_attempts else Execution.Status.RETRY
+        status = Execution.Status.FAILED if permanent_failure(exc) or row.attempts >= row.max_attempts else Execution.Status.RETRY
         finish(row, status, type(exc).__name__[:100])
     else:
         finish(row, Execution.Status.SUCCEEDED if performed else Execution.Status.SKIPPED, message=message)

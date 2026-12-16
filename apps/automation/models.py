@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -40,3 +41,34 @@ class AutomationAttempt(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["job", "number"], name="platform_job_attempt_unique")]
+
+
+class OperationalException(models.Model):
+    """Rebuildable finding with durable operator lifecycle; never a business-state authority."""
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        ACKNOWLEDGED = "acknowledged", "Acknowledged"
+        RESOLVED = "resolved", "Resolved"
+
+    source = models.CharField(max_length=64)
+    source_id = models.PositiveBigIntegerField()
+    code = models.CharField(max_length=64)
+    evidence = models.CharField(max_length=64, default="observed")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="automation_exceptions")
+    first_seen_at = models.DateTimeField(default=timezone.now)
+    last_checked_at = models.DateTimeField(default=timezone.now)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["source", "source_id"], name="iw12_exception_source_unique")]
+        indexes = [models.Index(fields=["status", "last_checked_at", "id"], name="iw12_exception_refresh_idx"),
+                   models.Index(fields=["-first_seen_at", "-id"], name="iw12_exception_recent_idx")]
+
+
+class ExceptionScanCursor(models.Model):
+    source = models.CharField(max_length=64, primary_key=True)
+    last_pk = models.PositiveBigIntegerField(default=0)
+    last_completed_at = models.DateTimeField(null=True, blank=True)
