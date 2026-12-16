@@ -279,7 +279,7 @@ def history_points(user, actor, key, days_count, now=None):
     from django.http import Http404
     from .access import can_view_system_key
     contracts = {c.key:c for c in registry()}
-    if key not in contracts and key != INCIDENTS or not can_view_system_key(user,key,actor) or days_count not in (7,30,90):
+    if (key not in contracts and key != INCIDENTS) or not can_view_system_key(user,key,actor) or days_count not in (7,30,90):
         raise Http404("History not found")
     if not has_capability(user,Capability.SYSTEM_INCIDENT_READ,actor):
         raise Http404("History not found")

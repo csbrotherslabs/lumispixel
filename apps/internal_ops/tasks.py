@@ -42,7 +42,19 @@ def aggregate_system_reliability():
     if not settings.IW11_RELIABILITY_ENABLED:
         return {"status":"disabled"}
     from .reliability_history import capture, prune_rollups
-    result = capture()
+    from django.db import transaction
+    from django.utils import timezone
+    from .models import MetricAggregationLease
+    started = timezone.now()
+    try:
+        result = capture()
+    except Exception:
+        with transaction.atomic():
+            lease = MetricAggregationLease.objects.select_for_update().get_or_create(key="iw11-reliability")[0]
+            if not lease.last_success_at or lease.last_success_at < started:
+                lease.last_error_code = "capture_failed"
+                lease.save(update_fields=["last_error_code"])
+        raise
     if result["status"] == "succeeded":
         prune_rollups()
     return result
