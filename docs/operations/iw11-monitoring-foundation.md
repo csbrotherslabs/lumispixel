@@ -1,6 +1,6 @@
 # IW11 Batch A — Monitoring foundation
 
-Baseline: dev at 0ca22fae229a528ac8d9c05fc0706f8cd85b50f7. Before the change, GET read alerts only, POST executed dependency and business checks inline, and no health observations were stored. Existing alert visibility and actions remain in place. Runtime latency baseline is not measured in this connector environment. Run the same authenticated System GET workload against the base and candidate on isolated PostgreSQL; record query counts, p50/p95, seed size and hardware. The new focused test records a query budget (20 provisional), not a measured production latency. Enterprise-scale acceptance remains IW11.17.
+Baseline: dev at 0ca22fae229a528ac8d9c05fc0706f8cd85b50f7. Before the change, GET read alerts only, POST executed dependency and business checks inline, and no health observations were stored. Existing alert visibility and actions remain in place. Runtime latency baseline is not measured in this connector environment. Run the same authenticated System GET workload against the base and candidate on isolated PostgreSQL; record query counts, p50/p95, seed size and hardware. The new focused test records a query budget (20 provisional), not a measured production latency. The CI step uses the same synthetic benchmark module on the pinned IW10 base and candidate, with 0 and 1000 alerts, 3 warmups and 20 measured GET requests per size. The logs contain p50/p95 and min/max query counts; this is an isolated single-client baseline, not a production or enterprise-scale benchmark. Enterprise-scale acceptance remains IW11.17.
 
 ## Contracts and operation
 
@@ -23,4 +23,4 @@ Retention must be revisited before incident evidence links and rollups are intro
     python manage.py makemigrations --check --dry-run
     python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation --verbosity 2
 
-Run PostgreSQL transaction and browser acceptance through CI; no local PostgreSQL requirement. No live external services are required for the focused tests. The request and fencing tests are not a real multi-process concurrency benchmark; full PostgreSQL concurrency and scale acceptance remain required.
+Run PostgreSQL transaction and browser acceptance through CI; no local PostgreSQL requirement. No live external services are required for the focused tests. The focused suite also exercises simultaneous lease claims using independent PostgreSQL connections; a full multi-process, infrastructure failure and enterprise scale benchmark remains required. The CI step explicitly rejects skips in this focused suite.

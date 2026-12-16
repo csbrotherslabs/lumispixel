@@ -6,12 +6,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .access import Capability, can_manage_system_alert, can_view_system, can_view_system_key, has_capability
+from .access import Capability, can_manage_system_alert, can_view_system, has_capability
 from .record_permissions import visible_system_alerts
 from .safe_diagnostics import project_alert
 from .pagination import window
 from .decorators import internal_employee_required
-from .models import InternalAuditEvent, SystemAlert
+from .models import InternalAuditEvent, SystemAlert, MonitoringRun
 from .monitoring_engine import latest_checks, request_run
 
 
@@ -42,7 +42,7 @@ def system_monitor(request):
                 summary="Requested background system monitoring checks",
                 metadata={"run_key": run.pk, "superuser": request.user.is_superuser},
             )
-        messages.success(request, "System check request recorded. Background monitoring processes queued requests.")
+        messages.success(request, "System check request recorded or coalesced with an existing request. Background monitoring processes queued requests.")
         return redirect("internal_ops:system")
 
     alerts = visible_system_alerts(request.user, actor)
@@ -60,6 +60,7 @@ def system_monitor(request):
         "alerts": [project_alert(alert) for alert in visible_alerts], "navigation": navigation,
         "can_run_checks": can_run_checks,
         "checks": latest_checks(request.user, actor),
+        "latest_monitoring_run": (MonitoringRun.objects.order_by("-requested_at", "-pk").values("status", "requested_at", "finished_at").first() if can_run_checks else None),
         **totals,
     }
     return render(request, "internal_ops/system/monitor.html", context)

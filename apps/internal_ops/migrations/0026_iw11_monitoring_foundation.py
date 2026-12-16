@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
             ("started_at", models.DateTimeField(null=True, blank=True)),
             ("finished_at", models.DateTimeField(null=True, blank=True)),
             ("error_code", models.CharField(max_length=32, blank=True, default='')),
-        ], options={"indexes": [models.Index(fields=["status", "requested_at"], name="iw11_run_pending_idx"), models.Index(fields=["finished_at"], name="iw11_run_finished_idx")], "constraints": [models.CheckConstraint(condition=models.Q(kind__in=["scheduled", "manual", "command"]), name="iw11_run_kind_valid"), models.CheckConstraint(condition=models.Q(status__in=["queued", "running", "succeeded", "partial", "failed"]), name="iw11_run_status_valid")]}),
+        ], options={"indexes": [models.Index(fields=["status", "requested_at"], name="iw11_run_pending_idx"), models.Index(fields=["finished_at"], name="iw11_run_finished_idx"), models.Index(fields=["-requested_at", "-key"], name="iw11_run_recent_idx")], "constraints": [models.CheckConstraint(condition=models.Q(kind__in=["scheduled", "manual", "command"]), name="iw11_run_kind_valid"), models.CheckConstraint(condition=models.Q(status__in=["queued", "running", "succeeded", "partial", "failed"]), name="iw11_run_status_valid")]}),
         migrations.CreateModel(name="MonitoringLease", fields=[
             ("key", models.CharField(primary_key=True, max_length=32, serialize=False)),
             ("run_key", models.CharField(max_length=80, blank=True, default='')),

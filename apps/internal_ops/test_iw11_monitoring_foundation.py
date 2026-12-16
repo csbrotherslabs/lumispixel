@@ -1,9 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import connection
-from django.test import TestCase, override_settings
+from django.db import connection, connections
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -88,3 +90,29 @@ class MonitoringFoundationTests(TestCase):
             run = engine.request_run("command", key=key)
             engine.publish(run.pk, engine.claim(run.pk), [(contract, stamp, status, 2, "")])
         self.assertEqual(DependencyHealthState.objects.get(pk=contract.key).observation.status, "healthy")
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class MonitoringConcurrencyTests(TransactionTestCase):
+    def test_two_concurrent_workers_only_one_claims_and_publishes(self):
+        run = engine.request_run("manual", key="manual:concurrent")
+        barrier = Barrier(2, timeout=10)
+
+        def worker():
+            try:
+                barrier.wait()
+                return engine.claim(run.pk)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(worker) for _ in range(2)]
+            tokens = [f.result(timeout=30) for f in futures]
+        winners = [token for token in tokens if token is not None]
+        self.assertEqual(len(winners), 1)
+        contract = registry()[0]
+        reading = (contract, timezone.now(), "healthy", 1, "")
+        self.assertIsNotNone(engine.publish(run.pk, winners[0], [reading]))
+        self.assertIsNone(engine.publish(run.pk, winners[0], [reading]))
+        self.assertEqual(HealthObservation.objects.filter(run=run).count(), 1)
+        self.assertEqual(MonitoringLease.objects.count(), 1)

@@ -55,6 +55,7 @@ CONTRACTS = {
     "support.sla.policy.activated": ("support", "support_sla_policy", "Activated approved SLA policy"),
     "support.sla.policy.deactivated": ("support", "support_sla_policy", "Deactivated SLA policy"),
     "support.notification.retry": ("support", "support_ticket", "Authorized support notification retry"),
+    "internal.system.checks.request": ("system", "system_monitor", "Requested background system monitoring checks"),
     "internal.system.checks.run": ("system", "system_monitor", "Ran system monitoring checks"),
     "internal.system.alert.acknowledge": ("system", "system_alert", "Acknowledged system alert"),
     "internal.system.alert.resolve": ("system", "system_alert", "Resolved system alert"),

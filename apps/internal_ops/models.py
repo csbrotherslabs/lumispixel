@@ -621,7 +621,7 @@ class MonitoringRun(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["status", "requested_at"], name="iw11_run_pending_idx"),
-                   models.Index(fields=["finished_at"], name="iw11_run_finished_idx")]
+                   models.Index(fields=["finished_at"], name="iw11_run_finished_idx"), models.Index(fields=["-requested_at", "-key"], name="iw11_run_recent_idx")]
         constraints = [models.CheckConstraint(condition=models.Q(kind__in=["scheduled", "manual", "command"]), name="iw11_run_kind_valid"),
                        models.CheckConstraint(condition=models.Q(status__in=["queued", "running", "succeeded", "partial", "failed"]), name="iw11_run_status_valid")]
 

@@ -197,10 +197,11 @@ def tick():
         manual = MonitoringRun.objects.filter(kind="manual", status="queued",
             requested_at__gte=now - timedelta(seconds=QUEUE_SECONDS)).order_by("requested_at").first()
     if manual:
-        execute(manual.pk)
-        return "manual"
+        return "manual" if execute(manual.pk) else "no_publication"
     if settings.IW11_MONITORING_ENABLED:
         run = request_run("scheduled", now=now)
+        if run.status != "queued":
+            return "already_processed"
         execute(run.pk)
         return "scheduled"
     return "disabled"

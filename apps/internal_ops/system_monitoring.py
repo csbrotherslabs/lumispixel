@@ -50,13 +50,13 @@ def _notify_alert(alert, department_codes):
         )
 
 
+@transaction.atomic
 def _upsert_alert(*, key, component, severity, title, message, metadata, departments):
-    alert = SystemAlert.objects.filter(key=key).first()
+    alert, created = SystemAlert.objects.select_for_update().get_or_create(key=key, defaults={
+        "component": component, "severity": severity, "title": title, "message": message, "metadata": metadata,
+    })
     notify = False
-    if alert is None:
-        alert = SystemAlert.objects.create(
-            key=key, component=component, severity=severity, title=title, message=message, metadata=metadata,
-        )
+    if created:
         notify = True
     else:
         previous_severity = alert.severity
@@ -68,6 +68,8 @@ def _upsert_alert(*, key, component, severity, title, message, metadata, departm
         alert.metadata = metadata
         if previous_status == SystemAlert.Status.RESOLVED:
             alert.status = SystemAlert.Status.OPEN
+            alert.acknowledged_at = None
+            alert.acknowledged_by = None
         alert.resolved_at = None
         alert.resolved_by = None
         alert.save()
@@ -79,8 +81,9 @@ def _upsert_alert(*, key, component, severity, title, message, metadata, departm
     return alert
 
 
+@transaction.atomic
 def _resolve_alert(key):
-    alert = SystemAlert.objects.filter(key=key).exclude(status=SystemAlert.Status.RESOLVED).first()
+    alert = SystemAlert.objects.select_for_update().filter(key=key).exclude(status=SystemAlert.Status.RESOLVED).first()
     if alert:
         alert.status = SystemAlert.Status.RESOLVED
         alert.resolved_at = timezone.now()

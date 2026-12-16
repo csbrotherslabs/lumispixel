@@ -73,5 +73,5 @@ def scope_employee_system_audit(user, events):
     for prefix in prefixes:
         permitted |= Q(target_type="system_alert", _scoped_alert_key__startswith=prefix)
     if has_capability(user, Capability.SYSTEM_RUN_CHECKS, profile) and profile is not None:
-        permitted |= Q(target_type="system_monitor", actor_id=profile.pk, action="internal.system.checks.run")
+        permitted |= Q(target_type="system_monitor", actor_id=profile.pk, action__in=("internal.system.checks.run", "internal.system.checks.request"))
     return events.alias(_scoped_alert_key=KeyTextTransform("alert_key", "metadata")).filter(~system_event | permitted)

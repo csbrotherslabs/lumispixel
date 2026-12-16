@@ -104,6 +104,10 @@ class SystemMonitoringTests(TestCase):
         response = self.client.post(reverse("internal_ops:system"), {"action": "run_checks"})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(SystemAlert.objects.filter(key="support.urgent_unassigned").exists())
+        from .audit_permissions import visible_audit_events
+        requests = InternalAuditEvent.objects.filter(action="internal.system.checks.request")
+        self.assertEqual(visible_audit_events(engineer, requests).count(), 1)
+        self.assertEqual(visible_audit_events(self.staff_user, requests).count(), 0)
         from .monitoring_engine import tick
         self.assertEqual(tick(), "manual")
         alert = SystemAlert.objects.get(key="support.urgent_unassigned")
