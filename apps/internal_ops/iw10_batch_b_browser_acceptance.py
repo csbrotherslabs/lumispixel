@@ -1,9 +1,30 @@
 """Extend the existing IW10 local Chromium harness to new processing sections."""
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from django.urls import reverse
 from django.test import override_settings
 from playwright.sync_api import expect, sync_playwright
 from .iw10_batch_a_browser_acceptance import ResourceWorkspaceBrowserAcceptance
+
+
+
+def wait_for_workspace_ready(page):
+    """Measure only a fully loaded, styled internal workspace document."""
+    page.wait_for_load_state("load")
+    page.wait_for_function("document.readyState === 'complete' && document.body.classList.contains('is-internal-nav-ready')")
+    missing = page.evaluate("""() => [...document.querySelectorAll('link[rel="stylesheet"]')]
+        .filter(link => !link.disabled && !link.sheet).map(link => link.href)""")
+    if missing:
+        raise AssertionError(f"Workspace stylesheets failed to load at {page.url}: {missing}")
+
+
+def navigate_workspace(page, control):
+    """Arm the navigation listener before a native link or GET form submission."""
+    with page.expect_navigation(wait_until="load") as navigation:
+        control.click()
+    response = navigation.value
+    if response is None or response.status != 200:
+        raise AssertionError(f"Expected successful document navigation: {page.url}, {response}")
+    wait_for_workspace_ready(page)
 
 
 class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
@@ -47,7 +68,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             try:
-                context = browser.new_context(viewport={"width": 1440, "height": 900})
+                context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
                 context.add_cookies([self.cookie])
                 def local_only(route):
                     target = urlsplit(route.request.url)
@@ -60,7 +81,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                 url = self.live_server_url + reverse("internal_ops:ai_operations")
                 def assert_layout(width, section):
                     # Match Batch A: inspect the completed sidebar initialization.
-                    page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                    wait_for_workspace_ready(page)
                     expect(page.locator("#internalMainContent h1")).to_be_visible()
                     result = page.evaluate("""() => {
                         const root = document.documentElement;
@@ -80,6 +101,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
 
                 def assert_storage_contrast(width, section):
                     # Read actual computed text/background colors, not just visibility.
+                    wait_for_workspace_ready(page)
                     failures=page.evaluate("""() => {
                         const rgba = value => {
                             const match = value.match(/^rgba?\\(([^)]+)\\)$/);
@@ -114,6 +136,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertEqual(failures,[],f"Storage contrast viewport={width} section={section}: {failures}")
 
                 def assert_storage_controls(width, section):
+                    wait_for_workspace_ready(page)
                     result=page.evaluate("""() => {
                         const forms=Array.from(document.querySelectorAll('.iw10-page .st-control-form,.iw10-page .iw10-processing-filter'));
                         return forms.flatMap(form=>{
@@ -145,7 +168,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         assert_storage_contrast(width,"AI overview")
                     for section in ("Processing jobs", "Attempts", "Workers & queues", "Exceptions"):
                         with self.subTest(width=width, section=section):
-                            nav.get_by_role("link", name=section, exact=True).click()
+                            navigate_workspace(page, nav.get_by_role("link", name=section, exact=True))
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, section)
                             assert_storage_contrast(width,section)
@@ -155,7 +178,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             if section=="Workers & queues":
                                 expect(page.get_by_text("Worker response evidence unavailable",exact=True)).to_be_visible()
                     page.get_by_label("Pipeline", exact=True).select_option("semantic")
-                    page.get_by_role("button", name="Apply filters").click()
+                    navigate_workspace(page, page.get_by_role("button", name="Apply filters"))
                     expect(page.get_by_label("Pipeline", exact=True)).to_have_value("semantic")
                     self.assertIn("pipeline=semantic", page.url)
                     with self.subTest(width=width, section="Filtered exceptions"):
@@ -163,7 +186,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         assert_storage_controls(width,"AI processing filters")
                     for section in ("AI credits & usage", "Ledger", "Reconciliation", "Credit adjustments"):
                         with self.subTest(width=width, section=section):
-                            nav.get_by_role("link", name=section, exact=True).click()
+                            navigate_workspace(page, nav.get_by_role("link", name=section, exact=True))
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, section)
                             assert_storage_controls(width,section)
@@ -171,7 +194,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     expect(page.get_by_role("heading", name="New credit grant request")).to_be_visible()
                     expect(page.get_by_label("Purchased AI units")).to_be_visible()
                     assert_layout(width, "Grant form")
-                    nav.get_by_role("link",name="Data evidence",exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link",name="Data evidence",exact=True))
                     expect(page.locator(".ae-workspace")).to_be_visible()
                     expect(page.locator(".ae-group")).to_have_count(3)
                     expect(page.locator(".ae-card")).to_have_count(7)
@@ -183,7 +206,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     assert_storage_contrast(width,"AI evidence drawer")
                     page.keyboard.press("Escape")
                     expect(ai_evidence).to_be_focused()
-                    nav.get_by_role("link",name="History",exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link",name="History",exact=True))
                     expect(page.get_by_text("No historical processing data",exact=True)).to_have_count(1)
                     expect(page.get_by_text("No historical credit data",exact=True)).to_have_count(1)
                     expect(page.locator(".ah-svg")).to_have_count(0)
@@ -193,18 +216,18 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertEqual(page.goto(storage_url, wait_until="load").status, 200)
                     for section in ("Overview", "Photographer storage", "Gallery storage", "Reconciliation", "Physical inventory", "Uploads", "Deletions"):
                         with self.subTest(width=width, storage_section=section):
-                            nav.get_by_role("link", name=section, exact=True).click()
+                            navigate_workspace(page, nav.get_by_role("link", name=section, exact=True))
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, "Storage " + section)
                             assert_storage_contrast(width,section)
                             assert_storage_controls(width,section)
                             expect(page.locator(".storage-premium .opx-hero h1")).to_have_text("Storage Operations")
                     page.get_by_label("State", exact=True).select_option("exhausted")
-                    page.get_by_role("button", name="Apply filters").click()
+                    navigate_workspace(page, page.get_by_role("button", name="Apply filters"))
                     expect(page.get_by_label("State", exact=True)).to_have_value("exhausted")
                     assert_layout(width, "Filtered deletions")
                     expect(page.get_by_role("cell",name="Exhausted",exact=True)).to_be_visible()
-                    nav.get_by_role("link", name="Photographer storage", exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link", name="Photographer storage", exact=True))
                     expect(page.get_by_role("meter",name="Committed quota")).to_be_visible()
                     page.get_by_role("link",name="View details").first.click()
                     drawer=page.get_by_role("dialog")
@@ -218,7 +241,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     expect(drawer).not_to_be_visible()
                     expect(page.get_by_role("button",name="Open workspace details")).to_be_focused()
                     assert_layout(width,"Populated capacity drawer")
-                    nav.get_by_role("link",name="Overview",exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link",name="Overview",exact=True))
                     expect(page.get_by_text("Operational health",exact=True)).to_be_visible()
                     expect(page.get_by_role("link",name="Stale upload candidates 1")).to_be_visible()
                     expect(page.get_by_text("PRIVATE-IW10-BROWSER-GALLERY",exact=True)).to_have_count(0)
@@ -226,23 +249,27 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     expect(page.locator(".rw-summary-grid .rw-summary-card")).to_have_count(3)
                     expect(page.locator(".st-capacity-composition")).to_have_count(0)
                     assert_storage_contrast(width,"Overview")
-                    nav.get_by_role("link",name="Uploads",exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link",name="Uploads",exact=True))
                     expect(page.get_by_label("State",exact=True)).to_have_value("attention")
                     expect(page.get_by_role("cell",name="Stale candidate",exact=True)).to_be_visible()
                     expect(page.get_by_role("cell",name="Completed",exact=True)).to_have_count(0)
-                    page.get_by_role("link",name="Photo uploads",exact=True).click()
+                    navigate_workspace(page, page.get_by_role("link",name="Photo uploads",exact=True))
                     expect(page.get_by_text("No matching photo records.",exact=True)).to_be_visible()
                     expect(page.get_by_role("heading",name="Multipart upload monitoring")).to_have_count(0)
                     page.get_by_label("Photo state",exact=True).select_option("completed")
-                    page.get_by_role("button",name="Filter photos").click()
+                    navigate_workspace(page, page.get_by_role("button",name="Filter photos"))
                     expect(page.get_by_role("cell",name="Completed",exact=True)).to_be_visible()
                     assert_layout(width,"Photo upload tab")
                     assert_storage_controls(width,"Photo upload tab")
-                    nav.get_by_role("link",name="History",exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link",name="History",exact=True))
                     expect(page.get_by_text("No measured days in this window",exact=True)).to_have_count(1)
                     assert_layout(width,"Storage history empty state")
                     assert_storage_controls(width,"Storage history")
-                    nav.get_by_role("link",name="Data evidence",exact=True).click()
+                    navigate_workspace(page, nav.get_by_role("link",name="Data evidence",exact=True))
+                    expect(nav.get_by_role("link",name="Data evidence",exact=True)).to_have_attribute("aria-current","page")
+                    expect(page.locator(".ae-workspace")).to_be_visible()
+                    expect(page.locator(".ae-card")).to_have_count(4)
+                    assert_layout(width,"Storage evidence")
                     assert_storage_contrast(width,"Evidence directory")
                     evidence_button=page.get_by_role("button",name="Open evidence").first
                     evidence_button.click()
@@ -254,7 +281,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     self.assertEqual(page.goto(cost_url, wait_until="load").status, 200)
                     for section in ("Overview", "Provider costs", "Rate cards", "Allocations", "Unit economics"):
                         with self.subTest(width=width, cost_section=section):
-                            nav.get_by_role("link", name=section, exact=True).click()
+                            navigate_workspace(page, nav.get_by_role("link", name=section, exact=True))
                             expect(nav.get_by_role("link", name=section, exact=True)).to_have_attribute("aria-current", "page")
                             assert_layout(width, "Infrastructure " + section)
                             assert_storage_controls(width,"Infrastructure "+section)
@@ -262,7 +289,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                                 expect(page.get_by_role("heading",name="Infrastructure expenses")).to_be_visible()
                                 expect(page.locator(".iw10-link-grid")).to_have_count(0)
                     page.get_by_label("Evidence basis", exact=True).select_option("estimated")
-                    page.get_by_role("button", name="Apply filters").click()
+                    navigate_workspace(page, page.get_by_role("button", name="Apply filters"))
                     expect(page.get_by_label("Evidence basis", exact=True)).to_have_value("estimated")
                     assert_layout(width, "Filtered unit economics")
                     for route in ("ai_operations","storage_operations","infrastructure_economics"):
@@ -298,7 +325,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     with self.subTest(width=width):
                         page.set_viewport_size({"width":width,"height":900})
                         self.assertEqual(page.goto(url,wait_until="load").status,200)
-                        page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                        wait_for_workspace_ready(page)
                         expect(page.locator(".opx-hero h1")).to_have_text("AI Operations")
                         expect(page.locator(".ac-kpi")).to_have_count(3)
                         expect(page.locator("[data-ai-total=failed]")).to_have_text("1")
@@ -316,7 +343,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             first,second=panels.nth(0).bounding_box(),panels.nth(1).bounding_box()
                             self.assertLessEqual(abs(first["y"]-second["y"]),2)
                             self.assertLessEqual(abs(first["height"]-second["height"]),2)
-                        page.get_by_role("link",name="Review 1 failed Gallery AI jobs").click()
+                        navigate_workspace(page, page.get_by_role("link",name="Review 1 failed Gallery AI jobs"))
                         expect(page.get_by_role("navigation",name="Resource operations sections").get_by_role("link",name="Exceptions",exact=True)).to_have_attribute("aria-current","page")
                         expect(page.get_by_label("Status",exact=True)).to_have_value("failed")
                 context.close()
@@ -353,7 +380,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         with self.subTest(width=width,observed=observed):
                             page.set_viewport_size({"width":width,"height":900})
                             self.assertEqual(page.goto(url,wait_until="load").status,200)
-                            page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                            wait_for_workspace_ready(page)
                             expect(page.locator(".opx-hero h1")).to_have_text("AI Operations")
                             expect(page.locator(".aw-kpi")).to_have_count(3)
                             expect(page.locator(".aw-pipeline")).to_have_count(3)
@@ -375,7 +402,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                                 self.assertLessEqual(abs(first["height"]-second["height"]),2)
                             page.get_by_text("Monitoring evidence",exact=True).click()
                             expect(page.get_by_role("link",name="View data evidence")).to_be_visible()
-                            page.get_by_role("link",name="View Face indexing jobs",exact=True).click()
+                            navigate_workspace(page, page.get_by_role("link",name="View Face indexing jobs",exact=True))
                             self.assertIn("section=jobs",page.url)
                             expect(page.get_by_label("Pipeline",exact=True)).to_have_value("face")
                     context.close()
@@ -412,7 +439,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     with self.subTest(width=width):
                         page.set_viewport_size({"width":width,"height":900})
                         self.assertEqual(page.goto(url,wait_until="load").status,200)
-                        page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
+                        wait_for_workspace_ready(page)
                         expect(page.locator(".opx-hero h1")).to_have_text("AI Operations")
                         expect(page.locator(".cm-card")).to_have_count(2)
                         expect(page.locator(".cm-card").first.locator("[data-credit-value=included]")).to_have_text("70")
@@ -421,22 +448,30 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"))
                         search=page.get_by_label("Search workspace",exact=True)
                         search.fill(str(profile.pk))
-                        page.get_by_role("button",name="Search",exact=True).click()
+                        navigate_workspace(page, page.get_by_role("button",name="Search",exact=True))
+                        self.assertEqual(parse_qs(urlsplit(page.url).query).get("q"), [str(profile.pk)])
+                        expect(page.locator(".cm-card")).to_have_count(1)
                         form=page.get_by_role("form",name="Filter credit workspaces")
                         search=form.get_by_label("Search workspace",exact=True)
                         button=form.get_by_role("button",name="Search",exact=True)
                         clear=form.get_by_role("link",name="Clear",exact=True)
-                        boxes=[]
-                        for name,control in (("workspace input",search),("Search",button),("Clear",clear)):
+                        for control in (search,button,clear):
                             expect(control).to_be_visible()
-                            box=control.bounding_box()
-                            boxes.append(box)
+                        expect(search).to_have_value(str(profile.pk))
+                        boxes=form.evaluate("""el => [...el.querySelectorAll(
+                            '.cm-input-wrap > input, .cm-search-actions > button, .cm-search-actions > a'
+                        )].map(control => {
+                            const r=control.getBoundingClientRect(), s=getComputedStyle(control);
+                            return {x:r.x,y:r.y,width:r.width,height:r.height,
+                                name:control.name || control.textContent.trim(),
+                                style:{display:s.display,height:s.height,minHeight:s.minHeight,
+                                    maxHeight:s.maxHeight,boxSizing:s.boxSizing,padding:s.padding,
+                                    lineHeight:s.lineHeight,zoom:s.zoom}};
+                        })""")
+                        self.assertEqual(len(boxes),3,boxes)
+                        for box in boxes:
                             self.assertLessEqual(abs(box["height"]-42),1,
-                                f"{name} viewport={width} box={box}, style="+str(control.evaluate(
-                                    """el => { const s=getComputedStyle(el);
-                                    return {display:s.display,height:s.height,minHeight:s.minHeight,
-                                            maxHeight:s.maxHeight,boxSizing:s.boxSizing,padding:s.padding,
-                                            lineHeight:s.lineHeight,zoom:s.zoom}; }""")))
+                                f"viewport={width} url={page.url} control={box}")
                         if width==1440:
                             self.assertLessEqual(abs(boxes[0]["y"]-boxes[1]["y"]),1)
                             self.assertLessEqual(abs(boxes[1]["y"]-boxes[2]["y"]),1)
@@ -452,7 +487,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                         page.keyboard.press("Escape")
                         expect(drawer).not_to_be_visible()
                         expect(opener).to_be_focused()
-                        page.get_by_role("link",name="Clear",exact=True).click()
+                        navigate_workspace(page, page.get_by_role("link",name="Clear",exact=True))
                         expect(page.locator(".cm-card")).to_have_count(2)
                         expect(page.get_by_text(owner.email,exact=True)).to_have_count(0)
                 context.close()
