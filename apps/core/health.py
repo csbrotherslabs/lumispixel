@@ -1,7 +1,7 @@
 import logging
 
 from django.conf import settings
-from django.db import connections
+from django.db import connections, transaction
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from redis import Redis
@@ -19,9 +19,14 @@ def _response(ok):
 
 
 def _database_ready():
-    with connections["default"].cursor() as cursor:
+    db = connections["default"]
+    with transaction.atomic(), db.cursor() as cursor:
+        if db.vendor == "postgresql":
+            cursor.execute("SET LOCAL statement_timeout = '2000ms'")
         cursor.execute("SELECT 1")
         cursor.fetchone()
+        if db.vendor == "postgresql":
+            cursor.execute("SET LOCAL statement_timeout = DEFAULT")
 
 
 def _broker_ready():
@@ -30,7 +35,10 @@ def _broker_ready():
         socket_connect_timeout=2,
         socket_timeout=2,
     )
-    redis_client.ping()
+    try:
+        redis_client.ping()
+    finally:
+        redis_client.close()
 
 
 def _storage_ready():
@@ -56,7 +64,6 @@ def ready(request):
     for dependency, check in (
         ("database", _database_ready),
         ("celery_broker", _broker_ready),
-        ("gallery_storage", _storage_ready),
     ):
         try:
             check()

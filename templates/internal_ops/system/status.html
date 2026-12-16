@@ -1,0 +1,1 @@
+<span class="sh-status sh-status--{{ check.status }}"><i aria-hidden="true" class="bi {% if check.status == 'healthy' %}bi-check-circle{% elif check.status == 'unhealthy' %}bi-exclamation-circle{% elif check.status == 'degraded' %}bi-exclamation-triangle{% else %}bi-circle{% endif %}"></i>{{ check.status_label }}</span>

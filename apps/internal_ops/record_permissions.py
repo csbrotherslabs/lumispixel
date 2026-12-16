@@ -68,10 +68,12 @@ def scope_employee_system_audit(user, events):
     prefixes = system_alert_prefixes(user, profile)
     if prefixes is None:
         return events
-    system_event = Q(category=InternalAuditEvent.Category.SYSTEM) | Q(target_type__in=("system_alert", "system_monitor"))
+    system_event = Q(category=InternalAuditEvent.Category.SYSTEM) | Q(target_type__in=("system_alert", "system_monitor", "system_incident", "system_maintenance"))
     permitted = Q(pk__in=[])
     for prefix in prefixes:
         permitted |= Q(target_type="system_alert", _scoped_alert_key__startswith=prefix)
+        if has_capability(user, Capability.SYSTEM_INCIDENT_READ, profile):
+            permitted |= Q(target_type__in=("system_incident", "system_maintenance"), _scoped_alert_key__startswith=prefix)
     if has_capability(user, Capability.SYSTEM_RUN_CHECKS, profile) and profile is not None:
-        permitted |= Q(target_type="system_monitor", actor_id=profile.pk, action="internal.system.checks.run")
+        permitted |= Q(target_type="system_monitor", actor_id=profile.pk, action__in=("internal.system.checks.run", "internal.system.checks.request"))
     return events.alias(_scoped_alert_key=KeyTextTransform("alert_key", "metadata")).filter(~system_event | permitted)

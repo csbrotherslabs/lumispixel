@@ -278,6 +278,43 @@ if IW10_WORKER_OBSERVATION_ENABLED:
     CELERY_BEAT_SCHEDULE["iw10-worker-observation"] = {
         "task": "apps.internal_ops.tasks.observe_ai_workers", "schedule": 120.0,
     }
+# IW11: periodic probes are opt-in; queued employee requests are processed independently.
+IW11_MONITORING_ENABLED = env_bool("IW11_MONITORING_ENABLED", False)
+# Each source has independent least-privilege signing credentials. Empty disables ingestion.
+IW11_EXTERNAL_AVAILABILITY_SECRET = os.getenv("IW11_EXTERNAL_AVAILABILITY_SECRET", "")
+IW11_EXTERNAL_HOST_SECRET = os.getenv("IW11_EXTERNAL_HOST_SECRET", "")
+IW11_EXTERNAL_PROVIDER_SECRET = os.getenv("IW11_EXTERNAL_PROVIDER_SECRET", "")
+IW11_EXTERNAL_CDN_ENABLED = env_bool("IW11_EXTERNAL_CDN_ENABLED", False)
+_iw11_keys = [key for key in (IW11_EXTERNAL_AVAILABILITY_SECRET, IW11_EXTERNAL_HOST_SECRET,
+                             IW11_EXTERNAL_PROVIDER_SECRET) if key]
+if any(len(key.encode("utf-8")) < 32 or key == SECRET_KEY for key in _iw11_keys) or len(set(_iw11_keys)) != len(_iw11_keys):
+    raise RuntimeError("IW11 external evidence requires distinct signing keys of at least 32 bytes.")
+
+# Loopback probe and Redis list inspection are separately opt-in.
+IW11_APPLICATION_PROBE_PORT = int(os.getenv("IW11_APPLICATION_PROBE_PORT", "0"))
+IW11_QUEUE_OBSERVATION_ENABLED = env_bool("IW11_QUEUE_OBSERVATION_ENABLED", False)
+IW11_REDIS_CAPACITY_ENABLED = env_bool("IW11_REDIS_CAPACITY_ENABLED", False)
+if not 0 <= IW11_APPLICATION_PROBE_PORT <= 65535:
+    raise RuntimeError("Invalid IW11 loopback probe port.")
+IW11_MONITOR_INTERVAL_SECONDS = int(os.getenv("IW11_MONITOR_INTERVAL_SECONDS", "60"))
+IW11_MONITOR_RETENTION_DAYS = int(os.getenv("IW11_MONITOR_RETENTION_DAYS", "30"))
+if not 30 <= IW11_MONITOR_INTERVAL_SECONDS <= 120 or not 7 <= IW11_MONITOR_RETENTION_DAYS <= 90:
+    raise RuntimeError("Invalid IW11 monitoring interval or retention configuration.")
+CELERY_BEAT_SCHEDULE["iw11-system-monitor-dispatch"] = {
+    "task": "apps.internal_ops.tasks.monitor_system_health", "schedule": 30.0, "options": {"expires": 30},
+}
+CELERY_BEAT_SCHEDULE["iw11-system-incidents"] = {
+    "task": "apps.internal_ops.tasks.process_system_incidents", "schedule": 60.0, "options": {"expires": 60},
+}
+IW11_RELIABILITY_ENABLED = env_bool("IW11_RELIABILITY_ENABLED", False)
+if IW11_RELIABILITY_ENABLED:
+    CELERY_BEAT_SCHEDULE["iw11-reliability-rollups"] = {
+        "task": "apps.internal_ops.tasks.aggregate_system_reliability", "schedule": 900.0, "options": {"expires": 600},
+    }
+if IW11_MONITORING_ENABLED:
+    CELERY_BEAT_SCHEDULE["iw11-system-monitor-retention"] = {
+        "task": "apps.internal_ops.tasks.prune_system_health", "schedule": 3600.0, "options": {"expires": 600},
+    }
 FREE_STORAGE_LIMIT_BYTES = int(os.getenv("FREE_STORAGE_LIMIT_BYTES", str(50 * 1024**3)))
 MAX_GALLERY_UPLOAD_BYTES = int(os.getenv("MAX_GALLERY_UPLOAD_BYTES", str(150 * 1024**2)))
 MAX_GALLERY_IMAGE_PIXELS = int(os.getenv("MAX_GALLERY_IMAGE_PIXELS", "100000000"))

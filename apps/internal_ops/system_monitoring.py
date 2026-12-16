@@ -1,11 +1,12 @@
 import logging
 
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 from redis import Redis
 
-from apps.galleries.storage import gallery_photo_storage
+from apps.galleries.storage import PrivateGalleryB2Storage
+from botocore.config import Config
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
 
@@ -49,13 +50,13 @@ def _notify_alert(alert, department_codes):
         )
 
 
+@transaction.atomic
 def _upsert_alert(*, key, component, severity, title, message, metadata, departments):
-    alert = SystemAlert.objects.filter(key=key).first()
+    alert, created = SystemAlert.objects.select_for_update().get_or_create(key=key, defaults={
+        "component": component, "severity": severity, "title": title, "message": message, "metadata": metadata,
+    })
     notify = False
-    if alert is None:
-        alert = SystemAlert.objects.create(
-            key=key, component=component, severity=severity, title=title, message=message, metadata=metadata,
-        )
+    if created:
         notify = True
     else:
         previous_severity = alert.severity
@@ -67,6 +68,8 @@ def _upsert_alert(*, key, component, severity, title, message, metadata, departm
         alert.metadata = metadata
         if previous_status == SystemAlert.Status.RESOLVED:
             alert.status = SystemAlert.Status.OPEN
+            alert.acknowledged_at = None
+            alert.acknowledged_by = None
         alert.resolved_at = None
         alert.resolved_by = None
         alert.save()
@@ -78,8 +81,9 @@ def _upsert_alert(*, key, component, severity, title, message, metadata, departm
     return alert
 
 
+@transaction.atomic
 def _resolve_alert(key):
-    alert = SystemAlert.objects.filter(key=key).exclude(status=SystemAlert.Status.RESOLVED).first()
+    alert = SystemAlert.objects.select_for_update().filter(key=key).exclude(status=SystemAlert.Status.RESOLVED).first()
     if alert:
         alert.status = SystemAlert.Status.RESOLVED
         alert.resolved_at = timezone.now()
@@ -92,64 +96,40 @@ def _result(key, component, healthy, label, detail, severity="info", value=None)
     return {"key": key, "component": component, "healthy": healthy, "label": label, "detail": detail, "severity": severity, "value": value}
 
 
-def _dependency_result(*, results, key, component, label, check, healthy_detail, failure_title):
-    try:
-        check()
-        results.append(_result(key, component, True, label, healthy_detail))
-        _resolve_alert(key)
-    except Exception as exc:
-        # Do not interpolate provider exceptions: they can contain URLs, credentials,
-        # object keys, or other production-sensitive details.
-        logger.warning("Operational dependency check failed", extra={"dependency": component, "check_key": key})
-        results.append(_result(key, component, False, label, f"{component} dependency check failed.", "critical"))
-        try:
-            _upsert_alert(
-                key=key, component=component, severity=SystemAlert.Severity.CRITICAL,
-                title=failure_title, message=f"The {component.lower()} production dependency did not respond to its health check.",
-                metadata={"error_type": exc.__class__.__name__}, departments=["engineering"],
-            )
-        except Exception:
-            logger.error("Could not persist operational dependency alert", extra={"dependency": component, "check_key": key})
-
-
 def _check_database():
-    with connection.cursor() as cursor:
+    # The claim already established a connection. Bound the statement on PostgreSQL.
+    with transaction.atomic(), connection.cursor() as cursor:
+        if connection.vendor == "postgresql":
+            cursor.execute("SET LOCAL statement_timeout = '2000ms'")
         cursor.execute("SELECT 1")
         cursor.fetchone()
+        if connection.vendor == "postgresql":
+            cursor.execute("SET LOCAL statement_timeout = DEFAULT")
 
 
 def _check_celery_broker():
-    client = Redis.from_url(settings.CELERY_BROKER_URL, socket_connect_timeout=2, socket_timeout=2)
-    client.ping()
+    client = Redis.from_url(settings.CELERY_BROKER_URL, socket_connect_timeout=2, socket_timeout=2,
+                            retry_on_timeout=False)
+    try:
+        client.ping()
+    finally:
+        client.close()
 
 
 def _check_gallery_storage():
-    if settings.GALLERY_STORAGE_BACKEND != "b2":
-        return
-    storage = gallery_photo_storage()
-    # S3Storage exposes the underlying bucket lazily. Accessing its creation date
-    # performs a read-only bucket metadata request without writing probe objects.
-    storage.bucket.meta.client.head_bucket(Bucket=settings.B2_BUCKET_NAME)
+    storage = PrivateGalleryB2Storage(client_config=Config(connect_timeout=2, read_timeout=3,
+                                      retries={"mode": "standard", "total_max_attempts": 1}))
+    client = storage.connection.meta.client
+    try:
+        client.head_bucket(Bucket=settings.B2_BUCKET_NAME)
+    finally:
+        client.close()
 
 
-def run_system_monitoring():
+def run_legacy_operational_checks():
+    """Support, email configuration and reconciliation remain separate from scheduled probes."""
     results = []
     now = timezone.now()
-
-    _dependency_result(
-        results=results, key="platform.database", component="Database", label="Database connectivity",
-        check=_check_database, healthy_detail="Database query completed successfully.", failure_title="Database connectivity failure",
-    )
-    _dependency_result(
-        results=results, key="platform.celery_broker", component="Celery broker", label="Celery/Redis connectivity",
-        check=_check_celery_broker, healthy_detail="Celery broker responded successfully.", failure_title="Celery broker connectivity failure",
-    )
-    _dependency_result(
-        results=results, key="platform.gallery_storage", component="Gallery storage", label="B2 object storage connectivity",
-        check=_check_gallery_storage,
-        healthy_detail="B2 object storage responded successfully." if settings.GALLERY_STORAGE_BACKEND == "b2" else "Local gallery storage is active.",
-        failure_title="Gallery storage connectivity failure",
-    )
 
     active_tickets = SupportTicket.objects.filter(status__in=ACTIVE_TICKET_STATUSES)
     backlog = active_tickets.count()
@@ -194,3 +174,12 @@ def run_system_monitoring():
                                f"Automation {name}", f"{count} affected jobs.",
                                severity if count else "info", count))
     return results
+
+
+def run_system_monitoring():
+    """Backward-compatible synchronous CLI/service entry; never called by a view."""
+    from .monitoring_engine import execute, request_run
+    from uuid import uuid4
+
+    run = request_run("command", key="command:" + uuid4().hex)
+    return execute(run.pk)

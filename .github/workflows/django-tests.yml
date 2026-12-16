@@ -97,6 +97,43 @@ jobs:
             --verbosity 2
       - name: Run critical customer workflows on PostgreSQL
         run: python manage.py test apps.galleries.test_critical_workflows --verbosity 2
+      - name: Run IW11 monitoring foundation and concurrency acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation apps.internal_ops.test_iw11_dependency_monitoring apps.internal_ops.test_iw11_external_monitoring apps.internal_ops.test_iw11_incidents apps.internal_ops.test_iw11_reliability apps.internal_ops.test_iw11_workspace apps.internal_ops.test_iw11_hardening apps.internal_ops.test_iw11_release_acceptance --verbosity 2 2>&1 | tee iw11-foundation.log
+          python scripts/report_test_skips.py iw11-foundation.log --no-skips
+      - name: Measure IW11 baseline and candidate System GET
+        run: |
+          set -o pipefail
+          BASE=0ca22fae229a528ac8d9c05fc0706f8cd85b50f7
+          git fetch --no-tags origin "$BASE"
+          BASE_DIR="$RUNNER_TEMP/iw11-baseline"
+          git worktree add --detach "$BASE_DIR" "$BASE"
+          cp apps/internal_ops/iw11_baseline_acceptance.py "$BASE_DIR/apps/internal_ops/"
+          (cd "$BASE_DIR" && python manage.py test apps.internal_ops.iw11_baseline_acceptance --verbosity 2) 2>&1 | tee iw11-baseline.log
+          git worktree remove --force "$BASE_DIR"
+          python manage.py test apps.internal_ops.iw11_baseline_acceptance --verbosity 2 2>&1 | tee iw11-candidate.log
+      - name: Run IW11 enterprise scale acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw11_scale_acceptance --verbosity 2 2>&1 | tee iw11-scale.log
+          python scripts/report_test_skips.py iw11-scale.log --no-skips
+      - name: Validate IW11 release benchmark evidence
+        run: |
+          python scripts/validate_iw11_release.py --baseline iw11-baseline.log --candidate iw11-candidate.log --scale iw11-scale.log --output iw11-release-evidence.json
+      - name: Preserve IW11 monitoring acceptance and baseline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw11-foundation
+          path: |
+            iw11-foundation.log
+            iw11-baseline.log
+            iw11-candidate.log
+            iw11-scale.log
+            iw11-release-evidence.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract
         run: |
           set -o pipefail
@@ -220,6 +257,19 @@ jobs:
         with:
           name: iw10-resource-browser
           path: iw10-resource-browser.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW11 System Health workspace browser acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw11_workspace_browser_acceptance --verbosity 2 2>&1 | tee iw11-workspace-browser.log
+          python scripts/report_test_skips.py iw11-workspace-browser.log --no-skips
+      - name: Preserve IW11 workspace browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw11-workspace-browser
+          path: iw11-workspace-browser.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW10 processing browser acceptance

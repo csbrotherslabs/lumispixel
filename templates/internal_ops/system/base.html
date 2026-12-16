@@ -1,0 +1,13 @@
+{% extends "internal_ops/base.html" %}{% load static %}
+{% block title %}System Health | LumisPixel Internal{% endblock %}
+{% block page_title %}System Health{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}"><link rel="stylesheet" href="{% static 'css/internal_system_health.css' %}">{% endblock %}
+{% block content %}
+<div class="ops-page opx-page iw10-page sh-workspace" data-system-section="{{ system_section }}">
+<section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Platform operations</span><h1>System Health</h1><p>{% if platform_access %}Monitor infrastructure, respond to incidents and review service reliability.{% else %}Review operational alerts within your authorized support scope.{% endif %}</p></div>{% if can_run_checks %}<form method="post" action="{% url 'internal_ops:system' %}" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="lp-button lp-button--primary lp-button--md lp-internal-control" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Request checks</button></form>{% endif %}</section>
+<nav class="iw10-nav sh-nav" aria-label="System health sections">{% for item in system_navigation %}<a href="{{ item.url }}"{% if item.key == system_section %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
+{% block system_content %}{% endblock %}
+</div>
+<script src="{% static 'js/internal_resource_workspace.js' %}" defer></script>
+{% endblock %}

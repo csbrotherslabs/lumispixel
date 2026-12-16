@@ -8,6 +8,11 @@ from .intelligence_contracts import Reading
 
 
 WEIGHTED = {
+    "system.public_availability": ("system.public_healthy_minutes", "system.public_observed_minutes", 100),
+    "system.public_coverage": ("system.public_observed_minutes", "system.public_expected_minutes", 100),
+    "system.mttd_seconds": ("system.mttd_total_seconds", "system.mttd_count", 1),
+    "system.mtta_seconds": ("system.mtta_total_seconds", "system.mtta_count", 1),
+    "system.mttr_seconds": ("system.mttr_total_seconds", "system.mttr_count", 1),
     "support.response_seconds": ("support.response_total_seconds", "support.response_count", 1),
     "support.resolution_seconds": ("support.resolution_total_seconds", "support.resolution_count", 1),
     "ai.processing_seconds": ("ai.processing_total_seconds", "ai.processing_count", 1),

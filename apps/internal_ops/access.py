@@ -46,6 +46,11 @@ class Capability(StrEnum):
     SYSTEM_ALERT_SUPPORT = "system.alert.support"
     SYSTEM_ALERT_PLATFORM = "system.alert.platform"
     SYSTEM_ALERT_ANY = "system.alert.any"
+    SYSTEM_INCIDENT_READ = "system.incident.read"
+    SYSTEM_INCIDENT_MANAGE = "system.incident.manage"
+    SYSTEM_INCIDENT_ASSIGN = "system.incident.assign"
+    SYSTEM_INCIDENT_RESOLVE = "system.incident.resolve"
+    SYSTEM_MAINTENANCE_MANAGE = "system.maintenance.manage"
     CUSTOMER_READ = "customer.read"
     CUSTOMER_PRIVATE_READ = "customer.private_read"
     CUSTOMER_SECURITY_READ = "customer.security_read"
@@ -78,17 +83,17 @@ _DEPARTMENT_GRANTS = {
                           Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ}),
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
     "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
-                            Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
+                            Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY, Capability.SYSTEM_INCIDENT_READ, Capability.SYSTEM_INCIDENT_MANAGE, Capability.SYSTEM_INCIDENT_ASSIGN, Capability.SYSTEM_INCIDENT_RESOLVE, Capability.SYSTEM_MAINTENANCE_MANAGE,
                             Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
                             Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
                             Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,
                             Capability.FINANCE_PLATFORM_READ, Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ,
                             Capability.INFRASTRUCTURE_COST_READ, Capability.APPROVAL_READ_ALL, Capability.AUDIT_EXPORT}),
-    "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.STORAGE_READ}),
+    "engineering": frozenset({Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_PLATFORM, Capability.SYSTEM_INCIDENT_READ, Capability.SYSTEM_INCIDENT_MANAGE, Capability.SYSTEM_INCIDENT_ASSIGN, Capability.SYSTEM_INCIDENT_RESOLVE, Capability.SYSTEM_MAINTENANCE_MANAGE, Capability.STORAGE_READ}),
 }
 _EXECUTIVE_ROLE_GRANTS = frozenset({
     Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
-    Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY,
+    Capability.SUPPORT_MANAGE, Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY, Capability.SYSTEM_INCIDENT_READ, Capability.SYSTEM_INCIDENT_MANAGE, Capability.SYSTEM_INCIDENT_ASSIGN, Capability.SYSTEM_INCIDENT_RESOLVE, Capability.SYSTEM_MAINTENANCE_MANAGE,
     Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
     Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
     Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ, Capability.AI_READ, Capability.STORAGE_READ, Capability.BILLING_READ,

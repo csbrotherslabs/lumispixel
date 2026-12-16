@@ -57,7 +57,13 @@ SECTIONS = (
     )),
     ("Platform & communications", (
         ("system.active","Unresolved alerts","bi-activity","system"),
-        ("system.dependency_health","Dependency health","bi-heart-pulse","system"),
+        ("system.dependency_health","Verified healthy critical dependencies","bi-heart-pulse","system"),
+        ("system.critical_dependencies_unknown","Unverified critical dependencies","bi-question-circle","system"),
+        ("system.active_incidents","Active infrastructure incidents","bi-exclamation-circle","system_incidents"),
+        ("system.capabilities_at_risk","Potentially affected capabilities","bi-diagram-3","system_incidents"),
+        ("system.public_availability","Observed public availability","bi-globe","system_reliability"),
+        ("system.public_coverage","Public monitoring coverage","bi-activity","system_reliability"),
+        ("system.mttr_seconds","Mean verified recovery time","bi-stopwatch","system_reliability"),
         ("automation.overdue","Overdue automation jobs","bi-gear","automation_center"),
         ("email.accepted","Accepted email records","bi-envelope","email_operations"),
         ("email.delivery_rate","Delivery evidence rate","bi-envelope-check","email_operations"),
@@ -65,6 +71,7 @@ SECTIONS = (
 )
 ATTENTION = (
     ("system.critical","Critical unresolved alerts","system",""),
+    ("system.critical_incidents","Active SEV1 incidents","system_incidents",""),
     ("support.overdue","Overdue support tickets","tickets","?overdue=1"),
     ("support.urgent_unassigned","Urgent unassigned tickets","tickets","?priority=urgent&unassigned=1"),
     ("approval.pending","Pending approvals","approvals","?status=pending"),
@@ -204,7 +211,7 @@ def dashboard_intelligence(actor,profile,requested_days):
             result.update(dimension=dim,change=f"{change:+.1f}%" if change is not None else None)
             values.append(result)
         return {"key":key,"label":label,"icon":icon,"definition":contract.description,
-            "kind":contract.kind,"values":values,"url":(reverse("internal_ops:"+route)+("?days="+str(n) if route=="support_intelligence" else "")) if route else None}
+            "kind":contract.kind,"values":values,"url":(reverse("internal_ops:"+route)+("?days="+str(n)+("&dependency=platform.incidents" if key=="system.mttr_seconds" else "") if route in ("support_intelligence","system_reliability") else "")) if route else None}
     sections=[]
     for title,specs in SECTIONS:
         cards=[card(*spec) for spec in specs if _allowed(actor,profile,spec[0])]
