@@ -7,6 +7,8 @@
   {% if can_run_checks %}<form method="post" class="lp-internal-form lp-internal-form--inline">{% csrf_token %}<input type="hidden" name="action" value="run_checks"><button class="li-primary-button lp-button lp-button--primary lp-button--md lp-internal-control" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Run checks</button></form>{% endif %}
 </section>
 
+{% if can_view_incidents %}<section class="li-panel lp-internal-panel"><a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system_incidents' %}">Infrastructure incidents</a> <a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system_maintenance' %}">Maintenance windows</a></section>{% endif %}
+
 <section class="li-metric-grid lp-internal-metrics">
   <article><span>Open alerts</span><strong>{{ open_count }}</strong></article>
   <article><span>Critical</span><strong>{{ critical_count }}</strong></article>

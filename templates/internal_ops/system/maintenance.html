@@ -1,0 +1,8 @@
+{% extends "internal_ops/base.html" %}
+{% block title %}Maintenance windows | LumisPixel Internal{% endblock %}
+{% block page_title %}Maintenance windows{% endblock %}
+{% block content %}
+<section class="li-page-head lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Operations health</span><h1>Maintenance windows</h1><p>Suppress incident notifications temporarily without removing evidence.</p></div><a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system' %}">System monitor</a></section>
+{% if can_manage %}<section class="li-panel lp-internal-panel"><h2>Schedule maintenance</h2><form method="post" class="lp-internal-form">{% csrf_token %}{{ form.as_p }}<button class="lp-button lp-button--primary lp-button--md" name="action" value="create">Schedule</button></form></section>{% endif %}
+<section class="li-panel lp-internal-panel"><h2>Maintenance history</h2>{% for item in windows %}<article class="li-alert-card"><strong>{{ item.dependency_label }}</strong><p>{{ item.starts_at }} – {{ item.ends_at }} · {{ item.reason }}{% if item.cancelled_at %} · Cancelled{% endif %}</p>{% if item.can_cancel %}<form method="post">{% csrf_token %}<input type="hidden" name="window_id" value="{{ item.pk }}"><button class="lp-button lp-button--outline lp-button--md" name="action" value="cancel">Cancel window</button></form>{% endif %}</article>{% empty %}<p>No maintenance windows.</p>{% endfor %}{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Maintenance pages" %}</section>
+{% endblock %}

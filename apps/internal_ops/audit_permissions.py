@@ -55,6 +55,14 @@ CONTRACTS = {
     "support.sla.policy.activated": ("support", "support_sla_policy", "Activated approved SLA policy"),
     "support.sla.policy.deactivated": ("support", "support_sla_policy", "Deactivated SLA policy"),
     "support.notification.retry": ("support", "support_ticket", "Authorized support notification retry"),
+    "internal.system.incident.acknowledge": ("system", "system_incident", "Incident acknowledge operation"),
+    "internal.system.incident.investigate": ("system", "system_incident", "Incident investigate operation"),
+    "internal.system.incident.mitigate": ("system", "system_incident", "Incident mitigate operation"),
+    "internal.system.incident.resolve": ("system", "system_incident", "Incident resolve operation"),
+    "internal.system.incident.close": ("system", "system_incident", "Incident close operation"),
+    "internal.system.incident.assign": ("system", "system_incident", "Incident assign operation"),
+    "internal.system.maintenance.create": ("system", "system_maintenance", "Maintenance create operation"),
+    "internal.system.maintenance.cancel": ("system", "system_maintenance", "Maintenance cancel operation"),
     "internal.system.checks.request": ("system", "system_monitor", "Requested background system monitoring checks"),
     "internal.system.checks.run": ("system", "system_monitor", "Ran system monitoring checks"),
     "internal.system.alert.acknowledge": ("system", "system_alert", "Acknowledged system alert"),
@@ -94,6 +102,8 @@ def visible_audit_events(user, events):
             allowed |= Q(category=category)
     if can_view_system(user, profile):
         allowed |= Q(category="system", target_type__in=("system_alert", "system_monitor"))
+    if has_capability(user, Capability.SYSTEM_INCIDENT_READ, profile):
+        allowed |= Q(category="system", target_type__in=("system_incident", "system_maintenance"))
     if has_capability(user, Capability.AUDIT_EXPORT, profile):
         allowed |= Q(category="security", action="audit.export.csv")
     if not has_capability(user, Capability.PHOTOGRAPHER_READ, profile):

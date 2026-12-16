@@ -1,0 +1,7 @@
+{% extends "internal_ops/base.html" %}
+{% block title %}Infrastructure incidents | LumisPixel Internal{% endblock %}
+{% block page_title %}Infrastructure incidents{% endblock %}
+{% block content %}
+<section class="li-page-head lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Operations health</span><h1>Infrastructure incidents</h1><p>Evidence-driven failures, recovery and response history.</p></div><a class="lp-button lp-button--outline lp-button--md" href="{% url 'internal_ops:system' %}">System monitor</a></section>
+<section class="li-panel lp-internal-panel"><div class="li-alert-list">{% for incident in incidents %}<article class="li-alert-card"><strong><a href="{% url 'internal_ops:system_incident_detail' incident.pk %}">{{ incident.dependency_label }}</a></strong><p>{{ incident.severity|upper }} · {{ incident.status_label }}</p><small>Detected {{ incident.detected_at|date:"M j, Y g:i A" }}</small></article>{% empty %}<p>No governed infrastructure incidents have been recorded.</p>{% endfor %}</div>{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Incident pages" %}</section>
+{% endblock %}

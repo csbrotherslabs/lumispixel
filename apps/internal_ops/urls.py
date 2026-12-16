@@ -16,6 +16,7 @@ from .governance_views import approval_create, approval_detail, approval_list, a
 from .financial_views import photographer_financial_operations, subscription_intelligence_view, photographer_intelligence_view
 from .resource_views import infrastructure_economics, ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations, subscription_detail
 from .system_views import system_alert_action, system_monitor
+from .incident_views import incidents, incident_detail, maintenance
 from .ticket_views import ticket_detail, ticket_list, support_command, bulk_assign, assignee_options
 from .support_productivity import reply_library
 from .support_intelligence import support_intelligence
@@ -97,5 +98,8 @@ urlpatterns = [
     path("audit/export/", audit_export_csv, name="audit_export"),
     path("audit/<int:event_id>/", audit_event_detail, name="audit_detail"),
     path("system/", system_monitor, name="system"),
+    path("system/incidents/", incidents, name="system_incidents"),
+    path("system/incidents/<int:pk>/", incident_detail, name="system_incident_detail"),
+    path("system/maintenance/", maintenance, name="system_maintenance"),
     path("system/alerts/<int:alert_id>/action/", system_alert_action, name="system_alert_action"),
 ]

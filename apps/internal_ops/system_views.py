@@ -52,13 +52,15 @@ def system_monitor(request):
         warning_count=Count("pk", filter=active & Q(severity=SystemAlert.Severity.WARNING)),
         resolved_count=Count("pk", filter=Q(status=SystemAlert.Status.RESOLVED)))
     visible_alerts, navigation = window(request, alerts, ("-last_seen_at", "-pk"))
+    from .incident_policies import POLICIES
     for alert in visible_alerts:
-        alert.can_manage = can_manage_system_alert(request.user, alert, actor)
+        alert.can_manage = alert.key not in POLICIES and can_manage_system_alert(request.user, alert, actor)
     context = {
         "employee": actor,
         "is_internal_superuser": request.user.is_superuser,
         "alerts": [project_alert(alert) for alert in visible_alerts], "navigation": navigation,
         "can_run_checks": can_run_checks,
+        "can_view_incidents": has_capability(request.user, Capability.SYSTEM_INCIDENT_READ, actor),
         "checks": latest_checks(request.user, actor),
         "latest_monitoring_run": (MonitoringRun.objects.exclude(kind="external").order_by("-requested_at", "-pk").values("status", "requested_at", "finished_at").first() if can_run_checks else None),
         **totals,
@@ -76,6 +78,10 @@ def system_alert_action(request, alert_id):
     alert = get_object_or_404(visible_system_alerts(request.user, actor).select_for_update(), pk=alert_id)
     if not can_manage_system_alert(request.user, alert, actor):
         raise PermissionDenied("Alert action access is required.")
+    from .incident_policies import POLICIES
+    if alert.key in POLICIES:
+        messages.error(request, "Manage governed infrastructure alerts through the incident lifecycle.")
+        return redirect("internal_ops:system_incidents")
     action = request.POST.get("action")
     now = timezone.now()
 

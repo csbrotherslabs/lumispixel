@@ -121,12 +121,16 @@ def transition(user, actor, incident_id, action, assignee_id=None):
     from django.shortcuts import get_object_or_404
     from .access import Capability, eligible_employee, can_view_system_key
     from .incident_permissions import visible_incidents
+    candidate = get_object_or_404(visible_incidents(user, actor).only("dependency"), pk=incident_id)
+    locked_state(candidate.dependency)
     incident = get_object_or_404(visible_incidents(user, actor).select_for_update(), pk=incident_id)
     _authorized(user, actor, Capability.SYSTEM_INCIDENT_MANAGE, incident.dependency)
     now = timezone.now()
     if incident.status == "closed":
         raise ValueError("Closed incidents cannot be changed.")
     if action == "assign":
+        if type(assignee_id) is not int or assignee_id <= 0:
+            raise ValueError("Invalid assignee.")
         _authorized(user, actor, Capability.SYSTEM_INCIDENT_ASSIGN, incident.dependency)
         assignee = EmployeeProfile.objects.select_related("user", "role", "department").filter(pk=assignee_id).first()
         if not eligible_employee(assignee) or not can_view_system_key(assignee.user, incident.dependency, assignee):
@@ -145,13 +149,15 @@ def transition(user, actor, incident_id, action, assignee_id=None):
             # Do not trust a historical recovery after new bad/stale evidence.
             c = next(c for c in registry() if c.key == incident.dependency)
             latest = DependencyHealthState.objects.filter(pk=c.key).select_related("observation").first()
-            if latest is None or classify(POLICIES[c.key], display_status(c, latest.observation, now),
+            policy_state = MonitoringAlertState.objects.filter(pk=c.key).first()
+            if policy_state is None or policy_state.recovery_count < POLICIES[c.key].recovery_samples or latest is None or classify(POLICIES[c.key], display_status(c, latest.observation, now),
                     safe_metrics(c, latest.observation.metrics)) != "recovery":
                 raise ValueError("Fresh recovery evidence is required.")
         incident.status = {"acknowledge":"acknowledged", "investigate":"investigating",
             "mitigate":"mitigating", "resolve":"resolved", "close":"closed"}[action]
         if action == "acknowledge":
             incident.acknowledged_at = now
+            SystemAlert.objects.filter(pk=incident.alert_id, status="open").update(status="acknowledged", acknowledged_at=now, acknowledged_by=actor)
         elif action == "resolve":
             incident.resolved_at = now
         elif action == "close":
@@ -186,6 +192,8 @@ def cancel_maintenance(user, actor, window_id):
     from django.shortcuts import get_object_or_404
     from .access import Capability
     from .incident_permissions import visible_maintenance
+    candidate = get_object_or_404(visible_maintenance(user, actor).only("dependency"), pk=window_id)
+    locked_state(candidate.dependency)
     window = get_object_or_404(visible_maintenance(user, actor).select_for_update(), pk=window_id)
     _authorized(user, actor, Capability.SYSTEM_MAINTENANCE_MANAGE, window.dependency)
     if window.cancelled_at is not None or window.ends_at <= timezone.now():
@@ -216,10 +224,11 @@ def deliver_notice(pk, now):
     from .access import eligible_employee, can_view_system_key
     from apps.notifications.services import notify_user
     # Same lock order as transition and evaluation: incident then notice.
-    candidate = IncidentNotification.objects.filter(pk=pk).values_list("incident_id", flat=True).first()
+    candidate = IncidentNotification.objects.filter(pk=pk).values("incident_id", "incident__dependency").first()
     if candidate is None:
         return
-    incident = SystemIncident.objects.select_for_update().get(pk=candidate)
+    locked_state(candidate["incident__dependency"])
+    incident = SystemIncident.objects.select_for_update().get(pk=candidate["incident_id"])
     notice = IncidentNotification.objects.select_for_update().get(pk=pk)
     if notice.status != "pending" or notice.due_at > now:
         return
@@ -244,7 +253,7 @@ def deliver_notice(pk, now):
         if eligible_employee(employee) and can_view_system_key(employee.user, incident.dependency, employee):
             notify_user(recipient=employee.user, title="Infrastructure incident update",
                 message="Review the authorized incident timeline in System Monitor.",
-                action_url=f"/internal/system/incidents/{incident.pk}/", action_label="Review incident",
+                action_url="/internal/system/", action_label="Review incident",
                 metadata={"system_alert_id": incident.alert_id, "system_alert_key": incident.dependency})
             count += 1
     notice.attempts += 1
