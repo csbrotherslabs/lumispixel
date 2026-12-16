@@ -100,7 +100,7 @@ jobs:
       - name: Run IW12 execution foundation contracts
         run: |
           set -o pipefail
-          python manage.py test apps.automation.test_iw12_execution apps.automation.test_iw12_obligations apps.workflows.tests config.test_celery_reliability --verbosity 2 2>&1 | tee iw12-foundation.log
+          python manage.py test apps.automation.test_iw12_execution apps.automation.test_iw12_obligations apps.notifications.test_iw12_email_evidence apps.notifications.test_brevo_webhook apps.notifications.test_provider_reconciliation apps.notifications.test_provider_lookup apps.notifications.test_delivery_reliability apps.workflows.tests config.test_celery_reliability --verbosity 2 2>&1 | tee iw12-foundation.log
           python scripts/report_test_skips.py iw12-foundation.log --no-skips
           python scripts/iw12_producer_inventory.py > iw12-producer-inventory.json
       - name: Measure IW12 base and candidate operations GET

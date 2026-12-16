@@ -29,8 +29,9 @@ class RecipientArrayLength(Func):
 def delivery_rows(days, now=None):
     now = now or timezone.now()
     # Only evidence belonging to the current Brevo attempt is eligible.
+    duplicate = EmailAttempt.objects.filter(transport="brevo", provider_message_id=OuterRef("provider_message_id")).exclude(pk=OuterRef("pk"))
     attempt = EmailAttempt.objects.filter(delivery_id=OuterRef("pk"),
-        number=OuterRef("attempt_count"), transport="brevo").exclude(provider_message_id="")
+        number=OuterRef("attempt_count"), transport="brevo").exclude(provider_message_id="").filter(~Exists(duplicate))
     rows = EmailDelivery.objects.filter(created_at__gte=now-timedelta(days=days),
         created_at__lte=now).annotate(current_message_id=Subquery(attempt.values("provider_message_id")[:1]))
     events = BrevoEmailEvent.objects.filter(delivery_id=OuterRef("pk"),

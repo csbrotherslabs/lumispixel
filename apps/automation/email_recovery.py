@@ -8,7 +8,9 @@ from apps.notifications.models import EmailDelivery
 
 @transaction.atomic
 def resolve_email(*, delivery_id, user, outcome, evidence):
-    if not (user.is_authenticated and user.is_active and user.is_superuser):
+    from apps.internal_ops.intelligence_contracts import fresh_actor
+    user = fresh_actor(user)
+    if not user.is_superuser:
         raise PermissionDenied
     evidence = (evidence or "").strip()
     if not evidence or len(evidence) > 500:
@@ -18,6 +20,9 @@ def resolve_email(*, delivery_id, user, outcome, evidence):
         raise ValidationError("Only uncertain deliveries can be resolved here.")
     if outcome not in ("accepted", "not_accepted"):
         raise ValidationError("Choose a verified provider outcome.")
+    attempt = delivery.attempt_history.filter(number=delivery.attempt_count).first()
+    if outcome == "not_accepted" and (delivery.brevo_events.exists() or (attempt and attempt.provider_message_id)):
+        raise ValidationError("Provider evidence exists; do not record non-acceptance.")
     # Never reset the existing record or retry an ambiguous send automatically.
     # A confirmed non-acceptance is terminal; a separate intentional send can follow.
     delivery.status = EmailDelivery.Status.SENT if outcome == "accepted" else EmailDelivery.Status.DEAD
@@ -27,6 +32,11 @@ def resolve_email(*, delivery_id, user, outcome, evidence):
     delivery.last_error = "" if outcome == "accepted" else "VerifiedNotAccepted"
     delivery.failure_kind = "" if outcome == "accepted" else EmailDelivery.FailureKind.PERMANENT
     delivery.save(update_fields=["status", "sent_at", "dead_at", "next_attempt_at", "last_error", "failure_kind"])
+    if attempt:
+        attempt.outcome = "manual_accepted" if outcome == "accepted" else "manual_not_accepted"
+        attempt.finished_at = attempt.finished_at or timezone.now()
+        attempt.error_code = "" if outcome == "accepted" else "VerifiedNotAccepted"
+        attempt.save(update_fields=["outcome", "finished_at", "error_code"])
     InternalAuditEvent.objects.create(
         actor=getattr(user, "employee_profile", None),
         category=InternalAuditEvent.Category.SYSTEM, action="automation.email.resolve",

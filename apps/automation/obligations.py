@@ -54,7 +54,7 @@ def assess(source, row, now=None):
         if row.status == "uncertain":
             return "submission_uncertain", "observed"
         if row.status in ("dead", "failed"):
-            return "submission_failed", "observed"
+            return ("recipient_suppressed" if row.last_error == "RecipientSuppressed" else "submission_failed"), "observed"
         if row.status == "sent":
             return None, "transport_accepted"
         if row.status in ("cancelled", "expired"):

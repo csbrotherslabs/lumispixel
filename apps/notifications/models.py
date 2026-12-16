@@ -158,6 +158,10 @@ class BrevoEmailEvent(models.Model):
     occurred_at = models.PositiveBigIntegerField()
     received_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [models.Index(fields=["delivery", "provider_message_id", "event", "recipient_hash"], name="iw12_email_event_evidence_idx"),
+                   models.Index(fields=["provider_message_id", "id"], name="iw12_email_event_message_idx")]
+
 
 class EmailSupersession(models.Model):
     scope = models.CharField(max_length=64, primary_key=True)
@@ -196,3 +200,21 @@ class EmailIntent(models.Model):
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancellation_reason = models.CharField(max_length=500, blank=True)
     cancelled_by = models.CharField(max_length=128, blank=True)
+
+
+class EmailRecipientSuppression(models.Model):
+    """Address-level safety decision, without plaintext recipient information."""
+    recipient_hash = models.CharField(max_length=64, primary_key=True)
+    reason = models.CharField(max_length=32)
+    active = models.BooleanField(default=True)
+    source_event = models.ForeignKey(BrevoEmailEvent, null=True, on_delete=models.SET_NULL)
+    last_event_at = models.PositiveBigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+    cleared_at = models.DateTimeField(null=True, blank=True)
+
+
+class EmailEvidenceCursor(models.Model):
+    """Rotating provider-evidence scan checkpoint, not a delivery outcome."""
+    key = models.CharField(max_length=32, primary_key=True)
+    last_pk = models.PositiveBigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)

@@ -11,6 +11,8 @@ from django.utils.dateparse import parse_datetime
 from .brevo_transport import NoRedirect, recipients_allowed
 from .brevo_webhook import digest, parse_event, persist_event
 from .models import EmailAttempt, EmailDelivery
+from .evidence import attempt_events
+from .evidence_scan import candidate_page
 
 ALIASES = {"sent": "request", "requests": "request", "hardBounces": "hard_bounce",
            "softBounces": "soft_bounce", "invalid": "invalid_email", "spamReports": "spam"}
@@ -23,8 +25,7 @@ def recipient_outcomes(attempt):
     result = {digest(r.strip().casefold()): "unknown" for r in attempt.delivery.recipients}
     if not attempt.provider_message_id:
         return result
-    for event in attempt.delivery.brevo_events.filter(
-            provider_message_id=attempt.provider_message_id).order_by("occurred_at", "pk"):
+    for event in attempt_events(attempt).order_by("occurred_at", "pk"):
         key = event.recipient_hash
         if key not in result:
             continue
@@ -107,7 +108,9 @@ def poll_provider():
         started_at__lte=now-timedelta(minutes=5),
         delivery__status__in=[EmailDelivery.Status.UNCERTAIN, EmailDelivery.Status.SENT])
     from django.db.models import F
-    for attempt in attempts.filter(number=F("delivery__attempt_count")).order_by("pk").iterator(chunk_size=100):
+    # Rotate bounded candidates; an incomplete early record cannot starve others.
+    ids = candidate_page("provider_poll", attempts.filter(number=F("delivery__attempt_count")), 1)
+    for attempt in attempts.filter(pk__in=ids):
         if not recipients_allowed(attempt.delivery.recipients):
             continue
         if all(v in ("delivered", "failed") for v in recipient_outcomes(attempt).values()):

@@ -4,6 +4,9 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from .brevo_webhook import ACCEPTED, digest
 from .models import BrevoEmailEvent, EmailAttempt, EmailDelivery
+from .evidence_scan import candidate_page
+from .evidence import acceptance_complete
+from .suppression import observe
 
 
 def reconcile_provider_events(limit=100):
@@ -11,8 +14,8 @@ def reconcile_provider_events(limit=100):
     # events must not starve later recoverable records.
     known = EmailAttempt.objects.filter(transport="brevo",
         provider_message_id=OuterRef("provider_message_id"))
-    ids = list(BrevoEmailEvent.objects.filter(delivery__isnull=True)
-        .filter(Exists(known)).order_by("pk").values_list("pk", flat=True)[:limit])
+    ids = candidate_page("unlinked", BrevoEmailEvent.objects.filter(delivery__isnull=True)
+        .filter(Exists(known)), limit)
     linked = 0
     for pk in ids:
         with transaction.atomic():
@@ -27,13 +30,19 @@ def reconcile_provider_events(limit=100):
             expected = {digest(r.strip().casefold()) for r in delivery.recipients}
             if event.recipient_hash not in expected:
                 continue
-            linked += BrevoEmailEvent.objects.filter(pk=pk, delivery__isnull=True).update(delivery=delivery)
+            changed = BrevoEmailEvent.objects.filter(pk=pk, delivery__isnull=True).update(delivery=delivery)
+            linked += changed
+            if changed:
+                event.delivery = delivery
+                attempt = delivery.attempt_history.filter(number=matches[0][1], transport="brevo",
+                    provider_message_id=event.provider_message_id).first()
+                observe(event, attempt)
     # Independently recover current uncertain attempts, including events linked
     # before a worker interruption. Historical attempts cannot change state.
     candidates = EmailAttempt.objects.filter(transport="brevo",
         delivery_id=OuterRef("pk"), number=OuterRef("attempt_count")).exclude(provider_message_id="")
-    ids = list(EmailDelivery.objects.filter(status=EmailDelivery.Status.UNCERTAIN)
-        .filter(Exists(candidates)).order_by("pk").values_list("pk", flat=True)[:limit])
+    ids = candidate_page("uncertain", EmailDelivery.objects.filter(status=EmailDelivery.Status.UNCERTAIN)
+        .filter(Exists(candidates)), limit)
     recovered = 0
     for pk in ids:
         with transaction.atomic():
@@ -48,10 +57,7 @@ def reconcile_provider_events(limit=100):
             if EmailAttempt.objects.filter(transport="brevo",
                     provider_message_id=attempt.provider_message_id).exclude(pk=attempt.pk).exists():
                 continue
-            expected = {digest(r.strip().casefold()) for r in delivery.recipients}
-            accepted = set(delivery.brevo_events.filter(event__in=ACCEPTED,
-                provider_message_id=attempt.provider_message_id).values_list("recipient_hash", flat=True))
-            if not expected or not expected <= accepted:
+            if not acceptance_complete(attempt):
                 continue
             now = timezone.now()
             delivery.status = EmailDelivery.Status.SENT

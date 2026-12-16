@@ -1,0 +1,37 @@
+"""Attempt-scoped evidence contracts; acceptance never implies delivery."""
+import hashlib
+from datetime import timedelta
+from django.utils import timezone
+from .models import EmailAttempt
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def recipient_hashes(delivery):
+    return {digest(r.strip().casefold()) for r in delivery.recipients}
+
+
+def unique_message(attempt, message_id=None):
+    message_id = message_id or attempt.provider_message_id
+    return bool(message_id and not EmailAttempt.objects.filter(transport="brevo",
+        provider_message_id=message_id).exclude(pk=attempt.pk).exists())
+
+
+def attempt_events(attempt):
+    if attempt.transport != "brevo" or not unique_message(attempt):
+        return attempt.delivery.brevo_events.none()
+    return attempt.delivery.brevo_events.filter(provider_message_id=attempt.provider_message_id,
+        recipient_hash__in=recipient_hashes(attempt.delivery))
+
+
+def acceptance_complete(attempt):
+    expected = recipient_hashes(attempt.delivery)
+    accepted = set(attempt_events(attempt).filter(event__in=("request", "delivered")).values_list("recipient_hash", flat=True))
+    return bool(expected and expected <= accepted)
+
+
+def credible_timestamp(attempt, event):
+    return (int((attempt.started_at - timedelta(minutes=5)).timestamp()*1000)
+            <= event.occurred_at <= int((timezone.now()+timedelta(minutes=5)).timestamp()*1000))
