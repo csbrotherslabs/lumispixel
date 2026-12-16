@@ -641,15 +641,22 @@ class HealthObservation(models.Model):
     observed_at = models.DateTimeField()
     status = models.CharField(max_length=16)
     latency_ms = models.PositiveIntegerField(null=True, blank=True)
+    source_observed_at = models.DateTimeField(null=True, blank=True)
+    metrics = models.JSONField(default=dict, blank=True)
     reason = models.CharField(max_length=32, blank=True, default='')
 
     class Meta:
         indexes = [models.Index(fields=["dependency", "-observed_at", "-id"], name="iw11_obs_dependency_idx"),
                    models.Index(fields=["observed_at", "id"], name="iw11_obs_retention_idx")]
         constraints = [models.UniqueConstraint(fields=["run", "dependency"], name="iw11_obs_run_dep_unique"),
-                       models.CheckConstraint(condition=(models.Q(status__in=["healthy", "degraded", "unhealthy"], latency_ms__isnull=False) | models.Q(status__in=["unavailable", "not_configured"], latency_ms__isnull=True)), name="iw11_obs_evidence_valid")]
+                       models.CheckConstraint(condition=(models.Q(status__in=["healthy", "degraded", "unhealthy"]) | models.Q(status__in=["observed", "unavailable", "not_configured"], latency_ms__isnull=True)), name="iw11_obs_evidence_valid")]
 
 
 class DependencyHealthState(models.Model):
     dependency = models.CharField(primary_key=True, max_length=80, serialize=False)
     observation = models.OneToOneField("internal_ops.HealthObservation", on_delete=models.PROTECT)
+
+
+class MonitoringHeartbeat(models.Model):
+    key = models.CharField(primary_key=True, max_length=32, serialize=False)
+    observed_at = models.DateTimeField()

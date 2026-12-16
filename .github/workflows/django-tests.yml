@@ -100,7 +100,7 @@ jobs:
       - name: Run IW11 monitoring foundation and concurrency acceptance
         run: |
           set -o pipefail
-          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation --verbosity 2 2>&1 | tee iw11-foundation.log
+          python manage.py test apps.internal_ops.tests_system_monitoring apps.internal_ops.test_iw11_monitoring_foundation apps.internal_ops.test_iw11_dependency_monitoring --verbosity 2 2>&1 | tee iw11-foundation.log
           python scripts/report_test_skips.py iw11-foundation.log --no-skips
       - name: Measure IW11 baseline and candidate System GET
         run: |

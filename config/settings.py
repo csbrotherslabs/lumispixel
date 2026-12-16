@@ -280,6 +280,11 @@ if IW10_WORKER_OBSERVATION_ENABLED:
     }
 # IW11: periodic probes are opt-in; queued employee requests are processed independently.
 IW11_MONITORING_ENABLED = env_bool("IW11_MONITORING_ENABLED", False)
+# Loopback probe and Redis list inspection are separately opt-in.
+IW11_APPLICATION_PROBE_PORT = int(os.getenv("IW11_APPLICATION_PROBE_PORT", "0"))
+IW11_QUEUE_OBSERVATION_ENABLED = env_bool("IW11_QUEUE_OBSERVATION_ENABLED", False)
+if not 0 <= IW11_APPLICATION_PROBE_PORT <= 65535:
+    raise RuntimeError("Invalid IW11 loopback probe port.")
 IW11_MONITOR_INTERVAL_SECONDS = int(os.getenv("IW11_MONITOR_INTERVAL_SECONDS", "60"))
 IW11_MONITOR_RETENTION_DAYS = int(os.getenv("IW11_MONITOR_RETENTION_DAYS", "30"))
 if not 30 <= IW11_MONITOR_INTERVAL_SECONDS <= 120 or not 7 <= IW11_MONITOR_RETENTION_DAYS <= 90:

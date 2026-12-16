@@ -17,6 +17,8 @@ def observe_ai_workers():
 @shared_task(ignore_result=True, soft_time_limit=35, time_limit=45)
 def monitor_system_health():
     from .monitoring_engine import tick
+    from .monitoring_dependencies import record_dispatcher_heartbeat
+    record_dispatcher_heartbeat()
     return tick()
 
 

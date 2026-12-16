@@ -1,5 +1,6 @@
 """IW11 execution and latest-state projection. Database-only request path."""
 import logging
+from http.client import HTTPException as http_client_error
 from datetime import timedelta
 from time import monotonic
 from uuid import uuid4
@@ -10,7 +11,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import system_monitoring as legacy
-from .monitoring_contracts import configured, display_status, registry
+from .monitoring_contracts import configured, display_status, registry, safe_metrics
+from . import monitoring_dependencies as dependencies
 from .models import DependencyHealthState, HealthObservation, MonitoringLease, MonitoringRun, SystemAlert
 
 logger = logging.getLogger(__name__)
@@ -71,8 +73,20 @@ def _probe(contract):
         "platform.gallery_storage": legacy._check_gallery_storage,
     }
     if not configured(contract):
-        return (contract, timezone.now(), "not_configured", None, "not_enabled")
+        return (contract, timezone.now(), "not_configured", None, "not_enabled", {}, None)
     started = monotonic()
+    if contract.key in dependencies.ADAPTERS:
+        try:
+            status, metrics, source_at, reason = dependencies.ADAPTERS[contract.key]()
+        except SoftTimeLimitExceeded:
+            raise
+        except (OSError, http_client_error):
+            status, metrics, source_at, reason = ("unhealthy", {}, None, "probe_failed") if contract.key == "platform.application_http" else dependencies.unavailable("collection_failed")
+        except Exception:
+            status, metrics, source_at, reason = dependencies.unavailable("collection_failed")
+        elapsed = min(round((monotonic() - started) * 1000), 2147483647)
+        latency = elapsed if contract.key == "platform.application_http" and status in ("healthy", "unhealthy") else None
+        return (contract, timezone.now(), status, latency, reason, safe_metrics(contract, metrics), source_at)
     try:
         checks[contract.key]()
         status, reason = "healthy", ""
@@ -90,6 +104,8 @@ def _latest():
 
 
 def _legacy_alert(contract, status):
+    if contract.key not in ("platform.database", "platform.celery_broker", "platform.gallery_storage"):
+        return  # New dependency alert policies are governed in IW11.10.
     if status == "healthy":
         legacy._resolve_alert(contract.key)
     elif status == "unhealthy":
@@ -111,10 +127,20 @@ def publish(key, token, readings, *, include_legacy=False):
         return None
     results = []
     partial = False
-    for contract, stamp, status, latency, reason in readings:
+    contracts = {c.key: c for c in registry()}
+    for row in readings:
+        contract, stamp, status, latency, reason = row[:5]
+        metrics, source_at = row[5:] if len(row) == 7 else ({}, None)
+        if contracts.get(contract.key) != contract or timezone.is_naive(stamp) or stamp > now:
+            raise ValueError("Invalid observation contract or timestamp")
+        if source_at is not None and (timezone.is_naive(source_at) or source_at > stamp):
+            status, latency, reason, metrics, source_at = "unavailable", None, "invalid_source_time", {}, None
+        reason = reason if reason in ("", "not_enabled", "probe_failed", "http_unavailable", "unexpected_response",
+            "unsupported", "no_evidence", "configuration_changed", "no_worker_reply", "source_stale",
+            "provider_required", "collection_failed", "invalid_source_time") else "collection_failed"
         observation = HealthObservation.objects.create(run=run, dependency=contract.key,
             contract_version=contract.version, observed_at=stamp, status=status,
-            latency_ms=latency, reason=reason)
+            latency_ms=latency, reason=reason, metrics=safe_metrics(contract, metrics) if status in ("observed", "healthy", "degraded", "unhealthy") else {}, source_observed_at=source_at)
         state = DependencyHealthState.objects.filter(pk=contract.key).select_related("observation").first()
         if state is None or state.observation.observed_at <= stamp:
             DependencyHealthState.objects.update_or_create(dependency=contract.key,
@@ -129,7 +155,7 @@ def publish(key, token, readings, *, include_legacy=False):
                 logger.warning("IW11 legacy alert synchronization failed")
         results.append(legacy._result(contract.key, contract.component, status == "healthy",
             contract.label, status.replace("_", " ").capitalize(),
-            "critical" if status == "unhealthy" else "info", latency))
+            "critical" if status == "unhealthy" else "warning" if status == "degraded" else "info", latency))
     if include_legacy:
         try:
             with transaction.atomic():
@@ -219,9 +245,11 @@ def latest_checks(user, actor, *, now=None):
     for contract in allowed:
         observation = latest.get(contract.key)
         status = display_status(contract, observation, now)
+        values = safe_metrics(contract, observation.metrics) if observation and status in ("observed", "healthy", "degraded", "unhealthy") else {}
         result.append({"key": contract.key, "label": contract.label, "component": contract.component,
             "status": status, "status_label": status.replace("_", " ").capitalize(),
-            "observed_at": observation.observed_at if observation else None,
+            "observed_at": (observation.source_observed_at or observation.observed_at) if observation else None,
+            "metrics": [{"label": label, "value": values[key]} for key, label in contract.metric_labels if key in values],
             "latency_ms": observation.latency_ms if observation and status in ("healthy", "degraded", "unhealthy") else None,
             "detail": contract.source})
     return result

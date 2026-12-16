@@ -16,7 +16,8 @@ from .models import DependencyHealthState, HealthObservation, MonitoringLease, M
 
 
 @override_settings(IW11_MONITORING_ENABLED=False, IW11_MONITOR_RETENTION_DAYS=30,
-                   GALLERY_STORAGE_BACKEND="local")
+                   GALLERY_STORAGE_BACKEND="local", IW11_APPLICATION_PROBE_PORT=0, IW11_QUEUE_OBSERVATION_ENABLED=False,
+                   IW10_WORKER_OBSERVATION_ENABLED=False)
 class MonitoringFoundationTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser(
@@ -58,8 +59,8 @@ class MonitoringFoundationTests(TestCase):
         run = engine.request_run("manual", key="manual:test")
         with patch.object(engine.legacy, "_check_celery_broker"):
             engine.execute(run.pk)
-        self.assertEqual(HealthObservation.objects.count(), 3)
-        self.assertEqual(DependencyHealthState.objects.count(), 3)
+        self.assertEqual(HealthObservation.objects.count(), len(registry()))
+        self.assertEqual(DependencyHealthState.objects.count(), len(registry()))
         row = DependencyHealthState.objects.get(pk="platform.gallery_storage").observation
         self.assertEqual(row.status, "not_configured")
         self.assertIsNone(row.latency_ms)
@@ -69,7 +70,7 @@ class MonitoringFoundationTests(TestCase):
         self.assertEqual(display_status(contract, database, database.observed_at + timedelta(seconds=contract.freshness)), "stale")
         self.assertContains(self.client.get(reverse("internal_ops:system")), "Healthy")
         self.assertEqual(engine.execute(run.pk), [])
-        self.assertEqual(HealthObservation.objects.count(), 3)
+        self.assertEqual(HealthObservation.objects.count(), len(registry()))
 
     def test_retention_preserves_latest_and_running(self):
         now = timezone.now()

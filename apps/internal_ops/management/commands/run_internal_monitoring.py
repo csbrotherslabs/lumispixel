@@ -10,8 +10,8 @@ class Command(BaseCommand):
         results = run_system_monitoring()
         if not results:
             raise CommandError("No monitoring results published (busy or expired execution).")
-        failures = [result for result in results if not result["healthy"] and result["detail"] != "Not configured"]
+        failures = [result for result in results if not result["healthy"] and result["detail"] not in ("Not configured", "Observed")]
         for result in results:
-            state = "OK" if result["healthy"] else ("NOT CONFIGURED" if result["detail"] == "Not configured" else result["severity"].upper())
+            state = "OK" if result["healthy"] else (result["detail"].upper() if result["detail"] in ("Not configured", "Observed", "Unavailable") else result["severity"].upper())
             self.stdout.write(f"[{state}] {result['label']}: {result['detail']}")
         self.stdout.write(self.style.SUCCESS(f"Completed {len(results)} checks; {len(failures)} need attention."))

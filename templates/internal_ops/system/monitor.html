@@ -23,7 +23,7 @@
     {% for check in checks %}
     <article class="li-health-item {% if check.status == "healthy" %}is-healthy{% elif check.status == "unhealthy" %}is-critical{% elif check.status == "degraded" %}is-warning{% endif %}">
       <div class="li-health-icon"><i class="bi {% if check.status == "healthy" %}bi-check-circle{% elif check.status == "unhealthy" %}bi-exclamation-octagon{% else %}bi-info-circle{% endif %}" aria-hidden="true"></i></div>
-      <div><strong>{{ check.label }}</strong><span>{{ check.component }}</span><p>{{ check.detail }}</p><small>{% if check.observed_at %}Observed {{ check.observed_at|date:"M j, Y g:i A" }}{% else %}No observation recorded{% endif %}{% if check.latency_ms != None %} · {{ check.latency_ms }} ms{% endif %}</small></div>
+      <div><strong>{{ check.label }}</strong><span>{{ check.component }}</span><p>{{ check.detail }}</p><small>{% if check.observed_at %}Observed {{ check.observed_at|date:"M j, Y g:i A" }}{% else %}No observation recorded{% endif %}{% if check.latency_ms != None %} · {{ check.latency_ms }} ms{% endif %}</small>{% if check.metrics %}<dl>{% for metric in check.metrics %}<dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd>{% endfor %}</dl>{% endif %}</div>
       <em>{{ check.status_label }}</em>
     </article>
     {% endfor %}
