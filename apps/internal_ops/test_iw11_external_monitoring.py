@@ -110,3 +110,20 @@ class CollectorTests(SimpleTestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM pending").fetchone()[0], 0)
         finally:
             db.close()
+
+
+    def test_host_capacity_from_bounded_local_counters(self):
+        from collections import namedtuple
+        with patch.object(collector, "cpu_counters", side_effect=[(100, 40), (200, 60)]), \
+             patch.object(collector, "net_counters", side_effect=[(100, 200), (300, 600)]), \
+             patch.object(collector, "memory_metrics", return_value={"total_bytes":100, "available_bytes":30}), \
+             patch.object(collector.shutil, "disk_usage", return_value=namedtuple("Usage", "total used free")(200, 50, 150)), \
+             patch.object(collector.time, "sleep"), patch.object(collector.time, "monotonic", side_effect=[10, 11]), \
+             patch.object(collector.subprocess, "run") as process:
+            process.return_value.returncode = 0
+            process.return_value.stdout = b"active"
+            rows = {r["key"]:r for r in collector.host_readings()}
+        self.assertEqual(rows["platform.host_cpu"]["metrics"], {"busy_basis_points":8000})
+        self.assertEqual(rows["platform.host_network"]["metrics"], {"rx_bytes_per_second":200, "tx_bytes_per_second":400})
+        self.assertEqual(rows["platform.host_memory"]["status"], "observed")
+        self.assertEqual(rows["platform.beat_process"]["status"], "healthy")

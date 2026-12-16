@@ -48,6 +48,9 @@ def registry():
                    ("Background processing",), "Redis list lengths for configured Celery queues and priority buckets; excludes reserved and scheduled jobs",
                    metric_labels=(("default_ready", "Default ready messages"), ("automation_ready", "Automation ready messages"),
                                   ("media_ready", "Media ready messages"), ("visual_ready", "Visual ready messages"))),
+        Dependency("platform.redis_memory", "Redis memory capacity", "Redis", 300, 900, False,
+                   ("Background processing",), "Opt-in broker INFO memory; absent or unlimited maxmemory has no finite denominator",
+                   metric_labels=(("used_bytes", "Redis memory used (bytes)"), ("limit_bytes", "Redis memory limit (bytes)"))),
         Dependency("platform.queue_age", "Oldest ready message age", "Background processing", 120, 360, False,
                    ("Background processing",), "No trustworthy enqueue timestamp available without broker instrumentation"),
         Dependency("platform.scheduler", "Monitoring dispatch heartbeat", "Scheduler", 60, 180, False,
@@ -101,6 +104,7 @@ def configured(contract):
         "platform.application_http": bool(settings.IW11_APPLICATION_PROBE_PORT),
         "platform.worker_responses": getattr(settings, "IW10_WORKER_OBSERVATION_ENABLED", False),
         "platform.queue_backlog": settings.IW11_QUEUE_OBSERVATION_ENABLED,
+        "platform.redis_memory": settings.IW11_REDIS_CAPACITY_ENABLED,
     }
     return switches.get(contract.key, True)
 

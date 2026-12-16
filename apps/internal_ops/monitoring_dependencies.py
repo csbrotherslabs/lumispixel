@@ -114,6 +114,24 @@ def queue_backlog():
         client.close()
 
 
+def redis_memory():
+    if urlsplit(settings.CELERY_BROKER_URL).scheme not in ("redis", "rediss"):
+        return unavailable("unsupported")
+    client = Redis.from_url(settings.CELERY_BROKER_URL, socket_connect_timeout=2,
+                            socket_timeout=2, retry_on_timeout=False)
+    try:
+        info = client.info("memory")
+        used, limit = info.get("used_memory"), info.get("maxmemory")
+        if type(used) is not int or used < 0:
+            return unavailable("unexpected_response")
+        metrics = {"used_bytes": used}
+        if type(limit) is int and limit > 0:
+            metrics["limit_bytes"] = limit
+        return reading(metrics=metrics)
+    finally:
+        client.close()
+
+
 def scheduler_heartbeat():
     stamp = MonitoringHeartbeat.objects.filter(pk="dispatcher").values_list("observed_at", flat=True).first()
     return reading("observed", stamp=stamp) if stamp else unavailable()
@@ -187,6 +205,7 @@ ADAPTERS = {
     "platform.application_errors": provider_required,
     "platform.worker_responses": worker_responses,
     "platform.queue_backlog": queue_backlog,
+    "platform.redis_memory": redis_memory,
     "platform.queue_age": provider_required,
     "platform.scheduler": scheduler_heartbeat,
     "platform.monitor_runs": monitor_outcomes,

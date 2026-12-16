@@ -132,3 +132,27 @@ class DependencyMonitoringTests(TestCase):
         self.assertEqual(run.status, "partial")
         self.assertEqual(run.error_code, "collection_failed")
         self.assertEqual(HealthObservation.objects.get(run=run).reason, "collection_failed")
+
+
+    @override_settings(GALLERY_STORAGE_BACKEND="b2")
+    def test_b2_outage_is_independent_evidence_and_sanitized(self):
+        c = contract("platform.gallery_storage")
+        with patch.object(engine.legacy, "_check_gallery_storage", side_effect=RuntimeError("private provider credential")):
+            row = engine._probe(c)
+        self.assertEqual(row[2], "unhealthy")
+        run = engine.request_run("command", key="b2-isolated")
+        engine.publish(run.pk, engine.claim(run.pk), [row])
+        observed = HealthObservation.objects.get(run=run)
+        self.assertEqual(observed.reason, "probe_failed")
+        self.assertNotIn("credential", str(observed.metrics))
+
+    @override_settings(IW11_REDIS_CAPACITY_ENABLED=True, CELERY_BROKER_URL="redis://127.0.0.1:6379/0")
+    def test_redis_memory_has_no_fabricated_limit(self):
+        with patch.object(deps.Redis, "from_url") as factory:
+            client = factory.return_value
+            client.info.return_value = {"used_memory": 100, "maxmemory": 0}
+            self.assertEqual(deps.redis_memory()[1], {"used_bytes":100})
+            client.info.return_value = {"used_memory": 100, "maxmemory": 200}
+            self.assertEqual(deps.redis_memory()[1], {"used_bytes":100, "limit_bytes":200})
+            client.info.assert_called_with("memory")
+            self.assertEqual(client.close.call_count, 2)

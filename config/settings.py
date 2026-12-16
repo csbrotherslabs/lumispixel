@@ -293,6 +293,7 @@ if any(len(key.encode("utf-8")) < 32 or key == SECRET_KEY for key in _iw11_keys)
 # Loopback probe and Redis list inspection are separately opt-in.
 IW11_APPLICATION_PROBE_PORT = int(os.getenv("IW11_APPLICATION_PROBE_PORT", "0"))
 IW11_QUEUE_OBSERVATION_ENABLED = env_bool("IW11_QUEUE_OBSERVATION_ENABLED", False)
+IW11_REDIS_CAPACITY_ENABLED = env_bool("IW11_REDIS_CAPACITY_ENABLED", False)
 if not 0 <= IW11_APPLICATION_PROBE_PORT <= 65535:
     raise RuntimeError("Invalid IW11 loopback probe port.")
 IW11_MONITOR_INTERVAL_SECONDS = int(os.getenv("IW11_MONITOR_INTERVAL_SECONDS", "60"))

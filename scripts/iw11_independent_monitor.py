@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import shutil
@@ -62,7 +63,7 @@ def probe_http(key, url, expected_hash=None):
         else:
             valid = len(body) <= 256 and json.loads(body) == {"status": "ok"}
         return row(key, "healthy", latency=latency) if valid else row(key, "unavailable", reason="unexpected_response")
-    except (OSError, urllib.error.URLError):
+    except (OSError, urllib.error.URLError, http.client.HTTPException):
         return row(key, "unhealthy", latency=min(round((time.monotonic()-start)*1000), 120000), reason="probe_failed")
     except (ValueError, UnicodeError):
         return row(key, "unavailable", reason="unexpected_response")
@@ -193,7 +194,7 @@ def deliver(db, origin, source, secret):
                 "X-IW11-Timestamp": sent, "X-IW11-Signature": sig})
             if status != 200 or json.loads(content).get("status") not in ("accepted", "duplicate"):
                 return False
-        except (OSError, urllib.error.URLError, ValueError, AttributeError):
+        except (OSError, urllib.error.URLError, http.client.HTTPException, ValueError, AttributeError):
             return False
         with db:
             db.execute("DELETE FROM pending WHERE id=?", (event_id,))
@@ -204,13 +205,11 @@ def notify(db, webhook, environment, readings):
     ok = True
     for evidence in readings:
         key, status = evidence["key"], evidence["status"]
-        if status == "observed":
-            status = "healthy"  # signal available; not a capacity health conclusion
         previous = db.execute("SELECT status FROM notified WHERE key=?", (key,)).fetchone()
         old = previous[0] if previous else None
         if old == status:
             continue
-        if status != "healthy" or old not in (None, "healthy"):
+        if status not in ("healthy", "observed") or old not in (None, "healthy", "observed"):
             message = json.dumps({"environment": environment, "signal": key,
                                   "status": evidence["status"], "previous_signal_state": old}).encode()
             try:
@@ -218,7 +217,7 @@ def notify(db, webhook, environment, readings):
                 if not 200 <= code < 300:
                     ok = False
                     continue
-            except (OSError, urllib.error.URLError):
+            except (OSError, urllib.error.URLError, http.client.HTTPException):
                 ok = False
                 continue
         with db:
@@ -261,7 +260,7 @@ def main():
             try:
                 code, _ = http(heartbeat, body=b'{"status":"sampled"}', headers={"Content-Type":"application/json"})
                 heartbeat_ok = 200 <= code < 300
-            except (OSError, urllib.error.URLError):
+            except (OSError, urllib.error.URLError, http.client.HTTPException):
                 heartbeat_ok = False
             print(json.dumps({"source": args.source, "sampled": len(readings), "dropped": dropped,
                               "alert_delivery_ok": notified, "evidence_delivery_ok": delivered,
