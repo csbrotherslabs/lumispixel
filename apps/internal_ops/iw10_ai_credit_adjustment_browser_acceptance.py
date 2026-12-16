@@ -17,6 +17,8 @@ class AICreditAdjustmentBrowserAcceptance(StaticLiveServerTestCase):
         super().setUpClass()
 
     def test_layout_and_filters(self):
+        from .iw10_browser_fixtures import seed_free_browser_plan
+        seed_free_browser_plan()
         User = get_user_model()
         admin = User.objects.create_superuser(email="ca-browser@example.invalid", password="test")
         owner = User.objects.create_user(email="ca-browser-owner@example.invalid", password="test",

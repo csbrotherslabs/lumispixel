@@ -146,12 +146,14 @@ class ProcessingEvidenceTests(TestCase):
         self.assertContains(response,"Processing failed")
         self.assertNotContains(response,"PRIVATE-ERROR-IW10B")
         response=self.client.get(self.url,{"section":"evidence"})
-        self.assertContains(response,"ai-evidence-directory")
+        self.assertContains(response, 'class="ae-group-header"', count=3)
+        self.assertContains(response, 'class="ae-card"', count=7)
         self.assertContains(response,"Technical evidence")
         self.assertContains(response,"Open evidence")
         response=self.client.get(self.url,{"section":"history","days":"7"})
-        self.assertContains(response,"No measured days in this window",count=1)
-        self.assertNotContains(response,'class="iw10-history-chart"')
+        self.assertContains(response,"No historical processing data",count=1)
+        self.assertContains(response,"No historical credit data",count=1)
+        self.assertNotContains(response,'class="ah-svg"')
 
     @override_settings(IW10_WORKER_OBSERVATION_ENABLED=False)
     def test_command_center_uses_record_totals_and_safe_recent_gallery_projection(self):

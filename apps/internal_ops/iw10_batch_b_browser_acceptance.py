@@ -9,6 +9,8 @@ from .iw10_batch_a_browser_acceptance import ResourceWorkspaceBrowserAcceptance
 class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
     def setUp(self):
         super().setUp()
+        from .iw10_browser_fixtures import seed_free_browser_plan
+        seed_free_browser_plan()
         # Django ORM work must finish before Playwright starts its event loop.
         from apps.accounts.models import User, PhotographerProfile
         owner = User.objects.create_user(email="iw10-profile-browser@example.invalid",
@@ -90,7 +92,7 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
                         const selector='.storage-premium .opx-hero h1,.storage-premium .st-primary-metric>strong,.storage-premium .rw-summary-card>strong,.storage-premium .st-nav a[aria-current=page],'
                             +'.storage-premium .st-kpi>strong,.storage-premium .st-panel h2,'
-                            +'.storage-premium .st-evidence-row .st-action,.storage-premium .st-drawer[open] header h2,'
+                            +'.ae-workspace .ae-group-title,.ae-workspace .ae-card h4,.ae-workspace .ae-open,.ae-drawer[open] header h2,.ae-drawer[open] footer button,.storage-premium .st-drawer[open] header h2,'
                             +'.storage-premium .st-drawer[open] footer button,.ai-premium .opx-hero h1,.ai-premium .iw10-nav a[aria-current=page],'
                             +'.ai-premium .ops-panel h2,.ai-premium .ai-workload-counts strong,.ai-premium .ai-action,'
                             +'.ai-premium .ai-drawer[open] header h2,.ai-premium .ai-drawer[open] footer button,.ai-command-center .ac-kpi>strong,.ai-command-center .ac-health-main strong,.aw-dashboard .aw-kpi>strong,.aw-dashboard .aw-heading h2,.aw-dashboard .aw-evidence-state strong,.credit-management .cm-balances strong,.credit-management .cm-button,.credit-management .cm-drawer[open] h2';
@@ -166,11 +168,13 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                             assert_layout(width, section)
                             assert_storage_controls(width,section)
                             assert_storage_contrast(width,section)
-                    page.get_by_text("New credit grant request", exact=True).click()
+                    expect(page.get_by_role("heading", name="New credit grant request")).to_be_visible()
                     expect(page.get_by_label("Purchased AI units")).to_be_visible()
                     assert_layout(width, "Grant form")
                     nav.get_by_role("link",name="Data evidence",exact=True).click()
-                    expect(page.locator(".ai-evidence-directory")).to_be_visible()
+                    expect(page.locator(".ae-workspace")).to_be_visible()
+                    expect(page.locator(".ae-group")).to_have_count(3)
+                    expect(page.locator(".ae-card")).to_have_count(7)
                     ai_evidence=page.get_by_role("button",name="Open evidence").first
                     ai_evidence.click()
                     expect(page.get_by_role("dialog")).to_be_visible()
@@ -180,7 +184,9 @@ class ProcessingBrowserAcceptance(ResourceWorkspaceBrowserAcceptance):
                     page.keyboard.press("Escape")
                     expect(ai_evidence).to_be_focused()
                     nav.get_by_role("link",name="History",exact=True).click()
-                    expect(page.get_by_text("No measured days in this window",exact=True)).to_have_count(1)
+                    expect(page.get_by_text("No historical processing data",exact=True)).to_have_count(1)
+                    expect(page.get_by_text("No historical credit data",exact=True)).to_have_count(1)
+                    expect(page.locator(".ah-svg")).to_have_count(0)
                     assert_layout(width,"AI history")
                     assert_storage_controls(width,"AI history")
                     storage_url = self.live_server_url + reverse("internal_ops:storage_operations")
