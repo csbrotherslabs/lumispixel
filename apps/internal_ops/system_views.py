@@ -60,7 +60,7 @@ def system_monitor(request):
         "alerts": [project_alert(alert) for alert in visible_alerts], "navigation": navigation,
         "can_run_checks": can_run_checks,
         "checks": latest_checks(request.user, actor),
-        "latest_monitoring_run": (MonitoringRun.objects.order_by("-requested_at", "-pk").values("status", "requested_at", "finished_at").first() if can_run_checks else None),
+        "latest_monitoring_run": (MonitoringRun.objects.exclude(kind="external").order_by("-requested_at", "-pk").values("status", "requested_at", "finished_at").first() if can_run_checks else None),
         **totals,
     }
     return render(request, "internal_ops/system/monitor.html", context)

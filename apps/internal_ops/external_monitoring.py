@@ -37,6 +37,8 @@ def validate(body, source, now):
         raise ValueError("invalid envelope")
     if type(data["version"]) is not int or data["version"] != 1 or data["source"] != source or data["environment"] != settings.GALLERY_STORAGE_ENVIRONMENT:
         raise ValueError("invalid scope")
+    if not isinstance(data["event_id"], str):
+        raise ValueError("invalid identity")
     event_id = UUID(data["event_id"])
     if str(event_id) != data["event_id"] or event_id.version != 4 or type(data["observed_at"]) is not int:
         raise ValueError("invalid identity")
