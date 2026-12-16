@@ -46,15 +46,18 @@ def storage_quota(studio, *, lock=False):
             raise RuntimeError("Quota admission requires a transaction.")
         subscription = ensure_subscription(studio)
         Subscription.objects.select_for_update().get(pk=subscription.pk)
-    # Include all billed galleries, even archived or quarantined ones. Never
-    # derive capacity from a user-facing, permission-filtered queryset.
+    totals = quota_population(PhotographerProfile.objects.filter(pk=studio.pk)).values_list("quota_used", "quota_reserved").get()
+    return StorageQuota(int(totals[0]), int(totals[1]), storage_limit(studio))
+
+
+def quota_population(queryset):
+    """Shared admission population; one statement, no entitlement provisioning."""
     used = Gallery._base_manager.filter(photographer_id=OuterRef("pk")).order_by().values(
         "photographer_id").annotate(total=Sum("storage_used")).values("total")
     reserved = GalleryMultipartUpload._base_manager.filter(photographer_id=OuterRef("pk"),
         completed_at__isnull=True, aborted_at__isnull=True).order_by().values(
         "photographer_id").annotate(total=Sum("file_size")).values("total")
-    totals = PhotographerProfile.objects.filter(pk=studio.pk).annotate(
+    return queryset.annotate(
         quota_used=Coalesce(Subquery(used, output_field=BigIntegerField()), Value(0), output_field=BigIntegerField()),
         quota_reserved=Coalesce(Subquery(reserved, output_field=BigIntegerField()), Value(0), output_field=BigIntegerField()),
-    ).values_list("quota_used", "quota_reserved").get()
-    return StorageQuota(int(totals[0]), int(totals[1]), storage_limit(studio))
+    )

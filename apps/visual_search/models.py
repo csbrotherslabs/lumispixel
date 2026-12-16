@@ -276,6 +276,10 @@ class SemanticIndexJob(models.Model):
         ("pending","Pending"),("processing","Processing"),("completed","Completed"),
         ("failed","Failed"),("cancelled","Cancelled"),
     ])
+    attempts = models.PositiveIntegerField(default=0)
+    claim_token = models.UUIDField(null=True, blank=True, editable=False)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     class Meta:

@@ -273,6 +273,11 @@ if IW5_AGGREGATION_ENABLED:
     CELERY_BEAT_SCHEDULE["iw5-executive-aggregation"] = {
         "task": "apps.internal_ops.tasks.aggregate_intelligence", "schedule": 900.0,
     }
+IW10_WORKER_OBSERVATION_ENABLED = env_bool("IW10_WORKER_OBSERVATION_ENABLED", False)
+if IW10_WORKER_OBSERVATION_ENABLED:
+    CELERY_BEAT_SCHEDULE["iw10-worker-observation"] = {
+        "task": "apps.internal_ops.tasks.observe_ai_workers", "schedule": 120.0,
+    }
 FREE_STORAGE_LIMIT_BYTES = int(os.getenv("FREE_STORAGE_LIMIT_BYTES", str(50 * 1024**3)))
 MAX_GALLERY_UPLOAD_BYTES = int(os.getenv("MAX_GALLERY_UPLOAD_BYTES", str(150 * 1024**2)))
 MAX_GALLERY_IMAGE_PIXELS = int(os.getenv("MAX_GALLERY_IMAGE_PIXELS", "100000000"))

@@ -122,7 +122,8 @@ def _capture(period, *, user=None, flow_only=False):
             # Record observation start after locks, not completion time; long
             # scans crossing midnight must not be labeled next-day observations.
             measured_at = timezone.now()
-            readings = (*_customer_readings(period), *_subscription_readings(), *_subscription_intelligence(period), *_financial_readings(period, include_reconciliation=True),
+            from .resource_history import resource_readings
+            readings = (*resource_readings(period, flow_only=flow_only), *_customer_readings(period), *_subscription_readings(), *_subscription_intelligence(period), *_financial_readings(period, include_reconciliation=True),
                         *_employee_readings(), *_support_readings(visible_tickets(actor) if actor is not None else SupportTicket.objects.all(), period),
                         *_ai_readings(period), *_storage_readings(), *_system_readings(actor),
                         *_approval_readings(actor), *_automation_readings(), *_email_readings(period))

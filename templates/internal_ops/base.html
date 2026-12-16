@@ -50,6 +50,9 @@
             {% if request.internal_module_access.storage_operations %}
             <a class="{% if request.resolver_match.url_name == 'storage_operations' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'storage_operations' %}aria-current="location"{% endif %} href="{% url 'internal_ops:storage_operations' %}" title="Storage" aria-label="Storage"><i class="bi bi-hdd-stack" aria-hidden="true"></i><span>Storage</span></a>
             {% endif %}
+            {% if request.internal_module_access.infrastructure_economics %}
+            <a class="{% if request.resolver_match.url_name == 'infrastructure_economics' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'infrastructure_economics' %}aria-current="location"{% endif %} href="{% url 'internal_ops:infrastructure_economics' %}" title="Infrastructure Economics" aria-label="Infrastructure Economics"><i class="bi bi-graph-up" aria-hidden="true"></i><span>Infrastructure Economics</span></a>
+            {% endif %}
             {% if request.internal_module_access.billing_operations %}
             <a class="{% if request.resolver_match.url_name == 'billing_operations' %}is-active{% endif %}" {% if request.resolver_match.url_name == 'billing_operations' %}aria-current="location"{% endif %} href="{% url 'internal_ops:billing_operations' %}" title="Billing & Usage" aria-label="Billing & Usage"><i class="bi bi-credit-card" aria-hidden="true"></i><span>Billing & Usage</span></a>
             {% endif %}

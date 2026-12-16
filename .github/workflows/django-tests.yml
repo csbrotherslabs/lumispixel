@@ -97,6 +97,19 @@ jobs:
             --verbosity 2
       - name: Run critical customer workflows on PostgreSQL
         run: python manage.py test apps.galleries.test_critical_workflows --verbosity 2
+      - name: Run IW10 storage quota PostgreSQL concurrency contract
+        run: |
+          set -o pipefail
+          python manage.py test apps.galleries.test_storage_quota.StorageQuotaConcurrencyTests --verbosity 2 2>&1 | tee iw10-storage-concurrency.log
+          python scripts/report_test_skips.py iw10-storage-concurrency.log --no-skips
+      - name: Preserve IW10 storage concurrency evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-storage-concurrency
+          path: iw10-storage-concurrency.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run visual search PostgreSQL concurrency contracts
         env:
           VISUAL_SEARCH_DJANGO_CONCURRENCY_TESTS: "1"
@@ -196,6 +209,32 @@ jobs:
           python manage.py build_public_responsive_assets --apply
           python manage.py build_public_responsive_assets --check
           python manage.py collectstatic --noinput --clear
+      - name: Run IW10 resource workspace browser acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw10_batch_a_browser_acceptance --verbosity 2 2>&1 | tee iw10-resource-browser.log
+          python scripts/report_test_skips.py iw10-resource-browser.log --no-skips
+      - name: Preserve IW10 resource browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-resource-browser
+          path: iw10-resource-browser.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW10 processing browser acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw10_batch_b_browser_acceptance.ProcessingBrowserAcceptance --verbosity 2 2>&1 | tee iw10-processing-browser.log
+          python scripts/report_test_skips.py iw10-processing-browser.log --no-skips
+      - name: Preserve IW10 processing browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-processing-browser
+          path: iw10-processing-browser.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run onboarding persistence contracts
         run: |
           python manage.py test \
@@ -319,6 +358,96 @@ jobs:
         run: python manage.py test apps.core.test_public_performance_guardrails --verbosity 2
       - name: Audit brittle test contracts
         run: python scripts/audit_test_contracts.py
+      - name: Focused IW10 foundation acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_a apps.internal_ops.test_data_projection apps.internal_ops.tests_resource_operations apps.internal_ops.test_module_access apps.internal_ops.test_iw3_performance --verbosity 2 2>&1 | tee iw10-foundation.log
+          python scripts/report_test_skips.py iw10-foundation.log --no-skips
+      - name: Preserve IW10 foundation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-foundation
+          path: iw10-foundation.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 processing acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_b apps.ai_engine.tests_usage_integration apps.visual_search.test_semantic_journey --verbosity 2 2>&1 | tee iw10-processing-functional.log
+      - name: Preserve IW10 processing evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-processing-functional
+          path: iw10-processing-functional.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 credit governance acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_c apps.billing.tests.AIUsageLedgerTests apps.ai_engine.tests_usage_integration apps.internal_ops.tests_resource_operations --verbosity 2 2>&1 | tee iw10-credit-functional.log
+          python scripts/report_test_skips.py iw10-credit-functional.log --no-skips
+      - name: Preserve IW10 credit governance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-credit-functional
+          path: iw10-credit-functional.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 storage acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_d apps.galleries.test_storage_quota.StudioQuotaTests apps.galleries.test_multipart_cleanup apps.galleries.test_storage_cleanup apps.internal_ops.test_data_projection apps.internal_ops.test_iw3_performance --verbosity 2 2>&1 | tee iw10-storage-functional.log
+          python scripts/report_test_skips.py iw10-storage-functional.log --no-skips
+      - name: Preserve IW10 storage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-storage-functional
+          path: iw10-storage-functional.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 infrastructure economics acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_e apps.internal_ops.test_iw10_batch_a --verbosity 2 2>&1 | tee iw10-economics-functional.log
+          python scripts/report_test_skips.py iw10-economics-functional.log --no-skips
+      - name: Preserve IW10 economics evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-economics-functional
+          path: iw10-economics-functional.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 resource history acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_batch_f apps.internal_ops.test_iw5_intelligence --verbosity 2 2>&1 | tee iw10-history-functional.log
+          python scripts/report_test_skips.py iw10-history-functional.log --no-skips
+      - name: Preserve IW10 history evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-history-functional
+          path: iw10-history-functional.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW10 premium storage acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw10_storage_premium apps.internal_ops.test_iw10_batch_d apps.internal_ops.test_iw10_batch_f --verbosity 2 2>&1 | tee iw10-storage-premium-functional.log
+          python scripts/report_test_skips.py iw10-storage-premium-functional.log --no-skips
+      - name: Preserve IW10 premium storage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw10-storage-premium-functional
+          path: iw10-storage-premium-functional.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run Django test suite
         run: |
           set -o pipefail

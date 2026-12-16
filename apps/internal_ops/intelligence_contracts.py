@@ -207,6 +207,21 @@ _contracts += _domain("subscription", Capability.FINANCE_PLATFORM_READ.value,
     ("paid_churn", "Paid subscription churn", "percent", "flow", "Unavailable: no verified paid cohort and complete provider lifecycle."),
     ("provider_health", "Payment provider health", "count", "stock", "Unavailable: no verified live payment provider probe or settlement feed."),
 ])
+_contracts += [
+    *_domain("resource", Capability.STORAGE_READ.value, "IW10 quota admission population", [
+        ("billed_bytes","Billed gallery bytes","bytes","stock","All retained gallery counters used in quota admission."),
+        ("reserved_bytes","Active multipart reserved bytes","bytes","stock","Declared bytes in active multipart reservations."),
+        ("committed_bytes","Committed storage bytes","bytes","stock","Billed gallery bytes plus active multipart reservations."),
+    ]),
+    *_domain("resource", Capability.AI_READ.value, "ai_engine.ProcessingAttempt", [
+        ("attempt_starts","Observed attempt starts","count","flow","Retained ownership-consistent attempts started in the period; no legacy backfill."),
+        ("attempt_ends","Observed attempt ends","count","flow","Retained ownership-consistent attempts with recorded end in the period."),
+        ("attempt_failures","Observed failed attempts","count","flow","Failed attempts with recorded end in the period."),
+    ]),
+    *_domain("resource", Capability.INFRASTRUCTURE_COST_READ.value, "internal_ops.InfrastructureCostRecord", [
+        ("cost_pool_coverage","Reported cost pools for previous closed month","count","stock","Number of imported reported pools in previous closed UTC month; not expense completeness or collected revenue."),
+    ]),
+]
 REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
 if len(REGISTRY) != len(_contracts):
     raise RuntimeError("Duplicate metric contract")

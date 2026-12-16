@@ -1,0 +1,35 @@
+<div class="credit-management">
+<header class="cm-heading"><div><h2>AI Credits &amp; Usage</h2><p>Manage workspace credit availability and consumption.</p></div><a class="cm-link" href="?section=approvals">Credit adjustments <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+<form method="get" class="cm-search" aria-label="Filter credit workspaces"><input type="hidden" name="section" value="balances"><div class="cm-search-field"><label for="cm-workspace-search">Search workspace</label><div class="cm-input-wrap"><i class="bi bi-search" aria-hidden="true"></i><input id="cm-workspace-search" name="q" value="{{ query }}" maxlength="160" placeholder="Workspace ID"></div></div><div class="cm-search-actions"><button type="submit" class="cm-button cm-button-search">Search</button>{% if query %}<a class="cm-button" href="?section=balances">Clear</a>{% endif %}</div></form>
+<div class="cm-directory" aria-label="Workspace credit directory">
+{% for row in workspace_rows %}
+<article class="cm-card">
+<header class="cm-card-head"><div class="cm-identity"><span class="cm-icon"><i class="bi bi-camera" aria-hidden="true"></i></span><div><h3>{{ row.workspace }}</h3><small>{{ row.plan_name }}{% if row.ai %} · {{ row.ai.period_starts_at|date:"F Y" }}{% endif %}</small></div></div>{% if can_open_resource_profile %}<a class="cm-profile-link" href="{% url 'internal_ops:photographer_detail' row.workspace_id %}?section=resources" aria-label="Open {{ row.workspace }} profile"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}</header>
+{% if row.ai %}
+<div class="cm-balances"><div><span>Included remaining</span><strong data-credit-value="included">{% if row.ai.allowance_limit_type == "unlimited" %}Unlimited{% else %}{{ row.ai.included_remaining|default_if_none:"Unavailable" }}{% endif %}</strong><small>Current period</small></div><div><span>Purchased available</span><strong data-credit-value="purchased">{{ row.ai.purchased_available }}</strong><small>Persistent balance</small></div></div>
+<div class="cm-utilization">
+{% if row.credit_display.percent != None %}
+<div class="cm-util-head"><span>Included credit consumption</span><strong>{{ row.credit_display.percent }}%</strong></div>
+<div class="cm-meter" role="meter" aria-label="Included credits consumed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ row.credit_display.bar_percent }}" aria-valuetext="{{ row.ai.included_consumed }} of {{ row.ai.included_allowance }} credits consumed; {{ row.credit_display.percent }} percent"><span class="cm-meter-fill{% if row.credit_display.included_overhang %} cm-meter-alert{% endif %}" style="width:{{ row.credit_display.bar_percent }}%"></span></div>
+<div class="cm-util-caption"><span>{{ row.ai.included_consumed }} of {{ row.ai.included_allowance }} credits consumed</span><span>{{ row.ai.included_remaining }} available</span></div>
+{% else %}
+<div class="cm-util-head"><span>Included credits consumed</span><strong>{{ row.ai.included_consumed }}</strong></div>
+<small>{% if row.ai.allowance_limit_type == "unlimited" %}Unlimited allowance{% elif row.ai.allowance_limit_type == "numeric" and row.ai.included_allowance == 0 %}No included allowance{% else %}Numeric allowance unavailable{% endif %} · utilization percentage not applicable</small>
+{% endif %}
+{% if row.ai.included_reserved or row.ai.purchased_reserved %}<div class="cm-reservations">{% if row.ai.included_reserved %}<span>{{ row.ai.included_reserved }} included held</span>{% endif %}{% if row.ai.purchased_reserved %}<span>{{ row.ai.purchased_reserved }} held across periods (purchased)</span>{% endif %}</div>{% endif %}
+{% if row.credit_display.included_overhang or row.ai.reservation_overhang %}<p class="cm-review"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Credit accounting requires review.</p>{% endif %}
+</div>
+{% else %}<div class="cm-empty"><i class="bi bi-info-circle" aria-hidden="true"></i><div><strong>Current period unavailable</strong><p>No current persisted credit period. Balances are not assumed to be zero.</p></div></div>{% endif %}
+<footer class="cm-card-actions"><button type="button" class="cm-button cm-button-detail iw10-drawer-trigger" hidden data-iw10-open="cm-drawer-{{ row.workspace_id }}">View credit details <i class="bi bi-chevron-right" aria-hidden="true"></i></button><a class="cm-button cm-button-request" href="?section=approvals&amp;q={{ row.workspace_id }}">Request credits <i class="bi bi-plus-lg" aria-hidden="true"></i></a></footer>
+<details class="cm-fallback"><summary>View credit details</summary>{% include "internal_ops/components/ai_credit_workspace_detail.html" %}</details>
+<dialog id="cm-drawer-{{ row.workspace_id }}" class="iw10-drawer ai-drawer cm-drawer" aria-labelledby="cm-title-{{ row.workspace_id }}">
+<header><div><span class="li-kicker">AI credits</span><h2 id="cm-title-{{ row.workspace_id }}">{{ row.workspace }}</h2><small>{{ row.plan_name }}{% if row.ai %} · {{ row.ai.period_starts_at|date:"F Y" }}{% endif %}</small></div><button type="button" data-iw10-close aria-label="Close credit details">×</button></header>
+<div class="iw10-drawer-body">{% include "internal_ops/components/ai_credit_workspace_detail.html" %}</div>
+<footer><button type="button" class="cm-button" data-iw10-close>Close</button><a class="cm-button cm-button-request" href="?section=approvals&amp;q={{ row.workspace_id }}">Request credits</a></footer>
+</dialog>
+</article>
+{% empty %}<div class="ops-panel lp-internal-panel cm-empty"><i class="bi bi-inbox" aria-hidden="true"></i><div><strong>No matching workspaces.</strong><p>Search by workspace ID or clear the filter.</p></div></div>{% endfor %}
+</div>
+{% include "internal_ops/components/keyset_navigation.html" with navigation=workspace_nav page_label="Workspace pages" %}
+<details class="cm-accounting"><summary>Credit accounting basis</summary><p>Included credits are a current-period allowance. Purchased credits persist across periods; outstanding holds reduce availability. Missing periods are unavailable, not zero. <a href="?section=evidence">View data evidence</a>.</p></details>
+</div>

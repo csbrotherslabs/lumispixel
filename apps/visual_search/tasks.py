@@ -10,6 +10,7 @@ from .connection_lifecycle import release_inference_connection
 from django.utils import timezone
 
 from apps.galleries.models import GalleryPhoto
+from apps.ai_engine.telemetry import begin_attempt, finish_attempt
 from .models import FaceIndexJob, GalleryFaceSearchPolicy, FaceDeletionReview
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ def process_face_index_job(self, job_id):
         job.attempts += 1
         job.started_at = timezone.now()
         job.save(update_fields=["status", "claim_token", "attempts", "started_at", "updated_at"])
+        begin_attempt("face", job.pk, job.attempts)
 
     try:
         from .inference import extract_face_embeddings
@@ -64,6 +66,7 @@ def process_face_index_job(self, job_id):
             current = (FaceIndexJob.objects.select_for_update()
                        .select_related("photo__gallery").get(pk=job_id))
             if current.status != FaceIndexJob.Status.PROCESSING or current.claim_token != token:
+                finish_attempt("face", job.pk, job.attempts, "interrupted")
                 return "superseded"
             # Lock policy to serialize authorization changes with the vector write.
             policy = (GalleryFaceSearchPolicy.objects.select_for_update()
@@ -72,6 +75,7 @@ def process_face_index_job(self, job_id):
                 current.status = FaceIndexJob.Status.CANCELLED
                 current.finished_at = timezone.now()
                 current.save(update_fields=["status", "finished_at", "updated_at"])
+                finish_attempt("face", job.pk, job.attempts, "cancelled")
                 return "cancelled"
             replace_embeddings(
                 photo_id=current.photo_id,
@@ -85,6 +89,7 @@ def process_face_index_job(self, job_id):
             current.finished_at = timezone.now()
             current.last_error = ""
             current.save(update_fields=["status", "finished_at", "last_error", "updated_at"])
+            finish_attempt("face", job.pk, job.attempts, "completed")
         return {"faces": len(vectors)}
     except Exception as exc:
         logger.exception("Face index job %s failed", job_id)
@@ -96,6 +101,9 @@ def process_face_index_job(self, job_id):
                 current.claim_token = None
                 current.last_error = str(exc)[:1000]
                 current.save(update_fields=["status", "claim_token", "last_error", "updated_at"])
+                finish_attempt("face", job.pk, job.attempts, "retry" if current.status == FaceIndexJob.Status.PENDING else "failed")
+            else:
+                finish_attempt("face", job.pk, job.attempts, "interrupted")
         if self.request.retries < self.max_retries:
             raise self.retry(exc=exc, countdown=min(60 * (2 ** self.request.retries), 300))
         return "failed"

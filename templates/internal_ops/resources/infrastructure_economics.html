@@ -1,0 +1,27 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Infrastructure Economics | LumisPixel Internal{% endblock %}
+{% block page_title %}Infrastructure Economics{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_resource_workspace.css' %}">{% if resource_section == "evidence" %}<link rel="stylesheet" href="{% static 'css/internal_resource_evidence.css' %}">{% endif %}{% endblock %}
+{% block content %}
+<div class="ops-page opx-page iw10-page">
+<section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Resource operations</span><h1>Infrastructure Economics</h1><p>Cost evidence and resource efficiency, separate from subscription values and collected revenue.</p></div><div class="iw10-hero-aside"><span class="li-kicker">Evidence-first</span><strong>Cost coverage</strong><small>Operational records and explicit data coverage.</small></div></section>
+{% include "internal_ops/components/resource_navigation.html" %}
+{% if resource_section != "evidence" %}{% include "internal_ops/components/infrastructure_filter.html" %}{% endif %}
+{% if resource_section == "overview" %}
+{% include "internal_ops/components/infrastructure_overview.html" %}
+{% elif resource_section == "costs" or resource_section == "units" %}
+{% include "internal_ops/components/infrastructure_costs.html" %}
+{% elif resource_section == "rates" %}
+{% include "internal_ops/components/infrastructure_rates.html" %}
+{% elif resource_section == "allocations" %}
+{% include "internal_ops/components/infrastructure_allocations.html" %}
+{% elif resource_section == "history" %}
+{% include "internal_ops/components/infrastructure_history.html" %}
+{% else %}
+{% include "internal_ops/components/resource_evidence.html" %}
+{% endif %}
+</div>
+<script src="{% static 'js/internal_resource_workspace.js' %}" defer></script>
+{% endblock %}

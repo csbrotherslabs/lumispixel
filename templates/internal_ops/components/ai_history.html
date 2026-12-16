@@ -1,0 +1,63 @@
+{% load tz %}
+<div class="ah-history">
+  <header class="ah-heading">
+    <div><h2>Historical performance</h2><p>{{ history_dashboard.start|date:"M j, Y" }} – {{ history_dashboard.end|date:"M j, Y" }} <span class="ah-date-divider">·</span> Complete UTC days only</p></div>
+    <form method="get" class="ah-filter" aria-label="History window">
+      <input type="hidden" name="section" value="history">
+      <div class="ah-field"><label for="history-days">Date range</label><select id="history-days" name="days"><option value="7"{% if history_days == "7" %} selected{% endif %}>Last 7 days</option><option value="30"{% if history_days == "30" %} selected{% endif %}>Last 30 days</option><option value="90"{% if history_days == "90" %} selected{% endif %}>Last 90 days</option></select></div>
+      <button type="submit" class="ah-button">Apply</button><a class="ah-button ah-reset" href="?section=history">Reset</a>
+    </form>
+  </header>
+  <section class="ah-summary" aria-label="Historical totals">
+    {% for metric in history_dashboard.summary %}
+    <article class="ah-kpi"><div class="ah-kpi-label"><span class="ah-kpi-icon"><i class="bi {% if metric.key == 'starts' %}bi-lightning-charge{% elif metric.key == 'ends' %}bi-check2-circle{% elif metric.key == 'settled' %}bi-coin{% else %}bi-arrow-counterclockwise{% endif %}" aria-hidden="true"></i></span><h3>{{ metric.label }}</h3></div>
+      <strong class="ah-value">{{ metric.total }}</strong>
+      <span class="ah-caption">{% if metric.coverage %}Total across {{ metric.coverage }}/{{ metric.expected }} measured days{% else %}No measured history{% endif %}</span>
+    </article>
+    {% endfor %}
+  </section>
+  {% if history_anomaly.review %}
+  <aside class="ah-review"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><strong>Elevated processing activity</strong><p>Latest day: {{ history_anomaly.latest|floatformat:0 }} starts; previous seven-day mean: {{ history_anomaly.baseline|floatformat:1 }}. Review the trend; this is not a confirmed incident.</p></div></aside>
+  {% endif %}
+  <div class="ah-panels">
+    {% for chart in history_dashboard.charts %}
+    <section class="ah-panel" aria-labelledby="ah-chart-{{ forloop.counter }}">
+      <div class="ah-panel-head"><div><h3 id="ah-chart-{{ forloop.counter }}">{{ chart.title }}</h3><p>{% if forloop.first %}Daily starts, ended attempts and failures.{% else %}Daily settled and reversed credit units.{% endif %}</p></div><i class="bi {% if forloop.first %}bi-activity{% else %}bi-bar-chart{% endif %} ah-panel-icon" aria-hidden="true"></i></div>
+      {% if chart.measured %}
+      <div class="ah-chart-layout">
+        <div class="ah-axis-title">{{ chart.unit }} / day</div>
+        <div class="ah-chart-body">
+          <div class="ah-yaxis" aria-hidden="true">{% for tick in chart.ticks %}<span>{{ tick }}</span>{% endfor %}</div>
+          <div class="ah-plot">
+            <svg class="ah-svg" viewBox="0 0 600 144" preserveAspectRatio="none" role="img" aria-label="{{ chart.title }}. Daily measured values on a common scale; gaps indicate unavailable or stale evidence. Exact values are in daily historical records.">
+              {% for trace in chart.traces %}{% if trace.line %}<path class="ah-line ah-trace-{{ trace.key }}" d="{{ trace.line }}" vector-effect="non-scaling-stroke" fill="none"/><path class="ah-dots ah-trace-{{ trace.key }}" d="{{ trace.dots }}" vector-effect="non-scaling-stroke" fill="none"/>{% endif %}{% endfor %}
+            </svg>
+            <div class="ah-xaxis" aria-hidden="true">{% for day in chart.dates %}<span>{{ day|date:"M j" }}</span>{% endfor %}</div>
+          </div>
+        </div>
+      </div>
+      <p class="ah-chart-note">Gaps are unmeasured days. Overlapping values may share a line; see daily records for exact values.</p>
+      {% else %}
+      <div class="ah-empty"><i class="bi bi-graph-up" aria-hidden="true"></i><div><strong>{% if forloop.first %}No historical processing data{% else %}No historical credit data{% endif %}</strong><p>Trends will appear when usable daily observations are available.</p><a href="?section=evidence">Review data evidence <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></div>
+      {% endif %}
+      <div class="ah-series-list" aria-label="{{ chart.title }} metric coverage">
+        {% for metric in chart.metrics %}
+        <div class="ah-series"><span class="ah-series-key"><i class="ah-swatch ah-trace-{{ metric.key }}" aria-hidden="true"></i>{{ metric.label }}</span>{% if metric.key == "failures" %}<strong>{{ metric.total }}</strong>{% endif %}<small>{{ metric.coverage }}/{{ metric.expected }} days measured</small></div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+  <details class="ah-disclosure ah-records"><summary><span><i class="bi bi-table" aria-hidden="true"></i>Daily historical records</span><span class="ah-disclosure-meta">{{ history_dashboard.expected }} days <i class="bi bi-chevron-down" aria-hidden="true"></i></span></summary>
+    <div class="ah-record-body"><p>Latest day first. Each value retains its evidence status and observation time.</p>
+    <div class="ops-table-wrap lp-internal-table-region ah-table-region" role="region" aria-label="Daily AI historical records" tabindex="0"><table class="ops-table lp-internal-table ah-table"><thead><tr><th scope="col">UTC day</th>{% for metric in history_dashboard.metrics %}<th scope="col">{{ metric.label }}</th>{% endfor %}</tr></thead><tbody>
+    {% for row in history_dashboard.rows %}<tr><th scope="row">{{ row.day|date:"M j, Y" }}</th>{% for p in row.cells %}<td><span class="ah-record-value">{% if p.measured %}{{ p.display }}{% else %}—{% endif %}</span><small class="ah-status ah-status-{{ p.status }}">{{ p.status|capfirst }}{% if p.status == "stale" and p.value != None %} · last value {{ p.display }}{% endif %}</small>{% if p.observed %}<small>Observed {{ p.observed|utc|date:"M j, H:i" }} UTC</small>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div></div>
+  </details>
+  <details class="ah-disclosure ah-method"><summary><span><i class="bi bi-info-circle" aria-hidden="true"></i>Data coverage &amp; methodology</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+    <div class="ah-record-body"><p>Totals sum measured days only and may be partial. A dash means no usable observations, not zero. Attempt ends include failed attempts; starts and ends are daily events, not the same cohort. Settlements and reversals are separate movements, not netted. No days are backfilled.</p>
+      <div class="ah-coverage-list">{% for metric in history_dashboard.metrics %}<div><strong>{{ metric.label }}</strong><span>{{ metric.coverage }} measured · {{ metric.stale }} stale · {{ metric.missing }} other unmeasured</span></div>{% endfor %}</div>
+      <p>Attempt volume review requires eight consecutive measured days: at least 10 starts on the latest day and at least twice the prior seven-day mean. {% if history_anomaly %}Latest: {{ history_anomaly.latest|floatformat:0 }}; baseline: {{ history_anomaly.baseline|floatformat:1 }}. {% if not history_anomaly.review %}No threshold breach.{% endif %}{% else %}Insufficient measured history for this review.{% endif %}</p>
+    </div>
+  </details>
+</div>

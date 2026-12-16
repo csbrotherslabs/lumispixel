@@ -1,4 +1,5 @@
 """Synthetic rows for local test databases only; never seed a running service."""
+import os
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -18,7 +19,13 @@ def assert_test_database():
     local_pg = (connection.vendor == "postgresql" and db.get("HOST") in ("127.0.0.1", "localhost", "::1")
                 and str(db["NAME"]).startswith("test_"))
     local_sqlite = connection.vendor == "sqlite" and ("mode=memory" in str(db["NAME"]) or str(db["NAME"]) == ":memory:")
-    if settings.SETTINGS_MODULE != "config.settings_test" or not (local_pg or local_sqlite):
+    # LiveServerTestCase wraps settings to modify ALLOWED_HOSTS. Django's
+    # UserSettingsHolder exposes SETTINGS_MODULE=None in that context.
+    # The dedicated settings marker and actual connection checks remain mandatory.
+    module = settings.SETTINGS_MODULE or os.environ.get("DJANGO_SETTINGS_MODULE")
+    if (module != "config.settings_test"
+            or getattr(settings, "LUMISPIXEL_ISOLATED_TEST_SETTINGS", False) is not True
+            or not (local_pg or local_sqlite)):
         raise RuntimeError("IW3 fixtures require an isolated local Django test database.")
 
 

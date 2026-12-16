@@ -61,4 +61,8 @@ def photographer_detail(request,workspace_id):
         from .governance import record_audit
         record_audit(actor=request.employee_profile,category="customer",action="internal.photographer.view",
             target_type="photographer_profile",target_id=workspace_id,summary="Viewed photographer workspace")
-    return render(request,"internal_ops/customers/photographer_detail.html",{"workspace":workspace,"resources":workspace["resources"]})
+    context={"workspace":workspace,"resources":workspace["resources"]}
+    if request.GET.get("section")=="resources":
+        from .photographer_resources import profile_context
+        context["resource_profile"]=profile_context(request.user,workspace_id)
+    return render(request,"internal_ops/customers/photographer_detail.html",context)

@@ -51,6 +51,9 @@ SECTIONS = (
         ("ai.settled_units","Gross settled AI units","bi-lightning","ai_operations"),
         ("storage.logical_bytes","Logical gallery storage","bi-hdd-stack","storage_operations"),
         ("storage.galleries","Consistent retained galleries","bi-images","storage_operations"),
+        ("resource.committed_bytes","Committed storage","bi-hdd","storage_operations"),
+        ("resource.attempt_starts","Observed attempt starts","bi-cpu","ai_operations"),
+        ("resource.cost_pool_coverage","Prior-month reported cost pools","bi-receipt","infrastructure_economics"),
     )),
     ("Platform & communications", (
         ("system.active","Unresolved alerts","bi-activity","system"),
@@ -196,7 +199,7 @@ def dashboard_intelligence(actor,profile,requested_days):
             baseline=[today-timedelta(days=n)] if contract.kind=="stock" else previous
             prior=_summary(rows,key,baseline,now,dim)
             change=None
-            if result["status"]==prior["status"]=="measured":
+            if key!="resource.cost_pool_coverage" and result["status"]==prior["status"]=="measured":
                 change=growth_percent(result["value"],prior["value"])
             result.update(dimension=dim,change=f"{change:+.1f}%" if change is not None else None)
             values.append(result)

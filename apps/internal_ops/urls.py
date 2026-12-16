@@ -14,7 +14,7 @@ from .organization_views import (department_list, department_detail, department_
                                  role_edit, organization_chart, employee_manager_edit)
 from .governance_views import approval_create, approval_detail, approval_list, audit_event_detail, audit_export_csv, audit_trail
 from .financial_views import photographer_financial_operations, subscription_intelligence_view, photographer_intelligence_view
-from .resource_views import ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations, subscription_detail
+from .resource_views import infrastructure_economics, ai_operations, approved_operation, billing_operations, request_ai_credit_grant, request_plan_override, storage_operations, subscription_detail
 from .system_views import system_alert_action, system_monitor
 from .ticket_views import ticket_detail, ticket_list, support_command, bulk_assign, assignee_options
 from .support_productivity import reply_library
@@ -82,6 +82,7 @@ urlpatterns = [
     path("ai-operations/", ai_operations, name="ai_operations"),
     path("ai-operations/request-credit-grant/", request_ai_credit_grant, name="request_ai_credit_grant"),
     path("storage-operations/", storage_operations, name="storage_operations"),
+    path("infrastructure-economics/", infrastructure_economics, name="infrastructure_economics"),
     path("billing-operations/", billing_operations, name="billing_operations"),
     path("billing-operations/photographer-finances/", photographer_financial_operations, name="photographer_financial_operations"),
     path("billing-operations/photographer-intelligence/", photographer_intelligence_view, name="photographer_intelligence"),

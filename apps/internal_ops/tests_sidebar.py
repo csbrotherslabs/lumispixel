@@ -87,7 +87,7 @@ class InternalSidebarShellTests(TestCase):
 
 
     def test_iw4_forms_keep_native_submission_and_required_controls(self):
-        for route in ("employee_create", "approval_create", "ai_operations", "audit", "system"):
+        for route in ("employee_create", "approval_create", "audit", "system"):
             with self.subTest(route=route):
                 response = self.client.get(reverse("internal_ops:" + route))
                 self.assertEqual(response.status_code, 200)
@@ -101,6 +101,42 @@ class InternalSidebarShellTests(TestCase):
         audit = self.client.get(reverse("internal_ops:audit"))
         self.assertContains(audit, reverse("internal_ops:audit_export"))
         self.assertContains(audit, 'name="reason" maxlength="500" required')
+
+    def test_iw4_ai_forms_keep_native_submission_in_iw10_sections(self):
+        import re
+        from apps.accounts.models import PhotographerProfile
+        from apps.billing.models import Plan
+
+        Plan.objects.get_or_create(code="free", defaults={
+            "name": "Free", "is_active": True, "customer_selectable": True,
+        })
+        owner = User.objects.create_user(
+            email="iw10-sidebar-ai@example.invalid", password="Test-password-123",
+            primary_role=User.PrimaryRole.PHOTOGRAPHER,
+            account_status=User.AccountStatus.ACTIVE, email_verified=True,
+        )
+        workspace = PhotographerProfile.objects.create(user=owner, slug="iw10-sidebar-ai")
+        url = reverse("internal_ops:ai_operations")
+        action = reverse("internal_ops:request_ai_credit_grant")
+        overview = self.client.get(url)
+        self.assertEqual(overview.status_code, 200)
+        self.assertNotContains(overview, action)
+        self.assertContains(overview, "Processing pipelines")
+
+        response = self.client.get(url, {"section": "approvals", "q": str(workspace.pk)})
+        self.assertEqual(response.status_code, 200)
+        forms = re.findall(r"<form\b[^>]*>.*?</form>", response.content.decode(),
+                           flags=re.DOTALL | re.IGNORECASE)
+        matches = [form for form in forms if f'action="{action}"' in form.split(">", 1)[0]]
+        self.assertEqual(len(matches), 1)
+        form = matches[0]
+        self.assertIn('class="ca-grant-form"', form)
+        self.assertIn('method="post"', form)
+        self.assertIn('name="csrfmiddlewaretoken"', form)
+        self.assertIn('type="submit"', form)
+        for tag, name in (("select", "photographer"), ("input", "units"), ("textarea", "reason")):
+            self.assertRegex(form, rf'<{tag}\b(?=[^>]*\bname="{name}")(?=[^>]*\brequired\b)[^>]*>')
+        self.assertIn(f'value="{workspace.pk}" selected', form)
 
     def test_iw4_billing_forms_keep_native_submission_in_iw9_sections(self):
         import re

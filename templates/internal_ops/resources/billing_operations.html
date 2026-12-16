@@ -5,7 +5,7 @@
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_resources.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}"><link rel="stylesheet" href="{% static 'css/internal_billing_experience.css' %}">{% endblock %}
 {% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_financial_workspace.css' %}">{% endblock %}
 {% block content %}
-<div class="ops-page opx-page iw9-page">
+<div class="ops-page opx-page iw9-page{% if billing_section == 'overview' %} iw9-billing-overview{% endif %}">
   <section class="opx-hero lp-internal-header lp-internal-header--hero">
     <div><span class="li-kicker">Platform financial operations</span><h1>Financial Operations</h1><p>Billing &amp; usage · Subscriptions, financial intelligence and governed plan operations.</p></div>
     <div class="opx-hero__aside"><a class="ops-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:billing_operations' %}?section=subscriptions"><i class="bi bi-search" aria-hidden="true"></i>&nbsp; Find subscription</a><a class="iw9-action iw9-action--primary" href="{% url 'internal_ops:billing_operations' %}?section=subscriptions"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i> Request plan upgrade</a></div>

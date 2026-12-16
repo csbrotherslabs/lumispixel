@@ -92,12 +92,25 @@ class AIJob(models.Model):
         terminal_statuses = {self.Status.COMPLETED, self.Status.FAILED, self.Status.CANCELLED}
         with transaction.atomic():
             previous = AIJob.objects.select_for_update().get(pk=self.pk)
-            entering_running = self.status == self.Status.RUNNING and previous.status != self.Status.RUNNING
-            entering_terminal = self.status in terminal_statuses and previous.status not in terminal_statuses
+            status_written = kwargs.get("update_fields") is None or "status" in kwargs["update_fields"]
+            entering_running = status_written and self.status == self.Status.RUNNING and previous.status != self.Status.RUNNING
+            entering_terminal = status_written and self.status in terminal_statuses and previous.status not in terminal_statuses
+
+            if status_written and previous.status == self.Status.RUNNING and self.status == self.Status.QUEUED:
+                if previous.usage_reservation_id:
+                    release_ai_usage(previous.usage_reservation_id,
+                        idempotency_key=f"ai-job:{self.pk}:attempt:{previous.attempts}:release",
+                        metadata={"job_id": self.pk, "status": "requeued"})
+                self.usage_reservation = None
+                self._extend_update_fields(kwargs, "usage_reservation")
+            elif status_written and previous.status in terminal_statuses and self.status == self.Status.QUEUED:
+                # A queued retry must not retain the prior resolved reservation.
+                self.usage_reservation = None
+                self._extend_update_fields(kwargs, "usage_reservation")
 
             if entering_running:
                 self.attempts = previous.attempts + 1
-                self.started_at = self.started_at or timezone.now()
+                self.started_at = timezone.now()
                 self.completed_at = None
                 image_units = self.gallery.image_count
                 if image_units > 0:
@@ -137,7 +150,15 @@ class AIJob(models.Model):
                 self.completed_at = self.completed_at or timezone.now()
                 self._extend_update_fields(kwargs, "completed_at")
 
-            return super().save(*args, **kwargs)
+            result = super().save(*args, **kwargs)
+            from .telemetry import begin_attempt, finish_attempt
+            if entering_running:
+                begin_attempt("gallery", self.pk, self.attempts)
+            elif entering_terminal:
+                finish_attempt("gallery", self.pk, previous.attempts, self.status)
+            elif status_written and previous.status == self.Status.RUNNING and self.status == self.Status.QUEUED:
+                finish_attempt("gallery", self.pk, previous.attempts, "interrupted")
+            return result
 
     def __str__(self):
         return f"{self.gallery} — {self.get_task_type_display()}"
@@ -167,3 +188,51 @@ class AIProcessingStatus(models.Model):
 
     def __str__(self):
         return f"{self.job} ({self.percent_complete}%)"
+
+class ProcessingAttempt(models.Model):
+    """Observed attempt only; no payload, biometric data, worker name or cost."""
+    class Outcome(models.TextChoices):
+        ACTIVE = "active", "Active"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+        RETRY = "retry", "Retry scheduled"
+        CANCELLED = "cancelled", "Cancelled"
+        INTERRUPTED = "interrupted", "Interrupted / superseded"
+
+    gallery_job = models.ForeignKey(AIJob, null=True, blank=True, on_delete=models.CASCADE, related_name="observed_attempts")
+    face_job = models.ForeignKey("visual_search.FaceIndexJob", null=True, blank=True, on_delete=models.CASCADE, related_name="observed_attempts")
+    semantic_job = models.ForeignKey("visual_search.SemanticIndexJob", null=True, blank=True, on_delete=models.CASCADE, related_name="observed_attempts")
+    sequence = models.PositiveIntegerField()
+    started_at = models.DateTimeField()
+    observed_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices, default=Outcome.ACTIVE)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(
+                Q(gallery_job__isnull=False, face_job__isnull=True, semantic_job__isnull=True)
+                | Q(gallery_job__isnull=True, face_job__isnull=False, semantic_job__isnull=True)
+                | Q(gallery_job__isnull=True, face_job__isnull=True, semantic_job__isnull=False)
+            ), name="iw10_attempt_one_source"),
+            models.CheckConstraint(condition=Q(sequence__gte=1), name="iw10_attempt_positive_seq"),
+            models.CheckConstraint(condition=Q(ended_at__isnull=True) | Q(ended_at__gte=F("started_at")), name="iw10_attempt_time_order"),
+            models.CheckConstraint(condition=(
+                Q(outcome__in=["active", "interrupted"], ended_at__isnull=True)
+                | Q(outcome__in=["completed", "failed", "retry", "cancelled"], ended_at__isnull=False)
+            ), name="iw10_attempt_outcome_time"),
+            models.UniqueConstraint(fields=["gallery_job", "sequence"], name="iw10_gallery_attempt_seq"),
+            models.UniqueConstraint(fields=["face_job", "sequence"], name="iw10_face_attempt_seq"),
+            models.UniqueConstraint(fields=["semantic_job", "sequence"], name="iw10_semantic_attempt_seq"),
+        ]
+        indexes = [models.Index(fields=["-started_at", "-id"], name="iw10_attempt_recent")]
+
+
+class WorkerObservation(models.Model):
+    """Latest aggregate sample, never worker identities or transport details."""
+    observed_at = models.DateTimeField()
+    status = models.CharField(max_length=16, choices=[("observed", "Observed"), ("unavailable", "Unavailable")])
+    responding_workers = models.PositiveIntegerField(null=True, blank=True)
+    default_queue_workers = models.PositiveIntegerField(null=True, blank=True)
+    visual_queue_workers = models.PositiveIntegerField(null=True, blank=True)
+    dedicated_queues = models.BooleanField(default=False)

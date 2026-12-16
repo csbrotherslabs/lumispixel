@@ -105,3 +105,17 @@
 .iw9-currency-card[hidden],.iw9-currency-filter[hidden]{display:none!important}
 .iw9-currency-filter{display:grid;gap:6px;font-size:12px;font-weight:600}
 .iw9-currency-filter select{min-height:var(--lp-control-height);border:1px solid var(--lp-color-border-strong);border-radius:8px;background:#fff;padding:8px 12px}
+
+/* Billing overview: one spacing owner for all top-level rows. Shared metric
+   margins are appropriate elsewhere, but compound the gap in this grid. */
+.li-body .iw9-page.iw9-billing-overview {
+    row-gap: 16px;
+    align-content: start;
+}
+.li-body .iw9-page.iw9-billing-overview > :is(.opx-hero, .iw9-nav, .opx-stats, .iw9-two, .ops-panel) {
+    margin-block: 0;
+}
+.li-body .iw9-page.iw9-billing-overview > .opx-stats > :is(article, div),
+.li-body .iw9-page.iw9-billing-overview > .iw9-two > .ops-panel {
+    margin-block: 0;
+}
