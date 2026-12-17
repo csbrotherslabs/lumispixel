@@ -255,6 +255,9 @@ _contracts += _domain("automation", Capability.AUTOMATION_READ.value,
     "IW12 execution records / attempts / operational exceptions", automation_rows())
 _contracts += _domain("email", Capability.EMAIL_READ.value,
     "IW12 outbox / attempt / provider / suppression / intent evidence", email_rows())
+from .iw14_contracts import GROWTH_ROWS
+_contracts += _domain("growth", Capability.GROWTH_READ.value,
+    "IW14 product event evidence / governed cohort definitions", GROWTH_ROWS)
 REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
 if len(REGISTRY) != len(_contracts):
     raise RuntimeError("Duplicate metric contract")
@@ -326,7 +329,13 @@ def authorize_actor(actor, key):
     contract = REGISTRY.get(key)
     if contract is None:
         raise PermissionDenied
-    if contract.capability == FINANCE_ADMIN:
+    if contract.capability == Capability.GROWTH_READ.value:
+        if (not actor.can_login or actor.account_status != actor.AccountStatus.ACTIVE
+                or not actor.email_verified or actor.required_password_reset
+                or not all(has_capability(actor, cap, getattr(actor, "employee_profile", None))
+                           for cap in (Capability.GROWTH_READ, Capability.CUSTOMER_READ, Capability.PHOTOGRAPHER_READ))):
+            raise PermissionDenied
+    elif contract.capability == FINANCE_ADMIN:
         if not actor.is_superuser:
             raise PermissionDenied
     elif not has_capability(actor, contract.capability, getattr(actor, "employee_profile", None)):

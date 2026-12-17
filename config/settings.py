@@ -422,3 +422,7 @@ if IW9_LEDGER_WORK_MEM_MB not in (0, 4, 16, 32, 64):
 
 # IW13 observation capture is opt-in until deployment/retention acceptance.
 IW13_SECURITY_OBSERVATIONS_ENABLED = env_bool("IW13_SECURITY_OBSERVATIONS_ENABLED", False)
+
+# IW14 Batch A: isolated tests only; no production override, producer or schedule.
+IW14_EVENT_CAPTURE_ENABLED = False
+IW14_EVENT_PROCESSING_ENABLED = False

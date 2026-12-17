@@ -1,6 +1,6 @@
 # IW14.1 — Business growth, product intelligence & strategic operations discovery
 
-Date: 2026-12-17. Status: discovery and proposed architecture, awaiting owner approval; no Batch A implementation.
+Date: 2026-12-17. Status: owner-approved discovery and architecture (2026-12-17); see [Batch A](iw14-batch-a.md) for implementation and validation status.
 Verified base: dev `cf1060bc7c92f55e4dd9e84992cddcb1edb5fde2`, identical via GitHub compare.
 Dedicated branch: `feature/iw14-business-growth-intelligence`. PR deferred until final acceptance to preserve CI freeze.
 IW13 [PR #1197 final handover](https://github.com/csbrotherslabs/lumispixel/pull/1197#issuecomment-7817126349): merged; acceptance head `9922b9303ca85c45ccecdf63c946ecbf702de762`; handover records 13 applicable successful checks, one historical conditional exclusion, and five viewport Chromium acceptance. GitHub workflow-run metadata corroborates successful applicable workflows and skipped historical rehearsal; no independent visual review or production certification.
