@@ -97,6 +97,36 @@ jobs:
             --verbosity 2
       - name: Run critical customer workflows on PostgreSQL
         run: python manage.py test apps.galleries.test_critical_workflows --verbosity 2
+      - name: Run IW12 execution foundation contracts
+        run: |
+          set -o pipefail
+          python manage.py test apps.automation.test_iw12_execution apps.automation.test_iw12_obligations apps.automation.test_email_metrics_attempts apps.internal_ops.test_iw12_workspace apps.internal_ops.test_iw12_operational_intelligence apps.notifications.test_iw12_email_evidence apps.notifications.test_brevo_webhook apps.notifications.test_provider_reconciliation apps.notifications.test_provider_lookup apps.notifications.test_delivery_reliability apps.workflows.tests config.test_celery_reliability --verbosity 2 2>&1 | tee iw12-foundation.log
+          python scripts/report_test_skips.py iw12-foundation.log --no-skips
+          python scripts/iw12_producer_inventory.py > iw12-producer-inventory.json
+      - name: Measure IW12 base and candidate operations GET
+        if: github.head_ref == 'feature/iw12-automation-email-operations'
+        run: |
+          set -o pipefail
+          BASE=13e2ac14c5c2f34973ca79e0cf91cacb7dcb6a3f
+          git fetch --no-tags origin "$BASE"
+          BASE_DIR="$RUNNER_TEMP/iw12-baseline"
+          git worktree add --detach "$BASE_DIR" "$BASE"
+          cp apps/internal_ops/iw12_baseline_acceptance.py "$BASE_DIR/apps/internal_ops/"
+          (cd "$BASE_DIR" && python manage.py test apps.internal_ops.iw12_baseline_acceptance --verbosity 2) 2>&1 | tee iw12-baseline.log
+          git worktree remove --force "$BASE_DIR"
+          python manage.py test apps.internal_ops.iw12_baseline_acceptance --verbosity 2 2>&1 | tee iw12-candidate.log
+      - name: Preserve IW12 execution and baseline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw12-foundation
+          path: |
+            iw12-foundation.log
+            iw12-baseline.log
+            iw12-candidate.log
+            iw12-producer-inventory.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW11 monitoring foundation and concurrency acceptance
         run: |
           set -o pipefail
@@ -259,6 +289,11 @@ jobs:
           path: iw10-resource-browser.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW12 Automation and Email workspace browser acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw12_workspace_browser_acceptance --verbosity 2 2>&1 | tee iw12-workspace-browser.log
+          python scripts/report_test_skips.py iw12-workspace-browser.log --no-skips
       - name: Run IW11 System Health workspace browser acceptance
         run: |
           set -o pipefail

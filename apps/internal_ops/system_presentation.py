@@ -4,7 +4,7 @@ from .access import Capability, has_capability
 from .reliability_history import capacity_bp
 
 WORKERS = {"platform.celery_broker","platform.worker_responses","platform.queue_backlog","platform.queue_age",
-           "platform.scheduler","platform.beat_process","platform.monitor_runs","platform.ai_processing"}
+           "platform.scheduler","platform.beat_process","platform.monitor_runs","platform.ai_processing","automation.reconciliation"}
 CAPACITY = {"platform.host_cpu","platform.host_memory","platform.host_disk","platform.host_network",
             "platform.database_pool","platform.redis_memory"}
 GROUPS = (

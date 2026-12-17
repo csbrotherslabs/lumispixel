@@ -185,7 +185,8 @@ class ExecutiveDashboardTests(TestCase):
                 self.assertTrue(all(c["key"] in authorized for c in section["summary_cards"]))
             if user==self.admin:
                 self.assertEqual(len(headline),6)
-                self.assertEqual(len(authorized),41)
+                self.assertEqual(len(authorized),44)
+                self.assertTrue({"automation.workflow_overdue", "automation.exceptions_active", "email.attempt_uncertain"}.issubset(authorized))
                 self.assertTrue(iw11_keys.issubset(authorized))
                 self.assertTrue({"resource.committed_bytes", "resource.attempt_starts",
                                  "resource.cost_pool_coverage"}.issubset(authorized))

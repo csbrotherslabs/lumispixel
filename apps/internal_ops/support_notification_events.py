@@ -1,6 +1,7 @@
 """Durable support notification queue; EmailDelivery owns transport retry."""
 import logging
-from datetime import timedelta
+from apps.automation.execution_contracts import retry_delay
+from apps.automation.failure_policy import PermanentExecutionError, permanent_failure, PERMANENT_CODES
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -22,6 +23,12 @@ def process_event(event_id, callback=None):
     event = Event.objects.select_for_update().get(pk=event_id)
     if event.status not in (Event.Status.PENDING, Event.Status.RETRY) or event.available_at > timezone.now():
         return event.status
+    if event.attempts >= event.max_attempts:
+        event.status = Event.Status.FAILED
+        event.error_code = "RetryBudgetExhausted"
+        event.finished_at = timezone.now()
+        event.save(update_fields=["status", "error_code", "finished_at"])
+        return event.status
     ticket = SupportTicket.objects.select_for_update().get(pk=event.ticket_id)
     event.attempts += 1
     try:
@@ -30,7 +37,7 @@ def process_event(event_id, callback=None):
                 (callback or notifications.notify_ticket_created)(ticket)
             elif event.kind in {"customer_reply", "staff_reply"}:
                 if not event.comment_id or event.comment.ticket_id != ticket.pk or event.comment.is_internal:
-                    raise ValueError("Invalid public comment")
+                    raise PermanentExecutionError("Invalid public comment")
                 handler = notifications.notify_customer_reply if event.kind == "customer_reply" else notifications.notify_staff_reply
                 (callback or handler)(ticket, event.comment)
             elif event.kind == "status":
@@ -53,11 +60,11 @@ def process_event(event_id, callback=None):
                 else:
                     notifications.notify_escalation(ticket,event.pk,event.context.get("stage","manual"))
             else:
-                raise ValueError("Unknown event kind")
+                raise PermanentExecutionError("Unknown event kind")
     except Exception as exc:
         event.error_code = type(exc).__name__[:100]
-        event.status = Event.Status.FAILED if event.attempts >= event.max_attempts else Event.Status.RETRY
-        event.available_at = timezone.now() + timedelta(seconds=min(3600, 30 * 2 ** min(event.attempts - 1, 7)))
+        event.status = Event.Status.FAILED if permanent_failure(exc) or event.attempts >= event.max_attempts else Event.Status.RETRY
+        event.available_at = timezone.now() + retry_delay(event.attempts)
         logger.error("Support notification event %s could not be queued", event.pk)
     else:
         if event.status != Event.Status.SUPERSEDED:
@@ -107,8 +114,13 @@ def retry_failed(event_id, user, reason):
     event = Event.objects.select_for_update().get(pk=event_id)
     if event.status != Event.Status.FAILED:
         raise ValidationError("Only exhausted failed notification events can be retried.")
+    if event.error_code in PERMANENT_CODES or event.max_attempts > 5 or InternalAuditEvent.objects.filter(
+            action="support.notification.retry", target_id=event.ticket.reference, metadata__event_id=event.pk).exists():
+        raise ValidationError("Support recovery is not eligible or its lifetime budget is exhausted.")
+    if event.attempts >= 10:
+        raise ValidationError("Support lifetime attempt budget exhausted.")
     event.status = Event.Status.RETRY
-    event.max_attempts = event.attempts + 5
+    event.max_attempts = min(event.attempts + 5, 10)
     event.available_at = timezone.now()
     event.finished_at = None
     event.save(update_fields=["status", "max_attempts", "available_at", "finished_at"])

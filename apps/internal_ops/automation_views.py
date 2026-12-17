@@ -5,29 +5,19 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.automation.models import AutomationJob
-from apps.automation.monitoring import snapshot
 from apps.automation.recovery import retry_failed
 from .access import Capability
 from .decorators import internal_capability_required
 from .pagination import window
+from .automation_workspace import workspace, execution_context, evidence_context, trends
 
 
 @internal_capability_required(Capability.AUTOMATION_READ)
 @require_GET
 def automation_center(request):
-    from apps.dashboard.financial_automation import financial_metrics
-    from .models import SupportNotificationEvent
-    from .support_notification_events import snapshot as support_snapshot
-    jobs = AutomationJob.objects.order_by("-created_at", "-pk")
-    status = request.GET.get("status", "")
-    if status in AutomationJob.Status.values:
-        jobs = jobs.filter(status=status)
-    return render(request, "internal_ops/automation/center.html", {
-        "employee": request.employee_profile, "is_internal_superuser": True,
-        "financial_metrics": financial_metrics(), "support_metrics": support_snapshot(),
-        "support_failures": SupportNotificationEvent.objects.filter(status="failed").select_related("ticket").order_by("-created_at", "-pk")[:50], "metrics": snapshot(), "jobs": Paginator(jobs, 50).get_page(request.GET.get("page")),
-        "statuses": AutomationJob.Status.choices, "selected_status": status,
-    })
+    context = workspace(request, "automation")
+    context.update(execution_context(request, context["section"]))
+    return render(request, "internal_ops/automation/center.html", context)
 
 
 @internal_capability_required(Capability.AUTOMATION_RETRY)
@@ -49,7 +39,15 @@ def email_exceptions(request):
     from apps.notifications.models import EmailDelivery
     rows = EmailDelivery.objects.filter(status__in=["uncertain", "dead", "failed"]).only(
         "pk", "status", "attempt_count", "last_attempt_at", "last_error", "created_at").order_by("-created_at", "-pk")
+    selected = request.GET.get("status", "")
+    if selected == "terminal":
+        rows = rows.filter(status__in=("dead", "failed"))
+    elif selected in ("uncertain", "dead", "failed"):
+        rows = rows.filter(status=selected)
+    else:
+        selected = ""
     return render(request, "internal_ops/automation/email_exceptions.html", {
+        **workspace(request, "exceptions"), "selected_status": selected,
         "employee": request.employee_profile, "is_internal_superuser": True,
         "deliveries": Paginator(rows, 50).get_page(request.GET.get("page")),
     })
@@ -74,10 +72,9 @@ def email_resolve(request, delivery_id):
 @internal_capability_required(Capability.EMAIL_READ)
 @require_GET
 def email_operations(request):
-    from datetime import timedelta
     from django.utils import timezone
     from apps.automation.email_monitoring import PERIODS, FILTERS, delivery_rows, filtered_rows, email_snapshot
-    from apps.notifications.models import BrevoEmailEvent, EmailAttempt
+    from apps.notifications.models import EmailAttempt
     from django.db.models import Prefetch
     try:
         days = int(request.GET.get("days", 7))
@@ -89,34 +86,31 @@ def email_operations(request):
     if status not in FILTERS:
         status = "all"
     now = timezone.now()
-    metrics, events, event_types, backlog = email_snapshot(days, now)
-    from apps.automation.email_health import reconciliation_health
+    context = workspace(request, "email")
+    context.update(days=days, periods=PERIODS)
+    if context["section"] == "trends":
+        context.update(trends(request, "email"))
+        return render(request, "internal_ops/automation/email_operations.html", context)
+    if context["section"] == "evidence":
+        context.update(evidence_context(request, days, now))
+        return render(request, "internal_ops/automation/email_operations.html", context)
+    metrics, events, _, backlog = email_snapshot(days, now)
+    from apps.automation.email_health import persisted_reconciliation_health
     rows = filtered_rows(delivery_rows(days, now), status).only("pk", "status", "created_at",
         "lifecycle_kind", "attempt_count", "sent_at").order_by("-created_at", "-pk")
     query = request.GET.get("q", "").strip()[:80]
     if query:
         rows = rows.filter(pk=int(query)) if query.isascii() and query.isdecimal() and len(query) <= 18 else rows.none()
-    from django.db.models import Count, Q
-    from django.db.models.functions import TruncDate
-    daily = list(delivery_rows(days, now).annotate(day=TruncDate("created_at")).values("day").annotate(total=Count("pk"), delivered=Count("pk", filter=Q(has_delivery=True))).order_by("day"))
-    peak = max((item["total"] for item in daily), default=1)
-    for item in daily:
-        item["total_pct"] = round(100 * item["total"] / peak)
-        item["delivered_pct"] = round(100 * item["delivered"] / peak)
-    from apps.notifications.business_reconciliation import snapshot as business_snapshot
-    from apps.notifications.intents import missing_intents
-    intents = missing_intents()
     return render(request, "internal_ops/automation/email_operations.html", {
-        "missing_intents": intents.order_by("created_at", "pk")[:25],
-        "missing_intent_count": intents.count(),
-        "business_missing": business_snapshot(),
-        "employee": request.employee_profile, "is_internal_superuser": True,
-        "days": days, "periods": PERIODS, "selected_status": status, "filters": FILTERS,
-        "query": query, "daily": daily, "reconciliation_health": reconciliation_health(backlog, now),
-        "metrics": metrics, "events": events, "event_types": event_types, "backlog": backlog,
+        **context,
+        "selected_status": status, "filters": FILTERS,
+        "filter_labels": [(k, k.replace("_", " ").capitalize()) for k in FILTERS],
+        "breakdown": [(k, k.replace("_", " ").capitalize(), metrics[k]) for k in FILTERS if k in metrics],
+        "query": query, "reconciliation_health": persisted_reconciliation_health(backlog, now),
+        "metrics": metrics, "events": events, "backlog": backlog,
         "deliveries": Paginator(rows.prefetch_related(Prefetch("attempt_history",
-            queryset=EmailAttempt.objects.order_by("-number")[:3], to_attr="preview_attempts")), 50).get_page(request.GET.get("page")),
-        "recent_events": BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now).order_by("-received_at", "-pk")[:25],
+            queryset=EmailAttempt.objects.order_by("-number").only("number", "delivery_id", "started_at",
+                "transport", "outcome", "error_code")[:3], to_attr="preview_attempts")), 50).get_page(request.GET.get("page")),
     })
 
 
@@ -151,6 +145,7 @@ def email_delivery_detail(request, delivery_id):
     recipients = [{"number": i, "outcome": outcomes.get(digest(address.strip().casefold()), "unknown")}
                   for i, address in enumerate(delivery.recipients, 1)]
     return render(request, "internal_ops/automation/email_delivery_detail.html", {
+        **workspace(request, "detail"),
         "employee": request.employee_profile, "is_internal_superuser": True,
         "delivery": delivery, "attempts": attempts, "current": current, "recipients": recipients,
         "navigation": navigation,

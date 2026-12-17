@@ -23,27 +23,42 @@ def deliver_transactional_email(self, delivery_id):
             return False
         countdown = max(1, int((delivery.next_attempt_at - timezone.now()).total_seconds())) if delivery.next_attempt_at else 60
         logger.warning("Transactional email %s transiently failed; retry in %ss", delivery_id, countdown)
-        raise self.retry(exc=exc, countdown=countdown)
+        # Do not put SMTP response bytes or raw recipient data into task results.
+        raise self.retry(exc=RuntimeError(type(exc).__name__), countdown=countdown)
 
 
 @shared_task
 def reconcile_pending_transactional_emails(limit=100):
-    now = timezone.now()
+    from apps.automation.reconciliation_health import record, record_failure
+    started = timezone.now()
+    try:
+        count, healthy = _reconcile_pending_transactional_emails(limit, started)
+    except Exception:
+        record_failure("email", started)
+        raise
+    record("email", started, "completed" if healthy else "degraded")
+    return count
+
+
+def _reconcile_pending_transactional_emails(limit, now):
     from django.core.cache import cache
     cache.set('email:reconcile:last_started', now.isoformat(), timeout=86400)
     healthy = True
     from django.conf import settings
     stale_before = now - timedelta(seconds=max(3600, settings.CELERY_TASK_TIME_LIMIT + 300))
     from django.db import transaction
+    from django.db.models import Q
     from .models import EmailAttempt
     with transaction.atomic():
         stale = list(EmailDelivery.objects.select_for_update(skip_locked=True).filter(
-            status=EmailDelivery.Status.SENDING, last_attempt_at__lt=stale_before).order_by("pk")[:limit])
+            status=EmailDelivery.Status.SENDING).filter(
+                Q(last_attempt_at__lt=stale_before) | Q(last_attempt_at__isnull=True, created_at__lt=stale_before)).order_by("pk")[:limit])
         for row in stale:
             row.status = EmailDelivery.Status.UNCERTAIN
             row.last_error = "WorkerOutcomeUnknown"
+            row.failure_kind = EmailDelivery.FailureKind.UNKNOWN
             row.next_attempt_at = None
-            row.save(update_fields=["status", "last_error", "next_attempt_at"])
+            row.save(update_fields=["status", "last_error", "failure_kind", "next_attempt_at"])
             EmailAttempt.objects.filter(delivery=row, number=row.attempt_count, finished_at__isnull=True).update(
                 finished_at=now, outcome="uncertain", error_code="WorkerOutcomeUnknown")
     from .provider_reconciliation import reconcile_provider_events
@@ -59,7 +74,6 @@ def reconcile_pending_transactional_emails(limit=100):
     purge_sensitive_payloads()
     from .retention import purge_old_terminal_payloads
     purge_old_terminal_payloads(limit=limit)
-    from django.db.models import Q
     from django.db.models.functions import Coalesce
     ids = list(EmailDelivery.objects.filter(status__in=(EmailDelivery.Status.PENDING, EmailDelivery.Status.RETRY))
         .filter(Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now))
@@ -73,7 +87,7 @@ def reconcile_pending_transactional_emails(limit=100):
             logger.exception("Could not enqueue recoverable transactional email %s", delivery_id)
     cache.set('email:reconcile:last_finished', timezone.now().isoformat(), timeout=86400)
     cache.set('email:reconcile:last_result', 'completed' if healthy else 'degraded', timeout=86400)
-    return len(set(ids))
+    return len(set(ids)), healthy
 
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=True, max_retries=3)

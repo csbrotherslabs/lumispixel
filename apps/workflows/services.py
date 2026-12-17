@@ -1,6 +1,8 @@
 from datetime import timedelta
+import logging
 
 from django.conf import settings
+from apps.automation.failure_policy import PermanentExecutionError
 from apps.notifications.email_delivery import queue_transactional_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -95,6 +97,8 @@ def ensure_default_rules(photographer):
 
 
 def dispatch_event(*, trigger, photographer, target, event_key, context=None):
+    if not event_key or len(event_key) > 255 or getattr(target, "photographer_id", None) != photographer.pk:
+        raise ValueError("Invalid workflow identity or owner")
     ensure_default_rules(photographer)
     queued = []
     rules = AutomationRule.objects.filter(photographer=photographer, trigger=trigger, enabled=True)
@@ -113,10 +117,18 @@ def dispatch_event(*, trigger, photographer, target, event_key, context=None):
             )
         except IntegrityError:
             continue
+        if (execution.photographer_id != photographer.pk or execution.target_id != target.pk
+                or execution.target_type != target._meta.label_lower or execution.trigger != trigger):
+            raise ValueError("Workflow event identity collision")
         if not created:
             continue
-        from .tasks import execute_automation
-        transaction.on_commit(lambda execution_id=execution.pk: execute_automation.delay(execution_id))
+        def dispatch(execution_id=execution.pk):
+            from .tasks import execute_automation
+            try:
+                execute_automation.delay(execution_id)
+            except Exception:
+                logging.getLogger(__name__).error("Workflow dispatch deferred: %s", execution_id)
+        transaction.on_commit(dispatch)
         queued.append(execution)
     return queued
 
@@ -151,7 +163,13 @@ def _send_contract(execution, booking):
     return True, f"Contract {contract.pk} queued for the client."
 
 
+@transaction.atomic
 def _prepare_invoice(execution, contract):
+    # Serialize with manual invoice creation before testing existence.
+    type(execution.photographer).objects.select_for_update().get(pk=execution.photographer_id)
+    contract = Contract.objects.select_for_update(of=("self",)).get(pk=contract.pk, photographer=execution.photographer)
+    if contract.status != Contract.Status.SIGNED or not contract.booking_id:
+        return False, "Contract is no longer eligible for invoice preparation."
     booking = contract.booking
     existing = ClientInvoice.objects.filter(photographer=execution.photographer, booking=booking).first()
     if existing:
@@ -293,7 +311,19 @@ def run_execution(execution):
     }
     model = target_map.get(execution.target_type)
     if not model:
-        raise RuntimeError(f"Unsupported workflow target: {execution.target_type}")
+        raise PermanentExecutionError("Unsupported workflow target")
+    allowed = {
+        AutomationRule.Action.SEND_CONTRACT: (AutomationRule.Trigger.BOOKING_CONFIRMED, "clients.clientsession"),
+        AutomationRule.Action.PREPARE_INVOICE: (AutomationRule.Trigger.CONTRACT_SIGNED, "clients.contract"),
+        AutomationRule.Action.SEND_INVOICE_REMINDER: (AutomationRule.Trigger.INVOICE_DUE, "clients.clientinvoice"),
+        AutomationRule.Action.COMPLETE_FINANCIAL_WORKFLOW: (AutomationRule.Trigger.PAYMENT_RECEIVED, "clients.clientinvoice"),
+        AutomationRule.Action.CREATE_GALLERY_TASK: (AutomationRule.Trigger.SHOOT_COMPLETED, "clients.clientsession"),
+        AutomationRule.Action.NOTIFY_GALLERY_CLIENT: (AutomationRule.Trigger.GALLERY_PUBLISHED, "galleries.gallery"),
+        AutomationRule.Action.SEND_GALLERY_EXPIRATION_REMINDER: (AutomationRule.Trigger.GALLERY_EXPIRING, "galleries.gallery"),
+    }
+    if (allowed.get(execution.rule.action) != (execution.trigger, execution.target_type)
+            or execution.rule.trigger != execution.trigger or execution.rule.photographer_id != execution.photographer_id):
+        raise PermanentExecutionError("Workflow contract mismatch")
     target = model.objects.filter(pk=execution.target_id, photographer=execution.photographer).first()
     if not target:
         return False, "Target record no longer exists in this workspace."
@@ -302,12 +332,14 @@ def run_execution(execution):
         AutomationRule.Action.SEND_CONTRACT: _send_contract,
         AutomationRule.Action.PREPARE_INVOICE: _prepare_invoice,
         AutomationRule.Action.SEND_INVOICE_REMINDER: _send_invoice_reminder,
-        AutomationRule.Action.COMPLETE_FINANCIAL_WORKFLOW: lambda execution, target: (True, "Paid invoice workflow completed."),
+        AutomationRule.Action.COMPLETE_FINANCIAL_WORKFLOW: lambda execution, target: (
+            (True, "Paid invoice workflow completed.") if target.status == ClientInvoice.Status.PAID
+            else (False, "Invoice is no longer paid.")),
         AutomationRule.Action.CREATE_GALLERY_TASK: _create_gallery_task,
         AutomationRule.Action.NOTIFY_GALLERY_CLIENT: _notify_gallery_client,
         AutomationRule.Action.SEND_GALLERY_EXPIRATION_REMINDER: _send_gallery_expiration_reminder,
     }
     handler = handlers.get(execution.rule.action)
     if not handler:
-        raise RuntimeError(f"Unsupported workflow action: {execution.rule.action}")
+        raise PermanentExecutionError("Unsupported workflow action")
     return handler(execution, target)

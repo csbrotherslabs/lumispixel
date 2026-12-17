@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import smtplib
+from random import randint
 from datetime import timedelta
 from urllib.parse import urljoin, urlparse
 
@@ -70,7 +71,7 @@ def delivery_key(*, event_key, recipients):
 
 
 def retry_delay(attempt_count):
-    return min(BASE_RETRY_SECONDS * (2 ** min(6, max(attempt_count - 1, 0))), MAX_RETRY_SECONDS)
+    return min(BASE_RETRY_SECONDS * (2 ** min(6, max(attempt_count - 1, 0))) + randint(0, 30), MAX_RETRY_SECONDS)
 
 
 def classify_delivery_exception(exc):
@@ -155,6 +156,7 @@ def record_failure(delivery_id, exc, *, attempt_number=None):
         delivery.last_error = type(exc).__name__[:2000]
         if not isinstance(exc, (brevo_transport.ProviderRejected, brevo_transport.ProviderThrottled, brevo_transport.ProviderConfigurationError, smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPResponseException)):
             delivery.status = EmailDelivery.Status.UNCERTAIN
+            delivery.failure_kind = EmailDelivery.FailureKind.UNKNOWN
             delivery.next_attempt_at = None
         elif terminal:
             delivery.status = EmailDelivery.Status.DEAD
@@ -162,7 +164,7 @@ def record_failure(delivery_id, exc, *, attempt_number=None):
             delivery.next_attempt_at = None
         else:
             delivery.status = EmailDelivery.Status.RETRY
-            delivery.next_attempt_at = now + timedelta(seconds=max(retry_delay(delivery.attempt_count), getattr(exc, 'seconds', 0)))
+            delivery.next_attempt_at = now + timedelta(seconds=max(retry_delay(delivery.attempt_count), min(86400, max(0, getattr(exc, 'seconds', 0)))))
         delivery.save(update_fields=("failure_kind", "last_error", "status", "dead_at", "next_attempt_at"))
         EmailAttempt.objects.filter(delivery=delivery, number=delivery.attempt_count, finished_at__isnull=True).update(finished_at=now, outcome=delivery.status, error_code=type(exc).__name__[:128])
         return delivery
@@ -177,6 +179,16 @@ def deliver_email(delivery_id):
             return False
         from .lifecycle import check_before_claim
         if not check_before_claim(delivery, timezone.now()):
+            return False
+        from .suppression import is_suppressed
+        if is_suppressed(delivery):
+            # Do not rewrite the recipient set or imply successful delivery.
+            delivery.status = EmailDelivery.Status.DEAD
+            delivery.failure_kind = EmailDelivery.FailureKind.PERMANENT
+            delivery.last_error = "RecipientSuppressed"
+            delivery.dead_at = timezone.now()
+            delivery.next_attempt_at = None
+            delivery.save(update_fields=["status", "failure_kind", "last_error", "dead_at", "next_attempt_at"])
             return False
         from .payload_crypto import decrypt_payload
         try:
@@ -227,13 +239,33 @@ def deliver_email(delivery_id):
                 message.attach_alternative(html_body, "text/html")
             if message.send(fail_silently=False) != 1:
                 raise RuntimeError("Email acceptance not confirmed")
+            # Django SMTP returns a message count, not per-recipient SMTP
+            # responses. Partial acceptance cannot safely be replayed.
+            if len(recipients) > 1:
+                raise RuntimeError("SMTP recipient acceptance incomplete")
     except Exception as exc:
         record_failure(delivery_id, exc, attempt_number=attempt_number)
         raise
 
     with transaction.atomic():
         delivery = EmailDelivery.objects.select_for_update().get(pk=delivery_id)
-        EmailAttempt.objects.filter(delivery=delivery, number=attempt_number, provider_message_id="").update(provider_message_id=provider_message_id)
+        attempt = EmailAttempt.objects.get(delivery=delivery, number=attempt_number)
+        if transport == "brevo":
+            from .evidence import reserve_message
+            if not reserve_message(attempt, provider_message_id):
+                if delivery.attempt_count == attempt_number and delivery.status == EmailDelivery.Status.SENDING:
+                    delivery.status = EmailDelivery.Status.UNCERTAIN
+                    delivery.failure_kind = EmailDelivery.FailureKind.UNKNOWN
+                    delivery.last_error = "ProviderMessageIdentityConflict"
+                    delivery.save(update_fields=["status", "failure_kind", "last_error"])
+                    EmailAttempt.objects.filter(pk=attempt.pk, finished_at__isnull=True).update(
+                        outcome="uncertain", finished_at=timezone.now(), error_code=delivery.last_error)
+                return False
+        bound = EmailAttempt.objects.filter(pk=attempt.pk, provider_message_id="").update(provider_message_id=provider_message_id)
+        if transport == "brevo" and bound:
+            from .suppression import observe_bound_attempt
+            attempt.provider_message_id = provider_message_id
+            observe_bound_attempt(attempt)
         if delivery.attempt_count == attempt_number and delivery.status in (EmailDelivery.Status.SENDING, EmailDelivery.Status.UNCERTAIN):
             delivery.status = EmailDelivery.Status.SENT
             delivery.sent_at = timezone.now()

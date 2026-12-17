@@ -24,3 +24,16 @@ def reconciliation_health(backlog, now=None):
         if backlog.get(key):
             alerts.append(f"{label}: {backlog[key]}")
     return {"state": state, "last_finished": stamp, "alerts": alerts}
+
+
+def persisted_reconciliation_health(backlog, now=None):
+    """Worker-written database evidence; cache-era heartbeats are not migrated."""
+    from .reconciliation_health import latest
+    result = latest("email", now)
+    alerts = []
+    if result["state"] != "Healthy":
+        alerts.append("Reconciliation heartbeat: " + result["state"])
+    for key, label in (("uncertain", "Uncertain deliveries"), ("dead", "Terminal failures"), ("overdue", "Overdue queued deliveries")):
+        if backlog.get(key):
+            alerts.append(f"{label}: {backlog[key]}")
+    return {**result, "alerts": alerts}

@@ -1,0 +1,47 @@
+"""Shared execution semantics; domain tables remain authoritative.
+
+A committed claim records an attempt, not completion. Database-only handlers
+must hold the execution row lock until domain effects and the terminal state
+commit together. External effects belong in a separate durable outbox.
+"""
+from datetime import timedelta
+from enum import Enum
+from random import randint
+
+from django.conf import settings
+
+
+class ExecutionState(str, Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    RETRY = "retry"
+    SUCCEEDED = "succeeded"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+    UNCERTAIN = "uncertain"
+
+
+def operational_state(engine, status, error=""):
+    if engine not in {"platform", "workflow", "support"}:
+        raise ValueError("Unknown execution engine")
+    if engine == "workflow" and error == "LegacyExecutionOutcomeUnknown":
+        return ExecutionState.UNCERTAIN
+    if engine == "workflow" and status == "queued":
+        return ExecutionState.PENDING
+    if engine == "support":
+        if status == "queued":
+            return ExecutionState.SUCCEEDED  # notification records only
+        if status == "superseded":
+            return ExecutionState.SKIPPED
+    return ExecutionState(status)
+
+
+def retry_delay(number):
+    base = min(3600, 30 * 2 ** min(max(number - 1, 0), 7))
+    return timedelta(seconds=min(3600, base + randint(0, min(30, base // 4))))
+
+
+def stale_claim_age():
+    # Never reclaim an unlocked claim before the configured task hard limit.
+    # A live transactional handler also owns the row lock.
+    return timedelta(seconds=max(3600, settings.CELERY_TASK_TIME_LIMIT + 300))

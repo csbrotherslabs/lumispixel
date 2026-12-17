@@ -116,12 +116,12 @@ def compare(user,key,period,dimension=""):
             "growth_percent":growth_percent(a,b) if valid else None}
 
 
-def load_financial_history(user, keys, buckets, currency):
+def load_bounded_history(user, keys, buckets, currency=None):
     """One authorized bounded snapshot query, with current version/metadata checks."""
     actor = fresh_actor(user)
     contracts = {key: authorize_actor(actor, key) for key in keys}
     if not buckets or len(buckets) > 91:
-        raise ValidationError("Invalid financial history window.")
+        raise ValidationError("Invalid snapshot history window.")
     now = timezone.now()
     versions = Q(pk__in=[])
     for key, contract in contracts.items():
@@ -155,3 +155,8 @@ def load_financial_history(user, keys, buckets, currency):
             "value": row.value, "status": "stale" if stale and row.status == "measured" else row.status,
             "calculated_at": row.calculated_at, "run_id": row.run_id}
     return result
+
+
+def load_financial_history(user, keys, buckets, currency):
+    """Preserve existing financial history call contract."""
+    return load_bounded_history(user, keys, buckets, currency)

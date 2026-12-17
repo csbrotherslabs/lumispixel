@@ -29,8 +29,9 @@ class RecipientArrayLength(Func):
 def delivery_rows(days, now=None):
     now = now or timezone.now()
     # Only evidence belonging to the current Brevo attempt is eligible.
+    duplicate = EmailAttempt.objects.filter(transport="brevo", provider_message_id=OuterRef("provider_message_id")).exclude(pk=OuterRef("pk"))
     attempt = EmailAttempt.objects.filter(delivery_id=OuterRef("pk"),
-        number=OuterRef("attempt_count"), transport="brevo").exclude(provider_message_id="")
+        number=OuterRef("attempt_count"), transport="brevo").exclude(provider_message_id="").filter(~Exists(duplicate))
     rows = EmailDelivery.objects.filter(created_at__gte=now-timedelta(days=days),
         created_at__lte=now).annotate(current_message_id=Subquery(attempt.values("provider_message_id")[:1]))
     events = BrevoEmailEvent.objects.filter(delivery_id=OuterRef("pk"),
@@ -64,10 +65,65 @@ def filtered_rows(rows, status):
     return rows
 
 
-def email_snapshot(days, now=None):
-    now = now or timezone.now()
-    rows = delivery_rows(days, now)
-    counts = rows.aggregate(
+def _postgres_counts(days, now):
+    """Aggregate the current attempt and its evidence once per delivery.
+
+    Keep duplicate detection global, including attempts outside the cohort.
+    The lateral aggregate returns one row even when there are no events.
+    """
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT count(*) AS total,
+                count(*) FILTER (WHERE status = 'cancelled') AS cancelled,
+                count(*) FILTER (WHERE status = 'expired') AS expired,
+                count(*) FILTER (WHERE status = 'sent') AS accepted,
+                count(*) FILTER (WHERE complete) AS delivered,
+                count(*) FILTER (WHERE deferred) AS deferred,
+                count(*) FILTER (WHERE failed) AS provider_failure,
+                count(*) FILTER (WHERE complaint) AS complaint,
+                count(*) FILTER (WHERE status = 'pending') AS pending,
+                count(*) FILTER (WHERE status = 'sending') AS sending,
+                count(*) FILTER (WHERE status = 'retry') AS retry,
+                count(*) FILTER (WHERE status = 'uncertain') AS uncertain,
+                count(*) FILTER (WHERE status IN ('dead', 'failed')) AS dead,
+                count(*) FILTER (WHERE status = 'sent' AND bound) AS brevo_accepted,
+                count(*) FILTER (WHERE delivered_count > 0 AND NOT complete) AS partial_delivery,
+                count(*) FILTER (WHERE status = 'sent' AND complete) AS accepted_delivered
+            FROM (
+                SELECT d.status, a.id IS NOT NULL AS bound, evidence.*,
+                       (evidence.delivered_count > 0 AND
+                        evidence.delivered_count = jsonb_array_length(d.recipients)) AS complete
+                FROM notifications_emaildelivery d
+                LEFT JOIN LATERAL (
+                    SELECT current_attempt.id, current_attempt.provider_message_id
+                    FROM notifications_emailattempt current_attempt
+                    WHERE current_attempt.delivery_id = d.id AND current_attempt.number = d.attempt_count
+                      AND current_attempt.transport = 'brevo' AND current_attempt.provider_message_id <> ''
+                      AND NOT EXISTS (
+                          SELECT 1 FROM notifications_emailattempt other
+                          WHERE other.provider_message_id = current_attempt.provider_message_id
+                            AND other.transport = 'brevo' AND other.id <> current_attempt.id
+                      )
+                    LIMIT 1
+                ) a ON true
+                CROSS JOIN LATERAL (
+                    SELECT count(DISTINCT e.recipient_hash) FILTER (WHERE e.event = 'delivered') AS delivered_count,
+                           bool_or(e.event IN ('deferred', 'soft_bounce')) AS deferred,
+                           bool_or(e.event = ANY(%s)) AS failed,
+                           bool_or(e.event = 'spam') AS complaint
+                    FROM notifications_brevoemailevent e
+                    WHERE e.delivery_id = d.id AND e.provider_message_id = a.provider_message_id
+                ) evidence
+                WHERE d.created_at BETWEEN %s AND %s
+            ) cohort
+        """, [list(FAILURE_EVENTS), now - timedelta(days=days), now])
+        return dict(zip((field.name for field in cursor.description), cursor.fetchone()))
+
+
+def _orm_counts(days, now):
+    return delivery_rows(days, now).aggregate(
         cancelled=Count("pk", filter=Q(status="cancelled")),
         expired=Count("pk", filter=Q(status="expired")),
         total=Count("pk"),
@@ -85,12 +141,21 @@ def email_snapshot(days, now=None):
         partial_delivery=Count("pk", filter=Q(delivered_count__gt=0, has_delivery=False)),
         accepted_delivered=Count("pk", filter=Q(status="sent", has_delivery=True)),
     )
+
+
+def email_snapshot(days, now=None):
+    from django.db import connection
+
+    now = now or timezone.now()
+    counts = _postgres_counts(days, now) if connection.vendor == "postgresql" else _orm_counts(days, now)
     accepted_delivered = counts.pop("accepted_delivered")
     counts["delivery_evidence_rate"] = round(100*accepted_delivered/counts["brevo_accepted"], 1) if counts["brevo_accepted"] else None
     events = BrevoEmailEvent.objects.filter(received_at__gte=now-timedelta(days=days), received_at__lte=now)
-    event_counts = events.aggregate(total=Count("pk"), unmatched=Count("pk", filter=Q(delivery__isnull=True)))
-    event_types = list(events.order_by("event").values("event").annotate(total=Count("pk")))
-    backlog = EmailDelivery.objects.aggregate(
+    event_types = list(events.order_by("event").values("event").annotate(
+        total=Count("*"), unmatched=Count("pk", filter=Q(delivery__isnull=True))))
+    event_counts = {"total": sum(row["total"] for row in event_types),
+                    "unmatched": sum(row.pop("unmatched") for row in event_types)}
+    backlog = EmailDelivery.objects.filter(status__in=("uncertain", "dead", "failed", "pending", "retry")).aggregate(
         uncertain=Count("pk", filter=Q(status="uncertain")),
         dead=Count("pk", filter=Q(status__in=["dead", "failed"])),
         overdue=Count("pk", filter=Q(status__in=["pending", "retry"], created_at__lt=now-timedelta(minutes=15)) &

@@ -19,30 +19,9 @@ from .services import dispatch_event, run_execution
     max_retries=5,
 )
 def execute_automation(execution_id):
-    # Domain writes, outbox creation and completion commit atomically.
-    try:
-        with transaction.atomic():
-            execution = AutomationExecution.objects.select_for_update().select_related("rule", "photographer").get(pk=execution_id)
-            if execution.status in (AutomationExecution.Status.RUNNING, AutomationExecution.Status.SUCCEEDED, AutomationExecution.Status.SKIPPED):
-                return execution.status
-            if execution.error == "LegacyExecutionOutcomeUnknown":
-                return execution.status
-            execution.started_at = timezone.now()
-            execution.error = ""
-            if not execution.rule.enabled or execution.rule.photographer_id != execution.photographer_id:
-                performed, message = False, "Workflow rule is disabled or unavailable."
-            else:
-                performed, message = run_execution(execution)
-            execution.status = AutomationExecution.Status.SUCCEEDED if performed else AutomationExecution.Status.SKIPPED
-            execution.message = message[:500]
-            execution.finished_at = timezone.now()
-            execution.save(update_fields=["status", "message", "started_at", "finished_at", "error"])
-            return execution.status
-    except Exception as exc:
-        AutomationExecution.objects.filter(pk=execution_id).exclude(status__in=[
-            AutomationExecution.Status.SUCCEEDED, AutomationExecution.Status.SKIPPED]).update(
-            status=AutomationExecution.Status.FAILED, error=type(exc).__name__, finished_at=timezone.now())
-        raise
+    from .execution import claim, execute_claim
+    number, status = claim(execution_id)
+    return execute_claim(execution_id, number, run_execution) if number is not None else status
 
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=True, retry_backoff_max=300, retry_jitter=True, max_retries=5)
@@ -103,23 +82,19 @@ def scan_scheduled_automations():
 @shared_task
 def reconcile_workflow_dispatch(limit=100):
     """Recover never-started queued work; quarantine legacy ambiguous RUNNING rows."""
-    from django.conf import settings
     import logging
+    from django.db.models import Q
+    from .execution import recover_stale
     now = timezone.now()
-    stale = now - timedelta(seconds=max(3600, settings.CELERY_TASK_TIME_LIMIT + 300))
-    with transaction.atomic():
-        rows = list(AutomationExecution.objects.select_for_update(skip_locked=True).filter(
-            status=AutomationExecution.Status.RUNNING, started_at__lt=stale).order_by("pk")[:limit])
-        for row in rows:
-            row.status = AutomationExecution.Status.FAILED
-            row.error = "LegacyExecutionOutcomeUnknown"
-            row.finished_at = now
-            row.save(update_fields=["status", "error", "finished_at"])
-    ids = list(AutomationExecution.objects.filter(status=AutomationExecution.Status.QUEUED,
-        queued_at__lt=now-timedelta(minutes=5)).order_by("queued_at").values_list("pk", flat=True)[:limit])
+    recover_stale(limit)
+    ids = list(AutomationExecution.objects.filter(
+        Q(status=AutomationExecution.Status.QUEUED, queued_at__lt=now-timedelta(minutes=5)) |
+        Q(status=AutomationExecution.Status.RETRY, available_at__lte=now)
+    ).order_by("queued_at", "pk").values_list("pk", flat=True)[:limit])
     for pk in ids:
         try:
             execute_automation.delay(pk)
         except Exception:
-            logging.getLogger(__name__).error("Workflow dispatch failed for %s", pk)
+            logging.getLogger(__name__).error("Workflow dispatch deferred: %s", pk)
+            break
     return len(ids)

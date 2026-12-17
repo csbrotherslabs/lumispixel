@@ -1,25 +1,50 @@
-{% extends "internal_ops/base.html" %}
+{% extends "internal_ops/automation/base.html" %}
 {% block title %}Automation Center | LumisPixel Internal{% endblock %}
 {% block page_title %}Automation Center{% endblock %}
-{% block content %}
-<section class="li-page-head lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Platform operations</span><h1>Automation Center</h1><p>Monitor durable platform jobs and recover failed executions.</p></div></section>
-<p><a href="{% url 'internal_ops:email_operations' %}">Email Operations</a> · <a href="{% url 'internal_ops:email_exceptions' %}">Review email delivery exceptions</a></p>
-<section class="li-metric-grid lp-internal-metrics">
-{% for key,value in metrics.items %}<article><span>{{ key|title }}</span><strong>{{ value }}</strong></article>{% endfor %}
+{% block heading %}Automation Center{% endblock %}
+{% block intro %}Track execution, investigate delays and recover failed work.{% endblock %}
+{% block workspace %}
+{% if section == "overview" %}{% include "internal_ops/automation/overview.html" %}
+{% elif section == "trends" %}{% include "internal_ops/automation/trends.html" %}
+{% elif section == "finance" or section == "support" %}
+<section class="sh-panel lp-internal-panel">
+{% if section == "finance" %}<header class="sh-panel-head"><h2>Financial automation</h2><small>All-time activity &amp; current balances</small></header>
+<div class="ao-finance-groups">{% for group in financial_groups %}<section class="ao-stat-group"><h3>{{ group.label }}</h3><dl class="ao-stat-grid">{% for label,value in group.metrics %}<div><dt>{{ label }}</dt><dd>{{ value|default_if_none:"Unavailable" }}</dd></div>{% endfor %}</dl></section>{% endfor %}</div>
+<small>Sent means transport accepted. Unavailable balances require integrity review.</small>
+{% else %}<header class="sh-panel-head"><h2>Support notifications</h2><a href="{% url 'internal_ops:email_operations' %}">Email delivery evidence <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+<dl class="ao-stat-grid ao-support-stats">{% for label,value in support_metrics.items %}<div><dt>{{ label|capfirst }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+<h3>Failed notifications</h3>
+{% for event in support_failures %}<details><summary>{{ event.kind }} · {{ event.ticket.reference }} · {{ event.attempts }}/{{ event.max_attempts }} attempts</summary>
+<a href="{% url 'internal_ops:ticket_detail' event.ticket.reference %}">Open ticket</a>
+<form method="post" action="{% url 'internal_ops:support_notification_retry' event.pk %}" class="ao-form ao-action-form">{% csrf_token %}<label class="ao-field ao-field--wide">Recovery reason<input name="reason" required maxlength="500" placeholder="Case reference or brief reason"></label><button class="lp-button lp-button--primary lp-button--md">Retry notification queue</button></form></details>
+{% empty %}<p class="ao-empty">No failed notifications.</p>{% endfor %}{% endif %}</section>
+{% elif section == "findings" %}
+<section class="sh-panel lp-internal-panel"><header class="sh-panel-head"><h2>Operational findings</h2>{% include "internal_ops/automation/heartbeat.html" with label="Discovery worker" %}</header>
+{% include "internal_ops/automation/filter.html" %}
+{% for item in findings %}<details class="ao-record"><summary>{{ item.display_code }} · #{{ item.pk }} <span class="ao-tag" data-state="{{ item.status }}">{{ item.get_status_display }}</span></summary>
+<p>{{ item.source }} · {{ item.source_id }} · {{ item.evidence }} · {% if item.assigned_to_id == request.user.pk %}Assigned to you{% elif item.assigned_to_id %}Assigned{% else %}Unassigned{% endif %}</p>
+<p>First seen {{ item.first_seen_at|date:"M j, H:i T" }} · Last checked {{ item.last_checked_at|date:"M j, H:i T" }}</p>
+{% if item.delivery_pk %}<a href="{% url 'internal_ops:email_delivery_detail' item.delivery_pk %}">Review delivery</a>{% endif %}
+{% if item.status != "resolved" %}<form class="ao-form ao-action-form" method="post" action="{% url 'internal_ops:automation_finding_action' item.pk %}">{% csrf_token %}
+<label class="ao-field">Action<select name="action" required><option value="">Choose action</option>{% if item.status == "open" %}<option value="acknowledge">Acknowledge</option>{% endif %}<option value="assign">Assign to me</option><option value="resolve">Verify resolution</option>{% if item.code == "execution_failed" and item.evidence == "observed" %}<option value="retry">Retry execution</option>{% endif %}</select></label>
+<label class="ao-field ao-field--wide">Reason<input name="reason" required maxlength="500" placeholder="Case reference or brief reason" aria-describedby="finding-reason-{{ item.pk }}"></label><button class="lp-button lp-button--primary lp-button--md">Apply action</button><small class="ao-form-hint" id="finding-reason-{{ item.pk }}">Do not include credentials or message content.</small></form>{% endif %}</details>
+{% empty %}<p class="ao-empty">No matching findings recorded.</p>{% endfor %}</section>
+{% else %}
+{% if section == "jobs" %}<section class="sh-kpis ao-overview-kpis" aria-label="Platform job summary">
+{% include "internal_ops/automation/kpi.html" with label="Pending" value=metrics.pending icon="clock" url="?section=jobs&status=pending" note="View queue" %}
+{% include "internal_ops/automation/kpi.html" with label="Running" value=metrics.running icon="play-circle" url="?section=jobs&status=running" note="View active jobs" %}
+{% include "internal_ops/automation/kpi.html" with label="Retry scheduled" value=metrics.retry icon="arrow-repeat" url="?section=jobs&status=retry" note="Review retries" %}
+{% include "internal_ops/automation/kpi.html" with label="Failed" value=metrics.failed icon="exclamation-circle" url="?section=jobs&status=failed" note="Review failures" %}
 </section>
-<section class="li-panel lp-internal-panel"><div class="li-panel__head"><h2>Financial automation</h2></div><p>Photographer financial activity only. All-time recorded counts and current reconciled outstanding invoices. Unavailable means integrity checks require review. Sent means transport accepted, not confirmed inbox delivery.</p><div class="li-metric-grid lp-internal-metrics">{% for label,value in financial_metrics.items %}<article><span>{{ label|title }}</span><strong>{{ value|default_if_none:"Unavailable" }}</strong></article>{% endfor %}</div></section>
-<section class="li-panel lp-internal-panel"><div class="li-panel__head"><h2>Support notification automation</h2></div><p>Queued means email delivery and inbox notification records were created, not that email reached an inbox. Transport exceptions remain in Email Operations.</p><div class="li-metric-grid lp-internal-metrics">{% for label,value in support_metrics.items %}<article><span>{{ label }}</span><strong>{{ value }}</strong></article>{% endfor %}</div>
-{% for event in support_failures %}<article class="lp-internal-record"><strong>{{ event.kind }} · <a href="{% url 'internal_ops:ticket_detail' event.ticket.reference %}">{{ event.ticket.reference }}</a></strong><p>Attempts {{ event.attempts }}/{{ event.max_attempts }} · {% if event.error_code %}Failure recorded{% else %}—{% endif %}</p><form method="post" action="{% url 'internal_ops:support_notification_retry' event.pk %}" class="lp-internal-form">{% csrf_token %}<label for="support-reason-{{ event.pk }}">Recovery reason</label><input id="support-reason-{{ event.pk }}" name="reason" required maxlength="500"><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Retry notification queue</button></form></article>{% empty %}<p class="lp-internal-empty">No exhausted support notification events.</p>{% endfor %}</section>
-<section class="li-panel lp-internal-panel">
-<div class="li-panel__head"><h2>Execution records</h2></div>
-<form method="get" class="lp-internal-filters" aria-label="Filter records"><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for value,label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Filter</button></form>
-{% for job in jobs %}
-<article class="lp-internal-record">
-<strong>{{ job.kind }} · #{{ job.pk }}</strong><p>{{ job.get_status_display }} · Workspace {{ job.photographer_id }} · Attempts {{ job.attempts }}/{{ job.max_attempts }}</p>
-<p>Created {{ job.created_at }} · Next eligible {{ job.available_at }} · {% if job.error_code %}Failure recorded{% else %}—{% endif %}</p>
-{% if job.status == 'failed' %}<form method="post" action="{% url 'internal_ops:automation_retry' job.pk %}" class="lp-internal-form">{% csrf_token %}<label for="reason-{{ job.pk }}">Recovery reason</label><input id="reason-{{ job.pk }}" name="reason" required maxlength="500"><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Retry failed job</button></form>{% endif %}
-</article>
-{% empty %}<p class="lp-internal-empty">No matching platform jobs.</p>{% endfor %}
-<nav aria-label="Execution pages" class="lp-internal-pagination">{% if jobs.has_previous %}<a href="?status={{ selected_status|urlencode }}&page={{ jobs.previous_page_number }}">Previous</a>{% endif %} Page {{ jobs.number }} of {{ jobs.paginator.num_pages }} {% if jobs.has_next %}<a href="?status={{ selected_status|urlencode }}&page={{ jobs.next_page_number }}">Next</a>{% endif %}</nav>
-</section>
+{% endif %}
+<section class="sh-panel lp-internal-panel"><header class="sh-panel-head"><div><h2>{% if section == "jobs" %}Execution records{% else %}Photographer workflows{% endif %}</h2>{% if section == "jobs" %}<small>{{ metrics.total }} total · {{ metrics.succeeded }} succeeded · {{ metrics.overdue }} overdue</small>{% endif %}</div><a href="?section=findings">Review findings <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+{% include "internal_ops/automation/filter.html" %}
+<div class="sh-list">{% for job in jobs %}<article class="ao-record">
+<div class="sh-row"><div><strong>{% if section == "jobs" %}{{ job.kind }}{% else %}{{ job.get_trigger_display }}{% endif %} · #{{ job.pk }}</strong><small>Workspace {{ job.photographer_id }} · {{ job.attempts }}/{{ job.max_attempts }} attempts</small></div>
+<span class="ao-tag" data-state="{{ job.status }}">{% if job.ambiguous %}Outcome unknown{% else %}{{ job.get_status_display }}{% endif %}</span></div>
+<small>Created {% if section == "jobs" %}{{ job.created_at|date:"M j, Y H:i T" }}{% else %}{{ job.queued_at|date:"M j, Y H:i T" }}{% endif %}{% if job.available_at and job.status == "retry" or job.status == "pending" %} · Eligible {{ job.available_at|date:"M j, H:i T" }}{% endif %}</small>
+{% if section == "jobs" and job.status == "failed" %}<details><summary>Review retry</summary><form class="ao-form ao-action-form" method="post" action="{% url 'internal_ops:automation_retry' job.pk %}">{% csrf_token %}<label class="ao-field ao-field--wide">Recovery reason<input name="reason" required maxlength="500" placeholder="Case reference or brief reason"></label><button class="lp-button lp-button--primary lp-button--md">Retry failed job</button></form></details>{% endif %}</article>
+{% empty %}<p class="ao-empty">No matching {% if section == "jobs" %}platform jobs{% else %}workflows{% endif %}.</p>{% endfor %}</div></section>
+{% endif %}
+{% include "internal_ops/components/keyset_navigation.html" %}
 {% endblock %}

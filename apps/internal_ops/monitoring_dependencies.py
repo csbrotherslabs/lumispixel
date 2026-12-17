@@ -171,16 +171,24 @@ def email_delivery():
         "uncertain": statuses.count("uncertain")})
 
 
-def email_reconciliation():
-    from apps.automation.email_health import reconciliation_health
-    now = timezone.now()
-    result = reconciliation_health({}, now=now)
+def _reconciliation(key):
+    from apps.automation.reconciliation_health import latest
+    result = latest(key)
     stamp = result["last_finished"]
-    if not stamp or timezone.is_naive(stamp) or stamp > now:
+    if not stamp or result["state"] == "Unknown":
         return unavailable()
     if result["state"] == "Stale":
         return unavailable("source_stale", stamp)
-    return reading("healthy" if result["state"] == "Healthy" else "degraded", stamp=stamp)
+    status = {"Healthy": "healthy", "Degraded": "degraded", "Failed": "unhealthy"}[result["state"]]
+    return reading(status, stamp=stamp)
+
+
+def email_reconciliation():
+    return _reconciliation("email")
+
+
+def automation_reconciliation():
+    return _reconciliation("exceptions")
 
 
 def ai_processing():
@@ -212,5 +220,6 @@ ADAPTERS = {
     "platform.cdn_delivery": provider_required,
     "platform.email_delivery": email_delivery,
     "platform.email_reconciliation": email_reconciliation,
+    "automation.reconciliation": automation_reconciliation,
     "platform.ai_processing": ai_processing,
 }

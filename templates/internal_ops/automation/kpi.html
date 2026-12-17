@@ -1,0 +1,1 @@
+<article class="sh-kpi"><div><span>{{ label }}</span><i class="bi bi-{{ icon }}" aria-hidden="true"></i></div><strong>{{ value|default_if_none:"—" }}{% if percent and value != None %}%{% endif %}</strong>{% if url %}<a href="{{ url }}">{{ note }}</a>{% else %}<small>{{ note }}</small>{% endif %}</article>
