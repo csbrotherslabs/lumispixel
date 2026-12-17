@@ -74,6 +74,20 @@ class StrategyTests(TestCase):
         MetricSnapshot.objects.filter(definition__key="growth.observed_events").update(refresh_failed_at=timezone.now())
         self.assertIsNone(target_progress(self.admin,row.pk)["actual"])
 
+    def test_cohort_actual_cannot_bypass_workspace_suppression(self):
+        row=self.target(metric="growth.activation_cohort_size")
+        self.approve(row)
+        definitions=sync_registry()
+        period=Period(self.start,self.end)
+        for size in (2,10):
+            run=MetricAggregationRun.objects.create(requested_start=period.start,requested_end=period.end,
+                status=MetricAggregationRun.Status.SUCCEEDED,finished_at=timezone.now())
+            with transaction.atomic():
+                _publish(run,definitions,[Reading("growth.activation_cohort_size",size),
+                    Reading("growth.activated_workspaces",1),Reading("growth.activation_rate",Decimal(100)/size)],
+                    period,timezone.now())
+            self.assertEqual(target_progress(self.admin,row.pk)["actual"], None if size==2 else 10)
+
     def test_zero_target_and_revision_binding(self):
         row=self.target("0")
         self.approve(row)

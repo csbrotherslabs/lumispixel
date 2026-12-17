@@ -14,10 +14,12 @@ from .intelligence_contracts import Period, Reading
 from .intelligence_snapshots import _current_day, _publish, sync_registry
 from .models import MetricAggregationRun
 from .iw14_workspace import TABS
+from .iw3_fixtures import assert_test_database
 
 
 class GrowthBrowserTests(StaticLiveServerTestCase):
     def test_workspace_five_widths_and_themes(self):
+        assert_test_database()
         from playwright.sync_api import sync_playwright, expect
         admin=get_user_model().objects.create_superuser(email="growth-browser@example.test")
         client=Client()

@@ -106,6 +106,25 @@ class GrowthWorkspaceTests(TestCase):
         for table in ("internal_ops_productevent","internal_ops_productworkspaceday","marketplace_platformbooking"):
             self.assertNotIn(table,sql)
 
+    def test_linked_cohort_counts_fail_closed_across_windows(self):
+        self.client.force_login(self.admin)
+        small = Period(self.start,self.start+timedelta(days=1))
+        self.publish(small,[Reading("growth.activation_cohort_size",2),
+            Reading("growth.activated_workspaces",1),Reading("growth.activation_rate",50)])
+        self.publish(self.period,[Reading("growth.activation_cohort_size",62),
+            Reading("growth.activated_workspaces",31),Reading("growth.activation_rate",50)])
+        for days in ("7","30","90"):
+            cards={c["key"]:c for c in self.get("acquisition",days=days).context["metrics"]}
+            for key in ("growth.activation_cohort_size","growth.activated_workspaces","growth.activation_rate"):
+                self.assertIsNone(cards[key]["value"])
+                self.assertEqual(cards[key]["status"],"suppressed")
+        self.publish(self.period,[Reading("growth.retention_cohort_size",20),
+            Reading("growth.retained_workspaces",10),Reading("growth.activity_retention_rate",50)])
+        cards={c["key"]:c for c in self.get("retention").context["metrics"]}
+        for key in ("growth.retention_cohort_size","growth.retained_workspaces","growth.activity_retention_rate"):
+            self.assertIsNone(cards[key]["value"])
+            self.assertEqual(cards[key]["status"],"unavailable")
+
     @override_settings(IW14_EVENT_PROCESSING_ENABLED=True)
     def test_strategy_preview_and_detail_are_read_only_and_scoped(self):
         window={"start":self.start.date().isoformat(),"end":self.end.date().isoformat()}

@@ -16,6 +16,7 @@ from .intelligence_contracts import REGISTRY, Period, authorize_actor, fresh_act
 from .intelligence_snapshots import read_snapshot
 from .iw13_services import _lock_identities
 from .iw14_events import _enabled
+from .iw14_privacy import COHORT_FAMILY, target_cohort_value
 from .models import ApprovalRequest, GrowthPlan
 
 K = GrowthPlan.Kind
@@ -251,6 +252,8 @@ def target_progress(actor, identifier):
     if not observation or observation["status"]!="measured" or observation["value"] is None:
         return result
     actual,target=observation["value"],Decimal(data["value"])
+    if data["metric"] in COHORT_FAMILY and target_cohort_value(current,data["metric"],period) != actual:
+        return result
     met=actual>=target if data["direction"]=="increase" else actual<=target
     # Ratio is descriptive actual / target, not a score; zero has no ratio.
     with localcontext() as context:

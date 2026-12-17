@@ -16,6 +16,7 @@ from .intelligence_reconciliation import WEIGHTED
 from .intelligence_snapshots import _current_day
 from .iw14_contracts import EXACT_WINDOW_KEYS, MARKETING_FINANCE_KEYS
 from .iw14_events import _enabled
+from .iw14_privacy import COHORT_FAMILY, cohort_summary
 from .iw14_strategy import list_plans, read_plan, target_progress
 
 # A fixed presentation catalog; never accept client-supplied metric keys.
@@ -74,7 +75,6 @@ TABS = {
     "strategy": ("Strategy","bi-bullseye","Governed targets, campaigns, initiatives and experiment proposals.", (),None),
 }
 MISSING = {"value":None,"status":"unavailable","calculated_at":None,"run_id":None}
-COHORT_MINIMUM = 10
 
 
 def _can(actor,key):
@@ -91,6 +91,8 @@ def _report(actor, specs, trend_key, period, currency):
     specs=[spec for spec in specs if _can(actor,spec[0])]
     keys={key for key,_,_ in specs}
     for key in tuple(keys):
+        if key in COHORT_FAMILY and all(_can(actor, k) for k in COHORT_FAMILY[key]):
+            keys.update(COHORT_FAMILY[key])
         if key in WEIGHTED:
             components=WEIGHTED[key][:2]
             if all(_can(actor,k) for k in components):
@@ -125,8 +127,6 @@ def _report(actor, specs, trend_key, period, currency):
             coverage=len(pairs)
             value=sum(a["value"] for a,b in pairs)*scale/total if coverage==len(starts) and total else None
             selected=[r for pair in pairs for r in pair]
-            if value is not None and key in ("growth.activation_rate","growth.activity_retention_rate") and total<COHORT_MINIMUM:
-                return None,"suppressed",coverage,len(starts),None
         else:
             if contract.kind=="flow" and (key in EXACT_WINDOW_KEYS or contract.unit=="percent") and not exact_window and len(starts)>1:
                 return None,"unavailable",0,1,None
@@ -141,12 +141,15 @@ def _report(actor, specs, trend_key, period, currency):
     cards=[]
     for key,label,icon in specs:
         contract=REGISTRY[key]
-        value,status,coverage,expected,observed=summary(key,daily,starts)
-        # Never sum exact distincts or percentages; fall back to an exact slice only.
-        if contract.kind=="flow" and (status=="unavailable" or key in EXACT_WINDOW_KEYS):
-            value2,status2,coverage2,expected2,observed2=summary(key,exact,[period.start],True)
-            if status2!="unavailable" or key in EXACT_WINDOW_KEYS:
-                value,status,coverage,expected,observed=value2,status2,coverage2,expected2,observed2
+        if key in COHORT_FAMILY:
+            value,status,coverage,expected,observed=cohort_summary(key,daily,exact,starts)
+        else:
+            value,status,coverage,expected,observed=summary(key,daily,starts)
+            # Never sum exact distincts or percentages; fall back to an exact slice only.
+            if contract.kind=="flow" and (status=="unavailable" or key in EXACT_WINDOW_KEYS):
+                value2,status2,coverage2,expected2,observed2=summary(key,exact,[period.start],True)
+                if status2!="unavailable" or key in EXACT_WINDOW_KEYS:
+                    value,status,coverage,expected,observed=value2,status2,coverage2,expected2,observed2
         display=_format(value,contract.unit,currency if contract.unit=="currency" else "")
         context=("Last closed-day observation" if contract.kind=="stock" else
                  "Exact reporting window" if expected==1 else f"{coverage}/{expected} closed days")
@@ -158,7 +161,10 @@ def _report(actor, specs, trend_key, period, currency):
     if trend_key in keys:
         points=[]
         for day in days:
-            value,status,_,_,_=summary(trend_key,daily,[day.start])
+            if trend_key in COHORT_FAMILY:
+                value,status,_,_,_=cohort_summary(trend_key,daily,{},[day.start])
+            else:
+                value,status,_,_,_=summary(trend_key,daily,[day.start])
             # Stale or suppressed daily observations are not charted as current truth.
             points.append({"date":day.start.date(),"value":value if status=="measured" else None,
                 "display":_format(value,REGISTRY[trend_key].unit),"status":status})
