@@ -164,6 +164,26 @@ jobs:
             iw11-release-evidence.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW13 domain, security and safety PostgreSQL acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw13_foundation apps.internal_ops.iw13_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-domain.log
+          python scripts/report_test_skips.py iw13-domain.log --no-skips
+          python manage.py test apps.internal_ops.test_iw13_security_operations apps.internal_ops.iw13_security_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-security.log
+          python scripts/report_test_skips.py iw13-security.log --no-skips
+          python manage.py test apps.internal_ops.test_iw13_safety_cases apps.internal_ops.iw13_safety_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-safety.log
+          python scripts/report_test_skips.py iw13-safety.log --no-skips
+      - name: Preserve IW13 acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw13-acceptance
+          path: |
+            iw13-domain.log
+            iw13-security.log
+            iw13-safety.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract
         run: |
           set -o pipefail
