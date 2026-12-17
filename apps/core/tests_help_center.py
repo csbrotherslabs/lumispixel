@@ -14,7 +14,8 @@ class HelpCenterSupportFormTests(SimpleTestCase):
         self.assertIsInstance(form.fields["category"].widget, forms.RadioSelect)
         self.assertTrue(form.fields["category"].required)
         self.assertEqual(choices, list(SupportTicket.Category.choices))
-        self.assertEqual(len(choices), 10)
+        self.assertEqual(len(choices), 11)
+        self.assertIn(("safety", "Trust & safety concern"), choices)
 
     def test_category_radio_group_contains_expected_labels(self):
         form = SupportTicketIntakeForm()
@@ -32,6 +33,7 @@ class HelpCenterSupportFormTests(SimpleTestCase):
                 "Bookings & calendar",
                 "Client access",
                 "Technical issue",
+                "Trust & safety concern",
                 "Other",
             ],
         )

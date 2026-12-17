@@ -276,6 +276,43 @@ class IW13FoundationTests(TestCase):
         approval.refresh_from_db()
         self.assertEqual(approval.status, "approved")
 
+    def test_customer_history_and_notification_chrome_recheck_revoked_review_access(self):
+        from apps.accounts.models import ClientProfile
+        from apps.notifications.models import Notification
+        from apps.notifications.visibility import visible_notifications
+        from .customer_privacy import customer_audit_history
+
+        approval = self.request(self.open()).approval
+        customer = User.objects.create_user(email="iw13-history-customer@example.test")
+        ClientProfile.objects.create(user=customer)
+        linked = InternalAuditEvent.objects.create(category="customer", action="internal.customer.view",
+            target_type="accounts.User", target_id=customer.pk, summary="Linked",
+            metadata={"approval_reference": approval.reference})
+        actor = self.executive
+        Notification.objects.filter(recipient=actor).delete()
+        notice = Notification.objects.create(recipient=actor, title="Review", message="Review",
+            action_url=reverse("internal_ops:approval_detail", args=[approval.reference]),
+            metadata={"approval_reference": approval.reference})
+        self.client.force_login(actor)
+        url = reverse("internal_ops:customer_detail", args=[customer.pk])
+        response = self.client.get(url)
+        self.assertContains(response, 'aria-label="Notifications, 1 unread"')
+        self.assertIn(linked.pk, {row["pk"] for row in response.context["recent_customer_activity"]})
+        self.assertIn(linked.pk, {row["event_id"] for row in customer_audit_history(actor, customer.pk)})
+
+        # Preserve broad ordinary Executive capabilities while removing explicit
+        # IW13 department authority; the original Python actor remains stale.
+        engineering = self.users[3].employee_profile
+        InternalRole.objects.filter(pk=engineering.role_id).update(is_executive=True)
+        EmployeeProfile.objects.filter(user=actor).update(
+            department=engineering.department, role=engineering.role)
+        response = self.client.get(url)
+        self.assertContains(response, 'aria-label="Notifications"')
+        self.assertNotContains(response, 'aria-label="Notifications, 1 unread"')
+        self.assertNotIn(linked.pk, {row["pk"] for row in response.context["recent_customer_activity"]})
+        self.assertNotIn(linked.pk, {row["event_id"] for row in customer_audit_history(actor, customer.pk)})
+        self.assertFalse(visible_notifications(actor).filter(pk=notice.pk).exists())
+
     def test_atomic_failure_rolls_back_case_and_remediation(self):
         with patch("apps.internal_ops.governance.record_audit", side_effect=RuntimeError("test")):
             with self.assertRaises(RuntimeError):

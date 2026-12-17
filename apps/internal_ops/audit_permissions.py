@@ -181,15 +181,26 @@ def customer_view_events(user, user_id):
     Approval references in metadata still require the existing record scope.
     The caller must resolve a qualifying customer before using this helper.
     """
+    return _customer_view_events(user, user_id, scope_remediation_audit, visible_approvals)
+
+
+def _customer_view_events_for_current(current, user_id):
+    """Private projection after the outer customer read refreshed its actor."""
+    from .iw13_access import _scope_remediation_audit_for_current
+    from .approval_permissions import _visible_approvals_for_current
+    return _customer_view_events(current, user_id, _scope_remediation_audit_for_current,
+                                 _visible_approvals_for_current)
+
+
+def _customer_view_events(user, user_id, remediation_scope, approval_scope):
     events = InternalAuditEvent.objects.all()
     if not isinstance(user_id, UUID) or not has_capability(user, Capability.CUSTOMER_READ):
         return events.none()
     events = events.filter(category="customer", action="internal.customer.view",
                            target_type="accounts.User", target_id=str(user_id))
-    from .iw13_access import scope_remediation_audit
-    events = scope_remediation_audit(user, events)
+    events = remediation_scope(user, events)
     if not has_capability(user, Capability.APPROVAL_READ_ALL):
-        refs = visible_approvals(user).order_by().values("reference")
+        refs = approval_scope(user).order_by().values("reference")
         events = events.alias(_customer_approval_ref=KeyTextTransform("approval_reference", "metadata")).filter(
             ~Q(metadata__has_key="approval_reference") | Q(_customer_approval_ref__in=refs))
     return events.order_by("-created_at", "-pk")

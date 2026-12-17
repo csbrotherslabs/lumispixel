@@ -137,8 +137,20 @@ def visible_remediation_approvals(actor):
     if not (has_capability(actor, Capability.IW13_REMEDIATION_REVIEW)
             or has_capability(actor, Capability.IW13_REMEDIATION_REQUEST)):
         return approvals.none()
-    current = active_identity(actor)
-    if current is None:
+    return _visible_remediation_approvals_for_current(active_identity(actor))
+
+
+def _visible_remediation_approvals_for_current(current):
+    """Private read selector for an identity freshly loaded by this operation.
+
+    Do not pass a session user or reuse this snapshot across requests. The same
+    strict IW13 identity and capability checks apply, without a second reload.
+    """
+    from .models import ApprovalRequest
+
+    approvals = ApprovalRequest.objects.filter(kind=REMEDIATION_KIND, target_type=REMEDIATION_TARGET)
+    if not (permits(current, Capability.IW13_REMEDIATION_REVIEW)
+            or permits(current, Capability.IW13_REMEDIATION_REQUEST)):
         return approvals.none()
     links = RemediationAction.objects.filter(approval_id__isnull=False, requested_by_id__isnull=False)
     if not permits(current, Capability.IW13_REMEDIATION_REVIEW):
@@ -156,10 +168,19 @@ def visible_remediation_approvals(actor):
 
 def scope_remediation_audit(actor, events):
     """Also restrict generic approval audit rows for broadly privileged readers."""
+    return _scope_remediation_audit(events, visible_remediation_approvals(actor))
+
+
+def _scope_remediation_audit_for_current(current, events):
+    """Use the current operation's trusted identity; retain all record predicates."""
+    return _scope_remediation_audit(events, _visible_remediation_approvals_for_current(current))
+
+
+def _scope_remediation_audit(events, approvals):
     from django.db.models.fields.json import KeyTextTransform
     from .models import ApprovalRequest
     reserved = ApprovalRequest.objects.filter(reserved_approvals()).order_by().values("reference")
-    visible = visible_remediation_approvals(actor).order_by().values("reference")
+    visible = approvals.order_by().values("reference")
     events = events.alias(_iw13_approval_ref=KeyTextTransform("approval_reference", "metadata"))
     direct = Q(target_type="approval_request", target_id__in=reserved)
     linked = Q(metadata__has_key="approval_reference", _iw13_approval_ref__isnull=False, _iw13_approval_ref__in=reserved)

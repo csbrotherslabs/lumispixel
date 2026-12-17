@@ -16,14 +16,25 @@ def own_approval_condition(user, profile):
 
 
 def visible_approvals(user):
+    from .iw13_access import visible_remediation_approvals
+    return _visible_approvals(user, visible_remediation_approvals)
+
+
+def _visible_approvals_for_current(current):
+    """For immediate reads within an operation that reloaded its own actor."""
+    from .iw13_access import _visible_remediation_approvals_for_current
+    return _visible_approvals(current, _visible_remediation_approvals_for_current)
+
+
+def _visible_approvals(user, remediation_scope):
     approvals = ApprovalRequest.objects.all()
     profile = getattr(user, "employee_profile", None) if user.is_authenticated else None
     if not can_enter_internal(user, profile):
         return approvals.none()
     # Dedicated IW13 reviews have their own bound-record scope, including for
     # existing broad Executive approval readers.
-    from .iw13_access import reserved_approvals, visible_remediation_approvals
-    iw13 = visible_remediation_approvals(user).order_by().values("pk")
+    from .iw13_access import reserved_approvals
+    iw13 = remediation_scope(user).order_by().values("pk")
     ordinary = ~reserved_approvals()
     if has_capability(user, Capability.APPROVAL_READ_ALL, profile):
         return approvals.filter(ordinary | Q(pk__in=iw13))

@@ -21,13 +21,23 @@ def noninternal_notifications(queryset):
 
 
 def visible_notifications(user):
+    return _visible_notifications(user, visible_approvals)
+
+
+def _visible_notifications_for_current(current):
+    """Read-only chrome using a fresh identity loaded in this request."""
+    from apps.internal_ops.approval_permissions import _visible_approvals_for_current
+    return _visible_notifications(current, _visible_approvals_for_current)
+
+
+def _visible_notifications(user, approval_scope):
     rows = Notification.objects.filter(recipient=user)
     profile = getattr(user, "employee_profile", None)
     if not can_enter_internal(user, profile):
         return noninternal_notifications(rows)
     # Require a current record in the same scoped selector used by its page.
     # Legacy or unclassified internal URLs fail closed, including for admins.
-    approvals = visible_approvals(user).order_by().values("reference")
+    approvals = approval_scope(user).order_by().values("reference")
     tickets = visible_tickets(user).order_by().values("reference")
     alerts = visible_system_alerts(user, profile).order_by().values("key")
     approval = (Q(action_url__startswith="/internal/approvals/")

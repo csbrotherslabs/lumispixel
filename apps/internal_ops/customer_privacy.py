@@ -8,7 +8,7 @@ from django.db.models import Q
 from apps.accounts.models import User
 from .access import Capability, fresh_capability_actor, has_capability
 from .customer_identity import _facts, _member_rows
-from .audit_permissions import customer_view_events
+from .audit_permissions import _customer_view_events_for_current
 from .support_permissions import visible_tickets
 from .models import SupportTicket
 
@@ -128,4 +128,4 @@ def customer_audit_history(actor, user_id, *, size=10):
         return None
     return tuple({"event_id": event["pk"], "actor_id": event["actor_id"],
                   "created_at": event["created_at"], "summary": "Viewed customer account"}
-                 for event in customer_view_events(current, user_id).values("pk", "actor_id", "created_at")[:size])
+                 for event in _customer_view_events_for_current(current, user_id).values("pk", "actor_id", "created_at")[:size])
