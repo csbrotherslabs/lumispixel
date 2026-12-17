@@ -75,6 +75,12 @@ def validate_request(*, user, kind, risk, title, reason, target_type, target_id,
         if case is None or not has_available_evidence(case, current, require_source_access=True):
             raise PermissionError("Remediation unavailable.")
 
+    if name in ("privacy", "compliance"):
+        from .iw13_governance import review_ready
+        case = scoped_records(current, domain).filter(pk=case_id, revision=action.case_revision).first()
+        if case is None or not review_ready(name, case, current):
+            raise PermissionError("Remediation unavailable.")
+
 
 def bind_approval(approval):
     """Single transactional bind BEFORE existing approval audit/notification."""

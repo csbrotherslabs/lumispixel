@@ -139,6 +139,13 @@ class SafetyReferral(models.Model):
         constraints = [models.CheckConstraint(condition=Q(kind__in=TrustSafetyCase.Kind.values), name="iw13_safe_referral_kind")]
 
 
+class GovernanceStatus(models.TextChoices):
+    OPEN = "open", "Intake"
+    REVIEW = "review", "In review"
+    RESOLVED = "resolved", "Disposition recorded"
+    CLOSED = "closed", "Independently closed"
+
+
 class PrivacyRequest(CaseIdentity):
     class Kind(models.TextChoices):
         ACCESS = "access", "Access"
@@ -149,10 +156,29 @@ class PrivacyRequest(CaseIdentity):
         OTHER = "other", "Other privacy request"
 
     kind = models.CharField(max_length=20, choices=Kind.choices)
+    status = models.CharField(max_length=12, choices=GovernanceStatus.choices, default=GovernanceStatus.OPEN)
+    subject = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    source_ticket = models.OneToOneField("internal_ops.SupportTicket", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    biometric_request = models.OneToOneField("visual_search.ClientBiometricDeletionRequest", on_delete=models.SET_NULL,
+                                            null=True, blank=True, related_name="+")
+    identity_verified_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    disposition = models.CharField(max_length=24, blank=True, default="")
+    reviewed_remediation = models.ForeignKey("RemediationAction", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta(CaseIdentity.Meta):
-        constraints = [models.CheckConstraint(condition=Q(kind__in=(
-            "access", "correction", "erasure", "restriction", "portability", "other")), name="iw13_priv_kind")]
+        indexes = [*CaseIdentity.Meta.indexes, models.Index(fields=["status", "due_at"], name="iw13_priv_due_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=("access", "correction", "erasure", "restriction", "portability", "other")), name="iw13_priv_kind"),
+            models.CheckConstraint(condition=Q(status__in=GovernanceStatus.values), name="iw13_priv_status"),
+            models.CheckConstraint(condition=Q(source_ticket__isnull=True) | Q(biometric_request__isnull=True), name="iw13_priv_single_source"),
+            models.CheckConstraint(condition=Q(biometric_request__isnull=True) | Q(kind="erasure"), name="iw13_priv_bio_kind"),
+            models.CheckConstraint(condition=Q(status__in=("open", "review"), disposition="", reviewed_remediation__isnull=True, closed_at__isnull=True)
+                | Q(status="resolved", disposition__in=("referred", "verified_scope"), reviewed_remediation__isnull=False, closed_at__isnull=True)
+                | Q(status="closed", disposition__in=("referred", "verified_scope"), reviewed_remediation__isnull=False, closed_at__isnull=False), name="iw13_priv_state"),
+        ]
 
 
 class ComplianceObligation(CaseIdentity):
@@ -161,11 +187,36 @@ class ComplianceObligation(CaseIdentity):
         POLICY = "policy", "Policy review"
         REMEDIATION = "remediation", "Remediation review"
 
+    class DataClass(models.TextChoices):
+        ACCOUNT = "account", "Account records"
+        GALLERY = "gallery", "Gallery content"
+        BIOMETRIC = "biometric", "Biometric records"
+        AUDIT = "audit", "Audit records"
+        AUTOMATION = "automation", "Automation history"
+
     kind = models.CharField(max_length=20, choices=Kind.choices)
+    status = models.CharField(max_length=12, choices=GovernanceStatus.choices, default=GovernanceStatus.OPEN)
+    due_at = models.DateTimeField(null=True, blank=True)
+    data_class = models.CharField(max_length=16, choices=DataClass.choices, blank=True, default="")
+    retention_days = models.PositiveIntegerField(null=True, blank=True)
+    policy_version = models.PositiveIntegerField(null=True, blank=True)
+    hold_active = models.BooleanField(default=False)
+    reviewed_remediation = models.ForeignKey("RemediationAction", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta(CaseIdentity.Meta):
-        constraints = [models.CheckConstraint(condition=Q(kind__in=("retention", "policy", "remediation")),
-                                              name="iw13_comp_kind")]
+        indexes = [*CaseIdentity.Meta.indexes, models.Index(fields=["status", "due_at"], name="iw13_comp_due_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=("retention", "policy", "remediation")), name="iw13_comp_kind"),
+            models.CheckConstraint(condition=Q(status__in=GovernanceStatus.values), name="iw13_comp_status"),
+            models.CheckConstraint(condition=Q(data_class="", retention_days__isnull=True, policy_version__isnull=True)
+                | Q(kind="retention", data_class__in=("account", "gallery", "biometric", "audit", "automation"), retention_days__gte=1, retention_days__isnull=False, policy_version__gte=1, policy_version__isnull=False), name="iw13_comp_retention"),
+            models.UniqueConstraint(fields=["data_class", "policy_version"], condition=Q(policy_version__isnull=False), name="iw13_comp_version"),
+            models.CheckConstraint(condition=Q(status__in=("open", "review"), reviewed_remediation__isnull=True, closed_at__isnull=True)
+                | Q(status="resolved", reviewed_remediation__isnull=False, closed_at__isnull=True)
+                | Q(status="closed", reviewed_remediation__isnull=False, closed_at__isnull=False), name="iw13_comp_state"),
+        ]
 
 
 CASE_FIELDS = ("security_incident", "safety_case", "privacy_request", "compliance_obligation")

@@ -104,7 +104,7 @@ def assign_case(actor, name, case_id, *, assignee_id, expected_revision):
     row = _locked_case(current, domain, case_id, Capability.IW13_CASE_ASSIGN)
     if row.revision != expected_revision:
         raise ValueError("Case changed; reload before assigning.")
-    if name in ("security", "safety") and row.status in ("resolved", "closed", "reviewed"):
+    if row.status in ("resolved", "closed", "reviewed"):
         raise ValueError("Reviewed or resolved investigations cannot be reassigned.")
     if candidate:
         person = EmployeeProfile.objects.select_related("user", "role", "department").filter(
@@ -139,7 +139,7 @@ def link_evidence(actor, name, case_id, *, event_id):
     current = _lock_identities(actor)
     row = _locked_case(current, domain, case_id, domain.manage, Capability.IW13_EVIDENCE_LINK,
                        Capability.IW13_EVIDENCE_READ)
-    if name == "safety" and row.status in ("reviewed", "resolved", "closed"):
+    if name in ("safety", "privacy", "compliance") and row.status in ("reviewed", "resolved", "closed"):
         raise ValueError("Investigation no longer accepts evidence.")
     source = _source(current, event_id)
     if source is None:
@@ -152,7 +152,7 @@ def link_evidence(actor, name, case_id, *, event_id):
     reference, created = EvidenceReference.objects.get_or_create(
         **{domain.field: row, "source_event": source}, defaults={"linked_by": current})
     if created:
-        if name == "safety":
+        if name in ("safety", "privacy", "compliance"):
             row.revision += 1
             row.save(update_fields=["revision", "updated_at"])
         _audit(current, name, row, "evidence_link", evidence_reference=str(reference.pk))
@@ -192,12 +192,16 @@ def request_remediation(actor, name, case_id, *, kind, expected_revision):
         raise ValueError("Invalid remediation classification.")
     if type(expected_revision) is not int or row.revision != expected_revision:
         raise ValueError("Case changed; reload before requesting review.")
-    if name in ("security", "safety") and row.status in ("resolved", "closed", "reviewed"):
+    if row.status in ("resolved", "closed", "reviewed"):
         raise ValueError("Investigation no longer accepts review proposals.")
     if name == "safety":
         from .iw13_safety import has_available_evidence
         if row.status not in ("investigating", "escalated") or not has_available_evidence(row, current, require_source_access=True):
             raise ValueError("Investigation and available evidence are required before proposing review.")
+    if name in ("privacy", "compliance"):
+        from .iw13_governance import review_ready
+        if not review_ready(name, row, current):
+            raise ValueError("Governance review prerequisites are missing.")
     existing = RemediationAction.objects.filter(**{domain.field: row}, kind=kind,
                                                case_revision=row.revision).first()
     if existing is not None:

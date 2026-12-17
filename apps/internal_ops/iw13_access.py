@@ -44,13 +44,19 @@ AUDIT_ACTIONS = {
     "remediation_request": "Requested independent remediation review",
     "observation_link": "Linked a minimized security observation",
     "transition": "Changed investigation state",
+    "governance_intake": "Recorded authenticated request intake",
+    "governance_config": "Configured governance review",
+    "governance_hold": "Changed retention review hold",
+    "governance_read": "Read minimized governance source status",
     "referral_link": "Linked a minimized support referral",
     "referral_read": "Read a restricted support referral",
 }
 
 
 def domain_audit_actions(name):
-    domain_only = {"observation_link": ("security",), "transition": ("security", "safety"),
+    domain_only = {"observation_link": ("security",), "transition": tuple(DOMAINS),
+                   "governance_intake": ("privacy",), "governance_config": ("privacy", "compliance"),
+                   "governance_hold": ("compliance",), "governance_read": ("privacy",),
                    "referral_link": ("safety",), "referral_read": ("safety",)}
     return tuple(action for action in AUDIT_ACTIONS if name in domain_only.get(action, DOMAINS))
 

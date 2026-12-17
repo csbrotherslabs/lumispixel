@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError, PermissionDenied, SuspiciousFileOperation
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.core.paginator import Paginator
 from django.views.decorators.cache import never_cache
 from django.db import transaction
@@ -183,6 +183,18 @@ def support_ticket_detail(request, reference):
     reopen_token = new_reply_token(request.user, ticket, "reopen")
     if request.method == "POST":
         action = request.POST.get("action", "reply")
+        if action == "privacy_request":
+            # Dedicated signed action; no ticket reply, attachment or status mutation.
+            from apps.internal_ops.iw13_governance import submit_privacy_request
+            try:
+                reply_key(request.user, ticket, action, request.POST.get("reply_token", ""))
+            except signing.BadSignature:
+                return JsonResponse({"error": "Invalid request token."}, status=400)
+            try:
+                receipt = submit_privacy_request(request.user, kind=request.POST.get("kind"), ticket_id=ticket.pk)
+            except ValueError:
+                return JsonResponse({"error": "Invalid privacy classification."}, status=400)
+            return JsonResponse({"receipt": str(receipt)}, status=202)
         posted_token = request.POST.get("reply_token", "")
         nonce = None
         if posted_token or settings.SUPPORT_REQUIRE_SIGNED_MUTATIONS:
@@ -279,6 +291,7 @@ def support_ticket_detail(request, reference):
         "reply_error": reply_error,
         "reply_token": token,
         "reopen_token": reopen_token,
+        "privacy_token": new_reply_token(request.user, ticket, "privacy_request"),
     })
 
 
