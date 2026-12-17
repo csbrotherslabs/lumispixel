@@ -37,6 +37,19 @@
       </form>
     {% endif %}
   </section>
+  {% if privacy_eligible %}
+  <section class="hc2-card hc2-body mt-3" aria-labelledby="privacy-intake-title">
+    <header class="hc-premium-form-heading"><h2 id="privacy-intake-title">Privacy &amp; data rights</h2><p>Request a dedicated privacy review of this support request.</p></header>
+    {% for message in messages %}{% if "privacy-intake" in message.tags %}<p class="hc2-errors" role="alert">{{ message }}</p>{% endif %}{% endfor %}
+    {% if privacy_receipt %}<div class="hc2-success" role="status"><strong>Privacy request received</strong><p>Your receipt: {{ privacy_receipt }}</p><small>Receipt confirms intake, not completion of your request.</small></div>
+    {% else %}<details class="hc2-context"><summary>Submit a privacy request</summary>
+      <form method="post" class="hc2-field">{% csrf_token %}<input type="hidden" name="action" value="privacy_request"><input type="hidden" name="presentation" value="html"><input type="hidden" name="reply_token" value="{{ privacy_token }}">
+        <label for="privacy-kind">Request type</label><select class="hc-field" name="kind" id="privacy-kind" required><option value="">Choose request type</option>{% for value,label in privacy_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+        <button type="submit" class="hc2-submit">Submit for review</button>
+      </form>
+    </details>{% endif %}
+  </section>
+  {% endif %}
   <p class="hc4-footer"><i class="bi bi-shield-check" aria-hidden="true"></i> Private support conversation · Updated {{ ticket.updated_at|date:"M j, Y g:i A" }}</p>
 </section>
 {% endblock %}

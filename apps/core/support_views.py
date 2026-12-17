@@ -186,14 +186,26 @@ def support_ticket_detail(request, reference):
         if action == "privacy_request":
             # Dedicated signed action; no ticket reply, attachment or status mutation.
             from apps.internal_ops.iw13_governance import submit_privacy_request
+            html = request.POST.get("presentation") == "html"
+            def privacy_error(message):
+                if html:
+                    messages.error(request, message, extra_tags="privacy-intake")
+                    return redirect("support_ticket_detail", reference=ticket.reference)
+                return JsonResponse({"error": message}, status=400)
             try:
                 reply_key(request.user, ticket, action, request.POST.get("reply_token", ""))
             except signing.BadSignature:
-                return JsonResponse({"error": "Invalid request token."}, status=400)
+                return privacy_error("Invalid request token.")
             try:
                 receipt = submit_privacy_request(request.user, kind=request.POST.get("kind"), ticket_id=ticket.pk)
             except ValueError:
-                return JsonResponse({"error": "Invalid privacy classification."}, status=400)
+                return privacy_error("Invalid privacy classification.")
+            except PermissionDenied:
+                if not html:
+                    raise
+                return privacy_error("Privacy request unavailable. Check your account verification or start a new primary support request.")
+            if html:
+                return redirect("support_ticket_detail", reference=ticket.reference)
             return JsonResponse({"receipt": str(receipt)}, status=202)
         posted_token = request.POST.get("reply_token", "")
         nonce = None
@@ -282,6 +294,12 @@ def support_ticket_detail(request, reference):
             | Q(customer_last_read_at=newest.created_at, customer_last_read_comment_id__lt=newest.pk)
         ).update(customer_last_read_at=newest.created_at, customer_last_read_comment_id=newest.pk)
     initial_attachments = ticket.attachments.filter(comment__isnull=True, is_internal=False).order_by("created_at","pk")[:25]
+    from apps.internal_ops.iw13_models import PrivacyRequest
+    privacy_eligible = bool(request.user.can_login and request.user.email_verified
+        and request.user.account_status == request.user.AccountStatus.ACTIVE
+        and not request.user.required_password_reset and not ticket.duplicate_of_id)
+    privacy_receipt = (PrivacyRequest.objects.filter(source_ticket=ticket, subject=request.user)
+        .values_list("pk", flat=True).first() if privacy_eligible else None)
     return render(request, "core/support_ticket_detail.html", {
         "ticket": ticket,
         "conversation": conversation,
@@ -291,7 +309,10 @@ def support_ticket_detail(request, reference):
         "reply_error": reply_error,
         "reply_token": token,
         "reopen_token": reopen_token,
-        "privacy_token": new_reply_token(request.user, ticket, "privacy_request"),
+        "privacy_token": new_reply_token(request.user, ticket, "privacy_request") if privacy_eligible else "",
+        "privacy_eligible": privacy_eligible,
+        "privacy_receipt": privacy_receipt,
+        "privacy_choices": PrivacyRequest.Kind.choices,
     })
 
 
