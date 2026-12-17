@@ -22,3 +22,15 @@ Use PostgreSQL for the final command and Playwright Chromium installed. Optional
 ## Owner-reported local results — 2026-12-17
 
 Implementation candidate `f9a9cd5a14a8b5ce1410013eb408c3944e312035`; remote branch HEAD verified identical before this documentation update. Owner supplied three successful single-test summaries using `test_lumispixel_local`: 1/1 in 4.519 seconds, 1/1 in 4.476 seconds, 1/1 in 23.096 seconds (3 passing executions, 32.091 seconds total). Exact commands, test labels and local checkout SHA not supplied; cannot independently identify Chromium, concurrency or functional coverage, or establish that three distinct tests ran. Consolidated functional regression, separate SQLite/system/migration output and manual visual review remain unconfirmed. No CI, PR, merge or deployment. Await clarification and explicit Batch F authorization.
+
+## Owner-directed sidebar refinement — 2026-12-17
+
+Parent `3ec73074baec1483692b7da7251fdc96b59a0285`; unchanged dev baseline, same feature branch. In `templates/internal_ops/base.html`, move the entire existing capability-gated Growth Intelligence link immediately after Command Center, then move the existing disabled Reports placeholder after it and rename its visible label and title to Reporting Center. It remains a noninteractive span with “Soon”, no href/tab stop. Existing Growth label, capability condition, URL, icon and active/ARIA state are unchanged; remaining navigation order and sections are unchanged. No access, routes, CSS, JS, migrations or reporting functionality changed.
+
+Extend `apps/internal_ops/tests_sidebar.py` to assert the administrator's complete navigation order, the disabled non-link placeholder and unchanged Growth route; existing IW14 workspace tests retain denied-role coverage. Local static checks passed: Python AST parse of changed tests, exact equality of unaffected template content, intact Growth block and template-tag multiset, exact label-only placeholder change and new top order. Django is not installed and no full checkout is present in this workspace; rendered Django and responsive browser tests remain pending. Targeted local follow-up:
+
+```
+python manage.py test apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_leadership_navigation_precedes_operations apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_shared_shell_accessibility_contract apps.internal_ops.test_iw14_workspace.GrowthWorkspaceTests.test_authorized_navigation_and_six_tabs --settings=config.settings_test --noinput
+```
+
+Existing 13 workflow trigger definitions inspected: no push trigger targets this feature branch; PR remains deferred. No workflow changes, remote CI, merge or deployment authorized. Continue toward Batch F only after owner approval.
