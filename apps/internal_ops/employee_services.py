@@ -41,9 +41,9 @@ def can_assign_executive_role(user, employee=None):
 
 
 def _privileged_assignment(department, role):
-    return bool((department and department.code in {"executive", "human-resources"})
+    return bool((department and department.code in {"executive", "human-resources", "trust-safety"})
                 or (role and (role.is_executive or
-                    (role.department_id and role.department.code in {"executive", "human-resources"}))))
+                    (role.department_id and role.department.code in {"executive", "human-resources", "trust-safety"}))))
 
 
 def can_manage_employee_target(user, target, actor=None):
@@ -87,7 +87,7 @@ def _assignment(department, role, *, active, actor_user, actor_employee):
     if role and role.department_id and role.department_id != getattr(department, "pk", None):
         raise EmployeeManagementError("The role belongs to a different department.")
     if _privileged_assignment(department, role) and not can_assign_executive_role(actor_user, actor_employee):
-        raise PermissionError("Only Executive or a superuser may assign Executive or HR privileges.")
+        raise PermissionError("Only Executive or a superuser may assign protected organizational privileges.")
     return department, role
 
 

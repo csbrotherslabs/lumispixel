@@ -11,6 +11,8 @@ from .access import Capability, can_enter_internal, has_capability, can_view_sys
 from .approval_permissions import scope_approval_audit, visible_approvals
 from .record_permissions import scope_employee_system_audit
 from .models import InternalAuditEvent
+from .iw13_access import (AUDIT_ACTIONS, DOMAINS, audit_condition, reserved_case_audit,
+                          scope_remediation_audit)
 
 
 # Exact action/category/target contracts. New writers require explicit review.
@@ -72,6 +74,8 @@ CONTRACTS = {
     "automation.email.resolve": ("system", "email_delivery", "Recorded email outcome"),
     "automation.email.provider_lookup": ("system", "email_delivery", "Requested provider evidence lookup"),
     "audit.export.csv": ("security", "internal_audit_event", "Exported audit trail"),
+    **{f"iw13.{name}.{action}": ("security", domain.target, label)
+       for name, domain in DOMAINS.items() for action, label in AUDIT_ACTIONS.items()},
 }
 
 
@@ -86,11 +90,13 @@ def visible_audit_events(user, events):
     profile = getattr(user, "employee_profile", None)
     if not can_enter_internal(user, profile):
         return events.none()
+    iw13 = audit_condition(user)
+    events = events.filter(~reserved_case_audit() | iw13)
     if user.is_superuser:
-        return events
+        return scope_remediation_audit(user, events)
     # Keep the earlier record scopes, then positively authorize known events.
     events = scope_employee_system_audit(user, scope_approval_audit(user, events))
-    allowed = Q(category="access", actor_id=profile.pk)
+    allowed = Q(category="access", actor_id=profile.pk) | iw13
     if has_capability(user, Capability.APPROVAL_READ_ALL, profile):
         allowed |= Q(category="access")
     allowed |= Q(category="security", target_type="approval_request")
@@ -178,6 +184,8 @@ def customer_view_events(user, user_id):
         return events.none()
     events = events.filter(category="customer", action="internal.customer.view",
                            target_type="accounts.User", target_id=str(user_id))
+    from .iw13_access import scope_remediation_audit
+    events = scope_remediation_audit(user, events)
     if not has_capability(user, Capability.APPROVAL_READ_ALL):
         refs = visible_approvals(user).order_by().values("reference")
         events = events.alias(_customer_approval_ref=KeyTextTransform("approval_reference", "metadata")).filter(

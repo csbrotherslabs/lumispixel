@@ -130,6 +130,7 @@ class ApprovalRequest(models.Model):
         ACCOUNT_RESTRICTION = "account_restriction", "Account restriction"
         EMPLOYEE_ACCESS = "employee_access", "Employee access change"
         DATA_EXPORT = "data_export", "Sensitive data export"
+        IW13_REMEDIATION = "iw13_remediation", "Trust & Safety remediation review"
         OTHER = "other", "Other sensitive action"
 
     class Risk(models.TextChoices):
@@ -774,3 +775,8 @@ class ExternalEvidenceQuota(models.Model):
     source = models.CharField(max_length=16, primary_key=True, serialize=False)
     minute = models.DateTimeField()
     accepted = models.PositiveSmallIntegerField(default=0)
+
+
+# Register the typed IW13 foundation with the existing internal_ops app.
+from .iw13_models import (ComplianceObligation, EvidenceReference, PrivacyRequest,
+                          RemediationAction, SecurityIncident, TrustSafetyCase)  # noqa: E402,F401

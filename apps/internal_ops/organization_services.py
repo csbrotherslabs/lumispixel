@@ -14,7 +14,7 @@ SYSTEM_DEPARTMENTS = frozenset({
     "human-resources", "customer-support", "engineering", "ai-operations", "finance",
     "sales", "marketing", "photography-operations", "trust-safety", "executive",
 })
-PROTECTED_DEPARTMENTS = frozenset({"executive", "human-resources"})
+PROTECTED_DEPARTMENTS = frozenset({"executive", "human-resources", "trust-safety"})
 
 
 def _text(value, maximum, label, *, required=True):

@@ -20,8 +20,13 @@ def visible_approvals(user):
     profile = getattr(user, "employee_profile", None) if user.is_authenticated else None
     if not can_enter_internal(user, profile):
         return approvals.none()
+    # Dedicated IW13 reviews have their own bound-record scope, including for
+    # existing broad Executive approval readers.
+    from .iw13_access import reserved_approvals, visible_remediation_approvals
+    iw13 = visible_remediation_approvals(user).order_by().values("pk")
+    ordinary = ~reserved_approvals()
     if has_capability(user, Capability.APPROVAL_READ_ALL, profile):
-        return approvals
+        return approvals.filter(ordinary | Q(pk__in=iw13))
 
     condition = own_approval_condition(user, profile)
     condition |= Q(approver_department_id=profile.department_id)
@@ -34,7 +39,7 @@ def visible_approvals(user):
         domain_kinds.append(ApprovalRequest.Kind.PLAN_OVERRIDE)
     if domain_kinds:
         condition |= Q(kind__in=domain_kinds, target_type="photographer_profile")
-    return approvals.filter(condition)
+    return approvals.filter((ordinary & condition) | Q(pk__in=iw13))
 
 
 def scope_approval_audit(user, events):
@@ -43,7 +48,8 @@ def scope_approval_audit(user, events):
     if not can_enter_internal(user, profile):
         return events.none()
     if has_capability(user, Capability.APPROVAL_READ_ALL, profile):
-        return events
+        from .iw13_access import scope_remediation_audit
+        return scope_remediation_audit(user, events)
 
     references = visible_approvals(user).order_by().values("reference")
     approval_event = Q(target_type="approval_request") | Q(action__startswith="approval.request.")

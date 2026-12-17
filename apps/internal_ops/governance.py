@@ -85,6 +85,11 @@ def can_review_approval(user, employee, approval):
         return False
     if not can_enter_internal(user, employee):
         return False
+    if approval.kind == ApprovalRequest.Kind.IW13_REMEDIATION:
+        from .iw13_approvals import can_review
+        return can_review(user, approval)
+    if approval.target_type.startswith("iw13_"):
+        return False
     if user.is_superuser:
         return True
     if employee.role and employee.role.is_executive:
@@ -124,6 +129,9 @@ def create_approval(*, requester_user, requester_employee, kind, risk_level, tit
         proposed_changes=changes,
         approver_department=approver_department,
     )
+    if kind == ApprovalRequest.Kind.IW13_REMEDIATION:
+        from .iw13_approvals import bind_approval
+        bind_approval(approval)
     record_audit(
         actor=requester_employee,
         category=InternalAuditEvent.Category.SECURITY,
@@ -163,6 +171,10 @@ def decide_approval(*, approval, reviewer_user, reviewer_employee, decision, not
         raise ValueError("Invalid approval decision.")
     if not note.strip():
         raise ValueError("A decision note is required.")
+    if approval.kind == ApprovalRequest.Kind.IW13_REMEDIATION:
+        from .iw13_approvals import lock_review_context, validate_note
+        validate_note(decision, note)
+        lock_review_context(approval, reviewer_user)
     reviewer_user, reviewer_employee = fresh_actor(reviewer_user, reviewer_employee)
     if not can_review_approval(reviewer_user, reviewer_employee, approval):
         raise PermissionError("You are not allowed to review this approval.")
@@ -213,9 +225,13 @@ def cancel_approval(*, approval, requester_user, requester_employee, reason):
     approval = ApprovalRequest.objects.select_for_update().get(pk=approval.pk)
     if approval.status != ApprovalRequest.Status.PENDING:
         raise ValueError("Only pending approvals can be cancelled.")
-    requester_user, requester_employee = fresh_actor(requester_user, requester_employee)
     if not isinstance(reason, str) or not reason.strip():
         raise ValueError("A cancellation reason is required.")
+    if approval.kind == ApprovalRequest.Kind.IW13_REMEDIATION:
+        from .iw13_approvals import lock_cancel_context, validate_note
+        validate_note("cancelled", reason)
+        lock_cancel_context(approval, requester_user)
+    requester_user, requester_employee = fresh_actor(requester_user, requester_employee)
     own = approval.requester_user_id == requester_user.pk or (
         approval.requester_user_id is None and requester_employee is not None
         and approval.requester_id == requester_employee.pk)
