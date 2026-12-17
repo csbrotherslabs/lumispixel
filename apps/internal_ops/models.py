@@ -779,4 +779,4 @@ class ExternalEvidenceQuota(models.Model):
 
 # Register the typed IW13 foundation with the existing internal_ops app.
 from .iw13_models import (ComplianceObligation, EvidenceReference, PrivacyRequest,
-                          RemediationAction, SecurityIncident, TrustSafetyCase)  # noqa: E402,F401
+                          RemediationAction, SecurityIncident, SecurityObservation, TrustSafetyCase)  # noqa: E402,F401

@@ -42,6 +42,8 @@ AUDIT_ACTIONS = {
     "evidence_link": "Linked an authorized evidence reference",
     "evidence_read": "Read a restricted evidence reference",
     "remediation_request": "Requested independent remediation review",
+    "observation_link": "Linked a minimized security observation",
+    "transition": "Changed investigation state",
 }
 
 
@@ -105,7 +107,8 @@ def audit_condition(actor):
     allowed = Q(pk__in=[])
     for name, domain in DOMAINS.items():
         if permits(current, domain.read):
-            actions = tuple(f"iw13.{name}.{suffix}" for suffix in AUDIT_ACTIONS)
+            actions = tuple(f"iw13.{name}.{suffix}" for suffix in AUDIT_ACTIONS
+                            if name == "security" or suffix not in ("observation_link", "transition"))
             allowed |= Q(category="security", target_type=domain.target, action__in=actions,
                          target_id__in=case_hex(scoped_records(current, domain)))
     return allowed

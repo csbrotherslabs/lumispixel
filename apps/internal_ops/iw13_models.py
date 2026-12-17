@@ -1,7 +1,7 @@
 """IW13 foundation: typed case identities and references, not raw evidence.
 
-No domain execution, signal capture, retention, or case lifecycle is enabled by
-these models. All application writes belong to iw13_services.
+No automatic enforcement or retention is enabled. Case writes belong to
+IW13 services; observations are minimized, deduplicated intake evidence.
 """
 import uuid
 
@@ -33,11 +33,47 @@ class SecurityIncident(CaseIdentity):
         MEDIA = "media", "Media security"
         OTHER = "other", "Other security concern"
 
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        INVESTIGATING = "investigating", "Investigating"
+        ESCALATED = "escalated", "Escalated"
+        REVIEWED = "reviewed", "Remediation review approved"
+        RESOLVED = "resolved", "Investigation resolved"
+        CLOSED = "closed", "Post-incident review complete"
+
+    class Severity(models.TextChoices):
+        UNASSESSED = "unassessed", "Not assessed"
+        LOW = "low", "Low"
+        MEDIUM = "medium", "Medium"
+        HIGH = "high", "High"
+        CRITICAL = "critical", "Critical"
+
+    class Disposition(models.TextChoices):
+        NOT_SUBSTANTIATED = "not_substantiated", "Not substantiated"
+        REFERRED = "referred", "Referred for authorized follow-up"
+
     kind = models.CharField(max_length=20, choices=Kind.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    severity = models.CharField(max_length=12, choices=Severity.choices, default=Severity.UNASSESSED)
+    disposition = models.CharField(max_length=24, choices=Disposition.choices, blank=True, default="")
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_remediation = models.ForeignKey("RemediationAction", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
 
     class Meta(CaseIdentity.Meta):
-        constraints = [models.CheckConstraint(condition=Q(kind__in=("account", "access", "media", "other")),
-                                              name="iw13_sec_kind")]
+        indexes = [*CaseIdentity.Meta.indexes, models.Index(fields=["status", "severity", "-created_at"], name="iw13_sec_state_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=("account", "access", "media", "other")), name="iw13_sec_kind"),
+            models.CheckConstraint(condition=Q(status__in=("open", "investigating", "escalated", "reviewed", "resolved", "closed")), name="iw13_sec_status"),
+            models.CheckConstraint(condition=Q(severity__in=("unassessed", "low", "medium", "high", "critical")), name="iw13_sec_severity"),
+            models.CheckConstraint(condition=(
+                Q(status__in=("resolved", "closed"), disposition__in=("not_substantiated", "referred"), resolved_at__isnull=False)
+                | Q(status__in=("open", "investigating", "escalated", "reviewed"), disposition="", resolved_at__isnull=True)
+            ), name="iw13_sec_resolution"),
+            models.CheckConstraint(condition=(Q(status="closed", closed_at__isnull=False) | (~Q(status="closed") & Q(closed_at__isnull=True))), name="iw13_sec_closed"),
+        ]
 
 
 class TrustSafetyCase(CaseIdentity):
@@ -153,3 +189,32 @@ class RemediationAction(CaseBound):
                                       condition=Q(**{f"{field}__isnull": False}))
               for i, field in enumerate(CASE_FIELDS)],
         ]
+
+
+class SecurityObservation(models.Model):
+    """An observed minute, NOT an attempt count or verified compromise.
+
+    All categories are server-owned; no user, address, token or payload fields.
+    A bucket can only be promoted into one incident, preserving provenance.
+    """
+    class Kind(models.TextChoices):
+        LOGIN_REJECTED = "login_rejected", "Login rejected"
+        LOGIN_THROTTLED = "login_throttled", "Login throttled"
+        RECOVERY_THROTTLED = "recovery_throttled", "Recovery throttled"
+        VERIFY_REQUIRED = "verify_required", "Verification required"
+        PRIVILEGED_LOGIN = "privileged_login", "Privileged sign-in"
+        MEDIA_DENIED = "media_denied", "Gallery access denied"
+        MEDIA_RECIPIENT = "media_recipient", "Gallery recipient mismatch"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    minute = models.DateTimeField()
+    observed_at = models.DateTimeField(auto_now_add=True)
+    incident = models.ForeignKey(SecurityIncident, on_delete=models.PROTECT, null=True, blank=True, related_name="observations")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "minute"], name="iw13_observation_bucket"),
+            models.CheckConstraint(condition=Q(kind__in=("login_rejected", "login_throttled", "recovery_throttled", "verify_required", "privileged_login", "media_denied", "media_recipient")), name="iw13_observation_kind"),
+        ]
+        indexes = [models.Index(fields=["incident", "-minute", "-id"], name="iw13_obs_incident_idx")]

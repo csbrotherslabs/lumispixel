@@ -12,6 +12,8 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.internal_ops.iw13_security import observe, observe_privileged_login
+
 from .decorators import safe_next_url
 from .forms import ClientSignupForm, EmailAuthenticationForm, PhotographerSignupForm
 from .models import ClientProfile, PhotographerProfile, User
@@ -203,23 +205,27 @@ def login_view(request):
         return redirect(_post_login_url(request, next_url))
     submitted_email = request.POST.get("email", "") if request.method == "POST" else ""
     if request.method == "POST" and _login_throttled(request, submitted_email):
+        observe("login_throttled")
         return HttpResponse("Too many login attempts. Please try again later.", status=429)
     form = EmailAuthenticationForm(request, data=request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.get_user()
         _clear_login_failures(request, submitted_email)
         if not user.email_verified:
+            observe("verify_required")
             _remember_pending_user(request, user)
             _store_auth_flow(request, next_url=next_url, intent=request.session.get(SIGNUP_INTENT_SESSION_KEY, "general"))
             messages.info(request, "Please verify your email address before continuing.")
             return redirect("accounts:verification-pending")
         login(request, user)
+        observe_privileged_login(user)
         request.session.set_expiry(
             settings.SESSION_COOKIE_AGE if form.cleaned_data.get("remember") else 0
         )
         return redirect(_post_login_url(request, next_url))
     if request.method == "POST" and submitted_email:
         _record_login_failure(request, submitted_email)
+        observe("login_rejected")
     return render(request, "login.html", {"form": form, "next": next_url})
 
 

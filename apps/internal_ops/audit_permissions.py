@@ -75,7 +75,8 @@ CONTRACTS = {
     "automation.email.provider_lookup": ("system", "email_delivery", "Requested provider evidence lookup"),
     "audit.export.csv": ("security", "internal_audit_event", "Exported audit trail"),
     **{f"iw13.{name}.{action}": ("security", domain.target, label)
-       for name, domain in DOMAINS.items() for action, label in AUDIT_ACTIONS.items()},
+       for name, domain in DOMAINS.items() for action, label in AUDIT_ACTIONS.items()
+       if name == "security" or action not in ("observation_link", "transition")},
 }
 
 

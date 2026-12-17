@@ -118,3 +118,5 @@ CELERY_BEAT_SCHEDULE = {k:v for k,v in CELERY_BEAT_SCHEDULE.items() if k != "iw5
 # Never inherit live administrative write switches; individual tests opt in.
 IW610_LIFECYCLE_ENABLED = False
 IW612_NOTES_WRITE_ENABLED = False
+
+IW13_SECURITY_OBSERVATIONS_ENABLED = False

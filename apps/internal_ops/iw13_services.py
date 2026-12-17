@@ -104,6 +104,8 @@ def assign_case(actor, name, case_id, *, assignee_id, expected_revision):
     row = _locked_case(current, domain, case_id, Capability.IW13_CASE_ASSIGN)
     if row.revision != expected_revision:
         raise ValueError("Case changed; reload before assigning.")
+    if name == "security" and row.status in ("resolved", "closed", "reviewed"):
+        raise ValueError("Reviewed or resolved investigations cannot be reassigned.")
     if candidate:
         person = EmployeeProfile.objects.select_related("user", "role", "department").filter(
             pk=assignee_id, user_id=candidate["user_id"]).first()
@@ -183,6 +185,8 @@ def request_remediation(actor, name, case_id, *, kind, expected_revision):
         raise ValueError("Invalid remediation classification.")
     if type(expected_revision) is not int or row.revision != expected_revision:
         raise ValueError("Case changed; reload before requesting review.")
+    if name == "security" and row.status in ("resolved", "closed", "reviewed"):
+        raise ValueError("Investigation no longer accepts review proposals.")
     existing = RemediationAction.objects.filter(**{domain.field: row}, kind=kind,
                                                case_revision=row.revision).first()
     if existing is not None:
