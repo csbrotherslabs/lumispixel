@@ -20,3 +20,7 @@ python manage.py test apps.internal_ops.test_iw14_batch_d apps.internal_ops.test
 python manage.py test apps.internal_ops.iw14_concurrency_acceptance --settings=config.settings_test --noinput
 ```
 Use PostgreSQL for last command. Owner review required before Batch E.
+
+## Owner-reported targeted acceptance — 2026-12-17
+
+Implementation candidate `435f7d96b381f55c09995e897c06543cc3f8c2e2`; branch HEAD independently verified identical prior to this documentation update. Owner reported 28/28 local regression tests passing in 8.564 seconds and 1/1 concurrency test passing in 4.316 seconds, both with database `test_lumispixel_local` (29 passing executions, 12.880 seconds total). Accordingly both are recorded as local PostgreSQL test database results, not SQLite; a separate SQLite run, exact local checkout SHA, individual test names, system check and migration-drift output were not supplied. Results owner-reported, not independently executed. Full cross-engine, migration, benchmark, governance and browser acceptance remain pending. CI freeze preserved; await explicit Batch E approval.
