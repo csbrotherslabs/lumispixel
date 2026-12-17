@@ -18,3 +18,7 @@ python manage.py test apps.internal_ops.test_iw14_workspace apps.internal_ops.te
 python manage.py test apps.internal_ops.iw14_browser_acceptance apps.internal_ops.iw14_concurrency_acceptance --settings=config.settings_test --noinput
 ```
 Use PostgreSQL for the final command and Playwright Chromium installed. Optional `IW14_BROWSER_ARTIFACT_DIR` directory for synthetic screenshots. No migration required. Next: owner reviews functional/browser evidence and authorizes F; no remote CI or merge until separately authorized.
+
+## Owner-reported local results — 2026-12-17
+
+Implementation candidate `f9a9cd5a14a8b5ce1410013eb408c3944e312035`; remote branch HEAD verified identical before this documentation update. Owner supplied three successful single-test summaries using `test_lumispixel_local`: 1/1 in 4.519 seconds, 1/1 in 4.476 seconds, 1/1 in 23.096 seconds (3 passing executions, 32.091 seconds total). Exact commands, test labels and local checkout SHA not supplied; cannot independently identify Chromium, concurrency or functional coverage, or establish that three distinct tests ran. Consolidated functional regression, separate SQLite/system/migration output and manual visual review remain unconfirmed. No CI, PR, merge or deployment. Await clarification and explicit Batch F authorization.
