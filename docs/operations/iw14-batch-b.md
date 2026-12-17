@@ -19,3 +19,7 @@ python manage.py test apps.internal_ops.test_iw14_batch_b apps.internal_ops.test
 python manage.py test apps.internal_ops.iw14_concurrency_acceptance --settings=config.settings_test --noinput
 ```
 Use PostgreSQL for final command; full producer/browser regression and realistic PostgreSQL source query benchmarks remain mandatory at final acceptance. Retention/deletion rules, full historic producer coverage, consent approval, marketing attribution and paid truth not yet certified. No live activation. Next: owner reviews acceptance before Batch C.
+
+## Owner-reported targeted acceptance — 2026-12-17
+
+Implementation candidate `41c186f404673e158f3bb1d89d50150eacfb01c5`; branch HEAD independently verified identical to candidate before this documentation update. Owner supplied local test summaries: SQLite/in-memory default database, 17 tests passed in 6.339 seconds; PostgreSQL test database `test_lumispixel_local`, 1 test passed in 3.888 seconds. Total 18 passing test executions, 10.227 seconds. Exact local checkout SHA, individual test names and separate system-check and migration-drift output were not supplied. These are owner-reported results, not independently executed tests. Final broader regression, realistic query performance, governance and browser acceptance remain pending. No remote CI, PR, merge or deployment authorized. Await explicit Batch C approval.
