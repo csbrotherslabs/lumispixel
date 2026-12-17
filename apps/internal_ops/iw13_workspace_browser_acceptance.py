@@ -86,23 +86,39 @@ class WorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                             if path in (routes[1],routes[2],routes[4]):
                                 trigger=page.get_by_role("button",name="New case",exact=True)
                                 register=page.locator("[aria-labelledby=register-title]")
-                                before=register.bounding_box()
+                                # At 320px the trigger is below the fold. Playwright's
+                                # click scrolls it into view; that is not a layout shift.
+                                trigger.scroll_into_view_if_needed()
+                                expect(trigger).to_be_in_viewport(ratio=1)
+                                document_bounds = """el => {
+                                  const r = el.getBoundingClientRect();
+                                  return {x:r.x+window.scrollX, y:r.y+window.scrollY,
+                                          width:r.width, height:r.height};
+                                }"""
+                                before=register.evaluate(document_bounds)
+                                scroll_before=page.evaluate("({x:window.scrollX,y:window.scrollY})")
                                 trigger.click()
                                 dialog=page.get_by_role("dialog",name="New case")
                                 expect(dialog).to_be_visible()
                                 expect(dialog.get_by_label("Classification",exact=True)).to_be_focused()
-                                after=register.bounding_box()
+                                after=register.evaluate(document_bounds)
                                 for key in ("x","y","width","height"):
                                     self.assertAlmostEqual(before[key],after[key],delta=1)
+                                scroll_after=page.evaluate("({x:window.scrollX,y:window.scrollY})")
+                                for axis in ("x","y"):
+                                    self.assertAlmostEqual(scroll_before[axis],scroll_after[axis],delta=1)
                                 self.assertTrue(dialog.evaluate("""el => {
                                   const r=el.getBoundingClientRect();
                                   return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1;
                                 }"""))
                                 if os.getenv("IW13_BROWSER_SCREENSHOT_DIR"):
-                                    page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],f"iw13-{route_slug}-{width}-dialog-dark.png"),full_page=True)
+                                    page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],f"iw13-{route_slug}-{width}-dialog-dark.png"),full_page=False)
                                 page.keyboard.press("Escape")
                                 expect(dialog).not_to_be_visible()
                                 expect(trigger).to_be_focused()
+                                scroll_closed=page.evaluate("({x:window.scrollX,y:window.scrollY})")
+                                for axis in ("x","y"):
+                                    self.assertAlmostEqual(scroll_before[axis],scroll_closed[axis],delta=1)
                                 page.evaluate("document.body.setAttribute('data-workspace-theme','light')")
                                 trigger.click()
                                 expect(dialog).to_be_visible()

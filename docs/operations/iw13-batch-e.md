@@ -107,3 +107,11 @@ python manage.py test apps.internal_ops.iw13_workspace_browser_acceptance --sett
 ```
 
 Use PostgreSQL and Playwright Chromium for the second command, optionally set `IW13_BROWSER_SCREENSHOT_DIR` to an existing synthetic artifact folder; inspect the overview, all four registers, populated/empty states and modal at 1440/1024/768/390/320 widths. Prior IW13 accepted candidate evidence remains historical, not certification of this refinement. Existing workflow triggers unchanged and no triggering PR opened. CI frozen pending explicit acceptance authorization; no merge into dev or deployment.
+
+### First local refinement validation and narrow-viewport correction — 2026-12-17
+
+Owner reported `apps.internal_ops.test_iw13_workspace`: 8/8 passing (3.828s), and `apps.internal_ops.iw13_workspace_browser_acceptance`: 1 test in 26.904s, failed with three 320px subtests (security, safety, compliance). The reported viewport-relative register y positions changed by 680/703/714px on click, from below the 900px viewport to around y=415; this is consistent with Playwright scrolling a below-fold trigger into view, not evidence of register reflow. Exact owner checkout SHA not supplied; branch parent verified `b0b611aa3d0fb607f85e674878d23180581416cb`. No functional failures reported. Browser acceptance is not passed.
+
+Correction: explicitly scroll the trigger into view before the test's baseline; compare the register's document-space x/y/width/height at the original 1px tolerance (not viewport coordinates). Independently require scroll position to remain within 1px from the post-scroll baseline when opening and after Escape/return focus. Use a viewport-only modal screenshot so optional evidence capture does not perturb the scroll assertion. Set `preventScroll: true` on the modal's initial classification focus and return focus. Keep every existing viewport, alignment, focus, form, authorization, responsive and actual signed submission check; no domain, permission or workflow changes.
+
+Static Python AST and JavaScript syntax checks passed; runtime rerun pending on owner's environment. Re-run the exact existing Chromium command; no remote CI, merge or deployment authorized.

@@ -33,9 +33,9 @@
     trigger.addEventListener("click", () => {
         if (!dialog.open) {
             dialog.showModal();
-            form.querySelector("select")?.focus();
+            form.querySelector("select")?.focus({preventScroll: true});
         }
     });
     cancel.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("close", () => trigger.focus());
+    dialog.addEventListener("close", () => trigger.focus({preventScroll: true}));
 })();
