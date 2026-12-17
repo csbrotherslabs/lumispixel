@@ -4,8 +4,6 @@ from urllib.parse import urlencode
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Case, Count, F, Q, Subquery, OuterRef, Value, When
-import tempfile
-import zipfile
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponseForbidden, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,6 +13,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import PhotographerProfile
 from apps.core.views import add
+from apps.dashboard.tenant_integrity import consistent
+from apps.internal_ops.iw13_security import observe
 
 from .activity import log_gallery_activity
 from .analytics import track_gallery_event
@@ -290,28 +290,35 @@ def _client_gallery_access(raw_token, request):
     token_hash = AccessToken.digest(raw_token)
     token = (
         AccessToken.objects.select_related("invitation__gallery__photographer", "invitation__gallery__permissions", "invitation__gallery__settings")
-        .filter(token_hash=token_hash)
+        .filter(token_hash=token_hash, invitation__gallery_id__in=consistent(Gallery.objects.all()).order_by().values("pk"))
         .first()
     )
     if not token or token.revoked_at:
+        observe("media_denied")
         raise Http404
     now = timezone.now()
     if token.expires_at and token.expires_at <= now:
+        observe("media_denied")
         raise Http404
 
     invitation = token.invitation
     gallery = invitation.gallery
     if invitation.status not in {GalleryInvitation.Status.PENDING, GalleryInvitation.Status.ACTIVE}:
+        observe("media_denied")
         raise Http404
     if gallery.deleted_at or gallery.archived_at:
+        observe("media_denied")
         raise Http404
     if gallery.status not in {Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED}:
+        observe("media_denied")
         raise Http404
     permissions, settings = _delivery_configuration(gallery)
     if gallery.expires_at and gallery.expires_at <= now and permissions.automatic_gallery_lock:
+        observe("media_denied")
         raise Http404
 
     if not permissions.view_gallery:
+        observe("media_denied")
         raise Http404
     if gallery.visibility != Gallery.Visibility.PUBLIC and not _is_gallery_owner(request, gallery):
         user = request.user
@@ -320,6 +327,7 @@ def _client_gallery_access(raw_token, request):
         if (not getattr(user, "email_verified", False)
                 or not user.email
                 or user.email.strip().casefold() != invitation.email.strip().casefold()):
+            observe("media_recipient")
             raise PermissionDenied
     return token, invitation, gallery, permissions, settings
 
@@ -540,7 +548,7 @@ def record_photo_view(request, photo_id, token=None, public_id=None):
 def client_gallery_photo_media(request, token, photo_id):
     _, _, gallery, _, _ = _client_gallery_access(token, request)
     photo = get_object_or_404(
-        GalleryPhoto,
+        consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
         gallery=gallery,
         is_visible=True,
@@ -555,7 +563,7 @@ def client_gallery_comment(request, token, photo_id):
     if not permissions.comment:
         return HttpResponseForbidden()
     photo = get_object_or_404(
-        GalleryPhoto,
+        consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
         gallery=gallery,
         is_visible=True,
@@ -653,7 +661,7 @@ def client_gallery_favorite(request, token, photo_id):
     if not permissions.favorite_photos:
         return HttpResponseForbidden()
     photo = get_object_or_404(
-        GalleryPhoto,
+        consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
         gallery=gallery,
         is_visible=True,
@@ -716,7 +724,7 @@ def client_gallery_download(request, token, photo_id):
         return HttpResponseForbidden()
 
     photo = get_object_or_404(
-        GalleryPhoto,
+        consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
         gallery=gallery,
         is_visible=True,
@@ -776,33 +784,35 @@ def client_gallery_download_original(request, token, photo_id):
         return HttpResponseForbidden()
 
     photo = get_object_or_404(
-        GalleryPhoto,
+        consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
         gallery=gallery,
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
-    settings = GallerySettings.objects.filter(gallery=gallery).first()
-    if settings and settings.download_limit is not None:
-        used = GalleryAnalyticsEvent.objects.filter(
-            gallery=gallery,
-            visitor_identifier=token_record.token_hash,
-            event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
-        ).count()
-        if used >= settings.download_limit:
-            return HttpResponseForbidden()
+    with transaction.atomic():
+        Gallery.objects.select_for_update().get(pk=gallery.pk)
+        settings = GallerySettings.objects.filter(gallery=gallery).first()
+        if settings and settings.download_limit is not None:
+            used = GalleryAnalyticsEvent.objects.filter(
+                gallery=gallery,
+                visitor_identifier=token_record.token_hash,
+                event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
+            ).count()
+            if used >= settings.download_limit:
+                return HttpResponseForbidden()
 
-    track_gallery_event(
-        gallery=gallery,
-        event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
-        visitor_identifier=token_record.token_hash,
-        session_identifier=_session_identifier(request),
-        user=request.user,
-        photo=photo,
-        source="original_download",
-        metadata={"original": True},
-    )
-    Gallery.objects.filter(pk=gallery.pk).update(download_count=F("download_count") + 1)
+        track_gallery_event(
+            gallery=gallery,
+            event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
+            visitor_identifier=token_record.token_hash,
+            session_identifier=_session_identifier(request),
+            user=request.user,
+            photo=photo,
+            source="original_download",
+            metadata={"original": True},
+        )
+        Gallery.objects.filter(pk=gallery.pk).update(download_count=F("download_count") + 1)
     log_gallery_activity(
         gallery=gallery,
         event_type=GalleryActivity.EventType.PHOTO_DOWNLOADED,
@@ -816,70 +826,9 @@ def client_gallery_download_original(request, token, photo_id):
 
 @require_GET
 def client_gallery_download_all(request, token):
-    token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
-    now = timezone.now()
-    if not permissions.download_images:
-        return HttpResponseForbidden()
-    if permissions.download_expires_at and permissions.download_expires_at <= now:
-        return HttpResponseForbidden()
-    photos = GalleryPhoto.objects.filter(
-        gallery=gallery,
-        is_visible=True,
-        status=GalleryPhoto.Status.COMPLETED,
-    ).order_by("created_at", "pk")
-    photo_count = photos.count()
-    if not photo_count:
-        raise Http404
-    settings = GallerySettings.objects.filter(gallery=gallery).first()
-    if settings and settings.download_limit is not None:
-        used = GalleryAnalyticsEvent.objects.filter(
-            gallery=gallery,
-            visitor_identifier=token_record.token_hash,
-            event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
-        ).count()
-        if used + photo_count > settings.download_limit:
-            return HttpResponseForbidden()
-
-    # Spool larger archives to a temporary file instead of holding an entire
-    # high-resolution gallery in application memory.
-    archive = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024, mode="w+b")
-    used_names = set()
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
-        for photo in photos.iterator():
-            base_name = photo.original_name or f"photo-{photo.pk}.jpg"
-            name, suffix = base_name, 1
-            while name in used_names:
-                stem, dot, ext = base_name.rpartition(".")
-                name = f"{stem or base_name}-{suffix}{dot}{ext}" if dot else f"{base_name}-{suffix}"
-                suffix += 1
-            used_names.add(name)
-            with photo.open_owned_file("rb") as source, bundle.open(name, "w", force_zip64=True) as destination:
-                while True:
-                    chunk = source.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    destination.write(chunk)
-    archive.seek(0)
-    track_gallery_event(gallery=gallery, event_type=GalleryAnalyticsEvent.EventType.GALLERY_DOWNLOAD,
-                        visitor_identifier=token_record.token_hash, session_identifier=_session_identifier(request),
-                        user=request.user, source="invite_link")
-    Gallery.objects.filter(pk=gallery.pk).update(download_count=F("download_count") + photo_count)
-    GalleryAnalyticsEvent.objects.bulk_create([
-        GalleryAnalyticsEvent(
-            photographer=gallery.photographer,
-            gallery=gallery,
-            visitor_identifier=token_record.token_hash,
-            authenticated_user=request.user if request.user.is_authenticated else None,
-            session_identifier=_session_identifier(request),
-            event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
-            related_photo=photo,
-            source="gallery_zip",
-        )
-        for photo in photos
-    ])
-    log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.GALLERY_DOWNLOADED,
-                         actor=request.user, actor_type=GalleryActivity.ActorType.CLIENT)
-    return FileResponse(archive, as_attachment=True, filename=f"{gallery.slug}-gallery.zip", content_type="application/zip")
+    # Compatibility entry point; one canonical, quota-serialized ZIP path.
+    from .download_views import client_gallery_download_all as download_all
+    return download_all(request, token)
 
 
 @require_GET
@@ -988,7 +937,7 @@ def _owner_gallery(request, public_id):
 
 def _owner_photo(request, public_id, photo_id):
     gallery = _owner_gallery(request, public_id)
-    return gallery, get_object_or_404(GalleryPhoto, gallery=gallery, pk=photo_id,
+    return gallery, get_object_or_404(consistent(GalleryPhoto.objects.all()), gallery=gallery, pk=photo_id,
         is_visible=True, status=GalleryPhoto.Status.COMPLETED)
 
 

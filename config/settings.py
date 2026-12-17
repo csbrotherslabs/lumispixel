@@ -419,3 +419,6 @@ IW612_NOTES_WRITE_ENABLED = env_bool("IW612_NOTES_WRITE_ENABLED", False)
 IW9_LEDGER_WORK_MEM_MB = int(os.getenv("IW9_LEDGER_WORK_MEM_MB", "16"))
 if IW9_LEDGER_WORK_MEM_MB not in (0, 4, 16, 32, 64):
     raise ValueError("IW9_LEDGER_WORK_MEM_MB must be 0, 4, 16, 32 or 64.")
+
+# IW13 observation capture is opt-in until deployment/retention acceptance.
+IW13_SECURITY_OBSERVATIONS_ENABLED = env_bool("IW13_SECURITY_OBSERVATIONS_ENABLED", False)

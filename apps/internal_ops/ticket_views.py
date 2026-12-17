@@ -27,6 +27,7 @@ from .employee_services import _lock_provisioning, EmployeeManagementError
 from .support_lifecycle import apply_status, duplicate_target
 from .support_sla import staff_replied
 from .support_productivity import draft_context
+from .iw13_safety import refer_ticket, referral_controls
 
 FINAL = [SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]
 
@@ -273,6 +274,15 @@ def ticket_detail(request, reference):
                     _audit(request,ticket,"update",{"before":before,"after":_version(ticket),"claim":True})
                     events.append(record_event(ticket,"assigned",old_assignee_id=None,assignee_id=actor.pk))
                     success="Ticket assigned to you."
+                elif action == "safety_referral":
+                    version = request.POST.get("version")
+                    if not version or len(version)>4096 or signing.loads(version, salt="support.ticket.version", max_age=3600) != _version(ticket):
+                        raise ValidationError("This request changed. Review the current details and try again.")
+                    try:
+                        refer_ticket(current_user, ticket.pk, kind=request.POST.get("kind"))
+                    except ValueError as exc:
+                        raise ValidationError(str(exc)) from exc
+                    success = "Concern referred to Trust & Safety."
                 elif action == "escalate":
                     if not manager:
                         raise PermissionDenied("Support management access is required.")
@@ -341,6 +351,7 @@ def ticket_detail(request, reference):
         "employee": actor, "is_internal_superuser": request.user.is_superuser, "active_nav": "tickets",
         "ticket": ticket, "can_manage_support": manager, "support_tab": "detail",
         **ticket_context(request.user, ticket), **draft_context(),
+        **referral_controls(current_user, ticket.pk),
         "can_claim": bool(manager and eligible_profile(actor) and ticket.status not in FINAL and not ticket.assignee_id and ticket.queue_id==actor.department_id),
         "customer_360_url": account_link(request.user,ticket.requester_id),
         "safe_related_url": safe_related_url(request, ticket.related_url),

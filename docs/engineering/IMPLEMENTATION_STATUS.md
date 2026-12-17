@@ -5,24 +5,23 @@ GitHub mirror. Verify branch refs and PR state before resuming any story.
 Update this file at each meaningful batch/acceptance/merge; keep detailed evidence
 in the corresponding operations documents and PRs.
 
-## Current snapshot
-
-| Item | Verified state at initialization |
+| Item | Verified state |
 | --- | --- |
-| dev baseline | `84766d7a37dd0a7eb8ce164896009f851dd2911b` — IW12 merged in [PR #1196](https://github.com/csbrotherslabs/lumispixel/pull/1196) |
-| IW13 | [PR #1197](https://github.com/csbrotherslabs/lumispixel/pull/1197), `feature/iw13-trust-safety-compliance`, observed candidate `7bd70de8b75155c5ff659fd21416875b00d9cdc2` |
-| IW13 stage | Batches A–C implemented and owner-approved for CI validation per PR description. PR open; not merged. CI outcome not certified in this snapshot. No automatic enforcement or production change authorized. |
-| Documentation framework | Separate documentation-only branch from the verified dev baseline. Owner approval required before integration. No change to IW13 or dev. |
+| dev baseline | Original IW13 base `84766d7a37dd0a7eb8ce164896009f851dd2911b` (IW12 merged in [PR #1196](https://github.com/csbrotherslabs/lumispixel/pull/1196)); verified dev `5abc6534aa708432a2a892031a373b42a89d5e7f` integrated into the feature candidate for documentation reconciliation |
+| IW13 | [PR #1197](https://github.com/csbrotherslabs/lumispixel/pull/1197), `feature/iw13-trust-safety-compliance`; Batch E implementation verified at `5736080db3c878cf122c17322f8952325143067d` |
+| IW13 stage | A–E approved by owner for final CI acceptance. CI validated the previous A–C candidate; local E evidence and browser limitation in [Batch E](../operations/iw13-batch-e.md). First final candidate `8550db85db78dc562f560c497d2fb0e7149a15bf` blocked by Chromium alignment/label assertions; scoped correction and screenshot evidence added. Focused SQLite workspace suite passed 7/7; corrected exact-candidate CI and visual review pending. |
+| Merge/deployment | IW13 remains unmerged; no production change authorized. |
 
 ## Resume IW13
 
-On the IW13 branch, read the existing `docs/operations/iw13-batch-a.md`,
-`iw13-batch-b.md` and `iw13-batch-c.md` (not present on the dev baseline).
-Read the PR's latest review and authorized CI results on the exact current
-candidate. Do not rerun already-authorized CI solely for this documentation
-framework. Address actual failures with targeted checks, retain all security
-contracts and obtain explicit merge approval. Any subsequent docs integration
-must avoid overwriting IW13 records or active changes.
+Read [Batch A](../operations/iw13-batch-a.md), [Batch B](../operations/iw13-batch-b.md),
+[Batch C](../operations/iw13-batch-c.md), [Batch D](../operations/iw13-batch-d.md) and [Batch E](../operations/iw13-batch-e.md)
+as relevant. Follow the [engineering protocol](DEVELOPMENT_PROTOCOL.md). Next
+milestone: complete the corrected exact-candidate CI acceptance.
+Preserve all prior gates, Batch D PostgreSQL acceptance and Batch E Chromium
+acceptance. Local Chromium executable unavailable; visual acceptance pending. No automated enforcement, data disposal, production
+mutation, deployment or merge into dev without separate approval. The rolling
+handover is reconciled with dev's documentation-only changes on this feature branch.
 
 For prior stories, consult the [engineering index](README.md) and
 [operations records](../operations/). Historical acceptance notes and

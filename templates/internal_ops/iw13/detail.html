@@ -1,0 +1,42 @@
+{% extends "internal_ops/iw13/base.html" %}
+{% block iw13_header %}
+<header class="lp-internal-header lp-internal-header--detail">
+  <div><a class="i13-back" href="{% url 'internal_ops:iw13_register' domain %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ heading }}</a><h1>{{ case.get_kind_display }}</h1><p>Case {{ case.pk }} </p></div>
+  {% include "photographer_workspace/components/badge.html" with label=case.get_status_display variant="neutral" only %}
+</header>
+{% endblock %}
+{% block iw13_content %}
+<div class="i13-detail-grid">
+  <div class="i13-stack">
+    <section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>Case details</h2></header>
+      <dl class="i13-facts">
+        <div><dt>Assigned employee</dt><dd>{{ case.assigned_to.employee_id|default:"Unassigned" }}</dd></div>
+        <div><dt>Received</dt><dd>{{ case.created_at|date:"M j, Y · H:i T" }}</dd></div>
+        <div><dt>Last updated</dt><dd>{{ case.updated_at|date:"M j, Y · H:i T" }}</dd></div>
+        {% if domain == 'security' or domain == 'safety' %}<div><dt>Severity</dt><dd>{{ case.get_severity_display }}</dd></div>{% else %}<div><dt>Review deadline</dt><dd>{{ case.due_at|date:"M j, Y · H:i T"|default:"Not configured" }}</dd></div>{% endif %}
+        {% if domain == 'privacy' %}<div><dt>Account provenance</dt><dd>{% if has_account_provenance %}Authenticated account linked{% else %}Not established{% endif %}</dd></div>{% endif %}
+        {% if case.disposition %}<div><dt>Disposition</dt><dd>{% if domain == 'privacy' %}{% if case.disposition == 'verified_scope' %}Native deletion verified for reviewed scope{% else %}Referred for authorized fulfillment{% endif %}{% else %}{{ case.get_disposition_display }}{% endif %}</dd></div>{% endif %}
+        {% if case.closed_at %}<div><dt>Closed</dt><dd>{{ case.closed_at|date:"M j, Y · H:i T" }}</dd></div>{% endif %}
+      </dl>
+      {% if plan %}<section class="i13-subsection"><h3>Retention policy proposal</h3><dl class="i13-facts"><div><dt>Version</dt><dd>{{ plan.policy_version }}</dd></div><div><dt>Data class</dt><dd>{{ case.get_data_class_display }}</dd></div><div><dt>Proposed period</dt><dd>{{ case.retention_days }} days</dd></div><div><dt>Advisory cutoff</dt><dd>{{ plan.cutoff|date:"M j, Y" }}</dd></div><div><dt>Review hold</dt><dd>{{ plan.hold_active|yesno:"Active,Not active" }}</dd></div><div><dt>Disposal authorized</dt><dd>No</dd></div></dl></section>{% endif %}
+    </section>
+    {% if source_available %}<section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>{% if domain == 'privacy' %}Biometric deletion source{% else %}Support referral source{% endif %}</h2></header>
+      {% if source %}<dl class="i13-facts">{% if domain == 'privacy' %}<div><dt>Native status</dt><dd>{{ source.status|capfirst }}</dd></div><div><dt>Unwithdrawn consent record</dt><dd>{{ source.unwithdrawn_consent_record|yesno:"Yes,No" }}</dd></div><div><dt>Current-policy permission</dt><dd>{{ source.selfie_permission_active|yesno:"Active,Not active" }}</dd></div><div><dt>Scope attested</dt><dd>{{ source.scope_verified|yesno:"Yes,No" }}</dd></div><div><dt>Native completion</dt><dd>{{ source.completed_at|date:"M j, Y"|default:"Not completed" }}</dd></div>{% else %}<div><dt>Source available</dt><dd>{{ source.source_available|yesno:"Yes,No" }}</dd></div><div><dt>Received</dt><dd>{{ source.received_at|date:"M j, Y" }}</dd></div>{% if source.ticket_reference %}<div><dt>Authorized support record</dt><dd><a href="{% url 'internal_ops:ticket_detail' source.ticket_reference %}">{{ source.ticket_reference }}</a></dd></div>{% endif %}{% endif %}</dl>
+      {% else %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="?source=1">View minimized source status</a>{% endif %}
+    </section>{% endif %}
+    {% if observations %}<section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>Linked observations</h2></header>{% for obs in observations %}<div class="i13-intake-row"><strong>{{ obs.get_kind_display }}</strong><small>{{ obs.minute|date:"M j, Y · H:i T" }}</small></div>{% endfor %}</section>{% endif %}
+    {% if can_evidence %}<section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>Evidence references</h2><a href="{% url 'internal_ops:audit' %}">Audit trail</a></header>{% for ref in refs %}<div class="i13-intake-row"><div><strong>Audit evidence</strong><small>Linked {{ ref.created_at|date:"M j, Y · H:i T" }}</small></div><a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:iw13_evidence' domain case.pk ref.pk %}">Inspect</a></div>{% empty %}<p class="lp-internal-empty">No evidence references linked.</p>{% endfor %}</section>{% endif %}
+    <section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>Independent review</h2></header>{% for proposal in proposals %}<div class="i13-intake-row"><div><a href="{% url 'internal_ops:approval_detail' proposal.reference %}">{{ proposal.title }}</a><small>{{ proposal.reference }}</small></div>{% include "photographer_workspace/components/badge.html" with label=proposal.get_status_display variant="neutral" only %}</div>{% empty %}<p class="lp-internal-empty">No review proposals visible to you.</p>{% endfor %}<p class="i13-note">Independent approvals are review-only; they do not execute an action.</p></section>
+  </div>
+  <aside class="lp-internal-panel i13-panel i13-actions-panel" aria-labelledby="action-title"><header class="i13-panel-head"><h2 id="action-title">Available actions</h2></header>
+    {% for action in actions %}
+    <details class="i13-action"{% if forloop.first %} open{% endif %}><summary>{{ action.label }}<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+      <form class="lp-internal-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="{{ action.key }}"><input type="hidden" name="version" value="{{ action.version }}">
+        {% if action.hint %}<p>{{ action.hint }}</p>{% endif %}
+        {% for field in action.fields %}<div class="i13-action-field"><label for="{{ action.key }}-{{ field.name }}">{{ field.label }}</label>{% if field.number %}<input id="{{ action.key }}-{{ field.name }}" type="number" name="{{ field.name }}" min="1"{% if field.maximum %} max="{{ field.maximum }}"{% endif %} required>{% else %}<select id="{{ action.key }}-{{ field.name }}" name="{{ field.name }}"{% if field.name != 'assignee' %} required{% endif %}>{% if field.name != 'assignee' %}<option value="">Choose {{ field.label|lower }}</option>{% endif %}{% for value,label in field.choices %}<option value="{{ value }}"{% if field.name == 'assignee' and value == case.assigned_to_id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}</div>{% endfor %}
+        <button class="lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">{{ action.label }}</button>
+      </form>
+    </details>{% empty %}<p class="lp-internal-empty">No actions available in the current state or permission scope.</p>{% endfor %}
+  </aside>
+</div>
+{% endblock %}

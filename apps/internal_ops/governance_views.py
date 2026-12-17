@@ -163,6 +163,8 @@ def approval_create(request):
         target_id = request.POST.get("target_id", "").strip()
         department_id = request.POST.get("approver_department", "")
         try:
+            if kind == ApprovalRequest.Kind.IW13_REMEDIATION:
+                raise ValueError("Submit Trust & Safety requests through their dedicated operation.")
             if kind in RESOURCE_KINDS:
                 raise ValueError("Submit AI and plan requests through their dedicated operations pages.")
             department = Department.objects.filter(pk=int(department_id), is_active=True).first() if department_id else None
@@ -184,7 +186,7 @@ def approval_create(request):
         "employee": actor_for_request(request),
         "is_internal_superuser": _superuser_flag(request),
         "active_nav": "approvals",
-        "kind_choices": [(value, label) for value, label in ApprovalRequest.Kind.choices if value not in RESOURCE_KINDS],
+        "kind_choices": [(value, label) for value, label in ApprovalRequest.Kind.choices if value not in RESOURCE_KINDS | {ApprovalRequest.Kind.IW13_REMEDIATION}],
         "risk_choices": ApprovalRequest.Risk.choices,
         "departments": Department.objects.filter(is_active=True).order_by("name"),
     })

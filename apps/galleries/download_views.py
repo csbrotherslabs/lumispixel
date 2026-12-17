@@ -3,7 +3,9 @@ import zipfile
 from contextlib import closing
 from pathlib import PurePosixPath
 
+from django.db import transaction
 from django.db.models import F
+from apps.dashboard.tenant_integrity import consistent
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.utils import timezone
 from django.views.decorators.http import require_GET
@@ -48,7 +50,7 @@ def client_gallery_download_all(request, token):
     if permissions.download_expires_at and permissions.download_expires_at <= now:
         return HttpResponseForbidden()
 
-    photos = GalleryPhoto.objects.filter(
+    photos = consistent(GalleryPhoto.objects.all()).filter(
         gallery=gallery,
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
@@ -90,28 +92,56 @@ def client_gallery_download_all(request, token):
         archive.close()
         raise
 
-    track_gallery_event(
-        gallery=gallery,
-        event_type=GalleryAnalyticsEvent.EventType.GALLERY_DOWNLOAD,
-        visitor_identifier=token_record.token_hash,
-        session_identifier=_session_identifier(request),
-        user=request.user,
-        source="invite_link",
-    )
-    Gallery.objects.filter(pk=gallery.pk).update(download_count=F("download_count") + photo_count)
-    GalleryAnalyticsEvent.objects.bulk_create([
-        GalleryAnalyticsEvent(
-            photographer=gallery.photographer,
-            gallery=gallery,
-            visitor_identifier=token_record.token_hash,
-            authenticated_user=request.user if request.user.is_authenticated else None,
-            session_identifier=_session_identifier(request),
-            event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
-            related_photo=photo,
-            source="gallery_zip",
-        )
-        for photo in downloaded_photos
-    ])
+    try:
+        with transaction.atomic():
+            Gallery.objects.select_for_update().get(pk=gallery.pk)
+            # Reauthorize after the potentially long archive build. A revoked
+            # invitation or changed visibility/permission must not release a ZIP.
+            _, _, current_gallery, current_permissions, settings = _client_gallery_access(token, request)
+            if (current_gallery.pk != gallery.pk or not current_permissions.download_images
+                    or (current_permissions.download_expires_at and current_permissions.download_expires_at <= timezone.now())):
+                archive.close()
+                return HttpResponseForbidden()
+            ids = [photo.pk for photo in downloaded_photos]
+            available = consistent(GalleryPhoto.objects.all()).filter(
+                gallery=gallery, pk__in=ids, is_visible=True, status=GalleryPhoto.Status.COMPLETED,
+            ).count()
+            if not ids or available != len(ids):
+                archive.close()
+                raise Http404
+            if settings and settings.download_limit is not None:
+                used = GalleryAnalyticsEvent.objects.filter(
+                    gallery=gallery, visitor_identifier=token_record.token_hash,
+                    event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
+                ).count()
+                if used + len(downloaded_photos) > settings.download_limit:
+                    archive.close()
+                    return HttpResponseForbidden()
+            track_gallery_event(
+                gallery=gallery,
+                event_type=GalleryAnalyticsEvent.EventType.GALLERY_DOWNLOAD,
+                visitor_identifier=token_record.token_hash,
+                session_identifier=_session_identifier(request),
+                user=request.user,
+                source="invite_link",
+            )
+            Gallery.objects.filter(pk=gallery.pk).update(download_count=F("download_count") + len(downloaded_photos))
+            GalleryAnalyticsEvent.objects.bulk_create([
+                GalleryAnalyticsEvent(
+                    photographer=gallery.photographer,
+                    gallery=gallery,
+                    visitor_identifier=token_record.token_hash,
+                    authenticated_user=request.user if request.user.is_authenticated else None,
+                    session_identifier=_session_identifier(request),
+                    event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD,
+                    related_photo=photo,
+                    source="gallery_zip",
+                )
+                for photo in downloaded_photos
+            ])
+    except Exception:
+        archive.close()
+        raise
     log_gallery_activity(
         gallery=gallery,
         event_type=GalleryActivity.EventType.GALLERY_DOWNLOADED,

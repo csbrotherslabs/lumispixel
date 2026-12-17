@@ -1,0 +1,16 @@
+{% extends "internal_ops/iw13/base.html" %}
+{% block iw13_header %}
+<header class="lp-internal-header lp-internal-header--hero"><div><h1>Trust, Safety &amp; Compliance</h1><p>Investigate concerns, manage privacy requests and govern independent reviews.</p></div><span class="i13-hero-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span></header>
+{% endblock %}
+{% block iw13_content %}
+<section aria-label="Authorized case registers" class="i13-domain-grid">
+  {% for card in cards %}
+  <article class="lp-internal-panel i13-domain-card">
+    <header><span class="i13-domain-icon"><i class="bi {{ card.icon }}" aria-hidden="true"></i></span><div><h2>{{ card.label }}</h2><p>{{ card.description }}</p></div></header>
+    <dl class="i13-domain-stats"><div><dt>Active</dt><dd>{{ card.active }}</dd></div><div><dt>{% if card.key == 'privacy' or card.key == 'compliance' %}Overdue{% else %}High / critical{% endif %}</dt><dd>{{ card.attention }}</dd></div><div><dt>Unassigned</dt><dd>{{ card.unassigned }}</dd></div></dl>
+    <a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:iw13_register' card.key %}">Open register <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </article>
+  {% endfor %}
+</section>
+<p class="i13-note"><i class="bi bi-lock" aria-hidden="true"></i> Counts reflect only records you are permitted to access. Reviews do not execute enforcement or data disposal.</p>
+{% endblock %}

@@ -151,4 +151,7 @@ def client_biometric_deletion(request):
             pending = ClientBiometricDeletionRequest.objects.create(user=request.user)
     from .deletion_service import send_deletion_notice
     transaction.on_commit(lambda: send_deletion_notice(pending.pk, "requested"))
+    # Retain the native durable request even if the staff governance capture fails.
+    from apps.internal_ops.iw13_governance import capture_biometric_intake
+    transaction.on_commit(lambda: capture_biometric_intake(request.user.pk, pending.pk), robust=True)
     return JsonResponse({"status": pending.status, "request_id": pending.pk}, status=202)

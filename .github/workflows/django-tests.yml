@@ -164,6 +164,32 @@ jobs:
             iw11-release-evidence.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW13 domain, security and safety PostgreSQL acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw13_foundation apps.internal_ops.iw13_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-domain.log
+          python scripts/report_test_skips.py iw13-domain.log --no-skips
+          python manage.py test apps.internal_ops.test_iw13_security_operations apps.internal_ops.iw13_security_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-security.log
+          python scripts/report_test_skips.py iw13-security.log --no-skips
+          python manage.py test apps.internal_ops.test_iw13_safety_cases apps.internal_ops.iw13_safety_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-safety.log
+          python scripts/report_test_skips.py iw13-safety.log --no-skips
+      - name: Run IW13 governance PostgreSQL acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw13_governance apps.internal_ops.iw13_governance_concurrency_acceptance --verbosity 2 2>&1 | tee iw13-governance.log
+          python scripts/report_test_skips.py iw13-governance.log --no-skips
+      - name: Preserve IW13 acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw13-acceptance
+          path: |
+            iw13-domain.log
+            iw13-security.log
+            iw13-safety.log
+            iw13-governance.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract
         run: |
           set -o pipefail
@@ -287,6 +313,24 @@ jobs:
         with:
           name: iw10-resource-browser
           path: iw10-resource-browser.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW13 Trust Safety and Compliance workspace browser acceptance
+        env:
+          IW13_BROWSER_SCREENSHOT_DIR: iw13-browser-screenshots
+        run: |
+          set -o pipefail
+          mkdir -p "$IW13_BROWSER_SCREENSHOT_DIR"
+          python manage.py test apps.internal_ops.iw13_workspace_browser_acceptance --verbosity 2 2>&1 | tee iw13-workspace-browser.log
+          python scripts/report_test_skips.py iw13-workspace-browser.log --no-skips
+      - name: Preserve IW13 workspace browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw13-workspace-browser
+          path: |
+            iw13-workspace-browser.log
+            iw13-browser-screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW12 Automation and Email workspace browser acceptance

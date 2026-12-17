@@ -11,6 +11,8 @@ from .access import Capability, can_enter_internal, has_capability, can_view_sys
 from .approval_permissions import scope_approval_audit, visible_approvals
 from .record_permissions import scope_employee_system_audit
 from .models import InternalAuditEvent
+from .iw13_access import (AUDIT_ACTIONS, DOMAINS, audit_condition, domain_audit_actions, reserved_case_audit,
+                          scope_remediation_audit)
 
 
 # Exact action/category/target contracts. New writers require explicit review.
@@ -46,6 +48,7 @@ CONTRACTS = {
     "internal.ticket.update": ("support", "support_ticket", "Updated support ticket"),
     "internal.ticket.note": ("support", "support_ticket", "Added internal support note"),
     "internal.ticket.reply": ("support", "support_ticket", "Replied to support ticket"),
+    "internal.ticket.safety_referral": ("support", "support_ticket", "Referred support concern"),
     "internal.ticket.escalate": ("support", "support_ticket", "Escalated support ticket"),
     "support.template.created": ("support", "support_reply_template", "Created shared support draft"),
     "support.template.updated": ("support", "support_reply_template", "Updated shared support draft"),
@@ -72,6 +75,9 @@ CONTRACTS = {
     "automation.email.resolve": ("system", "email_delivery", "Recorded email outcome"),
     "automation.email.provider_lookup": ("system", "email_delivery", "Requested provider evidence lookup"),
     "audit.export.csv": ("security", "internal_audit_event", "Exported audit trail"),
+    **{f"iw13.{name}.{action}": ("security", domain.target, label)
+       for name, domain in DOMAINS.items() for action, label in AUDIT_ACTIONS.items()
+       if action in domain_audit_actions(name)},
 }
 
 
@@ -86,11 +92,13 @@ def visible_audit_events(user, events):
     profile = getattr(user, "employee_profile", None)
     if not can_enter_internal(user, profile):
         return events.none()
+    iw13 = audit_condition(user)
+    events = events.filter(~reserved_case_audit() | iw13)
     if user.is_superuser:
-        return events
+        return scope_remediation_audit(user, events)
     # Keep the earlier record scopes, then positively authorize known events.
     events = scope_employee_system_audit(user, scope_approval_audit(user, events))
-    allowed = Q(category="access", actor_id=profile.pk)
+    allowed = Q(category="access", actor_id=profile.pk) | iw13
     if has_capability(user, Capability.APPROVAL_READ_ALL, profile):
         allowed |= Q(category="access")
     allowed |= Q(category="security", target_type="approval_request")
@@ -173,13 +181,26 @@ def customer_view_events(user, user_id):
     Approval references in metadata still require the existing record scope.
     The caller must resolve a qualifying customer before using this helper.
     """
+    return _customer_view_events(user, user_id, scope_remediation_audit, visible_approvals)
+
+
+def _customer_view_events_for_current(current, user_id):
+    """Private projection after the outer customer read refreshed its actor."""
+    from .iw13_access import _scope_remediation_audit_for_current
+    from .approval_permissions import _visible_approvals_for_current
+    return _customer_view_events(current, user_id, _scope_remediation_audit_for_current,
+                                 _visible_approvals_for_current)
+
+
+def _customer_view_events(user, user_id, remediation_scope, approval_scope):
     events = InternalAuditEvent.objects.all()
     if not isinstance(user_id, UUID) or not has_capability(user, Capability.CUSTOMER_READ):
         return events.none()
     events = events.filter(category="customer", action="internal.customer.view",
                            target_type="accounts.User", target_id=str(user_id))
+    events = remediation_scope(user, events)
     if not has_capability(user, Capability.APPROVAL_READ_ALL):
-        refs = visible_approvals(user).order_by().values("reference")
+        refs = approval_scope(user).order_by().values("reference")
         events = events.alias(_customer_approval_ref=KeyTextTransform("approval_reference", "metadata")).filter(
             ~Q(metadata__has_key="approval_reference") | Q(_customer_approval_ref__in=refs))
     return events.order_by("-created_at", "-pk")

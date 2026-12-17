@@ -34,7 +34,7 @@ def fresh_actor(user, employee):
 
 def validate_request(*, user, employee, kind, risk, title, reason, target_type, target_id,
                      changes, department):
-    if kind not in RESOURCE_KINDS | REVIEW_ONLY_KINDS or risk not in RISK_ORDER:
+    if kind not in RESOURCE_KINDS | REVIEW_ONLY_KINDS | {ApprovalRequest.Kind.IW13_REMEDIATION} or risk not in RISK_ORDER:
         raise ValueError("Invalid approval type or risk level.")
     for value, maximum, required in ((title, 180, True), (reason, 4000, True),
                                      (target_type, 80, False), (target_id, 100, False)):
@@ -49,6 +49,13 @@ def validate_request(*, user, employee, kind, risk, title, reason, target_type, 
         raise ValueError("Invalid proposed changes.") from exc
     if department is not None and not Department.objects.filter(pk=department.pk, is_active=True).exists():
         raise ValueError("The approver department is no longer active.")
+    if kind == ApprovalRequest.Kind.IW13_REMEDIATION:
+        from .iw13_approvals import validate_request as validate_remediation
+        return validate_remediation(user=user, kind=kind, risk=risk, title=title, reason=reason,
+                                    target_type=target_type, target_id=target_id, changes=changes,
+                                    department=department)
+    if target_type.startswith("iw13_") or "iw13_policy_version" in changes:
+        raise ValueError("Use the dedicated Trust & Safety review operation.")
     if kind in RESOURCE_KINDS:
         capability = Capability.AI_READ if kind == ApprovalRequest.Kind.AI_CREDITS else Capability.BILLING_READ
         if not has_capability(user, capability, employee):

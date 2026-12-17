@@ -7,9 +7,9 @@ from .access import Capability, fresh_capability_actor, has_capability
 from .customer_identity import classify, _member_rows
 from .customer_privacy import _customer_scope
 from .support_integrations import record_summary
-from .audit_permissions import customer_view_events
+from .audit_permissions import _customer_view_events_for_current
 from .models import InternalAuditEvent, ApprovalRequest
-from .approval_permissions import visible_approvals, scope_approval_audit
+from .approval_permissions import _visible_approvals_for_current
 
 RELATION_LIMIT=20
 GALLERY_LIMIT=10000
@@ -110,7 +110,7 @@ def customer_context(actor,user_id):
     # Only dedicated lifecycle requests, no reason/raw proposed changes.
     evidence=InternalAuditEvent.objects.filter(category="security",
         action="internal.customer.lifecycle.request",target_type="approval_request",target_id=OuterRef("reference"))
-    approvals=list(visible_approvals(current).filter(kind=ApprovalRequest.Kind.ACCOUNT_RESTRICTION,
+    approvals=list(_visible_approvals_for_current(current).filter(kind=ApprovalRequest.Kind.ACCOUNT_RESTRICTION,
         target_type="accounts.User",target_id=str(user_id)).filter(Exists(evidence))
         .order_by("-created_at","-pk").values("reference","status","created_at")[:8])
     for approval in approvals:
@@ -126,4 +126,4 @@ def audit_customer_view(current,user_id):
     InternalAuditEvent.objects.create(actor=getattr(current,"employee_profile",None),category="customer",
         action="internal.customer.view",target_type="accounts.User",target_id=str(user_id),
         summary="Viewed customer account",metadata={"superuser":current.is_superuser})
-    return list(customer_view_events(current,user_id).values("pk","actor_id","created_at")[:10])
+    return list(_customer_view_events_for_current(current,user_id).values("pk","actor_id","created_at")[:10])

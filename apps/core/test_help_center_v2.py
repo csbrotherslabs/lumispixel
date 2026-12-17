@@ -31,6 +31,18 @@ class SimplifiedHelpCenterTests(TestCase):
         notify.assert_called_once()
 
     @patch("apps.core.support_views.notify_ticket_created")
+    def test_safety_category_creates_support_ticket_not_investigation(self, notify):
+        from apps.internal_ops.iw13_models import SafetyReferral, TrustSafetyCase
+        response = self.client.post(self.url, {"category": "safety", "description": "Report a safety concern."})
+        ticket = SupportTicket.objects.get(requester=self.user)
+        self.assertEqual(ticket.category, SupportTicket.Category.SAFETY)
+        self.assertRedirects(response, reverse("support_ticket_detail", args=[ticket.reference]),
+                             fetch_redirect_response=False)
+        self.assertFalse(SafetyReferral.objects.exists())
+        self.assertFalse(TrustSafetyCase.objects.exists())
+        notify.assert_called_once()
+
+    @patch("apps.core.support_views.notify_ticket_created")
     def test_invalid_category_or_empty_description_does_not_create_ticket(self, notify):
         for payload in ({"category": "invalid", "description": "Problem"}, {"category": "technical", "description": " "}):
             response = self.client.post(self.url, payload)
@@ -292,9 +304,12 @@ class SimplifiedHelpCenterTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "hc-premium-page")
         self.assertContains(response, "help_center_premium.css")
-        self.assertContains(response, 'class="hc-premium-category-icon"', count=10)
+        self.assertContains(response, 'class="hc-premium-category-icon"', count=11)
         self.assertContains(response, 'name="submission_token"')
-        self.assertContains(response, 'name="category"', count=10)
+        self.assertContains(response, 'name="category"', count=11)
+        self.assertContains(response, 'value="safety"', count=1)
+        self.assertContains(response, "Trust &amp; safety concern", count=1)
+        self.assertContains(response, '<i class="bi bi-shield-exclamation"></i>', count=1)
         # The shared page head also contains a meta description tag.
         self.assertContains(response, '<textarea name="description"', count=1)
         self.assertContains(response, 'name="attachment"', count=1)

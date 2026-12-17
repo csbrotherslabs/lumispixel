@@ -69,12 +69,36 @@ class Capability(StrEnum):
     FINANCE_PHOTOGRAPHER_AGGREGATE_READ = "finance.photographer.aggregate_read"
     APPROVAL_READ_ALL = "approval.read_all"
     AUDIT_EXPORT = "audit.export"
+    IW13_SECURITY_READ = "iw13.security.read"
+    IW13_SECURITY_MANAGE = "iw13.security.manage"
+    IW13_SAFETY_REFER = "iw13.safety.refer"
+    IW13_SAFETY_READ = "iw13.safety.read"
+    IW13_SAFETY_MANAGE = "iw13.safety.manage"
+    IW13_PRIVACY_READ = "iw13.privacy.read"
+    IW13_PRIVACY_MANAGE = "iw13.privacy.manage"
+    IW13_COMPLIANCE_READ = "iw13.compliance.read"
+    IW13_COMPLIANCE_MANAGE = "iw13.compliance.manage"
+    IW13_CASE_ASSIGN = "iw13.case.assign"
+    IW13_EVIDENCE_READ = "iw13.evidence.read"
+    IW13_EVIDENCE_LINK = "iw13.evidence.link"
+    IW13_REMEDIATION_REQUEST = "iw13.remediation.request"
+    IW13_REMEDIATION_REVIEW = "iw13.remediation.review"
 
 
 # Preserve the existing superuser-only automation/email boundary. Unknown
 # capabilities never receive a grant, even for a superuser.
 _DEPARTMENT_GRANTS = {
-    "customer-support": frozenset({Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ,
+    # Explicit department grants only. No general Executive/engineering/
+    # support access to private case records. Case assignment is independent.
+    "trust-safety": frozenset({
+        Capability.IW13_SECURITY_READ, Capability.IW13_SECURITY_MANAGE,
+        Capability.IW13_SAFETY_READ, Capability.IW13_SAFETY_MANAGE,
+        Capability.IW13_PRIVACY_READ, Capability.IW13_PRIVACY_MANAGE,
+        Capability.IW13_COMPLIANCE_READ, Capability.IW13_COMPLIANCE_MANAGE,
+        Capability.IW13_EVIDENCE_READ, Capability.IW13_EVIDENCE_LINK,
+        Capability.IW13_REMEDIATION_REQUEST,
+    }),
+    "customer-support": frozenset({Capability.IW13_SAFETY_REFER, Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ,
         Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE,
         Capability.CUSTOMER_LIFECYCLE_REQUEST, Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ}),
     "ai-operations": frozenset({Capability.AI_READ, Capability.STORAGE_READ}),
@@ -82,7 +106,7 @@ _DEPARTMENT_GRANTS = {
                           Capability.INFRASTRUCTURE_COST_READ,
                           Capability.FINANCE_PHOTOGRAPHER_AGGREGATE_READ}),
     "human-resources": frozenset({Capability.EMPLOYEE_MANAGE}),
-    "executive": frozenset({Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
+    "executive": frozenset({Capability.IW13_REMEDIATION_REVIEW, Capability.EMPLOYEE_MANAGE, Capability.EMPLOYEE_ASSIGN_EXECUTIVE,
                             Capability.SYSTEM_RUN_CHECKS, Capability.SYSTEM_ALERT_ANY, Capability.SYSTEM_INCIDENT_READ, Capability.SYSTEM_INCIDENT_MANAGE, Capability.SYSTEM_INCIDENT_ASSIGN, Capability.SYSTEM_INCIDENT_RESOLVE, Capability.SYSTEM_MAINTENANCE_MANAGE,
                             Capability.CUSTOMER_READ, Capability.CUSTOMER_PRIVATE_READ, Capability.CUSTOMER_SECURITY_READ,
                             Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE, Capability.CUSTOMER_LIFECYCLE_REQUEST,
@@ -169,6 +193,10 @@ def module_access(user, profile):
     grants = {name: has_capability(user, cap, profile)
               for name, cap in MODULE_CAPABILITIES.items()}
     grants["system"] = can_view_system(user, profile)
+    grants["trust_safety"] = bool(user.can_login and user.account_status == user.AccountStatus.ACTIVE
+        and user.email_verified and not user.required_password_reset and any(has_capability(user, cap, profile)
+        for cap in (Capability.IW13_SECURITY_READ, Capability.IW13_SAFETY_READ,
+                    Capability.IW13_PRIVACY_READ, Capability.IW13_COMPLIANCE_READ)))
     grants["customer_segments"] = grants["customers"] and has_capability(user, Capability.CUSTOMER_SEGMENTS_READ, profile)
     grants["photographers"] = grants["customers"] and has_capability(user, Capability.PHOTOGRAPHER_READ, profile)
     return grants

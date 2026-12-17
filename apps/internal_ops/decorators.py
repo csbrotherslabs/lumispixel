@@ -38,6 +38,9 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
                 snapshot = User.objects.filter(pk=user.pk).select_related(
                     "employee_profile", "employee_profile__role", "employee_profile__department").first()
                 if snapshot is not None:
+                    # Fresh DB identity for this request's read-only chrome.
+                    # Do not reuse cached session roles or use this for mutations.
+                    request._internal_read_actor = snapshot
                     profile = relation.get_cached_value(snapshot)
                     relation.set_cached_value(actual, profile)
                     if profile is not None:

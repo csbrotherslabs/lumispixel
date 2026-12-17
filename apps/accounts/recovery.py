@@ -90,6 +90,8 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
     def post(self, request, *args, **kwargs):
         email = request.POST.get("email", "")
         if not _consume_reset_attempt(request, email):
+            from apps.internal_ops.iw13_security import observe
+            observe("recovery_throttled")
             return HttpResponse("Too many password reset attempts. Please try again later.", status=429)
         return super().post(request, *args, **kwargs)
 
