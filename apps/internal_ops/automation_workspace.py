@@ -17,7 +17,7 @@ from .decorators import internal_capability_required
 from .pagination import window
 
 SECTIONS = {
-    "automation": (("jobs", "Platform jobs"), ("workflows", "Workflows"), ("findings", "Findings"),
+    "automation": (("overview", "Overview"), ("jobs", "Platform jobs"), ("workflows", "Workflows"), ("findings", "Findings"),
                    ("support", "Support"), ("finance", "Financial"), ("trends", "Trends")),
     "email": (("activity", "Delivery activity"), ("evidence", "Reconciliation"), ("trends", "Trends")),
 }
@@ -26,6 +26,8 @@ SECTIONS = {
 def workspace(request, area):
     tabs = SECTIONS.get(area, ())
     selected = request.GET.get("section")
+    if area == "automation" and selected is None and any(k in request.GET for k in ("status", "q", "cursor", "page")):
+        selected = "jobs"  # Preserve earlier bookmarked job filters.
     if selected not in dict(tabs):
         selected = tabs[0][0] if tabs else ""
     return {"area": area, "tabs": tabs, "section": selected,
@@ -33,6 +35,9 @@ def workspace(request, area):
 
 
 def execution_context(request, section):
+    if section == "overview":
+        from .automation_overview import overview
+        return {"overview": overview(request)}
     if section == "trends":
         return trends(request, "automation")
     if section == "finance":
@@ -46,17 +51,23 @@ def execution_context(request, section):
         return {"support_metrics": support_snapshot(), "support_failures": rows, "navigation": nav}
     status = request.GET.get("status", "")
     if section == "findings":
-        statuses = (("active", "Active"), *OperationalException.Status.choices)
-        status = status if status in dict(statuses) else "active"
+        statuses = (("active", "Active"), ("all", "All statuses"), *OperationalException.Status.choices)
+        finding = request.GET.get("finding", "")
+        status = status if status in dict(statuses) else ("all" if finding else "active")
         qs = visible(request.user)
-        qs = qs.exclude(status="resolved") if status == "active" else qs.filter(status=status)
+        if status == "active":
+            qs = qs.exclude(status="resolved")
+        elif status != "all":
+            qs = qs.filter(status=status)
+        if finding:
+            qs = qs.filter(pk=int(finding)) if finding.isascii() and finding.isdecimal() and len(finding) <= 18 else qs.none()
         rows, nav = window(request, qs, ("-first_seen_at", "-pk"))
         for row in rows:
             if row.source == "email_delivery" and row.source_id.isascii() and row.source_id.isdecimal() and len(row.source_id)<=19:
                 row.delivery_pk = int(row.source_id) if int(row.source_id) < 2**63 else None
             row.display_code = row.code.replace("_", " ").capitalize()
         return {"findings": rows, "navigation": nav, "statuses": statuses,
-                "selected_status": status, "heartbeat": latest("exceptions")}
+                "selected_status": status, "finding_filter": finding, "heartbeat": latest("exceptions")}
     workflow = section == "workflows"
     if workflow:
         from apps.workflows.models import AutomationExecution

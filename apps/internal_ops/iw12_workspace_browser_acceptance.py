@@ -25,7 +25,7 @@ class AutomationWorkspaceBrowserAcceptance(StaticLiveServerTestCase):
             subject="PRIVATE-TEST", plain_body="PRIVATE-TEST", recipients=["private@example.invalid"])
         root = reverse("internal_ops:automation_center")
         email = reverse("internal_ops:email_operations")
-        routes = [root+"?section="+s for s in ("jobs","workflows","findings","support","finance","trends")]
+        routes = [root] + [root+"?section="+s for s in ("jobs","workflows","findings","support","finance","trends")]
         routes += [email, email+"?section=trends", email+"?section=evidence",
                    reverse("internal_ops:email_delivery_detail", args=[row.pk]), reverse("internal_ops:email_exceptions")]
         origin=urlsplit(self.live_server_url)
@@ -43,7 +43,7 @@ class AutomationWorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                     "value":client.cookies[settings.SESSION_COOKIE_NAME].value,"url":self.live_server_url}])
                 context.route("**/*",local_only)
                 page=context.new_page()
-                for width in (1440,768,390):
+                for width in (1440,1024,768,390):
                     page.set_viewport_size({"width":width,"height":900})
                     for path in routes:
                         with self.subTest(width=width,path=path):
@@ -52,6 +52,15 @@ class AutomationWorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                             expect(page.locator(".ao nav.sh-nav [aria-current=page]")).to_have_count(1)
                             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"))
                             self.assertNotIn("PRIVATE-TEST", page.locator(".ao").inner_text())
+                    page.goto(self.live_server_url+root)
+                    expect(page.locator(".ao nav [aria-current=page]")).to_have_text("Overview")
+                    expect(page.locator("#ao-health")).to_be_visible()
+                    overview_summary = page.locator(".ao-trend-detail summary")
+                    overview_summary.focus()
+                    page.keyboard.press("Enter")
+                    expect(page.get_by_role("region", name="Daily execution counts")).to_be_visible()
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"))
+                    page.goto(self.live_server_url+reverse("internal_ops:email_exceptions"))
                     summary = page.locator(".ao summary").first
                     summary.focus()
                     page.keyboard.press("Enter")

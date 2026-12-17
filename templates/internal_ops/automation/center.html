@@ -4,7 +4,8 @@
 {% block heading %}Automation Center{% endblock %}
 {% block intro %}Track execution, investigate delays and recover failed work.{% endblock %}
 {% block workspace %}
-{% if section == "trends" %}{% include "internal_ops/automation/trends.html" %}
+{% if section == "overview" %}{% include "internal_ops/automation/overview.html" %}
+{% elif section == "trends" %}{% include "internal_ops/automation/trends.html" %}
 {% elif section == "finance" or section == "support" %}
 <section class="sh-panel lp-internal-panel">
 {% if section == "finance" %}<h2>Financial automation</h2><p>All-time photographer activity and current invoice balances. Sent means transport accepted. Unavailable counts require an integrity review.</p>
@@ -30,10 +31,10 @@
 {% empty %}<p class="sh-empty">No matching findings recorded.</p>{% endfor %}</section>
 {% else %}
 {% if section == "jobs" %}<section class="sh-kpis" aria-label="Platform job summary">
-{% include "internal_ops/automation/kpi.html" with label="Pending" value=metrics.pending icon="clock" url="?status=pending" note="View queue" %}
-{% include "internal_ops/automation/kpi.html" with label="Running" value=metrics.running icon="play-circle" url="?status=running" note="View active jobs" %}
-{% include "internal_ops/automation/kpi.html" with label="Retry scheduled" value=metrics.retry icon="arrow-repeat" url="?status=retry" note="Review retries" %}
-{% include "internal_ops/automation/kpi.html" with label="Failed" value=metrics.failed icon="exclamation-circle" url="?status=failed" note="Review failures" %}
+{% include "internal_ops/automation/kpi.html" with label="Pending" value=metrics.pending icon="clock" url="?section=jobs&status=pending" note="View queue" %}
+{% include "internal_ops/automation/kpi.html" with label="Running" value=metrics.running icon="play-circle" url="?section=jobs&status=running" note="View active jobs" %}
+{% include "internal_ops/automation/kpi.html" with label="Retry scheduled" value=metrics.retry icon="arrow-repeat" url="?section=jobs&status=retry" note="Review retries" %}
+{% include "internal_ops/automation/kpi.html" with label="Failed" value=metrics.failed icon="exclamation-circle" url="?section=jobs&status=failed" note="Review failures" %}
 </section>
 <div class="sh-panel-head"><small>{{ metrics.total }} jobs · {{ metrics.succeeded }} succeeded · {{ metrics.overdue }} overdue by more than 15 minutes</small>{% include "internal_ops/automation/heartbeat.html" with label="Discovery worker" %}</div>{% endif %}
 <section class="sh-panel lp-internal-panel"><header class="sh-panel-head"><h2>{% if section == "jobs" %}Execution records{% else %}Photographer workflows{% endif %}</h2><a href="?section=findings">Review findings →</a></header>

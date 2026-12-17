@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.test import Client, TestCase
@@ -33,7 +34,7 @@ class AutomationWorkspaceTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_sections_render_without_sensitive_data(self):
-        routes = [(self.center, s) for s in ("jobs", "workflows", "support", "finance", "findings", "trends")]
+        routes = [(self.center, s) for s in ("overview", "jobs", "workflows", "support", "finance", "findings", "trends")]
         routes += [(self.email, s) for s in ("activity", "evidence", "trends")]
         routes += [(reverse("internal_ops:email_exceptions"), ""),
                    (reverse("internal_ops:email_delivery_detail", args=[self.delivery.pk]), "")]
@@ -106,3 +107,66 @@ class AutomationWorkspaceTests(TestCase):
         url = reverse("internal_ops:email_exceptions")
         self.assertContains(self.client.get(url, {"status":"uncertain"}), "Record verified outcome")
         self.assertNotContains(self.client.get(url, {"status":"dead"}), "Record verified outcome")
+
+    def test_overview_default_priority_drilldown_and_privacy(self):
+        from apps.automation.models import AutomationAttempt
+        now = timezone.now()
+        AutomationAttempt.objects.create(job=self.job, number=1, started_at=now-timedelta(minutes=1),
+            finished_at=now, outcome="failed", error_code="PRIVATE-DIAGNOSTIC")
+        OperationalException.objects.create(source="support", source_id="888", code="execution_overdue")
+        InternalAuditEvent.objects.create(category="system", action="automation.retry",
+            summary="PRIVATE-DIAGNOSTIC", reason="PRIVATE-DIAGNOSTIC")
+        response = self.client.get(self.center)
+        self.assertEqual(response.context["section"], "overview")
+        o = response.context["overview"]
+        self.assertEqual(o["health"], "Critical")
+        self.assertEqual(o["failed_jobs"], 1)
+        self.assertEqual(o["attention"][0]["pk"], self.finding.pk)
+        self.assertEqual(o["recent_failures"][0]["record"], self.job.pk)
+        self.assertEqual(o["recovery"][0]["label"], "Platform retry requested")
+        self.assertIsNone(o["trend"]["rate"])
+        self.assertContains(response, "Attention required")
+        self.assertNotContains(response, "PRIVATE-DIAGNOSTIC")
+        detail = self.client.get(o["attention"][0]["url"])
+        self.assertEqual([row.pk for row in detail.context["findings"]], [self.finding.pk])
+        self.finding.status = "resolved"
+        self.finding.save(update_fields=["status"])
+        self.assertEqual(self.client.get(o["attention"][0]["url"]).context["findings"][0].status, "resolved")
+        self.assertEqual(self.client.get(self.center, {"status": "failed"}).context["section"], "jobs")
+        self.client.force_login(self.studio.user)
+        self.assertEqual(self.client.get(self.center).status_code, 403)
+
+    def test_overview_never_infers_healthy_from_missing_worker_evidence(self):
+        AutomationJob.objects.filter(pk=self.job.pk).update(status="succeeded")
+        OperationalException.objects.filter(pk=self.finding.pk).update(status="resolved")
+        EmailDelivery.objects.filter(pk=self.delivery.pk).update(status="sent")
+        response = self.client.get(self.center)
+        self.assertEqual(response.context["overview"]["health"], "Unavailable")
+
+    def test_overview_closed_day_weighted_success_and_gap(self):
+        from .automation_overview import HISTORY_KEYS, execution_trend
+        from .intelligence_snapshots import _current_day, sync_registry
+        from .models import MetricAggregationRun, MetricSnapshot
+        now = timezone.now()
+        today = _current_day(now).start
+        definitions = sync_registry()
+        for offset in range(7, 0, -1):
+            start = today-timedelta(days=offset)
+            end = start+timedelta(days=1)
+            run = MetricAggregationRun.objects.create(requested_start=start, requested_end=end,
+                status="partial", finished_at=now)
+            # One high-volume day has a different success rate. Retries count
+            # in the denominator but are neither success nor terminal failure.
+            values = (10, 3, 4, 10, 2, 4) if offset == 7 else (1, 1, 0, 1, 1, 0)
+            MetricSnapshot.objects.bulk_create([MetricSnapshot(definition=definitions[key], run=run,
+                period_start=start, period_end=end, status="measured", calculated_at=now, value=value)
+                for key, value in zip(HISTORY_KEYS, values)])
+        trend = execution_trend(self.admin, now)
+        self.assertEqual(trend["coverage"], 7)
+        self.assertEqual(trend["ends"], 32)
+        self.assertEqual(trend["rate"], Decimal(100)*17/32)
+        MetricSnapshot.objects.filter(definition__key=HISTORY_KEYS[-1], period_start=today-timedelta(days=1)).delete()
+        trend = execution_trend(self.admin, now)
+        self.assertEqual(trend["coverage"], 6)
+        self.assertIsNone(trend["rate"])
+        self.assertIsNone(trend["points"][-1]["success"])
