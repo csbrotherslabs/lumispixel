@@ -2,7 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from .intelligence_contracts import Period, authorize, require_elapsed_period, growth_percent, Reading, fresh_actor, authorize_actor
 from .models import MetricSnapshot
@@ -144,6 +144,11 @@ def load_bounded_history(user, keys, buckets, currency=None):
     rows = MetricSnapshot.objects.filter(versions, period_start__gte=buckets[0].start,
         period_end__lte=buckets[-1].end, calculated_at__lte=now,
         run__status__in=("succeeded", "partial")).select_related("definition").order_by()
+    # Match the requested grain in SQL as well as in the validated projection.
+    if len(buckets) == 1:
+        rows = rows.filter(period_start=buckets[0].start, period_end=buckets[0].end)
+    elif all(b.end-b.start == timedelta(days=1) for b in buckets):
+        rows = rows.filter(period_end=F("period_start")+timedelta(days=1))
     result = {}
     for row in rows.iterator(chunk_size=1000):
         contract = contracts[row.definition.key]

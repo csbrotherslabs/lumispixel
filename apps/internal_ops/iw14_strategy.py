@@ -269,3 +269,20 @@ def synthetic_variant(actor, identifier, synthetic_unit):
         raise ValidationError("Synthetic UUID4 required.")
     digest=hashlib.sha256(("iw14-synthetic-v1:"+str(row.pk)+":"+str(synthetic_unit)).encode()).digest()
     return "A" if int.from_bytes(digest[:8],"big")%2==0 else "B"
+
+
+def list_plans(actor):
+    """Bounded authorized proposal preview, without review lookups or raw payloads."""
+    current = _current(actor)
+    rows = GrowthPlan.objects.filter(owner__isnull=False)
+    if not current.is_superuser:
+        rows = rows.exclude(kind=K.SPEND)
+    result = []
+    for row in rows.order_by("-created_at", "-pk")[:20]:
+        try:
+            _validate(current,row.kind,row.payload)
+        except (PermissionDenied,ValidationError,ValueError,TypeError):
+            continue
+        result.append({"id":str(row.pk),"title":row.title,"kind":row.get_kind_display(),
+                       "revision":row.revision,"created_at":row.created_at})
+    return tuple(result)

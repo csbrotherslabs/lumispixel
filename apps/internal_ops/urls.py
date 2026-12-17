@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, iw13_workspace
+from . import views, iw13_workspace, iw14_workspace
 from .automation_workspace import finding_action
 from .automation_exception_views import exception_directory, exception_action
 from .automation_intelligence_views import automation_history, email_history
@@ -30,6 +30,8 @@ from .workspace_navigation import workspace_options
 app_name = "internal_ops"
 
 urlpatterns = [
+    path("growth/", iw14_workspace.workspace, name="growth"),
+    path("growth/strategy/<uuid:plan_id>/", iw14_workspace.strategy_detail, name="growth_strategy_detail"),
     path("trust-safety/", iw13_workspace.overview, name="iw13_overview"),
     path("trust-safety/<slug:name>/", iw13_workspace.register, name="iw13_register"),
     path("trust-safety/<slug:name>/<uuid:case_id>/", iw13_workspace.detail, name="iw13_detail"),

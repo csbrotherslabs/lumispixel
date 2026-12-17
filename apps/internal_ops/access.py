@@ -198,6 +198,9 @@ def module_access(user, profile):
         and user.email_verified and not user.required_password_reset and any(has_capability(user, cap, profile)
         for cap in (Capability.IW13_SECURITY_READ, Capability.IW13_SAFETY_READ,
                     Capability.IW13_PRIVACY_READ, Capability.IW13_COMPLIANCE_READ)))
+    grants["growth"] = bool(user.can_login and user.account_status == user.AccountStatus.ACTIVE
+        and user.email_verified and not user.required_password_reset and all(has_capability(user, cap, profile)
+        for cap in (Capability.GROWTH_READ, Capability.CUSTOMER_READ, Capability.PHOTOGRAPHER_READ)))
     grants["customer_segments"] = grants["customers"] and has_capability(user, Capability.CUSTOMER_SEGMENTS_READ, profile)
     grants["photographers"] = grants["customers"] and has_capability(user, Capability.PHOTOGRAPHER_READ, profile)
     return grants
