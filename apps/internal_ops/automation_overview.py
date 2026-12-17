@@ -93,9 +93,10 @@ def health_state(critical, degraded, fresh):
     return "Healthy" if fresh else "Unavailable"
 
 
-def _domain(label, icon, url, critical, degraded, fresh, metrics, note):
+def _domain(label, icon, url, critical, degraded, fresh, active, failed, overdue, signals=(), note=""):
     return {"label": label, "icon": icon, "url": url, "state": health_state(critical, degraded, fresh),
-            "metrics": metrics, "note": note}
+            "active": active, "failed": failed, "overdue": overdue,
+            "signals": signals, "note": note}
 
 
 def _attention(findings):
@@ -158,41 +159,41 @@ def overview(request):
         last_completed_at__lte=now).exists()
     domains = [
         _domain("Platform jobs", "gear", center_url(section="jobs"), stock["failed"] + stock["platform_stale"],
-                stock["overdue"], scan_fresh,
-                [("Active", active), ("Failed", stock["failed"]), ("Overdue", stock["overdue"]), ("Stale claims", stock["platform_stale"])],
-                "Durable platform executions"),
+                stock["overdue"], scan_fresh, active, stock["failed"], stock["overdue"],
+                [("Stale claims", stock["platform_stale"])]),
         _domain("Photographer workflows", "diagram-3", center_url(section="workflows"),
                 stock["workflow_failed"] + stock["workflow_stale"], stock["workflow_uncertain"] + stock["workflow_overdue"],
-                scan_fresh, [("Active", workflow_active), ("Failed", stock["workflow_failed"]),
-                             ("Unknown", stock["workflow_uncertain"]), ("Overdue", stock["workflow_overdue"]), ("Stale claims", stock["workflow_stale"])],
-                "Legacy unknown outcomes tracked separately"),
+                scan_fresh, workflow_active, stock["workflow_failed"], stock["workflow_overdue"],
+                [("Unknown outcomes", stock["workflow_uncertain"]), ("Stale claims", stock["workflow_stale"])]),
         _domain("Support notifications", "headset", center_url(section="support"), stock["support_failed"],
-                stock["support_overdue"], scan_fresh,
-                [("Pending / retry", stock["support_pending"] + stock["support_retry"]),
-                 ("Failed", stock["support_failed"]), ("Overdue", stock["support_overdue"])],
-                "Committed notifications are separate from email delivery"),
+                stock["support_overdue"], scan_fresh, stock["support_pending"] + stock["support_retry"],
+                stock["support_failed"], stock["support_overdue"]),
         _domain("Financial automation", "receipt", center_url(section="finance"), False,
-                bool(finance_findings), finance_fresh, [("Invoice email findings", finance_findings)],
-                "Invoice email discovery only" if finance_configured else "Invoice discovery cohort not configured"),
+                bool(finance_findings), finance_fresh, None, None, None,
+                [("Invoice email findings", finance_findings)],
+                "Invoice discovery only" if finance_configured else "Discovery not configured"),
         _domain("Email operations", "envelope", reverse("internal_ops:email_operations"),
                 email["dead"] + email["blocked"] or email_worker["state"] == "Failed",
                 email["uncertain"] + email["overdue"] + email["missing_intents"] or email_worker["state"] == "Degraded",
                 email_worker["state"] == "Healthy",
-                [("Uncertain", email["uncertain"]), ("Terminal", email["dead"]), ("Overdue", email["overdue"]), ("Blocked", email["blocked"]), ("Missing intents", email["missing_intents"])],
-                "Submission and reconciliation evidence"),
+                email["queued"] + email["sending"] + email["retrying"], email["dead"], email["overdue"],
+                [("Uncertain", email["uncertain"]), ("Blocked", email["blocked"]), ("Missing intents", email["missing_intents"])]),
     ]
     critical = worker["state"] == "Failed" or any(d["state"] == "Critical" for d in domains)
     degraded = (stock["exceptions_active"] or worker["state"] == "Degraded"
                 or any(d["state"] == "Degraded" for d in domains))
     health = health_state(critical, degraded, scan_fresh and all(d["state"] == "Healthy" for d in domains))
     recent_failures, recovery = _recent(now)
+    affected = [d["label"] for d in domains if d["state"] == health and health in ("Critical", "Degraded")]
+    if worker["state"] == "Failed" or (health == "Degraded" and worker["state"] == "Degraded"):
+        affected.append("Discovery worker")
     return {"observed_at": now, "health": health, "health_note": {
                 "Critical": "Recorded failures or blocked operations need review.",
                 "Degraded": "Open findings or execution delays need review.",
                 "Unavailable": "Fresh evidence is incomplete. Check reconciliation coverage.",
                 "Healthy": "No current blockers detected in the monitored domains.",
             }[health],
-            "worker": worker, "email_worker": email_worker, "scan_complete": stock["exception_sources_complete"],
+            "affected": affected, "worker": worker, "email_worker": email_worker, "scan_complete": stock["exception_sources_complete"],
             "scan_expected": stock["exception_sources_expected"], "trend": execution_trend(request.user, now),
             "active_jobs": active + workflow_active, "failed_jobs": stock["failed"] + stock["workflow_failed"],
             "overdue_jobs": stock["overdue"] + stock["workflow_overdue"],

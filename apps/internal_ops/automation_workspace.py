@@ -42,7 +42,15 @@ def execution_context(request, section):
         return trends(request, "automation")
     if section == "finance":
         from apps.dashboard.financial_automation import financial_metrics
-        return {"financial_metrics": {k.replace("_", " ").capitalize(): v for k,v in financial_metrics().items()}}
+        metrics = financial_metrics()
+        labels = {k: k.replace("_", " ").capitalize() for k in metrics}
+        return {"financial_metrics": {labels[k]: v for k, v in metrics.items()},
+                "financial_groups": [
+                    {"label": "Invoices & payments", "metrics": [(labels[k], metrics[k]) for k in
+                        ("upcoming_payments", "late_payments", "invoices_issued", "payments_processed")]},
+                    {"label": "Email submissions", "metrics": [(labels[k], metrics[k]) for k in
+                        ("invoices_sent", "receipts_sent", "failed_financial_emails")]},
+                ]}
     if section == "support":
         from .models import SupportNotificationEvent
         from .support_notification_events import snapshot as support_snapshot

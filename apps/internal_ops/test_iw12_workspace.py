@@ -170,3 +170,33 @@ class AutomationWorkspaceTests(TestCase):
         self.assertEqual(trend["coverage"], 6)
         self.assertIsNone(trend["rate"])
         self.assertIsNone(trend["points"][-1]["success"])
+
+    def test_overview_domain_metrics_and_empty_chart(self):
+        response = self.client.get(self.center)
+        overview = response.context["overview"]
+        domains = {domain["label"]: domain for domain in overview["domains"]}
+        self.assertIn("Platform jobs", overview["affected"])
+        self.assertEqual(domains["Platform jobs"]["failed"], 1)
+        self.assertIsNone(domains["Financial automation"]["active"])
+        self.assertIsNone(domains["Financial automation"]["failed"])
+        self.assertEqual(dict(domains["Email operations"]["signals"])["Uncertain"], 1)
+        self.assertContains(response, "No historical observations yet.")
+        self.assertNotContains(response, "Daily values and evidence")
+
+    def test_financial_cards_group_every_existing_metric(self):
+        metrics = dict(upcoming_payments=None, late_payments=2, invoices_issued=3,
+            payments_processed=4, invoices_sent=5, receipts_sent=6, failed_financial_emails=7)
+        with patch("apps.dashboard.financial_automation.financial_metrics", return_value=metrics):
+            response = self.client.get(self.center, {"section": "finance"})
+        self.assertContains(response, "Invoices &amp; payments")
+        self.assertContains(response, "Email submissions")
+        groups = response.context["financial_groups"]
+        self.assertEqual([len(group["metrics"]) for group in groups], [4, 3])
+        grouped = {label: value for group in groups for label, value in group["metrics"]}
+        self.assertEqual(grouped, response.context["financial_metrics"])
+        self.assertContains(response, "Unavailable")
+
+    def test_single_page_exception_queue_omits_pagination(self):
+        response = self.client.get(reverse("internal_ops:email_exceptions"), {"status": "uncertain"})
+        self.assertContains(response, "Record verified outcome")
+        self.assertNotContains(response, 'aria-label="Delivery exception pages"')
