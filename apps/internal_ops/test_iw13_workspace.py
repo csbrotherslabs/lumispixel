@@ -48,6 +48,21 @@ class WorkspaceTests(TestCase):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(self.url()).status_code,403)
 
+    def test_create_form_retains_signed_native_submission(self):
+        self.client.force_login(self.admin)
+        url=self.url("security")
+        response=self.client.get(url)
+        self.assertContains(response,"data-i13-create-form")
+        self.assertContains(response,'name="action" value="create"')
+        self.assertContains(response,'name="version" value="'+response.context["create_version"]+'"')
+        self.assertContains(response,"csrfmiddlewaretoken")
+        self.assertEqual(self.client.post(url,{"action":"create","kind":"account"}).status_code,400)
+        response=self.client.post(url,{"action":"create","kind":"account",
+            "version":response.context["create_version"]})
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(self.client.get(response.url).status_code,200)
+        self.assertNotContains(self.client.get(self.url("privacy")),"data-i13-create-form")
+
     def test_signed_transition_and_stale_revision(self):
         self.client.force_login(self.owner)
         url=self.url(case=self.case)

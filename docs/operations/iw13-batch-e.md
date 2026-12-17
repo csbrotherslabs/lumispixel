@@ -90,3 +90,20 @@ contract weakened. Targeted SQLite `apps.internal_ops.test_iw13_workspace` retur
 7/7 passing, system check clean; Python compilation and diff whitespace check
 passed. Local Chromium executable remains unavailable; exact-candidate remote
 browser rerun and visual review remain mandatory before acceptance.
+
+## Owner-directed premium refinement on IW14 — 2026-12-17
+
+Owner reviewed the five-tab desktop recording and authorized consolidated presentation refinements on `feature/iw14-business-growth-intelligence`; parent `dab01903ca98ab749d36896b930163284f7ecc1e`, dev baseline `cf1060bc7c92f55e4dd9e84992cddcb1edb5fde2`, no open IW14 PR. The recording showed inherited public form height (57px versus the internal control-height token), unequal filter/recovery controls, duplicate KPI vertical margins, centered body cells under left-aligned table headings and an expanding header disclosure for case creation.
+
+- Keep shared dark hero, all five capability-filtered tabs, existing legitimate counts and compact two-column overview; reduce spacing and improve metric hierarchy, register link accessible names, empty states and secondary panels. Reuse shared KPI, badge, form and table primitives. Scoped `static/css/internal_iw13.css` resets intrinsic height and control margins, aligns input/button edges, removes duplicate KPI margins, sets deliberate four/two/one KPI columns, and aligns table body/header columns with horizontal separators and visible case links. Preserve scroll-contained tables, existing dark token inheritance and scope-limited changes.
+- `templates/internal_ops/iw13/register.html` separates labels/controls, groups filter and recovery actions, preserves all option values, and uses progressive enhancement via `static/js/internal_iw13.js`: native modal moves the existing signed POST form (no cloning or alternate endpoint), initial focus on classification, explicit cancel, native Escape and focus return. Native details/form remains available with no JavaScript or unsupported dialog API. No script on registers without authorized create access. No new routes, APIs, data, assets from third parties, permissions, actions, database migrations or service changes. All existing authorization, signed versions, CSRF and review-only constraints preserved.
+- Extend `apps/internal_ops/test_iw13_workspace.py` for native signed creation, unsigned rejection and privacy create absence; extend `apps/internal_ops/iw13_workspace_browser_acceptance.py` without removing existing checks: five widths, equal control heights, dark-state overflow, table alignment, modal non-displacement, focus, Escape/Cancel, native fallback and real signed creation. Existing security, customer privacy journey, governance, and query-growth tests retained.
+
+Local checks passed: Python AST parse and py_compile of modified test modules, Node `--check static/js/internal_iw13.js`, CSS brace balance, static equality of POST names/hidden values/CSRF tags, original route references, classification/filter options and pre-existing permission conditions. Targeted synthetic browser fixture attempted with Playwright and `/usr/bin/chromium`, but wrapper failed (exit 127, Chromium executable missing); no actual browser render or visual certification. Django and full checkout are absent. Verify on the owner's isolated local environment using the exact branch candidate:
+
+```
+python manage.py test apps.internal_ops.test_iw13_workspace --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw13_workspace_browser_acceptance --settings=config.settings_test --noinput
+```
+
+Use PostgreSQL and Playwright Chromium for the second command, optionally set `IW13_BROWSER_SCREENSHOT_DIR` to an existing synthetic artifact folder; inspect the overview, all four registers, populated/empty states and modal at 1440/1024/768/390/320 widths. Prior IW13 accepted candidate evidence remains historical, not certification of this refinement. Existing workflow triggers unchanged and no triggering PR opened. CI frozen pending explicit acceptance authorization; no merge into dev or deployment.
