@@ -17,7 +17,7 @@ def _bounded(qs, limit):
     return result if len(result) <= limit else None
 
 
-def reconcile_activation(period):
+def activation_members(period):
     """Exact retained-source reconciliation of a mature, declared synthetic cohort."""
     coverage = getattr(settings, "IW14_SYNTHETIC_COVERAGE_START", None)
     if (not _enabled("IW14_EVENT_PROCESSING_ENABLED") or type(coverage) is not date
@@ -60,4 +60,9 @@ def reconcile_activation(period):
     gallery_times = {pk:(w,when) for pk,w,when in galleries}
     activated = {w for _,w,when,g in photos if g in gallery_times and gallery_times[g][0]==w
                  and entries[w]<=gallery_times[g][1]<=when<entries[w]+ACTIVATION_WINDOW}
-    return len(entries), len(activated)
+    return entries, activated
+
+
+def reconcile_activation(period):
+    members = activation_members(period)
+    return (len(members[0]), len(members[1])) if members is not None else None

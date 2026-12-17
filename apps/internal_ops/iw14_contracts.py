@@ -27,7 +27,17 @@ GROWTH_ROWS = (
     ("observed_upload_workspaces", "Observed upload workspaces", "count", "flow", "Distinct workspaces finalizing uploads in the exact reporting window; not additive."),
     ("observed_crm_workspaces", "Observed CRM creation workspaces", "count", "flow", "Distinct workspaces creating leads or clients in the exact reporting window; not additive."),
     ("observed_active_workspaces_30d", "Observed active workspaces (30 days)", "count", "stock", "Distinct retained workspaces with gallery creation, uploads or CRM creation in prior 30 closed UTC days; not full activity coverage."),
+    ("retention_cohort_size", "Mature activated retention cohort", "count", "flow", "Activated retained owner cohort observed through day 59; synthetic coverage only."),
+    ("retained_workspaces", "Retained activated workspaces", "count", "flow", "Activated owners with at least one reconciled qualifying action in entry-relative days 30–59."),
+    ("observed_inactive_workspaces_30d", "Previously active workspaces without recent activity", "count", "stock", "Previously active in days -60 to -31, no qualifying activity in days -30 to -1; synthetic coverage only; not churn."),
+    ("observed_owner_onboarding_attention", "Owner accounts needing onboarding review", "count", "stock", "Current owner subset of IW6 account onboarding incomplete 7+ days; not a health score."),
+    ("observed_marketplace_bookings", "Observed client-origin marketplace bookings", "count", "flow", "Retained owner-consistent client-origin platform provenance created in period; not all CRM bookings."),
+    ("observed_marketplace_acknowledgements", "Observed marketplace acknowledgements", "count", "flow", "Retained owner-consistent client-origin provenance acknowledged in period; not confirmed or paid bookings."),
+    ("observed_marketplace_booking_workspaces", "Observed marketplace booking workspaces", "count", "flow", "Distinct owner workspaces with retained client-origin booking provenance created in exact window."),
+    ("marketplace_eligible_supply", "Eligible marketplace supply", "count", "stock", "Unavailable until current public eligibility predicate is certified."),
+    ("marketplace_search_conversion_rate", "Marketplace search conversion", "percent", "flow", "Unavailable without eligible demand sessions and attributed conversion evidence."),
+    ("marketplace_liquidity_rate", "Marketplace liquidity", "percent", "flow", "Unavailable without eligible demand sessions and attributed acknowledgement evidence."),
 )
 GROWTH_KEYS = tuple("growth." + row[0] for row in GROWTH_ROWS)
 
-EXACT_WINDOW_KEYS = frozenset(("growth.observed_gallery_workspaces", "growth.observed_upload_workspaces", "growth.observed_crm_workspaces"))
+EXACT_WINDOW_KEYS = frozenset(("growth.observed_gallery_workspaces", "growth.observed_upload_workspaces", "growth.observed_crm_workspaces", "growth.observed_marketplace_booking_workspaces"))

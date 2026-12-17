@@ -11,8 +11,11 @@ from .models import MetricAggregationLease
 from .iw14_contracts import GROWTH_KEYS
 from .iw14_cohorts import reconcile_activation
 
+from .iw14_retention import ACTIVITY, reconcile_retention, reconcile_inactivity
+from .iw14_marketplace import marketplace_observations
+from .iw14_health import onboarding_attention_count
+
 MAX_GROUPS = 20000
-ACTIVITY = (Kind.GALLERY_CREATED, Kind.UPLOAD_FINALIZED, Kind.LEAD_CREATED, Kind.CLIENT_CREATED)
 
 
 def _projection(start, end):
@@ -72,8 +75,23 @@ def growth_readings(period):
             put("activated_workspaces",activated,True)
             if eligible:
                 put("activation_rate",(Decimal(activated)*100/eligible).quantize(Decimal("0.000001")),True)
+        retention = reconcile_retention(period)
+        if retention is not None and _projection(period.start, period.end+timedelta(days=60)) is not None:
+            eligible, retained = retention
+            put("retention_cohort_size", eligible, True)
+            put("retained_workspaces", retained, True)
+            if eligible:
+                put("activity_retention_rate", (Decimal(retained)*100/eligible).quantize(Decimal("0.000001")), True)
+    marketplace = marketplace_observations(period)
+    if marketplace is not None:
+        for key, count in marketplace.items():
+            put(key, count)
+    put("observed_owner_onboarding_attention", onboarding_attention_count(timezone.now()))
     close=datetime.combine(timezone.now().astimezone(utc_timezone.utc).date(),time.min,tzinfo=utc_timezone.utc)
     activity=_projection(close-timedelta(days=30),close)
     if activity is not None:
         put("observed_active_workspaces_30d",len({w for w,_,k in activity if k in ACTIVITY}))
+    inactive = reconcile_inactivity(close)
+    if inactive is not None and _projection(close-timedelta(days=60), close) is not None:
+        put("observed_inactive_workspaces_30d", len(inactive), True)
     return tuple(readings.values())

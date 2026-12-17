@@ -134,7 +134,7 @@ def _invalidate_snapshots(days, now):
     affected = Q(pk__in=[])
     for day in sorted(days):
         start = datetime.combine(day, time.min, tzinfo=utc_timezone.utc)
-        affected |= Q(period_start__lt=start+timedelta(days=31), period_end__gt=start-timedelta(days=14))
+        affected |= Q(period_start__lt=start+timedelta(days=61), period_end__gt=start-timedelta(days=60))
     MetricSnapshot.objects.filter(affected, definition__key__in=GROWTH_KEYS,
                                   status="measured", calculated_at__lte=now).update(refresh_failed_at=now)
 
