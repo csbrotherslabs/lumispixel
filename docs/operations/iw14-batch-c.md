@@ -18,3 +18,7 @@ python manage.py test apps.internal_ops.test_iw14_batch_c apps.internal_ops.test
 python manage.py test apps.internal_ops.iw14_concurrency_acceptance --settings=config.settings_test --noinput
 ```
 Last command on PostgreSQL. Next: owner reviews targeted acceptance before Batch D.
+
+## Owner-reported targeted acceptance — 2026-12-17
+
+Implementation candidate `8e591b710e4f7a59c4570c07d27ba901a1a59a42`; branch HEAD independently verified identical prior to this documentation update. Owner reported SQLite/in-memory 22/22 tests passing in 8.745 seconds and PostgreSQL `test_lumispixel_local` 1/1 passing in 4.105 seconds (23 passing executions, 12.850 seconds total). Exact local checkout SHA, individual test names, separate system-check and migration-drift output not supplied. Results are owner-reported, not independently executed. Full regression, benchmark, governance and browser validation remain pending. CI freeze preserved; await explicit Batch D approval.
