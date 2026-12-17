@@ -11,7 +11,7 @@ Owner approved IW14 discovery and instructed all discretionary CI remain frozen 
 - Tests: synthetic disabled flags, tenant source scopes, idempotence, valid adapters, bounded projection, replay and atomic rollback, sanitized failure and recovery, missing/mismatched evidence, constraints, stale invalidation, registry and fresh authorization; separate PostgreSQL concurrent duplicate producers and projectors case.
 
 ## Validation (actual and pending)
-All changed Python files parsed successfully with Python 3.12 AST in isolated scratch (static syntax only). Local full checkout not available; Django not installed in execution environment. No Django runtime, migration drift, PostgreSQL, query/latency benchmark or CI evidence claimed. Run the following with isolated test settings before accepting Batch A:
+All changed Python files parsed successfully with Python 3.12 AST in isolated scratch (static syntax only). Local full checkout not available; Django not installed in execution environment. The following isolated runtime commands were provided to the owner; reported results are recorded below.
 ```
 python manage.py check --settings=config.settings_test
 python manage.py makemigrations --check --dry-run --settings=config.settings_test
@@ -20,5 +20,17 @@ python manage.py test apps.internal_ops.iw14_concurrency_acceptance --settings=c
 ```
 Last command must use local PostgreSQL, not SQLite. Full exact-candidate CI and synthetic moderate/enterprise baseline versus candidate deferred to authorized final acceptance; no CI modifications. Check integration registry completeness, existing snapshot and permission regressions, concurrency across publication/late events, event/rollup reconciliation and query growth. Baseline and performance targets in discovery are proposed, not measured. Production activation remains blocked pending all source coverage, reconciliation, rights/deletion, retention and operational policies; no blanket compliance certification.
 
+## Owner-reported local validation — 2026-12-17
+
+GitHub feature HEAD verified at `af8668739df8d7eafabd385d6ac3495b41c58aa0` before documenting the results. Owner supplied passing terminal summaries in the sequence of the requested tests:
+
+| Suite | Executions | Duration | Result |
+| --- | ---: | ---: | --- |
+| Consolidated functional/security suite (SQLite in-memory test database) | 27 | 7.586 s | OK, no skips reported |
+| PostgreSQL concurrency acceptance (test_lumispixel_local) | 1 | 4.142 s | OK, no skips reported |
+| Total | 28 | 11.730 s | OK |
+
+These are owner-reported results, not independently executed by the assistant. Exact local checkout SHA, full command logs, Django system check and migration-drift output not included in the report; no claim of their verification. Performance and full regression/CI pending. No runtime change in this handover.
+
 ## Next
-Owner review Batch A test evidence. Batch B adds actual onboarding, gallery upload finalization, attribution and adoption producer contracts, without enabling live tracking; confirm source-specific permissions and exact success evidence first. Separate implementation for complete coverage, reconciled genuine zero, matured cohorts, nonadditive distinct-workspace aggregation and approved policy controls. No automatic outreach, experiment traffic, or production billing changes.
+Await explicit owner approval of Batch A and authorization to begin Batch B. Batch B adds actual onboarding, gallery upload finalization, attribution and adoption producer contracts, without enabling live tracking; confirm source-specific permissions and exact success evidence first. Separate implementation for complete coverage, reconciled genuine zero, matured cohorts, nonadditive distinct-workspace aggregation and approved policy controls. No automatic outreach, experiment traffic, or production billing changes.
