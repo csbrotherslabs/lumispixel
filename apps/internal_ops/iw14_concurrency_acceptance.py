@@ -15,7 +15,7 @@ from apps.clients.models import Lead
 from .iw3_fixtures import assert_test_database
 from .intelligence_snapshots import _current_day
 from .iw14_strategy import propose
-from .models import GrowthPlan
+from .models import Department, GrowthPlan
 from .iw14_events import capture_creation, process_pending
 from .iw14_models import ProductEvent, ProductEventKind, ProductWorkspaceDay
 
@@ -58,6 +58,9 @@ class IW14ConcurrencyTests(TransactionTestCase):
 
     def test_concurrent_strategy_revision_has_single_winner(self):
         assert_test_database()
+        # TransactionTestCase flushes migration-seeded rows between tests.
+        # Restore the real Executive provisioning lock before exercising the race.
+        Department.objects.get_or_create(code="executive", defaults={"name": "Executive"})
         admin=get_user_model().objects.create_superuser(email="iw14-revision-race@example.test")
         end=_current_day(timezone.now()).start
         payload={"metric":"growth.observed_events","version":1,"dimension":"",
@@ -68,7 +71,8 @@ class IW14ConcurrencyTests(TransactionTestCase):
             actor=get_user_model().objects.get(pk=admin.pk)
             try:
                 return propose(actor,"target","Synthetic revision",payload,previous=root.pk).revision
-            except ValidationError:
+            except ValidationError as exc:
+                self.assertEqual(exc.messages, ["Reload the latest proposal revision."])
                 return "conflict"
         results=run_pair(revise)
         self.assertCountEqual(results,[2,"conflict"])
