@@ -11,7 +11,7 @@ from .access import Capability, can_enter_internal, has_capability, can_view_sys
 from .approval_permissions import scope_approval_audit, visible_approvals
 from .record_permissions import scope_employee_system_audit
 from .models import InternalAuditEvent
-from .iw13_access import (AUDIT_ACTIONS, DOMAINS, audit_condition, reserved_case_audit,
+from .iw13_access import (AUDIT_ACTIONS, DOMAINS, audit_condition, domain_audit_actions, reserved_case_audit,
                           scope_remediation_audit)
 
 
@@ -48,6 +48,7 @@ CONTRACTS = {
     "internal.ticket.update": ("support", "support_ticket", "Updated support ticket"),
     "internal.ticket.note": ("support", "support_ticket", "Added internal support note"),
     "internal.ticket.reply": ("support", "support_ticket", "Replied to support ticket"),
+    "internal.ticket.safety_referral": ("support", "support_ticket", "Referred support concern"),
     "internal.ticket.escalate": ("support", "support_ticket", "Escalated support ticket"),
     "support.template.created": ("support", "support_reply_template", "Created shared support draft"),
     "support.template.updated": ("support", "support_reply_template", "Updated shared support draft"),
@@ -76,7 +77,7 @@ CONTRACTS = {
     "audit.export.csv": ("security", "internal_audit_event", "Exported audit trail"),
     **{f"iw13.{name}.{action}": ("security", domain.target, label)
        for name, domain in DOMAINS.items() for action, label in AUDIT_ACTIONS.items()
-       if name == "security" or action not in ("observation_link", "transition")},
+       if action in domain_audit_actions(name)},
 }
 
 

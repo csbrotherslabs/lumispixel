@@ -203,6 +203,7 @@ class SupportTicket(models.Model):
         BOOKING = "booking", "Bookings & calendar"
         CLIENT_ACCESS = "client_access", "Client access"
         TECHNICAL = "technical", "Technical issue"
+        SAFETY = "safety", "Trust & safety concern"
         OTHER = "other", "Other"
 
     reference = models.CharField(max_length=16, unique=True, default=support_ticket_reference, editable=False)
@@ -779,4 +780,4 @@ class ExternalEvidenceQuota(models.Model):
 
 # Register the typed IW13 foundation with the existing internal_ops app.
 from .iw13_models import (ComplianceObligation, EvidenceReference, PrivacyRequest,
-                          RemediationAction, SecurityIncident, SecurityObservation, TrustSafetyCase)  # noqa: E402,F401
+                          RemediationAction, SafetyReferral, SecurityIncident, SecurityObservation, TrustSafetyCase)  # noqa: E402,F401

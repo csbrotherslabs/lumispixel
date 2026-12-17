@@ -71,6 +71,7 @@ class Capability(StrEnum):
     AUDIT_EXPORT = "audit.export"
     IW13_SECURITY_READ = "iw13.security.read"
     IW13_SECURITY_MANAGE = "iw13.security.manage"
+    IW13_SAFETY_REFER = "iw13.safety.refer"
     IW13_SAFETY_READ = "iw13.safety.read"
     IW13_SAFETY_MANAGE = "iw13.safety.manage"
     IW13_PRIVACY_READ = "iw13.privacy.read"
@@ -97,7 +98,7 @@ _DEPARTMENT_GRANTS = {
         Capability.IW13_EVIDENCE_READ, Capability.IW13_EVIDENCE_LINK,
         Capability.IW13_REMEDIATION_REQUEST,
     }),
-    "customer-support": frozenset({Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ,
+    "customer-support": frozenset({Capability.IW13_SAFETY_REFER, Capability.SUPPORT_MANAGE, Capability.SYSTEM_ALERT_SUPPORT, Capability.CUSTOMER_READ,
         Capability.CUSTOMER_NOTES_READ, Capability.CUSTOMER_NOTES_WRITE,
         Capability.CUSTOMER_LIFECYCLE_REQUEST, Capability.CUSTOMER_SEGMENTS_READ, Capability.PHOTOGRAPHER_READ}),
     "ai-operations": frozenset({Capability.AI_READ, Capability.STORAGE_READ}),

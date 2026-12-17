@@ -44,7 +44,15 @@ AUDIT_ACTIONS = {
     "remediation_request": "Requested independent remediation review",
     "observation_link": "Linked a minimized security observation",
     "transition": "Changed investigation state",
+    "referral_link": "Linked a minimized support referral",
+    "referral_read": "Read a restricted support referral",
 }
+
+
+def domain_audit_actions(name):
+    domain_only = {"observation_link": ("security",), "transition": ("security", "safety"),
+                   "referral_link": ("safety",), "referral_read": ("safety",)}
+    return tuple(action for action in AUDIT_ACTIONS if name in domain_only.get(action, DOMAINS))
 
 
 def domain_for(name):
@@ -107,8 +115,7 @@ def audit_condition(actor):
     allowed = Q(pk__in=[])
     for name, domain in DOMAINS.items():
         if permits(current, domain.read):
-            actions = tuple(f"iw13.{name}.{suffix}" for suffix in AUDIT_ACTIONS
-                            if name == "security" or suffix not in ("observation_link", "transition"))
+            actions = tuple(f"iw13.{name}.{suffix}" for suffix in domain_audit_actions(name))
             allowed |= Q(category="security", target_type=domain.target, action__in=actions,
                          target_id__in=case_hex(scoped_records(current, domain)))
     return allowed

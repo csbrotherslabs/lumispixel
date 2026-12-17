@@ -60,7 +60,7 @@ def validate_request(*, user, kind, risk, title, reason, target_type, target_id,
     """Creation and positive review revalidate current case scope and contract."""
     action = _load_action(target_id)
     current = active_identity(user)
-    _, domain, case_id = case_for_reference(action)
+    name, domain, case_id = case_for_reference(action)
     if (not permits(current, domain.read, domain.manage, Capability.IW13_REMEDIATION_REQUEST)
             or action.requested_by_id != current.pk or action.kind not in domain.remedies
             or department is None or department.code != "executive" or not department.is_active
@@ -68,6 +68,12 @@ def validate_request(*, user, kind, risk, title, reason, target_type, target_id,
                             target_type=target_type, target_id=target_id, proposed_changes=changes)
             or not scoped_records(current, domain).filter(pk=case_id, revision=action.case_revision).exists()):
         raise PermissionError("Remediation unavailable.")
+    if name == "safety":
+        from .iw13_safety import has_available_evidence
+        case = scoped_records(current, domain).filter(pk=case_id, revision=action.case_revision,
+            status__in=("investigating", "escalated")).first()
+        if case is None or not has_available_evidence(case, current, require_source_access=True):
+            raise PermissionError("Remediation unavailable.")
 
 
 def bind_approval(approval):

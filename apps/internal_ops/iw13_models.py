@@ -78,16 +78,65 @@ class SecurityIncident(CaseIdentity):
 
 class TrustSafetyCase(CaseIdentity):
     class Kind(models.TextChoices):
-        ABUSE = "abuse", "Abuse report"
+        ABUSE = "abuse", "Platform abuse"
         COPYRIGHT = "copyright", "Copyright concern"
         IMPERSONATION = "impersonation", "Impersonation concern"
+        SPAM = "spam", "Spam"
+        FRAUD = "fraud", "Suspected fraud"
+        UNAUTHORIZED_SHARE = "unauthorized_share", "Unauthorized image sharing"
+        CONTENT = "content", "Inappropriate content"
+        MARKETPLACE = "marketplace", "Marketplace abuse"
+        CUSTOMER_SAFETY = "customer_safety", "Customer safety"
         OTHER = "other", "Other safety concern"
 
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        INVESTIGATING = "investigating", "Investigating"
+        ESCALATED = "escalated", "Escalated"
+        REVIEWED = "reviewed", "Policy review approved"
+        RESOLVED = "resolved", "Investigation resolved"
+        CLOSED = "closed", "Independent closure complete"
+
+    Severity = SecurityIncident.Severity
+    Disposition = SecurityIncident.Disposition
+
     kind = models.CharField(max_length=20, choices=Kind.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    severity = models.CharField(max_length=12, choices=Severity.choices, default=Severity.UNASSESSED)
+    disposition = models.CharField(max_length=24, choices=Disposition.choices, blank=True, default="")
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_remediation = models.ForeignKey("RemediationAction", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
 
     class Meta(CaseIdentity.Meta):
-        constraints = [models.CheckConstraint(condition=Q(kind__in=("abuse", "copyright", "impersonation", "other")),
-                                              name="iw13_safety_kind")]
+        indexes = [*CaseIdentity.Meta.indexes, models.Index(fields=["status", "severity", "-created_at"], name="iw13_safe_state_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=("abuse", "copyright", "impersonation", "spam", "fraud", "unauthorized_share", "content", "marketplace", "customer_safety", "other")), name="iw13_safety_kind"),
+            models.CheckConstraint(condition=Q(status__in=("open", "investigating", "escalated", "reviewed", "resolved", "closed")), name="iw13_safe_status"),
+            models.CheckConstraint(condition=Q(severity__in=("unassessed", "low", "medium", "high", "critical")), name="iw13_safe_severity"),
+            models.CheckConstraint(condition=(
+                Q(status__in=("resolved", "closed"), disposition__in=("not_substantiated", "referred"), resolved_at__isnull=False)
+                | Q(status__in=("open", "investigating", "escalated", "reviewed"), disposition="", resolved_at__isnull=True)
+            ), name="iw13_safe_resolution"),
+            models.CheckConstraint(condition=(Q(status="closed", closed_at__isnull=False) | (~Q(status="closed") & Q(closed_at__isnull=True))), name="iw13_safe_closed"),
+            models.CheckConstraint(condition=(~Q(status="reviewed") & ~Q(disposition="referred")) | Q(reviewed_remediation__isnull=False), name="iw13_safe_review_required"),
+        ]
+
+
+class SafetyReferral(models.Model):
+    """One minimized support handoff per source; never copies ticket content."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ticket = models.OneToOneField("internal_ops.SupportTicket", on_delete=models.SET_NULL, null=True, related_name="+")
+    case = models.OneToOneField(TrustSafetyCase, on_delete=models.PROTECT, null=True, blank=True, related_name="support_referral")
+    kind = models.CharField(max_length=20, choices=TrustSafetyCase.Kind.choices)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["case", "-created_at", "-id"], name="iw13_safe_referral_queue")]
+        constraints = [models.CheckConstraint(condition=Q(kind__in=TrustSafetyCase.Kind.values), name="iw13_safe_referral_kind")]
 
 
 class PrivacyRequest(CaseIdentity):
