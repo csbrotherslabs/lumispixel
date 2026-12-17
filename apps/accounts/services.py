@@ -113,7 +113,7 @@ def create_photographer_account(payload):
             if User.objects.filter(email__iexact=payload.email).exists():
                 raise DuplicateEmailError
             user = _create_base_user(payload, User.PrimaryRole.PHOTOGRAPHER)
-            PhotographerProfile.objects.get_or_create(
+            profile, created = PhotographerProfile.objects.get_or_create(
                 user=user,
                 defaults={
                     "display_name": user.display_name,
@@ -121,6 +121,9 @@ def create_photographer_account(payload):
                     "onboarding_step": PHOTOGRAPHER_FIRST_ONBOARDING_STEP,
                 },
             )
+            if created:
+                from apps.internal_ops.iw14_events import capture_creation
+                capture_creation("workspace.signup", source_id=profile.pk, workspace_id=profile.pk)
             return user
     except IntegrityError as exc:
         raise DuplicateEmailError from exc
@@ -137,6 +140,9 @@ def create_photographer_workspace(user):
                 "onboarding_step": PHOTOGRAPHER_FIRST_ONBOARDING_STEP,
             },
         )
+        if created:
+            from apps.internal_ops.iw14_events import capture_creation
+            capture_creation("workspace.enabled", source_id=profile.pk, workspace_id=profile.pk)
         if user.last_active_workspace != User.Workspace.PHOTOGRAPHER:
             user.last_active_workspace = User.Workspace.PHOTOGRAPHER
             user.save(update_fields=["last_active_workspace", "updated_at"])

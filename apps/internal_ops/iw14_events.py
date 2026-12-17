@@ -13,13 +13,14 @@ from django.db import connection, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
-from .iw14_models import ProductEvent, ProductEventKind, ProductWorkspaceDay
+from .iw14_models import ProductEvent, ProductEventKind, ProductWorkspaceDay, V1_KINDS, ENTRY_KINDS
+from .iw14_contracts import GROWTH_KEYS
 from .models import MetricAggregationLease, MetricDefinition, MetricSnapshot
 
 LEASE = "iw14-product-events"
 MAX_BATCH = 500
 LATE_WINDOW = timedelta(days=7)
-OBSERVED_KEYS = ("growth.observed_events", "growth.observed_workspace_days")
+
 
 
 def _enabled(flag):
@@ -28,11 +29,51 @@ def _enabled(flag):
                 and getattr(settings, flag, False))
 
 
+def event_identity(kind, source_id):
+    version = 1 if kind in V1_KINDS else 2
+    identity_kind = "workspace.created" if kind in ENTRY_KINDS else kind
+    return version, sha256(f"iw14:v{version}:{identity_kind}:{source_id}".encode("ascii")).hexdigest()
+
+
+def finalized_photo_sources():
+    from apps.galleries.models import GalleryPhoto
+    from django.db.models.functions import Coalesce
+    return (GalleryPhoto.objects.filter(status=GalleryPhoto.Status.COMPLETED,
+        file_size__gt=0, gallery__photographer_id=F("photographer_id")).exclude(file="")
+        .filter(Q(multipart_upload__isnull=True) | Q(
+            multipart_upload__completed_at__isnull=False, multipart_upload__aborted_at__isnull=True,
+            multipart_upload__photographer_id=F("photographer_id"), multipart_upload__gallery_id=F("gallery_id")))
+        .annotate(finalized_at=Coalesce("multipart_upload__completed_at", "created_at"))
+        .filter(finalized_at__gte=F("gallery__created_at")).order_by())
+
+
 def _source(kind, source_id, workspace_id):
     """Only allowlisted canonical creation facts; never trust client timestamps."""
     from apps.clients.models import Client, Lead
     from apps.galleries.models import Gallery
 
+    from apps.accounts.models import PhotographerProfile
+    if kind == ProductEventKind.UPLOAD_FINALIZED:
+        row = finalized_photo_sources().filter(pk=source_id, photographer_id=workspace_id).values("finalized_at").first()
+        if row is None:
+            raise ValidationError("Finalized image evidence unavailable in workspace.")
+        return row["finalized_at"]
+    if kind in ENTRY_KINDS or kind in (ProductEventKind.OWNER_VERIFIED, ProductEventKind.ONBOARDING_COMPLETED):
+        if source_id != workspace_id:
+            raise ValidationError("Workspace source identity mismatch.")
+        row = PhotographerProfile.objects.filter(pk=workspace_id).values(
+            "created_at", "updated_at", "onboarding_completed", "user__email_verified", "user__email_verified_at").first()
+        if row is None:
+            raise ValidationError("Workspace source unavailable.")
+        if kind == ProductEventKind.OWNER_VERIFIED:
+            if not row["user__email_verified"] or row["user__email_verified_at"] is None:
+                raise ValidationError("Verification evidence unavailable.")
+            return row["user__email_verified_at"]
+        if kind == ProductEventKind.ONBOARDING_COMPLETED:
+            if not row["onboarding_completed"]:
+                raise ValidationError("Completed onboarding evidence unavailable.")
+            return row["updated_at"]
+        return row["created_at"]
     sources = {
         ProductEventKind.GALLERY_CREATED: Gallery,
         ProductEventKind.LEAD_CREATED: Lead,
@@ -48,7 +89,7 @@ def _source(kind, source_id, workspace_id):
 
 
 def capture_creation(kind, *, source_id, workspace_id):
-    """Record one immutable creation fact in the caller's source transaction.
+    """Record one immutable allowlisted transition fact in the caller's source transaction.
 
     Callers must already have authorized the source transition. This is not an
     authorization service, public endpoint, or generic event ingestion API.
@@ -66,16 +107,20 @@ def capture_creation(kind, *, source_id, workspace_id):
     if not timezone.is_aware(occurred_at) or occurred_at > now:
         raise ValidationError("Invalid source occurrence time.")
     # Digest is stable across retries and source reassignment, not a claim of anonymity.
-    digest = sha256(f"iw14:v1:{kind}:{source_id}".encode("ascii")).hexdigest()
+    version, digest = event_identity(kind, source_id)
     defaults = dict(workspace_id=workspace_id, kind=kind, occurred_at=occurred_at,
-                    schema_version=1, policy_version=1)
+                    schema_version=version, policy_version=1)
     with transaction.atomic():
         prior = ProductEvent.objects.filter(source_digest=digest).first()
         if prior is None:
             if now - occurred_at > LATE_WINDOW:
                 raise ValidationError("Source outside bounded capture window.")
             prior, _ = ProductEvent.objects.get_or_create(source_digest=digest, defaults=defaults)
-        if any(getattr(prior, field) != value for field, value in defaults.items()):
+        compare = defaults
+        if kind == ProductEventKind.ONBOARDING_COMPLETED:
+            # Preserve first completion time on replay of a mutable profile.
+            compare = {k:v for k,v in defaults.items() if k != "occurred_at"}
+        if any(getattr(prior, field) != value for field, value in compare.items()):
             raise ValidationError("Conflicting product event identity.")
         return prior
 
@@ -89,8 +134,8 @@ def _invalidate_snapshots(days, now):
     affected = Q(pk__in=[])
     for day in sorted(days):
         start = datetime.combine(day, time.min, tzinfo=utc_timezone.utc)
-        affected |= Q(period_start__lt=start+timedelta(days=1), period_end__gt=start)
-    MetricSnapshot.objects.filter(affected, definition__key__in=OBSERVED_KEYS,
+        affected |= Q(period_start__lt=start+timedelta(days=31), period_end__gt=start-timedelta(days=14))
+    MetricSnapshot.objects.filter(affected, definition__key__in=GROWTH_KEYS,
                                   status="measured", calculated_at__lte=now).update(refresh_failed_at=now)
 
 
@@ -108,7 +153,7 @@ def process_pending(*, limit=MAX_BATCH):
     with transaction.atomic():
         # Coordinate with IW5 publication's definition-lock order before
         # changing evidence or invalidating snapshots.
-        list(MetricDefinition.objects.select_for_update().filter(key__in=OBSERVED_KEYS)
+        list(MetricDefinition.objects.select_for_update().filter(key__in=GROWTH_KEYS)
              .order_by("pk").values_list("pk", flat=True))
         lease = MetricAggregationLease.objects.select_for_update().get(key=LEASE)
         rows = list(ProductEvent.objects.select_for_update().filter(

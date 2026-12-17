@@ -342,6 +342,12 @@ def verify_email(request, uidb64, token):
         if not email_verification_token.check_token(user, token):
             return render(request, "accounts/verification_result.html", {"success": False}, status=400)
         user.mark_email_verified()
+        from apps.internal_ops.iw14_events import _enabled, capture_creation
+        if _enabled("IW14_EVENT_CAPTURE_ENABLED"):
+            from .models import PhotographerProfile
+            workspace_id = PhotographerProfile.objects.filter(user=user).values_list("pk", flat=True).first()
+            if workspace_id is not None:
+                capture_creation("owner.verified", source_id=workspace_id, workspace_id=workspace_id)
 
     login(request, user)
     messages.success(request, "Your email address has been verified.")

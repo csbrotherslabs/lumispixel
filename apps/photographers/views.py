@@ -265,9 +265,13 @@ def website_content(request):
             if action == "finish_and_publish":
                 website.theme_content = dict(website.theme_content or {}, **{PUBLISHED_KEY: snapshot(profile, website)})
                 website.save(update_fields=["theme_content", "updated_at"])
+            was_complete = profile.onboarding_completed
             profile.onboarding_completed = True
             profile.onboarding_step = PHOTOGRAPHER_TOTAL_STEPS
             profile.save(update_fields=["onboarding_completed", "onboarding_step", "updated_at"])
+            if not was_complete:
+                from apps.internal_ops.iw14_events import capture_creation
+                capture_creation("workspace.onboarding_completed", source_id=profile.pk, workspace_id=profile.pk)
             return redirect("photographer_workspace:dashboard")
     panels = _section_content_panels(form, profile.website_theme, [key for key in selected_sections if key != "reviews"])
     equipment_slots = _equipment_slots(website)

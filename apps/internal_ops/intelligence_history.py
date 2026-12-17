@@ -63,6 +63,13 @@ def trend(user,key,period,dimension=""):
 def summarize(user,key,period,dimension=""):
     contract=authorize(user,key)
     buckets=days(period)
+    from .iw14_contracts import EXACT_WINDOW_KEYS
+    if key in EXACT_WINDOW_KEYS:
+        from .intelligence_snapshots import read_snapshot
+        row=next((r for r in read_snapshot(user,key,period) if r["dimension"]==dimension),None)
+        return {"value":row["value"] if row else None,"status":row["status"] if row else "unavailable",
+                "coverage":int(bool(row and row["value"] is not None)),"expected":1,
+                "method":"exact_window_distinct","calculated_at":row["calculated_at"] if row else None}
     if contract.kind=="stock":
         rows=_load(user,(key,),buckets[-1:])
         point=_point(rows,key,buckets[-1],dimension)

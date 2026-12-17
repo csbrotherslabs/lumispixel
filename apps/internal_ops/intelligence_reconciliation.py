@@ -8,6 +8,7 @@ from .intelligence_contracts import Reading
 
 
 WEIGHTED = {
+    "growth.activation_rate": ("growth.activated_workspaces", "growth.activation_cohort_size", 100),
     "system.public_availability": ("system.public_healthy_minutes", "system.public_observed_minutes", 100),
     "system.public_coverage": ("system.public_observed_minutes", "system.public_expected_minutes", 100),
     "system.mttd_seconds": ("system.mttd_total_seconds", "system.mttd_count", 1),
@@ -104,6 +105,8 @@ def reconcile_readings(readings):
             if all(v is not None for v in counts) and sum(counts[1:])>counts[0]:
                 invalid.update([end,*keys])
     for key,(num,den,scale) in WEIGHTED.items():
+        if key == "growth.activation_rate" and key not in groups:
+            continue
         n,d,m=value(num),value(den),value(key)
         if n is None or d is None:
             invalid.add(key)

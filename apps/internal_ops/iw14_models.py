@@ -10,6 +10,16 @@ class ProductEventKind(models.TextChoices):
     GALLERY_CREATED = "gallery.created", "Gallery created"
     LEAD_CREATED = "crm.lead_created", "CRM lead created"
     CLIENT_CREATED = "crm.client_created", "CRM client created"
+    WORKSPACE_SIGNUP = "workspace.signup", "New photographer signup"
+    WORKSPACE_ENABLED = "workspace.enabled", "Existing account enabled workspace"
+    OWNER_VERIFIED = "owner.verified", "Owner email verified"
+    ONBOARDING_COMPLETED = "workspace.onboarding_completed", "Workspace onboarding completed"
+    UPLOAD_FINALIZED = "gallery.upload_finalized", "Gallery image upload finalized"
+
+
+V1_KINDS = ProductEventKind.values[:3]
+V2_KINDS = ProductEventKind.values[3:]
+ENTRY_KINDS = (ProductEventKind.WORKSPACE_SIGNUP, ProductEventKind.WORKSPACE_ENABLED)
 
 
 class ProductEvent(models.Model):
@@ -25,7 +35,7 @@ class ProductEvent(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(kind__in=ProductEventKind.values), name="iw14_event_kind_valid"),
-            models.CheckConstraint(condition=models.Q(schema_version=1, policy_version=1), name="iw14_event_version_valid"),
+            models.CheckConstraint(condition=models.Q(policy_version=1) & (models.Q(schema_version=1, kind__in=V1_KINDS) | models.Q(schema_version=2, kind__in=V2_KINDS)), name="iw14_event_version_valid"),
             models.CheckConstraint(condition=models.Q(occurred_at__lte=models.F("received_at")), name="iw14_event_time_order"),
             models.CheckConstraint(condition=models.Q(projected_at__isnull=True) | models.Q(projected_at__gte=models.F("received_at")), name="iw14_event_project_order"),
         ]
