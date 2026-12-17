@@ -784,3 +784,5 @@ from .iw13_models import (ComplianceObligation, EvidenceReference, PrivacyReques
 
 # Register minimized IW14 event and participation models.
 from .iw14_models import ProductEvent, ProductWorkspaceDay  # noqa: E402,F401
+
+from .iw14_strategy_models import GrowthPlan  # noqa: E402,F401

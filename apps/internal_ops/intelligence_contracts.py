@@ -258,6 +258,8 @@ _contracts += _domain("email", Capability.EMAIL_READ.value,
 from .iw14_contracts import GROWTH_ROWS
 _contracts += _domain("growth", Capability.GROWTH_READ.value,
     "IW14 product event evidence / governed cohort definitions", GROWTH_ROWS)
+from .iw14_contracts import MARKETING_FINANCE_ROWS
+_contracts += _domain("finance", FINANCE_ADMIN, "IW14 governed marketing evidence", MARKETING_FINANCE_ROWS)
 REGISTRY = MappingProxyType({contract.key: contract for contract in _contracts})
 if len(REGISTRY) != len(_contracts):
     raise RuntimeError("Duplicate metric contract")

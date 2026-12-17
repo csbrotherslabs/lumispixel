@@ -52,6 +52,9 @@ def _financial_readings(period, *, include_reconciliation=False):
                            ("upcoming_value", "upcoming"), ("undated_value", "undated")):
             result.extend([Reading("finance."+key, row[field], row["currency"]) for row in grouped] or
                 [Reading("finance."+key, None, status="unavailable")])
+    if not invalid:
+        from .iw14_contracts import MARKETING_FINANCE_KEYS
+        result.extend(Reading(key, None, status="unavailable") for key in MARKETING_FINANCE_KEYS)
     if include_reconciliation:
         email = EmailDelivery.objects.filter(lifecycle_kind__in=("invoice.email", "payment.receipt", "booking.balance"))
         metrics = email.aggregate(email_uncertain=Count("pk", filter=Q(status="uncertain")),

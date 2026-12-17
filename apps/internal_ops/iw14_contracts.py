@@ -37,7 +37,19 @@ GROWTH_ROWS = (
     ("marketplace_eligible_supply", "Eligible marketplace supply", "count", "stock", "Unavailable until current public eligibility predicate is certified."),
     ("marketplace_search_conversion_rate", "Marketplace search conversion", "percent", "flow", "Unavailable without eligible demand sessions and attributed conversion evidence."),
     ("marketplace_liquidity_rate", "Marketplace liquidity", "percent", "flow", "Unavailable without eligible demand sessions and attributed acknowledgement evidence."),
+    ("attributed_registrations", "Attributed registrations", "count", "flow", "Unavailable without consent-safe first-party touch and registration linkage coverage."),
+    ("attributed_activations", "Attributed activations", "count", "flow", "Unavailable without complete touch and matured activation linkage."),
 )
 GROWTH_KEYS = tuple("growth." + row[0] for row in GROWTH_ROWS)
 
 EXACT_WINDOW_KEYS = frozenset(("growth.observed_gallery_workspaces", "growth.observed_upload_workspaces", "growth.observed_crm_workspaces", "growth.observed_marketplace_booking_workspaces"))
+
+# Financial strategy keys retain the existing superuser-only finance boundary.
+MARKETING_FINANCE_ROWS = (
+    ("marketing_spend", "Verified platform marketing spend", "currency", "flow", "Unavailable until platform-owned source ledger and reconciliation are authorized."),
+    ("customer_acquisition_cost", "Paid customer acquisition cost", "currency", "flow", "Unavailable without aligned verified acquisition spend and new paid owner cohorts."),
+    ("customer_lifetime_value", "Realized customer lifetime contribution", "currency", "flow", "Unavailable without mature paid owner cohort and verified net contribution history."),
+    ("cost_per_registration", "Cost per attributed registration", "currency", "flow", "Unavailable without verified spend and attributed registrations in an aligned window."),
+    ("cost_per_activation", "Cost per attributed activation", "currency", "flow", "Unavailable without verified spend and attributed mature activations in an aligned window."),
+)
+MARKETING_FINANCE_KEYS = tuple("finance."+row[0] for row in MARKETING_FINANCE_ROWS)
