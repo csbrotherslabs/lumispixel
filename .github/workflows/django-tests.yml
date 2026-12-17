@@ -316,8 +316,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW13 Trust Safety and Compliance workspace browser acceptance
+        env:
+          IW13_BROWSER_SCREENSHOT_DIR: iw13-browser-screenshots
         run: |
           set -o pipefail
+          mkdir -p "$IW13_BROWSER_SCREENSHOT_DIR"
           python manage.py test apps.internal_ops.iw13_workspace_browser_acceptance --verbosity 2 2>&1 | tee iw13-workspace-browser.log
           python scripts/report_test_skips.py iw13-workspace-browser.log --no-skips
       - name: Preserve IW13 workspace browser evidence
@@ -325,7 +328,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iw13-workspace-browser
-          path: iw13-workspace-browser.log
+          path: |
+            iw13-workspace-browser.log
+            iw13-browser-screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW12 Automation and Email workspace browser acceptance

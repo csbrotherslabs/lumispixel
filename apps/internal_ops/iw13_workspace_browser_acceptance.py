@@ -54,6 +54,9 @@ class WorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                     for path in routes:
                         with self.subTest(width=width,path=path):
                             self.assertEqual(page.goto(self.live_server_url+path).status,200)
+                            if os.getenv("IW13_BROWSER_SCREENSHOT_DIR"):
+                                route_slug = path.strip("/").replace("/", "-")
+                                page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],f"iw13-{route_slug}-{width}.png"),full_page=True)
                             expect(page.locator("#internalMainContent h1")).to_have_count(1)
                             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"))
                             expect(page.locator(".i13-tabs [aria-current]")).to_have_count(1)
@@ -70,6 +73,7 @@ class WorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                     expect(page.locator(".i13-action").first).not_to_have_attribute("open","")
                     page.keyboard.press("Enter")
                     expect(page.get_by_label("Severity",exact=True)).to_be_visible()
+                    expect(page.get_by_role("combobox",name="Severity",exact=True)).to_be_visible()
                     if os.getenv("IW13_BROWSER_SCREENSHOT_DIR"):
                         page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],f"iw13-detail-{width}.png"),full_page=True)
                 page.set_viewport_size({"width":1440,"height":900})

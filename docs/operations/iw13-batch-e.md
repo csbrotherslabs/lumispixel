@@ -69,3 +69,24 @@ Next: owner review of Batch E; run final required CI on exact candidate, address
 actual failures and complete visual review before acceptance. Maintain the
 existing Batch A–D review-only boundaries and separately reconcile engineering
 handover documentation with dev before any explicitly approved merge.
+
+## Final acceptance correction — 2026-12-17
+
+Owner authorized final CI and responsive visual refinements; merge remains a
+separate decision. Candidate `8550db85db78dc562f560c497d2fb0e7149a15bf`
+reconciled the status snapshot with verified dev without application changes.
+[First acceptance workflow](https://github.com/csbrotherslabs/lumispixel/actions/runs/50110634224):
+Chromium reported a consistent 10px bottom-edge mismatch between filters and
+buttons at 1440px in all four registers, and could not locate the exact severity
+label after keyboard disclosure (the accessible combobox was present). The
+remaining viewport and journey assertions were therefore not established.
+
+Correction: reset scoped form label/control margins, retain common control height
+and responsive wrapping, separate action labels from their controls with explicit
+for/id linkage, preserve the original assertions and add exact accessible role/name
+verification. Capture synthetic-data screenshots for all tested routes and widths
+in the existing IW13 log artifact (14-day retention); no gate or security/service
+contract weakened. Targeted SQLite `apps.internal_ops.test_iw13_workspace` returned
+7/7 passing, system check clean; Python compilation and diff whitespace check
+passed. Local Chromium executable remains unavailable; exact-candidate remote
+browser rerun and visual review remain mandatory before acceptance.
