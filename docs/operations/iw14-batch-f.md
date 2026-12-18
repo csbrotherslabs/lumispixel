@@ -42,3 +42,98 @@ Owner reported 30 functional tests passing (7.332s), one of two PostgreSQL concu
 ### Concurrency rerun — 2026-12-17
 
 Owner reported `python manage.py test apps.internal_ops.iw14_concurrency_acceptance --settings=config.settings_test --noinput` passed 2/2 in 8.294 seconds after the fixture correction (remote correction candidate `9840aa39ca160523b09b47a1cf24e7fb23e4fc4b`; exact local checkout SHA was not supplied). All four targeted suites have now passed locally: functional 30/30, concurrency 2/2, scale 1/1, browser 1/1 (34/34 test cases across runs, 209.200 seconds total excluding the failed historical concurrency run). No new source or test changes in this documentation update. Final required CI, exact candidate validation, broader benchmark/production privacy limitations and manual visual evidence remain outstanding. Await explicit CI authorization; no merge or production activation.
+
+## Owner-directed Growth Intelligence premium upgrade — 2026-12-18
+
+Owner approved all ten visual/acceptance tasks as one consolidated follow-up
+after reviewing the six-tab recording. Dedicated branch
+`feature/iw14-growth-intelligence-premium` starts from verified merged IW14 dev
+`f7610027c83d65d122117fdb97f4808f7cba8574`; protected IW15 candidate
+`a48ff37be539ebbaad804af413e3589dfc3a145c` is not changed. No merge, deployment,
+workflow edit, rollout, capture, paid billing, strategy execution or external
+delivery authorization.
+
+### Scope and preserved contracts
+
+- G1–G6: shared internal hero, panel, KPI, badge, empty-state and control primitives;
+  six-tab responsive card navigation; aligned filter and trend controls;
+  domain-specific metric groupings for executive overview, registration and
+  conversion, feature usage, mature retention/customer health, marketplace and
+  marketing economics. Existing mature cohort counts/rates stay intact; do not
+  present unrelated counts as nested funnel stages or invent cohort history.
+- G7: strategy proposals and detail use the same surfaces, responsive row labels,
+  compact empty state, preserved approval link and read-only reviewed states.
+- G8–G9: canvas pattern adapted from IW15 Reporting Center for a fixed, tab-local
+  authorized trend selector; only measured normalized points, explicit zero and
+  unavailable marks, UTC labels, exact keyboard-accessible daily table and empty
+  state. Suppressed linked period rates never appear in the new trend series.
+  Tables use semantic headers, aligned values, grouped evidence and definitions,
+  mobile row reflow; no fabricated metrics. Public heading all-property
+  transitions were the IW15.7.3 cascade cause; scoped color/transition reset
+  maintains theme contrast immediately. Public section padding was also observed
+  in the fixture (90px mobile); reset only the Growth KPI/group/target sections.
+- G10: new functional cases verify groups cover the authorized catalog exactly,
+  rejected noncatalog/dependency keys, measured zero/stale/missing and suppressed
+  series, empty state; existing browser gate extended with heading token and
+  contrast, 44px navigation, aligned controls/cards, canvas redraw on theme
+  change, compact phone table and keyboard/filter continuity. Existing assertions
+  and CI wiring retained. Browser artifacts remain opt-in.
+
+Files: `apps/internal_ops/iw14_workspace.py`, `test_iw14_workspace.py`,
+`iw14_browser_acceptance.py`; `templates/internal_ops/growth/{base,workspace,strategy_detail}.html`;
+`static/css/internal_growth.css`, `static/js/internal_growth.js`;
+this record and engineering status. No schema, permission, source fact, registry,
+snapshot computation, production settings or workflow changes. The trend selector
+uses the existing selected-tab bounded history reads, never an additional raw fact
+scan, and filters against fresh actor authorization. Separate branch uses the
+already-merged shared lp components; Reporting Center is not imported as a
+dependency while its independent branch awaits acceptance.
+
+### Validation and next decision
+
+- Python compileall and JavaScript node --check passed; template block structure
+  smoke passed. 18 presentation contract checks using actual source functions,
+  actual registry/cohort helpers and synthetic bounded-reader doubles passed
+  (not a Django or database test).
+- Chromium synthetic fixtures using the shared cascade and changed Growth CSS/JS:
+  180 width (1440, 1024, 768, 390, 320), tab, theme transition and motion checks
+  passed after correcting public section padding; minimum visible heading
+  contrast 15.7243:1. Canvas redraw, control/card alignment, no document overflow
+  and 320/390 metric-table reflow verified on the fixture. Desktop and mobile
+  captures inspected; fixture is not a live Django page or acceptance certification.
+- Full repository checkout and Django runtime are unavailable in this executor.
+  Run the following commands locally on the exact new feature branch, with
+  isolated test settings and installed Playwright Chromium; both database
+  backends, existing scale gate and actual screenshot review are still required.
+
+```
+python manage.py test apps.internal_ops.test_iw14_workspace --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw14_browser_acceptance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw14_scale_acceptance --settings=config.settings_test --noinput
+```
+
+Repeat functional tests with `LUMISPIXEL_TEST_SQLITE=true` and
+`LUMISPIXEL_TEST_SQLITE=0`; browser/scale use PostgreSQL for acceptance.
+Set `IW14_BROWSER_ARTIFACT_DIR` to inspect actual populated and empty screens.
+Full existing IW14 regression and required exact-candidate CI remain mandatory
+before merge, after explicit owner approval. No new metrics or live rollout.
+
+
+### Owner local and visual acceptance — 2026-12-18
+
+Owner reported the three targeted runs passing, corresponding by sequence and
+test counts to the functional suite (7/7, 4.903s), Chromium browser gate
+(1/1, 29.835s), and scale gate (1/1, 157.605s), totaling 9/9 tests in
+192.343s. Owner subsequently reviewed the Growth Intelligence page and
+approved its visual experience. Exact local checkout SHA, backend, full command
+transcripts, benchmark latency/query measurements and screenshot artifacts were
+not supplied. Treat these as owner-reported targeted results and visual approval,
+not independently executed tests or full CI certification. The implementation
+candidate before this documentation-only update was
+`a019845ec7ec73ed4d04a9e98b382a068f19e2e0`. Final required CI and integration validation
+remain pending separate authorization; no merge or deployment.
+
+Owner also directed deferring the full platform-wide dark-mode implementation
+until after the client product addition. Keep current light/dark compatibility
+and test contracts; do not introduce a new user-facing appearance setting,
+expand rollout, or change existing gallery themes in this follow-up.

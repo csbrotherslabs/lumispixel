@@ -1,13 +1,32 @@
 # Current engineering status and handover
 
-Last verified: 2026-12-17. Rolling status snapshot, not an automatic GitHub mirror. Verify refs and PR state before resuming. Update at each meaningful milestone.
+Last verified: 2026-12-18. Rolling status snapshot, not an automatic GitHub mirror. Verify refs and PR state before resuming. Update at each meaningful milestone.
 
 | Item | Verified state |
 | --- | --- |
-| dev baseline | `cf1060bc7c92f55e4dd9e84992cddcb1edb5fde2`, identical to supplied base via GitHub compare |
+| dev baseline | `f7610027c83d65d122117fdb97f4808f7cba8574`, verified IW14 merge via PR #1199 |
 | IW13 | Merged via [PR #1197](https://github.com/csbrotherslabs/lumispixel/pull/1197), exact accepted head `9922b9303ca85c45ccecdf63c946ecbf702de762`; [final acceptance/merge handover](https://github.com/csbrotherslabs/lumispixel/pull/1197#issuecomment-7817126349) records all 13 applicable checks successful, historical conditional exclusions and five-width Chromium acceptance; workflow-run metadata corroborates successful applicable workflows and skipped historical rehearsal. No independent visual inspection certified. |
 | IW14 | Owner approved [discovery and architecture](../operations/iw14-discovery.md); [Batch A foundation](../operations/iw14-batch-a.md) implemented on `feature/iw14-business-growth-intelligence`, owner-reported SQLite 27/27 and PostgreSQL concurrency 1/1 passing. [Batch B journey and activation](../operations/iw14-batch-b.md) implemented; owner-reported SQLite 17/17 and PostgreSQL concurrency 1/1 passing. [Batch C retention, health and marketplace](../operations/iw14-batch-c.md) implemented; owner-reported SQLite 22/22 and PostgreSQL concurrency 1/1 passing. [Batch D strategy](../operations/iw14-batch-d.md) implemented; owner-reported 28/28 local regression and 1/1 concurrency passing, both using the local PostgreSQL test database. [Batch E Growth workspace](../operations/iw14-batch-e.md) implemented; owner-reported three single-test runs passing on local PostgreSQL test database, test labels and consolidated suite evidence pending. Owner-directed sidebar refinement: Growth Intelligence and disabled Reporting Center now follow Command Center; template invariant checks and test syntax passed; rendered tests pending ([Batch E refinement](../operations/iw14-batch-e.md#owner-directed-sidebar-refinement--2026-12-17)). Owner-approved IW13 presentation refinement on IW14 implemented ([record](../operations/iw13-batch-e.md#owner-directed-premium-refinement-on-iw14--2026-12-17)); owner-reported 8/8 functional and 1/1 corrected Chromium acceptance passing (27.355s, five widths; earlier 320px failures resolved); exact owner checkout SHA and independent visual evidence not supplied. Owner approved [Batch F enterprise hardening](../operations/iw14-batch-f.md); candidate implementation includes linked-cohort privacy gate, strategy concurrency and explicit CI acceptance wiring plus synthetic snapshot-read scale gate. Owner reported Batch F functional 30/30, scale 1/1 and browser 1/1 passing; concurrency 2/2 passing after Executive lock fixture correction (8.294s; 34/34 targeted test cases across passing runs). Exact owner checkout SHA and detailed benchmark/visual evidence not supplied. Broader benchmark and exact-candidate CI evidence pending; no PR opened. |
-| Merge/deployment | IW13 merged into dev, production deployment not authorized or verified. IW14 unmerged; no production change, tracking, experiment or outreach activation. |
+| Merge/deployment | IW13 merged into dev, production deployment not authorized or verified. IW14 merged into dev via PR #1199; no production change, tracking, experiment or outreach activation. |
+
+## Growth Intelligence premium follow-up — current work
+
+Owner approved all ten visual and acceptance tasks on 2026-12-18. IW14 was
+merged through PR #1199; this dedicated feature branch
+`feature/iw14-growth-intelligence-premium` is based on verified dev
+`f7610027c83d65d122117fdb97f4808f7cba8574`. IW15 is separate and protected at
+`a48ff37be539ebbaad804af413e3589dfc3a145c`, awaiting authorized exact-candidate
+CI. This upgrade is not merged. See [consolidated premium follow-up](../operations/iw14-batch-f.md#owner-directed-growth-intelligence-premium-upgrade--2026-12-18)
+for implementation and local acceptance commands: 18 source presentation checks
+and 180 synthetic Chromium combinations passed. Owner reported the three local
+suites passing (functional 7/7, browser 1/1, scale 1/1; 192.343s total) and
+approved the Growth Intelligence visual experience. Exact local SHA/backend,
+benchmark details and actual visual artifacts were not supplied. Implementation
+candidate `a019845ec7ec73ed4d04a9e98b382a068f19e2e0`; documentation-only handover follows.
+Full platform-wide dark mode is deferred until after the client product addition;
+retain existing theme compatibility. Final CI and integration validation await
+explicit authorization. Remote CI stays frozen; no merge or deploy. Historical
+pre-merge status below is not the current merge state.
 
 ## Resume IW14
 

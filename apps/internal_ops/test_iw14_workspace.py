@@ -125,6 +125,53 @@ class GrowthWorkspaceTests(TestCase):
             self.assertIsNone(cards[key]["value"])
             self.assertEqual(cards[key]["status"],"unavailable")
 
+    def test_tab_groups_and_trends_are_authorized_and_bounded(self):
+        self.client.force_login(self.admin)
+        for tab in TABS:
+            response=self.get(tab)
+            self.assertEqual(response.status_code,200)
+            groups=response.context["metric_groups"]
+            keys=[r["key"] for g in groups for r in g["rows"]]
+            self.assertEqual(keys,[r["key"] for r in response.context["metrics"]])
+            self.assertEqual(len(keys),len(set(keys)))
+        response=self.get("acquisition",metric="growth.activation_rate")
+        chart=response.context["chart"]
+        self.assertEqual(chart["key"],"growth.activation_rate")
+        self.assertEqual(chart["coverage"],7)
+        self.assertEqual(len(chart["plot"]["points"]),7)
+        self.assertContains(response,"Mature activation cohort")
+        for key in ("finance.platform_revenue","growth.activation_cohort_size","not-a-metric"):
+            self.assertEqual(self.get("acquisition",metric=key).context["chart"]["key"],
+                             "customer.registrations")
+        self.client.force_login(self.executive)
+        response=self.get("overview",metric="finance.platform_revenue")
+        self.assertNotContains(response,"Platform revenue")
+        self.assertNotIn("finance.platform_revenue",[c["key"] for c in response.context["trend_choices"]])
+
+    def test_chart_distinguishes_zero_missing_stale_and_suppression(self):
+        self.client.force_login(self.admin)
+        first=Period(self.start,self.start+timedelta(days=1))
+        self.publish(first,[Reading("customer.registrations",0)])
+        MetricSnapshot.objects.filter(definition__key="customer.registrations",
+            period_start=self.start+timedelta(days=1)).delete()
+        MetricSnapshot.objects.filter(definition__key="customer.registrations",
+            period_start=self.start+timedelta(days=2)).update(refresh_failed_at=timezone.now())
+        chart=self.get().context["chart"]
+        self.assertEqual(chart["points"][0]["value"],0)
+        self.assertTrue(chart["plot"]["zeros"][0])
+        self.assertEqual(chart["plot"]["points"][1:3],[None,None])
+        self.assertEqual(chart["coverage"],5)
+        response=self.get("marketplace")
+        self.assertNotIn("plot",response.context["chart"])
+        self.assertContains(response,"No measured daily trend")
+        self.publish(first,[Reading("growth.activation_cohort_size",2),
+            Reading("growth.activated_workspaces",1),Reading("growth.activation_rate",50)])
+        response=self.get("acquisition",metric="growth.activation_rate")
+        chart=response.context["chart"]
+        self.assertEqual(chart["coverage"],0)
+        self.assertNotIn("plot",chart)
+        self.assertTrue(all(point["value"] is None for point in chart["points"]))
+
     @override_settings(IW14_EVENT_PROCESSING_ENABLED=True)
     def test_strategy_preview_and_detail_are_read_only_and_scoped(self):
         window={"start":self.start.date().isoformat(),"end":self.end.date().isoformat()}
