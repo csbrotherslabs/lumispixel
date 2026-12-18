@@ -143,3 +143,21 @@ Status: targeted local test summaries passed; final exact-candidate CI
 authorization and evidence review remain pending. This documentation-only
 update does not modify runtime code, tests, workflows, merge or deployment
 state. No change to production-activation blockers.
+
+
+### Integration with accepted IW14 baseline — 2026-12-18
+
+Owner explicitly authorized integration and final CI acceptance. Original IW15
+head `a48ff37be539ebbaad804af413e3589dfc3a145c`; updated dev `b9d28c5b2cbdd2a37b679062a7dc9c2637b30f12` (IW14 premium follow-up PR #1200).
+The common ancestor was `f7610027c83d65d122117fdb97f4808f7cba8574`.
+The two feature histories share only the engineering status document as a
+modified file; merge the status records, preserve every IW14 code/test/asset
+file exactly from accepted dev and every IW15 runtime/test/workflow file exactly
+from its locally accepted candidate. The existing shared history reader retains
+its authorized bounded call signature used by IW14; full integrated CI will
+exercise both workspaces, all previous regression suites and IW15 no-skip gates.
+No feature rebase, permission change, schema alteration beyond the existing
+IW15 migrations, test relaxation, live deployment, or delivery activation.
+The final candidate is the two-parent integration commit. CI authorization is
+now granted. Final acceptance is pending, with separate explicit merge approval
+required after successful CI and evidence review.
