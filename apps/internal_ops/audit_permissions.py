@@ -74,6 +74,8 @@ CONTRACTS = {
     "automation.retry": ("system", "automation_job", "Authorized automation retry"),
     "automation.email.resolve": ("system", "email_delivery", "Recorded email outcome"),
     "automation.email.provider_lookup": ("system", "email_delivery", "Requested provider evidence lookup"),
+    "iw15.report.request": ("security", "iw15_report", "Admitted internal report request"),
+    "iw15.report.cancel": ("security", "iw15_report", "Cancelled internal report request"),
     "iw14.strategy.propose": ("security", "iw14_strategy", "Recorded restricted strategy proposal"),
     "audit.export.csv": ("security", "internal_audit_event", "Exported audit trail"),
     **{f"iw13.{name}.{action}": ("security", domain.target, label)
@@ -205,3 +207,4 @@ def _customer_view_events(user, user_id, remediation_scope, approval_scope):
         events = events.alias(_customer_approval_ref=KeyTextTransform("approval_reference", "metadata")).filter(
             ~Q(metadata__has_key="approval_reference") | Q(_customer_approval_ref__in=refs))
     return events.order_by("-created_at", "-pk")
+

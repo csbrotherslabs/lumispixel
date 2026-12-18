@@ -28,6 +28,16 @@ PHOTO_FLOW = ("finance.completed_payments", "finance.gross_payments", "finance.c
     "finance.refund_volume", "finance.credit_applications", "finance.applied_credits")
 
 
+def net_cash_point(gross, refund):
+    """Recorded cash less refunds, only with paired, same-capture evidence."""
+    if (not gross or not refund or gross["value"] is None or refund["value"] is None
+            or gross["run_id"] is None or gross["run_id"] != refund["run_id"]):
+        return {"value": None, "status": "unavailable", "calculated_at": None, "run_id": None}
+    return {"value": gross["value"] - refund["value"],
+            "status": "measured" if gross["status"] == refund["status"] == "measured" else "stale",
+            "calculated_at": min(gross["calculated_at"], refund["calculated_at"]), "run_id": gross["run_id"]}
+
+
 def history_report(user, domain, requested_days="30", requested_currency="USD"):
     if domain not in ("platform", "photographer"):
         raise PermissionDenied
@@ -55,13 +65,7 @@ def history_report(user, domain, requested_days="30", requested_currency="USD"):
         # Stale observations are retained but not used for comparisons.
         return row if row else {"value": None, "status": "unavailable", "calculated_at": None, "run_id": None}
     def net_point(bucket):
-        gross, refund = point("finance.gross_payments", bucket), point("finance.refund_volume", bucket)
-        if (gross["value"] is None or refund["value"] is None or gross["run_id"] != refund["run_id"]
-                or gross["run_id"] is None):
-            return {"value": None, "status": "unavailable", "calculated_at": None}
-        return {"value": gross["value"] - refund["value"],
-                "status": "measured" if gross["status"] == refund["status"] == "measured" else "stale",
-                "calculated_at": min(gross["calculated_at"], refund["calculated_at"])}
+        return net_cash_point(point("finance.gross_payments", bucket), point("finance.refund_volume", bucket))
     def display(key, value):
         if value is None:
             return "Unavailable"
@@ -112,3 +116,4 @@ def history_report(user, domain, requested_days="30", requested_currency="USD"):
         "headers": [label(key) for key in columns], "distribution": distribution, "growth": growth,
         "today": today.start.date(), "start": complete[0].start.date(), "end": complete[-1].start.date(),
         "has_observations": any(row["value"] is not None for row in rows.values())}
+

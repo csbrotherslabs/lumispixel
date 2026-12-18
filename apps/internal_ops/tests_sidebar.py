@@ -49,14 +49,14 @@ class InternalSidebarShellTests(TestCase):
             r'|<span class="li-nav__section">([^<]+)</span>', nav,
         )
         self.assertEqual([next(label for label in entry if label) for entry in entries], [
-            "Command Center", "Growth Intelligence", "Reporting Center — coming soon",
+            "Command Center", "Growth Intelligence", "Reporting Center",
             "Operations", "Customers", "Tickets", "Employees", "Intelligence",
             "AI Operations", "Storage", "Infrastructure Economics", "Billing & Usage",
             "Automation Center", "Governance", "Trust &amp; Safety", "Approvals", "Audit", "System",
         ])
         self.assertIn(
-            '<span class="li-nav__placeholder" aria-disabled="true" title="Reporting Center — coming soon">'
-            '<i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Reporting Center</span><em>Soon</em></span>',
+            f'href="{reverse("internal_ops:reporting")}" title="Reporting Center" aria-label="Reporting Center">'
+            '<i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i><span>Reporting Center</span></a>',
             nav,
         )
         self.assertIn(
@@ -70,8 +70,14 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, 'id="internalMainContent" tabindex="-1"')
         self.assertContains(response, 'aria-controls="internalSidebar"', count=2)
         self.assertContains(response, 'aria-current="location"', count=1)
-        self.assertContains(response, 'class="li-nav__placeholder" aria-disabled="true"')
+        reporting_url = reverse("internal_ops:reporting")
+        self.assertContains(response, f'href="{reporting_url}" title="Reporting Center" aria-label="Reporting Center"')
+        self.assertNotContains(response, 'title="Reporting Center — coming soon"')
         self.assertNotContains(response, 'href="#" title="Reporting Center"')
+        response = self.client.get(reporting_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'aria-current="location"', count=1)
+        self.assertContains(response, f'aria-current="location" href="{reporting_url}" title="Reporting Center"')
         response = self.client.get(reverse("internal_ops:employees"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'aria-current="location"', count=1)

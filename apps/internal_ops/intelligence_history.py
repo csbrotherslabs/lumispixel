@@ -60,6 +60,64 @@ def trend(user,key,period,dimension=""):
     return tuple(_point(rows,key,b,dimension) for b in buckets)
 
 
+def reduce_loaded_history(key, buckets, rows, dimension=""):
+    """Canonical reduction of already-authorized, validated daily snapshots.
+
+    Return the existing summary and its contributing rows for lineage; callers
+    must separately enforce exact-window distincts and linked-cohort privacy.
+    Never use on request-supplied rows or to bypass source authorization.
+    """
+    from .intelligence_contracts import REGISTRY
+    from .iw14_contracts import EXACT_WINDOW_KEYS
+    contract = REGISTRY[key]
+    if key in EXACT_WINDOW_KEYS:
+        raise ValidationError("Exact-window metric cannot be composed from days.")
+    if contract.kind == "stock":
+        point = _point(rows, key, buckets[-1], dimension)
+        row = rows.get((key, buckets[-1].start, dimension))
+        return ({**point, "coverage": int(point["value"] is not None), "expected": 1,
+                 "method": "last_day_observation"}, (row,) if point["value"] is not None else ())
+    if key in WEIGHTED:
+        num, den, scale = WEIGHTED[key]
+        pairs = []
+        for bucket in buckets:
+            n = rows.get((num, bucket.start, dimension))
+            d = rows.get((den, bucket.start, dimension))
+            if (not n or not d or n["value"] is None or d["value"] is None
+                    or n["run_id"] is None or n["run_id"] != d["run_id"]):
+                continue
+            if (d["value"] == 0 and n["value"] != 0) or (scale == 100 and n["value"] > d["value"]):
+                continue
+            pairs.append((n, d))
+        coverage = len(pairs)
+        if coverage != len(buckets):
+            return ({"value": None, "status": "unavailable", "coverage": coverage,
+                     "expected": len(buckets), "method": "weighted"}, ())
+        total = sum(n["value"] for n, d in pairs)
+        count = sum(d["value"] for n, d in pairs)
+        value = (Decimal(total)*scale/count).quantize(Decimal("0.000001")) if count else None
+        used = tuple(r for pair in pairs for r in pair)
+        stale = any(r["status"] == "stale" for r in used)
+        return ({"value": value, "status": ("stale" if stale else "measured") if value is not None else "unavailable",
+                 "coverage": coverage, "expected": len(buckets), "method": "weighted",
+                 "oldest_observation": min(r["calculated_at"] for r in used)}, used if value is not None else ())
+    if contract.unit not in ("count", "currency", "seconds", "bytes"):
+        return ({"value": None, "status": "unavailable", "coverage": 0,
+                 "expected": len(buckets), "method": "unsupported"}, ())
+    return reduce_additive_rows((rows.get((key, b.start, dimension)) for b in buckets), len(buckets))
+
+
+def reduce_additive_rows(points, expected):
+    """Complete disjoint values only; supports a signed domain-derived flow."""
+    known = [p for p in points if p is not None and p["value"] is not None]
+    complete = len(known) == expected
+    value = sum(p["value"] for p in known) if complete else None
+    return ({"value": value, "status": ("stale" if any(p["status"] == "stale" for p in known) else "measured") if complete else "unavailable",
+             "coverage": len(known), "expected": expected, "method": "sum_disjoint_days",
+             "oldest_observation": min((p["calculated_at"] for p in known), default=None)},
+            tuple(known) if complete else ())
+
+
 def summarize(user,key,period,dimension=""):
     contract=authorize(user,key)
     buckets=days(period)
@@ -68,48 +126,20 @@ def summarize(user,key,period,dimension=""):
         from .intelligence_snapshots import read_snapshot
         row=next((r for r in read_snapshot(user,key,period) if r["dimension"]==dimension),None)
         return {"value":row["value"] if row else None,"status":row["status"] if row else "unavailable",
-                "coverage":int(bool(row and row["value"] is not None)),"expected":1,
+                "coverage":int(bool(row and row["value"] is not None)), "expected":1,
                 "method":"exact_window_distinct","calculated_at":row["calculated_at"] if row else None}
-    if contract.kind=="stock":
-        rows=_load(user,(key,),buckets[-1:])
-        point=_point(rows,key,buckets[-1],dimension)
-        return {**point,"coverage":int(point["value"] is not None),"expected":1,
-                "method":"last_day_observation"}
-    # Currency rows with absent currency are not presumed zero. Exact-period
-    # capture remains available for periods where daily currency coverage fails.
-    if key in WEIGHTED:
-        num,den,scale=WEIGHTED[key]
-        authorize(user,num)
-        authorize(user,den)
-        rows=_load(user,(num,den),buckets)
-        pairs=[]
-        for bucket in buckets:
-            n=rows.get((num,bucket.start,dimension))
-            d=rows.get((den,bucket.start,dimension))
-            # The component rows must come from the same successful capture.
-            if n and d and n["value"] is not None and d["value"] is not None and n["run_id"]==d["run_id"]:
-                if (d["value"]==0 and n["value"]!=0) or (scale==100 and n["value"]>d["value"]):
-                    continue
-                pairs.append((n,d))
-        coverage=len(pairs)
-        if coverage!=len(buckets):
-            return {"value":None,"status":"unavailable","coverage":coverage,"expected":len(buckets),"method":"weighted"}
-        total=sum(n["value"] for n,d in pairs)
-        count=sum(d["value"] for n,d in pairs)
-        value=(Decimal(total)*scale/count).quantize(Decimal("0.000001")) if count else None
-        stale=any(r["status"]=="stale" for pair in pairs for r in pair)
-        return {"value":value,"status":("stale" if stale else "measured") if value is not None else "unavailable",
-                "coverage":coverage,"expected":len(buckets),"method":"weighted",
-                "oldest_observation":min(r["calculated_at"] for pair in pairs for r in pair)}
-    if contract.unit not in ("count","currency","seconds","bytes"):
-        return {"value":None,"status":"unavailable","coverage":0,"expected":len(buckets),"method":"unsupported"}
-    points=trend(user,key,period,dimension)
-    known=[p for p in points if p["value"] is not None]
-    complete=len(known)==len(buckets)
-    value=sum(p["value"] for p in known) if complete else None
-    return {"value":value,"status":("stale" if any(p["status"]=="stale" for p in known) else "measured") if complete else "unavailable",
-            "coverage":len(known),"expected":len(buckets),"method":"sum_disjoint_days",
-            "oldest_observation":min((p["calculated_at"] for p in known),default=None)}
+    if contract.kind == "stock":
+        buckets = buckets[-1:]
+        keys = (key,)
+    elif key in WEIGHTED:
+        keys = WEIGHTED[key][:2]
+        for dependency in keys:
+            authorize(user, dependency)
+    elif contract.unit not in ("count", "currency", "seconds", "bytes"):
+        return reduce_loaded_history(key, buckets, {}, dimension)[0]
+    else:
+        keys = (key,)
+    return reduce_loaded_history(key, buckets, _load(user, keys, buckets), dimension)[0]
 
 
 def compare(user,key,period,dimension=""):
@@ -172,3 +202,4 @@ def load_bounded_history(user, keys, buckets, currency=None):
 def load_financial_history(user, keys, buckets, currency):
     """Preserve existing financial history call contract."""
     return load_bounded_history(user, keys, buckets, currency)
+

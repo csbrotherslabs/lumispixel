@@ -26,10 +26,15 @@ from .support_productivity import reply_library
 from .support_intelligence import support_intelligence
 from .support_queue_views import queues, sla_policies
 from .workspace_navigation import workspace_options
+from .reporting.views import report_download
+from .reporting.workspace import workspace as reporting_workspace, action as reporting_action
 
 app_name = "internal_ops"
 
 urlpatterns = [
+    path("reports/", reporting_workspace, name="reporting"),
+    path("reports/actions/", reporting_action, name="reporting_action"),
+    path("reports/<uuid:request_id>/download/", report_download, name="report_download"),
     path("growth/", iw14_workspace.workspace, name="growth"),
     path("growth/strategy/<uuid:plan_id>/", iw14_workspace.strategy_detail, name="growth_strategy_detail"),
     path("trust-safety/", iw13_workspace.overview, name="iw13_overview"),
@@ -119,3 +124,4 @@ urlpatterns = [
     path("system/reliability/", reliability, name="system_reliability"),
     path("system/alerts/<int:alert_id>/action/", system_alert_action, name="system_alert_action"),
 ]
+

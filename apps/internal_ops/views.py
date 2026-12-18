@@ -15,7 +15,7 @@ COMMAND_CENTER_MODULES = [
     {"name": "AI Operations", "icon": "bi-stars", "description": "AI usage, processing health, costs, failures, and exceptions.", "group": "Intelligence", "url_name": "internal_ops:ai_operations"},
     {"name": "Storage", "icon": "bi-hdd-stack", "description": "Logical storage and usage operations.", "group": "Intelligence", "url_name": "internal_ops:storage_operations"},
     {"name": "Billing & Usage", "icon": "bi-credit-card", "description": "Plans, allowances, storage, credits, and customer economics.", "group": "Intelligence", "url_name": "internal_ops:billing_operations"},
-    {"name": "Reports", "icon": "bi-graph-up-arrow", "description": "Executive, financial, operational, support, and growth intelligence.", "group": "Intelligence"},
+    {"name": "Reporting Center", "icon": "bi-file-earmark-bar-graph", "description": "Executive, financial, operational, support, and growth intelligence.", "group": "Intelligence", "url_name": "internal_ops:reporting"},
     {"name": "Approvals", "icon": "bi-check2-square", "description": "Review authorized approval requests.", "group": "Governance", "url_name": "internal_ops:approvals"},
     {"name": "Audit", "icon": "bi-shield-check", "description": "Sensitive actions, access history, approvals, and compliance records.", "group": "Governance", "url_name": "internal_ops:audit"},
     {"name": "System", "icon": "bi-activity", "description": "Platform health, incidents, queues, integrations, and internal alerts.", "group": "Governance", "url_name": "internal_ops:system"},

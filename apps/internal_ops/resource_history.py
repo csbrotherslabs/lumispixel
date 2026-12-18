@@ -1,7 +1,7 @@
 """IW10 history reuses IW5 capture and exact daily snapshots, never backfills stocks."""
 from datetime import timedelta
 from decimal import Decimal
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q, Sum, Max
 from django.http import Http404
 from django.utils import timezone
 from apps.ai_engine.models import ProcessingAttempt
@@ -95,6 +95,16 @@ def history_context(request,domain):
     return {"history_days":n,"history_series":series,"history_anomaly":anomaly}
 
 
+def monthly_cost_evidence(queryset, months):
+    """Trusted bounded monthly cost grouping; caller scopes currency and authority."""
+    months = tuple(months)
+    if len(months) > 12:
+        raise ValueError("Cost history month budget exceeded.")
+    return {(row["period"], row["provenance"]): row for row in queryset.filter(
+                period__in=months).order_by().values("period", "provenance").annotate(
+                    total=Sum("amount"), count=Count("pk"), latest_import=Max("created_at"))}
+
+
 def cost_history(request):
     from .infrastructure_intelligence import scope
     filters,ctx=scope(request)
@@ -106,8 +116,8 @@ def cost_history(request):
     months=[selected]
     for _ in range(11):
         months.append((months[-1]-timedelta(days=1)).replace(day=1))
-    data={(r["period"],r["provenance"]):r["total"] for r in InfrastructureCostRecord.objects.filter(
-        **filters,period__in=months).order_by().values("period","provenance").annotate(total=Sum("amount"))}
-    ctx["cost_history_rows"]=[{"month":m,"reported":money(data.get((m,"provider_reported")),currency),
-        "estimated":money(data.get((m,"estimated")),currency)} for m in reversed(months)]
+    data=monthly_cost_evidence(InfrastructureCostRecord.objects.filter(**filters), months)
+    ctx["cost_history_rows"]=[{"month":m,"reported":money(data.get((m,"provider_reported"),{}).get("total"),currency),
+        "estimated":money(data.get((m,"estimated"),{}).get("total"),currency)} for m in reversed(months)]
     return ctx
+

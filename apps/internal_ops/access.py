@@ -51,6 +51,12 @@ class Capability(StrEnum):
     SYSTEM_INCIDENT_ASSIGN = "system.incident.assign"
     SYSTEM_INCIDENT_RESOLVE = "system.incident.resolve"
     SYSTEM_MAINTENANCE_MANAGE = "system.maintenance.manage"
+    REPORTING_READ = "reporting.read"
+    REPORTING_GENERATE = "reporting.generate"
+    REPORTING_EXPORT = "reporting.export"
+    REPORTING_SCHEDULE_MANAGE = "reporting.schedule.manage"
+    REPORTING_DISTRIBUTION_MANAGE = "reporting.distribution.manage"
+    REPORTING_RECOVERY_MANAGE = "reporting.recovery.manage"
     GROWTH_READ = "growth.read"
     CUSTOMER_READ = "customer.read"
     CUSTOMER_PRIVATE_READ = "customer.private_read"
@@ -133,6 +139,11 @@ def assignment_capabilities(department, role):
             or (role.department_id is not None and role.department_id != department.pk)):
         return frozenset()
     grants = _DEPARTMENT_GRANTS.get(department.code, frozenset())
+    # Reporting entry/admission never widens source-domain access. Export,
+    # schedule, distribution and recovery receive no ordinary grant in Batch A.
+    if department.code in {"executive", "finance", "engineering", "ai-operations",
+                           "customer-support", "trust-safety"}:
+        grants |= frozenset({Capability.REPORTING_READ, Capability.REPORTING_GENERATE})
     return grants | _EXECUTIVE_ROLE_GRANTS if role.is_executive else grants
 
 
@@ -181,6 +192,7 @@ def can_view_system(user, profile=None):
 
 # Presentation and server-side module gates use the same capability identifiers.
 MODULE_CAPABILITIES = {
+    "reporting": Capability.REPORTING_READ,
     "customers": Capability.CUSTOMER_READ,
     "ai_operations": Capability.AI_READ,
     "storage_operations": Capability.STORAGE_READ,
@@ -193,6 +205,9 @@ MODULE_CAPABILITIES = {
 def module_access(user, profile):
     grants = {name: has_capability(user, cap, profile)
               for name, cap in MODULE_CAPABILITIES.items()}
+    grants["reporting"] = bool(grants["reporting"] and user.can_login
+        and user.account_status == user.AccountStatus.ACTIVE and user.email_verified
+        and not user.required_password_reset)
     grants["system"] = can_view_system(user, profile)
     grants["trust_safety"] = bool(user.can_login and user.account_status == user.AccountStatus.ACTIVE
         and user.email_verified and not user.required_password_reset and any(has_capability(user, cap, profile)
@@ -215,3 +230,4 @@ def fresh_capability_actor(actor, *capabilities):
     if current is None or not capabilities or not all(has_capability(current, cap) for cap in capabilities):
         raise PermissionDenied
     return current
+

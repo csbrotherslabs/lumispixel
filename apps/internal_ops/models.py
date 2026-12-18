@@ -786,3 +786,7 @@ from .iw13_models import (ComplianceObligation, EvidenceReference, PrivacyReques
 from .iw14_models import ProductEvent, ProductWorkspaceDay  # noqa: E402,F401
 
 from .iw14_strategy_models import GrowthPlan  # noqa: E402,F401
+
+# Register IW15 reporting admission records with internal_ops.
+from .reporting.models import ReportSchedule, ReportRequest, ReportRun, ReportArtifact  # noqa: E402,F401
+

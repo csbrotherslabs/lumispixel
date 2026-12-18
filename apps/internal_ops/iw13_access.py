@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.db.models import CharField, F, Q, Value
+from django.db.models import CharField, Count, F, Q, Value
+from django.utils import timezone
 from django.db.models.functions import Cast, Replace
 
 from .access import Capability, has_capability
@@ -192,3 +193,24 @@ def _scope_remediation_audit(events, approvals):
     linked = Q(metadata__has_key="approval_reference", _iw13_approval_ref__isnull=False, _iw13_approval_ref__in=reserved)
     return events.filter((~direct | Q(target_id__in=visible)) &
                          (~linked | Q(_iw13_approval_ref__in=visible)))
+
+
+
+FINAL = ("resolved", "closed")
+
+def case_stats(records, name, *, include_retention=False):
+    # A single aggregate on the authorized queryset. No customer identities, raw payloads or global totals.
+    filters = {"active": Count("pk", filter=~Q(status__in=FINAL)),
+               "unassigned": Count("pk", filter=~Q(status__in=FINAL) & Q(assigned_to__isnull=True)),
+               "closed": Count("pk", filter=Q(status="closed"))}
+    if name in ("privacy", "compliance"):
+        filters["attention"] = Count("pk", filter=~Q(status__in=FINAL) & Q(due_at__lt=timezone.now()))
+    else:
+        filters["attention"] = Count("pk", filter=~Q(status__in=FINAL) & Q(severity__in=("high", "critical")))
+    if name == "compliance" and include_retention:
+        # Only flags on visible records, never the effective class-wide hold
+        # predicate (which can depend on another actor's inaccessible case).
+        filters["retention_reviews"] = Count("pk", filter=Q(kind="retention") & ~Q(status__in=FINAL))
+        filters["recorded_hold_flags"] = Count("pk", filter=Q(kind="retention", hold_active=True))
+    return records.aggregate(**filters)
+

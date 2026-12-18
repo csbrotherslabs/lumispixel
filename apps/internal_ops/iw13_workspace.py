@@ -5,7 +5,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.core import signing
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_GET
@@ -13,7 +12,7 @@ from django.views.decorators.http import require_http_methods, require_GET
 from .access import Capability, eligible_employee, has_capability
 from .decorators import internal_employee_required
 from .iw13_access import (DOMAINS, active_identity, domain_for, permits, scoped_records,
-                          _visible_remediation_approvals_for_current)
+                          _visible_remediation_approvals_for_current, case_stats as _stats, FINAL)
 from .iw13_governance import (biometric_status, close_review, configure_review, reconcile_biometric_intake,
                               resolve_review, retention_review_plan, set_retention_hold)
 from .iw13_models import EvidenceReference, RemediationAction, TrustSafetyCase
@@ -27,7 +26,6 @@ LABELS = {"security": ("Security incidents", "bi-shield-lock", "Investigate obse
           "safety": ("Trust & safety", "bi-shield-check", "Triage reports and track independently reviewed investigations."),
           "privacy": ("Privacy requests", "bi-person-lock", "Track data-rights requests and verified biometric deletion scope."),
           "compliance": ("Compliance & retention", "bi-clipboard-check", "Review policy obligations, deadlines and retention holds.")}
-FINAL = ("resolved", "closed")
 SALT = "iw13.workspace.v1"
 
 
@@ -67,18 +65,6 @@ def _positive(value, maximum=2**63-1):
     if not 1 <= n <= maximum:
         raise ValueError("Enter a valid positive number.")
     return n
-
-
-def _stats(records, name):
-    # A single aggregate on the authorized queryset. No customer identities, raw payloads or global totals.
-    filters = {"active": Count("pk", filter=~Q(status__in=FINAL)),
-               "unassigned": Count("pk", filter=~Q(status__in=FINAL) & Q(assigned_to__isnull=True)),
-               "closed": Count("pk", filter=Q(status="closed"))}
-    if name in ("privacy", "compliance"):
-        filters["attention"] = Count("pk", filter=~Q(status__in=FINAL) & Q(due_at__lt=timezone.now()))
-    else:
-        filters["attention"] = Count("pk", filter=~Q(status__in=FINAL) & Q(severity__in=("high", "critical")))
-    return records.aggregate(**filters)
 
 
 def _context(current, name=""):
@@ -340,3 +326,4 @@ def evidence(request,name,case_id,reference_id):
     current = _current(request,name)
     result = read_evidence(current,name,case_id,reference_id)
     return render(request,"internal_ops/iw13/evidence.html",{**_context(current,name),"evidence":result,"case_id":case_id})
+

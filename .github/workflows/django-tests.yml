@@ -210,6 +210,32 @@ jobs:
             iw14-scale.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW15 PostgreSQL reporting regression
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw15_foundation apps.internal_ops.test_iw15_business apps.internal_ops.test_iw15_finance_resources apps.internal_ops.test_iw15_operations apps.internal_ops.test_iw15_execution apps.internal_ops.test_iw15_workspace --verbosity 2 2>&1 | tee iw15-postgres.log
+          python scripts/report_test_skips.py iw15-postgres.log --no-skips
+      - name: Run IW15 PostgreSQL concurrency and migration rehearsal
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw15_concurrency_acceptance apps.internal_ops.iw15_migration_acceptance --verbosity 2 2>&1 | tee iw15-locks-migrations.log
+          python scripts/report_test_skips.py iw15-locks-migrations.log --no-skips
+      - name: Measure IW15 synthetic reporting budgets
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw15_scale_acceptance --verbosity 2 2>&1 | tee iw15-scale.log
+          python scripts/report_test_skips.py iw15-scale.log --no-skips
+      - name: Preserve IW15 PostgreSQL evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw15-postgres-acceptance
+          path: |
+            iw15-postgres.log
+            iw15-locks-migrations.log
+            iw15-scale.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract
         run: |
           set -o pipefail
@@ -369,6 +395,24 @@ jobs:
           path: |
             iw14-browser.log
             iw14-browser-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW15 Reporting Center browser acceptance
+        env:
+          IW15_BROWSER_ARTIFACT_DIR: iw15-browser-screenshots
+        run: |
+          set -o pipefail
+          mkdir -p "$IW15_BROWSER_ARTIFACT_DIR"
+          python manage.py test apps.internal_ops.iw15_browser_acceptance --verbosity 2 2>&1 | tee iw15-browser.log
+          python scripts/report_test_skips.py iw15-browser.log --no-skips
+      - name: Preserve IW15 workspace browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw15-workspace-browser
+          path: |
+            iw15-browser.log
+            iw15-browser-screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW12 Automation and Email workspace browser acceptance
@@ -626,6 +670,19 @@ jobs:
         with:
           name: iw14-sqlite-acceptance
           path: iw14-sqlite.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW15 SQLite regression acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw15_foundation apps.internal_ops.test_iw15_business apps.internal_ops.test_iw15_finance_resources apps.internal_ops.test_iw15_operations apps.internal_ops.test_iw15_execution apps.internal_ops.test_iw15_workspace --verbosity 2 2>&1 | tee iw15-sqlite.log
+          python scripts/report_test_skips.py iw15-sqlite.log --no-skips
+      - name: Preserve IW15 SQLite evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw15-sqlite-acceptance
+          path: iw15-sqlite.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run Django test suite
