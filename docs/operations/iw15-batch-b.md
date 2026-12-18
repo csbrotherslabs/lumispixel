@@ -75,3 +75,10 @@ regression suite required. No Django in shell; owner must run:
 No schema change; no runtime, PostgreSQL performance, or browser claim.
 Full candidate benchmark and privacy differencing review remain pending.
 Await owner acceptance and authorization of Batch C.
+
+## Owner acceptance — 2026-12-17
+
+Owner reported 58 tests passing in 42.290s, then explicitly authorized Batch C.
+Exact local checkout SHA, test labels, database backend and system/migration
+check output were not supplied; no broader runtime or CI claim is made.
+Batch B candidate: `9c627f40b4ecb73824a4e7bb4aeeba56a19b4b6e`.

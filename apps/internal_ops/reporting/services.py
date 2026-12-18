@@ -6,7 +6,6 @@ from django.db import transaction
 from django.utils import timezone
 from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 from ..access import Capability
-from ..intelligence_contracts import REGISTRY
 from ..models import InternalAuditEvent
 from .models import ReportRequest
 from .permissions import authorize_report
@@ -28,7 +27,7 @@ def request_report(actor, key, period, *, token, format, currency=""):
     _enabled()
     current, definition = authorize_report(actor, key, Capability.REPORTING_GENERATE)
     period = window(period)
-    monetary = any(REGISTRY[k].unit == "currency" for k in definition.metrics)
+    monetary = definition.currency_required
     if (not isinstance(token, UUID) or not isinstance(format, str) or format not in definition.formats
             or not isinstance(currency, str) or (currency not in SUPPORTED_CURRENCIES if monetary else currency != "")):
         raise ValidationError("Invalid report parameters.")

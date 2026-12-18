@@ -17,7 +17,7 @@ from ..iw14_privacy import COHORT_FAMILY, COHORT_MINIMUM, cohort_summary
 from .permissions import authorize_report
 from .periods import comparison, window
 from .projections import _read_history
-from .registry import ReportDefinition
+from .registry import ReportDefinition, UNVERIFIED_PLATFORM_METRICS
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,7 @@ class ReportMetric:
     absolute_change: Decimal | int | None
     relative_change_percent: Decimal | None
     trend: tuple[TrendPoint, ...]
+    currency: str = ""
 
 
 @dataclass(frozen=True)
@@ -108,42 +109,46 @@ def _observation(summary, used):
                        if value is not None else ())
 
 
-def _exact(key, period, rows, *, method):
-    row = rows.get((key, period.start, ""))
+def _exact(key, period, rows, *, method, dimension=""):
+    row = rows.get((key, period.start, dimension))
     valid = bool(row and row["value"] is not None and row["run_id"] is not None)
     return Observation(row["value"] if valid else None, row["status"] if valid else "unavailable",
                        method, int(valid), 1, row["calculated_at"] if valid else None,
                        (row["run_id"],) if valid else ())
 
 
-def _summary(key, period, buckets, daily, exact):
+def _summary(key, period, buckets, daily, exact, currency=""):
+    if key in UNVERIFIED_PLATFORM_METRICS:
+        return Observation(None, "unavailable", "unverified_provider_evidence", None, None, None)
     if key in COHORT_FAMILY:
         value, status, _, _, observed = cohort_summary(key, daily, exact, [b.start for b in buckets])
         # Linked-component coverage and capture IDs never leave the gate.
         return Observation(value, status, "protected_cohort", None, None, observed if value is not None else None)
     contract = REGISTRY[key]
+    dimension = currency if contract.unit == "currency" else ""
     if key in EXACT_WINDOW_KEYS:
-        return _exact(key, period, exact, method="exact_window_distinct")
+        return _exact(key, period, exact, method="exact_window_distinct", dimension=dimension)
     if contract.kind == "flow" and contract.unit == "percent" and key not in WEIGHTED:
-        return _exact(key, period, exact, method="exact_window_ratio")
-    summary, used = reduce_loaded_history(key, buckets, daily)
+        return _exact(key, period, exact, method="exact_window_ratio", dimension=dimension)
+    summary, used = reduce_loaded_history(key, buckets, daily, dimension)
     return _observation(summary, used)
 
 
-def _series(key, buckets, daily):
+def _series(key, buckets, daily, currency=""):
     if key in COHORT_FAMILY:
         # Avoid daily disclosure of linked counts via charts or drilldowns.
         return ()
     return tuple(TrendPoint(bucket.start, bucket.end,
-        _summary(key, bucket, (bucket,), daily, daily)) for bucket in buckets)
+        _summary(key, bucket, (bucket,), daily, daily, currency)) for bucket in buckets)
 
 
-def _metric(key, current, previous, trend):
+def _metric(key, current, previous, trend, currency=""):
     c = REGISTRY[key]
     valid = current.status == previous.status == "measured" and current.value is not None and previous.value is not None
     return ReportMetric(key, c.label, c.description, c.source, c.version, c.unit, c.kind,
                         current, previous, current.value-previous.value if valid else None,
-                        growth_percent(current.value, previous.value) if valid else None, trend)
+                        growth_percent(current.value, previous.value) if valid else None, trend,
+                        currency if c.unit == "currency" else "")
 
 
 # Fixed safe IW6 presentation subset, no account-level rows or security fields.
@@ -192,11 +197,23 @@ def preview(actor, report_key, period=None):
     period = default_period(report_key) if period is None else window(period)
     if report.adapter == "customer_segments":
         return BusinessReport(report, period, None, (), _segments(current_actor, report, period))
+    result, _, _ = _history_preview(current_actor, report, period)
+    return result
+
+
+def _history_preview(actor, report, period, *, currency="", exclude=()):
+    """Shared trusted projection; returns private loaded windows to domain adapters.
+
+    Do not return the raw windows to the UI, export or a request handler.
+    """
     previous_period = comparison(period)
-    _, buckets, daily, exact = _read_history(current_actor, report_key, period)
-    _, prior_buckets, prior_daily, prior_exact = _read_history(current_actor, report_key, previous_period)
-    metrics = tuple(_metric(key, _summary(key, period, buckets, daily, exact),
-                            _summary(key, previous_period, prior_buckets, prior_daily, prior_exact),
-                            _series(key, buckets, daily)) for key in report.metrics)
-    authorize_report(current_actor, report_key)
-    return BusinessReport(report, period, previous_period, metrics)
+    current = _read_history(actor, report.key, period, currency=currency)
+    prior = _read_history(actor, report.key, previous_period, currency=currency)
+    _, buckets, daily, exact = current
+    _, prior_buckets, prior_daily, prior_exact = prior
+    metrics = tuple(_metric(key, _summary(key, period, buckets, daily, exact, currency),
+                            _summary(key, previous_period, prior_buckets, prior_daily, prior_exact, currency),
+                            _series(key, buckets, daily, currency), currency)
+                    for key in report.metrics if key not in exclude)
+    authorize_report(actor, report.key)
+    return BusinessReport(report, period, previous_period, metrics), current, prior

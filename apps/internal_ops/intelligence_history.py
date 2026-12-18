@@ -104,12 +104,16 @@ def reduce_loaded_history(key, buckets, rows, dimension=""):
     if contract.unit not in ("count", "currency", "seconds", "bytes"):
         return ({"value": None, "status": "unavailable", "coverage": 0,
                  "expected": len(buckets), "method": "unsupported"}, ())
-    known = [rows[key, b.start, dimension] for b in buckets
-             if rows.get((key, b.start, dimension), {}).get("value") is not None]
-    complete = len(known) == len(buckets)
+    return reduce_additive_rows((rows.get((key, b.start, dimension)) for b in buckets), len(buckets))
+
+
+def reduce_additive_rows(points, expected):
+    """Complete disjoint values only; supports a signed domain-derived flow."""
+    known = [p for p in points if p is not None and p["value"] is not None]
+    complete = len(known) == expected
     value = sum(p["value"] for p in known) if complete else None
     return ({"value": value, "status": ("stale" if any(p["status"] == "stale" for p in known) else "measured") if complete else "unavailable",
-             "coverage": len(known), "expected": len(buckets), "method": "sum_disjoint_days",
+             "coverage": len(known), "expected": expected, "method": "sum_disjoint_days",
              "oldest_observation": min((p["calculated_at"] for p in known), default=None)},
             tuple(known) if complete else ())
 

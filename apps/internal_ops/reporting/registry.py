@@ -25,6 +25,10 @@ class ReportDefinition:
         return bool(self.metrics) or self.adapter == "customer_segments"
 
     @property
+    def currency_required(self):
+        return self.key == "IR05" or any(METRICS[key].unit == "currency" for key in self.metrics)
+
+    @property
     def dependencies(self):
         keys = set(self.metrics)
         for key in self.metrics:
@@ -81,16 +85,42 @@ _ROWS = (
                 "growth.observed_marketplace_bookings", "growth.observed_marketplace_acknowledgements",
                 "growth.marketplace_search_conversion_rate", "growth.observed_marketplace_booking_workspaces",
                 "growth.marketplace_eligible_supply", "growth.marketplace_liquidity_rate", version=2),
-    _definition("FN01", "Platform Revenue & Collections", "financial", "finance.platform_revenue", "subscription.collections", sensitivity="restricted"),
-    _definition("FN02", "Subscription Performance", "financial", "subscription.active", "subscription.active_exits", "subscription.mrr", "subscription.arr", "subscription.paid_churn"),
-    _definition("FN03", "Plans & Commercial Performance", "financial"),
-    _definition("FN04", "Photographer Financial Activity", "financial", "finance.issued_invoices", "finance.gross_payments", "finance.refund_volume", sensitivity="restricted"),
-    _definition("FN05", "Financial Reconciliation", "financial", "finance_reconciliation.failed_checks", "finance_reconciliation.findings"),
-    _definition("IR01", "Storage Utilization", "infrastructure", "storage.logical_bytes", "storage.quota_utilization"),
-    _definition("IR02", "Storage Capacity & Reconciliation", "infrastructure", "resource.committed_bytes", "resource.billed_bytes", "resource.reserved_bytes"),
-    _definition("IR03", "AI Credits & Usage", "infrastructure", "ai.settled_units", "ai.reversed_units"),
-    _definition("IR04", "AI Processing Performance", "infrastructure", "resource.attempt_starts", "resource.attempt_ends", "resource.attempt_failures"),
-    _definition("IR05", "Infrastructure Costs & Economics", "infrastructure", "resource.cost_pool_coverage"),
+    _definition("FN01", "Platform Revenue & Collections", "financial",
+                "finance.platform_revenue", "subscription.collections", "subscription.mrr",
+                "subscription.arr", version=2, sensitivity="restricted"),
+    _definition("FN02", "Subscription Performance", "financial",
+                "subscription.total", "subscription.active", "subscription.past_due",
+                "subscription.free_interval", "subscription.cancel_scheduled",
+                "subscription.provisioned", "subscription.active_entries", "subscription.active_exits",
+                "subscription.paid_retention", "subscription.paid_churn", "subscription.mrr",
+                "subscription.arr", "subscription.provider_health", version=2),
+    _definition("FN03", "Plans & Commercial Performance", "financial",
+                "subscription.active", "subscription.active_by_plan", "subscription.plan_changes",
+                "subscription.checkout_flags", "subscription.provider_managed",
+                "subscription.provider_missing_refs", "subscription.lifecycle_drift", version=2),
+    _definition("FN04", "Photographer Financial Activity", "financial",
+                "finance.issued_invoices", "finance.outstanding", "finance.overdue_value",
+                "finance.upcoming_value", "finance.undated_value", "finance.completed_payments",
+                "finance.gross_payments", "finance.completed_refunds", "finance.refund_volume",
+                "finance.credit_applications", "finance.applied_credits", version=2, sensitivity="restricted"),
+    _definition("FN05", "Financial Reconciliation", "financial",
+                "finance_reconciliation.failed_checks", "finance_reconciliation.findings",
+                "finance_reconciliation.email_uncertain", "finance_reconciliation.email_failed",
+                "finance_reconciliation.missing_invoice_email", version=2),
+    _definition("IR01", "Storage Utilization", "infrastructure", "storage.logical_bytes",
+                "storage.galleries", "storage.average_bytes", "storage.excluded_galleries",
+                "storage.quota_utilization", version=2),
+    _definition("IR02", "Storage Capacity & Reconciliation", "infrastructure",
+                "resource.committed_bytes", "resource.billed_bytes", "resource.reserved_bytes",
+                "storage.logical_bytes", version=2),
+    _definition("IR03", "AI Credits & Usage", "infrastructure", "ai.settled_units",
+                "ai.reversed_units", version=2),
+    _definition("IR04", "AI Processing Performance", "infrastructure",
+                "resource.attempt_starts", "resource.attempt_ends", "resource.attempt_failures",
+                "ai.submitted", "ai.processing_seconds", "ai.queue_seconds",
+                "ai.success_rate", "ai.failure_rate", version=2),
+    _definition("IR05", "Infrastructure Costs & Economics", "infrastructure",
+                "resource.cost_pool_coverage", version=2, sensitivity="restricted"),
     _definition("OP01", "Platform Reliability", "operations", "system.public_availability", "system.public_coverage"),
     _definition("OP02", "Incident Management", "operations", "system.incident_count", "system.active_incidents"),
     _definition("OP03", "Workers & Queues", "operations"),
@@ -104,6 +134,10 @@ _ROWS = (
     _definition("TS04", "Compliance & Retention Review", "governance", sensitivity="restricted"),
     _definition("TS05", "Remediation & Governance Review", "governance", sensitivity="restricted"),
 )
+UNVERIFIED_PLATFORM_METRICS = frozenset((
+    "finance.platform_revenue", "subscription.collections", "subscription.mrr", "subscription.arr",
+    "subscription.paid_retention", "subscription.paid_churn", "subscription.provider_health",
+))
 REPORTS = MappingProxyType({r.key: r for r in _ROWS})
 if len(REPORTS) != len(_ROWS) or any(
     len(set(r.metrics)) != len(r.metrics) or not set(r.dependencies) <= METRICS.keys()
