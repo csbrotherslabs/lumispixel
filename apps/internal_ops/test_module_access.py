@@ -1,4 +1,5 @@
 """Department module boundaries, including direct requests and navigation."""
+import re
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -55,11 +56,13 @@ class InternalModuleAccessTests(TestCase):
             for name in MODULES:
                 with self.subTest(department=code, module=name):
                     url = reverse(f"internal_ops:{name}")
+                    navigation_url = reverse("internal_ops:customer_command") if name == "customers" else url
                     if name in allowed:
-                        self.assertContains(dashboard, url)
+                        self.assertContains(dashboard, navigation_url)
                         self.assertEqual(self.client.get(url).status_code, 200)
                     else:
                         self.assertNotContains(dashboard, url)
+                        self.assertNotContains(dashboard, navigation_url)
                         self.assertEqual(self.client.get(url).status_code, 403)
                     if name == "reporting":
                         check = self.assertContains if name in allowed else self.assertNotContains
@@ -96,3 +99,42 @@ class InternalModuleAccessTests(TestCase):
         self.client.force_login(self.admin)
         for name in MODULES:
             self.assertEqual(self.client.get(reverse(f"internal_ops:{name}")).status_code, 200)
+
+    def test_iw16_navigation_surfaces_share_exact_order_and_scope(self):
+        for actor in (*self.staff.values(), self.admin):
+            with self.subTest(actor=actor.email):
+                self.client.force_login(actor)
+                response = self.client.get(reverse("internal_ops:dashboard"))
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                sidebar = html.split('data-sidebar-nav>', 1)[1].split("</nav>", 1)[0]
+                shortcuts = html.split('aria-label="Internal workspaces"', 1)[1].split("</section>", 1)[0]
+                nav_urls = re.findall(r'<a\\b[^>]*href="([^"]+)"', sidebar)
+                quick_urls = re.findall(r'<a\\b[^>]*href="([^"]+)"', shortcuts)
+                self.assertEqual(nav_urls[0], reverse("internal_ops:dashboard"))
+                self.assertEqual(nav_urls[1:], quick_urls)
+                self.assertEqual(len(nav_urls), len(set(nav_urls)))
+                self.assertEqual(sidebar.count('aria-current="location"'), 1)
+        self.client.force_login(self.staff["finance"])
+        self.assertContains(self.client.get(reverse("internal_ops:dashboard")),
+                            'aria-label="Open Infrastructure Economics"')
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("internal_ops:dashboard")),
+                            'aria-label="Open Trust &amp; Safety"')
+
+    def test_iw16_subscription_customer_handoff_preserves_destination_scope(self):
+        from apps.billing.models import Subscription
+        subscription = Subscription.objects.get(photographer=self.photographer)
+        url = reverse("internal_ops:subscription_detail", args=[subscription.pk])
+        destination = reverse("internal_ops:photographer_detail", args=[self.photographer.pk])
+        self.client.force_login(self.staff["finance"])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Open customer workspace")
+        self.assertEqual(self.client.get(destination).status_code, 403)
+        self.client.force_login(self.admin)
+        response = self.client.get(url)
+        self.assertContains(response, f'href="{destination}">Open customer workspace</a>')
+        self.assertEqual(self.client.get(destination).status_code, 200)
+        self.assertContains(response, 'aria-current="location" href="' +
+                            reverse("internal_ops:billing_operations") + '"')

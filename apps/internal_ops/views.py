@@ -7,21 +7,6 @@ from .intelligence_dashboard import dashboard_intelligence
 from django.views.decorators.http import require_safe
 
 
-COMMAND_CENTER_MODULES = [
-    {"name": "Customers", "icon": "bi-people", "description": "Account support, customer history, usage, and service operations.", "group": "Operations", "url_name": "internal_ops:customers"},
-    {"name": "Tickets", "icon": "bi-ticket-perforated", "description": "Assigned work, queues, escalations, priorities, and SLAs.", "group": "Operations", "url_name": "internal_ops:tickets"},
-    {"name": "Employees", "icon": "bi-person-badge", "description": "Organization, departments, roles, access, and employee records.", "group": "People", "url_name": "internal_ops:employees"},
-    {"name": "Growth Intelligence", "icon": "bi-graph-up-arrow", "description": "Business growth and strategy.", "group": "Intelligence", "url_name": "internal_ops:growth"},
-    {"name": "AI Operations", "icon": "bi-stars", "description": "AI usage, processing health, costs, failures, and exceptions.", "group": "Intelligence", "url_name": "internal_ops:ai_operations"},
-    {"name": "Storage", "icon": "bi-hdd-stack", "description": "Logical storage and usage operations.", "group": "Intelligence", "url_name": "internal_ops:storage_operations"},
-    {"name": "Billing & Usage", "icon": "bi-credit-card", "description": "Plans, allowances, storage, credits, and customer economics.", "group": "Intelligence", "url_name": "internal_ops:billing_operations"},
-    {"name": "Reporting Center", "icon": "bi-file-earmark-bar-graph", "description": "Executive, financial, operational, support, and growth intelligence.", "group": "Intelligence", "url_name": "internal_ops:reporting"},
-    {"name": "Approvals", "icon": "bi-check2-square", "description": "Review authorized approval requests.", "group": "Governance", "url_name": "internal_ops:approvals"},
-    {"name": "Audit", "icon": "bi-shield-check", "description": "Sensitive actions, access history, approvals, and compliance records.", "group": "Governance", "url_name": "internal_ops:audit"},
-    {"name": "System", "icon": "bi-activity", "description": "Platform health, incidents, queues, integrations, and internal alerts.", "group": "Governance", "url_name": "internal_ops:system"},
-]
-
-
 @internal_employee_required
 @require_safe
 def dashboard(request):
@@ -54,8 +39,6 @@ def dashboard(request):
         for department in departments
     ]
 
-    modules = [module for module in COMMAND_CENTER_MODULES
-               if request.internal_module_access.get(module.get("url_name", "").split(":")[-1], True)]
     context = {
         "employee": profile,
         "is_internal_superuser": request.user.is_superuser,
@@ -63,7 +46,7 @@ def dashboard(request):
         "department_count": len(department_cards),
         "department_cards": department_cards,
         **activity_preview(request.user),
-        "modules": modules + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.internal_module_access["automation_center"] else []),
+        "modules": [module for module in request.internal_visible_modules if module["key"] != "dashboard"],
     }
     request._standalone_presentation = True
     return render(request, "internal_ops/dashboard.html", context)

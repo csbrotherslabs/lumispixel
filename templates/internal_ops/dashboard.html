@@ -22,9 +22,8 @@
         <div class="iw513-shortcuts" role="region" aria-label="Internal workspaces" tabindex="0">
             {% for module in modules %}
             <article class="iw513-shortcut">
-                {% if module.url_name %}
                 <a href="{% url module.url_name %}" aria-label="Open {{ module.name }}"><span class="iw513-shortcut-icon"><i class="bi {{ module.icon }}" aria-hidden="true"></i></span><span><strong>{{ module.name }}</strong><small>{{ module.group }}</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                {% else %}<div class="iw513-shortcut-disabled"><span class="iw513-shortcut-icon"><i class="bi {{ module.icon }}" aria-hidden="true"></i></span><span><strong>{{ module.name }}</strong><small>Coming soon</small></span><i class="bi bi-lock" aria-hidden="true"></i></div>{% endif %}
+
             </article>
             {% endfor %}
         </div>

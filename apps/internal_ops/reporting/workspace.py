@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.clients.payment_terms import SUPPORTED_CURRENCIES
 from ..access import Capability, has_capability
 from ..decorators import internal_capability_required
+from ..navigation import report_source_link
 from ..intelligence_contracts import Period
 from .business import default_period
 from .distribution import _isolated_email, queue_report_email
@@ -241,7 +242,9 @@ def workspace(request):
             try:
                 period = _period(request.GET, key)
                 report = preview(actor, key, period, currency=currency)
-                ctx.update(_presentation(report, request.GET.get("metric")), form_start=period.start.date().isoformat(),
+                ctx.update(_presentation(report, request.GET.get("metric")),
+                           source_module=report_source_link(request.internal_module_access, definition),
+                           form_start=period.start.date().isoformat(),
                            form_end=(period.end-timedelta(days=1)).date().isoformat(),
                            show_generation=can_generate and bool(definition.formats), show_schedule=can_generate and can_schedule and bool(definition.formats),
                            generation_token=uuid4(), schedule_token=uuid4(), preview_ready=True)

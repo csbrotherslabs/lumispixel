@@ -21,6 +21,7 @@ from .access import Capability, has_capability, fresh_capability_actor
 from .financial_contracts import platform_summary, platform_money, photographer_invoice_snapshot, catalog_prices
 from .pagination import window
 from .approval_permissions import visible_approvals, can_open_resource_control, can_execute_resource
+from .customer_links import workspace_link
 from .decorators import internal_capability_required, internal_employee_required
 from .data_projection import job_display, ledger_display, read_ai_balance, read_ai_balances, workspace_label
 from .governance import actor_for_request, create_approval
@@ -345,13 +346,14 @@ def billing_operations(request):
 @require_GET
 def subscription_detail(request, subscription_id):
     # Scope is platform-wide for the existing Finance/Executive billing grant.
-    fresh_capability_actor(request.user, Capability.FINANCE_PLATFORM_READ)
+    current_actor = fresh_capability_actor(request.user, Capability.FINANCE_PLATFORM_READ)
     sub = get_object_or_404(Subscription.objects.select_related("photographer", "plan"), pk=subscription_id)
     events, navigation = window(request, sub.lifecycle_events.all(), ("-created_at", "-pk"))
     context = _base_context(request, "billing_operations")
     eligible = not is_provider_managed(sub)
     terms = current_terms(sub)
     context.update({"billing_section": "subscriptions", "subscription": sub, "provider_managed": not eligible,
+        "customer_workspace_url": workspace_link(current_actor, sub.photographer_id),
         "override_plans": list(Plan.objects.filter(is_active=True).order_by("sort_order", "pk").values("code", "name")) if eligible else [],
         "commercial_prices": list(PlanPrice.objects.filter(is_active=True, plan__is_active=True)
             .order_by("plan__sort_order", "billing_interval", "currency")
@@ -480,6 +482,7 @@ def approved_operation(request, reference):
     context.update({
         "approval": approval,
         "workspace_label": workspace_label(photographer.pk),
+        "customer_workspace_url": workspace_link(request.user, photographer.pk),
         "can_execute": can_execute,
         "is_ai_operation": approval.kind == ApprovalRequest.Kind.AI_CREDITS,
         "commercial_proposal": proposal_display(approval.proposed_changes),
