@@ -16,6 +16,7 @@
             <small>{% if employee and employee.role %}{{ employee.role.name }}{% elif is_internal_superuser %}Full internal workspace access{% else %}Role pending assignment{% endif %}</small>
         </div>
     </section>
+    {% include "internal_ops/components/command_center_navigation.html" with selected="overview" %}
     {% include "internal_ops/components/executive_intelligence.html" %}
     <section class="iw513-quick" aria-labelledby="iw513-quick-title">
         <div class="iw513-heading"><div><span class="iw513-kicker">Operate</span><h2 id="iw513-quick-title">Quick access</h2></div><p>Open the internal workspaces available to your role.</p></div>

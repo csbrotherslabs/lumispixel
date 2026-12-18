@@ -298,3 +298,6 @@
     .li-body .iw513-page .iw513-command .iw513-metric-footer .iw5-definition summary,
     .li-body .iw513-page .iw513-command .iw513-metric-footer .iw5-link {min-height:40px}
 }
+
+/* IW16 navigation uses the same shell on overview and operational priorities. */
+.li-body .iw16-command-nav { display:flex; flex-wrap:wrap; gap:var(--lp-space-2); padding:var(--lp-space-2); }

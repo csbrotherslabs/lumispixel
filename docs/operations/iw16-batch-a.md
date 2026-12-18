@@ -72,3 +72,12 @@ No runtime, route, authorization, template, schema or workflow changes; no
 security assertions removed. Re-run the two affected test modules locally
 before Batch A approval. The full 67-test result remains failed until corrected
 validation is reported. CI frozen; no merge or production activation.
+
+## Owner targeted retest — 2026-12-18
+Owner reported corrected module/sidebar rerun: **23/23 passed**, 27.884s.
+Verified remote parent `1b01708279ebeb5dae49fe4cf02e6023df72cfc3` and unchanged
+base; exact local SHA/backend and detailed outputs not supplied. This resolves
+reported navigation assertion failures for the targeted scope. Full original
+67-test run was not repeated after the test-only correction. Owner directed
+Batch B; full integrated exact-candidate acceptance remains in F/G. No CI or
+merge approval.

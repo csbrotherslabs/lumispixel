@@ -1,9 +1,11 @@
 from django.shortcuts import render
+from django.http import Http404
 
 from .decorators import internal_employee_required
 from .dashboard_activity import activity_preview
 from .models import Department, InternalAuditEvent
 from .intelligence_dashboard import dashboard_intelligence
+from .operational_priorities import SCOPES, operational_priorities
 from django.views.decorators.http import require_safe
 
 
@@ -25,6 +27,16 @@ def dashboard(request):
             "superuser": request.user.is_superuser,
         },
     )
+
+    if request.GET.get("view") == "priorities":
+        scope = request.GET.get("scope", "visible")
+        if scope not in SCOPES:
+            raise Http404("Unknown operational scope.")
+        request._standalone_presentation = True
+        return render(request, "internal_ops/operational_priorities.html", {
+            "priority_scope": scope,
+            "priority_groups": operational_priorities(request.user, scope),
+        })
 
     # Department catalog is visible to internal employees; headcount is not.
     departments = Department.objects.filter(is_active=True).order_by("name")
