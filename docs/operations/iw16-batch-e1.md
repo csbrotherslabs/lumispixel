@@ -84,3 +84,17 @@ validation summary with role=alert in the bound create form and retain the
 existing data and authorization checks. No global shell or other module
 changes. Browser and approval functional acceptance remain pending on the
 corrected candidate; no discretionary CI or merge.
+
+## Owner alignment retest (2026-12-18)
+Owner reported approval governance 25/25 passing (46.893s). The three-test
+browser suite (59.626s) completed with two subtest failures, both at
+1440px on the queue: hero action widths differed by 17.078125px in both
+light and dark modes, against the existing maximum difference of 1px.
+Shared .lp-button width:max-content prevents anchors from filling the equal
+tracks. Scope the correction to the Approvals hero action grid: equal
+minmax(0,1fr) tracks and full-width, border-box, stretched anchors, retaining
+the existing narrow-width stacked layout. No shared stylesheet, template,
+assertion or functional contract changed. Static CSS review passed; attempted
+isolated Chromium check could not launch because the browser binary is not
+installed. Exact-candidate browser retest remains pending. No CI dispatch,
+merge or production activation.

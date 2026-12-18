@@ -18,11 +18,17 @@
 .li-body .iw16-approvals .iw16-approval-actions {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-auto-columns: minmax(0,1fr);
     align-items: stretch;
     justify-content: flex-end;
 }
-.li-body .iw16-approvals .iw16-approval-actions > a { min-width: 0; }
+.li-body .iw16-approvals .iw16-approval-actions > a {
+    /* Shared buttons default to max-content width; fill the equal tracks. */
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    justify-self: stretch;
+}
 .li-body .iw16-approvals .iw16-approval-metrics {
     margin: 0;
     grid-template-columns: repeat(3,minmax(0,1fr));
