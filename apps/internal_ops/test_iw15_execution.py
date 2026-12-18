@@ -168,6 +168,64 @@ class ReportExecutionTests(TestCase):
         self.assertFalse(finish(row.pk,run,document=doc,data=payload))
         self.assertFalse(ReportArtifact.objects.filter(request=row).exists())
 
+    def test_publication_reobserves_evidence_inside_attempt_fence(self):
+        row=self.admission()
+        run=claim(row.pk)
+        doc=snapshot(preview(self.admin,"GR01",window(1)))
+        data=render(doc,"csv")
+        changed=dict(doc,scope="Changed after render")
+        with patch("apps.internal_ops.reporting.execution._document",return_value=changed):
+            self.assertFalse(finish(row.pk,run,document=doc,data=data))
+        self.assertEqual(row.runs.get().error_code,"render_failed")
+        self.assertFalse(ReportArtifact.objects.filter(request=row).exists())
+
+    def test_source_revocation_during_final_read_fails_closed(self):
+        row=self.admission()
+        run=claim(row.pk)
+        doc=snapshot(preview(self.admin,"GR01",window(1)))
+        data=render(doc,"csv")
+        def revoke(*args):
+            User.objects.filter(pk=self.admin.pk).update(required_password_reset=True)
+            return doc
+        with patch("apps.internal_ops.reporting.execution._document",side_effect=revoke):
+            self.assertFalse(finish(row.pk,run,document=doc,data=data))
+        self.assertEqual(row.runs.get().error_code,"access_denied")
+        self.assertFalse(ReportArtifact.objects.filter(request=row).exists())
+
+    def test_cohort_shrink_revokes_old_export_and_minimizes_new_artifact(self):
+        from .intelligence_snapshots import sync_registry
+        from .models import MetricAggregationRun, MetricSnapshot
+        period=window(1)
+        definitions=sync_registry()
+        observed=timezone.now()
+        capture=MetricAggregationRun.objects.create(requested_start=period.start,requested_end=period.end,
+            status=MetricAggregationRun.Status.SUCCEEDED,finished_at=observed)
+        family={"growth.activation_rate":50,"growth.activation_cohort_size":20,
+                "growth.activated_workspaces":10}
+        for key,value in family.items():
+            MetricSnapshot.objects.create(definition=definitions[key],run=capture,
+                period_start=period.start,period_end=period.end,dimension="",value=value,
+                calculated_at=observed,status="measured")
+        row=self.admission(key="GR02")
+        self.assertTrue(execute(row.pk))
+        _,data=download(self.admin,row.pk)
+        records=[r[5:] for r in list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))[1:]]
+        self.assertTrue(any(r[0]=="growth.activation_rate" and r[2]=="current" and r[6]=="measured"
+                            for r in records))
+        for key,value in (("growth.activation_cohort_size",8),("growth.activated_workspaces",4)):
+            MetricSnapshot.objects.filter(definition=definitions[key],run=capture).update(value=value)
+        with self.assertRaises(PermissionDenied):
+            download(self.admin,row.pk)
+        replacement=self.admission(key="GR02")
+        self.assertTrue(execute(replacement.pk))
+        _,data=download(self.admin,replacement.pk)
+        records=[r[5:] for r in list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))[1:]]
+        protected=[r for r in records if r[0] in family and r[2]=="current"]
+        self.assertEqual({r[0] for r in protected},set(family))
+        for r in protected:
+            self.assertEqual(r[6],"suppressed")
+            self.assertEqual([r[i] for i in (5,9,10,11,12)],[""]*5)
+
     def test_expiry_and_bounded_purge(self):
         row=self.admission()
         self.assertTrue(execute(row.pk))

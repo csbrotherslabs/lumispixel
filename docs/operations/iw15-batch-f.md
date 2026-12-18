@@ -215,3 +215,10 @@ the test would hide a real transient contrast defect.
   remaining failures (including the additional unspecified failure).
   Batch G remains pending. No PR, remote CI dispatch, merge, deployment,
   migration, scheduling or delivery activation.
+
+### Owner acceptance of theme correction — 2026-12-18
+
+Owner reported the full local browser test passed (1 test in 17.867s) and
+explicitly directed Batch G. Exact local SHA and screenshot artifacts were not
+provided. This resolves the reported browser gate failure as owner-reported
+evidence, not final exact-candidate CI acceptance. See [Batch G](iw15-batch-g.md).

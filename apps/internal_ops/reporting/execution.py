@@ -157,8 +157,27 @@ def finish(request_id,run_id,*,document=None,data=None,error=""):
     if not isinstance(data,bytes) or not 0<len(data)<=MAX_BYTES or document is None:
         _fail(row,run,"render_failed",actor)
         return False
+    # The final bounded read belongs inside the request/attempt fence, not
+    # before acquiring it: evidence or access may change during lock waits.
+    # This is not a global snapshot lock; download still re-observes evidence.
+    try:
+        source_digest=digest(document)
+        current_digest=digest(_document(row,actor))
+        actor=_authorize(row)
+    except (PermissionDenied,ValidationError):
+        _fail(row,run,"access_denied")
+        return False
+    except (TypeError,ValueError):
+        _fail(row,run,"render_failed",actor)
+        return False
+    if current_digest!=source_digest:
+        _fail(row,run,"render_failed",actor)
+        return False
+    if run.started_at<=timezone.now()-LEASE:
+        _fail(row,run,"lease_expired",actor)
+        return False
     artifact=ReportArtifact.objects.create(request=row,run=run,payload=data,byte_count=len(data),
-        checksum=sha256(data).hexdigest(),source_digest=digest(document),expires_at=timezone.now()+RETENTION)
+        checksum=sha256(data).hexdigest(),source_digest=source_digest,expires_at=timezone.now()+RETENTION)
     run.status=ReportRun.Status.SUCCEEDED
     run.finished_at=timezone.now()
     run.save(update_fields=["status","finished_at"])
@@ -177,11 +196,6 @@ def execute(request_id):
         actor=_authorize(row)
         document=_document(row,actor)
         data=render(document,row.format)
-        # Re-observe after render and before fenced publication. Mutable source
-        # changes cause retry rather than publishing a known stale projection.
-        actor=_authorize(row)
-        if digest(_document(row,actor))!=digest(document):
-            return finish(row.pk,run_id,error="render_failed")
     except (PermissionDenied,ValidationError):
         return finish(row.pk,run_id,error="access_denied")
     except Exception:

@@ -1,0 +1,117 @@
+# IW15 Batch G — Enterprise Hardening & Final Acceptance
+
+2026-12-18. Owner reported IW15.7.3 complete browser acceptance (1/1,
+17.867s, exact local SHA/screenshot artifacts not supplied) and explicitly
+directed Batch G. Verified feature parent
+`cf8b13b32dab966003aa5518f18dd48c6f6b4c59`, nine commits ahead of dev
+`f7610027c83d65d122117fdb97f4808f7cba8574`, zero behind, no open IW15 PR.
+Continue `feature/iw15-enterprise-reporting-center`. No merge, deployment,
+live scheduler, live capture, external delivery, grant change or new schema.
+
+## Hardening and regression
+
+- Move the existing post-render bounded evidence-digest comparison inside the
+  transaction's schedule/request/run publication fence. Reauthorize after
+  that read and recheck lease expiry immediately before creating the artifact.
+  Stale evidence cannot publish merely because a worker waited for a lock;
+  revocation is terminal, changed evidence retryable, expired leases fenced.
+  No rendering/queue/provider calls in that transaction. No global snapshot
+  lock or claim that revocation after the final check recalls a disclosure.
+  Existing download re-observation, checksum, owner and source gates remain.
+- Add integration regression for evidence change after rendering, identity
+  revoked during the final read, and an actual retained cohort shrinking below
+  minimum: old export denied, new CSV suppressed including coverage, time,
+  lineage and value. Existing formula safety, privacy, capability, scope,
+  exact amounts, retry, local email and disabled production tests unchanged.
+- Explicit PostgreSQL races: two real independent connections compete for
+  same owner admission and claim, then publication (single request, attempt,
+  artifact, success audit). Two schedule creators/scanners yield one
+  immutable occurrence; pausing its schedule before publication prevents
+  publication. No SQLite substitution or skip for the explicit lock gate.
+- Isolated migration rehearsal downgrades the disposable test runner DB to
+  0040, seeds a historical admitted request/running attempt, upgrades to
+  0041, verifies preservation, defaults, constraints and indexes, and restores
+  current migration state in finally. Existing CI clean migration and drift
+  checks unchanged. This is not a backup/restore of production data; do not
+  reverse the live schema. A separate sanitized backup/restore drill and
+  operator retention/rollback policy remain rollout prerequisites.
+
+## Synthetic scale and evidence
+
+- Explicit PostgreSQL browser-independent in-process rendered Django GET/POST
+  workload: 1k/100k private artifact metadata with 1-byte synthetic payloads,
+  100/10k schedules, 400 days of retained synthetic measured history, 100k/1M
+  additional **unselected definition-version historical snapshots**. These
+  intentionally out-of-scope noise rows exercise indexed selection and are not
+  valid business facts or a production data quality measurement. Correct
+  registration total and bounded metadata list checked; assert no payload
+  selection for library. ANALYZE isolated tables, 2 warmups and 20 samples per
+  endpoint/scale, p50/p95/query count logged, query growth <=2.
+- Original p95 budgets retained: individual preview <=750ms, executive
+  overview <=500ms, library <=350ms, admission acknowledgment <=300ms.
+  Actual rendered request includes middleware, authentication and templates
+  but excludes browser/network. Actual supported 92-day GR01 render budget:
+  PDF <=10s, XLSX <=30s, CSV <=60s. Existing 3,500-row/2MiB safety bounds are
+  retained; discovery's proposed 10k Excel and 100k CSV row outputs are not
+  supported by this intentionally bounded policy. Do not certify them or
+  raise limits without a separate design and review. This is not mixed
+  workload, cold-cache, ingestion, worker throughput or large-payload storage
+  capacity validation. No measured endpoint or throughput result yet.
+- Existing Django workflow triggers, jobs, required contexts, steps and
+  security/performance budgets remain as-is. Added explicit no-skip IW15
+  functional suite in both DB jobs, PostgreSQL race/migration and scale gates,
+  real Chromium browser gate (six views, five widths, both themes), logs and
+  screenshots retained for 14 days. No workflow dispatch or PR during local
+  implementation; feature branch push does not trigger Django CI.
+
+## Local acceptance commands
+
+Run only with `config.settings_test` and disposable local DB. Record exact
+`git rev-parse HEAD`, database backend/version, logs and timings. Run the
+functional suite on both SQLite (`LUMISPIXEL_TEST_SQLITE=true`) and PostgreSQL
+(`LUMISPIXEL_TEST_SQLITE=0`); PostgreSQL required for the explicit lock,
+migration and scale gates.
+
+```
+python manage.py check --settings=config.settings_test
+python manage.py makemigrations --check --dry-run --settings=config.settings_test
+python manage.py test apps.internal_ops.test_iw15_foundation apps.internal_ops.test_iw15_business apps.internal_ops.test_iw15_finance_resources apps.internal_ops.test_iw15_operations apps.internal_ops.test_iw15_execution apps.internal_ops.test_iw15_workspace --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw15_concurrency_acceptance apps.internal_ops.iw15_migration_acceptance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw15_scale_acceptance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw15_browser_acceptance --settings=config.settings_test --noinput
+```
+
+Set IW15_BROWSER_ARTIFACT_DIR in local environment and inspect captures in
+both themes at all widths. Inspect PDF content visually. Review all required
+CI jobs/checks on exact candidate, no skips in explicit gates, no migration
+drift, no unresolved regressions; preserve sanitized artifacts. CI authorization
+and merge approval remain separate. Do not equate a passing owner local
+test with independent exact-SHA CI evidence.
+
+## Privacy, operations and rollout
+
+The threshold-based linked-cohort gate suppresses small denominators and
+does not export linked daily trends; it does not prove immunity to
+overlapping-window differencing, small numerator/complement inference,
+auxiliary-data linkage, previously downloaded files or cross-version
+comparison. Before any live processing/delivery approval require documented
+privacy review and retention/backup policy, appropriate complementary
+suppression/query policy, source deletion and stale-artifact tests, approved
+production source coverage and provider/recipient policies. Do not claim
+general anonymity or activate live schedules, jobs, mail or exports from
+this milestone. Roll back compatible application code without reversing
+additive live migrations or destroying existing rows; halt on failed gates.
+
+## Implementation validation
+
+Python compileall passed for all five changed/new Python modules. Parsed old
+and new workflow YAML: identical top-level configuration, job IDs/properties
+and all original steps in the original order; 4 PostgreSQL, 2 browser and 2
+SQLite steps added. Six direct checks against the actual fenced publication
+function with isolated dependency doubles passed (success, changed evidence,
+revocation, denied read, lease expiry, invalid payload). Not Django/DB or
+actual concurrency proof. The selected source workspace does not contain a
+full checkout/Django runtime; no independent run of new database tests,
+benchmark, migration gate or full browser acceptance in this turn. Owner's
+prior browser pass remains historical evidence. Status: implementation
+candidate, validation pending. No remote CI, merge or deployment.
