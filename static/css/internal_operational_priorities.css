@@ -51,3 +51,30 @@
     .li-body .iw16-priority-item { align-items:flex-start; gap:var(--lp-space-2); }
     .li-body .iw16-priority-record { display:flex; align-items:center; min-height:var(--lp-control-height); }
 }
+
+/* Match canonical dark tokens within the IW16 surfaces only. */
+.li-body[data-workspace-theme="dark"] .iw16-priority-filter .lp-button--ghost {
+    color: var(--lp-text-secondary);
+    background: var(--lp-color-surface);
+    transition: none;
+}
+.li-body[data-workspace-theme="dark"] .iw16-priority-heading .lp-button--outline {
+    color: var(--lp-text-primary);
+    background: var(--lp-color-surface);
+    border-color: var(--lp-color-border-strong);
+    transition: none;
+}
+.li-body[data-workspace-theme="dark"] :is(.iw16-priority-filter .lp-button--ghost,.iw16-priority-heading .lp-button--outline):is(:hover,:focus-visible) {
+    color: var(--lp-text-primary);
+    background: var(--lp-color-page);
+}
+.li-body[data-workspace-theme="dark"] .iw16-priority-time .lp-badge--neutral {
+    color: var(--lp-text-secondary);
+    background: var(--lp-color-page);
+    transition: none;
+}
+.li-body .iw16-priorities .lp-empty-state h2,
+.li-body .iw16-priority-empty h2 {
+    color: var(--lp-text-primary);
+    transition: none;
+}

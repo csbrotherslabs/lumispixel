@@ -61,3 +61,19 @@ python manage.py test apps.internal_ops.iw16_browser_acceptance apps.internal_op
 Use existing Playwright Chromium; do not replace missing execution with skips.
 F/G full exact-candidate acceptance remains outstanding. Next: local
 functional/browser acceptance and Batch F approval.
+
+## Owner local browser failure and correction
+Owner reported 55/55 targeted functional tests passing (49.478s). The subsequent
+Chromium run executed both explicit browser suites (39.004s) and reported 21
+failures: 20 dark-theme width/section subtests (inactive section/scope links,
+source actions, empty-state heading, neutral governance badges), plus the IW4
+expanded desktop rail overflow at 1440x900. Local exact SHA/backend not supplied.
+The root-computed compatibility text aliases do not follow body-scoped dark
+tokens; new controls and neutral badges now explicitly resolve canonical theme
+foreground/surface pairs, including hover/focus. Empty heading color updates
+without transition. Desktop navigation row minimum is 32px and section gaps are
+reduced; mobile 44px targets, accessible focus, ordering, active reveal and
+independent overflow remain unchanged. No browser expectations weakened.
+Static palette contrast: dark secondary on surface/page and primary on
+surface/page exceed 4.5:1; actual rendered contrast and fit remain pending
+the unchanged owner browser suites. No CI/merge/activation authorized.

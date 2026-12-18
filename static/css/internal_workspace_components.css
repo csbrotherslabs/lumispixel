@@ -905,6 +905,16 @@
     overscroll-behavior: contain;
 }
 @media (min-width:901px) {
+    /* Fit the expanded enterprise module registry at desktop height.
+       Keep text size, independent overflow, and mobile 44px targets. */
+    .li-body .li-nav > :is(a,.li-nav__placeholder) {
+        min-height: 32px;
+        padding-block: 4px;
+        margin-block: 0;
+    }
+    .li-body .li-nav > .li-nav__section {
+        margin-block: 10px 3px;
+    }
     .li-body.is-sidebar-collapsed .li-sidebar { padding-inline: 12px; }
     .li-body.is-sidebar-collapsed .li-sidebar__header { gap: 6px; }
     .li-body.is-sidebar-collapsed .li-nav { margin-top: 12px; padding-inline: 0; }

@@ -334,3 +334,15 @@
     .li-body .iw16-command-nav { display:grid; grid-template-columns:minmax(0,1fr); }
     .li-body .iw16-command-nav .lp-button { width:100%; justify-content:flex-start; }
 }
+
+/* IW16 Batch E browser correction: resolve foregrounds at the themed body,
+   not through root-computed legacy text aliases. */
+.li-body[data-workspace-theme="dark"] .iw16-command-nav .lp-button--ghost {
+    color: var(--lp-text-secondary);
+    background: var(--lp-color-surface);
+    transition: none;
+}
+.li-body[data-workspace-theme="dark"] .iw16-command-nav .lp-button--ghost:is(:hover,:focus-visible) {
+    color: var(--lp-text-primary);
+    background: var(--lp-color-page);
+}
