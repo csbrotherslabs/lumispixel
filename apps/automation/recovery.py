@@ -6,6 +6,7 @@ from apps.internal_ops.models import InternalAuditEvent
 from .models import AutomationJob
 from .registry import definition
 from .failure_policy import PERMANENT_CODES
+from .execution_contracts import OUTCOME_UNKNOWN
 
 
 @transaction.atomic
@@ -25,6 +26,8 @@ def retry_failed(*, job_id, user, reason):
         spec = definition(job.kind)
     except KeyError:
         raise ValidationError("This automation handler is not registered.")
+    if job.error_code == OUTCOME_UNKNOWN:
+        raise ValidationError("Execution outcome is unknown. Reconcile business evidence before any new operation.")
     if job.error_code in PERMANENT_CODES:
         raise ValidationError("Permanent execution failure requires investigation; retry is not eligible.")
     if job.manual_recoveries or job.max_attempts > spec.max_attempts:

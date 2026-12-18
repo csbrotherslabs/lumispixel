@@ -83,6 +83,13 @@ class AutomationWorkspaceTests(TestCase):
         self.assertNotContains(response, "Retry failed job")
         self.assertContains(self.client.get(self.center, {"q":"invalid"}), "No matching platform jobs")
 
+    def test_iw16_platform_uncertain_outcome_hides_retry_action(self):
+        AutomationJob.objects.filter(pk=self.job.pk).update(error_code="LegacyExecutionOutcomeUnknown")
+        response = self.client.get(self.center, {"section": "jobs", "q": self.job.pk})
+        self.assertContains(response, "Outcome unknown")
+        self.assertNotContains(response, "Retry failed job")
+        self.assertNotContains(response, "LegacyExecutionOutcomeUnknown")
+
     def test_activity_skips_business_reconciliation(self):
         with patch("apps.notifications.business_reconciliation.snapshot") as business:
             self.client.get(self.email)

@@ -135,6 +135,98 @@ class ExecutionFoundationTests(TestCase):
                 retry_failed(job_id=job.pk, user=admin, reason="Revoked")
 
 
+    def test_iw16_platform_ambiguous_claim_is_quarantined_without_blocking_scan(self):
+        from apps.automation.exceptions import refresh, transition
+        from apps.automation.execution_contracts import OUTCOME_UNKNOWN
+        stale = timezone.now()-timedelta(days=2)
+        broken = AutomationJob.objects.create(photographer=self.owner, kind=self.kind,
+            event_key="broken", target_id=1, status="running", attempts=1, claimed_at=stale)
+        good = self.job(lambda **kwargs: None)
+        number, _ = services.claim(good.pk)
+        AutomationJob.objects.filter(pk=good.pk).update(claimed_at=stale+timedelta(hours=1))
+        self.assertEqual(services.recover_stale_claims(), 2)
+        self.assertEqual(services.recover_stale_claims(), 0)
+        broken.refresh_from_db()
+        good.refresh_from_db()
+        self.assertEqual((broken.status, broken.error_code, broken.attempts), ("failed", OUTCOME_UNKNOWN, 1))
+        self.assertFalse(broken.history.exists())
+        self.assertEqual(good.status, "retry")
+        self.assertEqual(good.history.get(number=number).outcome, "interrupted")
+        self.assertEqual(operational_state("platform", broken.status, broken.error_code), ExecutionState.UNCERTAIN)
+        self.assertEqual(services.execute_claim(broken.pk, 1), "failed")
+        admin = User.objects.create_superuser(email="iw16d-recovery@example.invalid")
+        finding = refresh("platform", broken.pk)
+        self.assertEqual((finding.code, finding.evidence), ("execution_uncertain", "observed"))
+        with patch.dict(registry._registry, {self.kind: registry.Definition(lambda **kwargs: None, 2)}):
+            with self.assertRaises(ValidationError):
+                retry_failed(job_id=broken.pk, user=admin, reason="Do not replay")
+            with self.assertRaises(ValidationError):
+                transition(exception_id=finding.pk, user=admin, action="retry", reason="Do not replay")
+
+    def test_iw16_direct_execution_rejects_inconsistent_attempt_before_handler(self):
+        from apps.automation.execution_contracts import OUTCOME_UNKNOWN
+        from unittest.mock import Mock
+        handler = Mock()
+        job = self.job(handler)
+        number, _ = services.claim(job.pk)
+        job.history.filter(number=number).update(outcome="failed")
+        with patch.dict(registry._registry, {self.kind: registry.Definition(handler, 2)}):
+            self.assertEqual(services.execute_claim(job.pk, number), "failed")
+        handler.assert_not_called()
+        job.refresh_from_db()
+        self.assertEqual(job.error_code, OUTCOME_UNKNOWN)
+        self.assertEqual(job.history.get().outcome, "failed")
+
+        row = self.workflow()
+        number, _ = workflow.claim(row.pk)
+        row.attempt_history.filter(number=number).update(outcome="failed")
+        self.assertEqual(workflow.execute_claim(row.pk, number, handler), "failed")
+        handler.assert_not_called()
+        row.refresh_from_db()
+        self.assertEqual(row.error, OUTCOME_UNKNOWN)
+        self.assertEqual(row.attempt_history.get().outcome, "failed")
+
+    def test_iw16_missing_claim_timestamp_is_not_replayed(self):
+        from apps.automation.execution_contracts import OUTCOME_UNKNOWN
+        job = self.job(lambda **kwargs: None)
+        services.claim(job.pk)
+        AutomationJob.objects.filter(pk=job.pk).update(claimed_at=None)
+        row = self.workflow()
+        workflow.claim(row.pk)
+        AutomationExecution.objects.filter(pk=row.pk).update(started_at=None)
+        self.assertEqual(services.recover_stale_claims(), 1)
+        self.assertEqual(workflow.recover_stale(), 1)
+        job.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual((job.status, job.error_code), ("failed", OUTCOME_UNKNOWN))
+        self.assertEqual((row.status, row.error), ("failed", OUTCOME_UNKNOWN))
+        self.assertIsNone(job.history.get().finished_at)
+        self.assertIsNone(row.attempt_history.get().finished_at)
+
+    def test_iw16_broker_outage_leaves_due_work_for_followup_scan(self):
+        from apps.automation.tasks import scan_due_jobs
+        from apps.workflows.tasks import reconcile_workflow_dispatch
+        job = self.job(lambda **kwargs: None)
+        row = self.workflow(status="queued")
+        AutomationExecution.objects.filter(pk=row.pk).update(queued_at=timezone.now()-timedelta(hours=1))
+        for task, target, pk in (
+            (scan_due_jobs, "apps.automation.tasks.execute_job.delay", job.pk),
+            (reconcile_workflow_dispatch, "apps.workflows.tasks.execute_automation.delay", row.pk),
+        ):
+            with patch(target, side_effect=RuntimeError("synthetic broker unavailable")) as dispatch:
+                task()
+                dispatch.assert_called_once_with(pk)
+            with patch(target) as dispatch:
+                task()
+                dispatch.assert_called_once_with(pk)
+        job.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual((job.status, job.attempts), ("pending", 0))
+        self.assertEqual((row.status, row.attempts), ("queued", 0))
+        self.assertFalse(job.history.exists())
+        self.assertFalse(row.attempt_history.exists())
+
+
 class ExecutionConcurrencyTests(TransactionTestCase):
     @skipUnlessDBFeature("has_select_for_update")
     def test_two_workers_commit_one_platform_effect(self):

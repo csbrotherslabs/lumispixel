@@ -11,6 +11,16 @@ from random import randint
 from django.conf import settings
 
 
+# Existing persisted code; shared by both database execution engines.
+# A missing/contradictory claim is not evidence that effects rolled back.
+OUTCOME_UNKNOWN = "LegacyExecutionOutcomeUnknown"
+
+
+def has_active_attempt(history, number):
+    return number > 0 and history.filter(number=number, outcome="running",
+                                         finished_at__isnull=True).exists()
+
+
 class ExecutionState(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
@@ -24,7 +34,7 @@ class ExecutionState(str, Enum):
 def operational_state(engine, status, error=""):
     if engine not in {"platform", "workflow", "support"}:
         raise ValueError("Unknown execution engine")
-    if engine == "workflow" and error == "LegacyExecutionOutcomeUnknown":
+    if engine in {"platform", "workflow"} and error == OUTCOME_UNKNOWN:
         return ExecutionState.UNCERTAIN
     if engine == "workflow" and status == "queued":
         return ExecutionState.PENDING

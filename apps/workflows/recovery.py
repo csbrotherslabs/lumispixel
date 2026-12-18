@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.automation.failure_policy import PERMANENT_CODES
+from apps.automation.execution_contracts import OUTCOME_UNKNOWN
 from apps.internal_ops.intelligence_contracts import fresh_actor
 from apps.internal_ops.models import InternalAuditEvent
 from .models import AutomationExecution
@@ -18,7 +19,7 @@ def retry_failed(execution_id, user, reason):
     if not reason or len(reason) > 500:
         raise ValidationError("Provide a recovery reason of at most 500 characters.")
     row = AutomationExecution.objects.select_for_update(of=("self",)).select_related("rule").get(pk=execution_id)
-    if (row.status != "failed" or row.error in PERMANENT_CODES or row.error == "LegacyExecutionOutcomeUnknown"
+    if (row.status != "failed" or row.error in PERMANENT_CODES or row.error == OUTCOME_UNKNOWN
             or not row.rule.enabled or row.rule.photographer_id != row.photographer_id
             or row.max_attempts > 6 or row.attempts >= 12
             or not row.attempt_history.filter(number=row.attempts, finished_at__isnull=False,

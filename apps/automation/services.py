@@ -1,8 +1,9 @@
 """Durable transactional job execution; external effects require a separate outbox."""
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from .execution_contracts import retry_delay, stale_claim_age
+from .execution_contracts import OUTCOME_UNKNOWN, has_active_attempt, retry_delay, stale_claim_age
 from .failure_policy import UnknownAutomationDefinition, permanent_failure
 from .models import AutomationAttempt, AutomationJob
 from .registry import definition
@@ -59,12 +60,24 @@ def _finish(job, outcome, error="", *, interrupted=False):
         raise RuntimeError("Missing active automation attempt")
 
 
+def _quarantine(job):
+    # Preserve attempts and existing evidence. No invented terminal attempt,
+    # automatic replay or assertion about the original business effect.
+    job.status = AutomationJob.Status.FAILED
+    job.error_code = OUTCOME_UNKNOWN
+    job.finished_at = timezone.now()
+    job.save(update_fields=["status", "error_code", "finished_at"])
+
+
 @transaction.atomic
 def execute_claim(job_id, number):
     # The claim commits before this transaction. The attempt number fences late
     # workers. Domain writes and final state still commit atomically.
     job = AutomationJob.objects.select_for_update().get(pk=job_id)
     if job.status != AutomationJob.Status.RUNNING or job.attempts != number:
+        return job.status
+    if job.claimed_at is None or not has_active_attempt(job.history, number):
+        _quarantine(job)
         return job.status
     try:
         with transaction.atomic():
@@ -90,9 +103,12 @@ def recover_stale_claims(limit=100):
     cutoff = timezone.now() - stale_claim_age()
     with transaction.atomic():
         rows = list(AutomationJob.objects.select_for_update(skip_locked=True).filter(
-            status=AutomationJob.Status.RUNNING, claimed_at__lte=cutoff
+            Q(claimed_at__lte=cutoff) | Q(claimed_at__isnull=True), status=AutomationJob.Status.RUNNING
         ).order_by("claimed_at", "pk")[:limit])
         for job in rows:
+            if job.claimed_at is None or not has_active_attempt(job.history, job.attempts):
+                _quarantine(job)
+                continue
             outcome = AutomationJob.Status.FAILED if job.attempts >= job.max_attempts else AutomationJob.Status.RETRY
             _finish(job, outcome, "WorkerInterrupted", interrupted=True)
     return len(rows)

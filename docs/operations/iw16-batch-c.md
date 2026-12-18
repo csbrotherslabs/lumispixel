@@ -97,3 +97,8 @@ regression suites remain required at final acceptance. No production capacity
 claim; governance projection adds one fresh identity lookup only on its
 authorized path and reads a fixed number of settings, not domain records.
 Next: local acceptance, owner review, Batch D authorization.
+
+## Owner acceptance
+Owner reported 35/35 targeted local tests passing in 29.779s and authorized
+Batch D. Exact local SHA, backend and command output beyond test summary were
+not supplied. Browser and final CI acceptance remain outstanding.
