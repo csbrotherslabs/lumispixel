@@ -16,6 +16,15 @@ def dashboard(request):
     section = request.GET.get("view")
     # Authorize before access evidence or any configuration is loaded.
     controls = enterprise_controls(request.user) if section == "governance" else None
+    priority_groups = None
+    if section == "priorities":
+        scope = request.GET.get("scope", "visible")
+        if scope not in SCOPES:
+            raise Http404("Unknown operational scope.")
+        # Complete fresh authorization and the bounded read before recording
+        # a successful section access. A rejected request must not look like
+        # an authorized operational handoff.
+        priority_groups = operational_priorities(request.user, scope)
     show_controls = can_view_controls(getattr(request, "_internal_read_actor", request.user))
     profile = request.employee_profile
     if profile is not None:
@@ -30,7 +39,7 @@ def dashboard(request):
         metadata={
             "user_id": str(request.user.pk),
             "superuser": request.user.is_superuser,
-            **({"section": "governance"} if controls is not None else {}),
+            **({"section": section} if section in ("priorities", "governance") else {}),
         },
     )
 
@@ -41,14 +50,11 @@ def dashboard(request):
         })
 
     if section == "priorities":
-        scope = request.GET.get("scope", "visible")
-        if scope not in SCOPES:
-            raise Http404("Unknown operational scope.")
         request._standalone_presentation = True
         return render(request, "internal_ops/operational_priorities.html", {
             "priority_scope": scope,
             "show_governance_controls": show_controls,
-            "priority_groups": operational_priorities(request.user, scope),
+            "priority_groups": priority_groups,
         })
 
     # Department catalog is visible to internal employees; headcount is not.

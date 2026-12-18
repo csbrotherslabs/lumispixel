@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.automation.models import OperationalException
 from .iw13_models import ComplianceObligation, PrivacyRequest, SecurityIncident, TrustSafetyCase
-from .models import ApprovalRequest, Department, EmployeeProfile, InternalRole, SupportTicket, SystemAlert, SystemIncident
+from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent, InternalRole, SupportTicket, SystemAlert, SystemIncident
 from .operational_priorities import LIMIT, operational_priorities
 
 
@@ -170,3 +170,38 @@ class OperationalPrioritiesTests(TestCase):
         self.assertEqual(self.incident.status, "detected")
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(dashboard, {"view": "priorities"}).status_code, 403)
+
+    def test_handoffs_reauthorize_after_assignment_and_department_changes(self):
+        self.client.force_login(self.engineer)
+        dashboard = reverse("internal_ops:dashboard")
+        destination = reverse("internal_ops:ticket_detail", args=[self.own_ticket.reference])
+        self.assertContains(self.client.get(dashboard, {"view": "priorities"}), destination)
+        self.assertEqual(self.client.get(destination).status_code, 200)
+        SupportTicket.objects.filter(pk=self.own_ticket.pk).update(queue=self.support_profile.department)
+        # The assignment alone is not enough when the queue no longer matches.
+        self.assertNotContains(self.client.get(dashboard, {"view": "priorities"}), destination)
+        self.assertEqual(self.client.get(destination).status_code, 404)
+        self.assertNotContains(self.client.get(dashboard, {"view": "priorities", "scope": "mine"}), destination)
+        # A permission change also removes a previously visible IW13 handoff.
+        self.client.force_login(self.trust)
+        case_url = reverse("internal_ops:iw13_detail", args=["security", self.security.pk])
+        self.assertContains(self.client.get(dashboard, {"view": "priorities"}), case_url)
+        SecurityIncident.objects.filter(pk=self.security.pk).update(assigned_to=self.peer_profile)
+        self.assertNotContains(self.client.get(dashboard, {"view": "priorities"}), case_url)
+        self.assertIn(self.client.get(case_url).status_code, (403, 404))
+
+    def test_priority_access_evidence_only_after_valid_authorized_read(self):
+        self.client.force_login(self.engineer)
+        dashboard = reverse("internal_ops:dashboard")
+        events = InternalAuditEvent.objects.filter(action="internal.dashboard.view")
+        before = events.count()
+        self.assertEqual(self.client.get(dashboard, {"view": "priorities", "scope": "invalid"}).status_code, 404)
+        with patch("apps.internal_ops.views.operational_priorities", side_effect=PermissionDenied):
+            self.assertEqual(self.client.get(dashboard, {"view": "priorities"}).status_code, 403)
+        self.assertEqual(events.count(), before)
+        response = self.client.get(dashboard, {"view": "priorities", "scope": "mine"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(events.count(), before + 1)
+        self.assertEqual(events.latest("pk").metadata,
+                         {"user_id": str(self.engineer.pk), "superuser": False, "section": "priorities"})

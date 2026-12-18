@@ -17,8 +17,14 @@ OUTCOME_UNKNOWN = "LegacyExecutionOutcomeUnknown"
 
 
 def has_active_attempt(history, number):
-    return number > 0 and history.filter(number=number, outcome="running",
-                                         finished_at__isnull=True).exists()
+    if number <= 0:
+        return False
+    # A current claim is ambiguous if another attempt is still unfinished.
+    # Read at most two narrow rows, under the caller's parent-row lock; do not
+    # silently replay or repair conflicting historical evidence.
+    unfinished = list(history.filter(finished_at__isnull=True).order_by()
+                      .values_list("number", "outcome")[:2])
+    return unfinished == [(number, "running")]
 
 
 class ExecutionState(str, Enum):

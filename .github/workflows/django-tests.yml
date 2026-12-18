@@ -236,6 +236,32 @@ jobs:
             iw15-scale.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW16 PostgreSQL integration and security regression
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-postgresql.log
+          python scripts/report_test_skips.py iw16-postgresql.log --no-skips
+      - name: Run IW16 PostgreSQL recovery races
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw16_concurrency_acceptance --verbosity 2 2>&1 | tee iw16-locks.log
+          python scripts/report_test_skips.py iw16-locks.log --no-skips
+      - name: Measure IW16 integrated synthetic performance budgets
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw16_scale_acceptance --verbosity 2 2>&1 | tee iw16-scale.log
+          python scripts/report_test_skips.py iw16-scale.log --no-skips
+      - name: Preserve IW16 PostgreSQL evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw16-postgres-acceptance
+          path: |
+            iw16-postgresql.log
+            iw16-locks.log
+            iw16-scale.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract
         run: |
           set -o pipefail
@@ -413,6 +439,24 @@ jobs:
           path: |
             iw15-browser.log
             iw15-browser-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW16 integrated workspace browser acceptance
+        env:
+          IW16_BROWSER_ARTIFACT_DIR: iw16-browser-screenshots
+        run: |
+          set -o pipefail
+          mkdir -p "$IW16_BROWSER_ARTIFACT_DIR"
+          python manage.py test apps.internal_ops.iw16_browser_acceptance apps.internal_ops.iw4_browser_acceptance --verbosity 2 2>&1 | tee iw16-browser.log
+          python scripts/report_test_skips.py iw16-browser.log --no-skips
+      - name: Preserve IW16 workspace browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw16-workspace-browser
+          path: |
+            iw16-browser.log
+            iw16-browser-screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW12 Automation and Email workspace browser acceptance
@@ -683,6 +727,19 @@ jobs:
         with:
           name: iw15-sqlite-acceptance
           path: iw15-sqlite.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW16 SQLite integration and security regression
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-sqlite.log
+          python scripts/report_test_skips.py iw16-sqlite.log --no-skips
+      - name: Preserve IW16 SQLite evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw16-sqlite-acceptance
+          path: iw16-sqlite.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run Django test suite

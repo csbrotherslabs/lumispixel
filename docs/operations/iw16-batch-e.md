@@ -77,3 +77,10 @@ independent overflow remain unchanged. No browser expectations weakened.
 Static palette contrast: dark secondary on surface/page and primary on
 surface/page exceed 4.5:1; actual rendered contrast and fit remain pending
 the unchanged owner browser suites. No CI/merge/activation authorized.
+
+## Owner acceptance — 2026-12-18
+Owner reported both unchanged browser tests passed (2/2, 51.439s) after the
+contrast/sidebar correction and authorized Batch F. Remote feature parent
+verified at `dce6e713d4dd61a1e31ddd8d03edf79d42533de6`; exact local SHA, DB
+backend and screenshot artifacts not supplied. This is owner-reported local
+browser evidence, not full platform or production acceptance.

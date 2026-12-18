@@ -226,6 +226,45 @@ class ExecutionFoundationTests(TestCase):
         self.assertFalse(job.history.exists())
         self.assertFalse(row.attempt_history.exists())
 
+    def test_iw16_conflicting_unfinished_attempts_fail_closed_in_both_engines(self):
+        from apps.automation.execution_contracts import OUTCOME_UNKNOWN, stale_claim_age
+        from unittest.mock import Mock
+        handler = Mock()
+        stale = timezone.now() - stale_claim_age() - timedelta(seconds=1)
+        for recovery in (False, True):
+            with self.subTest(recovery=recovery):
+                # Synthetic corrupted evidence: a matching current claim and
+                # a second unfinished attempt. Preserve both, never replay.
+                job = AutomationJob.objects.create(photographer=self.owner, kind=self.kind,
+                    event_key=f"conflict-{recovery}", target_id=1, status="running", attempts=2,
+                    claimed_at=stale)
+                row = AutomationExecution.objects.create(
+                    rule=AutomationRule.objects.get_or_create(photographer=self.owner,
+                        name="Conflict", trigger=AutomationRule.Trigger.BOOKING_CONFIRMED,
+                        action=AutomationRule.Action.SEND_CONTRACT, defaults={"enabled": True})[0],
+                    photographer=self.owner, event_key=f"conflict-{recovery}",
+                    trigger=AutomationRule.Trigger.BOOKING_CONFIRMED, target_type="clients.clientsession",
+                    target_id=1, status="running", attempts=2, started_at=stale)
+                for number in (1, 2):
+                    AutomationAttempt.objects.create(job=job, number=number, started_at=stale, outcome="running")
+                    WorkflowAttempt.objects.create(execution=row, number=number, started_at=stale, outcome="running")
+                with patch.dict(registry._registry, {self.kind: registry.Definition(handler, 5)}):
+                    if recovery:
+                        self.assertEqual(services.recover_stale_claims(), 1)
+                        self.assertEqual(workflow.recover_stale(), 1)
+                    self.assertEqual(services.execute_claim(job.pk, 2), "failed")
+                    self.assertEqual(workflow.execute_claim(row.pk, 2, handler), "failed")
+                job.refresh_from_db()
+                row.refresh_from_db()
+                self.assertEqual((job.status, job.error_code, job.attempts), ("failed", OUTCOME_UNKNOWN, 2))
+                self.assertEqual((row.status, row.error, row.attempts), ("failed", OUTCOME_UNKNOWN, 2))
+                for history in (job.history, row.attempt_history):
+                    self.assertEqual(list(history.order_by("number").values_list("number", "outcome", "finished_at")),
+                                     [(1, "running", None), (2, "running", None)])
+                self.assertEqual(services.recover_stale_claims(), 0)
+                self.assertEqual(workflow.recover_stale(), 0)
+        handler.assert_not_called()
+
 
 class ExecutionConcurrencyTests(TransactionTestCase):
     @skipUnlessDBFeature("has_select_for_update")
