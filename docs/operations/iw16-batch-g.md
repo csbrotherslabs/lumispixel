@@ -1,0 +1,124 @@
+# IW16 Batch G — Final enterprise acceptance and launch readiness
+
+2026-12-18. Owner authorized G.1–G.10 and final required CI on the existing
+`feature/iw16-enterprise-workspace-integration` branch, starting from verified
+`0c6d252613f7f0f4a8905dff301f5f26291f2e0e`. Verified dev and merge base
+`2e8c14dd9b8757fa2ed4da36346d4a94a691b847`, 13 commits ahead, zero behind,
+no open IW16 PR at entry. This documentation-only acceptance preparation
+preserves all A–F/E.1/E.2 runtime, tests, budgets, schemas and CI definitions.
+Discretionary CI freeze lifted only for required final gates. No merge, deploy,
+production probes, delivery, scheduler or live workflow activation authorized.
+
+## Local acceptance ledger (owner-reported, not independently executed)
+
+| Scope | Passed | Runtime |
+| --- | ---: | ---: |
+| A navigation retest | 23/23 | 27.884s |
+| B operational priorities | 48/48 | 33.978s |
+| C governance | 35/35 | 29.779s |
+| D continuity | 83/83 | 72.789s |
+| E functional | 55/55 | 49.478s |
+| F integration/security | 53/53 | 45.572s |
+| F PostgreSQL scale | 1/1 | 31.718s |
+| F PostgreSQL concurrency retest after fixture correction | 2/2 | 9.064s |
+| E.2 governance | 26/26 | 49.696s |
+| Final IW16 + IW4 Chromium retest after desktop rail correction | 3/3 | 62.194s |
+
+The final reported command was
+`python manage.py test apps.internal_ops.iw16_browser_acceptance apps.internal_ops.iw4_browser_acceptance --settings=config.settings_test --noinput`.
+The owner reported OK after the sidebar correction at the verified feature
+entry candidate; local git SHA, backend/version, screenshot files and raw
+IW16_SCALE/IW16_PLAN measurements were not supplied. Earlier runs refer to
+earlier candidate states, may overlap and are not counts of distinct tests.
+Preserve earlier failures/corrections in [E.1](iw16-batch-e1.md) and
+[F](iw16-batch-f.md). These reports do not replace exact-head CI.
+
+## G.1–G.10 acceptance matrix
+
+| Gate | Required exact-candidate evidence | Entry state |
+| --- | --- | --- |
+| G.1 Functional/integration | Full existing regression and IW16 explicit integration, source links, governance, safe execution and existing IW1–15 domains | Owner targeted passes; CI pending |
+| G.2 Database compatibility | PostgreSQL 18 (historical job context says 16), SQLite, clean migration graph, system check, drift check | CI pending |
+| G.3 Security | Denied role/record handoffs, fresh identity, tenant/field scope, audit, independent approval and all existing security workflows; no weakened checks | CI pending |
+| G.4 Browser/responsiveness | IW16/IW4 plus existing browser suites; 320/390/768/1024/1440, light/dark, focus, responsive rails, action alignment and scoped audit export | Owner 3/3; CI and screenshot review pending |
+| G.5 Concurrency | Actual independent PostgreSQL connections; worker/scanner and concurrent scanner races, no double committed effect, fence/unknown outcome | Owner 2/2; CI pending |
+| G.6 Performance | F exact query, p95 and growth limits, sanitized IW16_SCALE and IW16_PLAN evidence, existing historical budgets | Owner scale 1/1; CI metrics pending |
+| G.7 Migration/recovery | Fresh migrations, drift, IW15 disposable historical migration rehearsal, recovery/quarantine, broker failure and restore-verifier regression | CI pending; real restore/failover not exercised |
+| G.8 Required CI | All applicable workflows/jobs on exact PR head, including Production Readiness dependent checks, explicit no-skip IW16 gates and full regression; explain any genuinely inapplicable skip | Pending |
+| G.9 Docs/readiness | Engineering index/status, this ledger, continuity and governance evidence routing, owners and rollout/rollback checklist | Prepared; update actual results via PR evidence |
+| G.10 Risk/release decision | Exact-head evidence, unresolved risks, no-go conditions and separate owner approval for merge and production activation | Pending owner decision after acceptance |
+
+## Required gate execution and evidence
+
+Use the existing PR-to-dev triggers, not a new workflow or an altered test
+budget. The Django workflow provides separate PostgreSQL, fast SQLite and
+Chromium jobs. Explicit IW16 integration/security and full suite run in both
+databases; PostgreSQL adds races and synthetic budgets; Chromium adds IW16/IW4.
+All explicit IW16 steps use the existing no-skips report. Preserve artifacts
+`iw16-postgres-acceptance`, `iw16-sqlite-acceptance`,
+`iw16-workspace-browser` (14 days) and historical evidence. The IW15
+baseline also ran Email Architecture Guard, P2 Email Security, P2 Email
+Delivery, P2 Email Notification, P2 Operations Reliability, Media Worker
+integration, Semantic search integration and Production Readiness; verify
+actual applicability/trigger conditions and results for this PR, not by
+copying earlier successful results. Legacy PR1175 rehearsal was inapplicable
+to IW15; verify actual condition here. No failed, missing, stale, pending or
+cancelled mandatory gate qualifies as a pass. Record exact head, run/job links,
+logs, artifacts, measured budgets and verified skip reasons in the PR's
+acceptance evidence, and link back here. Any code correction invalidates
+earlier exact-head acceptance; rerun applicable mandatory gates.
+
+## Operational readiness and pre-activation controls
+
+Reuse [Batch C governance](iw16-batch-c.md), [Batch D continuity](iw16-batch-d.md),
+[rollback/incident recovery](deployment-rollback-incident-recovery.md),
+[backup recovery](backup-restore-recovery.md),
+[database backup restore](../database-backup-restore.md), and the relevant
+IW9/IW11/IW12/IW13/IW15 domain contracts. This checklist is not a new engine
+or proof that production systems have been exercised.
+
+- [ ] Engineering/release owner: review exact candidate, CI, migration
+  compatibility, known risks, change approval, staged rollout and rollback;
+  verify branch protection/rulesets and approval controls separately.
+- [ ] Operations/database owner: verify current backup and independently
+  restore a sanitized backup to an isolated PostgreSQL target, validate
+  schema, tenant and media integrity; record observed RPO/RTO (existing
+  targets: 24h maximum RPO pending PITR, 1h target with PITR, 4h RTO).
+- [ ] Operations/engineering owner: exercise worker/broker interruption,
+  reconciliation, isolated provider degradation and safe code rollback;
+  confirm monitoring, incident escalation, on-call accountability and
+  emergency access/revocation. Never replay unknown outcomes by assumption.
+- [ ] Security/privacy owner: review access matrix, separation of duties,
+  audit/retention/holds, privacy and report-cohort risks, external data
+  sharing, source scope and authorized recipient policy.
+- [ ] Finance owner: validate currency-specific source reconciliation and
+  settlement/provider evidence before enabling any live financial workflow.
+- [ ] Service owners: independently validate actual production configuration,
+  credentials, provider quotas/limits, disabled-by-default activation flags,
+  email/report scheduling and recipient routing. No secrets in Git.
+- [ ] Release owner: explicitly approve limited production activation, define
+  stop criteria, verify pre/post rollout health and reconcile any ambiguous
+  claims, then separately approve wider enablement.
+
+Accountable roles are proposed operating responsibilities; specific individuals,
+signoff, exercise evidence and live environment validation are not yet assigned
+or verified. Roll back via existing compatible application release procedure;
+do not reverse live migrations, purge queues, destroy data or blindly resend.
+Stop on unauthorized access, integrity drift, unverified recovery or missing
+essential controls. Do not deploy or enable live services under Batch G.
+
+## Remaining risks and exclusions
+
+Synthetic warm single-threaded in-process measurements exclude cold cache,
+network, real provider latency, mixed capacity and production hardware;
+bounded projection does not guarantee bounded DB scan. No actual backup
+restore, provider settlement, external delivery, independent monitoring
+exercise, production failover or emergency access drill is certified here.
+Threshold suppression is not comprehensive anonymity. Historical IW17/IW18
+production-like and independent validation and rollout requirements remain.
+Full dark mode redesign deferred. No new services, schema, feature activation,
+production feature flag changes or merge in this acceptance preparation.
+
+**Current decision:** authorized final acceptance in progress; not accepted,
+merged, deployed or production-certified. Final evidence and release decision
+must be attached to the exact PR candidate.

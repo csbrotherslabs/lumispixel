@@ -147,3 +147,10 @@ Measure after fonts and a rendered frame settle; retain the exact two-pixel
 fit threshold and add geometry diagnostics on failure. No skipped tests or
 overflow hiding. Full browser retest remains required; no Django/Chromium
 runtime in scratch. No discretionary CI, merge or activation.
+
+## Final owner browser retest (2026-12-18)
+Owner reported all 3 tests passing in 62.194s using
+`python manage.py test apps.internal_ops.iw16_browser_acceptance apps.internal_ops.iw4_browser_acceptance --settings=config.settings_test --noinput`.
+Verified feature entry HEAD `0c6d252613f7f0f4a8905dff301f5f26291f2e0e`;
+local SHA/backend and screenshots were not supplied. Owner authorized final
+Batch G and required CI, not merge or activation. See [Batch G](iw16-batch-g.md).
