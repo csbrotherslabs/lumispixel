@@ -35,9 +35,11 @@ def library(actor, *, limit=20, before=None):
     latest=ReportRun.objects.filter(request_id=OuterRef("pk")).order_by("-attempt")
     return list(qs.annotate(attempt_state=Subquery(latest.values("status")[:1]),
                     attempt_number=Subquery(latest.values("attempt")[:1]),
-                    error_code=Subquery(latest.values("error_code")[:1]))
+                    error_code=Subquery(latest.values("error_code")[:1]),
+                    attempt_started=Subquery(latest.values("started_at")[:1]),
+                    attempt_finished=Subquery(latest.values("finished_at")[:1]))
         .order_by("-created_at","-pk").values("pk","report_key","definition_version","format","currency",
-            "period_start","period_end","status","created_at","attempt_state","attempt_number","error_code",
+            "period_start","period_end","status","created_at","attempt_state","attempt_number","error_code","attempt_started","attempt_finished",
             "artifact__expires_at","artifact__purged_at","artifact__byte_count")[:limit])
 
 
@@ -67,3 +69,19 @@ def download(actor,request_id):
             raise PermissionDenied
         _audit(current,row,"download")
         return row.format,data
+
+
+def attempt_history(actor, *, limit=50):
+    """Bounded execution history; metadata only and current source authorization."""
+    _enabled()
+    if type(limit) is not int or not 1 <= limit <= 50:
+        raise ValidationError("Invalid report activity page size.")
+    current = _identity(actor, Capability.REPORTING_READ)
+    permitted = Q(pk__in=[])
+    for definition in catalog(current):
+        if definition.formats:
+            permitted |= Q(request__report_key=definition.key,
+                           request__definition_version=definition.version)
+    return list(ReportRun.objects.filter(permitted,request__owner=current)
+        .order_by("-started_at","-pk").values("request__report_key","request__definition_version",
+            "request__format","attempt","status","started_at","finished_at","error_code")[:limit])

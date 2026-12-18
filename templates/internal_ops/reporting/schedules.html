@@ -1,0 +1,12 @@
+{% load tz %}{% timezone "UTC" %}
+<section class="lp-internal-panel reporting-panel" aria-labelledby="schedule-title">
+  <header class="reporting-heading"><div><h2 id="schedule-title">Scheduled reports</h2><p>Owner-managed recurrence using completed UTC calendar periods.</p></div><a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:reporting' %}?tab=catalog">Browse catalog</a></header>
+  {% if not enabled %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-lock" title="Scheduling not activated" description="Recurring report generation and delivery remain disabled outside isolated validation." compact=True only %}
+  {% elif not can_schedule %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-lock" title="Schedule management restricted" description="Your role does not grant schedule management." compact=True only %}
+  {% elif schedules %}
+  <div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Scheduled reports" tabindex="0"><table class="lp-internal-table reporting-table"><thead><tr><th scope="col">Report</th><th scope="col">Recurrence</th><th scope="col">Format</th><th scope="col">Status</th><th scope="col">Next due (UTC)</th><th scope="col">Action</th></tr></thead><tbody>
+    {% for item in schedules %}<tr><td><strong>{{ item.title }}</strong><small>v{{ item.definition_version }}{% if item.currency %} · {{ item.currency }}{% endif %}</small></td><td>{{ item.cadence|capfirst }}</td><td>{{ item.format|upper }}</td><td>{% if item.active %}Active{% else %}Paused{% endif %}</td><td>{{ item.next_due_at|date:"M j, Y H:i T" }}</td><td><form method="post" action="{% url 'internal_ops:reporting_action' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ item.pk }}"><button type="submit" name="action" value="{% if item.active %}pause{% else %}resume{% endif %}" class="lp-button lp-button--outline lp-button--md lp-internal-control">{% if item.active %}Pause{% else %}Resume{% endif %}</button></form></td></tr>{% endfor %}
+  </tbody></table></div><p class="reporting-muted">Up to 50 recent authorized schedules. No external recipient configuration.</p>
+  {% else %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-calendar3" title="No schedules" description="Open an eligible report from the catalog to create a schedule." compact=True only %}{% endif %}
+</section>
+{% endtimezone %}

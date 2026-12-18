@@ -1,0 +1,29 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Reporting Center | LumisPixel Internal{% endblock %}
+{% block page_title %}Reporting Center{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_reporting.css' %}">{% endblock %}
+{% block content %}
+<div class="reporting-workspace">
+  <header class="lp-internal-header lp-internal-header--hero">
+    <div><h1>Reporting Center</h1><p>Enterprise performance, reporting and governed distribution.</p></div>
+    <div class="li-hero__aside"><span class="li-hero__label">Reporting access</span><strong>{% if enabled %}Isolated validation{% else %}Read-only previews{% endif %}</strong></div>
+  </header>
+  <nav class="reporting-tabs" aria-label="Reporting workspace">
+    {% for key,label,icon in tabs %}<a href="{% url 'internal_ops:reporting' %}?tab={{ key }}"{% if tab == key %} aria-current="page"{% endif %}><i class="bi {{ icon }}" aria-hidden="true"></i>{{ label }}</a>{% endfor %}
+  </nav>
+  {% for message in messages %}<div class="reporting-notice" role="{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}
+  {% if error %}<div class="reporting-notice" role="alert">{{ error }}</div>{% endif %}
+  {% if definition %}
+    {% include "internal_ops/reporting/preview.html" %}
+  {% elif tab == 'overview' or tab == 'catalog' %}
+    {% include "internal_ops/reporting/catalog.html" %}
+  {% elif tab == 'library' %}
+    {% include "internal_ops/reporting/library.html" %}
+  {% elif tab == 'activity' %}
+    {% include "internal_ops/reporting/activity.html" %}
+  {% elif tab == 'schedules' %}
+    {% include "internal_ops/reporting/schedules.html" %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+<section aria-labelledby="catalog-title" class="reporting-stack">
+  <header class="reporting-heading"><h2 id="catalog-title">{% if tab == 'overview' %}Available reports{% else %}Report catalog{% endif %}</h2></header>
+  <form method="get" class="reporting-form lp-internal-form" aria-label="Filter reports">
+    <input type="hidden" name="tab" value="catalog">
+    <div class="reporting-search"><label for="reporting-search">Find a report</label><input id="reporting-search" name="q" type="search" value="{{ query|default:'' }}" maxlength="100" placeholder="Search reports"></div>
+    <div><label for="reporting-domain">Category</label><select id="reporting-domain" name="domain"><option value="">All categories</option>{% for key,label in domains %}<option value="{{ key }}"{% if domain == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Apply</button>
+  </form>
+  {% if groups %}
+  <div class="reporting-catalog">
+  {% for group in groups %}
+    <section class="lp-internal-panel reporting-panel" aria-label="{{ group.label }}">
+      <header class="reporting-heading"><h3>{{ group.label }}</h3><span class="reporting-muted">{{ group.reports|length }} reports</span></header>
+      <ul class="reporting-report-list">
+      {% for report in group.reports %}<li><a href="{% url 'internal_ops:reporting' %}?tab=catalog&amp;report={{ report.key }}"><span>{{ report.title }}{% if not report.formats %}<small>Preview only</small>{% endif %}</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>{% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+  </div>
+  {% else %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-file-earmark" title="No matching reports" description="Try another category or search term. Only authorized reports are listed." compact=True only %}{% endif %}
+</section>

@@ -192,6 +192,7 @@ def can_view_system(user, profile=None):
 
 # Presentation and server-side module gates use the same capability identifiers.
 MODULE_CAPABILITIES = {
+    "reporting": Capability.REPORTING_READ,
     "customers": Capability.CUSTOMER_READ,
     "ai_operations": Capability.AI_READ,
     "storage_operations": Capability.STORAGE_READ,
@@ -204,6 +205,9 @@ MODULE_CAPABILITIES = {
 def module_access(user, profile):
     grants = {name: has_capability(user, cap, profile)
               for name, cap in MODULE_CAPABILITIES.items()}
+    grants["reporting"] = bool(grants["reporting"] and user.can_login
+        and user.account_status == user.AccountStatus.ACTIVE and user.email_verified
+        and not user.required_password_reset)
     grants["system"] = can_view_system(user, profile)
     grants["trust_safety"] = bool(user.can_login and user.account_status == user.AccountStatus.ACTIVE
         and user.email_verified and not user.required_password_reset and any(has_capability(user, cap, profile)

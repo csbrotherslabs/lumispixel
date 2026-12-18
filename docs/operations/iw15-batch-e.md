@@ -118,3 +118,8 @@ data-governance, storage/cleanup benchmark, full PDF visual inspection and
 final CI. Await approval for F (premium workspace), preserve disabled live
 execution and delivery. G must measure actual end-to-end performance and
 verify security before any independently authorized activation.
+
+Owner reported **87 tests passed in 26.870s** on the Windows workspace and
+directed IW15.7 Batch F. Exact tested commit, migration drift and system-check
+output were not provided. This records owner acceptance, not independent
+runtime reproduction or release approval.
