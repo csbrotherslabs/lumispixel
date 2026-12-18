@@ -57,3 +57,18 @@ checkout or Django); tests have not run. Integrated browser validation belongs
 to targeted review and final gates. No production actions. CI triggers inspected:
 feature ref publication does not trigger the current workflows; leave PR and
 remote CI frozen. Next: targeted owner local validation, then Batch B approval.
+
+## Owner local acceptance and test-only correction — 2026-12-18
+Owner reported consolidated local run: 67 tests in 52.882s, one failure and
+eight errors (eight department/admin subtests in the same navigation test).
+All reported errors originated in the new parity test's double-escaped raw
+regex, which matches a literal backslash rather than an anchor word boundary.
+Use the correct single word-boundary escape and explicitly require nonempty
+sidebar and shortcut links before the existing exact-order, uniqueness and
+active-location assertions. The existing leadership-order test parsed literal
+HTML attribute text, and expected inconsistent escaped/unescaped ampersands.
+Decode HTML entities before comparing the same complete semantic label order.
+No runtime, route, authorization, template, schema or workflow changes; no
+security assertions removed. Re-run the two affected test modules locally
+before Batch A approval. The full 67-test result remains failed until corrected
+validation is reported. CI frozen; no merge or production activation.

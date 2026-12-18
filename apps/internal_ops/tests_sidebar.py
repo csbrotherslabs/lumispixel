@@ -40,6 +40,7 @@ class InternalSidebarShellTests(TestCase):
 
     def test_leadership_navigation_precedes_operations(self):
         import re
+        from html import unescape
 
         response = self.client.get(reverse("internal_ops:dashboard"))
         self.assertEqual(response.status_code, 200)
@@ -48,11 +49,11 @@ class InternalSidebarShellTests(TestCase):
             r'<a\b[^>]*title="([^"]+)"|<span class="li-nav__placeholder"[^>]*title="([^"]+)"'
             r'|<span class="li-nav__section">([^<]+)</span>', nav,
         )
-        self.assertEqual([next(label for label in entry if label) for entry in entries], [
+        self.assertEqual([unescape(next(label for label in entry if label)) for entry in entries], [
             "Command Center", "Growth Intelligence", "Reporting Center",
             "Operations", "Customers", "Tickets", "Employees", "Intelligence",
             "AI Operations", "Storage", "Infrastructure Economics", "Billing & Usage",
-            "Automation Center", "Governance", "Trust &amp; Safety", "Approvals", "Audit", "System",
+            "Automation Center", "Governance", "Trust & Safety", "Approvals", "Audit", "System",
         ])
         self.assertIn(
             f'href="{reverse("internal_ops:reporting")}" title="Reporting Center" aria-label="Reporting Center">'

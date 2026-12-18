@@ -109,8 +109,10 @@ class InternalModuleAccessTests(TestCase):
                 html = response.content.decode()
                 sidebar = html.split('data-sidebar-nav>', 1)[1].split("</nav>", 1)[0]
                 shortcuts = html.split('aria-label="Internal workspaces"', 1)[1].split("</section>", 1)[0]
-                nav_urls = re.findall(r'<a\\b[^>]*href="([^"]+)"', sidebar)
-                quick_urls = re.findall(r'<a\\b[^>]*href="([^"]+)"', shortcuts)
+                nav_urls = re.findall(r'<a\b[^>]*href="([^"]+)"', sidebar)
+                quick_urls = re.findall(r'<a\b[^>]*href="([^"]+)"', shortcuts)
+                self.assertTrue(nav_urls, "No sidebar navigation links found")
+                self.assertTrue(quick_urls, "No Command Center shortcuts found")
                 self.assertEqual(nav_urls[0], reverse("internal_ops:dashboard"))
                 self.assertEqual(nav_urls[1:], quick_urls)
                 self.assertEqual(len(nav_urls), len(set(nav_urls)))
