@@ -8,7 +8,7 @@
   <article class="lp-internal-panel i13-domain-card">
     <header><span class="i13-domain-icon"><i class="bi {{ card.icon }}" aria-hidden="true"></i></span><div><h2>{{ card.label }}</h2><p>{{ card.description }}</p></div></header>
     <dl class="i13-domain-stats"><div><dt>Active</dt><dd>{{ card.active }}</dd></div><div><dt>{% if card.key == 'privacy' or card.key == 'compliance' %}Overdue{% else %}High / critical{% endif %}</dt><dd>{{ card.attention }}</dd></div><div><dt>Unassigned</dt><dd>{{ card.unassigned }}</dd></div></dl>
-    <a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:iw13_register' card.key %}">Open register <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    <a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:iw13_register' card.key %}" aria-label="Open {{ card.label }} register">Open register <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
   </article>
   {% endfor %}
 </section>

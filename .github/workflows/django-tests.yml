@@ -190,6 +190,26 @@ jobs:
             iw13-governance.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Run IW14 PostgreSQL regression and concurrency acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw14_foundation apps.internal_ops.test_iw14_batch_b apps.internal_ops.test_iw14_batch_c apps.internal_ops.test_iw14_batch_d apps.internal_ops.test_iw14_workspace apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_leadership_navigation_precedes_operations apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_shared_shell_accessibility_contract apps.internal_ops.iw14_concurrency_acceptance --verbosity 2 2>&1 | tee iw14-postgres.log
+          python scripts/report_test_skips.py iw14-postgres.log --no-skips
+      - name: Measure IW14 synthetic snapshot read budgets
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.iw14_scale_acceptance --verbosity 2 2>&1 | tee iw14-scale.log
+          python scripts/report_test_skips.py iw14-scale.log --no-skips
+      - name: Preserve IW14 PostgreSQL evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw14-postgres-acceptance
+          path: |
+            iw14-postgres.log
+            iw14-scale.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run IW10 storage quota PostgreSQL concurrency contract
         run: |
           set -o pipefail
@@ -331,6 +351,24 @@ jobs:
           path: |
             iw13-workspace-browser.log
             iw13-browser-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run IW14 Growth workspace browser acceptance
+        env:
+          IW14_BROWSER_ARTIFACT_DIR: iw14-browser-screenshots
+        run: |
+          set -o pipefail
+          mkdir -p "$IW14_BROWSER_ARTIFACT_DIR"
+          python manage.py test apps.internal_ops.iw14_browser_acceptance --verbosity 2 2>&1 | tee iw14-browser.log
+          python scripts/report_test_skips.py iw14-browser.log --no-skips
+      - name: Preserve IW14 workspace browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw14-workspace-browser
+          path: |
+            iw14-browser.log
+            iw14-browser-screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Run IW12 Automation and Email workspace browser acceptance
@@ -575,6 +613,19 @@ jobs:
         with:
           name: iw10-storage-premium-functional
           path: iw10-storage-premium-functional.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Focused IW14 SQLite regression acceptance
+        run: |
+          set -o pipefail
+          python manage.py test apps.internal_ops.test_iw14_foundation apps.internal_ops.test_iw14_batch_b apps.internal_ops.test_iw14_batch_c apps.internal_ops.test_iw14_batch_d apps.internal_ops.test_iw14_workspace apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_leadership_navigation_precedes_operations apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_shared_shell_accessibility_contract --verbosity 2 2>&1 | tee iw14-sqlite.log
+          python scripts/report_test_skips.py iw14-sqlite.log --no-skips
+      - name: Preserve IW14 SQLite evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iw14-sqlite-acceptance
+          path: iw14-sqlite.log
           if-no-files-found: warn
           retention-days: 14
       - name: Run Django test suite

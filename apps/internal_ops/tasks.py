@@ -58,3 +58,9 @@ def aggregate_system_reliability():
     if result["status"] == "succeeded":
         prune_rollups()
     return result
+
+
+@shared_task(ignore_result=True, soft_time_limit=50, time_limit=60)
+def project_product_events():
+    from .iw14_events import process_scheduled_batch
+    return process_scheduled_batch()

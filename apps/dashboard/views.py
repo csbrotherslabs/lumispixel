@@ -448,6 +448,10 @@ def _crm_form_page(request, form_class, title, success_message, activity_type=No
             record.photographer = profile
             record.full_clean()
             record.save()
+            from apps.internal_ops.iw14_events import capture_creation
+            if is_add_lead or is_add_client:
+                capture_creation("crm.lead_created" if is_add_lead else "crm.client_created",
+                                 source_id=record.pk, workspace_id=profile.pk)
             if isinstance(form, CrmClientForm) and form.cleaned_data.get("notes"):
                 create_client_note(
                     client=record,
@@ -1333,7 +1337,10 @@ def create_gallery(request):
         gallery.photographer = profile
         gallery.slug = _unique_gallery_slug(profile, gallery.name)
         gallery.full_clean()
-        gallery.save()
+        with transaction.atomic():
+            gallery.save()
+            from apps.internal_ops.iw14_events import capture_creation
+            capture_creation("gallery.created", source_id=gallery.pk, workspace_id=profile.pk)
         # Semantic authorization is separate and gated; facial search remains off.
         if request.POST.get("semantic_search_enabled") == "on":
             from apps.visual_search.models import GallerySemanticSearchPolicy
@@ -1721,6 +1728,8 @@ def gallery_multipart_complete(request, upload_uuid):
         )
         locked_session.completed_at = timezone.now()
         locked_session.save(update_fields=["completed_at"])
+        from apps.internal_ops.iw14_events import capture_creation
+        capture_creation("gallery.upload_finalized", source_id=photo.pk, workspace_id=request.studio.pk)
         log_gallery_activity(
             gallery=locked_session.gallery, event_type=GalleryActivity.EventType.PHOTOS_UPLOADED,
             description="1 photo uploaded successfully via direct multipart upload.",
@@ -1781,6 +1790,8 @@ def gallery_upload_queue(request):
                     with transaction.atomic():
                         photo.full_clean()
                         photo.save()
+                        from apps.internal_ops.iw14_events import capture_creation
+                        capture_creation("gallery.upload_finalized", source_id=photo.pk, workspace_id=profile.pk)
                 except Exception:
                     errors.append({"name": upload.name, "error": "The image could not be validated."})
                     continue

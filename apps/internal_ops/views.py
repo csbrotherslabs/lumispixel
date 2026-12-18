@@ -11,6 +11,7 @@ COMMAND_CENTER_MODULES = [
     {"name": "Customers", "icon": "bi-people", "description": "Account support, customer history, usage, and service operations.", "group": "Operations", "url_name": "internal_ops:customers"},
     {"name": "Tickets", "icon": "bi-ticket-perforated", "description": "Assigned work, queues, escalations, priorities, and SLAs.", "group": "Operations", "url_name": "internal_ops:tickets"},
     {"name": "Employees", "icon": "bi-person-badge", "description": "Organization, departments, roles, access, and employee records.", "group": "People", "url_name": "internal_ops:employees"},
+    {"name": "Growth Intelligence", "icon": "bi-graph-up-arrow", "description": "Business growth and strategy.", "group": "Intelligence", "url_name": "internal_ops:growth"},
     {"name": "AI Operations", "icon": "bi-stars", "description": "AI usage, processing health, costs, failures, and exceptions.", "group": "Intelligence", "url_name": "internal_ops:ai_operations"},
     {"name": "Storage", "icon": "bi-hdd-stack", "description": "Logical storage and usage operations.", "group": "Intelligence", "url_name": "internal_ops:storage_operations"},
     {"name": "Billing & Usage", "icon": "bi-credit-card", "description": "Plans, allowances, storage, credits, and customer economics.", "group": "Intelligence", "url_name": "internal_ops:billing_operations"},

@@ -37,6 +37,32 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, "Employees")
 
 
+
+    def test_leadership_navigation_precedes_operations(self):
+        import re
+
+        response = self.client.get(reverse("internal_ops:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        nav = response.content.decode().split('data-sidebar-nav>', 1)[1].split("</nav>", 1)[0]
+        entries = re.findall(
+            r'<a\b[^>]*title="([^"]+)"|<span class="li-nav__placeholder"[^>]*title="([^"]+)"'
+            r'|<span class="li-nav__section">([^<]+)</span>', nav,
+        )
+        self.assertEqual([next(label for label in entry if label) for entry in entries], [
+            "Command Center", "Growth Intelligence", "Reporting Center — coming soon",
+            "Operations", "Customers", "Tickets", "Employees", "Intelligence",
+            "AI Operations", "Storage", "Infrastructure Economics", "Billing & Usage",
+            "Automation Center", "Governance", "Trust &amp; Safety", "Approvals", "Audit", "System",
+        ])
+        self.assertIn(
+            '<span class="li-nav__placeholder" aria-disabled="true" title="Reporting Center — coming soon">'
+            '<i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Reporting Center</span><em>Soon</em></span>',
+            nav,
+        )
+        self.assertIn(
+            f'href="{reverse("internal_ops:growth")}" title="Growth Intelligence"', nav,
+        )
+
     def test_shared_shell_accessibility_contract(self):
         response = self.client.get(reverse("internal_ops:dashboard"))
         self.assertContains(response, "workspace_design_system.css")
@@ -45,7 +71,7 @@ class InternalSidebarShellTests(TestCase):
         self.assertContains(response, 'aria-controls="internalSidebar"', count=2)
         self.assertContains(response, 'aria-current="location"', count=1)
         self.assertContains(response, 'class="li-nav__placeholder" aria-disabled="true"')
-        self.assertNotContains(response, 'href="#" title="Reports"')
+        self.assertNotContains(response, 'href="#" title="Reporting Center"')
         response = self.client.get(reverse("internal_ops:employees"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'aria-current="location"', count=1)

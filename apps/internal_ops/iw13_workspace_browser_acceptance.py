@@ -65,6 +65,69 @@ class WorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                               return r.flatMap(a=>r.filter(b=>Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>24 && Math.abs(a.bottom-b.bottom)>2).map(b=>[a.bottom,b.bottom]));
                             })""")
                             self.assertEqual(errors,[])
+                            page.evaluate("document.body.setAttribute('data-workspace-theme','dark')")
+                            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"))
+                            controls = page.locator(".i13-filter").evaluate_all("""forms => forms.map(form => {
+                              const controls = [...form.querySelectorAll('select,input:not([type=hidden]),button,a')];
+                              return controls.map(e => e.getBoundingClientRect().height);
+                            })""")
+                            for heights in controls:
+                                self.assertTrue(all(abs(height-heights[0]) <= 1 for height in heights))
+                            if os.getenv("IW13_BROWSER_SCREENSHOT_DIR"):
+                                route_slug=path.strip("/").replace("/","-")
+                                page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],f"iw13-{route_slug}-{width}-dark.png"),full_page=True)
+                            if path in routes[1:5]:
+                                expect(page.locator(".i13-metrics > article")).to_have_count(4)
+                                self.assertTrue(page.locator(".i13-table").evaluate(
+                                    """table => [...table.querySelectorAll('tbody tr')].every(row =>
+                                    [...row.cells].every((cell,i) => getComputedStyle(cell).textAlign ===
+                                    getComputedStyle(table.tHead.rows[0].cells[i]).textAlign))"""))
+                                expect(page.locator(".i13-table .i13-case-link").first).to_be_visible()
+                            if path in (routes[1],routes[2],routes[4]):
+                                trigger=page.get_by_role("button",name="New case",exact=True)
+                                register=page.locator("[aria-labelledby=register-title]")
+                                # At 320px the trigger is below the fold. Playwright's
+                                # click scrolls it into view; that is not a layout shift.
+                                trigger.scroll_into_view_if_needed()
+                                expect(trigger).to_be_in_viewport(ratio=1)
+                                document_bounds = """el => {
+                                  const r = el.getBoundingClientRect();
+                                  return {x:r.x+window.scrollX, y:r.y+window.scrollY,
+                                          width:r.width, height:r.height};
+                                }"""
+                                before=register.evaluate(document_bounds)
+                                scroll_before=page.evaluate("({x:window.scrollX,y:window.scrollY})")
+                                trigger.click()
+                                dialog=page.get_by_role("dialog",name="New case")
+                                expect(dialog).to_be_visible()
+                                expect(dialog.get_by_label("Classification",exact=True)).to_be_focused()
+                                after=register.evaluate(document_bounds)
+                                for key in ("x","y","width","height"):
+                                    self.assertAlmostEqual(before[key],after[key],delta=1)
+                                scroll_after=page.evaluate("({x:window.scrollX,y:window.scrollY})")
+                                for axis in ("x","y"):
+                                    self.assertAlmostEqual(scroll_before[axis],scroll_after[axis],delta=1)
+                                self.assertTrue(dialog.evaluate("""el => {
+                                  const r=el.getBoundingClientRect();
+                                  return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1;
+                                }"""))
+                                if os.getenv("IW13_BROWSER_SCREENSHOT_DIR"):
+                                    page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],f"iw13-{route_slug}-{width}-dialog-dark.png"),full_page=False)
+                                page.keyboard.press("Escape")
+                                expect(dialog).not_to_be_visible()
+                                expect(trigger).to_be_focused()
+                                scroll_closed=page.evaluate("({x:window.scrollX,y:window.scrollY})")
+                                for axis in ("x","y"):
+                                    self.assertAlmostEqual(scroll_before[axis],scroll_closed[axis],delta=1)
+                                page.evaluate("document.body.setAttribute('data-workspace-theme','light')")
+                                trigger.click()
+                                expect(dialog).to_be_visible()
+                                dialog.get_by_role("button",name="Cancel",exact=True).click()
+                                expect(dialog).not_to_be_visible()
+                                expect(trigger).to_be_focused()
+                            elif path == routes[3]:
+                                expect(page.get_by_role("button",name="New case",exact=True)).to_have_count(0)
+
                     page.goto(self.live_server_url+detail)
                     summary=page.locator(".i13-action summary").first
                     summary.focus()
@@ -80,6 +143,26 @@ class WorkspaceBrowserAcceptance(StaticLiveServerTestCase):
                 page.goto(self.live_server_url+root)
                 if os.getenv("IW13_BROWSER_SCREENSHOT_DIR"):
                     page.screenshot(path=os.path.join(os.environ["IW13_BROWSER_SCREENSHOT_DIR"],"iw13-overview.png"),full_page=True)
+                # Exercise the actual signed create POST via the modal.
+                page.goto(self.live_server_url+routes[1])
+                page.get_by_role("button",name="New case",exact=True).click()
+                dialog=page.get_by_role("dialog",name="New case")
+                dialog.get_by_label("Classification").select_option("account")
+                dialog.get_by_role("button",name="Create case").click()
+                expect(page.locator("#internalMainContent h1")).to_have_text("Account security")
+                self.assertNotEqual(urlsplit(page.url).path,routes[1])
+
+                # No-script fallback retains the same native signed form.
+                fallback=browser.new_context(java_script_enabled=False,viewport={"width":390,"height":844})
+                fallback.add_cookies([{"name":settings.SESSION_COOKIE_NAME,"value":client.cookies[settings.SESSION_COOKIE_NAME].value,"url":self.live_server_url}])
+                fallback.route("**/*",local)
+                fallback_page=fallback.new_page()
+                self.assertEqual(fallback_page.goto(self.live_server_url+routes[4]).status,200)
+                fallback_page.locator("[data-i13-create] summary").click()
+                expect(fallback_page.locator("[data-i13-create-form] select")).to_be_visible()
+                expect(fallback_page.locator("[data-i13-create-form] input[name=version]")).to_have_count(1)
+                fallback.close()
+
                 page.goto(self.live_server_url+detail)
                 page.get_by_label("Severity",exact=True).select_option("medium")
                 page.locator(".i13-action form").first.get_by_role("button",name="Begin investigation").click()
