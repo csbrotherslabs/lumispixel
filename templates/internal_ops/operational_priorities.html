@@ -1,19 +1,17 @@
 {% extends "internal_ops/base.html" %}
 {% load static %}
 {% block title %}Operational priorities | LumisPixel Internal{% endblock %}
+{% block page_title %}Operational priorities{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_command_center.css' %}">{% endblock %}
 {% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_operational_priorities.css' %}">{% endblock %}
 {% block content %}
 <div class="iw513-page iw16-priorities">
-  <header class="li-hero lp-internal-header lp-internal-header--hero iw513-hero">
-    <div><h1>Operational priorities</h1><p>Review current work and exceptions within your authorized operational scope.</p></div>
-
-  </header>
+  {% include "internal_ops/components/command_center_header.html" with heading="Operational priorities" description="Review current work and exceptions within your authorized operational scope." only %}
   {% include "internal_ops/components/command_center_navigation.html" with selected="priorities" %}
   <section class="lp-internal-panel iw16-priority-filter" aria-label="Operational work scope">
     <nav aria-label="Priority scope">
-      <a class="lp-button lp-button--{% if priority_scope == 'visible' %}primary{% else %}outline{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}?view=priorities&amp;scope=visible"{% if priority_scope == 'visible' %} aria-current="page"{% endif %}>Visible priorities</a>
-      <a class="lp-button lp-button--{% if priority_scope == 'mine' %}primary{% else %}outline{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}?view=priorities&amp;scope=mine"{% if priority_scope == 'mine' %} aria-current="page"{% endif %}>My work</a>
+      <a class="lp-button lp-button--{% if priority_scope == 'visible' %}primary{% else %}ghost{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}?view=priorities&amp;scope=visible"{% if priority_scope == 'visible' %} aria-current="page"{% endif %}>Visible priorities</a>
+      <a class="lp-button lp-button--{% if priority_scope == 'mine' %}primary{% else %}ghost{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}?view=priorities&amp;scope=mine"{% if priority_scope == 'mine' %} aria-current="page"{% endif %}>My work</a>
     </nav>
     <p>{% if priority_scope == 'mine' %}Work assigned to you and approval requests you submitted. Department review remains in Approvals.{% else %}Priority support, pending approvals, active incidents and recorded exceptions within your access.{% endif %} Open each source to review current evidence and available actions.</p>
   </section>
@@ -21,7 +19,7 @@
     {% for group in priority_groups %}
     <section class="lp-internal-panel iw16-priority-group" aria-labelledby="iw16-{{ group.key }}">
       <header class="iw16-priority-heading">
-        <div><h2 id="iw16-{{ group.key }}">{{ group.title }}</h2>{% if group.more %}<small>Showing first 5 · more in source</small>{% endif %}</div>
+        <div><h2 id="iw16-{{ group.key }}">{{ group.title }}</h2>{% if group.more %}<small>First 5 shown · more in source</small>{% endif %}</div>
         <a class="lp-button lp-button--outline lp-button--md" href="{{ group.url }}" aria-label="Open {{ group.title }}">Open source</a>
       </header>
       <ul class="iw16-priority-list">
@@ -31,18 +29,20 @@
             {% if item.url %}<a class="iw16-priority-record" href="{{ item.url }}">{{ item.label }}</a>{% else %}<strong>{{ item.label }}</strong>{% endif %}
             <div class="iw16-priority-meta"><span>{{ item.status }}</span>{% if item.priority %}<span>{{ item.priority }}</span>{% endif %}{% if item.ownership %}<span>{{ item.ownership }}</span>{% endif %}</div>
           </div>
+          {% if item.overdue or item.due or item.observed %}
           <div class="iw16-priority-time">
             {% if item.overdue %}{% include "photographer_workspace/components/badge.html" with label="Overdue" variant="danger" only %}{% endif %}
             {% if item.due %}<small>Due <time datetime="{{ item.due|date:'c' }}">{{ item.due|date:"M j, Y H:i" }}</time></small>{% endif %}
             {% if item.observed %}<small>{{ item.observed_label }} <time datetime="{{ item.observed|date:'c' }}">{{ item.observed|date:"M j, Y H:i" }}</time></small>{% endif %}
           </div>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>
     </section>
     {% empty %}
     <section class="lp-internal-panel iw16-priority-empty">
-      {% include "photographer_workspace/components/empty_state.html" with title="No matching operational priorities" description="No records match this view within your current access. Open the source workspaces for their complete registers." only %}
+      {% include "photographer_workspace/components/empty_state.html" with title="No matching operational priorities" description="No records match this view within your current access. Open the source workspaces for their complete registers." icon="inbox" heading_level="h2" only %}
     </section>
     {% endfor %}
   </div>

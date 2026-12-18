@@ -106,3 +106,27 @@ class EnterpriseControlsTests(TestCase):
         self.assertEqual(InternalAuditEvent.objects.filter(metadata__section="governance").count(), 1)
         self.assertContains(self.client.get(url), "?view=governance")
         self.assertContains(self.client.get(url, {"view": "priorities"}), "?view=governance")
+
+
+    def test_iw16_command_center_presentation_contract(self):
+        url = reverse("internal_ops:dashboard")
+        self.client.force_login(self.admin)
+        for query, heading in (({}, "Executive Command Center"),
+                               ({"view": "priorities"}, "Operational priorities"),
+                               ({"view": "governance"}, "Governance controls")):
+            with self.subTest(query=query):
+                response = self.client.get(url, query)
+                self.assertContains(response, f"<h1>{heading}</h1>", count=1)
+                self.assertContains(response, 'class="iw16-hero-copy"', count=1)
+                nav = response.content.decode().split('aria-label="Command Center sections">', 1)[1].split("</nav>", 1)[0]
+                self.assertEqual(nav.count('aria-current="page"'), 1)
+                self.assertEqual(nav.count("lp-button--md"), 3)
+                self.assertEqual(nav.count("lp-button--ghost"), 2)
+                self.assertNotContains(response, "Internal access controls active")
+        response = self.client.get(url, {"view": "governance"})
+        register = response.content.decode().split('<div class="iw16-priority-grid">', 1)[1].split("</main>", 1)[0]
+        self.assertEqual(register.count('class="lp-badge lp-badge--neutral"'), 17)
+        self.assertContains(self.client.get(url, {"view": "priorities", "scope": "mine"}),
+                            "<h2>No matching operational priorities</h2>")
+        self.client.force_login(self.executive)
+        self.assertNotContains(self.client.get(url, {"view": "priorities"}), "?view=governance")

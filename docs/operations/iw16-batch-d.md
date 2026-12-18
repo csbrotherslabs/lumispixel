@@ -104,3 +104,8 @@ python manage.py test apps.automation.test_iw12_execution apps.automation.test_i
 Full exact-candidate DB, security, concurrency, migration, responsive browser,
 performance and required CI remain F/G gates. This batch is not production
 readiness certification. Next: owner targeted acceptance and Batch E approval.
+
+## Owner acceptance
+Owner reported 83/83 targeted local tests passing in 72.789s and authorized
+Batch E. Exact local SHA/backend not supplied. Production-like exercises and
+full CI remain separate gates.

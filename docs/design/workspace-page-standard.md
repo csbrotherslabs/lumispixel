@@ -100,7 +100,7 @@ All inputs are display values; includes never query models or decide authorizati
 - **Accessibility/usage:** always visible text; semantic colors only. Never show an unexplained colored dot.
 
 ### Empty state — `empty_state.html` (dashboard compatibility: `dashboard_empty_state.html`)
-- **Purpose/inputs:** explains `title` and `description`; optional icon, compact mode and one primary/secondary next step.
+- **Purpose/inputs:** explains `title` and `description`; optional icon, compact mode and one primary/secondary next step. Use `heading_level="h2"` for a page-level empty section after the sole h1; default remains h3.
 - **Variants/responsive:** full/compact; actions become full-width on small screens.
 - **States/permissions:** empty is not loading/error/permission. Tailor the next step to allowed actions; otherwise explain who can help.
 - **Accessibility/usage:** meaningful heading and concise reason. Never use “No data” alone or several competing actions.
