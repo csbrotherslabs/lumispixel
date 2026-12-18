@@ -115,3 +115,31 @@ full checkout/Django runtime; no independent run of new database tests,
 benchmark, migration gate or full browser acceptance in this turn. Owner's
 prior browser pass remains historical evidence. Status: implementation
 candidate, validation pending. No remote CI, merge or deployment.
+
+### Owner-reported local acceptance — 2026-12-18
+
+Owner supplied six successful test summaries after Batch G implementation:
+
+| Reported run | Test cases | Time (s) | Status |
+| --- | ---: | ---: | --- |
+| Functional regression run 1 | 78 | 11.029 | OK |
+| Functional regression run 2 | 78 | 11.053 | OK |
+| Functional regression run 3 | 78 | 13.329 | OK |
+| PostgreSQL concurrency/migration gate (inferred from sequence/count) | 3 | 15.958 | OK |
+| Scale gate (inferred from sequence/count) | 1 | 113.518 | OK |
+| Browser gate (inferred from sequence/count) | 1 | 18.565 | OK |
+
+239 successful test executions, including repeat regression runs, in 183.452s.
+These are owner-reported summaries, not independently executed or 239 distinct
+tests. Remote branch parent verified at `b02915a58ce2a4c853259a55af8acfda7e7046b9`, ten
+commits ahead of dev, zero behind, no open IW15 PR. Exact local checkout SHA,
+commands, database/version for each run, system-check/migration drift output,
+IW15_SCALE/IW15_RENDER JSON and screenshot/PDF visual evidence were not
+supplied; do not infer specific measured p95 values from overall duration.
+The scale test passed according to the provided summary; the actual benchmark
+measurements remain to be captured/reviewed during final CI.
+
+Status: targeted local test summaries passed; final exact-candidate CI
+authorization and evidence review remain pending. This documentation-only
+update does not modify runtime code, tests, workflows, merge or deployment
+state. No change to production-activation blockers.
