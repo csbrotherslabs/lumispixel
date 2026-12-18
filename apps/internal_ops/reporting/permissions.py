@@ -1,6 +1,6 @@
 """Reporting gates are strictly additive to source authorization."""
 from django.core.exceptions import PermissionDenied
-from ..access import Capability, has_capability
+from ..access import Capability, has_capability, can_view_system_key
 from ..intelligence_contracts import fresh_actor, authorize_actor
 from .registry import REPORTS
 
@@ -20,6 +20,12 @@ def _definition(current, key):
         raise PermissionDenied
     if not all(has_capability(current, cap) for cap in definition.capabilities):
         raise PermissionDenied
+    if definition.any_capabilities and not any(has_capability(current, cap) for cap in definition.any_capabilities):
+        raise PermissionDenied
+    if definition.adapter == "worker_evidence" and not all(
+            can_view_system_key(current, key) for key in ("platform.worker_responses",
+                "platform.queue_backlog", "platform.scheduler", "platform.queue_age")):
+        raise PermissionDenied
     for metric in definition.dependencies:
         authorize_actor(current, metric)
     return definition
@@ -31,7 +37,11 @@ def authorize_report(actor, key, capability=Capability.REPORTING_READ):
     current = _identity(actor, Capability.REPORTING_READ)
     if not has_capability(current, capability):
         raise PermissionDenied
-    return current, _definition(current, key)
+    definition = _definition(current, key)
+    # Restricted mutable case scope is preview-only, even for superusers.
+    if not definition.formats and capability != Capability.REPORTING_READ:
+        raise PermissionDenied
+    return current, definition
 
 def catalog(actor):
     current = _identity(actor, Capability.REPORTING_READ)

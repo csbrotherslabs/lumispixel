@@ -80,3 +80,10 @@ browser/DB performance/migrations claim. No schema change.
 
 Await owner validation/approval before Batch D. Export, schedule,
 distribution, library, premium UI and full CI remain deferred.
+
+## Owner acceptance — 2026-12-17
+
+Owner reported 88 tests passing in 47.582s, then explicitly authorized Batch D.
+Exact local SHA, database backend, test labels and migration/system-check
+output were not supplied. Batch C candidate `d61fa85ecee212186e89fb356b969c41e8e023f9`.
+No broader CI or production claim.

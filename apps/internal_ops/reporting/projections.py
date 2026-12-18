@@ -14,7 +14,7 @@ from ..intelligence_history import load_bounded_history
 from ..iw14_privacy import COHORT_FAMILY, cohort_summary
 from .permissions import authorize_report
 from .periods import bucket_chunks, window
-from .registry import UNVERIFIED_PLATFORM_METRICS
+from .registry import UNVERIFIED_PLATFORM_METRICS, UNVERIFIED_OPERATIONAL_METRICS
 
 @dataclass(frozen=True)
 class Evidence:
@@ -43,7 +43,7 @@ def _point(key, period, rows, currency):
     contract = REGISTRY[key]
     dimension = currency if contract.unit == "currency" else ""
     row = rows.get((key, period.start, dimension))
-    value = row["value"] if row and key not in UNVERIFIED_PLATFORM_METRICS else None
+    value = row["value"] if row and key not in UNVERIFIED_PLATFORM_METRICS and key not in UNVERIFIED_OPERATIONAL_METRICS else None
     return Evidence(key, contract.version, contract.source, contract.unit, contract.kind,
                     period.start, period.end, value,
                     row["status"] if value is not None else "unavailable",

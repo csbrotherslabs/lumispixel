@@ -19,10 +19,11 @@ class ReportDefinition:
     formats: tuple[str, ...] = ("pdf", "xlsx", "csv")
     adapter: str = "history"
     capabilities: tuple[Capability, ...] = ()
+    any_capabilities: tuple[Capability, ...] = ()
 
     @property
     def available(self):
-        return bool(self.metrics) or self.adapter == "customer_segments"
+        return bool(self.metrics) or self.adapter != "history"
 
     @property
     def currency_required(self):
@@ -37,9 +38,10 @@ class ReportDefinition:
         return tuple(sorted(keys))
 
 def _definition(key, title, domain, *metrics, sensitivity="internal", version=1,
-                adapter="history", capabilities=()):
+                adapter="history", capabilities=(), any_capabilities=(), formats=("pdf", "xlsx", "csv")):
     return ReportDefinition(key, title, domain, metrics, version=version,
-                            sensitivity=sensitivity, adapter=adapter, capabilities=capabilities)
+                            sensitivity=sensitivity, adapter=adapter, capabilities=capabilities,
+                            any_capabilities=any_capabilities, formats=formats)
 
 # Planned definitions are not discoverable until a sanctioned source exists.
 # No user-authored metric keys, dimensions, code or SQL.
@@ -121,18 +123,57 @@ _ROWS = (
                 "ai.success_rate", "ai.failure_rate", version=2),
     _definition("IR05", "Infrastructure Costs & Economics", "infrastructure",
                 "resource.cost_pool_coverage", version=2, sensitivity="restricted"),
-    _definition("OP01", "Platform Reliability", "operations", "system.public_availability", "system.public_coverage"),
-    _definition("OP02", "Incident Management", "operations", "system.incident_count", "system.active_incidents"),
-    _definition("OP03", "Workers & Queues", "operations"),
-    _definition("OP04", "Automation Performance", "operations", "automation.failed", "automation.overdue"),
-    _definition("OP05", "Email Delivery Performance", "operations", "email.delivery_rate", "email.exceptions"),
-    _definition("OP06", "Customer Support & SLA", "operations", "support.created", "support.backlog", "support.sla_compliance"),
-    _definition("OP07", "Operational Exceptions", "operations", "automation.exceptions_active"),
-    _definition("TS01", "Security Incident Summary", "governance", sensitivity="restricted"),
-    _definition("TS02", "Trust & Safety Case Summary", "governance", sensitivity="restricted"),
-    _definition("TS03", "Privacy Request Summary", "governance", sensitivity="restricted"),
-    _definition("TS04", "Compliance & Retention Review", "governance", sensitivity="restricted"),
-    _definition("TS05", "Remediation & Governance Review", "governance", sensitivity="restricted"),
+    _definition("OP01", "Platform Reliability", "operations",
+                "system.public_availability", "system.public_coverage",
+                "system.public_healthy_minutes", "system.public_observed_minutes",
+                "system.public_expected_minutes", "system.dependency_health",
+                "system.critical_dependencies_unknown", version=2),
+    _definition("OP02", "Incident Management", "operations",
+                "system.incident_count", "system.active_incidents", "system.critical_incidents",
+                "system.capabilities_at_risk", "system.incident_recurrences", "system.incident_relapses",
+                "system.mttd_seconds", "system.mtta_seconds", "system.mttr_seconds", version=2,
+                capabilities=(Capability.SYSTEM_INCIDENT_READ,)),
+    _definition("OP03", "Workers & Queues", "operations", version=2, adapter="worker_evidence",
+                capabilities=(Capability.SYSTEM_INCIDENT_READ,)),
+    _definition("OP04", "Automation Performance", "operations",
+                "automation.failed", "automation.overdue", "automation.platform_pending",
+                "automation.platform_retry", "automation.platform_running", "automation.platform_stale",
+                "automation.workflow_pending", "automation.workflow_retry", "automation.workflow_running",
+                "automation.workflow_failed", "automation.workflow_uncertain", "automation.workflow_overdue",
+                "automation.workflow_stale", "automation.platform_attempt_starts",
+                "automation.platform_attempt_ends", "automation.platform_attempt_success_rate",
+                "automation.platform_attempt_seconds", "automation.workflow_attempt_starts",
+                "automation.workflow_attempt_ends", "automation.workflow_attempt_success_rate",
+                "automation.workflow_attempt_seconds", "automation.support_pending", "automation.support_failed",
+                "automation.support_overdue", "automation.support_committed", version=2),
+    _definition("OP05", "Email Delivery Performance", "operations",
+                "email.created", "email.accepted", "email.provider_accepted", "email.provider_delivered",
+                "email.delivery_rate", "email.partial_delivery", "email.provider_failure", "email.complaint",
+                "email.exceptions", "email.queued", "email.sending", "email.retrying", "email.blocked",
+                "email.dead", "email.uncertain", "email.overdue", "email.missing_intents",
+                "email.active_suppressions", "email.attempt_starts", "email.attempt_ends", "email.attempt_sent",
+                "email.attempt_uncertain", "email.attempt_dead", "email.attempt_retry", "email.attempt_seconds",
+                "email.events_received", "email.events_unmatched", version=2, sensitivity="restricted"),
+    _definition("OP06", "Customer Support & SLA", "operations",
+                "support.created", "support.backlog", "support.open", "support.in_progress",
+                "support.waiting_customer", "support.urgent", "support.overdue", "support.unassigned",
+                "support.urgent_unassigned", "support.response_seconds", "support.response_count",
+                "support.resolution_seconds", "support.resolution_count", "support.sla_compliance", version=2),
+    _definition("OP07", "Operational Exceptions", "operations",
+                "automation.exceptions_active", "automation.exceptions_unavailable",
+                "automation.exceptions_unassigned", "automation.exception_sources_expected",
+                "automation.exception_sources_complete", version=2),
+    _definition("TS01", "Security Incident Summary", "governance", version=2, sensitivity="restricted",
+                adapter="governance", capabilities=(Capability.IW13_SECURITY_READ,), formats=()),
+    _definition("TS02", "Trust & Safety Case Summary", "governance", version=2, sensitivity="restricted",
+                adapter="governance", capabilities=(Capability.IW13_SAFETY_READ,), formats=()),
+    _definition("TS03", "Privacy Request Summary", "governance", version=2, sensitivity="restricted",
+                adapter="governance", capabilities=(Capability.IW13_PRIVACY_READ,), formats=()),
+    _definition("TS04", "Compliance & Retention Review", "governance", version=2, sensitivity="restricted",
+                adapter="governance", capabilities=(Capability.IW13_COMPLIANCE_READ,), formats=()),
+    _definition("TS05", "Remediation & Governance Review", "governance", version=2, sensitivity="restricted",
+                adapter="governance", any_capabilities=(Capability.IW13_REMEDIATION_REVIEW,
+                                                       Capability.IW13_REMEDIATION_REQUEST), formats=()),
 )
 UNVERIFIED_PLATFORM_METRICS = frozenset((
     "finance.platform_revenue", "subscription.collections", "subscription.mrr", "subscription.arr",
@@ -141,8 +182,12 @@ UNVERIFIED_PLATFORM_METRICS = frozenset((
 REPORTS = MappingProxyType({r.key: r for r in _ROWS})
 if len(REPORTS) != len(_ROWS) or any(
     len(set(r.metrics)) != len(r.metrics) or not set(r.dependencies) <= METRICS.keys()
-    or r.adapter not in ("history", "customer_segments")
-    or (r.adapter == "customer_segments" and (r.metrics or not r.capabilities))
+    or r.adapter not in ("history", "customer_segments", "worker_evidence", "governance")
+    or (r.adapter != "history" and (r.metrics or not (r.capabilities or r.any_capabilities)))
+    or (r.adapter == "governance" and (r.domain != "governance" or r.formats))
     for r in _ROWS
 ):
     raise RuntimeError("Invalid report registry")
+
+# Mutable support deadlines/reopen history cannot establish historical SLA compliance.
+UNVERIFIED_OPERATIONAL_METRICS = frozenset(("support.sla_compliance",))

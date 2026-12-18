@@ -52,15 +52,17 @@ class ReportingFoundationTests(TestCase):
         for report in REPORTS.values():
             self.assertGreater(report.version, 0)
             self.assertLessEqual(set(report.dependencies), set(REGISTRY))
-        self.assertNotIn("TS01", {r.key for r in catalog(self.admin)})
+        self.assertIn("TS01", {r.key for r in catalog(self.admin)})
+        self.assertFalse(REPORTS["TS01"].formats)
 
     def test_explicit_access_and_source_permissions(self):
         self.assertIn("GR01", {r.key for r in catalog(self.customer_support)})
         self.assertIn("GR02", {r.key for r in catalog(self.executive)})
+        self.assertIn("TS01", {r.key for r in catalog(self.trust_safety)})
         for user, key in ((self.finance, "GR01"), (self.customer_support, "GR02"),
                           (self.executive, "OP05"), (self.finance, "FN04"),
                           (self.customer, "GR01"), (self.human_resources, "GR01"),
-                          (self.trust_safety, "TS01")):
+                          (self.executive, "TS01")):
             with self.subTest(key=key), self.assertRaises(PermissionDenied):
                 authorize_report(user, key)
 

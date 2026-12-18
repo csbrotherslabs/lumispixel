@@ -17,7 +17,7 @@ from ..iw14_privacy import COHORT_FAMILY, COHORT_MINIMUM, cohort_summary
 from .permissions import authorize_report
 from .periods import comparison, window
 from .projections import _read_history
-from .registry import ReportDefinition, UNVERIFIED_PLATFORM_METRICS
+from .registry import ReportDefinition, UNVERIFIED_PLATFORM_METRICS, UNVERIFIED_OPERATIONAL_METRICS
 
 
 @dataclass(frozen=True)
@@ -118,8 +118,8 @@ def _exact(key, period, rows, *, method, dimension=""):
 
 
 def _summary(key, period, buckets, daily, exact, currency=""):
-    if key in UNVERIFIED_PLATFORM_METRICS:
-        return Observation(None, "unavailable", "unverified_provider_evidence", None, None, None)
+    if key in UNVERIFIED_PLATFORM_METRICS or key in UNVERIFIED_OPERATIONAL_METRICS:
+        return Observation(None, "unavailable", "unverified_provider_evidence" if key in UNVERIFIED_PLATFORM_METRICS else "unverified_sla_evidence", None, None, None)
     if key in COHORT_FAMILY:
         value, status, _, _, observed = cohort_summary(key, daily, exact, [b.start for b in buckets])
         # Linked-component coverage and capture IDs never leave the gate.
