@@ -193,3 +193,7 @@ separate merge approval remains required.
 ### Integrated browser alignment correction
 
 Owner authorized a scoped correction after the 1440px Growth overview browser assertion reported a 1.40625px bottom-edge difference (1px budget). Normalize filter wrapper box geometry and prevent control transitions/transforms from shifting the shared bottom alignment. Existing height tokens, responsive grid, focus and authorization remain intact. Exact cause not independently reproduced; full Chromium acceptance remains required. No test or workflow changes.
+
+### Second integrated browser correction
+
+Owner reported the same desktop assertion failing at 1.15625px after the first correction. Desktop filters now place labels and controls in explicit shared parent grid tracks, with fixed token-sized control row and scoped geometry overrides; narrow layouts remain unchanged. No test relaxation. Exact browser reproduction unavailable; CI must validate this candidate.

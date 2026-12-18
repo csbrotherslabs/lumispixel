@@ -27,3 +27,5 @@ candidate/PR, contracts, exact checks and results/caveats, unresolved risks,
 approval, merge and deployment separately. Never include sensitive data or logs.
 
 IW15 final acceptance follow-up: owner authorized a scoped Growth filter alignment correction after the integrated 1440px browser regression. Existing 1px assertion and all gates retained; corrected candidate CI pending. See Batch G.
+
+IW15 browser follow-up: first correction did not pass (1.15625px discrepancy); explicit shared desktop grid tracks implemented, unchanged 1px gate. CI pending.
