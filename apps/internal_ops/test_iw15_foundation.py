@@ -134,7 +134,8 @@ class ReportingFoundationTests(TestCase):
     def test_snapshot_adapter_omits_missing_values_and_blocks_unauthorized(self):
         p = period(2)
         output = evidence(self.admin, "GR01", p)
-        self.assertEqual(len(output["daily"]), 4)
+        self.assertEqual(len(output["daily"]), 2 * len(REPORTS["GR01"].metrics))
+        self.assertEqual({r.key for r in output["daily"]}, set(REPORTS["GR01"].metrics))
         self.assertTrue(all(r.status == "unavailable" and r.value is None for r in output["daily"]))
         with self.assertRaises(PermissionDenied):
             evidence(self.customer_support, "GR02", p)
@@ -157,7 +158,9 @@ class ReportingFoundationTests(TestCase):
                 "status": "measured", "run_id": 1, "calculated_at": timezone.now()} for key in keys}
         with patch("apps.internal_ops.reporting.projections.load_bounded_history", side_effect=load):
             result = evidence(self.admin, "GR02", p)
-        self.assertEqual(result["daily"], ())
-        self.assertEqual(len(result["exact"]), 3)
+        linked = {"growth.activation_rate", "growth.activated_workspaces", "growth.activation_cohort_size"}
+        self.assertFalse(any(r.key in linked for r in result["daily"]))
+        protected = [r for r in result["exact"] if r.key in linked]
+        self.assertEqual({r.key for r in protected}, linked)
         self.assertTrue(all(r.status == "suppressed" and r.value is None and r.run_id is None
-                            for r in result["exact"]))
+                            for r in protected))

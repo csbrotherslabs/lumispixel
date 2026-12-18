@@ -55,3 +55,10 @@ and convergence verification. Later E adds actual concurrent execution/fencing
 tests (no executor now). Do not reverse additive migration after real data exists
 without approved retention/restore plan. No provider, storage or production
 settings touched. Await owner local results and Batch B approval.
+
+## Owner-reported acceptance — 2026-12-17
+
+Owner reported 34 targeted tests passed in 14.864s (test database default),
+then authorized Batch B. Candidate published as `d36713e7963827eb20d1d6a00b2eedd7a01010e7`.
+Exact local checkout SHA, command output for system/migration-drift checks, and
+database engine were not independently supplied. No remote CI or merge.

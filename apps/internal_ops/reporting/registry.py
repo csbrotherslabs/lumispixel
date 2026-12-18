@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from ..access import Capability
 from ..intelligence_contracts import REGISTRY as METRICS
 from ..intelligence_reconciliation import WEIGHTED
 from ..iw14_privacy import COHORT_FAMILY
@@ -16,6 +17,12 @@ class ReportDefinition:
     sensitivity: str = "internal"
     # Empty metrics are explicit pending source adapters, never an empty report.
     formats: tuple[str, ...] = ("pdf", "xlsx", "csv")
+    adapter: str = "history"
+    capabilities: tuple[Capability, ...] = ()
+
+    @property
+    def available(self):
+        return bool(self.metrics) or self.adapter == "customer_segments"
 
     @property
     def dependencies(self):
@@ -25,22 +32,55 @@ class ReportDefinition:
             keys.update(WEIGHTED.get(key, ())[:2])
         return tuple(sorted(keys))
 
-def _definition(key, title, domain, *metrics, sensitivity="internal"):
-    return ReportDefinition(key, title, domain, metrics, sensitivity=sensitivity)
+def _definition(key, title, domain, *metrics, sensitivity="internal", version=1,
+                adapter="history", capabilities=()):
+    return ReportDefinition(key, title, domain, metrics, version=version,
+                            sensitivity=sensitivity, adapter=adapter, capabilities=capabilities)
 
 # Planned definitions are not discoverable until a sanctioned source exists.
 # No user-authored metric keys, dimensions, code or SQL.
 _ROWS = (
-    _definition("EX01", "Executive Performance Summary", "executive", "customer.registered", "customer.registrations", "subscription.active", "system.public_availability"),
-    _definition("EX02", "Monthly Business Review", "executive", "customer.registrations", "growth.observed_events", "subscription.active_entries"),
-    _definition("EX03", "Quarterly Business Review", "executive", "customer.registrations", "growth.observed_events", "subscription.active_entries"),
-    _definition("EX04", "Executive Risk & Exceptions Summary", "executive", "system.active_incidents", "finance_reconciliation.failed_checks"),
-    _definition("GR01", "Customer Acquisition", "growth", "customer.registrations", "customer.new_photographers"),
-    _definition("GR02", "Photographer Activation & Onboarding", "growth", "growth.activation_rate", "growth.activated_workspaces", "growth.activation_cohort_size", sensitivity="restricted"),
-    _definition("GR03", "Product Engagement & Adoption", "growth", "growth.observed_events", "growth.observed_workspace_days", "growth.active_workspaces_30d"),
-    _definition("GR04", "Customer Retention & Inactivity", "growth", "growth.activity_retention_rate", "growth.retained_workspaces", "growth.retention_cohort_size", "growth.observed_inactive_workspaces_30d", sensitivity="restricted"),
-    _definition("GR05", "Customer Segmentation", "growth"),
-    _definition("GR06", "Marketplace Performance", "growth", "growth.observed_marketplace_bookings", "growth.observed_marketplace_acknowledgements", "growth.marketplace_search_conversion_rate"),
+    _definition("EX01", "Executive Performance Summary", "executive",
+                "customer.registered", "customer.registrations", "subscription.active",
+                "system.public_availability", "system.public_coverage",
+                "growth.observed_active_workspaces_30d", "growth.activation_rate",
+                "growth.activity_retention_rate", version=2, sensitivity="restricted"),
+    _definition("EX02", "Monthly Business Review", "executive",
+                "customer.registrations", "customer.new_photographers", "growth.observed_events",
+                "subscription.active_entries", "subscription.active_exits", "growth.activation_rate",
+                "growth.activity_retention_rate", "growth.observed_marketplace_bookings",
+                version=2, sensitivity="restricted"),
+    _definition("EX03", "Quarterly Business Review", "executive",
+                "customer.registrations", "customer.new_photographers", "growth.observed_events",
+                "subscription.active_entries", "subscription.active_exits", "growth.activation_rate",
+                "growth.activity_retention_rate", "growth.observed_marketplace_bookings",
+                version=2, sensitivity="restricted"),
+    _definition("EX04", "Executive Risk & Exceptions Summary", "executive",
+                "system.active_incidents", "finance_reconciliation.failed_checks"),
+    _definition("GR01", "Customer Acquisition", "growth",
+                "customer.registrations", "customer.new_photographers", "customer.new_clients",
+                version=2),
+    _definition("GR02", "Photographer Activation & Onboarding", "growth",
+                "growth.activation_rate", "growth.activated_workspaces", "growth.activation_cohort_size",
+                "growth.observed_signup_workspaces", "growth.observed_enabled_workspaces",
+                "growth.observed_email_verifications", "growth.observed_onboarding_completions",
+                "growth.observed_owner_onboarding_attention", "growth.paid_conversion_rate",
+                version=2, sensitivity="restricted"),
+    _definition("GR03", "Product Engagement & Adoption", "growth",
+                "growth.observed_events", "growth.observed_workspace_days", "growth.active_workspaces_30d",
+                "growth.observed_active_workspaces_30d", "growth.observed_gallery_workspaces",
+                "growth.observed_upload_workspaces", "growth.observed_crm_workspaces",
+                "growth.observed_finalized_uploads", version=2),
+    _definition("GR04", "Customer Retention & Inactivity", "growth",
+                "growth.activity_retention_rate", "growth.retained_workspaces", "growth.retention_cohort_size",
+                "growth.observed_inactive_workspaces_30d", "growth.observed_owner_onboarding_attention",
+                version=2, sensitivity="restricted"),
+    _definition("GR05", "Customer Segmentation", "growth", version=2, adapter="customer_segments",
+                sensitivity="restricted", capabilities=(Capability.CUSTOMER_READ, Capability.CUSTOMER_SEGMENTS_READ)),
+    _definition("GR06", "Marketplace Performance", "growth",
+                "growth.observed_marketplace_bookings", "growth.observed_marketplace_acknowledgements",
+                "growth.marketplace_search_conversion_rate", "growth.observed_marketplace_booking_workspaces",
+                "growth.marketplace_eligible_supply", "growth.marketplace_liquidity_rate", version=2),
     _definition("FN01", "Platform Revenue & Collections", "financial", "finance.platform_revenue", "subscription.collections", sensitivity="restricted"),
     _definition("FN02", "Subscription Performance", "financial", "subscription.active", "subscription.active_exits", "subscription.mrr", "subscription.arr", "subscription.paid_churn"),
     _definition("FN03", "Plans & Commercial Performance", "financial"),
@@ -67,6 +107,8 @@ _ROWS = (
 REPORTS = MappingProxyType({r.key: r for r in _ROWS})
 if len(REPORTS) != len(_ROWS) or any(
     len(set(r.metrics)) != len(r.metrics) or not set(r.dependencies) <= METRICS.keys()
+    or r.adapter not in ("history", "customer_segments")
+    or (r.adapter == "customer_segments" and (r.metrics or not r.capabilities))
     for r in _ROWS
 ):
     raise RuntimeError("Invalid report registry")

@@ -7,14 +7,14 @@ Last verified: 2026-12-17. Rolling snapshot; verify live refs and PRs before wor
 | dev baseline | `f7610027c83d65d122117fdb97f4808f7cba8574`, verified IW14 merge commit |
 | IW13 | Merged via [PR #1197](https://github.com/csbrotherslabs/lumispixel/pull/1197); historical evidence in [IW13 Batch E](../operations/iw13-batch-e.md) and PR handover |
 | IW14 | Merged via [PR #1199](https://github.com/csbrotherslabs/lumispixel/pull/1199), accepted PR head `ecf517c44af35941366e61eae19bf6e6018c69cf`; 34 targeted local tests owner-reported passing, 12 CI checks independently verified successful, historical migration rehearsal skipped. See [IW14 Batch F](../operations/iw14-batch-f.md) for historical limitations. |
-| IW15 | Owner approved discovery by directing Batch A. [Discovery](../operations/iw15-discovery.md) and [Batch A](../operations/iw15-batch-a.md), feature/iw15-enterprise-reporting-center. Read-only source contracts and isolated-test admission implemented. Static/isolated contract assertions passed; Django runtime, migration drift, PostgreSQL and full CI still pending. No PR opened. |
+| IW15 | Owner approved discovery by directing Batch A. [Discovery](../operations/iw15-discovery.md) and [Batch A](../operations/iw15-batch-a.md), feature/iw15-enterprise-reporting-center. Owner-reported A 34/34 targeted tests passed (14.864s); exact local SHA and system/migration output not supplied. Owner approved [Batch B](../operations/iw15-batch-b.md); executive/growth reports, comparative history and latest-only segmentation implemented; static/isolated assertions passed, B Django runtime/migration drift/scale and full CI pending. No PR opened. |
 | Merge/deployment | IW14 merged into dev. IW15 not merged; no production deployment, scheduling, tracking or external delivery activation authorized/verified. |
 
 ## Resume IW15
 
-Read [discovery](../operations/iw15-discovery.md), [Batch A](../operations/iw15-batch-a.md),
+Read [discovery](../operations/iw15-discovery.md), [Batch A](../operations/iw15-batch-a.md), [Batch B](../operations/iw15-batch-b.md),
 [engineering protocol](DEVELOPMENT_PROTOCOL.md) and [index](README.md). Verify
-candidate SHA and owner local tests; await approval before Batch B. Preserve
+candidate SHA and owner local tests; await approval before Batch C. Preserve
 CI freeze, source access, explicit unavailable data, cohort privacy, money
 accuracy and no production activation. Existing historical story records and
 PRs retain prior milestone evidence; no blanket release certification.

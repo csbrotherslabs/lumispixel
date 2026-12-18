@@ -49,9 +49,11 @@ def _point(key, period, rows, currency):
                     row["calculated_at"] if value is not None else None,
                     row["run_id"] if value is not None else None, dimension)
 
-def evidence(actor, report_key, period, *, currency=""):
+def _read_history(actor, report_key, period, *, currency=""):
     current, report = authorize_report(actor, report_key)
     period = window(period)
+    if report.adapter != "history":
+        raise ValidationError("Report requires a specialized source adapter.")
     monetary = any(REGISTRY[key].unit == "currency" for key in report.metrics)
     if not isinstance(currency, str) or (currency not in SUPPORTED_CURRENCIES if monetary else currency != ""):
         raise ValidationError("Invalid reporting currency.")
@@ -64,6 +66,11 @@ def evidence(actor, report_key, period, *, currency=""):
     exact = load_bounded_history(current, flow_keys, (period,), currency or None) if flow_keys else {}
     # Freshly validate report permissions again after all source reads.
     authorize_report(current, report_key)
+    return report, buckets, daily, exact
+
+
+def evidence(actor, report_key, period, *, currency=""):
+    report, buckets, daily, exact = _read_history(actor, report_key, period, currency=currency)
     points, whole = [], []
     for key in report.metrics:
         contract = REGISTRY[key]

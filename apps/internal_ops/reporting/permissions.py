@@ -16,7 +16,9 @@ def _definition(current, key):
     if not isinstance(key, str):
         raise PermissionDenied
     definition = REPORTS.get(key)
-    if definition is None or not definition.metrics:
+    if definition is None or not definition.available:
+        raise PermissionDenied
+    if not all(has_capability(current, cap) for cap in definition.capabilities):
         raise PermissionDenied
     for metric in definition.dependencies:
         authorize_actor(current, metric)
