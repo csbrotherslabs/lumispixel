@@ -82,10 +82,35 @@ class GrowthBrowserTests(StaticLiveServerTestCase):
                             if tab!="strategy":
                                 select=page.get_by_label("Period",exact=True)
                                 button=page.get_by_role("button",name="Apply",exact=True)
-                                a,b=select.bounding_box(),button.bounding_box()
-                                self.assertAlmostEqual(a["height"],b["height"],delta=1)
+                                expect(select).to_be_visible()
+                                expect(button).to_be_visible()
+                                # The shared grid row fixes both controls' layout.
+                                # Web-font swaps can move the entire toolbar between
+                                # separate Playwright bounding_box() calls. Sample
+                                # both real border boxes in one browser task after
+                                # fonts and a rendered frame settle, not a retry
+                                # until an alignment assertion happens to pass.
+                                page.evaluate("""async () => {
+                                    await document.fonts.ready;
+                                    await new Promise(resolve => requestAnimationFrame(resolve));
+                                }""")
+                                geometry=page.evaluate("""controls => {
+                                    const measure=el=>{
+                                        const rect=el.getBoundingClientRect();
+                                        const css=getComputedStyle(el);
+                                        return {y:rect.y,height:rect.height,bottom:rect.bottom,
+                                            gridRow:css.gridRow,alignSelf:css.alignSelf,
+                                            transform:css.transform,marginBlock:css.marginBlock};
+                                    };
+                                    return {period:measure(controls[0]),apply:measure(controls[1]),
+                                        fontStatus:document.fonts.status,scrollY:window.scrollY};
+                                }""",[select.element_handle(),button.element_handle()])
+                                a,b=geometry["period"],geometry["apply"]
+                                diagnostic=f"{theme}, {width}px, {tab}: {geometry}"
+                                self.assertAlmostEqual(a["height"],b["height"],delta=1,msg=diagnostic)
                                 if width==1440:
-                                    self.assertAlmostEqual(a["y"]+a["height"],b["y"]+b["height"],delta=1)
+                                    self.assertAlmostEqual(a["y"],b["y"],delta=1,msg=diagnostic)
+                                    self.assertAlmostEqual(a["bottom"],b["bottom"],delta=1,msg=diagnostic)
                             if width == 1440 and tab != "strategy":
                                 cards=page.locator(".growth-kpi").all()
                                 if len(cards)>1:

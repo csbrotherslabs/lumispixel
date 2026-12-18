@@ -122,3 +122,44 @@ production feature flag changes or merge in this acceptance preparation.
 **Current decision:** authorized final acceptance in progress; not accepted,
 merged, deployed or production-certified. Final evidence and release decision
 must be attached to the exact PR candidate.
+
+## Integrated CI Growth alignment regression (2026-12-18)
+
+PR #1202 head `aa1afaa2c0f81b420601860c2b0f052b796a4f3c`, dev
+`2e8c14dd9b8757fa2ed4da36346d4a94a691b847`. [Django CI run 50386564796](https://github.com/csbrotherslabs/lumispixel/actions/runs/50386564796),
+[Chromium job 155453101321](https://github.com/csbrotherslabs/lumispixel/actions/runs/50386564796/job/155453101321)
+failed the existing IW14 Growth overview 1440px subtest at line 88 (one test,
+16.643s). Independently verified log: bottom positions 531.53125 and 532.6875,
+1.15625px difference against 1px tolerance. The required CI contract also
+failed; subsequent browser gates cannot certify the failed head.
+
+Targeted source diagnosis: Growth CSS already places both visible filter
+controls on the exact same explicit token-height grid row with zero margins,
+fixed border-box height, and no control transition/transform. The previous
+IW15 corrections are present; no source evidence justifies more offsets or
+another layout rewrite. The test obtained each bounding box in separate
+Playwright calls and the public stylesheet imports asynchronously loaded
+Google web fonts. A font/layout update or scroll shift between those samples
+can report unequal positions even for aligned controls. This is a plausible
+measurement race, not a confirmed reproduction of the runner's exact timing.
+
+Keep runtime CSS, markup, permissions and workflows unchanged. Wait for
+fonts and one rendering frame (not for a successful assertion), verify both
+controls are visible, and read both actual DOM border boxes synchronously
+in one browser evaluation. Preserve the original 1px height requirement at
+all widths and bottom requirement at 1440px, add a 1px top-edge requirement
+at 1440px, and report theme/tab/width, coordinates and computed geometry on
+failure. No rounding, tolerance increase, assertion retry, skipping, or
+changes to the user-visible UI. Final CI must still pass the original gate;
+if the same-frame positions differ, use these diagnostics to fix the actual
+layout, rather than altering assertions again.
+
+Local validation: Python source compilation and static review of the
+unchanged grid/selector cascade. Full Django checkout/runtime and usable
+Chromium executable not present in scratch (launch attempt failed); no
+independent local browser pass or exact timing reproduction claimed. Run
+`python manage.py test apps.internal_ops.iw14_browser_acceptance apps.internal_ops.iw16_browser_acceptance apps.internal_ops.iw4_browser_acceptance --settings=config.settings_test --noinput`
+locally where available. The existing PR synchronize triggers all applicable
+required CI including the explicit IW14 and IW16/IW4 browser steps on the
+corrected candidate. Do not reuse old check success as acceptance. No merge
+or production activation authorized.
