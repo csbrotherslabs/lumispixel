@@ -129,7 +129,51 @@
 .li-body .iw16-approvals .gov-chip:is(.is-pending,.is-high,.is-warning) { color: var(--lp-text-warning); }
 .li-body .iw16-approvals .gov-chip:is(.is-approved,.is-executed) { color: var(--lp-text-success); }
 .li-body .iw16-approvals .gov-chip:is(.is-rejected,.is-critical) { color: var(--lp-text-danger); }
-.li-body .iw16-approvals .iw16-approval-create { max-width: 56rem; width: 100%; margin-inline: auto; }
+.li-body .iw16-approvals .iw16-approval-create { width: 100%; min-width: 0; margin: 0; }
+.li-body .iw16-approvals .iw16-request-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: var(--lp-space-4);
+    align-items: start;
+}
+.li-body .iw16-approvals .iw16-request-panel {
+    min-width: 0;
+    display: grid;
+    gap: var(--lp-space-3);
+    align-content: start;
+}
+.li-body .iw16-approvals .iw16-request-reference { display: grid; gap: var(--lp-space-3); }
+.li-body .iw16-approvals .iw16-request-panel :is(input,select) { height: var(--lp-control-height); margin: 0; }
+.li-body .iw16-approvals .iw16-approval-create .iw16-request-panel textarea {
+    height: 6rem;
+    min-height: 6rem;
+    resize: vertical;
+}
+.li-body .iw16-approvals .iw16-request-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lp-space-4);
+}
+.li-body .iw16-approvals .iw16-request-footer .iw16-approval-notice {
+    flex: 1 1 20rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+}
+.li-body .iw16-approvals .iw16-request-footer .iw16-approval-form-actions {
+    border: 0;
+    padding: 0;
+    margin-left: auto;
+}
+.li-body .iw16-approvals .iw16-request-footer .iw16-approval-form-actions > * { min-width: 0; }
+@media (max-width: 1100px) {
+    .li-body .iw16-approvals .iw16-request-columns { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 620px) {
+    .li-body .iw16-approvals .iw16-request-footer .iw16-approval-form-actions { margin-left: 0; width: 100%; }
+    .li-body .iw16-approvals .iw16-request-footer .iw16-approval-form-actions > * { width: 100%; flex: 1 1 100%; }
+}
 .li-body .iw16-approvals .iw16-approval-form { gap: var(--lp-space-4); }
 .li-body .iw16-approvals .gov-form-grid { align-items: start; }
 .li-body .iw16-approvals .gov-form-grid select,

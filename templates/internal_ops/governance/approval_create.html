@@ -11,11 +11,12 @@
     <div><h1>Request approval</h1><p>Submit a review-only request for an independent governance decision.</p></div>
     <div class="gov-actions iw16-approval-actions"><a class="gov-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to approvals</a></div>
   </section>
-  <section class="gov-card lp-internal-panel iw16-approval-create" aria-labelledby="request-details">
-    <form method="post" class="gov-form lp-internal-form iw16-approval-form">
-      {% csrf_token %}
-      <h2 id="request-details">Request details</h2>
-      {% if form_error %}<div class="gov-callout iw16-approval-error" role="alert">{{ form_error }}</div>{% endif %}
+  <form method="post" class="gov-form lp-internal-form iw16-approval-form iw16-approval-create">
+    {% csrf_token %}
+    {% if form_error %}<div class="gov-callout iw16-approval-error" role="alert">{{ form_error }}</div>{% endif %}
+    <div class="iw16-request-columns">
+      <section class="gov-card lp-internal-panel iw16-request-panel" aria-labelledby="request-details">
+        <h2 id="request-details">Request details</h2>
       <div class="gov-form-grid">
         <label for="approval-kind">Action type<select id="approval-kind" name="kind" required><option value="">Select action type</option>{% for value,label in kind_choices %}<option value="{{ value }}" {% if form_values.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
         <label for="approval-risk">Risk level<select id="approval-risk" name="risk_level" required>{% for value,label in risk_choices %}<option value="{{ value }}" {% if form_values.risk_level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
@@ -23,25 +24,28 @@
       <label for="approval-title">Request title<input id="approval-title" name="title" maxlength="180" required value="{{ form_values.title }}" placeholder="Briefly describe the request"></label>
       <label for="approval-reason">Business reason<textarea id="approval-reason" name="reason" rows="3" maxlength="4000" required placeholder="Why is this needed, and what is the business impact?">{{ form_values.reason }}</textarea></label>
       <label for="approval-outcome"><span>Requested outcome <small>Optional</small></span><textarea id="approval-outcome" name="requested_outcome" rows="3" maxlength="2000" placeholder="Describe the proposed outcome in business terms.">{{ form_values.requested_outcome }}</textarea></label>
+      </section>
+      <section class="gov-card lp-internal-panel iw16-request-panel" aria-labelledby="review-routing">
+        <h2 id="review-routing">Review routing</h2>
+        <label for="approval-department">Approver department<select id="approval-department" name="approver_department" aria-describedby="approval-routing-help"><option value="">Executive / administrator</option>{% for department in departments %}<option value="{{ department.pk }}" {% if form_values.approver_department == department.pk|stringformat:"s" %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></label>
+        <p id="approval-routing-help" class="iw16-approval-help">Sensitive requests require high or critical risk and Executive review.</p>
       <fieldset class="iw16-approval-fieldset">
         <legend>Related record <small>Optional</small></legend>
-        <div class="gov-form-grid">
+        <div class="iw16-request-reference">
           <label for="approval-target-type">Record type<select id="approval-target-type" name="target_type"><option value="">No record type selected</option>{% for value,label in reference_types %}<option value="{{ value }}" {% if form_values.target_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
           <label for="approval-target-id">Record reference<input id="approval-target-id" name="target_id" maxlength="100" value="{{ form_values.target_id }}" placeholder="Reference from an authorized record"></label>
         </div>
         <p class="iw16-approval-help">Use a reference you already have access to. A reference does not grant access or verify the record.</p>
       </fieldset>
-      <fieldset class="iw16-approval-fieldset">
-        <legend>Review routing</legend>
-        <label for="approval-department">Approver department<select id="approval-department" name="approver_department" aria-describedby="approval-routing-help"><option value="">Executive / administrator</option>{% for department in departments %}<option value="{{ department.pk }}" {% if form_values.approver_department == department.pk|stringformat:"s" %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></label>
-        <p id="approval-routing-help" class="iw16-approval-help">Sensitive review-only requests require high or critical risk and Executive review.</p>
-      </fieldset>
-      <div class="gov-callout iw16-approval-notice"><i class="bi bi-shield-lock" aria-hidden="true"></i><div><strong>Approval is authorization, not execution.</strong><p>This form cannot change domain records. Use AI, Billing, Customer, Employee or Trust &amp; Safety Operations for their governed actions and execution workflows.</p></div></div>
+      </section>
+    </div>
+    <div class="gov-card lp-internal-panel iw16-request-footer">
+      <div class="gov-callout iw16-approval-notice"><i class="bi bi-shield-lock" aria-hidden="true"></i><div><strong>Approval is authorization, not execution.</strong><p>Use the relevant domain operations page for governed changes; this form only requests independent review.</p></div></div>
       <div class="gov-actions iw16-approval-form-actions">
         <a class="gov-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}">Cancel</a>
         <button class="gov-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">Submit approval request</button>
       </div>
-    </form>
-  </section>
+    </div>
+  </form>
 </div>
 {% endblock %}

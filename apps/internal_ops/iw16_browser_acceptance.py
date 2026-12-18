@@ -190,9 +190,16 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
 
             context.clear_cookies()
             context.add_cookies([reviewer_cookie])
+            audit_url = self.live_server_url + reverse("internal_ops:audit") + "?q=" + reference
+            self.assertEqual(page.goto(audit_url).status, 200)
+            audit_link = page.get_by_role("link", name="Created approval request", exact=True)
+            expect(audit_link).to_be_visible()
+            audit_detail_url = self.live_server_url + audit_link.get_attribute("href")
             pages = (("queue", queue_url, "Approvals"),
                      ("create", create_url, "Request approval"),
-                     ("detail", detail_url, "Synthetic continuity review"))
+                     ("detail", detail_url, "Synthetic continuity review"),
+                     ("audit", audit_url, "Audit trail"),
+                     ("audit-detail", audit_detail_url, "Created approval request"))
             for width in (1440, 1024, 768, 390, 320):
                 page.set_viewport_size({"width":width,"height":900})
                 for key, url, heading in pages:
@@ -233,10 +240,42 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
                                     page.keyboard.press("Tab")
                                     field.focus()
                                     self.assertTrue(field.evaluate("e=>getComputedStyle(e).outlineStyle!=='none'"))
+                                    panels = page.locator(".iw16-request-columns > section").all()
+                                    boxes = [panel.bounding_box() for panel in panels]
+                                    if width == 1440:
+                                        self.assertAlmostEqual(boxes[0]["y"], boxes[1]["y"], delta=1)
+                                        self.assertGreater(boxes[1]["x"], boxes[0]["x"])
+                                    if width <= 768:
+                                        self.assertGreater(boxes[1]["y"], boxes[0]["y"]+boxes[0]["height"]-1)
+                                    for area in page.locator(".iw16-request-panel textarea").all():
+                                        self.assertLessEqual(area.bounding_box()["height"], 110)
                                 if key == "detail":
                                     expect(page.get_by_text("Independent review only.", exact=True)).to_be_visible()
                                     expect(page.get_by_role("button", name="Approve", exact=True)).to_be_visible()
                                     expect(page.get_by_role("button", name="Reject", exact=True)).to_be_visible()
+                                if key == "audit":
+                                    region = page.get_by_role("region", name="Audit events table scroll area")
+                                    expect(region).to_be_visible()
+                                    region.focus()
+                                    expect(region).to_be_focused()
+                                    expect(page.get_by_role("link", name="Created approval request", exact=True)).to_be_visible()
+                                    expect(page.get_by_role("link", name="Clear filters", exact=True)).to_be_visible()
+                                    expect(page.locator(".iw16-audit-export")).not_to_have_attribute("open", "")
+                                    self.assertTrue(page.evaluate("""() => [...document.querySelectorAll(
+                                        '.iw16-audit-filter input,.iw16-audit-filter select,.iw16-audit-filter button,.iw16-audit-hero a'
+                                    )].every(e=>{
+                                        const r=e.getBoundingClientRect();
+                                        return r.height>=43&&r.left>=-1&&r.right<=innerWidth+1;
+                                    })"""))
+                                    if width <= 390:
+                                        self.assertTrue(region.evaluate("e=>e.scrollWidth>e.clientWidth"))
+                                    if width == 1440:
+                                        boxes = [control.bounding_box() for control in page.locator(
+                                            ".iw16-audit-filter input,.iw16-audit-filter select,.iw16-audit-filter button").all()]
+                                        self.assertLessEqual(max(b["y"]+b["height"] for b in boxes)-min(b["y"]+b["height"] for b in boxes), 1)
+                                if key == "audit-detail":
+                                    expect(page.get_by_text("approval.request.create", exact=True)).to_be_visible()
+                                    expect(page.get_by_role("heading", name="Permitted event evidence")).to_be_visible()
                                 contrast = page.evaluate("""() => {
                                     const canvas=document.createElement('canvas').getContext('2d');
                                     const lum=value=>{
@@ -245,7 +284,7 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
                                         const rgb=channels.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
                                         return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
                                     };
-                                    return [...document.querySelectorAll('.iw16-approvals .gov-chip,.iw16-approvals .lp-internal-control')].map(e=>{
+                                    return [...document.querySelectorAll('.iw16-approvals .gov-chip,.iw16-approvals .lp-internal-control,.iw16-audit .gov-chip,.iw16-audit-hero .lp-internal-control,.iw16-audit-filter button')].map(e=>{
                                         const fg=getComputedStyle(e).color;
                                         let bg;
                                         for(let n=e;n;n=n.parentElement){
@@ -260,6 +299,16 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
                                 if artifacts:
                                     page.screenshot(path=str(Path(artifacts)/f"iw16-approvals-{key}-{width}-{theme}.png"), full_page=True)
             page.set_viewport_size({"width":1440,"height":900})
+            self.assertEqual(page.goto(audit_url).status, 200)
+            page.locator(".iw16-audit-export summary").click()
+            expect(page.get_by_label("Export reason")).to_be_visible()
+            expect(page.get_by_role("button", name="Export CSV")).to_be_visible()
+            expect(page.locator(".iw16-audit-export-form input[name=q]")).to_have_value(reference)
+            page.get_by_label("Exact event or target ID").fill("no-match")
+            page.get_by_role("button", name="Filter", exact=True).click()
+            expect(page.get_by_role("heading", name="No matching events")).to_be_visible()
+            page.get_by_role("link", name="Clear filters", exact=True).click()
+            expect(page.get_by_role("heading", name="Audit events", exact=True)).to_be_visible()
             self.assertEqual(page.goto(queue_url).status, 200)
             page.get_by_label("Search requests").fill("no-match")
             page.get_by_role("button", name="Filter", exact=True).click()

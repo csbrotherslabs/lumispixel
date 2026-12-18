@@ -98,3 +98,36 @@ assertion or functional contract changed. Static CSS review passed; attempted
 isolated Chromium check could not launch because the browser binary is not
 installed. Exact-candidate browser retest remains pending. No CI dispatch,
 merge or production activation.
+
+## Owner request/audit refinement (2026-12-18)
+Owner reported browser acceptance 3/3 passing (56.061s) following the
+hero alignment correction. Exact local SHA not supplied; candidate branch
+was verified at 7b24fe5557e2ebf5480d2b374220215bb33ca209. Owner's recording
+showed the request form as a narrow centered column with oversized textareas
+and Audit Trail as a tall hero, nested filter surface and centered grid table.
+Deliver a narrow E.2 visual refinement:
+- Request form: use full content width, compact request-details panel and
+  review-routing/related-record panel, naturally ordered keyboard flow,
+  bounded resizable textareas, consistent control heights and an aligned
+  footer. Stack the panels/actions on small widths. Preserve all field names,
+  actual validation, CSRF, bound values, review-only semantics and defaults.
+- Audit: compact shared hero, three existing scoped KPIs, labeled aligned
+  filters, one register with left-aligned actionable event summaries, action
+  codes, target and timestamp evidence; local horizontal table scrolling,
+  actionable empty states and existing keyset pagination. Export is a
+  capability-gated native disclosure containing the original POST reason,
+  CSRF, applied filter fields and 5,000-row limit; no export/security logic
+  changed. Detail uses the projected category label and preserves the
+  allowlisted evidence only. No new data sources, queries, routes, actions,
+  permissions, or shared component changes.
+- Preserve the accepted approval queue/detail UI. Extend the existing
+  browser acceptance through audit register/detail across the five widths
+  and both themes, export disclosure/filter retention, keyboard focus, table
+  overflow and responsive request form. Add one governance regression for
+  visible projected audit evidence, absence of private markers, capability-
+  gated export and filter retention. Existing assertions remain.
+Static validation: two Python modules compile; three Django template block/
+HTML nesting checks and two CSS balance/shared-token checks pass; no ORM work
+inside the Playwright context. Full Django checkout and usable Chromium
+binary unavailable in scratch; exact-candidate functional and browser
+retests required. No discretionary CI, merge or production activation.

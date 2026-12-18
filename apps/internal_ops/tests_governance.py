@@ -322,3 +322,37 @@ class GovernanceTests(TestCase):
         for approval in (cancelled, rejected):
             self.assertTrue(InternalAuditEvent.objects.filter(
                 action=f"approval.request.{approval.status}", target_id=approval.reference).exists())
+
+    def test_iw16_audit_register_preserves_projected_evidence_and_export_filters(self):
+        record = InternalAuditEvent.objects.create(
+            category=InternalAuditEvent.Category.ACCESS, action="internal.dashboard.view",
+            target_type="internal_workspace", target_id="synthetic-audit-register",
+            actor=self.requester, summary="PRIVATE audit summary marker",
+            reason="PRIVATE audit reason marker",
+            metadata={"row_count": 3, "private": "PRIVATE audit metadata marker"},
+        )
+        url = reverse("internal_ops:audit")
+        filters = {"q": record.target_id, "category": "access", "actor": str(self.requester.pk),
+                   "action": "internal.dashboard.view"}
+        admin = User.objects.create_superuser(email="audit-register-admin@example.invalid", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.get(url, filters)
+        self.assertContains(response, "Opened LumisPixel Internal")
+        self.assertContains(response, "internal.dashboard.view")
+        self.assertContains(response, "Export filtered records")
+        self.assertContains(response, 'name="q" value="synthetic-audit-register"')
+        self.assertContains(response, f'name="actor" value="{self.requester.pk}"')
+        self.assertContains(response, 'name="action" value="internal.dashboard.view"')
+        self.assertNotContains(response, "PRIVATE audit")
+        self.assertContains(self.client.get(url, {"q": "not-a-record"}), "No matching events")
+        detail = self.client.get(reverse("internal_ops:audit_detail", args=[record.pk]))
+        self.assertContains(detail, "Opened LumisPixel Internal")
+        self.assertContains(detail, "Access")
+        self.assertContains(detail, "row_count")
+        self.assertNotContains(detail, "PRIVATE audit")
+        self.client.force_login(self.requester_user)
+        response = self.client.get(url, filters)
+        self.assertContains(response, "Opened LumisPixel Internal")
+        self.assertNotContains(response, "Export filtered records")
+        self.assertNotContains(response, "PRIVATE audit")
+        self.assertEqual(self.client.post(reverse("internal_ops:audit_export"), {"reason": "Denied"}).status_code, 403)
