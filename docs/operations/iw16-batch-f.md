@@ -97,3 +97,16 @@ migration and recovery evidence and operational readiness risks. Actual
 sanitized backup restoration, RPO/RTO, provider/configuration, privacy policy,
 emergency access, independent monitoring and rollback exercises and production
 activation remain separate approvals. No merge without explicit authorization.
+
+## Owner test evidence and approval refinement follow-up (2026-12-18)
+Owner reported 53/53 functional (45.572s), 1/1 scale (31.718s) and
+2 concurrency tests with one setup error (8.063s). No local SHA/version or
+IW16_SCALE/IW16_PLAN values supplied. The traceback confirms the second
+race test failed in setup because the migration-seeded Free billing plan
+was flushed; this is not a demonstrated race failure. The isolated setup
+now provisions the required catalog row before creating a photographer
+profile. Race assertions remain unchanged. The owner authorized the
+narrow approval UI refinement in parallel; see [E.1](iw16-batch-e1.md).
+Re-run both race tests on PostgreSQL and the affected approval functional
+and browser checks on the updated candidate. Earlier F results describe
+the prior candidate, not the new one. Final acceptance/CI remains pending.

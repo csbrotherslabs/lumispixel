@@ -1,0 +1,197 @@
+/* IW16 E.1 — Approval lifecycle only. Loaded after the shared shell. */
+.li-body .iw16-approvals {
+    gap: var(--lp-space-4);
+    align-content: start;
+    color: var(--lp-text-primary);
+}
+.li-body .iw16-approvals .iw16-approval-hero {
+    margin: 0;
+    padding: var(--lp-space-6);
+    align-items: center;
+    gap: var(--lp-space-4);
+}
+.li-body .iw16-approvals .iw16-approval-hero h1 {
+    margin: 0 0 var(--lp-space-2);
+    transition: none;
+}
+.li-body .iw16-approvals .iw16-approval-hero .iw16-approval-help { margin: 0 0 var(--lp-space-1); }
+.li-body .iw16-approvals .iw16-approval-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-items: stretch;
+    justify-content: flex-end;
+}
+.li-body .iw16-approvals .iw16-approval-actions > a { min-width: 0; }
+.li-body .iw16-approvals .iw16-approval-metrics {
+    margin: 0;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+}
+.li-body .iw16-approvals .iw16-approval-metrics > article {
+    min-height: 0;
+    gap: var(--lp-space-2);
+}
+.li-body .iw16-approvals .iw16-approval-metrics .lp-kpi-card__value { margin: 0; }
+.li-body .iw16-approvals .iw16-approval-register {
+    padding: 0;
+    overflow: hidden;
+}
+.li-body .iw16-approvals .iw16-approval-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lp-space-2);
+}
+.li-body .iw16-approvals .iw16-approval-register > .iw16-approval-section {
+    padding: var(--lp-space-4) var(--lp-space-5) 0;
+}
+.li-body .iw16-approvals :is(h2,h3) { margin: 0; transition: none; }
+.li-body .iw16-approvals .iw16-approval-text-link,
+.li-body .iw16-approvals .gov-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--lp-control-height);
+    color: var(--lp-text-brand);
+    font-size: var(--lp-type-body-small);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.li-body .iw16-approvals .gov-breadcrumb { color: var(--lp-text-secondary); font-size: var(--lp-type-body-small); }
+.li-body .iw16-approvals .iw16-approval-filter {
+    display: grid;
+    grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto auto;
+    align-items: center;
+    gap: var(--lp-space-2);
+    padding: var(--lp-space-4) var(--lp-space-5);
+    background: var(--lp-color-surface);
+    border-radius: 0;
+}
+.li-body .iw16-approvals .iw16-approval-filter label { min-width: 0; margin: 0; }
+.li-body .iw16-approvals .iw16-approval-filter :is(input[type=search],select,button) {
+    height: var(--lp-control-height);
+    min-height: var(--lp-control-height);
+    margin: 0;
+    box-sizing: border-box;
+    width: 100%;
+}
+.li-body .iw16-approvals .iw16-approval-filter :is(input[type=search],select) {
+    background: var(--lp-color-surface);
+    color: var(--lp-text-primary);
+    border-color: var(--lp-color-border-strong);
+}
+.li-body .iw16-approvals .iw16-approval-check {
+    display: flex;
+    align-items: center;
+    gap: var(--lp-space-2);
+    min-height: var(--lp-control-height);
+    padding-inline: var(--lp-space-2);
+    color: var(--lp-text-primary);
+    font-size: var(--lp-type-body-small);
+    white-space: nowrap;
+}
+.li-body .iw16-approvals .iw16-approval-check input[type=checkbox] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--lp-color-brand); }
+.li-body .iw16-approvals .gov-table-wrap { border-top: 1px solid var(--lp-color-border); }
+.li-body .iw16-approvals .gov-table-wrap:focus-visible { outline-offset: -2px; }
+.li-body .iw16-approvals .gov-table { min-width: 850px; margin: 0; }
+.li-body .iw16-approvals .gov-table :is(th,td) {
+    border: 0;
+    border-bottom: 1px solid var(--lp-color-border);
+    text-transform: none;
+    letter-spacing: normal;
+    text-align: start;
+}
+.li-body .iw16-approvals .gov-table tbody tr:last-child td { border-bottom: 0; }
+.li-body .iw16-approvals .iw16-approval-record {
+    display: grid;
+    gap: var(--lp-space-1);
+    font-weight: 650;
+    color: var(--lp-text-brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.li-body .iw16-approvals .iw16-approval-record span { color: var(--lp-text-primary); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.li-body .iw16-approvals .lp-empty-state { background: var(--lp-color-surface); border-top: 1px solid var(--lp-color-border); }
+.li-body .iw16-approvals .lp-empty-state :is(p,.lp-empty-state__icon) { color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .lp-empty-state h3 { color: var(--lp-text-primary); }
+.li-body .iw16-approvals .gov-chip {
+    color: var(--lp-text-secondary);
+    background: var(--lp-color-surface-elevated);
+    border: 1px solid var(--lp-color-border);
+    transition: none;
+}
+.li-body .iw16-approvals .gov-chip:is(.is-pending,.is-high,.is-warning) { color: var(--lp-text-warning); }
+.li-body .iw16-approvals .gov-chip:is(.is-approved,.is-executed) { color: var(--lp-text-success); }
+.li-body .iw16-approvals .gov-chip:is(.is-rejected,.is-critical) { color: var(--lp-text-danger); }
+.li-body .iw16-approvals .iw16-approval-create { max-width: 56rem; width: 100%; margin-inline: auto; }
+.li-body .iw16-approvals .iw16-approval-form { gap: var(--lp-space-4); }
+.li-body .iw16-approvals .gov-form-grid { align-items: start; }
+.li-body .iw16-approvals .gov-form-grid select,
+.li-body .iw16-approvals .gov-form-grid input { height: var(--lp-control-height); margin: 0; }
+.li-body .iw16-approvals .gov-form label small { color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .iw16-approval-fieldset {
+    display: grid;
+    gap: var(--lp-space-2);
+    margin: 0;
+    padding: var(--lp-space-3) 0 0;
+    border: 0;
+    border-top: 1px solid var(--lp-color-border);
+    min-width: 0;
+}
+.li-body .iw16-approvals .iw16-approval-fieldset legend {
+    width: auto;
+    float: none;
+    margin: 0;
+    padding: 0 var(--lp-space-2) 0 0;
+    font-size: var(--lp-type-card-title);
+    font-weight: 650;
+    color: var(--lp-text-primary);
+}
+.li-body .iw16-approvals .iw16-approval-help { margin: 0; color: var(--lp-text-secondary); font-size: var(--lp-type-body-small); }
+.li-body .iw16-approvals .gov-callout {
+    background: var(--lp-color-page);
+    color: var(--lp-text-primary);
+    border: 1px solid var(--lp-color-border);
+}
+.li-body .iw16-approvals .gov-callout strong { color: var(--lp-text-primary); }
+.li-body .iw16-approvals .gov-callout p { margin: var(--lp-space-1) 0 0; color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .iw16-approval-notice { display: flex; align-items: flex-start; gap: var(--lp-space-3); }
+.li-body .iw16-approvals .iw16-approval-notice i { color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .iw16-approval-form-actions > * { min-width: 9rem; }
+.li-body .iw16-approvals .iw16-approval-form-actions { justify-content: flex-end; border-top: 1px solid var(--lp-color-border); padding-top: var(--lp-space-4); }
+.li-body .iw16-approvals .iw16-approval-review-grid { align-items: start; grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+.li-body .iw16-approvals .iw16-approval-review-grid .gov-card { display: grid; align-content: start; gap: var(--lp-space-3); }
+.li-body .iw16-approvals .gov-info { margin: 0; gap: var(--lp-space-2); }
+.li-body .iw16-approvals .gov-info > div { border-color: var(--lp-color-border); padding: var(--lp-space-3); }
+.li-body .iw16-approvals .gov-info dt { color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .gov-info dd { color: var(--lp-text-primary); margin: var(--lp-space-1) 0 0; }
+.li-body .iw16-approvals .iw16-approval-review-grid .gov-card > p { margin: 0; color: var(--lp-text-primary); }
+.li-body .iw16-approvals .gov-history article { border-color: var(--lp-color-border); }
+.li-body .iw16-approvals .gov-history :is(time,p) { color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .gov-history :is(strong,code) { color: var(--lp-text-primary); }
+.li-body .iw16-approvals .iw16-approval-disclosure { border: 1px solid var(--lp-color-border); padding: var(--lp-space-2) var(--lp-space-3); border-radius: var(--lp-radius-sm); }
+.li-body .iw16-approvals :is(.iw16-approval-disclosure,.iw7-disclosure,.iw9-disclosure) summary { cursor: pointer; color: var(--lp-text-primary); min-height: 44px; align-content: center; }
+.li-body .iw16-approvals .gov-decision + .gov-decision { padding-top: var(--lp-space-3); border-top: 1px solid var(--lp-color-border); }
+.li-body .iw16-approvals .gov-decision__buttons > button { flex: 1 1 7rem; }
+.li-body .iw16-approvals .gov-decision label:has(input[type=checkbox]) { display: flex; align-items: center; min-height: var(--lp-control-height); }
+.li-body[data-workspace-theme="dark"] .iw16-approvals .lp-internal-control.lp-button--destructive { background: var(--lp-color-surface-elevated); color: var(--lp-text-danger); }
+
+@media (max-width: 1200px) {
+    .li-body .iw16-approvals .iw16-approval-filter { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .li-body .iw16-approvals .iw16-approval-filter > label:first-child { grid-column: 1/-1; }
+    .li-body .iw16-approvals .iw16-approval-review-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 620px) {
+    .li-body .iw16-approvals .iw16-approval-hero { padding: var(--lp-space-4); }
+    .li-body .iw16-approvals .iw16-approval-metrics { grid-template-columns: minmax(0,1fr); }
+    .li-body .iw16-approvals .iw16-approval-metrics > article { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+    .li-body .iw16-approvals .iw16-approval-actions, .li-body .iw16-approvals .iw16-approval-form-actions { width: 100%; }
+    .li-body .iw16-approvals .iw16-approval-actions { grid-auto-flow: row; grid-auto-rows: auto; }
+    .li-body .iw16-approvals .iw16-approval-metrics > article.lp-kpi-card > header { align-items: center; justify-content: flex-start; }
+    .li-body .iw16-approvals :is(.iw16-approval-actions,.iw16-approval-form-actions) > * { flex: 1 1 8rem; min-width: 0; }
+    .li-body .iw16-approvals .iw16-approval-filter { grid-template-columns: minmax(0,1fr); padding: var(--lp-space-3); }
+    .li-body .iw16-approvals .iw16-approval-register > .iw16-approval-section { padding: var(--lp-space-3) var(--lp-space-3) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .li-body .iw16-approvals :is(a,button,input,select,textarea,summary) { transition: none; }
+}

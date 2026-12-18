@@ -23,6 +23,17 @@ from .support_permissions import visible_audit_events
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent
 
 
+# These are labels for a requester-supplied reference, not a record lookup or grant.
+REVIEW_REFERENCE_TYPES = (
+    ("accounts.User", "Customer account"),
+    ("photographer_profile", "Photographer workspace"),
+    ("employee_profile", "Employee record"),
+    ("support_ticket", "Support ticket"),
+    ("system", "System or process"),
+    ("other", "Other reference"),
+)
+
+
 def _superuser_flag(request):
     return request.user.is_superuser
 
@@ -145,6 +156,7 @@ def approval_list(request):
         "selected_status": status,
         "selected_risk": risk,
         "mine": mine,
+        "has_filters": bool(q or status != "all" or risk != "all" or mine),
         "status_choices": ApprovalRequest.Status.choices,
         "risk_choices": ApprovalRequest.Risk.choices,
         **totals,
@@ -154,7 +166,15 @@ def approval_list(request):
 @internal_employee_required
 @require_http_methods(["GET", "POST"])
 def approval_create(request):
+    values = {"kind": "", "risk_level": ApprovalRequest.Risk.HIGH, "title": "", "reason": "",
+              "target_type": "", "target_id": "", "approver_department": "", "requested_outcome": ""}
     if request.method == "POST":
+        # Bound values are escaped by the template; preserve entered business fields
+        # after rejection without echoing a raw or invalid technical payload.
+        values.update({key: request.POST.get(key, "").strip()[:limit] for key, limit in (
+            ("kind", 32), ("risk_level", 16), ("title", 180), ("reason", 4000),
+            ("target_type", 80), ("target_id", 100), ("approver_department", 30),
+            ("requested_outcome", 2000))})
         kind = request.POST.get("kind", "")
         risk = request.POST.get("risk_level", "")
         title = request.POST.get("title", "").strip()
@@ -170,14 +190,24 @@ def approval_create(request):
             department = Department.objects.filter(pk=int(department_id), is_active=True).first() if department_id else None
             if department_id and department is None:
                 raise ValueError("Invalid approver department.")
-            proposed = parse_proposed_changes(request.POST.get("proposed_changes", ""))
+            if "requested_outcome" in request.POST:
+                outcome = request.POST.get("requested_outcome", "").strip()
+                if len(outcome) > 2000 or request.POST.get("proposed_changes", "").strip():
+                    raise ValueError("Invalid or conflicting review description.")
+                if target_type and target_type not in dict(REVIEW_REFERENCE_TYPES):
+                    raise ValueError("Invalid related record type.")
+                proposed = {"requested_outcome": outcome} if outcome else {}
+            else:
+                # Compatibility for established review-only POST callers. The
+                # same typed/resource/remediation validation still applies.
+                proposed = parse_proposed_changes(request.POST.get("proposed_changes", ""))
             if "employee_policy_version" in proposed:
                 raise ValueError("Use the dedicated employee access request workflow.")
             approval = create_approval(requester_user=request.user, requester_employee=actor_for_request(request),
                 kind=kind, risk_level=risk, title=title, reason=reason, target_type=target_type,
                 target_id=target_id, proposed_changes=proposed, approver_department=department)
         except (ValueError, PermissionError, OverflowError):
-            messages.error(request, "Invalid approval request. Check the action, risk, routing and proposed changes.")
+            messages.error(request, "Invalid approval request. Check the action, risk, routing and request details. Sensitive review-only requests require high or critical risk and Executive review.")
         else:
             messages.success(request, f"Approval request {approval.reference} created.")
             return redirect("internal_ops:approval_detail", reference=approval.reference)
@@ -188,6 +218,8 @@ def approval_create(request):
         "active_nav": "approvals",
         "kind_choices": [(value, label) for value, label in ApprovalRequest.Kind.choices if value not in RESOURCE_KINDS | {ApprovalRequest.Kind.IW13_REMEDIATION}],
         "risk_choices": ApprovalRequest.Risk.choices,
+        "form_values": values,
+        "reference_types": REVIEW_REFERENCE_TYPES,
         "departments": Department.objects.filter(is_active=True).order_by("name"),
     })
 
@@ -220,6 +252,10 @@ def approval_detail(request, reference):
             messages.success(request, "Approval workflow updated.")
         return redirect("internal_ops:approval_detail", reference=approval.reference)
 
+    changes = approval.proposed_changes
+    plain_outcome = (changes["requested_outcome"] if isinstance(changes, dict)
+                     and set(changes) == {"requested_outcome"}
+                     and isinstance(changes["requested_outcome"], str) else "")
     related_audit = visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(target_type="approval_request", target_id=approval.reference).select_related("actor__user")[:30]
     return render(request, "internal_ops/governance/approval_detail.html", {
         "employee": employee,
@@ -235,6 +271,7 @@ def approval_detail(request, reference):
         "can_withdraw_employee": can_withdraw_employee_request(request.user, approval),
         "can_open_resource_control": can_open_resource_control(request.user, approval, employee),
         "commercial_proposal": proposal_display(approval.proposed_changes),
+        "plain_outcome": plain_outcome,
         "proposed_changes_pretty": json.dumps(approval.proposed_changes, indent=2, sort_keys=True),
         "related_audit": project_events(summary_rows(related_audit), include_metadata=False),
     })

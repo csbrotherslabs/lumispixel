@@ -13,6 +13,7 @@ from apps.accounts.models import PhotographerProfile
 from apps.automation import registry, services
 from apps.automation.execution_contracts import OUTCOME_UNKNOWN, stale_claim_age
 from apps.automation.models import AutomationAttempt, AutomationJob
+from apps.billing.models import Plan
 from apps.workflows import execution as workflow
 from apps.workflows.models import AutomationExecution, AutomationRule, WorkflowAttempt
 from .iw3_fixtures import assert_test_database
@@ -24,6 +25,9 @@ class IW16RecoveryConcurrencyTests(TransactionTestCase):
     def setUp(self):
         assert_test_database()
         self.assertEqual(connection.vendor, "postgresql", "PostgreSQL required for IW16 lock gate")
+        # TransactionTestCase flushes migration-seeded rows between tests.
+        # Provision the required isolated catalog row before profile signals.
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
         self.studio = PhotographerProfile.objects.create(
             user=get_user_model().objects.create_user(email="iw16-race@example.invalid"), slug="iw16-race")
         self.rule = AutomationRule.objects.create(photographer=self.studio, name="Synthetic",

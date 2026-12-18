@@ -1,0 +1,70 @@
+# IW16 E.1 — Approval workspace refinement and F fixture correction
+
+2026-12-18. Owner requested approval workflow refinement after visual review,
+and authorized resolving the F PostgreSQL test failure. Continue
+`feature/iw16-enterprise-workspace-integration` from
+`6613474d1bb450f0b8cfefd700ac8ec74da0654e` (dev
+`2e8c14dd9b8757fa2ed4da36346d4a94a691b847`; no open feature PR).
+
+## Approval workspace
+- Compact shared hero, three scoped business KPIs, one register with aligned
+  search/status/risk/my-request controls, clear filter, responsive table
+  scroll region, separate empty and filtered-empty states.
+- New request: one focused form, business-readable record type/reference
+  and optional requested outcome (2000 characters, still subject to the
+  existing serialized payload cap); default high risk and Executive/admin
+  routing. Preserve entered business fields after failed validation.
+  A user-entered reference is not a lookup, membership grant or validation
+  of record existence. The old technical POST format remains accepted
+  under the existing server validation, but is no longer presented in the UI.
+- Request review: readable outcome, status, request metadata and notes,
+  scoped audit timeline/link, explicit decision/cancellation actions,
+  technical payload collapsed where applicable. Dedicated employee/customer,
+  AI/Billing/commercial and Trust & Safety policies and execution remain
+  authoritative. Do not turn approval into execution.
+- No new model, migration, service, provider, schedule or task engine. No
+  changes to scope predicates, review/execution authorization, review digest,
+  audit projection, notification routing, or financial operations. The
+  standard form rejects conflicting legacy/raw payload, invalid reference
+  type and dedicated resource/remediation submissions. Scoped stylesheet
+  reuses shared tokens, controls, KPI/empty-state templates, and existing dark
+  compatibility without redesigning other pages.
+
+## PostgreSQL failure diagnosis
+Owner reported F functional 53/53 (45.572s), scale 1/1 (31.718s), and race
+suite 2 tests with one setup error (8.063s). Exact local SHA, DB version and
+scale metrics/plan evidence not supplied. In
+`test_worker_and_recovery_race_never_double_commit`, the test setup failed
+before the race: profile creation triggers billing subscription provisioning,
+which requires an active Free plan. TransactionTestCase flush deletes the
+migration-seeded catalog after the preceding test. Provision the isolated
+Free plan before creating the synthetic profile in each setup, using the
+existing Plan model; no change to billing services or race assertions.
+This is a fixture correction, not successful concurrency evidence.
+PostgreSQL repeat required.
+
+## Targeted acceptance
+Three governance regressions cover normal form submission, safe escaping,
+department/own scope, audit/decision evidence, rejection of invalid or mixed
+payloads, filtering, rejection, cancellation and no manual execution.
+Existing governance/approval/record-scope and dedicated-domain tests remain
+required. Extend IW16 Chromium acceptance through real form submission,
+empty/filtered queue, review, five widths (1440, 1024, 768, 390, 320), two
+themes, control height/alignment, table containment, focus, contrast, and
+optional screenshots in IW16_BROWSER_ARTIFACT_DIR. Run:
+
+```
+python manage.py test apps.internal_ops.tests_governance apps.internal_ops.test_approval_scope apps.internal_ops.test_approval_validation --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw16_concurrency_acceptance --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw16_browser_acceptance apps.internal_ops.iw4_browser_acceptance --settings=config.settings_test --noinput
+```
+
+Concurrency requires PostgreSQL; all checks use isolated test settings.
+Run functional gate on SQLite and PostgreSQL before acceptance. Browser
+screenshots must be inspected; static checks are not visual or runtime
+acceptance. Static checks passed: four Python files compiled; four template files checked
+for template block and HTML tag nesting; approval CSS braces and all 22 used
+shared token names checked. No full Django checkout available in scratch. No claim of
+actual production capacity or exercised recovery. Discretionary remote CI,
+PR, merge, production activation and external deliveries remain frozen.
+Proceed to G only after owner confirms targeted retests and visual acceptance.
