@@ -163,3 +163,38 @@ locally where available. The existing PR synchronize triggers all applicable
 required CI including the explicit IW14 and IW16/IW4 browser steps on the
 corrected candidate. Do not reuse old check success as acceptance. No merge
 or production activation authorized.
+
+## IW4 native form regression (2026-12-18)
+
+The corrected Growth geometry candidate `efe84b80ad8667c915f275e7ea6d870c6c64a873` passed the
+[Chromium job 155462185188](https://github.com/csbrotherslabs/lumispixel/actions/runs/50388347778/job/155462185188),
+including IW14 and IW16/IW4 browser coverage. In that same Django CI run,
+[PostgreSQL 155462185596](https://github.com/csbrotherslabs/lumispixel/actions/runs/50388347778/job/155462185596)
+and [SQLite 155462185759](https://github.com/csbrotherslabs/lumispixel/actions/runs/50388347778/job/155462185759)
+each ran 53 targeted tests (14.837s and 45.366s respectively), both failing
+only `InternalSidebarShellTests.test_iw4_forms_keep_native_submission_and_required_controls`.
+The [required CI contract](https://github.com/csbrotherslabs/lumispixel/actions/runs/50388347571/job/155459305818)
+also failed. Dependent races, scale and full regression steps were skipped;
+the candidate was not accepted.
+
+Root cause: the IW4 test expected the literal string
+`name="reason" rows="5" required`. The accepted IW16 approval request layout
+uses a labeled required textarea with three visible rows and a 4000-character
+limit. Presentation and attribute order are not submission contracts.
+Keep the approval/audit templates, CSS, views, authorization, server-side
+validation and workflows unchanged. Scope parsed HTML attributes to the one
+form containing the reason control; verify native POST, CSRF hidden input
+with value, required editable named textarea (4000), labeled required title
+(180), absence of validation bypass on the form, and enabled native submit.
+Preserve existing shared-form and audit-export checks. No test disabled,
+tolerance relaxed, or gate changed.
+
+Targeted local evidence: Python compilation passed; 12/12 isolated checks
+using the exact changed test method and checked-in approval template with a
+synthetic CSRF token passed (current markup, changed rows/order, and ten
+negative mutations). These are not rendered Django integration tests; the
+scratch environment lacks the full checkout and Django. The exact native
+form test should be executed under `config.settings_test` on both database
+backends by the existing required CI. The authorized PR synchronize reruns
+all applicable CI on the new candidate. Acceptance remains pending exact-head
+success; no merge, production activation or external delivery.

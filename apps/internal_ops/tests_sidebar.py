@@ -128,9 +128,61 @@ class InternalSidebarShellTests(TestCase):
                 self.assertContains(response, "lp-internal-control")
                 self.assertContains(response, 'name="csrfmiddlewaretoken"')
                 self.assertContains(response, 'method="post"')
+        # Assert the actual approval form contract, not textarea presentation
+        # (rows, attribute order, or whitespace).
+        import re
+        from html.parser import HTMLParser
+
+        class FormTags(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tags = []
+
+            def handle_starttag(self, tag, attrs):
+                self.tags.append((tag, dict(attrs)))
+
         approval = self.client.get(reverse("internal_ops:approval_create"))
-        self.assertContains(approval, 'name="reason" rows="5" required')
-        self.assertContains(approval, 'name="title" maxlength="180" required')
+        self.assertEqual(approval.status_code, 200)
+        forms = re.findall(r"<form\b[^>]*>.*?</form>", approval.content.decode(),
+                           flags=re.DOTALL | re.IGNORECASE)
+        approval_forms = []
+        for form in forms:
+            parser = FormTags()
+            parser.feed(form)
+            parser.close()
+            if any(attrs.get("name") == "reason" for _, attrs in parser.tags):
+                approval_forms.append(parser.tags)
+        self.assertEqual(len(approval_forms), 1)
+        tags = approval_forms[0]
+        form_attrs = tags[0][1]
+        self.assertEqual(form_attrs.get("method", "").lower(), "post")
+        self.assertNotIn("novalidate", form_attrs)
+        csrf = [attrs for tag, attrs in tags
+                if tag == "input" and attrs.get("name") == "csrfmiddlewaretoken"]
+        self.assertEqual(len(csrf), 1)
+        self.assertEqual(csrf[0].get("type"), "hidden")
+        self.assertTrue(csrf[0].get("value"))
+        self.assertNotIn("disabled", csrf[0])
+
+        for name, element, limit in (("reason", "textarea", "4000"),
+                                     ("title", "input", "180")):
+            with self.subTest(control=name):
+                controls = [(tag, attrs) for tag, attrs in tags
+                            if attrs.get("name") == name]
+                self.assertEqual(len(controls), 1)
+                tag, attrs = controls[0]
+                self.assertEqual(tag, element)
+                self.assertIn("required", attrs)
+                self.assertEqual(attrs.get("maxlength"), limit)
+                for attribute in ("disabled", "readonly", "form"):
+                    self.assertNotIn(attribute, attrs)
+                self.assertTrue(attrs.get("id"))
+                self.assertTrue(any(tag == "label" and label.get("for") == attrs["id"]
+                                    for tag, label in tags))
+        self.assertTrue(any(tag == "button" and attrs.get("type") == "submit"
+                            and not {"disabled", "formnovalidate", "formaction",
+                                     "formmethod", "form"}.intersection(attrs)
+                            for tag, attrs in tags))
         audit = self.client.get(reverse("internal_ops:audit"))
         self.assertContains(audit, reverse("internal_ops:audit_export"))
         self.assertContains(audit, 'name="reason" maxlength="500" required')
