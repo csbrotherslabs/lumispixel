@@ -131,3 +131,19 @@ HTML nesting checks and two CSS balance/shared-token checks pass; no ORM work
 inside the Playwright context. Full Django checkout and usable Chromium
 binary unavailable in scratch; exact-candidate functional and browser
 retests required. No discretionary CI, merge or production activation.
+
+## Owner request/audit acceptance and desktop rail follow-up (2026-12-18)
+Owner reported the 26/26 governance tests passed (49.696s). The 3-test
+browser suite completed in 60.554s with one failure in the historical IW4
+desktop sidebar fit assertion after collapsing, reloading and expanding the
+rail at 1440x900; both IW16 tests passed. The sidebar CSS was unchanged by
+the request/audit refinement and this same fit gate has passed in earlier
+owner runs. Exact local SHA, measured rail heights and cause of the recurrence
+are not supplied. Harden the expanded desktop rail with an explicit remaining-
+height flex basis and modest spacing reserve (1px row gap; section margins
+6px/2px); preserve 32px desktop minimum, typography, independent scrolling,
+mobile 44px targets, all navigation/authorization and focus behavior.
+Measure after fonts and a rendered frame settle; retain the exact two-pixel
+fit threshold and add geometry diagnostics on failure. No skipped tests or
+overflow hiding. Full browser retest remains required; no Django/Chromium
+runtime in scratch. No discretionary CI, merge or activation.

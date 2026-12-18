@@ -182,7 +182,19 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 expect(page.locator("#internalSidebar")).to_have_css("background-color", "rgb(20, 19, 19)")
                 self.assertLessEqual(topbar.bounding_box()["height"], 76)
                 nav = page.locator("[data-sidebar-nav]")
-                self.assertTrue(nav.evaluate("(el) => el.scrollHeight <= el.clientHeight + 2"))
+                # Evaluate the final post-expansion layout, including loaded
+                # font metrics. Keep the same two-pixel fit requirement.
+                page.evaluate("""async () => {
+                    await document.fonts.ready;
+                    await new Promise(resolve => requestAnimationFrame(resolve));
+                }""")
+                geometry = nav.evaluate("""el => ({
+                    scrollHeight: el.scrollHeight,
+                    clientHeight: el.clientHeight,
+                    itemCount: el.children.length,
+                    sidebarHeight: el.closest('.li-sidebar').clientHeight,
+                })""")
+                self.assertLessEqual(geometry["scrollHeight"], geometry["clientHeight"] + 2, geometry)
                 logo = page.locator(".li-brand__logo")
                 expect(logo).to_be_visible()
                 expect(logo).to_have_css("object-fit", "cover")
