@@ -9,7 +9,7 @@ from apps.accounts.models import ClientProfile, PhotographerProfile
 from .models import ApprovalRequest, Department, EmployeeProfile, InternalAuditEvent, InternalRole
 
 User = get_user_model()
-MODULES = ("customers", "ai_operations", "storage_operations", "billing_operations")
+MODULES = ("customers", "ai_operations", "storage_operations", "billing_operations", "reporting")
 
 
 class InternalModuleAccessTests(TestCase):
@@ -41,10 +41,10 @@ class InternalModuleAccessTests(TestCase):
 
     def test_department_matrix_and_navigation(self):
         grants = {
-            "customer-support": {"customers"},
-            "ai-operations": {"ai_operations", "storage_operations"},
-            "engineering": {"storage_operations"},
-            "finance": {"ai_operations", "billing_operations"},
+            "customer-support": {"customers", "reporting"},
+            "ai-operations": {"ai_operations", "storage_operations", "reporting"},
+            "engineering": {"storage_operations", "reporting"},
+            "finance": {"ai_operations", "billing_operations", "reporting"},
             "human-resources": set(), "marketing": set(),
             "executive": set(MODULES),
         }
@@ -61,6 +61,10 @@ class InternalModuleAccessTests(TestCase):
                     else:
                         self.assertNotContains(dashboard, url)
                         self.assertEqual(self.client.get(url).status_code, 403)
+                    if name == "reporting":
+                        check = self.assertContains if name in allowed else self.assertNotContains
+                        check(dashboard, f'href="{url}" title="Reporting Center" aria-label="Reporting Center"')
+                        check(dashboard, f'href="{url}" aria-label="Open Reporting Center"')
 
     def test_unrelated_staff_cannot_lookup_customer_details_or_create_view_audit(self):
         self.client.force_login(self.staff["marketing"])

@@ -161,3 +161,31 @@ IW15 migrations, test relaxation, live deployment, or delivery activation.
 The final candidate is the two-parent integration commit. CI authorization is
 now granted. Final acceptance is pending, with separate explicit merge approval
 required after successful CI and evidence review.
+
+### Integrated CI navigation-contract correction — 2026-12-18
+
+PR #1201 integration candidate `6e00036ce75337e939cdd23a99e0d663a8d36cd3`
+failed Django CI run 50268635328 at the existing IW14 regression stages:
+SQLite job 155044994825 (34 tests, two failures) and PostgreSQL job
+155044995320 (36 tests, two failures). Both failures were
+`test_leadership_navigation_precedes_operations` and
+`test_shared_shell_accessibility_contract` in `tests_sidebar.py`: the
+pre-IW15 assertions require a disabled, coming-soon Reports entry, whereas
+IW15 intentionally provides a real, capability-gated Reporting Center link.
+Production Readiness run 50268635322 failed its dependent mandatory-gate
+check; Chromium golden paths job 155044995506 succeeded, including the IW15
+Reporting Center browser acceptance step. The IW15 SQLite regression and
+PostgreSQL reporting, concurrency/migration and scale steps were skipped after
+the earlier regression failures. No exact-head database/scale acceptance.
+
+Replace only the obsolete navigation expectations with exact enabled-link,
+accessible-name, leadership-order and active-location assertions; retain all
+other shared shell assertions. Command Center Quick access now uses the same
+Reporting Center route/name and existing module-access filter as the sidebar
+instead of showing a stale disabled Reports card. Extend the existing module
+matrix to assert reporting route authorization and both navigation surfaces
+for permitted departments and denied HR/marketing roles, and update the
+Command Center module contract. No grant, route, feature flag, reporting
+execution, schema, workflow, contrast or alignment changes. Final acceptance
+requires the corrected exact head to pass all original gates without skips;
+separate merge approval remains required.
