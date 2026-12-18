@@ -18,8 +18,14 @@ merged through PR #1199; this dedicated feature branch
 `a48ff37be539ebbaad804af413e3589dfc3a145c`, awaiting authorized exact-candidate
 CI. This upgrade is not merged. See [consolidated premium follow-up](../operations/iw14-batch-f.md#owner-directed-growth-intelligence-premium-upgrade--2026-12-18)
 for implementation and local acceptance commands: 18 source presentation checks
-and 180 synthetic Chromium combinations passed; live Django test suites and
-actual browser acceptance remain pending. Remote CI stays frozen. Historical
+and 180 synthetic Chromium combinations passed. Owner reported the three local
+suites passing (functional 7/7, browser 1/1, scale 1/1; 192.343s total) and
+approved the Growth Intelligence visual experience. Exact local SHA/backend,
+benchmark details and actual visual artifacts were not supplied. Implementation
+candidate `a019845ec7ec73ed4d04a9e98b382a068f19e2e0`; documentation-only handover follows.
+Full platform-wide dark mode is deferred until after the client product addition;
+retain existing theme compatibility. Final CI and integration validation await
+explicit authorization. Remote CI stays frozen; no merge or deploy. Historical
 pre-merge status below is not the current merge state.
 
 ## Resume IW14

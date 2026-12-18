@@ -117,3 +117,23 @@ Repeat functional tests with `LUMISPIXEL_TEST_SQLITE=true` and
 Set `IW14_BROWSER_ARTIFACT_DIR` to inspect actual populated and empty screens.
 Full existing IW14 regression and required exact-candidate CI remain mandatory
 before merge, after explicit owner approval. No new metrics or live rollout.
+
+
+### Owner local and visual acceptance — 2026-12-18
+
+Owner reported the three targeted runs passing, corresponding by sequence and
+test counts to the functional suite (7/7, 4.903s), Chromium browser gate
+(1/1, 29.835s), and scale gate (1/1, 157.605s), totaling 9/9 tests in
+192.343s. Owner subsequently reviewed the Growth Intelligence page and
+approved its visual experience. Exact local checkout SHA, backend, full command
+transcripts, benchmark latency/query measurements and screenshot artifacts were
+not supplied. Treat these as owner-reported targeted results and visual approval,
+not independently executed tests or full CI certification. The implementation
+candidate before this documentation-only update was
+`a019845ec7ec73ed4d04a9e98b382a068f19e2e0`. Final required CI and integration validation
+remain pending separate authorization; no merge or deployment.
+
+Owner also directed deferring the full platform-wide dark-mode implementation
+until after the client product addition. Keep current light/dark compatibility
+and test contracts; do not introduce a new user-facing appearance setting,
+expand rollout, or change existing gallery themes in this follow-up.
