@@ -155,6 +155,12 @@
 }
 .li-body .iw16-approvals .gov-callout strong { color: var(--lp-text-primary); }
 .li-body .iw16-approvals .gov-callout p { margin: var(--lp-space-1) 0 0; color: var(--lp-text-secondary); }
+.li-body .iw16-approvals .gov-callout.iw16-approval-error {
+    color: var(--lp-text-danger);
+    border-color: var(--lp-color-brand-border);
+    background: var(--lp-color-surface-elevated);
+    overflow-wrap: anywhere;
+}
 .li-body .iw16-approvals .iw16-approval-notice { display: flex; align-items: flex-start; gap: var(--lp-space-3); }
 .li-body .iw16-approvals .iw16-approval-notice i { color: var(--lp-text-secondary); }
 .li-body .iw16-approvals .iw16-approval-form-actions > * { min-width: 9rem; }

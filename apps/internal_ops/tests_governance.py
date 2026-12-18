@@ -291,6 +291,7 @@ class GovernanceTests(TestCase):
             with self.subTest(changes=list(changes)):
                 response = self.client.post(url, self._review_form_data(**changes))
                 self.assertContains(response, "Invalid approval request")
+                self.assertContains(response, 'class="gov-callout iw16-approval-error" role="alert"')
                 self.assertContains(response, 'value="Review customer recovery"')
                 self.assertNotContains(response, 'name="proposed_changes"')
                 self.assertFalse(ApprovalRequest.objects.filter(requester_user=self.requester_user).exists())

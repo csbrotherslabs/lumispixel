@@ -15,6 +15,7 @@
     <form method="post" class="gov-form lp-internal-form iw16-approval-form">
       {% csrf_token %}
       <h2 id="request-details">Request details</h2>
+      {% if form_error %}<div class="gov-callout iw16-approval-error" role="alert">{{ form_error }}</div>{% endif %}
       <div class="gov-form-grid">
         <label for="approval-kind">Action type<select id="approval-kind" name="kind" required><option value="">Select action type</option>{% for value,label in kind_choices %}<option value="{{ value }}" {% if form_values.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
         <label for="approval-risk">Risk level<select id="approval-risk" name="risk_level" required>{% for value,label in risk_choices %}<option value="{{ value }}" {% if form_values.risk_level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

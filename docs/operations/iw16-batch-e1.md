@@ -68,3 +68,19 @@ shared token names checked. No full Django checkout available in scratch. No cla
 actual production capacity or exercised recovery. Discretionary remote CI,
 PR, merge, production activation and external deliveries remain frozen.
 Proceed to G only after owner confirms targeted retests and visual acceptance.
+
+## Owner retest follow-up (2026-12-18)
+Owner reported PostgreSQL concurrency 2/2 passing (9.064s). Exact local
+SHA/version not supplied. Browser suite ran three tests in 52.912s with one
+error: the new governed approval test called DB-backed Django force_login
+inside Playwright's synchronous API event-loop context. Prepare both sessions
+before Playwright, derive the approval reference from the actual detail
+redirect, and verify the persisted approval and non-execution state after
+Playwright exits. No production changes, disabled async safety checks or
+weakened acceptance assertions. The attached governance log reports 25 tests in 47.706s with eight
+failures in invalid-submission subtests: the server rejected the form but
+its queued error was not rendered by the internal shell. Render a fixed safe
+validation summary with role=alert in the bound create form and retain the
+existing data and authorization checks. No global shell or other module
+changes. Browser and approval functional acceptance remain pending on the
+corrected candidate; no discretionary CI or merge.

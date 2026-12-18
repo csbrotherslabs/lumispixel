@@ -166,6 +166,7 @@ def approval_list(request):
 @internal_employee_required
 @require_http_methods(["GET", "POST"])
 def approval_create(request):
+    form_error = ""
     values = {"kind": "", "risk_level": ApprovalRequest.Risk.HIGH, "title": "", "reason": "",
               "target_type": "", "target_id": "", "approver_department": "", "requested_outcome": ""}
     if request.method == "POST":
@@ -207,7 +208,10 @@ def approval_create(request):
                 kind=kind, risk_level=risk, title=title, reason=reason, target_type=target_type,
                 target_id=target_id, proposed_changes=proposed, approver_department=department)
         except (ValueError, PermissionError, OverflowError):
-            messages.error(request, "Invalid approval request. Check the action, risk, routing and request details. Sensitive review-only requests require high or critical risk and Executive review.")
+            # Render safe validation feedback in the same response as the bound form.
+            # Do not queue a flash message that the internal shell cannot display.
+            form_error = ("Invalid approval request. Check the action, risk, routing and request details. "
+                          "Sensitive review-only requests require high or critical risk and Executive review.")
         else:
             messages.success(request, f"Approval request {approval.reference} created.")
             return redirect("internal_ops:approval_detail", reference=approval.reference)
@@ -219,6 +223,7 @@ def approval_create(request):
         "kind_choices": [(value, label) for value, label in ApprovalRequest.Kind.choices if value not in RESOURCE_KINDS | {ApprovalRequest.Kind.IW13_REMEDIATION}],
         "risk_choices": ApprovalRequest.Risk.choices,
         "form_values": values,
+        "form_error": form_error,
         "reference_types": REVIEW_REFERENCE_TYPES,
         "departments": Department.objects.filter(is_active=True).order_by("name"),
     })

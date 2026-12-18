@@ -2,12 +2,13 @@
 from datetime import timedelta
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import Client, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from .iw3_fixtures import assert_test_database
@@ -156,10 +157,14 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
             return {"name": settings.SESSION_COOKIE_NAME,
                     "value": client.cookies[settings.SESSION_COOKIE_NAME].value, "url": self.live_server_url}
 
+        # Playwright's synchronous API owns an event loop inside this block.
+        # Establish Django DB-backed sessions before entering it.
+        requester_cookie = session_cookie(requester)
+        reviewer_cookie = session_cookie(reviewer)
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             context = browser.new_context(viewport={"width":1440,"height":900}, reduced_motion="reduce")
-            context.add_cookies([session_cookie(requester)])
+            context.add_cookies([requester_cookie])
             page = context.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -176,13 +181,15 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
             page.get_by_label("Record reference").fill("synthetic-reference")
             page.get_by_role("button", name="Submit approval request").click()
             expect(page.get_by_role("heading", name="Synthetic continuity review", exact=True)).to_be_visible()
-            approval = ApprovalRequest.objects.get(requester_user=requester)
-            detail_url = self.live_server_url + reverse("internal_ops:approval_detail", args=[approval.reference])
+            detail_url = page.url
+            match = resolve(urlsplit(detail_url).path)
+            self.assertEqual(match.view_name, "internal_ops:approval_detail")
+            reference = match.kwargs['reference']
             expect(page.get_by_role("button", name="Approve", exact=True)).to_have_count(0)
             expect(page.get_by_role("button", name="Cancel request", exact=True)).to_be_visible()
 
             context.clear_cookies()
-            context.add_cookies([session_cookie(reviewer)])
+            context.add_cookies([reviewer_cookie])
             pages = (("queue", queue_url, "Approvals"),
                      ("create", create_url, "Request approval"),
                      ("detail", detail_url, "Synthetic continuity review"))
@@ -258,13 +265,16 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
             page.get_by_role("button", name="Filter", exact=True).click()
             expect(page.get_by_role("heading", name="No matching requests")).to_be_visible()
             page.get_by_role("link", name="Clear filters", exact=True).click()
-            expect(page.get_by_text(approval.reference, exact=False).first).to_be_visible()
+            expect(page.get_by_text(reference, exact=False).first).to_be_visible()
             self.assertEqual(page.goto(detail_url).status, 200)
             page.get_by_label("Decision note").fill("Independent review accepted.")
             page.get_by_role("button", name="Approve", exact=True).click()
             expect(page.locator(".iw16-approval-status").get_by_text("Approved", exact=True)).to_be_visible()
-            approval.refresh_from_db()
-            self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
-            self.assertIsNone(approval.executed_at)
             self.assertEqual(errors, [])
             browser.close()
+
+        # Verify the real persisted state only after Playwright's loop exits.
+        approval = ApprovalRequest.objects.get(requester_user=requester)
+        self.assertEqual(approval.reference, reference)
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertIsNone(approval.executed_at)
