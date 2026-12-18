@@ -9,9 +9,10 @@
     <div><h1>Growth Intelligence</h1><p>{{ description }}</p></div>
     <div class="li-hero__aside"><span class="li-hero__label">Reporting window · UTC</span><strong>{{ start|date:"M j" }} – {{ end|date:"M j, Y" }}</strong><small>{{ days }} completed days</small></div>
   </header>
-  <nav class="growth-tabs" aria-label="Growth workspace">
-    {% for tab in tabs %}<a href="{% url 'internal_ops:growth' %}?tab={{ tab.key }}&amp;days={{ days }}{% if show_currency %}&amp;currency={{ currency }}{% endif %}"{% if selected_tab == tab.key %} aria-current="page"{% endif %}><i class="bi {{ tab.icon }}" aria-hidden="true"></i>{{ tab.label }}</a>{% endfor %}
+  <nav class="lp-internal-panel growth-tabs" aria-label="Growth workspace">
+    {% for tab in tabs %}<a href="{% url 'internal_ops:growth' %}?tab={{ tab.key }}&amp;days={{ days }}&amp;currency={{ currency }}"{% if selected_tab == tab.key %} aria-current="page"{% endif %}><i class="bi {{ tab.icon }}" aria-hidden="true"></i>{{ tab.label }}</a>{% endfor %}
   </nav>
   {% block growth_content %}{% endblock %}
 </div>
+<script src="{% static 'js/internal_growth.js' %}" defer></script>
 {% endblock %}

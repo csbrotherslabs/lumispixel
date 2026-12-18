@@ -74,6 +74,39 @@ TABS = {
     ),"growth.observed_marketplace_bookings"),
     "strategy": ("Strategy","bi-bullseye","Governed targets, campaigns, initiatives and experiment proposals.", (),None),
 }
+# Daily trends may be selected only from this fixed, tab-local catalog.
+# Linked cohort counts remain period summaries; rates retain the existing privacy gate.
+TREND_KEYS = {
+    "overview": ("customer.registrations", "growth.observed_active_workspaces_30d", "growth.activation_rate", "growth.activity_retention_rate"),
+    "acquisition": ("customer.registrations", "customer.new_photographers", "growth.activation_rate"),
+    "adoption": ("growth.observed_finalized_uploads", "growth.observed_events", "growth.observed_active_workspaces_30d"),
+    "retention": ("growth.activity_retention_rate", "growth.observed_inactive_workspaces_30d", "subscription.paid_retention"),
+    "marketplace": ("growth.observed_marketplace_bookings", "growth.observed_marketplace_acknowledgements"),
+    "strategy": (),
+}
+# Split the existing catalog by analytical subject, not by invented funnel stages.
+METRIC_GROUPS = {
+    "overview": (("Growth & engagement", 5), ("Commercial & onboarding", 8)),
+    "acquisition": (("Registration & conversion", 4), ("Workspace entry & onboarding", 8), ("Mature activation cohort", 10)),
+    "adoption": (("Feature usage", 4), ("Creation activity", 7)),
+    "retention": (("Customer health & paid churn", 4), ("Mature retention & subscription evidence", 7)),
+    "marketplace": (("Marketplace activity & supply", 6), ("Acquisition & marketing economics", None)),
+    "strategy": (),
+}
+
+
+def _metric_groups(tab, specs, cards):
+    by_key = {card["key"]: card for card in cards}
+    groups = []
+    start = 0
+    for label, end in METRIC_GROUPS[tab]:
+        rows = [by_key[key] for key, _, _ in specs[start:end] if key in by_key]
+        if rows:
+            groups.append({"label": label, "rows": rows})
+        start = end
+    return groups
+
+
 MISSING = {"value":None,"status":"unavailable","calculated_at":None,"run_id":None}
 
 
@@ -158,23 +191,40 @@ def _report(actor, specs, trend_key, period, currency):
             "variant":{"measured":"success","stale":"warning","unavailable":"neutral","suppressed":"neutral"}[status],
             "definition":contract.description,"context":context,"observed":observed})
     chart=None
-    if trend_key in keys:
+    # Only a displayed, authorized metric may be charted. Dependency keys are
+    # not an alternative read surface. Preserve exact cohort suppression.
+    if trend_key in {key for key, _, _ in specs}:
         points=[]
+        # If the linked period family is suppressed, do not expose daily
+        # cohort rates through the new trend selector.
+        suppressed = trend_key in COHORT_FAMILY and any(
+            card["key"] == trend_key and card["status"] == "suppressed" for card in cards)
         for day in days:
-            if trend_key in COHORT_FAMILY:
+            if suppressed:
+                value,status=None,"suppressed"
+            elif trend_key in COHORT_FAMILY:
                 value,status,_,_,_=cohort_summary(trend_key,daily,{},[day.start])
             else:
                 value,status,_,_,_=summary(trend_key,daily,[day.start])
-            # Stale or suppressed daily observations are not charted as current truth.
-            points.append({"date":day.start.date(),"value":value if status=="measured" else None,
-                "display":_format(value,REGISTRY[trend_key].unit),"status":status})
+            measured = value if status == "measured" else None
+            points.append({"date":day.start.date(),"value":measured,
+                "display":_format(measured,REGISTRY[trend_key].unit),"status":status})
         known=[p["value"] for p in points if p["value"] is not None]
+        chart={"key":trend_key,"label":next(label for key,label,_ in specs if key==trend_key),
+               "points":points,"coverage":len(known),"expected":n,"unit":REGISTRY[trend_key].unit}
         if known:
-            maximum=max(max(known),Decimal(1))
-            for p in points:
-                p["scaled"]=(max(1,int(100*p["value"]/maximum)) if p["value"]>0 else 0) if p["value"] is not None else None
-            chart={"label":next(label for key,label,_ in specs if key==trend_key),"points":points,
-                "coverage":len(known),"expected":n,"maximum":_format(maximum,REGISTRY[trend_key].unit)}
+            # Only normalized measured geometry crosses into the canvas; exact
+            # values and all evidence states remain in the accessible table.
+            low=min(min(known),Decimal(0))
+            high=max(max(known),Decimal(0))
+            if low==high:
+                high=low+Decimal(1)
+            span=high-low
+            axis=[low, high] if low != 0 else [Decimal(0), high]
+            chart["plot"]={"points":[float((p["value"]-low)/span) if p["value"] is not None else None for p in points],
+                "zeros":[p["value"]==0 for p in points],"zero":float(-low/span),
+                "ticks":[{"position":float((v-low)/span),"label":_format(v,REGISTRY[trend_key].unit)} for v in axis],
+                "start":points[0]["date"].strftime("%b %d"),"end":points[-1]["date"].strftime("%b %d")}
     return cards,chart
 
 
@@ -190,12 +240,17 @@ def _context(request,tab):
     end=_current_day(timezone.now()).start
     period=Period(end-timedelta(days=days),end)
     label,_,description,specs,trend=TABS[tab]
+    choices=[{"key":key,"label":name} for key,name,_ in specs if key in TREND_KEYS[tab] and _can(actor,key)]
+    allowed={choice["key"] for choice in choices}
+    requested=request.GET.get("metric",trend)
+    trend=requested if requested in allowed else (trend if trend in allowed else (choices[0]["key"] if choices else None))
     cards,chart=_report(actor,specs,trend,period,currency)
     return actor,{"active_nav":"growth","selected_tab":tab,"heading":label,"description":description,
         "tabs":[{"key":k,"label":v[0],"icon":v[1]} for k,v in TABS.items()],
         "days":days,"periods":(7,30,90),"start":period.start.date(),"end":(end-timedelta(days=1)).date(),
         "currency":currency,"currencies":sorted(SUPPORTED_CURRENCIES),"show_currency":any(REGISTRY[c["key"]].unit=="currency" for c in cards),
-        "headline":cards[:4],"metrics":cards,"chart":chart,
+        "headline":cards[:4],"metrics":cards,"chart":chart,"trend_choices":choices,
+        "metric_groups":_metric_groups(tab,specs,cards),
         "review_indicators":[c for c in cards if c["key"] in ("growth.observed_inactive_workspaces_30d","growth.observed_owner_onboarding_attention") and c["status"]=="measured" and c["value"]>0],"capture_enabled":_enabled("IW14_EVENT_PROCESSING_ENABLED"),
         "show_customer":_can(actor,"customer.registrations"),"show_billing":_can(actor,"subscription.active"),
         "show_segments":bool(request.internal_module_access.get("customer_segments"))}

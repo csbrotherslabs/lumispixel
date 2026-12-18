@@ -56,6 +56,29 @@ class GrowthBrowserTests(StaticLiveServerTestCase):
                         for theme in ("light","dark"):
                             page.evaluate("(t)=>document.body.setAttribute('data-workspace-theme',t)",theme)
                             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
+                            headings=page.evaluate("""() => {
+                                const root=document.querySelector('.growth-workspace');
+                                const ctx=document.createElement('canvas').getContext('2d');
+                                const canonical=v=>{ctx.fillStyle='#010203';ctx.fillStyle=v;return ctx.fillStyle};
+                                const token=canonical(getComputedStyle(root).getPropertyValue('--lp-text-primary').trim());
+                                const lum=v=>{const rgb=canonical(v).slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
+                                return [...root.querySelectorAll('h2,h3,h4')].filter(h=>h.getClientRects().length).map(h=>{
+                                    const css=getComputedStyle(h);let bg;
+                                    for(let n=h;n;n=n.parentElement){bg=getComputedStyle(n).backgroundColor;if(bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')break;}
+                                    const ratio=(Math.max(lum(css.color),lum(bg))+.05)/(Math.min(lum(css.color),lum(bg))+.05);
+                                    return {name:h.textContent,color:css.color,ok:canonical(css.color)===token&&css.transition==='none'&&ratio>=4.5,ratio};
+                                }).filter(h=>!h.ok);
+                            }""")
+                            self.assertEqual(headings,[],f"{theme}: {headings}")
+                            self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.growth-tabs a')].every(a=>a.getBoundingClientRect().height>=43)"""))
+                            self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.growth-chart-wrap')].every(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1)"""))
+                            if width <= 390:
+                                self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.growth-metric-table,.growth-strategy-table')].every(t=>t.scrollWidth<=t.clientWidth+1)"""))
+                                self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.growth-kpis,.growth-metric-group')].every(e=>getComputedStyle(e).paddingBlockStart==='0px')"""))
+                            if tab in ("overview","acquisition"):
+                                expect(page.locator('[data-growth-chart]')).to_have_attribute("data-rendered","true")
+                                expect(page.locator('[data-growth-chart]')).to_have_attribute("data-theme",theme)
+
                             if tab!="strategy":
                                 select=page.get_by_label("Period",exact=True)
                                 button=page.get_by_role("button",name="Apply",exact=True)
@@ -63,6 +86,11 @@ class GrowthBrowserTests(StaticLiveServerTestCase):
                                 self.assertAlmostEqual(a["height"],b["height"],delta=1)
                                 if width==1440:
                                     self.assertAlmostEqual(a["y"]+a["height"],b["y"]+b["height"],delta=1)
+                            if width == 1440 and tab != "strategy":
+                                cards=page.locator(".growth-kpi").all()
+                                if len(cards)>1:
+                                    boxes=[item.bounding_box() for item in cards]
+                                    self.assertLessEqual(max(b["height"] for b in boxes)-min(b["height"] for b in boxes),1)
                             if artifacts:
                                 page.screenshot(path=str(Path(artifacts)/f"growth-{tab}-{width}-{theme}.png"),full_page=True)
             page.set_viewport_size({"width":1440,"height":900})
@@ -72,7 +100,15 @@ class GrowthBrowserTests(StaticLiveServerTestCase):
             disclosure.focus()
             page.keyboard.press("Enter")
             expect(page.get_by_role("region",name="Daily observations")).to_be_visible()
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.body.setAttribute('data-workspace-theme','dark')")
+            self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.growth-workspace h2,.growth-workspace h3,.growth-workspace h4')].every(h=>getComputedStyle(h).transition==='none')"""))
+            page.get_by_label("Metric",exact=True).select_option("growth.activation_rate")
+            page.get_by_role("button",name="View",exact=True).click()
+            expect(page.get_by_role("heading",name="Activation rate trend")).to_be_visible()
+            expect(page.get_by_role("heading",name="No measured daily trend")).to_be_visible()
             page.get_by_label("Period",exact=True).select_option("30")
             page.get_by_role("button",name="Apply",exact=True).click()
             expect(page.get_by_label("Period",exact=True)).to_have_value("30")
+            expect(page.get_by_label("Metric",exact=True)).to_have_value("growth.activation_rate")
             browser.close()
