@@ -14,6 +14,8 @@
 .li-body .reporting-workspace :is(h2,h3),
 .li-body .reporting-workspace .lp-internal-panel :is(h2,h3) {
     color: var(--lp-text-primary);
+    /* Theme surfaces switch immediately; do not animate heading contrast. */
+    transition: none;
     line-height: var(--lp-leading-tight);
     overflow-wrap: anywhere;
 }

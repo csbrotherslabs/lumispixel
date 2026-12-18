@@ -174,3 +174,44 @@ Django or actual Chromium runtime in execution environment. No required
 test skipped or weakened, remote CI not requested, no PR, migration,
 merge or deployment. Await owner local test and visual review of corrected
 workspace before G. Use F's functional/browser commands above.
+
+## IW15.7.3 — Theme cascade and browser acceptance correction
+
+Owner reported 31 browser failures (18.179s); the supplied dark/320px
+schedule, activity and preview diagnostics show foreground #191817 on
+#1a1a1a/#121212 with ratios 1.0188/1.0565, despite the correct dark token
+#f5f3f1. Other failure details were not supplied. Verified parent
+`ad1a6a28cf926b304031417c3b8b814f056f1da6` on the existing feature
+branch, eight commits ahead of unchanged dev; no open IW15 PR.
+
+Root cause independently reproduced with actual branch CSS and local Chromium
+on a synthetic reporting fixture in the shell's stylesheet order. CDP matched
+the semantic token declarations; the public `global.css` Heading Tag Preset
+applies `transition: var(--transition-base)` (all 0.5s ease-in-out) to heading
+elements. The internal body lacks the photographer reduced-motion scope. On a
+two-frame light-to-dark switch, the surfaces changed immediately while heading
+color remained rgb(25,24,23), reproducing both reported ratios exactly. After
+600ms the unchanged CSS reached rgb(245,243,241), confirming the transition
+rather than selector precedence as the cause. Waiting for the animation in
+the test would hide a real transient contrast defect.
+
+- Disable that transition on reporting h2/h3 in the existing scoped semantic
+  heading rule; no global override, palette change, hardcoded color, or
+  layout change. Preserve IW15.7.2 row/card/control styles, shared hero,
+  access and service contracts. No model, migration or JS changes.
+- Keep every existing browser assertion; additionally require the computed
+  heading transition property to be none and report its value on failure.
+- Local targeted validation: Chromium/Playwright synthetic HTML with all local
+  CSS imports and actual shell stylesheet order (network font omitted);
+  reproduced both baseline failures, verified settled baseline, then passed
+  180 theme/view/width/motion checks (6 fixture views, widths
+  1440/1024/768/390/320, light-dark-light, reduced and normal motion).
+  Minimum corrected heading contrast 15.7243:1. Python py_compile passed
+  for the updated browser test. This is real browser CSS evidence, not
+  Django-rendered pages or the full application browser gate.
+- Full Django/Playwright acceptance remains owner-local: the execution
+  workspace has selected source files only and Django is not installed.
+  Re-run F's explicit browser command and review artifacts; report any
+  remaining failures (including the additional unspecified failure).
+  Batch G remains pending. No PR, remote CI dispatch, merge, deployment,
+  migration, scheduling or delivery activation.

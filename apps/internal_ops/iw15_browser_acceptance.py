@@ -71,6 +71,8 @@ class ReportingBrowserTests(StaticLiveServerTestCase):
                                 # Check the element-scoped semantic color and its contrast against
                                 # the actual opaque card. Normalize via canvas, not a temporary
                                 # inline-style DOM element that can be styled by other rules.
+                                # Heading contrast must switch with the surface, without the
+                                # public-site all-property transition (even in reduced motion).
                                 heading_check=page.evaluate("""() => {
                                     const root=document.querySelector('.reporting-workspace');
                                     const ctx=document.createElement('canvas').getContext('2d');
@@ -102,7 +104,8 @@ class ReportingBrowserTests(StaticLiveServerTestCase):
                                         const fg=luminance(style.color), bg=background && luminance(background);
                                         const ratio=fg===null||bg===null||bg===''?0:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
                                         return token && card && canonical(style.color)===canonical(token) && ratio>=4.5
-                                            ? [] : [{heading:h.textContent.trim(),actual:style.color,token,background,ratio}];
+                                            && style.transitionProperty==='none'
+                                            ? [] : [{heading:h.textContent.trim(),actual:style.color,token,background,ratio,transition:style.transition}];
                                     });
                                     return {count:headers.length,mismatches};
                                 }""")
