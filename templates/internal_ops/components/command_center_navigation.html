@@ -1,4 +1,7 @@
 <nav class="lp-internal-panel iw16-command-nav" aria-label="Command Center sections">
   <a class="lp-button lp-button--{% if selected == 'overview' %}primary{% else %}outline{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}"{% if selected == 'overview' %} aria-current="page"{% endif %}>Executive overview</a>
   <a class="lp-button lp-button--{% if selected == 'priorities' %}primary{% else %}outline{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}?view=priorities"{% if selected == 'priorities' %} aria-current="page"{% endif %}>Operational priorities</a>
+  {% if show_governance_controls %}
+  <a class="lp-button lp-button--{% if selected == 'governance' %}primary{% else %}outline{% endif %} lp-button--md" href="{% url 'internal_ops:dashboard' %}?view=governance"{% if selected == 'governance' %} aria-current="page"{% endif %}>Governance controls</a>
+  {% endif %}
 </nav>

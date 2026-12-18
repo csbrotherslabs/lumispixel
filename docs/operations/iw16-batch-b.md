@@ -71,3 +71,8 @@ regression, DB/concurrency, performance and browser required in F/G. No schema,
 dependencies, workflows, notification preferences or provider changes. CI
 triggers were previously verified feature-only pushes safe and unchanged; no
 triggering PR. Next: owner local validation/review and Batch C approval.
+
+## Owner acceptance
+Owner reported 48/48 targeted local tests passing in 33.978s and authorized
+Batch C. Exact local SHA, backend and command output beyond the test summary
+were not supplied. No independent CI or browser acceptance is claimed.

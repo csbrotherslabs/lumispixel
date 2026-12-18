@@ -5,6 +5,7 @@ from .decorators import internal_employee_required
 from .dashboard_activity import activity_preview
 from .models import Department, InternalAuditEvent
 from .intelligence_dashboard import dashboard_intelligence
+from .enterprise_controls import can_view_controls, enterprise_controls
 from .operational_priorities import SCOPES, operational_priorities
 from django.views.decorators.http import require_safe
 
@@ -12,6 +13,10 @@ from django.views.decorators.http import require_safe
 @internal_employee_required
 @require_safe
 def dashboard(request):
+    section = request.GET.get("view")
+    # Authorize before access evidence or any configuration is loaded.
+    controls = enterprise_controls(request.user) if section == "governance" else None
+    show_controls = can_view_controls(getattr(request, "_internal_read_actor", request.user))
     profile = request.employee_profile
     if profile is not None:
         profile.record_access()
@@ -25,16 +30,24 @@ def dashboard(request):
         metadata={
             "user_id": str(request.user.pk),
             "superuser": request.user.is_superuser,
+            **({"section": "governance"} if controls is not None else {}),
         },
     )
 
-    if request.GET.get("view") == "priorities":
+    if controls is not None:
+        request._standalone_presentation = True
+        return render(request, "internal_ops/enterprise_controls.html", {
+            "controls": controls, "show_governance_controls": True,
+        })
+
+    if section == "priorities":
         scope = request.GET.get("scope", "visible")
         if scope not in SCOPES:
             raise Http404("Unknown operational scope.")
         request._standalone_presentation = True
         return render(request, "internal_ops/operational_priorities.html", {
             "priority_scope": scope,
+            "show_governance_controls": show_controls,
             "priority_groups": operational_priorities(request.user, scope),
         })
 
@@ -53,6 +66,7 @@ def dashboard(request):
 
     context = {
         "employee": profile,
+        "show_governance_controls": show_controls,
         "is_internal_superuser": request.user.is_superuser,
         "intelligence": intelligence,
         "department_count": len(department_cards),
