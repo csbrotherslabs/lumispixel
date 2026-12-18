@@ -1,13 +1,15 @@
 <section aria-labelledby="catalog-title" class="reporting-stack">
+  <section class="lp-internal-panel reporting-panel reporting-toolbar">
   <header class="reporting-heading"><h2 id="catalog-title">{% if tab == 'overview' %}Available reports{% else %}Report catalog{% endif %}</h2></header>
-  <form method="get" class="reporting-form reporting-filterbar lp-internal-form lp-internal-form--inline" aria-label="Filter reports">
+  <form method="get" class="reporting-form reporting-catalog-form lp-internal-form lp-internal-form--inline" aria-label="Filter reports">
     <input type="hidden" name="tab" value="catalog">
     <div class="reporting-search"><label for="reporting-search">Find a report</label><input id="reporting-search" name="q" type="search" value="{{ query|default:'' }}" maxlength="100" placeholder="Search reports"></div>
     <div><label for="reporting-domain">Category</label><select id="reporting-domain" name="domain"><option value="">All categories</option>{% for key,label in domains %}<option value="{{ key }}"{% if domain == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
     <button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Apply</button>
   </form>
+  </section>
   {% if groups %}
-  <div class="reporting-catalog">
+  <div class="reporting-catalog{% if groups|length == 1 %} reporting-catalog--single{% elif groups|length == 2 %} reporting-catalog--pair{% endif %}">
   {% for group in groups %}
     <section class="lp-internal-panel reporting-panel reporting-category" aria-label="{{ group.label }}">
       <header class="reporting-category-head"><span class="reporting-category-icon"><i class="bi {{ group.icon }}" aria-hidden="true"></i></span><div><h3>{{ group.label }}</h3><small>{{ group.reports|length }} reports</small></div></header>
@@ -17,5 +19,5 @@
     </section>
   {% endfor %}
   </div>
-  {% else %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-file-earmark" title="No matching reports" description="Try another category or search term. Only authorized reports are listed." compact=True only %}{% endif %}
+  {% else %}<div class="lp-internal-panel reporting-panel">{% include "photographer_workspace/components/empty_state.html" with icon="bi-file-earmark" title="No matching reports" description="Try another category or search term. Only authorized reports are listed." compact=True only %}</div>{% endif %}
 </section>

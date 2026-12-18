@@ -1,20 +1,22 @@
 {% load l10n %}
 <section class="reporting-stack" aria-labelledby="report-title">
-  <header class="reporting-heading reporting-page-heading"><div>{% if tab == 'catalog' %}<a class="reporting-back" href="{% url 'internal_ops:reporting' %}?tab=catalog"><i class="bi bi-arrow-left" aria-hidden="true"></i> Report catalog</a>{% endif %}<h2 id="report-title">{{ definition.title }}</h2>{% if not definition.formats %}<p>Preview only</p>{% endif %}</div>{% if tab == 'overview' %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:reporting' %}?tab=catalog">Browse reports <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}</header>
-  <section class="lp-internal-panel reporting-filter-panel" aria-label="Report period and comparison">
-  <form method="get" class="reporting-form lp-internal-form lp-internal-form--inline" aria-label="Reporting period">
+  <section class="lp-internal-panel reporting-panel reporting-toolbar" aria-label="Report period and comparison">
+    <header class="reporting-heading reporting-page-heading">
+      <div><h2 id="report-title">{{ definition.title }}</h2>{% if not definition.formats %}<p>Preview only</p>{% endif %}</div>
+      {% if tab == 'catalog' %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:reporting' %}?tab=catalog"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to catalog</a>{% else %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:reporting' %}?tab=catalog">Browse reports <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+    </header>
+  <form method="get" class="reporting-form reporting-period-form{% if definition.currency_required %} reporting-period-form--currency{% endif %} lp-internal-form lp-internal-form--inline" aria-label="Reporting period">
     <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="report" value="{{ definition.key }}">
     <div><label for="report-start">Start date (UTC)</label><input type="date" id="report-start" name="start" value="{{ form_start }}" required></div>
     <div><label for="report-end">End date (UTC)</label><input type="date" id="report-end" name="end" value="{{ form_end }}" required></div>
     {% if definition.currency_required %}<div><label for="report-currency">Currency</label><select id="report-currency" name="currency">{% for option in currencies %}<option value="{{ option }}"{% if option == currency %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></div>{% endif %}
     <button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">Apply</button>
   </form>
-  {% if preview_ready and prior_start %}<div class="reporting-context"><i class="bi bi-calendar3" aria-hidden="true"></i><span>Compared with {{ prior_start }} – {{ prior_end_inclusive }} UTC</span></div>{% endif %}
+  {% if preview_ready %}<div class="reporting-context">{% if prior_start %}<i class="bi bi-calendar3" aria-hidden="true"></i><span>Compared with {{ prior_start }} – {{ prior_end_inclusive }} UTC</span>{% else %}<span>{{ scope }}</span>{% endif %}</div>{% endif %}
   </section>
   {% if preview_ready %}
-  {% if not prior_start %}<p class="reporting-scope">{{ scope }}</p>{% endif %}
   {% if headline %}
-  <div class="lp-internal-metrics reporting-kpis" aria-label="Key performance indicators">
+  <div class="lp-internal-metrics reporting-kpis reporting-kpis--{{ headline|length }}" aria-label="Key performance indicators">
   {% for metric in headline %}
     <div class="reporting-kpi">
       {% include "photographer_workspace/components/kpi_card.html" with label=metric.label value=metric.current.display progress_value=None only %}
@@ -66,11 +68,11 @@
   {% endif %}
   {% if show_generation or show_schedule %}
   <section class="lp-internal-panel reporting-panel" aria-labelledby="generation-title"><header class="reporting-heading"><div><h3 id="generation-title">Generate &amp; schedule</h3><p>Isolated validation only. Requests are asynchronous; external delivery is disabled.</p></div></header>
-    {% if show_generation %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form lp-internal-form lp-internal-form--inline" aria-label="Generate report">{% csrf_token %}
+    {% if show_generation %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form reporting-generate-form lp-internal-form lp-internal-form--inline" aria-label="Generate report">{% csrf_token %}
       <input type="hidden" name="action" value="generate"><input type="hidden" name="report" value="{{ definition.key }}"><input type="hidden" name="start" value="{{ form_start }}"><input type="hidden" name="end" value="{{ form_end }}"><input type="hidden" name="currency" value="{{ currency }}"><input type="hidden" name="token" value="{{ generation_token }}">
       <div><label for="report-format">Export format</label><select id="report-format" name="format">{% for format in definition.formats %}<option value="{{ format }}">{{ format|upper }}</option>{% endfor %}</select></div><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Generate report</button>
     </form>{% endif %}
-    {% if show_schedule %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form lp-internal-form lp-internal-form--inline" aria-label="Schedule report">{% csrf_token %}
+    {% if show_schedule %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form reporting-schedule-form lp-internal-form lp-internal-form--inline" aria-label="Schedule report">{% csrf_token %}
       <input type="hidden" name="action" value="schedule"><input type="hidden" name="report" value="{{ definition.key }}"><input type="hidden" name="currency" value="{{ currency }}"><input type="hidden" name="token" value="{{ schedule_token }}">
       <div><label for="schedule-format">Scheduled format</label><select id="schedule-format" name="format">{% for format in definition.formats %}<option value="{{ format }}">{{ format|upper }}</option>{% endfor %}</select></div>
       <div><label for="schedule-cadence">Recurrence (UTC)</label><select id="schedule-cadence" name="cadence"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></div><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Create schedule</button>

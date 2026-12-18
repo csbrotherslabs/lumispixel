@@ -129,3 +129,48 @@ refinement; no open IW15 PR.
 - Owner should run targeted functional suite and explicit browser acceptance
   from F above; use the screenshot artifact directory for visual review before
   approving G. Do not consider visual acceptance completed from static evidence.
+
+## IW15.7.2 — Card surfaces and row alignment
+
+Owner reported **25/25 functional tests passed in 6.782s**; browser log
+reported 30 failed width/tab subtests at the heading foreground assertion
+(15.691s). Exact local SHA/check command for the 25 tests was not supplied.
+Owner's follow-up recording showed four uneven catalog cards and two orphan
+cards, standalone headings, navigation and report comparison/filters using
+inconsistent card boundaries. Owner requested aligned rows and background
+cards. Parent `d4f19b759a3751c52f549d48ae110278c3f72dad` verified on the
+same feature branch, seven commits ahead of unchanged dev, no open PR.
+
+- Catalog now uses three columns at work-area widths above 900px, two at
+  intermediate widths and one at narrow widths; single/pair filtered results
+  use appropriate columns. Equal row height, shared header height and first
+  link baseline, uniform list-row minimum height without fake rows or clipped
+  content. Breakpoints use work-area container width so open/collapsed
+  navigation does not create orphan rows.
+- Navigation uses the shared panel surface, balanced five-column desktop
+  grid, balanced wrapping on tablet/phone. Catalog title/search and
+  report title/period/compare controls each share a card. Current-only
+  scope moved into the same card and empty catalog state is card-backed.
+- Catalog, date/currency, trend and generation controls use grid and shared
+  44px controls; numeric card rows and KPI label/value/footer structure use
+  consistent gaps and stretch. Existing library/schedule/activity panels
+  retain surfaces and now share a consistent heading divider. No changes to
+  data, authorization, generation, scheduling, source evidence, export,
+  delivery, navigation order or production activation.
+- Browser gate retains exact semantic foreground comparison and adds
+  contrast >=4.5 on actual opaque heading background. Replaced temporary
+  inline-style reference node with canonical color normalization via canvas
+  and diagnostic heading/color/token/background values; frame-synchronized
+  theme changes, individual theme subtests, card-backed title/nav and
+  catalog column/row edge/first-link alignment assertions. Existing
+  chart rendering, control heights, overflow, keyboard and POST assertions
+  retained. The cause of the old assertion mismatch is not independently
+  confirmed; real browser rerun remains mandatory.
+
+Python compileall, balanced template blocks, CSS structure and 10 static
+template fixtures (Jinja stand-in, not Django) passed; static fixture also
+verified card-backed h2/h3, nav and six-category catalog. No independent
+Django or actual Chromium runtime in execution environment. No required
+test skipped or weakened, remote CI not requested, no PR, migration,
+merge or deployment. Await owner local test and visual review of corrected
+workspace before G. Use F's functional/browser commands above.
