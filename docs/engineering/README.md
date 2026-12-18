@@ -26,6 +26,7 @@ interpret them as current production certification.
 | Monitoring and incident reliability | [IW11 release readiness](../operations/iw11-release-readiness.md), [independent monitoring](../operations/iw11-independent-monitoring.md), [incident governance](../operations/iw11-incident-governance.md) |
 | Automation, execution and email | [IW12 execution foundation](../operations/iw12-batch-a.md), [IW12 hardening and acceptance](../operations/iw12-batch-f.md), [IW12 UI alignment](../operations/iw12-17-premium-alignment.md); other IW12 batch documents in [operations](../operations/) |
 | Business growth intelligence | [IW14 discovery](../operations/iw14-discovery.md), [IW14 hardening and acceptance](../operations/iw14-batch-f.md); earlier batch records in [operations](../operations/) |
+| Reporting and executive intelligence | [IW15 discovery](../operations/iw15-discovery.md), [IW15 Batch A](../operations/iw15-batch-a.md) |
 | Performance and scale | [Performance gate](../performance-ci-gate.md), [IP performance evidence](../performance/), [IW3 handoff](../operations/IW3_HANDOFF.md), [database connection audit](../database-connection-audit.md) |
 | Testing and CI | [README test gate](../../README.md#tests-and-pull-request-gate), [browser E2E](../browser-e2e-ci.md), [reliability gate](../reliability-ci-gate.md), [actual workflows](../../.github/workflows/) and the applicable story acceptance record |
 | Deployment and recovery | [Deployment health](../deployment-health-checks.md), [database backup/restore](../database-backup-restore.md), [rollback and incident recovery](../operations/deployment-rollback-incident-recovery.md), [backup recovery](../operations/backup-restore-recovery.md), [Celery/Redis](../operations/redis-cloud-celery.md) |
@@ -45,3 +46,4 @@ versioned decision/acceptance record and link it here only if it provides a new
 reusable reference. Do not copy seven existing documents into seven generic
 duplicates. If conflicting guidance or an unverified design is discovered,
 record it as an open question and obtain approval before changing a contract.
+
