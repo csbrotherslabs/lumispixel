@@ -25,3 +25,5 @@ Replace rolling snapshot at meaningful milestones; preserve detailed history in
 canonical story records. Record date, scope/non-goals, verified base/branch/
 candidate/PR, contracts, exact checks and results/caveats, unresolved risks,
 approval, merge and deployment separately. Never include sensitive data or logs.
+
+IW15 final acceptance follow-up: owner authorized a scoped Growth filter alignment correction after the integrated 1440px browser regression. Existing 1px assertion and all gates retained; corrected candidate CI pending. See Batch G.

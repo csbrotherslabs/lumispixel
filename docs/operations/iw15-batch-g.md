@@ -189,3 +189,7 @@ Command Center module contract. No grant, route, feature flag, reporting
 execution, schema, workflow, contrast or alignment changes. Final acceptance
 requires the corrected exact head to pass all original gates without skips;
 separate merge approval remains required.
+
+### Integrated browser alignment correction
+
+Owner authorized a scoped correction after the 1440px Growth overview browser assertion reported a 1.40625px bottom-edge difference (1px budget). Normalize filter wrapper box geometry and prevent control transitions/transforms from shifting the shared bottom alignment. Existing height tokens, responsive grid, focus and authorization remain intact. Exact cause not independently reproduced; full Chromium acceptance remains required. No test or workflow changes.
