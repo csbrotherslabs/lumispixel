@@ -1,4 +1,4 @@
-"""Isolated-test admission contract. No worker or live activation in Batch A."""
+"""Isolated-test admission; production activation remains explicitly disabled."""
 from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,10 +20,19 @@ def _audit(current, row, action):
         actor=getattr(current, "employee_profile", None), category="security",
         action=f"iw15.report.{action}", target_type="iw15_report",
         target_id=str(row.pk), summary={"request": "Admitted internal report request",
-            "cancel": "Cancelled internal report request"}[action])
+            "cancel": "Cancelled internal report request",
+            "claim": "Claimed internal report attempt", "success": "Published private report artifact",
+            "failed": "Internal report attempt failed", "download": "Authorized report download",
+            "purge": "Purged private report artifact", "schedule": "Configured internal report schedule",
+            "pause": "Paused internal report schedule", "resume": "Resumed internal report schedule",
+            "retry": "Requested report retry", "notify": "Created internal report notice"}[action])
+
+def request_report(actor, key, period, *, token, format, currency="", notify_owner=False):
+    return _admit_report(actor,key,period,token=token,format=format,currency=currency,notify_owner=notify_owner)
+
 
 @transaction.atomic
-def request_report(actor, key, period, *, token, format, currency=""):
+def _admit_report(actor, key, period, *, token, format, currency="", notify_owner=False, schedule=None):
     _enabled()
     current, definition = authorize_report(actor, key, Capability.REPORTING_GENERATE)
     period = window(period)
@@ -31,7 +40,16 @@ def request_report(actor, key, period, *, token, format, currency=""):
     if (not isinstance(token, UUID) or not isinstance(format, str) or format not in definition.formats
             or not isinstance(currency, str) or (currency not in SUPPORTED_CURRENCIES if monetary else currency != "")):
         raise ValidationError("Invalid report parameters.")
-    params = dict(report_key=key, definition_version=definition.version,
+    if type(notify_owner) is not bool:
+        raise ValidationError("Invalid report notification setting.")
+    if notify_owner:
+        from .permissions import _identity
+        _identity(current, Capability.REPORTING_DISTRIBUTION_MANAGE)
+    if schedule is not None and (schedule.owner_id != current.pk or not schedule.active or
+            (schedule.report_key,schedule.definition_version,schedule.format,schedule.currency,schedule.notify_owner) !=
+            (key,definition.version,format,currency,notify_owner)):
+        raise PermissionDenied
+    params = dict(schedule_id=schedule.pk if schedule else None, notify_owner=notify_owner, report_key=key, definition_version=definition.version,
                   period_start=period.start, period_end=period.end, format=format, currency=currency)
     row, created = ReportRequest.objects.get_or_create(owner=current, token=token, defaults=params)
     if any(getattr(row, k) != v for k, v in params.items()):
@@ -72,3 +90,4 @@ def cancel_request(actor, request_id):
         row.save(update_fields=["status", "cancelled_at"])
         _audit(current, row, "cancel")
     return row
+

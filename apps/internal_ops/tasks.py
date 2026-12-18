@@ -64,3 +64,35 @@ def aggregate_system_reliability():
 def project_product_events():
     from .iw14_events import process_scheduled_batch
     return process_scheduled_batch()
+
+
+
+@shared_task(ignore_result=True, soft_time_limit=90, time_limit=120)
+def execute_internal_report(request_id):
+    from django.conf import settings
+    if not getattr(settings,"LUMISPIXEL_ISOLATED_TEST_SETTINGS",False):
+        return False
+    from .reporting.execution import execute
+    return execute(request_id)
+
+
+@shared_task(ignore_result=True, soft_time_limit=35, time_limit=45)
+def scan_internal_reports():
+    """Explicit isolated-test dispatch only; no Beat schedule registered."""
+    from django.conf import settings
+    if not getattr(settings,"LUMISPIXEL_ISOLATED_TEST_SETTINGS",False) or settings.CELERY_BROKER_URL!="memory://":
+        return 0
+    from .reporting.execution import due_ids, purge_expired
+    from .reporting.scheduling import materialize_due
+    materialize_due()
+    purge_expired()
+    ids=due_ids()
+    dispatched=0
+    for pk in ids:
+        try:
+            execute_internal_report.delay(str(pk))
+        except Exception:
+            # Durable admission remains queued for the next scan.
+            break
+        dispatched+=1
+    return dispatched

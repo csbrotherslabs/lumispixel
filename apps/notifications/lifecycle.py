@@ -15,6 +15,9 @@ def eligible(delivery):
     """Explicit allowlist of domain checks; unknown kinds fail closed."""
     if not delivery.lifecycle_kind:
         return not delivery.sensitive
+    if delivery.lifecycle_kind == "iw15.report.ready":
+        from apps.internal_ops.reporting.distribution import email_eligible
+        return email_eligible(delivery)
     if delivery.lifecycle_kind == "professional.assignment":
         from apps.dashboard.assignment_events import delivery_eligible
         return delivery_eligible(delivery)
@@ -278,3 +281,4 @@ def purge_sensitive_payloads(limit=200):
         ).order_by("pk").values_list("pk", flat=True)[:limit]
     )
     return EmailDelivery.objects.filter(models.Q(status__in=TERMINAL) | models.Q(status=EmailDelivery.Status.UNCERTAIN, expires_at__lte=now), pk__in=ids, sensitive=True, payload_purged_at__isnull=True).update(encrypted_payload='', plain_body="", html_body="", subject="[redacted]", lifecycle_context={}, payload_purged_at=now)
+

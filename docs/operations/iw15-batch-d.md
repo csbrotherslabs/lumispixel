@@ -97,3 +97,10 @@ Owner validation (no discretionary CI):
 Await local validation and authorization for Batch E. E owns generation,
 secure artifacts, scheduling and distribution; F owns premium workspace;
 G owns actual runtime scale, security review, browser and final CI.
+
+## Owner acceptance — 2026-12-17
+
+Owner reported 124 tests passing in 51.405s and authorized Batch E. Exact
+local checkout SHA, test labels, database backend and migration/system-check
+output were not provided. Batch D candidate
+`cf51f549c3455f6056dfd83dc865a5ebd9d5f0f3`.
