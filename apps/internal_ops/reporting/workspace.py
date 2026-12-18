@@ -1,6 +1,6 @@
 """Reporting workspace: presentation only; all mutations use Batch E services."""
 from datetime import date, datetime, time, timedelta, timezone as utc
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
@@ -40,6 +40,9 @@ DOMAINS = (
     ("financial", "Financial"), ("infrastructure", "Infrastructure & Resources"),
     ("operations", "Operations"), ("governance", "Trust, Safety & Compliance"),
 )
+DOMAIN_ICONS = {"executive": "bi-graph-up-arrow", "growth": "bi-people",
+    "financial": "bi-wallet2", "infrastructure": "bi-server", "operations": "bi-gear",
+    "governance": "bi-shield-check"}
 STATES = {"measured": "success", "stale": "warning", "unavailable": "neutral", "suppressed": "neutral"}
 NOTICES = {
     "requested": "Report request recorded. Processing is asynchronous.",
@@ -71,12 +74,28 @@ def _period(params, key):
     return default_period("EX02" if key == "IR05" else key)
 
 
+def _number_text(value):
+    """Presentation only: group digits and trim insignificant zeroes without rounding."""
+    try:
+        number = Decimal(value)
+    except InvalidOperation:
+        return value
+    if not number.is_finite():
+        return value
+    text = format(number, ",f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def _display(row):
     # Batch E's minimized projection already removes suppressed coverage, values and IDs.
     value, state, unit, currency = row[5:9]
     if state in ("suppressed", "unavailable") or value == "":
         return "—"
+    value = _number_text(value)
     if currency:
+        # Keep cents visible without rounding higher precision evidence.
+        whole, dot, fraction = value.partition(".")
+        value = whole + "." + fraction.ljust(2, "0")
         return f"{currency} {value}"
     if unit == "percent":
         return f"{value}%"
@@ -89,13 +108,46 @@ def _observation(row):
             "observed": row[9], "source": row[13], "version": row[14], "method": row[15]}
 
 
+def _chart_plot(points):
+    """Scale only measured values. Zero is a real baseline; gaps have no height.
+    
+    The plot contains normalized positions and axis labels only, not raw source
+    evidence or suppressed observations. Exact displayed values stay in the table.
+    """
+    values = [p["number"] for p in points if p["number"] is not None]
+    if not values:
+        return None
+    low, high = min(0, min(values)), max(0, max(values))
+    span = high - low
+    # Four to six readable grid lines; an all-zero series still has a scale.
+    target = Decimal(span) / 4 if span else Decimal(1)
+    magnitude = Decimal(1).scaleb(target.adjusted())
+    step = next(magnitude * n for n in (1, 2, 5, 10) if magnitude * n >= target)
+    bottom = (Decimal(low) / step).to_integral_value(rounding=ROUND_FLOOR) * step
+    top = (Decimal(high) / step).to_integral_value(rounding=ROUND_CEILING) * step
+    if bottom == top:
+        top = bottom + step
+    extent = top - bottom
+
+    def ratio(number):
+        return float((number - bottom) / extent)
+
+    ticks = [{"position": ratio(bottom + i * step), "label": _number_text(str(bottom + i * step))}
+             for i in range(int(extent / step) + 1)]
+    return {"ticks": ticks, "zero": ratio(Decimal(0)),
+            "points": [ratio(p["number"]) if p["number"] is not None else None for p in points],
+            "zeros": [p["number"] == 0 for p in points],
+            "start": points[0]["date"], "end": points[-1]["date"]}
+
+
 def _presentation(report, metric_key):
     doc = snapshot(report)
     metrics, daily, supplemental = {}, {}, []
     for row in doc["rows"]:
         key, label, kind = row[:3]
         if kind == "current":
-            metrics[key] = {"key": key, "label": label, "definition": row[16], "current": _observation(row)}
+            metrics[key] = {"key": key, "label": label, "definition": row[16], "current": _observation(row),
+                            "unit": row[8] or row[7]}
         elif kind == "previous":
             metrics[key]["previous"] = _observation(row)
         elif kind in ("absolute change", "relative change"):
@@ -112,23 +164,19 @@ def _presentation(report, metric_key):
             if any(p["number"] is not None for p in points)), next(iter(daily)))
         points = daily[selected]
         values = [p["number"] for p in points if p["number"] is not None]
-        # Native meter for nonnegative observations only; signed series remain accessible in the table.
-        maximum = max(values, default=Decimal(0))
-        visual = bool(values) and min(values) >= 0
-        for point in points:
-            number = point["number"]
-            point["scaled"] = (number * 100 / maximum if maximum else 0) if number is not None else None
-            point["zero"] = number == 0
+        plot = _chart_plot(points)
         chart = {"key": selected, "label": metrics[selected]["label"], "points": points,
-                 "visual": visual, "maximum": maximum, "choices": choices,
-                 "measured": len(values)}
+                 "visual": plot is not None, "plot": plot, "choices": choices,
+                 "unit": metrics[selected]["unit"], "measured": len(values)}
     return {"metrics": list(metrics.values()), "headline": list(metrics.values())[:4],
             "supplemental": supplemental, "chart": chart, "scope": doc["scope"],
-            "prior_start": doc["previous_start"][:10], "prior_end": doc["previous_end"][:10]}
+            "prior_start": doc["previous_start"][:10], "prior_end": doc["previous_end"][:10],
+            "prior_end_inclusive": (date.fromisoformat(doc["previous_end"][:10]) - timedelta(days=1)).isoformat()
+                         if doc["previous_end"] else ""}
 
 
 def _groups(definitions, domain="", query=""):
-    return [{"key": key, "label": label, "reports": rows} for key, label in DOMAINS
+    return [{"key": key, "label": label, "icon": DOMAIN_ICONS[key], "reports": rows} for key, label in DOMAINS
             if (not domain or domain == key) and (rows := [
                 d for d in definitions if d.domain == key and
                 (not query or query.casefold() in (d.key + " " + d.title).casefold())])]

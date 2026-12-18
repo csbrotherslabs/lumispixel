@@ -1,6 +1,6 @@
 <section aria-labelledby="catalog-title" class="reporting-stack">
   <header class="reporting-heading"><h2 id="catalog-title">{% if tab == 'overview' %}Available reports{% else %}Report catalog{% endif %}</h2></header>
-  <form method="get" class="reporting-form lp-internal-form" aria-label="Filter reports">
+  <form method="get" class="reporting-form reporting-filterbar lp-internal-form lp-internal-form--inline" aria-label="Filter reports">
     <input type="hidden" name="tab" value="catalog">
     <div class="reporting-search"><label for="reporting-search">Find a report</label><input id="reporting-search" name="q" type="search" value="{{ query|default:'' }}" maxlength="100" placeholder="Search reports"></div>
     <div><label for="reporting-domain">Category</label><select id="reporting-domain" name="domain"><option value="">All categories</option>{% for key,label in domains %}<option value="{{ key }}"{% if domain == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
@@ -9,8 +9,8 @@
   {% if groups %}
   <div class="reporting-catalog">
   {% for group in groups %}
-    <section class="lp-internal-panel reporting-panel" aria-label="{{ group.label }}">
-      <header class="reporting-heading"><h3>{{ group.label }}</h3><span class="reporting-muted">{{ group.reports|length }} reports</span></header>
+    <section class="lp-internal-panel reporting-panel reporting-category" aria-label="{{ group.label }}">
+      <header class="reporting-category-head"><span class="reporting-category-icon"><i class="bi {{ group.icon }}" aria-hidden="true"></i></span><div><h3>{{ group.label }}</h3><small>{{ group.reports|length }} reports</small></div></header>
       <ul class="reporting-report-list">
       {% for report in group.reports %}<li><a href="{% url 'internal_ops:reporting' %}?tab=catalog&amp;report={{ report.key }}"><span>{{ report.title }}{% if not report.formats %}<small>Preview only</small>{% endif %}</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>{% endfor %}
       </ul>

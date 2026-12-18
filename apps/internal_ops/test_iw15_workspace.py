@@ -1,10 +1,11 @@
 """Reporting workspace acceptance: view/source gates, bounded reads and mutations."""
 from datetime import timedelta
+from decimal import Decimal
 from uuid import uuid4
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -12,7 +13,7 @@ from .models import Department, EmployeeProfile, InternalRole
 from .reporting.models import ReportRequest, ReportRun, ReportSchedule
 from .reporting.permissions import catalog
 from .reporting.services import request_report
-from .reporting.workspace import TABS, _presentation
+from .reporting.workspace import TABS, _presentation, _chart_plot, _number_text
 from .reporting.preview import preview
 from .test_iw15_business import window
 
@@ -145,3 +146,32 @@ class ReportingWorkspaceTests(TestCase):
         self.assertEqual(self.get(tab="activity").context["attempts"][0]["attempt"],attempt.attempt)
         self.client.force_login(self.other)
         self.assertNotContains(self.get(tab="activity"),"Customer Acquisition")
+
+
+class ReportingPresentationTests(SimpleTestCase):
+    def test_chart_preserves_signed_values_zero_and_missing(self):
+        points=[{"date":f"2026-01-{i+1:02d}", "number":v} for i,v in
+                enumerate((Decimal("-3"),None,Decimal(0),Decimal("8.125")))]
+        plot=_chart_plot(points)
+        self.assertLess(plot["points"][0],plot["zero"])
+        self.assertIsNone(plot["points"][1])
+        self.assertEqual(plot["points"][2],plot["zero"])
+        self.assertEqual(plot["zeros"],[False,False,True,False])
+        self.assertGreater(plot["points"][3],plot["zero"])
+        self.assertGreaterEqual(min(t["position"] for t in plot["ticks"]),0)
+        self.assertLessEqual(max(t["position"] for t in plot["ticks"]),1)
+        self.assertLessEqual(len(plot["ticks"]),7)
+        self.assertEqual(plot["start"],points[0]["date"])
+        self.assertEqual(plot["end"],points[-1]["date"])
+
+    def test_chart_zero_only_and_unavailable(self):
+        points=[{"date":"2026-01-01","number":None}]
+        self.assertIsNone(_chart_plot(points))
+        points[0]["number"]=Decimal(0)
+        plot=_chart_plot(points)
+        self.assertEqual(plot["points"],[plot["zero"]])
+        self.assertEqual(plot["zero"],0)
+        self.assertEqual(_number_text("1000000.000000"),"1,000,000")
+        self.assertEqual(_number_text("-123456.123456"),"-123,456.123456")
+        self.assertEqual(_number_text("0.000000"),"0")
+        self.assertEqual(_number_text("Healthy"),"Healthy")

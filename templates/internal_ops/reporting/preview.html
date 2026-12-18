@@ -1,64 +1,76 @@
 {% load l10n %}
 <section class="reporting-stack" aria-labelledby="report-title">
-  <header class="reporting-heading"><div><a class="reporting-back" href="{% url 'internal_ops:reporting' %}?tab=catalog"><i class="bi bi-arrow-left" aria-hidden="true"></i> Report catalog</a><h2 id="report-title">{{ definition.title }}</h2><small class="reporting-muted">Definition v{{ definition.version }}{% if not definition.formats %} · Preview only{% endif %}</small></div></header>
-  <form method="get" class="reporting-form lp-internal-form" aria-label="Reporting period">
+  <header class="reporting-heading reporting-page-heading"><div>{% if tab == 'catalog' %}<a class="reporting-back" href="{% url 'internal_ops:reporting' %}?tab=catalog"><i class="bi bi-arrow-left" aria-hidden="true"></i> Report catalog</a>{% endif %}<h2 id="report-title">{{ definition.title }}</h2>{% if not definition.formats %}<p>Preview only</p>{% endif %}</div>{% if tab == 'overview' %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:reporting' %}?tab=catalog">Browse reports <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}</header>
+  <section class="lp-internal-panel reporting-filter-panel" aria-label="Report period and comparison">
+  <form method="get" class="reporting-form lp-internal-form lp-internal-form--inline" aria-label="Reporting period">
     <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="report" value="{{ definition.key }}">
     <div><label for="report-start">Start date (UTC)</label><input type="date" id="report-start" name="start" value="{{ form_start }}" required></div>
     <div><label for="report-end">End date (UTC)</label><input type="date" id="report-end" name="end" value="{{ form_end }}" required></div>
     {% if definition.currency_required %}<div><label for="report-currency">Currency</label><select id="report-currency" name="currency">{% for option in currencies %}<option value="{{ option }}"{% if option == currency %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></div>{% endif %}
     <button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">Apply</button>
   </form>
+  {% if preview_ready and prior_start %}<div class="reporting-context"><i class="bi bi-calendar3" aria-hidden="true"></i><span>Compared with {{ prior_start }} – {{ prior_end_inclusive }} UTC</span></div>{% endif %}
+  </section>
   {% if preview_ready %}
-  <div class="reporting-context"><span>{{ scope }}</span>{% if prior_start %}<span>Prior window: {{ prior_start }} to before {{ prior_end }} UTC</span>{% endif %}</div>
+  {% if not prior_start %}<p class="reporting-scope">{{ scope }}</p>{% endif %}
   {% if headline %}
   <div class="lp-internal-metrics reporting-kpis" aria-label="Key performance indicators">
   {% for metric in headline %}
     <div class="reporting-kpi">
-      {% include "photographer_workspace/components/kpi_card.html" with label=metric.label value=metric.current.display icon="bi-bar-chart-line" progress_value=None only %}
-      <div class="reporting-kpi-meta">{% include "photographer_workspace/components/badge.html" with label=metric.current.state|capfirst variant=metric.current.variant only %}{% if metric.change %}<small>Change: {{ metric.change }}</small>{% endif %}</div>
+      {% include "photographer_workspace/components/kpi_card.html" with label=metric.label value=metric.current.display progress_value=None only %}
+      <div class="reporting-kpi-meta">{% include "photographer_workspace/components/badge.html" with label=metric.current.state|capfirst variant=metric.current.variant only %}{% if metric.change %}<small>vs prior · {{ metric.change }}</small>{% endif %}</div>
     </div>
   {% endfor %}
   </div>
   {% endif %}
   {% if chart %}
   <section class="lp-internal-panel reporting-panel" aria-labelledby="report-trend-title">
-    <header class="reporting-heading"><div><h3 id="report-trend-title">{{ chart.label }} trend</h3><p>{{ chart.measured }} of {{ chart.points|length }} daily observations measured</p></div>
-      <form method="get" class="reporting-form lp-internal-form" aria-label="Select trend">
+    <header class="reporting-heading reporting-trend-heading"><div><h3 id="report-trend-title">{{ chart.label }} trend</h3><p>{{ chart.measured }} of {{ chart.points|length }} daily observations measured</p></div>
+      <form method="get" class="reporting-form reporting-trend-form lp-internal-form lp-internal-form--inline" aria-label="Select trend">
         <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="report" value="{{ definition.key }}"><input type="hidden" name="start" value="{{ form_start }}"><input type="hidden" name="end" value="{{ form_end }}"><input type="hidden" name="currency" value="{{ currency }}">
-        <div><label for="report-metric">Metric</label><select id="report-metric" name="metric">{% for item in chart.choices %}<option value="{{ item.key }}"{% if item.key == chart.key %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
+        <div><label for="report-metric">Metric</label><select id="report-metric" name="metric" title="{{ chart.label }}">{% for item in chart.choices %}<option value="{{ item.key }}"{% if item.key == chart.key %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
         <button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">View</button>
       </form>
     </header>
-    {% if chart.visual %}<div class="reporting-axis"><span>Scale maximum: {{ chart.maximum|unlocalize }}</span><span>Daily · UTC</span></div>
-      <div class="reporting-chart-wrap" role="region" aria-label="Scrollable daily trend" tabindex="0"><div class="reporting-chart" aria-hidden="true">
-      {% for point in chart.points %}<div class="reporting-point{% if point.number == None %} is-missing{% elif point.zero %} is-zero{% endif %}" title="{{ point.date }} · {{ point.display }} ({{ point.state }})">{% if point.number != None %}<meter min="0" max="100" value="{{ point.scaled|unlocalize }}"></meter>{% else %}<span></span>{% endif %}</div>{% endfor %}
-      </div></div><div class="reporting-axis"><span>{{ form_start }}</span><span>{{ form_end }}</span></div>
+    {% if chart.visual %}
+      <div class="reporting-legend"><span><i class="reporting-swatch" aria-hidden="true"></i>Measured</span><span><i class="reporting-zero" aria-hidden="true"></i>Measured zero</span><span><i class="reporting-gap" aria-hidden="true"></i>Not measured</span><span class="reporting-utc">{% if chart.unit %}{{ chart.unit|capfirst }} · {% endif %}Daily · UTC</span></div>
+      <div class="reporting-chart-wrap"><canvas data-reporting-chart aria-hidden="true"></canvas></div>
+      {{ chart.plot|json_script:"reporting-plot" }}
+      <noscript><p>Use the daily observations table to review the measured values.</p></noscript>
+    {% else %}
+      {% include "photographer_workspace/components/empty_state.html" with icon="bi-graph-up" title="No measured daily trend" description="Review the daily observations below for evidence states." compact=True only %}
     {% endif %}
-    <details{% if not chart.visual %} open{% endif %}><summary>Daily observations</summary><div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Daily observations" tabindex="0"><table class="lp-internal-table"><thead><tr><th scope="col">UTC date</th><th scope="col">Value</th><th scope="col">State</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.date }}</td><td>{{ point.display }}</td><td>{{ point.state|capfirst }}</td></tr>{% endfor %}</tbody></table></div></details>
+    <details{% if not chart.visual %} open{% endif %}><summary>Daily observations</summary><div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Daily observations" tabindex="0"><table class="lp-internal-table reporting-daily-table"><thead><tr><th scope="col">UTC date</th><th scope="col">Value</th><th scope="col">State</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.date }}</td><td>{{ point.display }}</td><td>{{ point.state|capfirst }}</td></tr>{% endfor %}</tbody></table></div></details>
   </section>
   {% endif %}
   {% if metrics %}
   <section class="lp-internal-panel reporting-panel" aria-labelledby="report-metrics-title">
     <header class="reporting-heading"><div><h3 id="report-metrics-title">Metric detail</h3><p>Unavailable and suppressed values are not zero. Stale values retain their state.</p></div></header>
-    <div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Metric detail" tabindex="0"><table class="lp-internal-table reporting-table"><thead><tr><th scope="col">Metric</th><th scope="col">Current</th><th scope="col">Prior</th><th scope="col">Change</th><th scope="col">Evidence</th></tr></thead><tbody>
-    {% for metric in metrics %}<tr><td><strong>{{ metric.label }}</strong><small>{{ metric.definition }}</small></td><td><strong>{{ metric.current.display }}</strong><small>{{ metric.current.state|capfirst }}</small></td><td>{% if metric.previous %}{{ metric.previous.display }}<small>{{ metric.previous.state|capfirst }}</small>{% else %}Not applicable{% endif %}</td><td>{{ metric.change|default:"—" }}{% if metric.relative %}<small>{{ metric.relative }} relative</small>{% endif %}</td><td>{{ metric.current.source }}{% if metric.current.version %} · v{{ metric.current.version }}{% endif %}<small>{{ metric.current.method }}{% if metric.current.coverage %} · {{ metric.current.coverage }} coverage{% endif %}</small>{% if metric.current.observed %}<small>{{ metric.current.observed }}</small>{% endif %}</td></tr>{% endfor %}
+    <div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Metric detail" tabindex="0"><table class="lp-internal-table reporting-table reporting-metric-table"><thead><tr><th scope="col">Metric</th><th scope="col" class="reporting-numeric">Current</th><th scope="col" class="reporting-numeric">Prior</th><th scope="col" class="reporting-numeric">Change</th></tr></thead><tbody>
+    {% for metric in metrics %}<tr><th scope="row">{{ metric.label }}</th><td class="reporting-numeric"><strong>{{ metric.current.display }}</strong><small>{{ metric.current.state|capfirst }}</small></td><td class="reporting-numeric">{% if metric.previous %}{{ metric.previous.display }}<small>{{ metric.previous.state|capfirst }}</small>{% else %}Not applicable{% endif %}</td><td class="reporting-numeric">{{ metric.change|default:"—" }}{% if metric.relative %}<small>{{ metric.relative }} relative</small>{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>
+    <details class="reporting-lineage"><summary>Metric definitions &amp; data evidence</summary>
+      <p class="reporting-muted">{{ scope }} · Definition v{{ definition.version }}</p>
+      <dl class="reporting-evidence-list">
+      {% for metric in metrics %}<div><dt>{{ metric.label }}</dt><dd>{{ metric.definition }}</dd><dd>{{ metric.current.source }}{% if metric.current.version %} · v{{ metric.current.version }}{% endif %}</dd><dd>{{ metric.current.method }}{% if metric.current.coverage %} · {{ metric.current.coverage }} coverage{% endif %}</dd>{% if metric.current.observed %}<dd>Observed {{ metric.current.observed }}</dd>{% endif %}</div>{% endfor %}
+      </dl>
+    </details>
   </section>
   {% endif %}
   {% if supplemental %}
-  <section class="lp-internal-panel reporting-panel" aria-labelledby="supplemental-title"><header class="reporting-heading"><h3 id="supplemental-title">Additional evidence</h3></header>
+  <section class="lp-internal-panel reporting-panel" aria-labelledby="supplemental-title"><header class="reporting-heading"><div><h3 id="supplemental-title">Additional evidence</h3>{% if not metrics %}<p>Definition v{{ definition.version }}</p>{% endif %}</div></header>
     <div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Additional evidence" tabindex="0"><table class="lp-internal-table reporting-table"><thead><tr><th scope="col">Observation</th><th scope="col">Value</th><th scope="col">State</th><th scope="col">Source</th></tr></thead><tbody>
-      {% for item in supplemental %}<tr><td><strong>{{ item.label }}</strong><small>{{ item.kind|capfirst }} · {{ item.definition }}</small></td><td>{{ item.display }}</td><td>{{ item.state|capfirst }}</td><td>{{ item.source }}<small>{{ item.method }}</small><small>{{ item.observed }}</small></td></tr>{% endfor %}
+      {% for item in supplemental %}<tr><td><strong>{{ item.label }}</strong><small>{{ item.kind|capfirst }}</small></td><td>{{ item.display }}</td><td>{{ item.state|capfirst }}</td><td><details><summary>Evidence</summary><small>{{ item.definition }}</small><small>{{ item.source }}</small><small>{{ item.method }}</small><small>{{ item.observed }}</small></details></td></tr>{% endfor %}
     </tbody></table></div>
   </section>
   {% endif %}
   {% if show_generation or show_schedule %}
   <section class="lp-internal-panel reporting-panel" aria-labelledby="generation-title"><header class="reporting-heading"><div><h3 id="generation-title">Generate &amp; schedule</h3><p>Isolated validation only. Requests are asynchronous; external delivery is disabled.</p></div></header>
-    {% if show_generation %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form lp-internal-form" aria-label="Generate report">{% csrf_token %}
+    {% if show_generation %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form lp-internal-form lp-internal-form--inline" aria-label="Generate report">{% csrf_token %}
       <input type="hidden" name="action" value="generate"><input type="hidden" name="report" value="{{ definition.key }}"><input type="hidden" name="start" value="{{ form_start }}"><input type="hidden" name="end" value="{{ form_end }}"><input type="hidden" name="currency" value="{{ currency }}"><input type="hidden" name="token" value="{{ generation_token }}">
       <div><label for="report-format">Export format</label><select id="report-format" name="format">{% for format in definition.formats %}<option value="{{ format }}">{{ format|upper }}</option>{% endfor %}</select></div><button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Generate report</button>
     </form>{% endif %}
-    {% if show_schedule %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form lp-internal-form" aria-label="Schedule report">{% csrf_token %}
+    {% if show_schedule %}<form method="post" action="{% url 'internal_ops:reporting_action' %}" class="reporting-form lp-internal-form lp-internal-form--inline" aria-label="Schedule report">{% csrf_token %}
       <input type="hidden" name="action" value="schedule"><input type="hidden" name="report" value="{{ definition.key }}"><input type="hidden" name="currency" value="{{ currency }}"><input type="hidden" name="token" value="{{ schedule_token }}">
       <div><label for="schedule-format">Scheduled format</label><select id="schedule-format" name="format">{% for format in definition.formats %}<option value="{{ format }}">{{ format|upper }}</option>{% endfor %}</select></div>
       <div><label for="schedule-cadence">Recurrence (UTC)</label><select id="schedule-cadence" name="cadence"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></div><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Create schedule</button>

@@ -31,6 +31,11 @@ class ReportingBrowserTests(StaticLiveServerTestCase):
         definitions=sync_registry()
         with transaction.atomic():
             _publish(run,definitions,[Reading("customer.registrations",0)],period,timezone.now())
+        earlier=Period(end-timedelta(days=3),end-timedelta(days=2))
+        other_run=MetricAggregationRun.objects.create(requested_start=earlier.start,requested_end=earlier.end,
+                status=MetricAggregationRun.Status.SUCCEEDED,finished_at=timezone.now())
+        with transaction.atomic():
+            _publish(other_run,definitions,[Reading("customer.registrations",12)],earlier,timezone.now())
         client=Client()
         client.force_login(admin)
         cookie={"name":settings.SESSION_COOKIE_NAME,"value":client.cookies[settings.SESSION_COOKIE_NAME].value,
@@ -44,6 +49,8 @@ class ReportingBrowserTests(StaticLiveServerTestCase):
             context=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce")
             context.add_cookies([cookie])
             page=context.new_page()
+            page_errors=[]
+            page.on("pageerror",lambda error: page_errors.append(str(error)))
             for width in (1440,1024,768,390,320):
                 page.set_viewport_size({"width":width,"height":900})
                 for tab, _, _ in (*TABS,("preview","","")):
@@ -57,6 +64,32 @@ class ReportingBrowserTests(StaticLiveServerTestCase):
                         for theme in ("light","dark"):
                             page.evaluate("(t)=>document.body.setAttribute('data-workspace-theme',t)",theme)
                             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"))
+                            # Heading color must resolve to the semantic foreground token in both themes.
+                            self.assertTrue(page.evaluate("""() => {
+                                const root=document.querySelector('.reporting-workspace');
+                                const sample=document.createElement('span');
+                                sample.style.color='var(--lp-text-primary)';
+                                root.append(sample);
+                                const expected=getComputedStyle(sample).color;
+                                sample.remove();
+                                return [...root.querySelectorAll('h2,h3')].every(h=>getComputedStyle(h).color===expected);
+                            }"""))
+                            if tab in ("overview","preview"):
+                                canvas=page.locator("[data-reporting-chart]")
+                                expect(canvas).to_have_attribute("data-rendered","true")
+                                expect(canvas).to_have_attribute("data-theme",theme)
+                                self.assertTrue(page.evaluate("""() => {
+                                    const plot=document.querySelector('.reporting-chart-wrap');
+                                    return plot.scrollWidth <= plot.clientWidth+1 && plot.scrollHeight <= plot.clientHeight+1;
+                                }"""))
+                                self.assertEqual(page.locator(".reporting-metric-table tbody th").first.evaluate("(e)=>getComputedStyle(e).textAlign"),"start")
+                                self.assertEqual(page.locator(".reporting-metric-table tbody td").first.evaluate("(e)=>getComputedStyle(e).textAlign"),"end")
+                            if width==1440:
+                                self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.reporting-form')].every(form => {
+                                    const fields=[...form.querySelectorAll('input:not([type=hidden]), select, button')].filter(e=>e.offsetWidth);
+                                    const rects=fields.map(e=>e.getBoundingClientRect());
+                                    return rects.every(r=>Math.abs(r.height-44)<=1 && Math.abs(r.bottom-rects[0].bottom)<=1);
+                                })"""))
                             if tab=="preview" and width==1440:
                                 for field in ("Start date (UTC)","End date (UTC)"):
                                     a=page.get_by_label(field,exact=True).bounding_box()
@@ -77,8 +110,18 @@ class ReportingBrowserTests(StaticLiveServerTestCase):
             disclosure.focus()
             page.keyboard.press("Enter")
             expect(page.get_by_role("region",name="Daily observations")).to_be_visible()
+            expect(page.locator("[data-reporting-chart]")).to_have_attribute("data-rendered","true")
+            plot=page.locator("#reporting-plot").text_content()
+            import json
+            doc=json.loads(plot)
+            self.assertEqual(doc["points"],[doc["zero"]])
+            lineage=page.get_by_text("Metric definitions & data evidence",exact=True)
+            lineage.focus()
+            page.keyboard.press("Enter")
+            expect(page.locator(".reporting-lineage")).to_have_attribute("open","")
             page.get_by_label("Export format",exact=True).select_option("csv")
             page.get_by_role("button",name="Generate report",exact=True).click()
             expect(page.get_by_role("region",name="Report requests")).to_be_visible()
             expect(page.get_by_text("Queued",exact=True)).to_be_visible()
+            self.assertEqual(page_errors,[])
             browser.close()
