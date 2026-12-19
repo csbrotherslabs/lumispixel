@@ -23,6 +23,12 @@ PROFILES = {
         Stage("peak", 8, 1), Stage("saturation_probe", 12, 1),
         Stage("recovery", 2, 2), Stage("endurance_smoke", 4, 3),
     ),
+    # After a saturation stop, qualify a lower observed load without
+    # repeating the ramp. Same mix, budgets, guard and isolated population.
+    "qualification": (
+        Stage("qualification", 2, 10),
+        Stage("endurance_qualification", 2, 500, 120),
+    ),
     "extended": (
         Stage("baseline", 1, 500, 30), Stage("sustained", 8, 500, 120),
         Stage("peak", 16, 500, 60), Stage("saturation_probe", 32, 500, 30),

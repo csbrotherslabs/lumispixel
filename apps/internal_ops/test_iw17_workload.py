@@ -1,6 +1,6 @@
 import unittest
 from .iw17_workload import (
-    Operation, Stage, available_slots, connection_timing_summary, permitted,
+    Operation, PROFILES, Stage, available_slots, connection_timing_summary, permitted,
     run_stage, stage_summary, workload,
 )
 
@@ -16,6 +16,13 @@ class WorkloadTests(unittest.TestCase):
         self.assertEqual(available_slots(snapshot()), 20)
         self.assertTrue(permitted(16, snapshot()))
         self.assertFalse(permitted(17, snapshot()))
+
+    def test_qualification_has_bounded_complete_sample_plan(self):
+        qualification, endurance = PROFILES["qualification"]
+        self.assertEqual(qualification.workers * qualification.rounds, 20)
+        self.assertEqual((qualification.workers, qualification.seconds), (2, 0))
+        self.assertEqual((endurance.workers, endurance.seconds), (2, 120))
+        self.assertLessEqual(endurance.rounds, 500)
 
     def test_fixed_mix(self):
         names = ["command_center", "ai_overview", "email_operations", "employee_directory",

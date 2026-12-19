@@ -68,7 +68,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
         Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
         Department.objects.get_or_create(code="customer-support", defaults={"name": "Customer Support"})
         self.setup_actors()
-        self.population = 1000 if profile == "smoke" else 10000
+        self.population = 10000 if profile == "extended" else 1000
         self.seed(0, self.population)
         paths = {}
         for name, route, kwargs, params, *_ in SCENARIOS:
@@ -168,10 +168,14 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                 if not result["attempted"] or result["unexpected"] or result["headroom_stop"]:
                     failures.append(stage.name)
                     ramp_stopped = True
-                if profile == "smoke" and not ramp_stopped:
+                if profile in ("smoke", "qualification") and not stage.seconds and not ramp_stopped:
                     if result["attempted"] != stage.workers * stage.rounds * len(ops):
                         failures.append(stage.name)
                         ramp_stopped = True
+                if profile == "qualification" and (not result["budget_complete"] or
+                        (stage.seconds and not result["duration_reached"])):
+                    failures.append(stage.name)
+                    ramp_stopped = True
                 # Tail latency saturation is an observation, not a relaxed B
                 # threshold; stop escalating and make the recovery observation.
                 if result["observed_budget_breaches"] and stage.name != "recovery":
@@ -179,7 +183,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             else:
                 # An unrun profile is not a passing capacity measurement.
                 ramp_stopped = True
-                if stage.name in ("baseline", "recovery") or profile == "smoke":
+                if stage.name in ("baseline", "recovery") or profile in ("smoke", "qualification"):
                     failures.append(stage.name)
             emit("IW17_CAPACITY_STAGE", result)
         self.assertEqual(failures, [], "Unexpected outcomes or insufficient smoke/recovery capacity")

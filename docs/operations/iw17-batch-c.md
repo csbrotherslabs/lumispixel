@@ -212,3 +212,80 @@ correction; final exact-candidate gates remain required. Run focused tests
 and smoke commands above on updated feature branch, send exact HEAD and log.
 C acceptance remains pending; no move to D, no merge, CI or production
 activation.
+
+
+## C.6.1 corrected owner evidence and C.9.1 low-load qualification (2026-12-18)
+
+Owner reported 13/13 focused tests in 0.004s. Independently parsed submitted
+`iw17-capacity-smoke-v2.log`: 1/1 PostgreSQL test OK in 93.500s, numeric IPv4
+transport verified, Windows/Python 3.12.7/PG 190000/LocMemCache, same 1,000
+population and five completed stages as initial run. Exact local SHA not
+reported; feature verified at `60c82a560675988c7bca3c37a458a3e8ac161a90`.
+No raw log committed.
+
+| Stage | Users | Attempts | HTTP expected outcomes/s | Median of HTTP scenario medians ms | TCP connect p95 ms | Peak cluster clients |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1 | 84 | 4.936 | 196.44 | 23.53 | 2 |
+| Sustained | 4 | 168 | 14.752 | 240.79 | 22.83 | 4 |
+| Peak | 8 | 336 | 18.275 | 390.39 | 30.07 | 8 |
+| Saturation probe | 12 | 504 | 21.032 | 487.76 | 43.60 | 13 |
+| Recovery | 2 | 168 | 9.457 | 192.13 | 23.55 | 3 |
+| Endurance smoke | 4 | not attempted after stop | — | — | — | — |
+
+1,260/1,260 expected outcomes, 1,140 HTTP 200, 90 intentional denials, 30
+service admissions; five unique admission/audit invariants pass; zero
+unexpected, no headroom stop, all stages return to one client backend.
+Minimum sampled free ordinary slots 84 (100 max, three reserved), at most
+13 cluster and 13 test DB clients. TCP sample count 1,230 matches HTTP
+attempts. RSS unavailable on Windows. Corrected test wall time fell from
+661.805s to 93.500s (7.08x faster, 85.9% reduction); one-user median of HTTP
+scenario medians fell from 2,247.62 to 196.44ms (91.3% lower), baseline
+HTTP throughput 0.445 to 4.936/s. The controlled transport change removed
+the dominant offset; precise prior DNS/fallback latency was not measured.
+This is a benchmark transport correction, not production runtime optimization.
+
+With corrected transport, 12-user Command Center p95 1,731.68ms (400ms
+diagnostic budget) and Reporting p95 1,187.85ms (500ms budget), both 24 samples,
+remain exceeded. Two-user recovery p95 respectively 267.26/304.45ms, eight
+samples each; four-user sustained p95 385.00/400.30ms, eight samples each.
+Other budgeted operations had <20 samples at every completed stage. The
+harness correctly stopped escalation and skipped endurance again. At 12
+users process CPU 24.797s / 23.392s wall, vs 4.000 / 16.614s at one user,
+consistent with local concurrent process/resource contention; no host CPU,
+RSS, DB waits, instrumentation or independent load-generator evidence to
+attribute remaining latency precisely. Do not weaken B's thresholds, infer
+production user capacity, or optimize business code from this local harness
+alone. Retain saturation findings for F and release-like staging.
+
+### C.9.1 — Conservative lower-load qualification
+
+Add opt-in `qualification` on the same 1,000 synthetic workspaces and
+42-operation mix (no change to original smoke or extended profiles).
+Select two concurrent users, consistent with observed recovery, not a
+claim that four/eight users fail or that two is actual production capacity.
+Fixed qualification = two users × ten full passes = 840 attempts and at
+least 20 expected observations per budgeted scenario; then two users for
+120 seconds (cap 500 passes/user) of short endurance if no stop signal.
+Require full diagnostic sample coverage in each measured qualification
+stage and duration completion for endurance. If the qualification stage
+breaches a budget, retain the observation and stop without endurance;
+test OK alone is not acceptance. Unrun/low coverage/error stages are not
+evidence. All status/idempotency checks and existing headroom rules retained.
+This short run qualifies a bounded local operating point, not a production
+soak; full extended and independently provisioned staging capacity remain
+open, do not execute extended until separately justified.
+
+Windows CMD:
+
+```
+git rev-parse HEAD
+python manage.py test apps.internal_ops.test_iw17_workload apps.internal_ops.test_iw17_performance_metrics --settings=config.settings_test --noinput
+set IW17_CAPACITY_PROFILE=qualification
+python manage.py test apps.internal_ops.iw17_capacity_acceptance --settings=config.settings_test --noinput > iw17-capacity-qualification.log 2>&1
+set IW17_CAPACITY_PROFILE=
+```
+
+14/14 pure tests passed in scratch (0.003s) and Python compilation passed;
+full Django/PostgreSQL unavailable here. Actual qualification results
+pending owner run, review before D. Prior 6 race tests unaffected. No
+production/runtime code, migration, discretionary CI, merge or activation.
