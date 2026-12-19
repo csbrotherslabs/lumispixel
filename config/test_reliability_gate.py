@@ -11,6 +11,8 @@ from config.test_reliability_failure_isolation import SupportFailureIsolationTes
 from apps.galleries.test_idempotency import MultipartCompletionIdempotencyTests
 from apps.galleries.test_recovery_degraded import RecoveryAndDegradedBehaviorTests
 from apps.galleries.test_storage_cleanup import GalleryStorageDeletionTests
+from apps.internal_ops.test_iw17_reliability import DependencyRecoveryTests, LocalMediaRecoveryTests
+from apps.internal_ops.test_iw17_restore_tools import RestoreToolTests
 
 
 # Imports are intentionally the gate: Django's test discovery executes these
@@ -22,4 +24,7 @@ __all__ = [
     "MultipartCompletionIdempotencyTests",
     "RecoveryAndDegradedBehaviorTests",
     "GalleryStorageDeletionTests",
+    "DependencyRecoveryTests",
+    "LocalMediaRecoveryTests",
+    "RestoreToolTests",
 ]
