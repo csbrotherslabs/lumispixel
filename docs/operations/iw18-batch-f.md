@@ -56,3 +56,7 @@ Supplemental acceptance routes intentionally not automatically discovered:
 For all supplemental commands and prerequisites see [B.1](iw18-batch-b1.md), [C](iw18-batch-c.md), [D](iw18-batch-d.md), [E](iw18-batch-e.md). Record exact candidate, commands, backend, sample/time/skip reason, evidence reference and impact. Prior local scratch evidence may be carried forward only with exact provenance/relevance and documented reviewer assessment; actual required final acceptance must not be silently replaced by old or static evidence. Tests that need unavailable isolated environment remain blocked. No unauthorized test or provisioning.
 
 INT-01 HIST/OPEN pending real cross-product test execution and integrated exact-candidate/browser results; CI-01 OPEN pending G authorization. GOV-01/02, SEC-01/02/03, PERF-01/02, DR-01/02, MIG-01/02, OBS-01, OPS-01 all retain prior statuses. Existing release gate approval does not imply actual deployment approval. Owner review F checkpoint and targeted test output before proceeding to G. No production certification or merge; H remains operational handover and separate release decisions.
+
+## F owner local acceptance checkpoint (G entry)
+
+Owner reported 7 tests in 2.775s, OK, test database destroyed. Exact local SHA/backend and detailed output not supplied. This is owner-reported targeted Batch F acceptance, not independently executed or full integrated CI. Owner continued to G and explicitly authorized final required PR CI only; see [G](iw18-batch-g.md). All mandatory release gates remain in effect.
