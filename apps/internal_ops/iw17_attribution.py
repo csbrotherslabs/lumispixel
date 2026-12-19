@@ -85,7 +85,7 @@ class IsolatedTimingMiddleware:
 
     def __call__(self, request):
         import os
-        if os.environ.get("IW17_CAPACITY_PROFILE") not in ("attribution", "connection_reuse"):
+        if os.environ.get("IW17_CAPACITY_PROFILE") not in ("attribution", "connection_reuse", "iw18_multiprocess"):
             return self.get_response(request)
         from django.db import connections
         from .iw3_fixtures import assert_test_database
@@ -201,5 +201,3 @@ def direct_request(app, path, cookie, operation):
                                  total_ms, 0, headers_ms, count, server)
     finally:
         response.close()
-
-

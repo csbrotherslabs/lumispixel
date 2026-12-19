@@ -39,6 +39,14 @@ PROFILES = {
 
 # Repeat the exact smoke ramp with opt-in server/client phase instrumentation.
 PROFILES["attribution"] = PROFILES["smoke"]
+# Explicit isolated Linux multiprocess profile. Each fixed stage has at
+# least 20 observations even for budgeted routes appearing once per pass.
+PROFILES["iw18_multiprocess"] = (
+    Stage("baseline", 1, 20), Stage("two_users", 2, 10),
+    Stage("four_users", 4, 5), Stage("eight_users", 8, 3),
+    Stage("twelve_users", 12, 2), Stage("endurance", 12, 500, 120),
+    Stage("recovery", 2, 10),
+)
 
 
 @dataclass(frozen=True)
