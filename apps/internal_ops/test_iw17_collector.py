@@ -1,11 +1,13 @@
 """Independent end-to-end collector-cycle validation, without Django or network."""
 import hashlib
 import hmac
+from http.client import HTTPException
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
 from scripts import iw11_independent_monitor as collector
 
@@ -133,3 +135,65 @@ class CollectorCycleTests(unittest.TestCase):
             self.assertEqual(collector.probe_http("platform.cdn_delivery", ORIGIN, digest)["status"], "unavailable")
         with patch.object(collector, "http", return_value=(200, b"synthetic object")):
             self.assertEqual(collector.probe_http("platform.cdn_delivery", ORIGIN, digest)["status"], "healthy")
+
+    def test_probe_transport_exceptions_are_reported_as_unhealthy(self):
+        for exc in (OSError("synthetic socket failure"), URLError("synthetic DNS failure"),
+                    HTTPException("synthetic HTTP protocol failure")):
+            with self.subTest(error=type(exc).__name__), patch.object(collector, "http", side_effect=exc):
+                result = collector.probe_http("platform.public_live", ORIGIN)
+                self.assertEqual(result["status"], "unhealthy")
+                self.assertEqual(result["reason"], "probe_failed")
+
+    def test_ingress_transport_exception_retains_spool_and_heartbeat(self):
+        original = self.http
+
+        def broken_ingress(url, **kwargs):
+            if url == ORIGIN + "/api/monitoring/v1/evidence/":
+                original(url, **kwargs)
+                raise OSError("synthetic lost acknowledgement")
+            return original(url, **kwargs)
+
+        with patch.object(self, "http", side_effect=broken_ingress):
+            result = self.cycle(1000)
+        self.assertFalse(result["evidence_delivery_ok"])
+        self.assertEqual(result["pending_count"], 1)
+        self.assertTrue(result["alert_delivery_ok"])
+        self.assertTrue(result["heartbeat_ok"])
+        self.ingress = 200
+        self.assertTrue(self.cycle(1060)["spool_drained"])
+        self.assertEqual(self.sent[0][0], self.sent[1][0])
+
+    def test_relay_transport_exception_delays_notification_not_evidence(self):
+        original = self.http
+
+        def broken_relay(url, **kwargs):
+            if url == RELAY:
+                raise HTTPException("synthetic relay protocol failure")
+            return original(url, **kwargs)
+
+        self.ingress = 200
+        with patch.object(self, "http", side_effect=broken_relay):
+            result = self.cycle(1000)
+        self.assertFalse(result["alert_delivery_ok"])
+        self.assertTrue(result["evidence_delivery_ok"])
+        self.assertTrue(result["spool_drained"])
+        self.assertTrue(result["heartbeat_ok"])
+        self.assertTrue(self.cycle(1060)["alert_delivery_ok"])
+        self.assertEqual(len(self.alerts), 2)
+
+    def test_heartbeat_transport_exception_does_not_undo_delivery(self):
+        original = self.http
+
+        def broken_heartbeat(url, **kwargs):
+            if url == HEARTBEAT:
+                raise URLError("synthetic heartbeat network failure")
+            return original(url, **kwargs)
+
+        self.ingress = 200
+        with patch.object(self, "http", side_effect=broken_heartbeat):
+            result = self.cycle(1000)
+        self.assertTrue(result["alert_delivery_ok"])
+        self.assertTrue(result["evidence_delivery_ok"])
+        self.assertTrue(result["spool_drained"])
+        self.assertFalse(result["heartbeat_ok"])
+        self.assertTrue(self.cycle(1060)["heartbeat_ok"])

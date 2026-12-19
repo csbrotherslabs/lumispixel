@@ -98,3 +98,29 @@ external alert/dead-man proof remain open for staging/IW18. System cannot
 be certified production-ready using unit or test-client evidence alone.
 Final CI remains frozen until explicitly authorized. Next: review owner
 local acceptance before advancing to Batch F.
+
+## E.4.1 — Transport exception isolation correction (2026-12-18)
+
+Owner's first focused Windows run reported 18 tests in 4.378s, 17 passing
+and one error in `test_lost_ack_replay_and_incident_recovery_without_internal_worker`.
+Local SHA not explicitly supplied; remote feature HEAD verified
+`2a6afb946530fb650070d2ddb4ef8ee53ad7392c` during correction.
+The intentional lost acknowledgement raised OSError after successful
+ingestion, exposing a pre-existing name collision: the collector's
+`http()` helper shadows the imported `http` package, so all four
+transport exception handlers referencing `http.client.HTTPException`
+could themselves fail. Under mocking this manifested as a TypeError.
+
+Import the concrete exception class directly and use it in all four
+handlers (public probe, signed delivery, alert relay, dead-man heartbeat).
+Do not change the helper interface, exception policy, evidence identity,
+signature bytes, incident assertions, admission, or exit status. Four new
+stdlib test methods exercise actual raised transport exceptions, including
+socket/DNS/protocol failures, retained spool and exact replay, notification
+retry and independently failed heartbeat. Before the fix these regressions
+reproduced six errors (including parameterized probe cases); after the fix
+all 14 collector/logging tests passed (0.038s), compilation passed.
+Existing Django lost-ack regression remains unchanged. Owner must rerun
+the focused group (22 tests expected) and existing IW11 regression group
+from corrected HEAD. No Django runtime test execution in scratch, no
+remote CI, production changes or merge. Batch E approval remains pending.

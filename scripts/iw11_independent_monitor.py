@@ -3,7 +3,7 @@
 import argparse
 import hashlib
 import hmac
-import http.client
+from http.client import HTTPException
 import json
 import os
 import shutil
@@ -63,7 +63,7 @@ def probe_http(key, url, expected_hash=None):
         else:
             valid = len(body) <= 256 and json.loads(body) == {"status": "ok"}
         return row(key, "healthy", latency=latency) if valid else row(key, "unavailable", reason="unexpected_response")
-    except (OSError, urllib.error.URLError, http.client.HTTPException):
+    except (OSError, urllib.error.URLError, HTTPException):
         return row(key, "unhealthy", latency=min(round((time.monotonic()-start)*1000), 120000), reason="probe_failed")
     except (ValueError, UnicodeError):
         return row(key, "unavailable", reason="unexpected_response")
@@ -206,7 +206,7 @@ def deliver(db, origin, source, secret):
                 continue
             if status != 200 or json.loads(content).get("status") not in ("accepted", "duplicate"):
                 return False
-        except (OSError, urllib.error.URLError, http.client.HTTPException, ValueError, AttributeError):
+        except (OSError, urllib.error.URLError, HTTPException, ValueError, AttributeError):
             return False
         with db:
             db.execute("DELETE FROM pending WHERE id=?", (event_id,))
@@ -229,7 +229,7 @@ def notify(db, webhook, environment, readings):
                 if not 200 <= code < 300:
                     ok = False
                     continue
-            except (OSError, urllib.error.URLError, http.client.HTTPException):
+            except (OSError, urllib.error.URLError, HTTPException):
                 ok = False
                 continue
         with db:
@@ -249,7 +249,7 @@ def run_cycle(db, *, environment, source, origin, secret, webhook, heartbeat):
     try:
         code, _ = http(heartbeat, body=b'{"status":"sampled"}', headers={"Content-Type":"application/json"})
         heartbeat_ok = 200 <= code < 300
-    except (OSError, urllib.error.URLError, http.client.HTTPException):
+    except (OSError, urllib.error.URLError, HTTPException):
         heartbeat_ok = False
     rejected = db.execute("SELECT count FROM rejected WHERE singleton=1").fetchone()[0]
     pending, oldest = db.execute("SELECT count(*), min(observed) FROM pending").fetchone()
