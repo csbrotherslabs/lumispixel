@@ -166,3 +166,29 @@ actual HTTP, ORM, connection recovery, local media or dump/restore
 execution yet. Existing domain gates preserved; no runtime change.
 Owner local acceptance and review pending. No merge into dev or production
 activation.
+
+
+## Owner local reliability acceptance (2026-12-18)
+
+Owner reported the three previously requested local test groups all OK:
+
+| Test group | Passed | Runtime |
+| --- | ---: | ---: |
+| Reliability gate and restore verifier regressions | 29/29 | 4.975s |
+| IW12/IW15/IW9/IW11 business recovery and reconciliation | 79/79 | 65.249s |
+| Explicit IW17 PostgreSQL recovery and IW16 concurrency acceptance | 3/3 | 13.987s |
+
+111 passing test executions; owner-reported summaries, not independently
+executed, and counts are not asserted to be unique across suites. Exact local
+checkout SHA, PostgreSQL version and raw test logs unprovided; feature HEAD
+verified as `58b55ff734fe240b791792afcb0aee42920ef856` at review.
+All reported groups passed without reported errors. This covers the new
+dependency readiness/media and guarded restore tool tests plus existing
+reconciliation, recovery and explicit connection-loss/replay/race checks.
+Actual synthetic PostgreSQL dump/restore exercise still pending: obtain
+pg_dump and pg_restore versions and IW17_RESTORE sanitized log with final
+test summary. No need to repeat these three groups during this batch absent
+a code change. Do not infer backup/restore or provider DR success from mocked
+verifier tests. No Batch D acceptance until the explicit drill is reviewed
+or owner separately resolves a documented blocker. No CI, merge or production
+activation.
