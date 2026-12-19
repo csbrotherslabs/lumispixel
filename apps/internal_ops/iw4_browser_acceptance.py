@@ -182,6 +182,14 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                     for path in self.paths:
                         with self.subTest(width=width, path=path):
                             self.open_page(page, path)
+                            # Shared theme is present on each internal module; the
+                            # reference warm hero must not regress to legacy navy.
+                            theme = page.locator('link[href$="internal_command_theme.css"]')
+                            expect(theme).to_have_count(1)
+                            self.assertTrue(theme.evaluate("el => !!el.sheet"))
+                            for hero in page.locator("#internalMainContent .lp-internal-header--hero").all():
+                                expect(hero).to_have_css("background-color", "rgb(36, 33, 29)")
+                                expect(hero.locator("h1")).to_have_css("color", "rgb(255, 255, 255)")
                 # Exercise tablet and smallest mobile widths with dense data and forms.
                 for width in (1024, 768, 320):
                     page.set_viewport_size({"width": width, "height": 900})
