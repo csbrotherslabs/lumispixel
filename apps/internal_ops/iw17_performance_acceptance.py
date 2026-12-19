@@ -118,7 +118,8 @@ def key(value):
     return sha256(str(value).encode()).hexdigest()
 
 
-class EnterpriseReadPerformanceAcceptance(TestCase):
+class EnterpriseReadFixture:
+    """Shared synthetic data and actors for serial and concurrent acceptance."""
     def setup_actors(self):
         self.admin = User.objects.create_superuser(email="iw17-perf-admin@example.invalid")
         self.department = Department.objects.get(code="customer-support")
@@ -235,6 +236,7 @@ class EnterpriseReadPerformanceAcceptance(TestCase):
                           EmailDelivery, ReportRequest):
                 cursor.execute("ANALYZE " + connection.ops.quote_name(model._meta.db_table))
 
+class EnterpriseReadPerformanceAcceptance(EnterpriseReadFixture, TestCase):
     def request(self, client, scenario):
         name, route, kwargs, params, context_key, bound, _, _ = scenario
         response = client.get(reverse(f"internal_ops:{route}", kwargs=kwargs), params)
@@ -354,3 +356,4 @@ class EnterpriseReadPerformanceAcceptance(TestCase):
             self.plans()
             emit("IW17_CONNECTIONS", {"population": population, "phase": "after", **connection_snapshot()})
             previous = population
+

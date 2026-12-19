@@ -1,0 +1,171 @@
+"""Explicit, bounded local PostgreSQL HTTP workload; never a deployment load target."""
+import http.client
+import os
+import platform
+import sys
+from datetime import timedelta
+from urllib.parse import urlencode, urlsplit
+from uuid import uuid4
+
+from django.conf import settings
+from django.core.cache import caches
+from django.db import connection, connections
+from django.test import Client, LiveServerTestCase, override_settings
+from django.urls import reverse
+
+from apps.billing.models import Plan
+from .intelligence_contracts import Period
+from .iw3_fixtures import assert_test_database
+from .iw17_performance_acceptance import (
+    EnterpriseReadFixture, SCENARIOS, User, connection_snapshot, emit,
+)
+from .iw17_workload import Operation, PROFILES, run_stage, workload
+from .models import Department, InternalAuditEvent
+from .reporting.models import ReportRequest
+from .reporting.services import request_report
+
+
+def capacity_snapshot():
+    result = connection_snapshot()
+    with connection.cursor() as cursor:
+        # Only count aggregate client backends across the isolated cluster.
+        cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'")
+        result["cluster_client_backends"] = cursor.fetchone()[0]
+    return result
+
+
+def rss_peak_bytes():
+    try:
+        import resource
+    except ImportError:
+        return None
+    value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return value if sys.platform == "darwin" else value * 1024
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
+    def test_bounded_mixed_workload(self):
+        assert_test_database()
+        self.assertEqual(connection.vendor, "postgresql")
+        self.assertEqual(settings.CELERY_BROKER_URL, "memory://")
+        self.assertEqual(settings.USER_UPLOAD_STORAGE_BACKEND, "local")
+        self.assertEqual(settings.EMAIL_BACKEND, "django.core.mail.backends.locmem.EmailBackend")
+        profile = os.environ.get("IW17_CAPACITY_PROFILE", "smoke")
+        self.assertIn(profile, PROFILES, "Unknown workload profile")
+        stages = PROFILES[profile]
+        origin = urlsplit(self.live_server_url)
+        self.assertEqual(origin.scheme, "http")
+        self.assertIn(origin.hostname, ("localhost", "127.0.0.1"))
+        self.assertIsNotNone(origin.port)
+        # Transactional live server: all seeds committed and visible to independent
+        # request connections. No TestCase outer transaction or unsafe sharing.
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        Department.objects.get_or_create(code="customer-support", defaults={"name": "Customer Support"})
+        self.setup_actors()
+        self.population = 1000 if profile == "smoke" else 10000
+        self.seed(0, self.population)
+        paths = {}
+        for name, route, kwargs, params, *_ in SCENARIOS:
+            paths[name] = reverse("internal_ops:" + route, kwargs=kwargs)
+            if params:
+                paths[name] += "?" + urlencode(params)
+        ops = workload([(item[0], item[-2]) for item in SCENARIOS])
+        # One service-level report admission per pass: shared idempotency token
+        # per stage; no generation, scheduling, publication or provider contact.
+        ops += (Operation("admin", "report_admission", 0),)
+        self.assertEqual(len({op.scenario for op in ops if op.role == "admin"}), len(SCENARIOS) + 1)
+        cookies = {}
+        for index in range(max(stage.workers for stage in stages)):
+            for role, user in (("admin", self.admin), ("support", self.support)):
+                client = Client()
+                client.force_login(user)
+                cookies[index, role] = settings.SESSION_COOKIE_NAME + "=" + client.cookies[settings.SESSION_COOKIE_NAME].value
+
+        emit("IW17_CAPACITY_ENV", {
+            "profile": profile, "population": self.population, "python": platform.python_version(),
+            "platform": sys.platform, "cache_backend": caches["default"].__class__.__name__,
+            "database": connection.vendor, "mode": "local_threaded_wsgi_http_and_report_admission",
+            "operations_per_pass": len(ops), "process_peak_rss_bytes": rss_peak_bytes(),
+            "connections": capacity_snapshot()})
+        failures = []
+        ramp_stopped = False
+        for stage in stages:
+            if ramp_stopped and stage.name not in ("recovery",):
+                emit("IW17_CAPACITY_STAGE", {"stage": stage.name, "state": "not_attempted_after_stop"})
+                continue
+            token = uuid4()
+            period = Period(self.end - timedelta(days=1), self.end)
+
+            def request(index, op):
+                if op.scenario == "report_admission":
+                    try:
+                        assert_test_database()
+                        actor = User.objects.get(pk=self.admin.pk)
+                        request_report(actor, "GR01", period, token=token, format="csv")
+                        return "ok"
+                    finally:
+                        connections.close_all()
+                # Direct loopback connection; no redirects or environment proxy,
+                # no externally supplied URLs. Each worker has its own session.
+                conn = http.client.HTTPConnection(origin.hostname, origin.port, timeout=15)
+                try:
+                    conn.request("GET", paths[op.scenario], headers={"Cookie": cookies[index, op.role]})
+                    response = conn.getresponse()
+                    status = response.status
+                    cache_control = response.getheader("Cache-Control", "")
+                    # Include full response transfer time, discard body, bound memory.
+                    remaining = 4 * 1024 * 1024
+                    while True:
+                        chunk = response.read(min(65536, remaining + 1))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                        if remaining < 0:
+                            return "response_too_large"
+                    if status != op.expected:
+                        return f"http_unexpected_{status}"
+                    if status == 200 and "no-store" not in cache_control.lower():
+                        return "missing_no_store"
+                    return "ok"
+                finally:
+                    conn.close()
+
+            result = run_stage(stage, ops, request, capacity_snapshot)
+            result["process_peak_rss_bytes"] = rss_peak_bytes()
+            if result["state"] == "measured":
+                admission = next((row for row in result["operations"]
+                                  if row["scenario"] == "report_admission"), None)
+                if admission and admission["attempted"] > admission["unexpected"]:
+                    rows = ReportRequest.objects.filter(owner=self.admin, token=token)
+                    unique = rows.count() == 1 and InternalAuditEvent.objects.filter(
+                        action="iw15.report.request", target_id=str(rows.get().pk)).count() == 1
+                    result["report_admission_unique"] = unique
+                    if not unique:
+                        failures.append(stage.name)
+                        ramp_stopped = True
+                result["observed_budget_breaches"] = [
+                    row["role"] + "/" + row["scenario"] for row in result["operations"]
+                    if row["budget_observation"] == "exceeded"]
+                result["budget_sample_coverage"] = sum(
+                    row["budget_observation"] in ("within", "exceeded") for row in result["operations"])
+                result["budget_complete"] = result["budget_sample_coverage"] == sum(
+                    op.budget_ms is not None for op in set(ops))
+                if not result["attempted"] or result["unexpected"] or result["headroom_stop"]:
+                    failures.append(stage.name)
+                    ramp_stopped = True
+                if profile == "smoke" and not ramp_stopped:
+                    if result["attempted"] != stage.workers * stage.rounds * len(ops):
+                        failures.append(stage.name)
+                        ramp_stopped = True
+                # Tail latency saturation is an observation, not a relaxed B
+                # threshold; stop escalating and make the recovery observation.
+                if result["observed_budget_breaches"] and stage.name != "recovery":
+                    ramp_stopped = True
+            else:
+                # An unrun profile is not a passing capacity measurement.
+                ramp_stopped = True
+                if stage.name in ("baseline", "recovery") or profile == "smoke":
+                    failures.append(stage.name)
+            emit("IW17_CAPACITY_STAGE", result)
+        self.assertEqual(failures, [], "Unexpected outcomes or insufficient smoke/recovery capacity")
