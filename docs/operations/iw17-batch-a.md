@@ -148,3 +148,16 @@ A is implementation candidate only, not security-certified. Proceed to B only
 after owner acceptance and review of targeted runtime findings or explicitly
 agreed continuation with validation open. Do not merge, start discretionary CI,
 or activate production.
+
+
+## Owner-reported local acceptance and Batch B authorization (2026-12-18)
+
+Owner reported the two requested consolidated local suites passing: 46/46 in
+52.209s and 69/69 in 59.950s, plus migration drift check "No changes detected",
+and explicitly requested Batch B. 115 successful test executions, not necessarily
+115 unique tests. Verified branch parent at 1063ce2f66ab7278938150087a827e11852a8f38;
+local SHA, backend/version and individual test logs not supplied. This is
+owner-reported runtime evidence, not independently executed or exact-head CI.
+Record remaining dependency advisory, legacy/branch policy, provider/staging,
+backup and phishing/security operations verification as open. No merge or
+production activity. See [Batch B](iw17-batch-b.md).
