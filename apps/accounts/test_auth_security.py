@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
@@ -87,6 +89,39 @@ class AuthenticationSessionSecurityTests(TestCase):
             "password": "Strong-test-password-941!",
         })
         self.assertEqual(response.status_code, 302)
+
+    def test_admission_failure_never_authenticates(self):
+        from apps.accounts.login_throttle import ThrottleUnavailable
+        client = Client()
+        with patch("apps.accounts.views.begin_login_attempt", side_effect=ThrottleUnavailable("private detail")), \
+             patch("apps.accounts.views.EmailAuthenticationForm") as form:
+            response = client.post(reverse("accounts:login"), {
+                "email": self.user.email, "password": "Strong-test-password-941!",
+            })
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertNotContains(response, "private detail", status_code=503)
+        form.assert_not_called()
+        self.assertNotIn("_auth_user_id", client.session)
+
+    def test_completion_failure_never_creates_authenticated_session(self):
+        from apps.accounts.login_throttle import ThrottleUnavailable
+        client = Client()
+        with patch("apps.accounts.views.finish_login_attempt", side_effect=ThrottleUnavailable("private detail")):
+            response = client.post(reverse("accounts:login"), {
+                "email": self.user.email, "password": "Strong-test-password-941!",
+            })
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("_auth_user_id", client.session)
+
+    @override_settings(AUTH_LOGIN_TRUSTED_PROXY_CIDRS=["127.0.0.1/32"])
+    def test_missing_trusted_ingress_chain_rejects_login(self):
+        client = Client(REMOTE_ADDR="127.0.0.1")
+        response = client.post(reverse("accounts:login"), {
+            "email": self.user.email, "password": "Strong-test-password-941!",
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn("_auth_user_id", client.session)
 
     def test_invalid_credentials_do_not_disclose_account_existence(self):
         client = Client()

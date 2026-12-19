@@ -102,6 +102,11 @@ os.environ.update({
     "CELERY_RESULT_BACKEND": CELERY_RESULT_BACKEND,
 })
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Never connect ordinary tests to a deployment authentication limiter.
+AUTH_LOGIN_THROTTLE_REDIS_ENABLED = False
+AUTH_LOGIN_THROTTLE_REDIS_URL = ""
+AUTH_LOGIN_TRUSTED_PROXY_CIDRS = []
+
 VISUAL_SEARCH_DATABASE_URL = ""
 
 # Never allow inherited remote storage credentials in ordinary tests.

@@ -138,3 +138,28 @@ class ProductionConfigurationTests(SimpleTestCase):
         result = self.run_settings(DATABASE_URL="")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("DATABASE_URL must be set in production", result.stderr)
+
+    def test_login_throttle_rejects_missing_or_plaintext_production_url(self):
+        for url in ("", "redis://127.0.0.1:6379/0"):
+            with self.subTest(url=url):
+                result = self.run_settings(AUTH_LOGIN_THROTTLE_REDIS_ENABLED="1",
+                                           AUTH_LOGIN_THROTTLE_REDIS_URL=url)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("AUTH_LOGIN_THROTTLE_REDIS_URL", result.stderr)
+
+    def test_login_throttle_accepts_explicit_verified_tls_without_connecting(self):
+        result = self.run_settings(AUTH_LOGIN_THROTTLE_REDIS_ENABLED="1",
+                                   AUTH_LOGIN_THROTTLE_REDIS_URL=REDIS_TLS_URL,
+                                   AUTH_LOGIN_TRUSTED_PROXY_CIDRS="127.0.0.1/32")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_login_throttle_rejects_invalid_activation_or_proxy_scope(self):
+        for options in ({"AUTH_LOGIN_THROTTLE_REDIS_ENABLED": "maybe"},
+                        {"AUTH_LOGIN_TRUSTED_PROXY_CIDRS": "0.0.0.0/0"},
+                        {"AUTH_LOGIN_THROTTLE_REDIS_ENABLED": "1", "AUTH_LOGIN_THROTTLE_REDIS_URL": REDIS_TLS_URL},
+                        {"AUTH_LOGIN_THROTTLE_REDIS_ENABLED": "1",
+                         "AUTH_LOGIN_THROTTLE_REDIS_URL": REDIS_TLS_URL + "&ssl_check_hostname=false"}):
+            with self.subTest(options=options):
+                result = self.run_settings(**options)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("AUTH_LOGIN_", result.stderr)
