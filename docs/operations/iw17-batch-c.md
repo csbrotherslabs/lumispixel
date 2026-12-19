@@ -289,3 +289,58 @@ set IW17_CAPACITY_PROFILE=
 full Django/PostgreSQL unavailable here. Actual qualification results
 pending owner run, review before D. Prior 6 race tests unaffected. No
 production/runtime code, migration, discretionary CI, merge or activation.
+
+
+## C.9.1 owner qualification evidence and Batch C disposition (2026-12-18)
+
+Owner reported 14/14 focused tests passing in 0.005s. Independently parsed
+`iw17-capacity-qualification.log`: 1/1 explicit PostgreSQL test OK in
+213.718s. Verified numeric IPv4, Windows/Python 3.12.7, PostgreSQL 190000,
+LocMemCache, 1,000 workspaces, 42-operation mix, qualification profile.
+Owner local SHA not supplied; feature HEAD verified as
+`3ab2aeb544a9d2ea02894c6abbc1df282cb5856a` at review. This is review of
+owner-provided results, not an independent Django execution on exact SHA.
+
+| Stage | Users | Elapsed s | Attempts | HTTP 200 | Expected 403 | Service admissions | Unexpected | HTTP expected outcomes/s | Peak cluster clients |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qualification | 2 | 86.040 | 840 | 760 | 60 | 20 | 0 | 9.530 | 3 |
+| Short endurance | 2 | 120.070 | 1,167 | 1,059 | 81 | 27 | 0 | 9.494 | 3 |
+
+All 2,007 attempted operations expected, including 1,819 HTTP 200,
+141 intentional 403 denials, and 47 repeated admission calls. Both stages
+verified one unique report admission and audit event per stage. All 1,960 HTTP
+connect timings present. Both stages had minimum sampled free ordinary
+slots 94 (100 max, three reserved), no headroom stop, one client after
+drain. Endurance reached the full requested 120 seconds, not the round cap.
+HTTP throughput difference approximately -0.38% between stages (not
+statistical evidence of performance change); median of per-scenario HTTP
+medians 191.69ms vs 194.52ms. TCP connect p95 24.86ms / 24.90ms.
+Process CPU 36.70s / 50.44s; RSS unavailable on this Windows test host.
+
+| Budgeted operation | Budget ms | Qualification p95 ms (n) | Endurance p95 ms (n) |
+| --- | ---: | ---: | ---: |
+| Command Center | 400 | 357.50 (40) | 337.00 (56) |
+| Governance | 500 | 211.03 (20) | 201.09 (27) |
+| Growth | 400 | 301.77 (20) | 264.72 (28) |
+| Priorities | 500 | 346.64 (20) | 312.14 (28) |
+| Report library | 350 | 331.72 (20) | 246.88 (28) |
+| Reporting | 500 | 291.95 (40) | 332.32 (56) |
+
+All 12 diagnostic p95 comparisons passed with complete six-of-six
+coverage for each stage; no observed budget breaches. Two-user local
+operating point meets defined qualification envelope and short endurance;
+no claim of capacity at four/eight users (sample coverage incomplete),
+12-user saturation remains documented. The 12-user Command Center
+1,731.68ms and Reporting 1,187.85ms p95 findings carry to F and release-like
+staging; no runtime optimization without attribution. No production
+capacity, cold cache, actual Redis/worker throughput, independent load
+generator, host/RSS, long soak or extended-profile results verified.
+Final exact-candidate CI and independent staging/IW18 constraints remain
+mandatory, no waivers. Existing six domain race tests owner-reported
+passing earlier; unchanged by qualification profile.
+
+Local Batch C evidence complete for **bounded approved scope**; recommend
+owner approval and progression to D (failure/recovery validation), retaining
+the above open capacity findings. No further smoke rerun needed for this
+batch; extended/staging runs are separate, not authorized here. No new
+runtime code or migrations, no CI, PR, merge, or production activation.
