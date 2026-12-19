@@ -154,16 +154,19 @@ def _presentation(report, metric_key):
         elif kind in ("absolute change", "relative change"):
             metrics[key]["change" if kind == "absolute change" else "relative"] = _display(row)
         elif kind == "daily":
-            daily.setdefault(key, []).append({"date": row[3][:10], **_observation(row),
-                "number": Decimal(row[5]) if row[5] and row[6] == "measured" else None})
+            # Keep the validated minimized daily rows until we know which
+            # chart the user will actually see. All choices remain available.
+            daily.setdefault(key, []).append(row)
         else:
             supplemental.append({"label": label, "kind": kind, "definition": row[16], **_observation(row)})
     chart = None
     choices = [{"key": k, "label": metrics[k]["label"]} for k in daily]
     if daily:
         selected = metric_key if metric_key in daily else next((key for key, points in daily.items()
-            if any(p["number"] is not None for p in points)), next(iter(daily)))
-        points = daily[selected]
+            if any(row[5] and row[6] == "measured" for row in points)), next(iter(daily)))
+        points = [{"date": row[3][:10], **_observation(row),
+                   "number": Decimal(row[5]) if row[5] and row[6] == "measured" else None}
+                  for row in daily[selected]]
         values = [p["number"] for p in points if p["number"] is not None]
         plot = _chart_plot(points)
         chart = {"key": selected, "label": metrics[selected]["label"], "points": points,

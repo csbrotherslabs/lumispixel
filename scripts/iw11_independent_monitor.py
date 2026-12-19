@@ -3,7 +3,7 @@
 import argparse
 import hashlib
 import hmac
-import http.client
+from http.client import HTTPException
 import json
 import os
 import shutil
@@ -63,7 +63,7 @@ def probe_http(key, url, expected_hash=None):
         else:
             valid = len(body) <= 256 and json.loads(body) == {"status": "ok"}
         return row(key, "healthy", latency=latency) if valid else row(key, "unavailable", reason="unexpected_response")
-    except (OSError, urllib.error.URLError, http.client.HTTPException):
+    except (OSError, urllib.error.URLError, HTTPException):
         return row(key, "unhealthy", latency=min(round((time.monotonic()-start)*1000), 120000), reason="probe_failed")
     except (ValueError, UnicodeError):
         return row(key, "unavailable", reason="unexpected_response")
@@ -206,7 +206,7 @@ def deliver(db, origin, source, secret):
                 continue
             if status != 200 or json.loads(content).get("status") not in ("accepted", "duplicate"):
                 return False
-        except (OSError, urllib.error.URLError, http.client.HTTPException, ValueError, AttributeError):
+        except (OSError, urllib.error.URLError, HTTPException, ValueError, AttributeError):
             return False
         with db:
             db.execute("DELETE FROM pending WHERE id=?", (event_id,))
@@ -229,12 +229,36 @@ def notify(db, webhook, environment, readings):
                 if not 200 <= code < 300:
                     ok = False
                     continue
-            except (OSError, urllib.error.URLError, http.client.HTTPException):
+            except (OSError, urllib.error.URLError, HTTPException):
                 ok = False
                 continue
         with db:
             db.execute("INSERT INTO notified VALUES (?,?) ON CONFLICT(key) DO UPDATE SET status=excluded.status", (key, status))
     return ok
+
+
+def run_cycle(db, *, environment, source, origin, secret, webhook, heartbeat):
+    """One independent sampling cycle; no Django, broker, or app DB dependency."""
+    if environment not in ("dev", "prod") or source not in ("availability", "host"):
+        raise ValueError("invalid collector scope")
+    readings = availability_readings(origin) if source == "availability" else host_readings()
+    dropped = enqueue(db, environment, source, readings)
+    notified = notify(db, webhook, environment, readings)
+    delivered = deliver(db, origin, source, secret)
+    # Dead-man service is independent; completion of sampling != platform health.
+    try:
+        code, _ = http(heartbeat, body=b'{"status":"sampled"}', headers={"Content-Type":"application/json"})
+        heartbeat_ok = 200 <= code < 300
+    except (OSError, urllib.error.URLError, HTTPException):
+        heartbeat_ok = False
+    rejected = db.execute("SELECT count FROM rejected WHERE singleton=1").fetchone()[0]
+    pending, oldest = db.execute("SELECT count(*), min(observed) FROM pending").fetchone()
+    return {"source": source, "sampled": len(readings), "dropped": dropped,
+            "permanently_rejected_total": rejected,
+            "alert_delivery_ok": notified, "evidence_delivery_ok": delivered,
+            "heartbeat_ok": heartbeat_ok, "pending_count": pending,
+            "spool_drained": pending == 0,
+            "oldest_pending_age_seconds": max(0, int(time.time()) - oldest) if oldest is not None else None}
 
 
 def main():
@@ -264,21 +288,11 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db = open_spool(directory/f"{environment}-{args.source}.sqlite3")
         try:
-            readings = availability_readings(origin) if args.source == "availability" else host_readings()
-            dropped = enqueue(db, environment, args.source, readings)
-            notified = notify(db, webhook, environment, readings)
-            delivered = deliver(db, origin, args.source, secret)
-            # Dead-man service is independent; completion of sampling != platform health.
-            try:
-                code, _ = http(heartbeat, body=b'{"status":"sampled"}', headers={"Content-Type":"application/json"})
-                heartbeat_ok = 200 <= code < 300
-            except (OSError, urllib.error.URLError, http.client.HTTPException):
-                heartbeat_ok = False
-            rejected = db.execute("SELECT count FROM rejected WHERE singleton=1").fetchone()[0]
-            print(json.dumps({"source": args.source, "sampled": len(readings), "dropped": dropped, "permanently_rejected_total": rejected,
-                              "alert_delivery_ok": notified, "evidence_delivery_ok": delivered,
-                              "heartbeat_ok": heartbeat_ok}))
-            return 0 if notified and delivered and heartbeat_ok and not dropped else 1
+            result = run_cycle(db, environment=environment, source=args.source,
+                               origin=origin, secret=secret, webhook=webhook, heartbeat=heartbeat)
+            print(json.dumps(result))
+            return 0 if (result["alert_delivery_ok"] and result["evidence_delivery_ok"]
+                         and result["heartbeat_ok"] and not result["dropped"]) else 1
         finally:
             db.close()
 
@@ -290,3 +304,4 @@ if __name__ == "__main__":
         # Do not expose webhook URLs, secrets, system paths or provider responses.
         print("IW11 collector execution failed")
         raise SystemExit(1)
+

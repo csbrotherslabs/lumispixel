@@ -26,7 +26,9 @@ def eligible_employee(profile):
 
 
 def can_enter_internal(user, profile=None):
-    if not user.is_authenticated or not user.is_active:
+    # Lifecycle status is authoritative even when a legacy writer leaves
+    # is_active=True. Apply this before the administrative shortcut.
+    if not user.is_authenticated or not user.can_login:
         return False
     if user.is_superuser:
         return True
@@ -152,7 +154,7 @@ def has_capability(user, capability, profile=None):
         capability = Capability(capability)
     except (ValueError, TypeError):
         return False
-    if not user.is_authenticated or not user.is_active:
+    if not user.is_authenticated or not user.can_login:
         return False
     if user.is_superuser:
         return True

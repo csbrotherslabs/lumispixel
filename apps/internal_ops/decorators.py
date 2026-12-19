@@ -25,7 +25,7 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
 
-        if not request.user.is_active:
+        if not request.user.can_login:
             raise PermissionDenied("Active LumisPixel employee access is required.")
 
         # Load the employee relation in one query. Notification counts must
