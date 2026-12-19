@@ -148,3 +148,67 @@ unavailable in scratch, so actual live HTTP/database capacity, concurrency
 regression and extended results are pending local owner execution. No
 production capacity claim. Freeze discretionary CI; no merge or activation.
 Review smoke log and exact checkout SHA before accepting C or proceeding to D.
+
+
+## Owner smoke evidence and transport correction (2026-12-18)
+
+Owner reported 12/12 focused tests (0.005s), 6/6 existing IW14/IW15/IW16
+concurrency tests (29.129s). Independently parsed the supplied local smoke log:
+1/1 explicit test OK (661.805s), PostgreSQL server_version_num 190000,
+Win32/Python 3.12.7/LocMemCache, 1,000 seeded workspaces, 42 operations per
+pass. Exact local checkout SHA was not supplied; feature HEAD was
+`6b852cf4bb1cfe39d43bebd8989e0fab6368f4cb` when reviewing. No raw log committed.
+
+| Stage | Workers | Attempts | HTTP expected completions/s | HTTP 200 | Expected 403 | Unexpected | Peak cluster clients | Min ordinary free slots |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1 | 84 | 0.445 | 76 | 6 | 0 | 2 | 95 |
+| Sustained | 4 | 168 | 1.749 | 152 | 12 | 0 | 4 | 93 |
+| Peak | 8 | 336 | 3.440 | 304 | 24 | 0 | 9 | 88 |
+| Saturation probe | 12 | 504 | 5.193 | 456 | 36 | 0 | 10 | 87 |
+| Recovery | 2 | 168 | 0.887 | 152 | 12 | 0 | 3 | 94 |
+| Endurance smoke | 4 | not attempted after stop | — | — | — | — | — | — |
+
+All 1,260 attempted operations attained expected outcomes: 1,140 HTTP 200,
+90 intended 403 authorization denials and 30 service admission calls.
+The five executed stages proved one report admission row and one audit per
+stage; all returned to a one-client backend snapshot. No headroom stop, 100
+cluster max, 3 reserved, at most 10 sampled cluster client backends (including
+9 current test DB clients). No full-stage latency budget coverage: at 12 users,
+24 samples each for Command Center p95 2,645.24ms (400ms budget) and Reporting
+p95 2,508.21ms (500ms budget) exceeded existing diagnostic thresholds.
+The ramp correctly stopped, performed recovery, and did not attempt endurance.
+A successful test exit is not a complete capacity pass.
+
+### C.6.1 — Transport attribution correction
+
+The first run has a nearly constant HTTP delay even with one user: median of
+31 per-role HTTP scenario medians 2,247.62ms, smallest scenario median
+2,168.21ms, versus direct report admission p95 129.88ms. Even intentional
+403s have the same offset; low CPU (4.92s/184.37s baseline) and abundant DB
+headroom are inconsistent with attributing all of this to DB saturation.
+Batch B's serial in-process 1000-row p95 Command Center 68.03ms / Reporting
+105.55ms is further context, not a directly comparable HTTP SLO. The pattern
+is consistent with Windows localhost hostname/address-family fallback before
+an IPv4 live-server connection, but the original run did not instrument this,
+so this remains a hypothesis, not a proven bottleneck.
+
+Pin both Django live server and HTTP client to numeric IPv4 loopback
+127.0.0.1 (verify exact parsed origin). Explicitly connect and collect
+per-stage successful TCP connect p50/p95/p99/max/count separately, retaining
+all end-to-end HTTP latency, statuses, security checks, connection reserve,
+profile counts and preexisting thresholds. No latency subtraction, relaxed
+budget or runtime application change. This removes hostname fallback from
+the transport regardless of the eventual diagnosis. Do not rerun the
+extended profile until corrected smoke evidence is reviewed. If persistent
+delay remains, isolate TCP setup vs HTTP response/application timing and
+investigate via targeted evidence before any tuning. No resource intensive
+staging load or CI authorized.
+
+13/13 pure tests passed in scratch (0.003s), compileall passed, including new
+connect-timing test. Full Django and local PostgreSQL transport unavailable
+here; corrected HTTP results require owner rerun. The prior six domain
+concurrency tests are owner-reported and unaffected by this test-only
+correction; final exact-candidate gates remain required. Run focused tests
+and smoke commands above on updated feature branch, send exact HEAD and log.
+C acceptance remains pending; no move to D, no merge, CI or production
+activation.

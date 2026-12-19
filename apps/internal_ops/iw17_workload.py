@@ -70,6 +70,15 @@ def permitted(workers, snapshot):
     return available_slots(snapshot) >= workers + 4
 
 
+def connection_timing_summary(samples):
+    """Report successful TCP setup observations; full operation timing is unchanged."""
+    if not samples:
+        return {"samples": 0}
+    return {"samples": len(samples), "p50_ms": median(samples),
+            "p95_ms": percentile(samples, .95), "p99_ms": percentile(samples, .99),
+            "max_ms": max(samples)}
+
+
 def stage_summary(samples, elapsed):
     groups = defaultdict(list)
     for operation, ms, outcome in samples:

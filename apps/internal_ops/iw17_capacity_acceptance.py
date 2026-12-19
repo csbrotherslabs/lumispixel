@@ -4,6 +4,7 @@ import os
 import platform
 import sys
 from datetime import timedelta
+from time import perf_counter
 from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
@@ -19,7 +20,7 @@ from .iw3_fixtures import assert_test_database
 from .iw17_performance_acceptance import (
     EnterpriseReadFixture, SCENARIOS, User, connection_snapshot, emit,
 )
-from .iw17_workload import Operation, PROFILES, run_stage, workload
+from .iw17_workload import Operation, PROFILES, connection_timing_summary, run_stage, workload
 from .models import Department, InternalAuditEvent
 from .reporting.models import ReportRequest
 from .reporting.services import request_report
@@ -45,6 +46,10 @@ def rss_peak_bytes():
 
 @override_settings(SECURE_SSL_REDIRECT=False)
 class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
+    # Avoid hostname resolution / IPv6-to-IPv4 fallback on Windows for every
+    # fresh connection. The server and client use the same numeric address.
+    host = "127.0.0.1"
+
     def test_bounded_mixed_workload(self):
         assert_test_database()
         self.assertEqual(connection.vendor, "postgresql")
@@ -56,7 +61,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
         stages = PROFILES[profile]
         origin = urlsplit(self.live_server_url)
         self.assertEqual(origin.scheme, "http")
-        self.assertIn(origin.hostname, ("localhost", "127.0.0.1"))
+        self.assertEqual(origin.hostname, "127.0.0.1")
         self.assertIsNotNone(origin.port)
         # Transactional live server: all seeds committed and visible to independent
         # request connections. No TestCase outer transaction or unsafe sharing.
@@ -87,6 +92,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             "platform": sys.platform, "cache_backend": caches["default"].__class__.__name__,
             "database": connection.vendor, "mode": "local_threaded_wsgi_http_and_report_admission",
             "operations_per_pass": len(ops), "process_peak_rss_bytes": rss_peak_bytes(),
+            "http_transport": "ipv4_numeric_loopback_fresh_connection",
             "connections": capacity_snapshot()})
         failures = []
         ramp_stopped = False
@@ -96,6 +102,9 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                 continue
             token = uuid4()
             period = Period(self.end - timedelta(days=1), self.end)
+            # One list per worker; only that worker writes to it. Summarize
+            # after all workers have drained, without changing full latency.
+            connect_samples = [[] for _ in range(stage.workers)]
 
             def request(index, op):
                 if op.scenario == "report_admission":
@@ -110,6 +119,9 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                 # no externally supplied URLs. Each worker has its own session.
                 conn = http.client.HTTPConnection(origin.hostname, origin.port, timeout=15)
                 try:
+                    connect_start = perf_counter()
+                    conn.connect()
+                    connect_samples[index].append((perf_counter() - connect_start) * 1000)
                     conn.request("GET", paths[op.scenario], headers={"Cookie": cookies[index, op.role]})
                     response = conn.getresponse()
                     status = response.status
@@ -133,6 +145,8 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
 
             result = run_stage(stage, ops, request, capacity_snapshot)
             result["process_peak_rss_bytes"] = rss_peak_bytes()
+            result["http_connect_timing"] = connection_timing_summary(
+                [ms for worker in connect_samples for ms in worker])
             if result["state"] == "measured":
                 admission = next((row for row in result["operations"]
                                   if row["scenario"] == "report_admission"), None)

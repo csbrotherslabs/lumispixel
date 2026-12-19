@@ -1,5 +1,8 @@
 import unittest
-from .iw17_workload import Operation, Stage, available_slots, permitted, run_stage, stage_summary, workload
+from .iw17_workload import (
+    Operation, Stage, available_slots, connection_timing_summary, permitted,
+    run_stage, stage_summary, workload,
+)
 
 
 def snapshot():
@@ -34,6 +37,14 @@ class WorkloadTests(unittest.TestCase):
         row = result["operations"][0]
         self.assertEqual((row["p50_ms"], row["p95_ms"], row["p99_ms"]), (10.5, 19, 20))
         self.assertEqual(row["budget_observation"], "exceeded")
+
+    def test_connect_timing_is_separate_and_validated(self):
+        self.assertEqual(connection_timing_summary([]), {"samples": 0})
+        summary = connection_timing_summary([1, 2, 3, 4])
+        self.assertEqual(summary, {"samples": 4, "p50_ms": 2.5, "p95_ms": 4,
+                                   "p99_ms": 4, "max_ms": 4})
+        with self.assertRaises(ValueError):
+            connection_timing_summary([float("nan")])
 
     def test_fixed_rounds_complete_per_worker(self):
         ops = (Operation("admin", "a", 200), Operation("support", "a", 403))
