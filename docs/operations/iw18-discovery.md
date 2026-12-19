@@ -40,3 +40,6 @@ B: exact installed environment advisory scan where unavailable; sanitized versio
 D: authorized provider restore to isolated target, timestamps, verifier and integrity results, backup/PITR and approved RPO/RTO targets; never live destructive recovery.
 E: separate monitoring failure domain confirmation and external alert/heartbeat receipt, expiry and recovery timestamps; no secret/webhook disclosure.
 G: owner final CI authorization; separate merge/deploy authorization. Staging/provider access not established, do not mark missing evidence successful. Request only new necessary evidence as each batch begins. No runtime changes or tests performed at discovery.
+
+## Owner decision
+Owner approved IW18.1 discovery and proposed architecture and authorized Batch A on the existing branch. See [Batch A release governance](iw18-batch-a.md) for current disposition and required owner evidence. No CI, merge or production authorization.
