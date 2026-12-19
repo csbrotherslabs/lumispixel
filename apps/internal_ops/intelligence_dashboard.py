@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from django.urls import reverse
 from django.db.models import Q, F
 from django.utils import timezone
+from django.template.defaultfilters import date as template_date
 from .access import has_capability, can_enter_internal
 from .intelligence_contracts import REGISTRY, FINANCE_ADMIN, Reading, growth_percent
 from .intelligence_snapshots import _current_day, _valid_dimension
@@ -178,6 +179,26 @@ def _summary(rows,key,starts,now,dimension=""):
         "observed_at":min((r.calculated_at for r in selected),default=None)}
 
 
+
+def _format_trend_days(charts):
+    """Format each displayed UTC calendar day once per request and label shape.
+
+    All authorized chart rows and dates remain present; no shared cache or
+    changes to evidence, locale, scope, or the existing template date filter.
+    """
+    full, short = {}, {}
+    for chart in charts:
+        for point in chart["points"]:
+            day = point["day"]
+            if day not in full:
+                full[day] = template_date(day, "M j, Y")
+            point["day_label"] = full[day]
+            if chart["coverage"]:
+                if day not in short:
+                    short[day] = template_date(day, "M j")
+                point["day_short_label"] = short[day]
+
+
 def dashboard_intelligence(actor,profile,requested_days):
     # Caller is the authenticated internal decorator; refresh is per request.
     if not can_enter_internal(actor,profile):
@@ -262,6 +283,7 @@ def dashboard_intelligence(actor,profile,requested_days):
         for p in points:
             p["height"]=max(1,int(100*p["value"]/maximum)) if maximum and p["value"] is not None and p["value"]>0 else 0
         charts.append({"label":REGISTRY[key].label,"points":points,"maximum":_format(maximum,REGISTRY[key].unit),"coverage":sum(p["value"] is not None for p in points)})
+    _format_trend_days(charts)
     department_counts={}
     if _allowed(actor,profile,"employee.by_department"):
         for (key,start,dim),row in rows.items():

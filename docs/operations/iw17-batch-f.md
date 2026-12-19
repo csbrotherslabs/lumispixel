@@ -213,3 +213,92 @@ python -m pip check
 Expected focused 28 executions. No repeat previous attribution run while
 unchanged. Submit sanitized contrast log and dependency integrity result.
 Advisory evidence still pending; no discretionary CI, merge or activation.
+
+## F.3.2 — Owner connection contrast evidence (2026-12-18)
+
+Owner reported focused 28/28 passing (0.025s). Independently parsed submitted
+`iw17-connection-contrast.log`: explicit test 1/1 OK (80.921s), 
+four counterbalanced direct WSGI stages, 12 workers each, 504 attempts each.
+Local exact SHA unprovided; verified remote feature
+`e4e1f5e7615e2ce028d3fefa593840e16fe06e9e`. All 2,016 attempts expected
+(1,824 success, 144 intentional denials, 48 service admissions), 1,968 paired
+read phase observations, four unique report/audit and drain validations.
+No headroom stop; peak sampled 13 ordinary client backends, min 84 free
+slots, one before/after. No sampled Lock/LWLock; brief Client/IO observed.
+No raw log committed.
+
+| Condition | Time s | Expected ops/s | New read connections | Command p95 ms | Reporting p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fresh A | 24.383 | 20.67 | 492 | 963.79 | 1241.73 |
+| Reuse A | 14.366 | 35.08 | 12 | 1382.83 | 919.92 |
+| Reuse B | 14.687 | 34.32 | 12 | 1371.96 | 793.44 |
+| Fresh B | 21.377 | 23.58 | 492 | 1065.53 | 1186.45 |
+
+Matching two passes each, reuse reduced observed new read connections by
+97.56% (984 to 24), combined elapsed 45.760s to 29.053s (36.51% reduction),
+aggregate expected throughput 22.03 to 34.70/s (57.51% improvement).
+Combined process CPU 46.70 to 29.14s; roughly one CPU-second per elapsed
+second in both modes, but not measured host utilization. All conditions
+still breach original diagnostic budgets 400/500. Reporting p95 improved
+in both reuse passes while Command p95 worsened in both; do not present
+throughput improvement as per-route latency remediation. Command reused
+median application wall 1048.89/1116.00ms with SQL execute medians
+32.19/26.40ms, thread CPU medians 54.69/62.50ms; the residual is consistent
+with local scheduling/CPU contention but neither GIL contention nor
+specific template CPU cost proven by this log. Reporting reused p95
+793–920ms, SQL execute p95 634.87–656.21ms, zero observed reconnects for
+Reporting, so remaining DB/application contention is not explained by
+connection setup. Single-process WSGI on Windows is not configured Gunicorn
+gthread multiprocess topology (repository defaults up to four workers,
+two threads each; actual deployment settings unknown). No HTTP or
+production SLO claims from direct WSGI contrast.
+
+## F.4.1 / F.5.1 — Narrow presentation work reductions
+
+Source review found two avoidable per-request costs consistent with CPU
+pressure; neither is established as the dominant tail-latency cause.
+Implement bounded, output-preserving corrections rather than changing
+authorization, audit, queries, snapshots, template layout or worker
+configuration:
+
+- Command Center renders up to four 90-day daily tables and potentially
+  four bar charts, formatting each repeated UTC day separately. Cache
+  the two existing Django date-filter formats only in the current
+  authorized chart projection. All daily rows, measured zero, missing
+  states, chart titles, locale, definitions and no-store remain; at
+  four 90-day charts with coverage, 720 formatting calls become at most
+  180 (75% reduction); no-measurement case 360 become 90. No shared cache
+  or per-user authorization state. Keep original day values available.
+- Reporting workspace already builds a validated minimized snapshot
+  containing every authorized daily row. Group rows by metric, preserve
+  all choices and the measured-zero-aware default selection, then
+  materialize observation dictionaries and Decimal values only for the
+  selected daily chart. Preserve summary cards, prior/change/lineage,
+  supplemental rows, all chart points and export/snapshot/hash contract.
+  No query or fresh identity/permission check removed. Explicit metric
+  selection, stale/suppressed/missing state and signed/zero values
+  are preserved. No change to source evidence or report artifacts.
+
+Four new Django SimpleTestCase regressions cover date-format count and exact
+display parity, no-coverage rows, selected chart observation count, zero,
+signed value, missing/stale/suppressed and explicit/default selection.
+Scratch compilation passed, 800 exact before/after comparisons of the
+actual pure reporting presentation function with synthetic minimized rows
+passed (AST-isolated execution, not Django); 25/25 existing pure helpers
+passed (0.018s). No Django runtime or after-change latency measured here.
+Do not claim existing p95 remediation or production performance gains.
+Owner-local commands from exact updated branch:
+```
+git rev-parse HEAD
+python manage.py test apps.internal_ops.test_iw17_presentation_remediation apps.internal_ops.test_iw5_dashboard apps.internal_ops.test_iw15_workspace apps.internal_ops.test_iw15_business --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw17_connection_reuse_acceptance --settings=config.settings_test --noinput > iw17-connection-contrast-after.log 2>&1
+python -m pip check
+```
+Repeat matched contrast only because the two presentation paths changed.
+Compare against the recorded matched conditions, retain both budget
+breaches if persistent. No speculative query/authorization cuts or runtime
+config changes; if residual single-process contention remains, explicitly
+carry it to separately authorized representative multiprocess staging
+capacity acceptance, along with original 2-user local qualification and
+required final CI. No approval, merge, CI or production changes here.
+Dependency integrity/advisory evidence not yet supplied.

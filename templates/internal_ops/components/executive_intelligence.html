@@ -46,12 +46,12 @@
                 {% if chart.coverage %}
                 <small class="iw5-chart-scale">Daily scale: 0 – {{ chart.maximum }}</small>
                 <div class="iw5-bars" aria-hidden="true">
-                    {% for point in chart.points %}<div class="iw5-bar-slot" data-status="{{ point.status }}" data-height="{{ point.height }}" title="{{ point.day|date:'M j' }}: {{ point.display }} ({{ point.status }})"><span class="iw5-bar" style="--iw5-height:{{ point.height }}%"></span></div>{% endfor %}
+                    {% for point in chart.points %}<div class="iw5-bar-slot" data-status="{{ point.status }}" data-height="{{ point.height }}" title="{{ point.day_short_label }}: {{ point.display }} ({{ point.status }})"><span class="iw5-bar" style="--iw5-height:{{ point.height }}%"></span></div>{% endfor %}
                 </div>
                 <div class="iw5-chart-axis"><span>{{ intelligence.start|date:"M j" }}</span><span>{{ intelligence.end|date:"M j" }}</span></div>
                 {% else %}<div class="iw5-chart-empty">No daily observations for this period.</div>{% endif %}
                 <details class="iw5-definition"><summary>View daily values</summary>
-                    <div class="lp-internal-table-region iw5-chart-table" role="region" aria-label="{{ chart.label }} daily values" tabindex="0"><table class="lp-internal-table"><thead><tr><th scope="col">UTC day</th><th scope="col">Value</th><th scope="col">Status</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.day|date:"M j, Y" }}</td><td>{{ point.display }}</td><td>{{ point.status|capfirst }}</td></tr>{% endfor %}</tbody></table></div>
+                    <div class="lp-internal-table-region iw5-chart-table" role="region" aria-label="{{ chart.label }} daily values" tabindex="0"><table class="lp-internal-table"><thead><tr><th scope="col">UTC day</th><th scope="col">Value</th><th scope="col">Status</th></tr></thead><tbody>{% for point in chart.points %}<tr><td>{{ point.day_label }}</td><td>{{ point.display }}</td><td>{{ point.status|capfirst }}</td></tr>{% endfor %}</tbody></table></div>
                 </details>
             </article>
             {% endfor %}
