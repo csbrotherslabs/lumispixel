@@ -205,6 +205,11 @@ MODULE_CAPABILITIES = {
 def module_access(user, profile):
     grants = {name: has_capability(user, cap, profile)
               for name, cap in MODULE_CAPABILITIES.items()}
+    # These workspaces are entry-accessible today; records/actions inside them
+    # retain their existing scoped authorization. State this explicitly for
+    # navigation instead of granting unknown module keys by fallback.
+    entry = can_enter_internal(user, profile)
+    grants.update(dict.fromkeys(("dashboard", "tickets", "employees", "approvals", "audit"), entry))
     grants["reporting"] = bool(grants["reporting"] and user.can_login
         and user.account_status == user.AccountStatus.ACTIVE and user.email_verified
         and not user.required_password_reset)

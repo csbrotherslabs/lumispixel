@@ -2,10 +2,50 @@
 {% load static %}
 {% block title %}New Approval | LumisPixel Internal{% endblock %}
 {% block page_title %}New Approval Request{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_governance.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_governance.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_approvals.css' %}">{% endblock %}
 {% block content %}
-<div class="gov-page opx-page"><div class="gov-breadcrumb"><a href="{% url 'internal_ops:approvals' %}">Approvals</a> / New request</div>
-<section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">Sensitive action control</span><h1>Request approval</h1><p>Submit a review-only governance request. Use AI or Billing Operations for executable credit and plan requests.</p></div><div class="opx-hero__aside"><span>Approval workflow</span><strong>Authorization before execution</strong><small>Submitting a request does not execute the action. An authorized reviewer must approve it first.</small><a class="gov-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to approvals</a></div></section>
-<div class="gov-detail-grid"><section class="gov-card opx-surface opx-form-surface lp-internal-panel"><form method="post" class="gov-form opx-standard-form lp-internal-form">{% csrf_token %}<div class="gov-form-grid"><label>Action type<select name="kind" required><option value="">Select action type</option>{% for value,label in kind_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label><label>Risk level<select name="risk_level" required>{% for value,label in risk_choices %}<option value="{{ value }}" {% if value == 'medium' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label></div><label>Request title<input name="title" maxlength="180" required placeholder="Example: Review a sensitive operational exception"></label><label>Business reason<textarea name="reason" rows="5" required placeholder="Explain why the action is needed, customer/business impact, and relevant context."></textarea></label><div class="gov-form-grid"><label>Target type <small>Optional</small><input name="target_type" maxlength="80" placeholder="accounts.User, billing.Subscription, EmployeeProfile..."></label><label>Target ID <small>Optional</small><input name="target_id" maxlength="100" placeholder="UUID, customer ID, employee ID..."></label></div><label>Approver department <small>Leave blank for Executive / administrator review</small><select name="approver_department"><option value="">Executive / administrator</option>{% for department in departments %}<option value="{{ department.pk }}">{{ department.name }}</option>{% endfor %}</select></label><label>Proposed changes <small>Optional JSON object; use explicit field/value pairs where possible</small><textarea name="proposed_changes" rows="8" placeholder='{"ai_credits": 20000, "expires": null}'></textarea></label><div class="gov-callout"><strong>Approval is authorization, not execution.</strong> Approving this request will not automatically modify a customer, employee, plan, credit balance, or other domain record. This form creates review-only requests; no manual execution is available.</div><button class="gov-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">Submit approval request</button></form></section><aside class="gov-card opx-surface gov-guidance lp-internal-panel"><span class="li-kicker">Governance guidance</span><h2>When to request approval</h2><p>Use approvals for actions that materially affect customer access, money, entitlements, security, employee permissions, or sensitive data.</p><ul><li>AI credit grants: use AI Operations</li><li>Managed plan overrides: use Billing Operations</li><li>Account restriction or suspension</li><li>Employee access changes</li><li>Sensitive data exports</li></ul></aside></div>
+<div class="gov-page iw16-approvals">
+  <nav class="gov-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'internal_ops:approvals' %}">Approvals</a> / <span aria-current="page">New request</span></nav>
+  <section class="lp-internal-header lp-internal-header--hero iw16-approval-hero">
+    <div><h1>Request approval</h1><p>Submit a review-only request for an independent governance decision.</p></div>
+    <div class="gov-actions iw16-approval-actions"><a class="gov-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to approvals</a></div>
+  </section>
+  <form method="post" class="gov-form lp-internal-form iw16-approval-form iw16-approval-create">
+    {% csrf_token %}
+    {% if form_error %}<div class="gov-callout iw16-approval-error" role="alert">{{ form_error }}</div>{% endif %}
+    <div class="iw16-request-columns">
+      <section class="gov-card lp-internal-panel iw16-request-panel" aria-labelledby="request-details">
+        <h2 id="request-details">Request details</h2>
+      <div class="gov-form-grid">
+        <label for="approval-kind">Action type<select id="approval-kind" name="kind" required><option value="">Select action type</option>{% for value,label in kind_choices %}<option value="{{ value }}" {% if form_values.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label for="approval-risk">Risk level<select id="approval-risk" name="risk_level" required>{% for value,label in risk_choices %}<option value="{{ value }}" {% if form_values.risk_level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      </div>
+      <label for="approval-title">Request title<input id="approval-title" name="title" maxlength="180" required value="{{ form_values.title }}" placeholder="Briefly describe the request"></label>
+      <label for="approval-reason">Business reason<textarea id="approval-reason" name="reason" rows="3" maxlength="4000" required placeholder="Why is this needed, and what is the business impact?">{{ form_values.reason }}</textarea></label>
+      <label for="approval-outcome"><span>Requested outcome <small>Optional</small></span><textarea id="approval-outcome" name="requested_outcome" rows="3" maxlength="2000" placeholder="Describe the proposed outcome in business terms.">{{ form_values.requested_outcome }}</textarea></label>
+      </section>
+      <section class="gov-card lp-internal-panel iw16-request-panel" aria-labelledby="review-routing">
+        <h2 id="review-routing">Review routing</h2>
+        <label for="approval-department">Approver department<select id="approval-department" name="approver_department" aria-describedby="approval-routing-help"><option value="">Executive / administrator</option>{% for department in departments %}<option value="{{ department.pk }}" {% if form_values.approver_department == department.pk|stringformat:"s" %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></label>
+        <p id="approval-routing-help" class="iw16-approval-help">Sensitive requests require high or critical risk and Executive review.</p>
+      <fieldset class="iw16-approval-fieldset">
+        <legend>Related record <small>Optional</small></legend>
+        <div class="iw16-request-reference">
+          <label for="approval-target-type">Record type<select id="approval-target-type" name="target_type"><option value="">No record type selected</option>{% for value,label in reference_types %}<option value="{{ value }}" {% if form_values.target_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <label for="approval-target-id">Record reference<input id="approval-target-id" name="target_id" maxlength="100" value="{{ form_values.target_id }}" placeholder="Reference from an authorized record"></label>
+        </div>
+        <p class="iw16-approval-help">Use a reference you already have access to. A reference does not grant access or verify the record.</p>
+      </fieldset>
+      </section>
+    </div>
+    <div class="gov-card lp-internal-panel iw16-request-footer">
+      <div class="gov-callout iw16-approval-notice"><i class="bi bi-shield-lock" aria-hidden="true"></i><div><strong>Approval is authorization, not execution.</strong><p>Use the relevant domain operations page for governed changes; this form only requests independent review.</p></div></div>
+      <div class="gov-actions iw16-approval-form-actions">
+        <a class="gov-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}">Cancel</a>
+        <button class="gov-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">Submit approval request</button>
+      </div>
+    </div>
+  </form>
 </div>
 {% endblock %}

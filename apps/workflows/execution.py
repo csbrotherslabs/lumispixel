@@ -1,8 +1,9 @@
 """Database-owned workflow attempts, with fenced transactional completion."""
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from apps.automation.execution_contracts import retry_delay, stale_claim_age
+from apps.automation.execution_contracts import OUTCOME_UNKNOWN, has_active_attempt, retry_delay, stale_claim_age
 from apps.automation.failure_policy import permanent_failure
 from .models import AutomationExecution as Execution, WorkflowAttempt
 
@@ -45,10 +46,21 @@ def finish(row, status, error="", message="", *, interrupted=False):
         raise RuntimeError("Missing active workflow attempt")
 
 
+def _quarantine(row):
+    row.status = Execution.Status.FAILED
+    row.error = OUTCOME_UNKNOWN
+    row.finished_at = timezone.now()
+    row.available_at = None
+    row.save(update_fields=["status", "error", "finished_at", "available_at"])
+
+
 @transaction.atomic
 def execute_claim(execution_id, number, handler):
     row = Execution.objects.select_for_update(of=("self",)).select_related("rule", "photographer").get(pk=execution_id)
     if row.status != Execution.Status.RUNNING or row.attempts != number:
+        return row.status
+    if row.started_at is None or not has_active_attempt(row.attempt_history, number):
+        _quarantine(row)
         return row.status
     try:
         with transaction.atomic():
@@ -68,15 +80,12 @@ def recover_stale(limit=100):
     cutoff = timezone.now() - stale_claim_age()
     with transaction.atomic():
         rows = list(Execution.objects.select_for_update(skip_locked=True).filter(
-            status=Execution.Status.RUNNING, started_at__lte=cutoff).order_by("started_at", "pk")[:limit])
+            Q(started_at__lte=cutoff) | Q(started_at__isnull=True), status=Execution.Status.RUNNING).order_by("started_at", "pk")[:limit])
         for row in rows:
             # Historical RUNNING rows predate the committed-claim contract;
             # do not infer that their business effects rolled back.
-            if not WorkflowAttempt.objects.filter(execution=row, number=row.attempts, finished_at__isnull=True).exists():
-                row.status = Execution.Status.FAILED
-                row.error = "LegacyExecutionOutcomeUnknown"
-                row.finished_at = timezone.now()
-                row.save(update_fields=["status", "error", "finished_at"])
+            if row.started_at is None or not has_active_attempt(row.attempt_history, row.attempts):
+                _quarantine(row)
                 continue
             status = Execution.Status.FAILED if row.attempts >= row.max_attempts else Execution.Status.RETRY
             finish(row, status, "WorkerInterrupted", interrupted=True)

@@ -15,6 +15,7 @@
   {% if preview_ready %}<div class="reporting-context">{% if prior_start %}<i class="bi bi-calendar3" aria-hidden="true"></i><span>Compared with {{ prior_start }} – {{ prior_end_inclusive }} UTC</span>{% else %}<span>{{ scope }}</span>{% endif %}</div>{% endif %}
   </section>
   {% if preview_ready %}
+  {% if source_module %}<p><a href="{{ source_module.url }}">Open source workspace: {{ source_module.name }}</a></p>{% endif %}
   {% if headline %}
   <div class="lp-internal-metrics reporting-kpis reporting-kpis--{{ headline|length }}" aria-label="Key performance indicators">
   {% for metric in headline %}

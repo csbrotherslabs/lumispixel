@@ -298,3 +298,51 @@
     .li-body .iw513-page .iw513-command .iw513-metric-footer .iw5-definition summary,
     .li-body .iw513-page .iw513-command .iw513-metric-footer .iw5-link {min-height:40px}
 }
+
+/* IW16 navigation uses the same shell on overview and operational priorities. */
+.li-body .iw16-command-nav { display:flex; flex-wrap:wrap; gap:var(--lp-space-2); padding:var(--lp-space-2); }
+
+/* IW16 shared Command Center header and section navigation. */
+.li-body .iw513-page .iw513-hero { margin:0; }
+.li-body .iw513-page .iw16-hero-copy { display:grid; gap:var(--lp-space-2); min-width:0; }
+.li-body .iw513-page .iw16-hero-copy h1 { margin:0; }
+.li-body .iw16-command-nav { align-items:stretch; }
+.li-body .iw16-command-nav .lp-button {
+    min-height:var(--lp-control-height); min-width:0; max-width:100%;
+    width:auto; white-space:normal; line-height:var(--lp-leading-caption);
+    padding-inline:var(--lp-space-4);
+}
+.li-body .iw16-command-nav .lp-button:focus-visible {
+    outline:2px solid var(--lp-text-brand); outline-offset:2px; box-shadow:var(--lp-focus-ring);
+}
+.li-body .iw513-access-summary { grid-template-columns:minmax(0,1fr); }
+/* Local theme compatibility only; retain accepted warm light surfaces. */
+.li-body[data-workspace-theme="dark"] .iw513-page {
+    --iw513-gold:var(--li-nav-gold);
+    --iw513-edge:var(--lp-color-border);
+    --iw513-muted:var(--lp-text-secondary);
+    --iw513-paper:var(--lp-color-surface-elevated);
+}
+.li-body[data-workspace-theme="dark"] .iw513-shortcut a:hover { background:var(--lp-color-page); }
+.li-body[data-workspace-theme="dark"] .iw513-shortcut-icon { background:var(--lp-color-page); color:var(--iw513-gold); }
+.li-body[data-workspace-theme="dark"] .iw513-status { color:var(--lp-text-success); }
+.li-body[data-workspace-theme="dark"] .iw513-page [data-status="stale"] .iw513-status { color:var(--lp-text-warning); }
+.li-body[data-workspace-theme="dark"] .iw513-page [data-status="unavailable"] .iw513-status { color:var(--lp-text-secondary); }
+.li-body[data-workspace-theme="dark"] .iw513-activity .li-activity-list strong { color:var(--lp-text-primary); }
+.li-body[data-workspace-theme="dark"] .iw513-activity .li-activity-list :is(span,time,.li-empty) { color:var(--lp-text-secondary); }
+@media(max-width:560px) {
+    .li-body .iw16-command-nav { display:grid; grid-template-columns:minmax(0,1fr); }
+    .li-body .iw16-command-nav .lp-button { width:100%; justify-content:flex-start; }
+}
+
+/* IW16 Batch E browser correction: resolve foregrounds at the themed body,
+   not through root-computed legacy text aliases. */
+.li-body[data-workspace-theme="dark"] .iw16-command-nav .lp-button--ghost {
+    color: var(--lp-text-secondary);
+    background: var(--lp-color-surface);
+    transition: none;
+}
+.li-body[data-workspace-theme="dark"] .iw16-command-nav .lp-button--ghost:is(:hover,:focus-visible) {
+    color: var(--lp-text-primary);
+    background: var(--lp-color-page);
+}

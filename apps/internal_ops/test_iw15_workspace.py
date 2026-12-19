@@ -71,6 +71,18 @@ class ReportingWorkspaceTests(TestCase):
         self.client.force_login(self.customer)
         self.assertEqual(self.get().status_code,403)
 
+    def test_iw16_preview_source_link_requires_independent_module_access(self):
+        self.client.force_login(self.support)
+        response = self.get(tab="catalog", report="GR01")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Open source workspace:")
+        self.assertEqual(self.client.get(reverse("internal_ops:growth")).status_code, 403)
+        self.client.force_login(self.admin)
+        response = self.get(tab="catalog", report="GR01")
+        self.assertContains(response, 'href="' + reverse("internal_ops:growth") +
+                            '">Open source workspace: Growth Intelligence</a>')
+        self.assertEqual(self.client.get(reverse("internal_ops:growth")).status_code, 200)
+
     def test_period_and_currency_validation_and_source_minimization(self):
         self.client.force_login(self.admin)
         for params in ({"start":"bad","end":"2020-01-01"},{"start":"2020-01-01","end":"2020-05-01"},

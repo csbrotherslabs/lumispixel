@@ -1,6 +1,6 @@
 <div class="iw5-command iw513-command">
     <section class="iw5-toolbar" aria-label="Reporting controls">
-        <div><span class="iw5-eyebrow">Intelligence overview</span><h2>Business performance</h2>
+        <div><h2>Business performance</h2>
             <p>{{ intelligence.start|date:"M j, Y" }} – {{ intelligence.end|date:"M j, Y" }} · Closed UTC days</p>
             <p>Current observations: {{ intelligence.today|date:"M j, Y" }} UTC · Stocks are independent of reporting period.</p>
         </div>
@@ -21,7 +21,7 @@
     {% endif %}
     {% if intelligence.attention %}
     <section class="iw5-attention iw513-attention" aria-labelledby="iw5-attention-heading">
-        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Operational oversight</span><h2 id="iw5-attention-heading">Executive attention</h2></div>
+        <div class="iw5-section-head"><div><h2 id="iw5-attention-heading">Executive attention</h2></div>
             <div class="iw513-attention-summary"><span>{{ intelligence.attention_summary.review }} to review</span><span>{{ intelligence.attention_summary.stale }} stale</span><span>{{ intelligence.attention_summary.unavailable }} unavailable</span></div>
         </div>
         <p class="iw513-attention-note">Indicator types, not distinct incidents. Open modules to verify live records.</p>
@@ -38,7 +38,7 @@
     {% endif %}
     {% if intelligence.charts %}
     <section class="iw5-trends" aria-labelledby="iw5-trends-heading">
-        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Historical intelligence</span><h2 id="iw5-trends-heading">Daily trends</h2></div><p>Closed-day observations; gaps indicate missing data, not zero.</p></div>
+        <div class="iw5-section-head"><div><h2 id="iw5-trends-heading">Daily trends</h2></div><p>Closed-day observations; gaps indicate missing data, not zero.</p></div>
         <div class="iw5-chart-grid">
             {% for chart in intelligence.charts %}
             <article class="iw5-chart lp-internal-panel">
@@ -61,7 +61,7 @@
 
     {% if intelligence.sections %}
     <section class="iw513-operations" aria-labelledby="iw513-operations-title">
-        <div class="iw5-section-head"><div><span class="iw5-eyebrow">Explore the business</span><h2 id="iw513-operations-title">Operational performance</h2></div><p>Expand a section for detailed indicators, definitions and reporting coverage.</p></div>
+        <div class="iw5-section-head"><div><h2 id="iw513-operations-title">Operational performance</h2></div><p>Expand a section for detailed indicators, definitions and reporting coverage.</p></div>
         {% for section in intelligence.sections %}
         <details class="iw513-domain" {% if not intelligence.headline %}open{% endif %}>
             <summary>

@@ -6,6 +6,7 @@ from django.http import Http404
 from django.utils.cache import add_never_cache_headers
 
 from .access import can_enter_internal, has_capability, module_access
+from .navigation import navigation_groups, visible_modules
 
 
 def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=False):
@@ -54,6 +55,9 @@ def internal_employee_required(view_func=None, *, conceal_ineligible_assignment=
 
         request.employee_profile = profile
         request.internal_module_access = module_access(user, profile)
+        route = getattr(getattr(request, "resolver_match", None), "url_name", None)
+        request.internal_visible_modules = visible_modules(request.internal_module_access, route)
+        request.internal_navigation_groups = navigation_groups(request.internal_visible_modules)
         # Every internal document uses its own navigation and no marketing catalog.
         request._internal_shell = True
         response = view_func(request, *args, **kwargs)

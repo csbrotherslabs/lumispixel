@@ -28,6 +28,16 @@
         }
     };
 
+    // Reveal the active module in the nav's own scroll area, without moving focus.
+    const revealActiveModule = () => {
+        const active = nav?.querySelector('[aria-current="location"]');
+        if (!active || !nav.clientHeight) return;
+        const container = nav.getBoundingClientRect();
+        const item = active.getBoundingClientRect();
+        if (item.top < container.top) nav.scrollTop -= container.top - item.top;
+        else if (item.bottom > container.bottom) nav.scrollTop += item.bottom - container.bottom;
+    };
+
     const setDesktop = () => {
         body.classList.remove('is-mobile-nav-open');
         body.classList.toggle('is-sidebar-collapsed', collapsed);
@@ -38,6 +48,7 @@
         main.inert = false;
         if (skipLink) skipLink.inert = false;
         setExpandedState(!collapsed);
+        revealActiveModule();
         opener = null;
     };
 
@@ -67,6 +78,7 @@
         sidebar.inert = false;
         setExpandedState(true);
         mobileClose?.focus();
+        revealActiveModule();
         main.inert = true;
         if (skipLink) skipLink.inert = true;
     };

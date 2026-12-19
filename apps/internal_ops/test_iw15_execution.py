@@ -357,3 +357,22 @@ class ReportExecutionTests(TestCase):
         self.assertTrue(InternalAuditEvent.objects.filter(action="iw15.report.retry",target_id=str(row.pk)).exists())
         self.assertTrue(execute(row.pk))
         self.assertEqual(row.runs.count(),2)
+
+
+    @override_settings(CELERY_BROKER_URL="memory://")
+    def test_iw16_dispatch_failure_preserves_private_report_request(self):
+        from .tasks import scan_internal_reports
+        row = self.admission()
+        with patch("apps.internal_ops.tasks.execute_internal_report.delay",
+                   side_effect=RuntimeError("synthetic broker unavailable")) as dispatch:
+            self.assertEqual(scan_internal_reports(), 0)
+            dispatch.assert_called_once_with(str(row.pk))
+        self.assertIn(row.pk, due_ids())
+        self.assertFalse(row.runs.exists())
+        self.assertFalse(ReportArtifact.objects.filter(request=row).exists())
+        with patch("apps.internal_ops.tasks.execute_internal_report.delay") as dispatch:
+            self.assertEqual(scan_internal_reports(), 1)
+            dispatch.assert_called_once_with(str(row.pk))
+        self.assertTrue(execute(row.pk))
+        self.assertFalse(execute(row.pk))
+        self.assertEqual(ReportArtifact.objects.filter(request=row).count(), 1)

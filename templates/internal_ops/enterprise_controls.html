@@ -1,0 +1,42 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}Governance controls | LumisPixel Internal{% endblock %}
+{% block page_title %}Governance controls{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_command_center.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_operational_priorities.css' %}">{% endblock %}
+{% block content %}
+<div class="iw513-page iw16-priorities iw16-governance">
+  {% include "internal_ops/components/command_center_header.html" with heading="Governance controls" description="Review configuration states and safeguards before authorizing changes." only %}
+  {% include "internal_ops/components/command_center_navigation.html" with selected="governance" %}
+  <section class="lp-internal-panel iw16-priority-group iw16-activation" aria-labelledby="iw16-activation">
+    <header class="iw16-priority-heading"><h2 id="iw16-activation">Activation review required</h2></header>
+    <p>These states describe this web process only, not worker, schedule or provider readiness, policy compliance or production approval. No controls can be changed here.</p>
+    <p>Before activation, confirm independent approval, retention and privacy requirements, recovery evidence and rollback. Investigate missing or unexpected settings.</p>
+  </section>
+  <div class="iw16-priority-grid">
+    {% for group in controls %}
+    <section class="lp-internal-panel iw16-priority-group" aria-labelledby="iw16-controls-{{ forloop.counter }}">
+      <header class="iw16-priority-heading"><h2 id="iw16-controls-{{ forloop.counter }}">{{ group.title }}</h2></header>
+      <ul class="iw16-priority-list">
+        {% for row in group.rows %}
+        <li class="iw16-priority-item">
+          <div class="iw16-priority-copy"><strong>{{ row.label }}</strong></div>
+          <div class="iw16-priority-time">{% include "photographer_workspace/components/badge.html" with label=row.state variant="neutral" only %}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+    <section class="lp-internal-panel iw16-priority-group" aria-labelledby="iw16-evidence">
+      <header class="iw16-priority-heading"><h2 id="iw16-evidence">Governance evidence</h2></header>
+      <ul class="iw16-priority-list">
+        <li class="iw16-priority-item"><div class="iw16-priority-copy"><a class="iw16-priority-record" href="{% url 'internal_ops:employees' %}">Employees</a><small>Access and organizational assignment</small></div></li>
+        <li class="iw16-priority-item"><div class="iw16-priority-copy"><a class="iw16-priority-record" href="{% url 'internal_ops:approvals' %}">Approvals</a><small>Independent review and governed execution</small></div></li>
+        <li class="iw16-priority-item"><div class="iw16-priority-copy"><a class="iw16-priority-record" href="{% url 'internal_ops:audit' %}">Audit</a><small>Recorded application evidence</small></div></li>
+        <li class="iw16-priority-item"><div class="iw16-priority-copy"><a class="iw16-priority-record" href="{% url 'internal_ops:iw13_overview' %}">Trust &amp; Safety</a><small>Retention review holds and compliance obligations</small></div></li>
+        <li class="iw16-priority-item"><div class="iw16-priority-copy"><a class="iw16-priority-record" href="{% url 'internal_ops:system' %}">System</a><small>Incident and recovery evidence</small></div></li>
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

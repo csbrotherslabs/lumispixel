@@ -3,9 +3,36 @@
 {% block title %}Audit Event | LumisPixel Internal{% endblock %}
 {% block page_title %}Audit Event{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_governance.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_audit.css' %}">{% endblock %}
 {% block content %}
-<div class="gov-page"><div class="gov-breadcrumb"><a href="{% url 'internal_ops:audit' %}">Audit trail</a> / Event {{ event.pk }}</div>
-<section class="gov-head lp-internal-header lp-internal-header--detail"><div><span class="li-kicker">{{ event.category_label }}</span><h1>{{ event.summary }}</h1><p>{{ event.created_at|date:"F j, Y g:i:s A" }} · <code>{{ event.action }}</code></p></div></section>
-<div class="gov-detail-grid"><section class="gov-card lp-internal-panel"><h2>Event details</h2><dl class="gov-info"><div><dt>Actor</dt><dd>{{ event.actor_label }}</dd></div><div><dt>Category</dt><dd>{{ event.get_category_display }}</dd></div><div><dt>Target type</dt><dd>{{ event.target_type|default:"—" }}</dd></div><div><dt>Target ID</dt><dd>{{ event.target_id|default:"—" }}</dd></div></dl></section><aside class="gov-card lp-internal-panel"><span class="li-kicker">Metadata</span><h2>Permitted event details</h2><p>Raw evidence is restricted to trusted administration.</p><pre class="gov-code">{{ metadata_pretty }}</pre></aside></div>
+<div class="gov-page iw16-audit">
+  <nav class="gov-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'internal_ops:audit' %}">Audit trail</a> / <span aria-current="page">Event {{ event.pk }}</span></nav>
+  <section class="gov-head lp-internal-header lp-internal-header--detail iw16-audit-hero">
+    <div><h1>{{ event.summary }}</h1><p><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"F j, Y g:i:s A" }}</time></p></div>
+    <span class="gov-chip">{{ event.category_label }}</span>
+  </section>
+  <div class="iw16-audit-detail-grid">
+    <section class="gov-card lp-internal-panel iw16-audit-detail-panel">
+      <h2>Event details</h2>
+      <dl class="gov-info">
+        <div><dt>Event ID</dt><dd>{{ event.pk }}</dd></div>
+        <div><dt>Category</dt><dd>{{ event.category_label }}</dd></div>
+        <div><dt>Actor</dt><dd>{{ event.actor_label }}</dd></div>
+        <div><dt>Target type</dt><dd>{{ event.target_type|default:"—" }}</dd></div>
+        <div><dt>Target ID</dt><dd>{{ event.target_id|default:"—" }}</dd></div>
+        <div><dt>Action</dt><dd><code>{{ event.action }}</code></dd></div>
+      </dl>
+      <a class="iw16-audit-text-link" href="{% url 'internal_ops:audit' %}?q={{ event.pk }}">Find this event in the audit trail</a>
+    </section>
+    <section class="gov-card lp-internal-panel iw16-audit-detail-panel">
+      <h2>Permitted event evidence</h2>
+      {% if event.metadata %}
+        <p class="iw16-audit-muted">Only allowlisted evidence fields are displayed.</p>
+        <pre class="gov-code">{{ metadata_pretty }}</pre>
+      {% else %}
+        {% include "photographer_workspace/components/empty_state.html" with icon="bi-shield-check" title="No additional evidence" description="No permitted metadata was recorded for this event." compact=True only %}
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

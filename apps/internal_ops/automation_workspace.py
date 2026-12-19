@@ -85,7 +85,7 @@ def execution_context(request, section):
             ambiguous=Q(status="failed", error="LegacyExecutionOutcomeUnknown"))
     else:
         model, stamp = AutomationJob, "created_at"
-        qs = model.objects.all()
+        qs = model.objects.annotate(ambiguous=Q(status="failed", error_code="LegacyExecutionOutcomeUnknown"))
     if status in model.Status.values:
         qs = qs.filter(status=status)
     else:

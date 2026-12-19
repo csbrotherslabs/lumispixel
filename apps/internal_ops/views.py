@@ -1,30 +1,31 @@
 from django.shortcuts import render
+from django.http import Http404
 
 from .decorators import internal_employee_required
 from .dashboard_activity import activity_preview
 from .models import Department, InternalAuditEvent
 from .intelligence_dashboard import dashboard_intelligence
+from .enterprise_controls import can_view_controls, enterprise_controls
+from .operational_priorities import SCOPES, operational_priorities
 from django.views.decorators.http import require_safe
-
-
-COMMAND_CENTER_MODULES = [
-    {"name": "Customers", "icon": "bi-people", "description": "Account support, customer history, usage, and service operations.", "group": "Operations", "url_name": "internal_ops:customers"},
-    {"name": "Tickets", "icon": "bi-ticket-perforated", "description": "Assigned work, queues, escalations, priorities, and SLAs.", "group": "Operations", "url_name": "internal_ops:tickets"},
-    {"name": "Employees", "icon": "bi-person-badge", "description": "Organization, departments, roles, access, and employee records.", "group": "People", "url_name": "internal_ops:employees"},
-    {"name": "Growth Intelligence", "icon": "bi-graph-up-arrow", "description": "Business growth and strategy.", "group": "Intelligence", "url_name": "internal_ops:growth"},
-    {"name": "AI Operations", "icon": "bi-stars", "description": "AI usage, processing health, costs, failures, and exceptions.", "group": "Intelligence", "url_name": "internal_ops:ai_operations"},
-    {"name": "Storage", "icon": "bi-hdd-stack", "description": "Logical storage and usage operations.", "group": "Intelligence", "url_name": "internal_ops:storage_operations"},
-    {"name": "Billing & Usage", "icon": "bi-credit-card", "description": "Plans, allowances, storage, credits, and customer economics.", "group": "Intelligence", "url_name": "internal_ops:billing_operations"},
-    {"name": "Reporting Center", "icon": "bi-file-earmark-bar-graph", "description": "Executive, financial, operational, support, and growth intelligence.", "group": "Intelligence", "url_name": "internal_ops:reporting"},
-    {"name": "Approvals", "icon": "bi-check2-square", "description": "Review authorized approval requests.", "group": "Governance", "url_name": "internal_ops:approvals"},
-    {"name": "Audit", "icon": "bi-shield-check", "description": "Sensitive actions, access history, approvals, and compliance records.", "group": "Governance", "url_name": "internal_ops:audit"},
-    {"name": "System", "icon": "bi-activity", "description": "Platform health, incidents, queues, integrations, and internal alerts.", "group": "Governance", "url_name": "internal_ops:system"},
-]
 
 
 @internal_employee_required
 @require_safe
 def dashboard(request):
+    section = request.GET.get("view")
+    # Authorize before access evidence or any configuration is loaded.
+    controls = enterprise_controls(request.user) if section == "governance" else None
+    priority_groups = None
+    if section == "priorities":
+        scope = request.GET.get("scope", "visible")
+        if scope not in SCOPES:
+            raise Http404("Unknown operational scope.")
+        # Complete fresh authorization and the bounded read before recording
+        # a successful section access. A rejected request must not look like
+        # an authorized operational handoff.
+        priority_groups = operational_priorities(request.user, scope)
+    show_controls = can_view_controls(getattr(request, "_internal_read_actor", request.user))
     profile = request.employee_profile
     if profile is not None:
         profile.record_access()
@@ -38,8 +39,23 @@ def dashboard(request):
         metadata={
             "user_id": str(request.user.pk),
             "superuser": request.user.is_superuser,
+            **({"section": section} if section in ("priorities", "governance") else {}),
         },
     )
+
+    if controls is not None:
+        request._standalone_presentation = True
+        return render(request, "internal_ops/enterprise_controls.html", {
+            "controls": controls, "show_governance_controls": True,
+        })
+
+    if section == "priorities":
+        request._standalone_presentation = True
+        return render(request, "internal_ops/operational_priorities.html", {
+            "priority_scope": scope,
+            "show_governance_controls": show_controls,
+            "priority_groups": priority_groups,
+        })
 
     # Department catalog is visible to internal employees; headcount is not.
     departments = Department.objects.filter(is_active=True).order_by("name")
@@ -54,16 +70,15 @@ def dashboard(request):
         for department in departments
     ]
 
-    modules = [module for module in COMMAND_CENTER_MODULES
-               if request.internal_module_access.get(module.get("url_name", "").split(":")[-1], True)]
     context = {
         "employee": profile,
+        "show_governance_controls": show_controls,
         "is_internal_superuser": request.user.is_superuser,
         "intelligence": intelligence,
         "department_count": len(department_cards),
         "department_cards": department_cards,
         **activity_preview(request.user),
-        "modules": modules + ([{"name": "Automation Center", "icon": "bi-gear", "description": "Platform job monitoring and recovery.", "group": "Governance", "url_name": "internal_ops:automation_center"}] if request.internal_module_access["automation_center"] else []),
+        "modules": [module for module in request.internal_visible_modules if module["key"] != "dashboard"],
     }
     request._standalone_presentation = True
     return render(request, "internal_ops/dashboard.html", context)

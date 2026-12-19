@@ -49,26 +49,76 @@ class InternalWorkspaceTests(TestCase):
 
     def test_command_center_shows_workspace_modules_and_activity_metric(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse("internal_ops:dashboard"))
-        for module in ["Customers", "Tickets", "Employees", "Reporting Center", "Audit", "System"]:
-            self.assertContains(response, module)
-        self.assertContains(response, f'href="{reverse("internal_ops:reporting")}" aria-label="Open Reporting Center"')
-        for name in ("ai_operations", "storage_operations", "billing_operations", "automation_center"):
+        url = reverse("internal_ops:dashboard")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["employee"], self.employee)
+        self.assertFalse(response.context["is_internal_superuser"])
+
+        # Batch E removed static access-status labels. Verify actual scoped
+        # module destinations, the actor's identity and persisted activity.
+        allowed = {
+            "reporting": ("reporting", "Reporting Center"),
+            "customers": ("customer_command", "Customers"),
+            "tickets": ("tickets", "Tickets"),
+            "employees": ("employees", "Employees"),
+            "approvals": ("approvals", "Approvals"),
+            "audit": ("audit", "Audit"),
+            "system": ("system", "System"),
+        }
+        self.assertEqual({m["key"] for m in response.context["modules"]}, set(allowed))
+        for route, label in allowed.values():
+            self.assertContains(response, f'href="{reverse(f"internal_ops:{route}")}" aria-label="Open {label}"')
+        for name in ("growth", "ai_operations", "storage_operations",
+                     "infrastructure_economics", "billing_operations",
+                     "automation_center", "iw13_overview"):
             self.assertNotContains(response, reverse(f"internal_ops:{name}"))
+        self.assertContains(response, "Quick access")
+        self.assertContains(response, "Support Specialist")
         self.assertContains(response, "Activity today")
-        self.assertContains(response, "Workspace access")
-        self.assertContains(response, "Access active")
-        self.assertContains(response, "Internal access controls active")
+        self.assertEqual(response.context["activity_today"], 1)
+        self.assertFalse(response.context["activity_today_capped"])
+        self.assertContains(response, "Opened LumisPixel Internal")
+        self.assertTrue(InternalAuditEvent.objects.filter(
+            actor=self.employee, action="internal.dashboard.view",
+            metadata__user_id=str(self.user.pk), metadata__superuser=False,
+        ).exists())
         self.assertNotContains(response, '<strong class="li-stat-text">Operational</strong>')
 
+        self.assertFalse(response.context["show_governance_controls"])
+        self.assertNotContains(response, "?view=governance")
+        self.assertEqual(self.client.get(url, {"view": "governance"}).status_code, 403)
+        self.assertFalse(InternalAuditEvent.objects.filter(
+            action="internal.dashboard.view", actor=self.employee,
+            metadata__section="governance",
+        ).exists())
+
     def test_superuser_without_employee_profile_can_open_internal_workspace(self):
+        from .navigation import MODULES
+
         superuser = User.objects.create_superuser(email="admin@lumispixel.com", password="test-pass-123", first_name="Admin")
         self.client.force_login(superuser)
-        response = self.client.get(reverse("internal_ops:dashboard"))
+        url = reverse("internal_ops:dashboard")
+        response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Executive administration")
-        self.assertContains(response, "Full internal workspace access")
-        self.assertTrue(InternalAuditEvent.objects.filter(actor__isnull=True, action="internal.dashboard.view", metadata__superuser=True).exists())
+        self.assertFalse(EmployeeProfile.objects.filter(user=superuser).exists())
+        self.assertIsNone(response.context["employee"])
+        self.assertTrue(response.context["is_internal_superuser"])
+        self.assertContains(response, "Administrator")
+        self.assertEqual(
+            {m["key"] for m in response.context["modules"]},
+            {module.key for module in MODULES if module.key != "dashboard"},
+        )
+        for module in MODULES:
+            if module.key != "dashboard":
+                self.assertContains(response, f'href="{reverse(f"internal_ops:{module.route}")}"')
+        self.assertTrue(response.context["show_governance_controls"])
+        self.assertContains(response, f'href="{url}?view=governance"')
+        self.assertTrue(InternalAuditEvent.objects.filter(
+            actor__isnull=True, action="internal.dashboard.view",
+            metadata__user_id=str(superuser.pk), metadata__superuser=True,
+        ).exists())
+        self.assertEqual(self.client.get(url, {"view": "governance"}).status_code, 200)
 
     def test_non_employee_is_forbidden(self):
         outsider = User.objects.create_user(
