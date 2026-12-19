@@ -33,7 +33,7 @@ def capacity_snapshot():
         # Only count aggregate client backends across the isolated cluster.
         cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'")
         result["cluster_client_backends"] = cursor.fetchone()[0]
-        if os.environ.get("IW17_CAPACITY_PROFILE") == "attribution":
+        if os.environ.get("IW17_CAPACITY_PROFILE") in ("attribution", "connection_reuse"):
             # Coarse activity counts only: no query text, PID, session details,
             # database names, or individual wait-event names leave this query.
             cursor.execute("""

@@ -1,9 +1,12 @@
 """Test-only, privacy-minimized phase attribution; no production middleware hooks."""
 from collections import defaultdict
 from dataclasses import dataclass
+from io import BytesIO
 from math import isfinite
 from statistics import median
 from time import perf_counter, thread_time
+from urllib.parse import urlsplit
+from wsgiref.util import setup_testing_defaults
 
 from .iw17_performance_metrics import QueryMeasurement, percentile
 
@@ -76,13 +79,13 @@ def measure_response(db, operation):
 
 
 class IsolatedTimingMiddleware:
-    """Installed ONLY by the explicit LiveServer test, not deployment settings."""
+    """Installed ONLY by explicit isolated capacity tests, not deployment settings."""
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         import os
-        if os.environ.get("IW17_CAPACITY_PROFILE") != "attribution":
+        if os.environ.get("IW17_CAPACITY_PROFILE") not in ("attribution", "connection_reuse"):
             return self.get_response(request)
         from django.db import connections
         from .iw3_fixtures import assert_test_database
@@ -154,3 +157,49 @@ def capacity_disposition(stages, planned):
               "incomplete" if incomplete else "within_observed_budgets")
     return {"status": status, "failed_stages": failures, "breaches": breaches,
             "incomplete_stages": incomplete}
+
+
+def direct_request(app, path, cookie, operation):
+    """Exercise standard WSGI lifecycle; consume and close the response."""
+    parsed = urlsplit(path)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/") or parsed.fragment:
+        raise ValueError("Expected server-owned relative path")
+    environ = {}
+    setup_testing_defaults(environ)
+    environ.update(REQUEST_METHOD="GET", PATH_INFO=parsed.path, QUERY_STRING=parsed.query,
+        SERVER_NAME="127.0.0.1", SERVER_PORT="80", HTTP_HOST="127.0.0.1",
+        REMOTE_ADDR="127.0.0.1", HTTP_COOKIE=cookie, **{"wsgi.input": BytesIO(b""), "wsgi.multithread": True})
+    meta = {}
+
+    def start_response(status, headers, exc_info=None):
+        meta["status"] = int(status.split(" ", 1)[0])
+        meta["headers"] = {key.lower(): value for key, value in headers}
+        # WSGIHandler yields bytes, never uses the legacy write callable.
+        return lambda _: None
+
+    started = perf_counter()
+    response = app(environ, start_response)
+    headers_ms = (perf_counter()-started)*1000
+    try:
+        count = 0
+        for chunk in response:
+            count += len(chunk)
+            if count > 4*1024*1024:
+                return "response_too_large", None
+        total_ms = (perf_counter()-started)*1000
+        if meta.get("status") != operation.expected:
+            return "unexpected_status", None
+        if operation.expected == 200 and "no-store" not in meta["headers"].get("cache-control", "").lower():
+            return "missing_no_store", None
+        try:
+            server = decode_timing(meta["headers"].get(HEADER.lower()))
+        except ValueError:
+            return "missing_or_invalid_attribution", None
+        # TCP is not applicable here (zero sentinel); total is direct WSGI
+        # processing, not HTTP latency. Existing HTTP budgets remain separate.
+        return "ok", PhaseSample(operation.role, operation.scenario,
+                                 total_ms, 0, headers_ms, count, server)
+    finally:
+        response.close()
+
+

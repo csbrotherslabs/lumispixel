@@ -122,3 +122,94 @@ attribution profile not executed, no independent DB/host evidence and no
 claim of lower latency. This is the first consolidated F implementation
 checkpoint, **not Batch F acceptance**. Runtime optimization deliberately
 deferred until measured evidence. No CI/PR, merge or production changes.
+
+## F.3.1 — Owner attribution review and matched connection-lifecycle experiment
+
+2026-12-18. Owner reported focused **25/25 passed (0.016s)**. Independently
+parsed supplied `iw17-capacity-attribution.log`: explicit PostgreSQL
+test **1/1 OK (94.348s)**, 1,000 synthetic workspaces, 42-operation mix,
+numeric IPv4, Windows Python 3.12.7, PG server version 190000, LocMemCache.
+Exact local SHA unprovided; feature HEAD verified
+`78378975bce7edade5753aad3c47349f452b1e98` at review. Actual log reviewed,
+not independently executed; raw log not committed.
+
+| Stage | Users | Attempts (all expected) | HTTP paired | Peak client backends | Free ordinary slots min |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1 | 84 | 82 | 2 | 95 |
+| Sustained | 4 | 168 | 164 | 5 | 92 |
+| Peak | 8 | 336 | 328 | 9 | 88 |
+| Saturation | 12 | 504 | 492 | 13 | 84 |
+| Recovery | 2 | 168 | 164 | 3 | 94 |
+
+1,260/1,260 expected outcomes, 1,140 HTTP 200, 90 expected 403, 30
+service admissions; all five stages confirmed unique admission/audit and
+returned to one test DB client backend. All 1,230 HTTP timings complete,
+one new database connection per request (all per-route connection maxima
+and medians equal one). No unexpected outcome or headroom stop.
+Saturation had complete 24 observations each for Command Center and
+Reporting; other budgeted operations insufficient samples. Endurance
+not attempted after breach. Disposition correctly `budget_breach`.
+No qualification at 12 users.
+
+| Route, 12 users | Budget ms | Total p95 ms | App wall p95 ms | Connect p95 ms | SQL execute p95 ms | Queries |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Command Center | 400 | 898.31 | 757.40 | 335.75 | 302.83 | 11 |
+| Reporting | 500 | 1101.33 | 1072.98 | 315.78 | 552.08 | 21 |
+
+First-stage per-route connect p95 113.48/107.34ms, SQL execute p95
+64.34/65.73ms. At 12 users Command and Reporting paired slowest-5% median
+client totals 973.91/1119.93ms, app wall 666.95/1095.51ms, SQL execute
+272.25/527.38ms, thread CPU 70.31/171.88ms. Component p95s are not
+additive. Command has an observed TCP maximum 526.48ms; overall 12-user
+TCP p95 44.57ms. Reporting's paired slowest-tail median TCP 12.40ms:
+predominantly server-side in these samples. Sampled 70 saturation
+snapshots counted 86 active-no-reported-wait backend occurrences and
+no lock/LWLock/I/O wait occurrences; does not exclude brief waits.
+Process CPU 25.063s / 23.242s wall (not host utilization).
+Across other routes, elevated SQL execution observed e.g. Automation
+611.67ms p95 (12 samples), AI 429.04ms (24). Query counts fixed across
+stages. Broad concurrency effect, not proof of individual bad SQL or
+specific DB lock. Current dev source already supports persistent
+connections with health checks (default 60s non-debug) and optional
+transaction pooling; Django test settings explicitly use CONN_MAX_AGE=None.
+The previous HTTP harness uses new server request threads, hence new DB
+connections despite persistent connection setting. Actual deployment
+worker/connection topology must still be verified separately. No change
+to production configuration warranted from these measurements.
+
+### F.3.2 — Controlled worker-local connection reuse contrast
+
+New explicit `iw17_connection_reuse_acceptance` uses Django's WSGIHandler
+directly on bounded fixed workers in an isolated PostgreSQL TransactionTestCase.
+It runs the exact 42-operation mix and seed, 12 workers, one pass per worker
+per condition, order fresh_a/reuse_a/reuse_b/fresh_b (2,016 operation
+attempts total); paired conditions differ only by forced connection close
+before each operation vs worker-local reuse. No real network or sockets:
+TCP=0 sentinel; direct WSGI latency only, not HTTP capacity or production SLO.
+Fresh request authentication, role and business gates, response rendering
+and lifecycle signals remain active; consume and close every response;
+no cached identity/response or changed database configuration. Both modes
+retain report admission idempotency and audit, injected test-only numeric
+timing, and connection headroom; close DB connections from owning worker
+finally even on failure and assert stage drain. Require one new connection
+per successful read in fresh mode, at most 12 read connections in reuse;
+otherwise report failure, not simulated improvement. Compare paired repeats
+and read-phase connect/SQL times against unchanged original thresholds as
+diagnostics only. No change to original HTTP test thresholds or its disposition.
+If connection reuse substantially improves direct WSGI, treat connection
+churn as a measured contributor and carry remaining HTTP latency to the
+authorized staging realistic worker/pool topology; if both remain slow,
+inspect further evidence rather than weaken security. No runtime tuning.
+
+Scratch compilation passed; 25/25 pure tests passed (0.017s) including three
+new direct WSGI body/closure and cleanup regressions. Full Django/PG contrast
+not executed here. Owner local next commands (Windows CMD):
+```
+git rev-parse HEAD
+python manage.py test apps.internal_ops.test_iw17_connection_contrast apps.internal_ops.test_iw17_attribution apps.internal_ops.test_iw17_attribution_integration apps.internal_ops.test_iw17_workload apps.internal_ops.test_iw17_performance_metrics --settings=config.settings_test --noinput
+python manage.py test apps.internal_ops.iw17_connection_reuse_acceptance --settings=config.settings_test --noinput > iw17-connection-contrast.log 2>&1
+python -m pip check
+```
+Expected focused 28 executions. No repeat previous attribution run while
+unchanged. Submit sanitized contrast log and dependency integrity result.
+Advisory evidence still pending; no discretionary CI, merge or activation.

@@ -125,7 +125,7 @@ def stage_summary(samples, elapsed):
             "outcomes": dict(counts), "operations": rows}
 
 
-def run_stage(stage, operations, request, snapshot):
+def run_stage(stage, operations, request, snapshot, *, worker_cleanup=None):
     """Run bounded concurrent users, fail closed on unexpected outcome or low headroom.
 
     request(worker, operation) returns a fixed outcome label, never raw data.
@@ -143,21 +143,29 @@ def run_stage(stage, operations, request, snapshot):
     def worker(index):
         start_gate.wait()
         result = []
-        for offset in range(stage.rounds * len(operations)):
-            if stop.is_set() or (deadline is not None and perf_counter() >= deadline):
-                break
-            operation = operations[(offset + index * 7) % len(operations)]
-            request_start = perf_counter()
-            try:
-                outcome = request(index, operation)
-            except Exception:
-                # Do not persist URLs, session headers, response body or exception text.
-                outcome = "transport_or_request_error"
-            result.append((operation, (perf_counter() - request_start) * 1000, outcome))
-            if outcome != "ok":
-                stop.set()
-                break
-        return result
+        try:
+            for offset in range(stage.rounds * len(operations)):
+                if stop.is_set() or (deadline is not None and perf_counter() >= deadline):
+                    break
+                operation = operations[(offset + index * 7) % len(operations)]
+                request_start = perf_counter()
+                try:
+                    outcome = request(index, operation)
+                except Exception:
+                    # Do not persist URLs, session headers, response body or exception text.
+                    outcome = "transport_or_request_error"
+                result.append((operation, (perf_counter() - request_start) * 1000, outcome))
+                if outcome != "ok":
+                    stop.set()
+                    break
+            return result
+        finally:
+            if worker_cleanup is not None:
+                try:
+                    worker_cleanup()
+                except Exception:
+                    stop.set()
+                    raise RuntimeError("Worker cleanup failed") from None
 
     peak = {key: value for key, value in before.items() if key != "active_wait_categories"}
     minimum_free = available_slots(before)
