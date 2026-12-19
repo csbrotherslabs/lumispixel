@@ -221,6 +221,21 @@ CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 if not DEBUG:
     for setting_name, redis_url in {"CELERY_BROKER_URL": CELERY_BROKER_URL, "CELERY_RESULT_BACKEND": CELERY_RESULT_BACKEND}.items():
         if not redis_url.startswith("rediss://"): raise RuntimeError(f"{setting_name} must use rediss:// in production.")
+# Authentication admission is isolated from Celery and the default cache.
+# Never implicitly connect to the broker or activate the shared limiter.
+_auth_throttle_enabled = os.getenv("AUTH_LOGIN_THROTTLE_REDIS_ENABLED", "0").strip().lower()
+if _auth_throttle_enabled not in {"0", "1", "false", "true", "no", "yes", "off", "on"}:
+    raise RuntimeError("AUTH_LOGIN_THROTTLE_REDIS_ENABLED requires an explicit boolean.")
+AUTH_LOGIN_THROTTLE_REDIS_ENABLED = _auth_throttle_enabled in {"1", "true", "yes", "on"}
+AUTH_LOGIN_THROTTLE_REDIS_URL = os.getenv("AUTH_LOGIN_THROTTLE_REDIS_URL", "")
+AUTH_LOGIN_TRUSTED_PROXY_CIDRS = env_list("AUTH_LOGIN_TRUSTED_PROXY_CIDRS")
+from .auth_throttle_policy import proxy_networks, redis_connection_policy
+proxy_networks(AUTH_LOGIN_TRUSTED_PROXY_CIDRS)
+if AUTH_LOGIN_THROTTLE_REDIS_ENABLED:
+    redis_connection_policy(AUTH_LOGIN_THROTTLE_REDIS_URL, debug=DEBUG)
+    if not DEBUG and not AUTH_LOGIN_TRUSTED_PROXY_CIDRS:
+        raise RuntimeError("AUTH_LOGIN_TRUSTED_PROXY_CIDRS must identify approved production ingress peers before shared login admission is enabled.")
+
 # Opt-in routing permits a coordinated rollout with dedicated consumers.
 CELERY_DEDICATED_QUEUES_ENABLED = env_bool("CELERY_DEDICATED_QUEUES_ENABLED", False)
 CELERY_TASK_DEFAULT_QUEUE = "celery"

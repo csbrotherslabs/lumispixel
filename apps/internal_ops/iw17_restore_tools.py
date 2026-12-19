@@ -45,7 +45,7 @@ def new_target():
     return "test_iw17_restore_" + uuid4().hex
 
 
-def child_environment(endpoint, password, *, target=None, parent=None):
+def local_child_environment(password, *, parent=None):
     """Only pass system execution variables plus explicit isolated DB inputs."""
     if not password:
         raise ValueError("Explicit local test database password required.")
@@ -56,6 +56,11 @@ def child_environment(endpoint, password, *, target=None, parent=None):
     env = {key: value for key, value in parent.items() if key.upper() in allowed}
     env.update(PGPASSWORD=password, PGCONNECT_TIMEOUT="5", PYTHONUTF8="1",
                PYTHON_DOTENV_DISABLED="1")
+    return env
+
+
+def child_environment(endpoint, password, *, target=None, parent=None):
+    env = local_child_environment(password, parent=parent)
     if target is not None:
         endpoint.check_target(target)
         env.update(DJANGO_SETTINGS_MODULE="config.settings_test", DJANGO_DEBUG="1",

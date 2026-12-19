@@ -19,6 +19,9 @@ from uuid import uuid4
 MAX_PENDING = 2000
 MAX_AGE = 86400
 MAX_OBJECT = 65536
+MAX_ALERT_PENDING = 2000
+MAX_ALERT_AGE = 86400
+MAX_ALERT_BATCH = 5
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -167,24 +170,36 @@ def open_spool(path):
     db.execute("CREATE TABLE IF NOT EXISTS notified (key TEXT PRIMARY KEY, status TEXT NOT NULL)")
     db.execute("CREATE TABLE IF NOT EXISTS rejected (singleton INTEGER PRIMARY KEY CHECK(singleton=1), count INTEGER NOT NULL)")
     db.execute("INSERT OR IGNORE INTO rejected VALUES (1,0)")
+    # Existing spools keep their acknowledged state and evidence. Seed only
+    # unknown observation state on upgrade; never overwrite queued transitions.
+    db.execute("CREATE TABLE IF NOT EXISTS alert_observed (key TEXT PRIMARY KEY, status TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS alert_pending "
+               "(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, "
+               "observed INTEGER NOT NULL, key TEXT NOT NULL, status TEXT NOT NULL, body BLOB NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS alert_stats "
+               "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), dropped INTEGER NOT NULL)")
+    db.execute("INSERT OR IGNORE INTO alert_stats VALUES (1,0)")
+    db.execute("INSERT OR IGNORE INTO alert_observed SELECT key,status FROM notified")
     db.commit()
     return db
 
 
-def enqueue(db, environment, source, readings):
-    observed = int(time.time())
+def _enqueue(db, environment, source, readings, observed):
     event_id = str(uuid4())
     body = json.dumps({"version": 1, "environment": environment, "source": source,
                        "event_id": event_id, "observed_at": observed, "readings": readings},
                       separators=(",", ":"), sort_keys=True).encode()
-    with db:
-        expired = db.execute("DELETE FROM pending WHERE observed < ?", (observed-MAX_AGE,)).rowcount
-        db.execute("INSERT INTO pending VALUES (?, ?, ?)", (event_id, observed, body))
-        excess = db.execute("SELECT max(count(*)-?, 0) FROM pending", (MAX_PENDING,)).fetchone()[0]
-        if excess:
-            db.execute("DELETE FROM pending WHERE id IN (SELECT id FROM pending ORDER BY observed,id LIMIT ?)", (excess,))
+    expired = db.execute("DELETE FROM pending WHERE observed < ?", (observed-MAX_AGE,)).rowcount
+    db.execute("INSERT INTO pending VALUES (?, ?, ?)", (event_id, observed, body))
+    excess = db.execute("SELECT max(count(*)-?, 0) FROM pending", (MAX_PENDING,)).fetchone()[0]
+    if excess:
+        db.execute("DELETE FROM pending WHERE id IN (SELECT id FROM pending ORDER BY observed,id LIMIT ?)", (excess,))
     return expired + excess
 
+
+def enqueue(db, environment, source, readings):
+    with db:
+        return _enqueue(db, environment, source, readings, int(time.time()))
 
 def deliver(db, origin, source, secret):
     # Re-sign each retry; original observation time and event identity never change.
@@ -213,28 +228,89 @@ def deliver(db, origin, source, secret):
     return all_delivered
 
 
-def notify(db, webhook, environment, readings):
-    ok = True
+def _queue_alerts(db, environment, readings, observed):
+    """Commit each transition and its observation cursor atomically.
+
+    Preserve the relay's original four-field JSON body. Stable event identity
+    and observed time are conveyed in headers, not a new ingress schema.
+    """
+    expired = db.execute("DELETE FROM alert_pending WHERE observed < ?",
+                         (observed-MAX_ALERT_AGE,)).rowcount
     for evidence in readings:
         key, status = evidence["key"], evidence["status"]
-        previous = db.execute("SELECT status FROM notified WHERE key=?", (key,)).fetchone()
+        previous = db.execute("SELECT status FROM alert_observed WHERE key=?", (key,)).fetchone()
         old = previous[0] if previous else None
         if old == status:
             continue
         if status not in ("healthy", "observed") or old not in (None, "healthy", "observed"):
             message = json.dumps({"environment": environment, "signal": key,
-                                  "status": evidence["status"], "previous_signal_state": old}).encode()
-            try:
-                code, _ = http(webhook, body=message, headers={"Content-Type":"application/json"})
-                if not 200 <= code < 300:
-                    ok = False
-                    continue
-            except (OSError, urllib.error.URLError, HTTPException):
-                ok = False
-                continue
+                                  "status": status, "previous_signal_state": old}).encode()
+            db.execute("INSERT INTO alert_pending(id,observed,key,status,body) VALUES (?,?,?,?,?)",
+                       (str(uuid4()), observed, key, status, message))
+        elif not db.execute("SELECT 1 FROM alert_pending WHERE key=? LIMIT 1", (key,)).fetchone():
+            # Benign baseline is not a notification. Retain legacy cursor
+            # for safe upgrade and audit of acknowledged transitions.
+            db.execute("INSERT INTO notified VALUES (?,?) ON CONFLICT(key) DO UPDATE SET status=excluded.status",
+                       (key, status))
+        db.execute("INSERT INTO alert_observed VALUES (?,?) ON CONFLICT(key) DO UPDATE SET status=excluded.status",
+                   (key, status))
+    excess = db.execute("SELECT max(count(*)-?,0) FROM alert_pending", (MAX_ALERT_PENDING,)).fetchone()[0]
+    if excess:
+        db.execute("DELETE FROM alert_pending WHERE seq IN "
+                   "(SELECT seq FROM alert_pending ORDER BY seq LIMIT ?)", (excess,))
+    dropped = expired + excess
+    if dropped:
+        db.execute("UPDATE alert_stats SET dropped=dropped+? WHERE singleton=1", (dropped,))
+    return dropped
+
+
+def deliver_alerts(db, webhook):
+    blocked = set()
+    ok = True
+    # At most five relay calls per invocation, alongside eight evidence calls.
+    # A failed transition cannot be overtaken by a later one for that signal.
+    for seq, event_id, observed, key, status, body in db.execute(
+            "SELECT seq,id,observed,key,status,body FROM alert_pending ORDER BY seq LIMIT ?",
+            (MAX_ALERT_BATCH,)).fetchall():
+        if key in blocked:
+            continue
+        try:
+            code, _ = http(webhook, body=body, headers={
+                "Content-Type": "application/json", "Idempotency-Key": event_id,
+                "X-IW11-Observed-At": str(observed)})
+            accepted = 200 <= code < 300
+        except (OSError, urllib.error.URLError, HTTPException):
+            accepted = False
+        if not accepted:
+            blocked.add(key)
+            ok = False
+            continue
         with db:
-            db.execute("INSERT INTO notified VALUES (?,?) ON CONFLICT(key) DO UPDATE SET status=excluded.status", (key, status))
-    return ok
+            db.execute("INSERT INTO notified VALUES (?,?) ON CONFLICT(key) DO UPDATE SET status=excluded.status",
+                       (key, status))
+            db.execute("DELETE FROM alert_pending WHERE seq=?", (seq,))
+    # Relay ACK is not receipt by a human. A partial batch is not a drained
+    # alert spool and therefore does not satisfy alert_delivery_ok.
+    return ok and not db.execute("SELECT 1 FROM alert_pending LIMIT 1").fetchone()
+
+
+
+def queue_alerts(db, environment, readings):
+    with db:
+        return _queue_alerts(db, environment, readings, int(time.time()))
+
+
+def notify(db, webhook, environment, readings):
+    dropped = queue_alerts(db, environment, readings)
+    delivered = deliver_alerts(db, webhook)
+    return delivered and not dropped
+
+def alert_queue_state(db):
+    pending, oldest = db.execute("SELECT count(*), min(observed) FROM alert_pending").fetchone()
+    dropped = db.execute("SELECT dropped FROM alert_stats WHERE singleton=1").fetchone()[0]
+    return {"alert_pending_count": pending, "alert_spool_drained": pending == 0,
+            "oldest_alert_pending_age_seconds": max(0, int(time.time())-oldest) if oldest is not None else None,
+            "alert_dropped_total": dropped}
 
 
 def run_cycle(db, *, environment, source, origin, secret, webhook, heartbeat):
@@ -242,8 +318,14 @@ def run_cycle(db, *, environment, source, origin, secret, webhook, heartbeat):
     if environment not in ("dev", "prod") or source not in ("availability", "host"):
         raise ValueError("invalid collector scope")
     readings = availability_readings(origin) if source == "availability" else host_readings()
-    dropped = enqueue(db, environment, source, readings)
-    notified = notify(db, webhook, environment, readings)
+    observed = int(time.time())
+    # Persist evidence and its independent alert transitions together before
+    # any relay/network attempt. A crash cannot commit only one side.
+    with db:
+        dropped = _enqueue(db, environment, source, readings, observed)
+        alert_dropped = _queue_alerts(db, environment, readings, observed)
+    notified = deliver_alerts(db, webhook) and not alert_dropped
+    alert_state = alert_queue_state(db)
     delivered = deliver(db, origin, source, secret)
     # Dead-man service is independent; completion of sampling != platform health.
     try:
@@ -255,6 +337,7 @@ def run_cycle(db, *, environment, source, origin, secret, webhook, heartbeat):
     pending, oldest = db.execute("SELECT count(*), min(observed) FROM pending").fetchone()
     return {"source": source, "sampled": len(readings), "dropped": dropped,
             "permanently_rejected_total": rejected,
+            **alert_state, "alert_dropped": alert_dropped,
             "alert_delivery_ok": notified, "evidence_delivery_ok": delivered,
             "heartbeat_ok": heartbeat_ok, "pending_count": pending,
             "spool_drained": pending == 0,
@@ -304,4 +387,3 @@ if __name__ == "__main__":
         # Do not expose webhook URLs, secrets, system paths or provider responses.
         print("IW11 collector execution failed")
         raise SystemExit(1)
-

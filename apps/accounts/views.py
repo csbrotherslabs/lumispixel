@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -17,6 +19,8 @@ from apps.internal_ops.iw13_security import observe, observe_privileged_login
 from .decorators import safe_next_url
 from .forms import ClientSignupForm, EmailAuthenticationForm, PhotographerSignupForm
 from .models import ClientProfile, PhotographerProfile, User
+from .login_throttle import begin as begin_login_attempt, finish as finish_login_attempt, ThrottleUnavailable
+from config.auth_throttle_policy import InvalidIngress
 from .services import (
     EmailDeliveryError,
     create_client_profile,
@@ -30,37 +34,15 @@ SIGNUP_INTENT_SESSION_KEY = "signup_intent"
 AUTH_NEXT_SESSION_KEY = "auth_next_url"
 PENDING_USER_SESSION_KEY = "pending_verification_user_id"
 VERIFICATION_DELIVERY_SESSION_KEY = "verification_email_delivery_status"
-LOGIN_FAILURE_LIMIT = 10
-LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+logger = logging.getLogger(__name__)
 
 
-def _login_throttle_key(request, email):
-    # Hash the normalized identifier so raw email addresses never become cache keys.
-    import hashlib
-    normalized = User.objects.normalize_email(email or "").casefold()
-    identity = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-    forwarded = (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
-    remote = forwarded or request.META.get("REMOTE_ADDR") or "unknown"
-    ip_hash = hashlib.sha256(remote.encode("utf-8")).hexdigest()[:24]
-    return f"auth-login-fail:{identity}:{ip_hash}"
-
-
-def _login_throttled(request, email):
-    return int(cache.get(_login_throttle_key(request, email), 0) or 0) >= LOGIN_FAILURE_LIMIT
-
-
-def _record_login_failure(request, email):
-    key = _login_throttle_key(request, email)
-    try:
-        cache.incr(key)
-    except ValueError:
-        cache.set(key, 1, LOGIN_FAILURE_WINDOW_SECONDS)
-    else:
-        cache.touch(key, LOGIN_FAILURE_WINDOW_SECONDS)
-
-
-def _clear_login_failures(request, email):
-    cache.delete(_login_throttle_key(request, email))
+def _login_admission_unavailable():
+    logger.warning("Login admission unavailable")
+    response = HttpResponse("Login is temporarily unavailable. Please try again later.", status=503)
+    response["Cache-Control"] = "no-store"
+    response["Retry-After"] = "5"
+    return response
 
 
 def _post_login_url(request, next_url=""):
@@ -204,13 +186,34 @@ def login_view(request):
     if request.user.is_authenticated:
         return redirect(_post_login_url(request, next_url))
     submitted_email = request.POST.get("email", "") if request.method == "POST" else ""
-    if request.method == "POST" and _login_throttled(request, submitted_email):
-        observe("login_throttled")
-        return HttpResponse("Too many login attempts. Please try again later.", status=429)
+    reservation = None
+    if request.method == "POST" and submitted_email:
+        try:
+            reservation = begin_login_attempt(
+                request.META, User.objects.normalize_email(submitted_email).casefold()
+            )
+        except InvalidIngress:
+            response = HttpResponse("Invalid login request.", status=400)
+            response["Cache-Control"] = "no-store"
+            return response
+        except ThrottleUnavailable:
+            return _login_admission_unavailable()
+        if reservation is None:
+            observe("login_throttled")
+            response = HttpResponse("Too many login attempts. Please try again later.", status=429)
+            response["Cache-Control"] = "no-store"
+            return response
     form = EmailAuthenticationForm(request, data=request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    valid = request.method == "POST" and form.is_valid()
+    if reservation is not None:
+        try:
+            finish_login_attempt(reservation, successful=valid)
+        except ThrottleUnavailable:
+            return _login_admission_unavailable()
+    if valid:
+        if reservation is None:
+            return _login_admission_unavailable()
         user = form.get_user()
-        _clear_login_failures(request, submitted_email)
         if not user.email_verified:
             observe("verify_required")
             _remember_pending_user(request, user)
@@ -224,7 +227,6 @@ def login_view(request):
         )
         return redirect(_post_login_url(request, next_url))
     if request.method == "POST" and submitted_email:
-        _record_login_failure(request, submitted_email)
         observe("login_rejected")
     return render(request, "login.html", {"form": form, "next": next_url})
 

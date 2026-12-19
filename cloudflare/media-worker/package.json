@@ -11,6 +11,6 @@
     "aws4fetch": "^1.0.20"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "4.171.0"
   }
 }
