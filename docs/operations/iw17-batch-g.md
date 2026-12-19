@@ -23,3 +23,7 @@ Before production activation: verify actual worker/pool topology and connection 
 ## Current decision
 
 G evidence consolidation initiated; acceptance remains open pending mandatory CI and unresolved security/performance evidence. This is an engineering self-review, not independent third-party certification. No additional local benchmark repetition requested.
+
+## Owner authorization
+
+Owner explicitly approved Batch F and authorized final CI. Discretionary CI freeze lifted for mandatory IW17 acceptance only. Residual gates above remain open; no merge or production authorization. This documentation-only commit requests final PR workflows without a skip-CI marker.
