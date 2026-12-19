@@ -37,10 +37,18 @@ class SystemWorkspaceTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertNotContains(response,"Workers &amp; Scheduler")
         self.assertNotContains(response,"Data Evidence")
+        self.assertNotContains(response,"Critical monitoring evidence incomplete")
         for section in ("infrastructure","workers","evidence"):
             self.assertEqual(self.client.get(self.root,{"section":section}).status_code,404)
         self.assertEqual(self.client.get(reverse("internal_ops:system_incidents")).status_code,403)
         self.assertEqual(self.client.get(reverse("internal_ops:system_reliability")).status_code,403)
+
+    def test_overview_unverified_evidence_warning_uses_existing_summary(self):
+        response=self.client.get(self.root)
+        metric=next(m for m in response.context["summary_metrics"] if m["label"] == "Unverified critical signals")
+        self.assertGreater(metric["value"],0)
+        self.assertContains(response,"Critical monitoring evidence incomplete")
+        self.assertContains(response,f'{metric["value"]} unverified critical signal')
 
     def test_grouped_evidence_covers_registry_without_duplicates(self):
         response=self.client.get(self.root,{"section":"evidence"})

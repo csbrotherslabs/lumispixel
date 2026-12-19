@@ -28,3 +28,7 @@ Owner requested more visual separation between internal workspace nav groups onl
 ### Internal workspace theme harmonization (parallel refinement)
 
 Owner visually approved sidebar and requested all internal pages share the Command Center presentation. [Internal visual standard](../design/internal-workspace-theme.md) records the video reference, CSS-only overlay, scope, contrast arithmetic and acceptance. No functionality changes. Shared theme loaded after internal feature styles; predicates/URLs/data/JS preserved. Six browser modules compile; static source checks pass, actual rendering and regression acceptance pending. Continue the existing parallel refinement branch, not IW18; no CI or merge.
+
+### System Health refinement (parallel UI branch)
+
+Owner approved the dedicated six-tab presentation pass. [Internal visual standard](../design/internal-workspace-theme.md#system-health-premium-refinement--2026-12-19) records the layout, scope and acceptance evidence. Source changes and stronger alignment tests authored; CSS/template structural checks and Python compilation pass; scratch Chromium binary absent and Django unavailable, so actual browser and application qualification pending. No monitoring/data/security functionality changed. No discretionary CI, PR, merge or deployment. Continue on the separate UI branch.
