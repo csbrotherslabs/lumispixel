@@ -192,3 +192,50 @@ a code change. Do not infer backup/restore or provider DR success from mocked
 verifier tests. No Batch D acceptance until the explicit drill is reviewed
 or owner separately resolves a documented blocker. No CI, merge or production
 activation.
+
+
+## Owner synthetic logical restore acceptance (2026-12-18)
+
+Owner established the Windows PostgreSQL 19 binary directory on the current
+CMD PATH and reported `pg_dump (PostgreSQL) 19.0` and
+`pg_restore (PostgreSQL) 19.0`. Independently reviewed submitted
+`iw17-restore.log`: explicit PostgreSQL test **1/1 passed (15.001s)**, Django
+system check no issues, successful disposable test DB teardown.
+Exact local SHA not supplied; feature HEAD verified as
+`b8730c4967053374fc561c579f87641bfac31146` during review. Reported utilities
+and log are owner-provided evidence, not independent execution.
+
+| Evidence | Result |
+| --- | --- |
+| Synthetic source population | 2 workspaces |
+| pg_dump duration | 0.679377s |
+| pg_restore including disposable target creation | 5.411715s |
+| Canonical verifier plus system check | 2.016593s |
+| Sum of measured phase durations | 8.107684s |
+| Entire explicit test | 15.001s |
+| Representative projections | 15 matched |
+| Logical snapshot boundary | Verified |
+| Canonical restore verifier | Passed |
+| Tenant corruption negative control | Rejected |
+| Disposable restore target | Removed |
+
+The actual logical database archive and restore succeeded, with expected
+source snapshot boundaries and canonical verification. The negative control
+established that a valid-FK tenant ownership violation is rejected; source
+integrity and cleanup assertions passed. Media bytes were not restored by
+the DB archive (explicit false in evidence); synthetic local byte copy/
+restore is covered separately in the owner-reported reliability suite.
+No actual production/provider backup, WAL/PITR, media archive retrieval,
+Redis failover, OS worker termination or release rollback exercised. The
+8.108s phase sum and 15.001s test duration do not establish provider RPO or
+production RTO. Existing release objectives and gates unchanged.
+
+Combined owner test summaries: 29/29 reliability and verifier, 79/79
+reconciliation, 3/3 recovery and concurrency, 1/1 actual local synthetic
+restore = 112 passing test executions (not unique test count; no independent
+execution claim). Local Batch D acceptance evidence complete within
+approved scope. Recommend owner approval and progression to Batch E,
+independent observability/operational monitoring validation. Real provider
+DR and release-like evidence remain open for authorized staging/IW18 and
+final exact-candidate CI. No repeat local D test needed absent relevant code
+change. No CI dispatch, merge, or production activation.
