@@ -99,7 +99,14 @@ class AuthenticationSessionSecurityTests(TestCase):
                 "email": self.user.email, "password": "Strong-test-password-941!",
             })
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response["Cache-Control"], "no-store")
+        # The account-route cache boundary adds Django's never-cache directives.
+        directives = {item.strip().lower() for item in response["Cache-Control"].split(",")}
+        self.assertTrue(
+            {"no-store", "no-cache", "max-age=0", "must-revalidate", "private"}.issubset(directives),
+            directives,
+        )
+        self.assertNotIn("public", directives)
+        self.assertEqual(response["Cloudflare-CDN-Cache-Control"], "no-store")
         self.assertNotContains(response, "private detail", status_code=503)
         form.assert_not_called()
         self.assertNotIn("_auth_user_id", client.session)
