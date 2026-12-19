@@ -136,3 +136,93 @@ queue wait; collect server CPU, resident memory, database/Redis metrics,
 cold/warm cache, throughput and tail latency. Preserve approved thresholds
 and use no production credentials. RPO/RTO and provider failover remain D/E/IW18
 obligations. Owner review of measured B results required before C.
+
+
+## Owner local acceptance and benchmark review (2026-12-18)
+
+Owner reported focused regression **13/13 passed (2.267s)** and supplied the
+complete `iw17-performance.log`. Independently parsed the submitted log:
+explicit PostgreSQL test **1/1 passed (56.839s)**, 56 unique role/scenario/scale
+measurement rows, 1,120 warm timed requests, six plan summaries, five
+successful nonoverlapping cursor journeys (50/50 rows for each), four
+connection snapshots. All 12 p95 and 10 absolute query-budget comparisons
+passed, zero query growth for all 28 scenarios at 10x population including
+the required +2 comparisons. Expected 403 warnings on automation, billing,
+growth for support actor at each scale were intentional policy checks, not
+test failures. Reported environment Windows, Python 3.12.7, PostgreSQL
+server_version_num 190000, LocMemCache, 20 warm observations per scenario.
+Local exact git SHA not included in evidence; feature head verified as
+`a27e99674d9a769c21c9cb22e47d3d738e81f4cd` when reviewing. This is analysis
+of owner-provided measurements, not independently executed validation or
+exact-candidate CI certification. Retain sanitized aggregates only.
+
+### Measured baseline
+
+| Role / scenario | 100 p95 ms | 1000 p95 ms | 100 max queries | 1000 max queries | 1000 SQL execute p95 ms | 1000 p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| admin / command_center | 86.22 | 68.03 | 11 | 11 | 22.60 | 70.30 |
+| admin / priorities | 58.56 | 67.37 | 16 | 16 | 24.23 | 83.86 |
+| admin / governance | 19.16 | 21.20 | 6 | 6 | 7.12 | 28.02 |
+| admin / customer_command | 18.88 | 29.52 | 6 | 6 | 8.53 | 29.88 |
+| admin / customer_directory | 45.87 | 46.89 | 9 | 9 | 21.03 | 67.39 |
+| admin / photographer_directory | 44.00 | 45.78 | 9 | 9 | 16.89 | 51.43 |
+| admin / employee_command | 38.88 | 56.39 | 12 | 12 | 26.75 | 58.89 |
+| admin / employee_directory | 66.37 | 93.50 | 8 | 8 | 56.31 | 93.84 |
+| admin / support_command | 46.67 | 46.94 | 12 | 12 | 22.40 | 55.45 |
+| admin / support_directory | 38.78 | 44.66 | 7 | 7 | 18.16 | 45.70 |
+| admin / ai_overview | 67.19 | 114.00 | 12 | 12 | 68.64 | 130.39 |
+| admin / storage_overview | 81.12 | 76.19 | 13 | 13 | 21.87 | 103.12 |
+| admin / infrastructure | 17.24 | 15.73 | 6 | 6 | 5.23 | 22.10 |
+| admin / billing_overview | 62.12 | 57.67 | 14 | 14 | 32.10 | 64.48 |
+| admin / subscription_directory | 46.94 | 56.44 | 9 | 9 | 26.34 | 62.44 |
+| admin / photographer_finance | 42.59 | 41.12 | 13 | 13 | 16.24 | 173.34 |
+| admin / system_health | 18.93 | 28.49 | 8 | 8 | 10.23 | 32.33 |
+| admin / automation_center | 51.48 | 42.85 | 25 | 25 | 17.31 | 46.60 |
+| admin / email_operations | 57.01 | 90.27 | 11 | 11 | 44.18 | 104.64 |
+| admin / trust_safety | 23.15 | 24.49 | 9 | 9 | 9.89 | 24.82 |
+| admin / security_register | 30.35 | 32.97 | 9 | 9 | 11.49 | 36.75 |
+| admin / growth | 37.84 | 42.56 | 9 | 9 | 15.32 | 70.40 |
+| admin / reporting | 88.67 | 105.55 | 21 | 21 | 39.58 | 124.54 |
+| admin / report_library | 67.94 | 55.68 | 9 | 9 | 19.75 | 89.97 |
+| admin / approvals | 47.82 | 39.16 | 7 | 7 | 13.85 | 39.72 |
+| admin / audit | 48.47 | 63.69 | 8 | 8 | 27.97 | 67.85 |
+| support / customer_directory | 57.54 | 33.67 | 9 | 9 | 14.34 | 44.59 |
+| support / support_directory | 34.81 | 38.66 | 7 | 7 | 15.12 | 40.87 |
+
+At 1000 population, largest p95 114.00ms (AI overview); largest warm p99
+173.34ms (photographer finance, with 20 samples p99 is max).
+Median of scenario p95s 46.81ms at 100 and 46.34ms at 1000 (not a pooled
+latency quantile). Maximum scenario Python allocation diagnostic ~859 KiB
+(Command Center); not RSS or host memory. Each connection snapshot observed
+one test-database backend, cluster max 100, three superuser-reserved and zero
+additional reserved; no concurrent capacity claim or production connection
+budget. At larger scale, representative plan execution 0.061ms open support
+(index support_created_keyset_idx), 0.034ms pending approvals
+(iw3_approval_recent_idx), 0.026ms recent audit (iw3_audit_recent_idx);
+all shared-buffer reads zero (warm hits only), no temp reads/writes. Small
+support population planner correctly chose a sequential scan/sort; observed
+0.051ms. No index addition warranted by this evidence.
+
+### Findings carried to C/F
+
+- AI overview p95 67.19 -> 114.00ms, SQL execute p95 30.5 -> 68.64ms,
+  unchanged 12 calls. Email operations 57.01 -> 90.27ms; employee directory
+  66.37 -> 93.50ms with SQL execute p95 56.31ms at larger scale. Prioritize
+  these routes in mixed workload and compare actual plans under concurrency.
+  No breached approved budget observed; root cause not established.
+- Approval second-page one-off 166.13ms vs first 30.21ms, seven queries both,
+  second SQL execute 13.86ms. Employee second-page 78.81ms vs first 37.09ms,
+  eight queries both. Do not infer a repeatable slowdown from single samples;
+  include repeated cursor journeys in C. Photographer finance tail 173.34ms
+  is a single maximum at 20 samples.
+- All five cursor tests passed 50+50 unique records and retained query counts.
+  No query count growth is not proof of bounded DB scanning or stable latency.
+  All 56 warm scenario measurements are single-threaded, process-local and
+  moderate synthetic scale; no browser/network, worker throughput, cold
+  cache, production data, independently verified database/pool limits or
+  real provider latency. Existing larger-domain tests still required at G.
+
+Decision: **Batch B local acceptance supported; no evidence-driven runtime
+remediation required now. Recommend C after owner approval.** Keep dependency
+and staging security checks, real capacity, recovery and operational monitoring
+open. No discretionary CI, no merge, no production activation.
