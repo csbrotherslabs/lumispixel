@@ -239,7 +239,7 @@ jobs:
       - name: Run IW16 PostgreSQL integration and security regression
         run: |
           set -o pipefail
-          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-postgresql.log
+          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests.InternalWorkspaceTests apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-postgresql.log
           python scripts/report_test_skips.py iw16-postgresql.log --no-skips
       - name: Run IW16 PostgreSQL recovery races
         run: |
@@ -732,7 +732,7 @@ jobs:
       - name: Run IW16 SQLite integration and security regression
         run: |
           set -o pipefail
-          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-sqlite.log
+          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests.InternalWorkspaceTests apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-sqlite.log
           python scripts/report_test_skips.py iw16-sqlite.log --no-skips
       - name: Preserve IW16 SQLite evidence
         if: always()

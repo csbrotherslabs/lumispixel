@@ -198,3 +198,50 @@ form test should be executed under `config.settings_test` on both database
 backends by the existing required CI. The authorized PR synchronize reruns
 all applicable CI on the new candidate. Acceptance remains pending exact-head
 success; no merge, production activation or external delivery.
+
+## Full-suite Command Center legacy copy regression (2026-12-18)
+
+Candidate `17f235c65f950f5ff8c3cef4b1ae0fea5b880163`: [Django CI 50398769904](https://github.com/csbrotherslabs/lumispixel/actions/runs/50398769904)
+passed the IW4 native form correction in both targeted IW16 database steps,
+the PostgreSQL recovery races and integrated synthetic performance budgets,
+and [Chromium](https://github.com/csbrotherslabs/lumispixel/actions/runs/50398769904/job/155495477289).
+The two full suites then failed only the same two tests in
+`apps.internal_ops.tests.InternalWorkspaceTests`:
+`test_command_center_shows_workspace_modules_and_activity_metric` and
+`test_superuser_without_employee_profile_can_open_internal_workspace`.
+[PostgreSQL](https://github.com/csbrotherslabs/lumispixel/actions/runs/50398769904/job/155495476771)
+ran 2399 tests in 841.493s (2 failures, 97 skipped);
+[SQLite](https://github.com/csbrotherslabs/lumispixel/actions/runs/50398769904/job/155495477532)
+ran 2399 in 1926.202s (2 failures, 123 skipped, owner-supplied log).
+[Required CI Contract](https://github.com/csbrotherslabs/lumispixel/actions/runs/50398770098/job/155495478503)
+failed. No full-suite acceptance yet.
+
+Root cause: Batch E intentionally removed redundant greeting/static access
+copy. The legacy tests still expected "Workspace access", "Access active",
+"Internal access controls active", "Executive administration" and "Full
+internal workspace access". The supplied rendered responses and current
+dashboard, navigation and actor policy show the actual identities and
+authorized module shortcuts, real activity today and administrator-only
+governance navigation. No production defect in these access paths was
+demonstrated by the failures.
+
+Keep existing runtime templates, access policy, data scope and UI. Replace
+the obsolete text assertions with explicit support module and link checks,
+denied destinations, employee identity, real activity count and persisted
+actor/user audit evidence, absence of administrator-only governance and
+direct 403 with no success audit. Check the profile-free superuser's actual
+identity, full registered module access, administrator governance link
+and direct GET, and null-actor superuser audit evidence. Preserve all other
+entry/role-revocation/department and denied-access tests.
+Add the entire InternalWorkspaceTests class to both existing targeted IW16
+database regression steps, so these contracts are exercised before the
+expensive full suites; existing steps, skip policies and required gates
+remain unchanged.
+
+Targeted scratch checks: Python compilation and workflow YAML parsing passed.
+Parsed the two supplied rendered HTML responses: support seven authorized
+quick links, no denied module or governance URL; admin fourteen quick links
+and governance link; both show correct identity and activity today = 1.
+These are historical rendered-evidence checks, not a new Django run.
+No local checkout/Django runtime available. Final CI must pass on the
+corrected candidate; no merge, deployment or production activation.
