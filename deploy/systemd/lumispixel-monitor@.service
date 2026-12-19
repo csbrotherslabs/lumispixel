@@ -1,0 +1,29 @@
+# Optional standalone collector template. Never installed by application release.
+# Use only availability or host, with the matching private environment file.
+[Unit]
+Description=LumisPixel independent monitor (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=lumispixel-monitor
+Group=lumispixel-monitor
+WorkingDirectory=/opt/lumispixel-monitor
+EnvironmentFile=/etc/lumispixel-monitor/%i.env
+Environment=IW11_SPOOL_DIRECTORY=/var/lib/lumispixel-monitor-%i
+ExecStart=/usr/bin/python3 /opt/lumispixel-monitor/iw11_independent_monitor.py --source %i
+TimeoutStartSec=55s
+StateDirectory=lumispixel-monitor-%i
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -1,0 +1,12 @@
+# Optional template; no automatic provisioning or enabling.
+[Unit]
+Description=Sample LumisPixel independent monitor (%i) every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=false
+Unit=lumispixel-monitor@%i.service
+
+[Install]
+WantedBy=timers.target
