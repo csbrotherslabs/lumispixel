@@ -124,3 +124,25 @@ Existing Django lost-ack regression remains unchanged. Owner must rerun
 the focused group (22 tests expected) and existing IW11 regression group
 from corrected HEAD. No Django runtime test execution in scratch, no
 remote CI, production changes or merge. Batch E approval remains pending.
+
+## Owner local acceptance evidence (2026-12-18)
+
+Owner reported both requested corrected local validation groups passing:
+
+| Test group | Passed | Runtime |
+| --- | ---: | ---: |
+| Batch E focused (collector, log safety, signed ingress and observability) | 22/22 | 3.931s |
+| Existing IW11 monitoring/incident/reliability regression | 63/63 | 55.268s |
+
+85 passing test executions, with successful test database teardown and no
+reported errors. These are owner-reported summaries, not independently
+executed here; exact local SHA, raw logs and database version were not
+supplied. Remote feature HEAD verified
+`d289c7ed6de95abeeeee8846d12dd548a6371eb1` at review. Corrected focused
+run confirms the previously failing lost-acknowledgement regression no
+longer errors; existing monitoring regressions passed. Local Batch E
+acceptance evidence is complete; recommend owner approval before F.
+Actual live external delivery/dead-man, separate host/failure-domain
+verification, provider telemetry, staging recovery/capacity and exact
+candidate final CI remain open. Do not repeat E suites absent relevant
+changes. No CI dispatch, merge, or production activation.
