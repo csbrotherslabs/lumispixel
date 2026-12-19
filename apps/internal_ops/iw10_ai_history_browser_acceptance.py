@@ -60,7 +60,7 @@ class AIHistoryBrowserAcceptance(StaticLiveServerTestCase):
                         expect(page.locator(".ah-svg")).to_have_count(1)
                         expect(page.locator(".ah-dots.ah-trace-settled")).to_have_attribute("d", "M600.00,144.00h0.01")
                         for heading in page.locator(".ah-history h2, .ah-history h3").all():
-                            expect(heading).to_have_css("color", "rgb(23, 32, 51)")
+                            expect(heading).to_have_css("color", "rgb(25, 24, 23)")
                         select = page.locator("#history-days")
                         select.select_option("7")
                         button = page.get_by_role("button", name="Apply", exact=True)
