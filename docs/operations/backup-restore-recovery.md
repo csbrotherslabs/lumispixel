@@ -28,7 +28,7 @@ These are application recovery targets, not claims about provider guarantees. Pr
 
 1. Select a real recent production backup.
 2. Provision a new isolated PostgreSQL database with no production traffic.
-3. Restore the selected backup into that database.
+3. Restore the selected backup into that database using the authorized provider-native procedure. For local logical archive drills only, use the [IW18 guarded restore wrapper](iw18-batch-d.md); it intentionally refuses remote targets, reuse and destructive cleanup.
 4. Point a temporary LumisPixel environment at the restored database.
 5. Run:
 
