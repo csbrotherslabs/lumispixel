@@ -140,6 +140,37 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
         more.locator(":scope > summary").click()
         expect(more).not_to_have_attribute("open", "")
 
+    def assert_sidebar_group_spacing(self, nav, *, collapsed=False):
+        groups = nav.evaluate("""el => [...el.querySelectorAll(':scope > .li-nav__section')]
+            .filter(label => label.previousElementSibling)
+            .map(label => {
+                const first = label.nextElementSibling;
+                const previous = label.previousElementSibling;
+                const style = getComputedStyle(label);
+                return {
+                    label: label.textContent.trim(),
+                    hidden: style.display === 'none',
+                    border: parseFloat(style.borderTopWidth),
+                    padding: parseFloat(style.paddingTop),
+                    margin: parseFloat(style.marginTop),
+                    linkGap: first.getBoundingClientRect().top - previous.getBoundingClientRect().bottom,
+                    railDivider: getComputedStyle(first, '::before').content,
+                    railDividerHeight: parseFloat(getComputedStyle(first, '::before').height),
+                };
+            })""")
+        self.assertEqual([group["label"] for group in groups], ["Operations", "Intelligence", "Governance"])
+        for group in groups:
+            with self.subTest(group=group["label"], collapsed=collapsed):
+                self.assertGreaterEqual(group["linkGap"], 16)
+                if collapsed:
+                    self.assertTrue(group["hidden"])
+                    self.assertEqual(group["railDivider"], '""')
+                    self.assertGreaterEqual(group["railDividerHeight"], 1)
+                else:
+                    self.assertFalse(group["hidden"])
+                    self.assertGreaterEqual(group["border"], 1)
+                    self.assertGreaterEqual(group["padding"] + group["margin"], 20)
+
     def test_internal_pages_responsive_and_keyboard_navigation(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
@@ -174,6 +205,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 page.reload(wait_until="load")
                 page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                 expect(desktop).to_have_attribute("aria-expanded", "false")
+                self.assert_sidebar_group_spacing(page.locator("[data-sidebar-nav]"), collapsed=True)
                 desktop.click()
                 expect(desktop).to_have_attribute("aria-expanded", "true")
 
@@ -195,6 +227,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                     sidebarHeight: el.closest('.li-sidebar').clientHeight,
                 })""")
                 self.assertLessEqual(geometry["scrollHeight"], geometry["clientHeight"] + 2, geometry)
+                self.assert_sidebar_group_spacing(nav)
                 logo = page.locator(".li-brand__logo")
                 expect(logo).to_be_visible()
                 expect(logo).to_have_css("object-fit", "cover")
@@ -262,6 +295,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 self.assertGreaterEqual(drawer.get_by_role("link", name="Command Center", exact=True).bounding_box()["height"], 40)
                 self.assertLessEqual(drawer.bounding_box()["height"], 844)
                 nav = drawer.locator("[data-sidebar-nav]")
+                self.assert_sidebar_group_spacing(nav)
                 nav.get_by_role("link", name="System", exact=True).scroll_into_view_if_needed()
                 expect(nav.get_by_role("link", name="System", exact=True)).to_be_in_viewport()
                 expect(drawer.locator("[data-sidebar-close]")).to_be_focused()
