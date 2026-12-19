@@ -37,6 +37,10 @@ PROFILES = {
 }
 
 
+# Repeat the exact smoke ramp with opt-in server/client phase instrumentation.
+PROFILES["attribution"] = PROFILES["smoke"]
+
+
 @dataclass(frozen=True)
 class Operation:
     role: str
@@ -155,10 +159,12 @@ def run_stage(stage, operations, request, snapshot):
                 break
         return result
 
-    peak = before.copy()
+    peak = {key: value for key, value in before.items() if key != "active_wait_categories"}
     minimum_free = available_slots(before)
     snapshots = 1
     headroom_stop = False
+    wait_backend_samples = defaultdict(int)
+    wait_snapshots = 0
     with ThreadPoolExecutor(max_workers=stage.workers) as pool:
         futures = [pool.submit(worker, i) for i in range(stage.workers)]
         cpu, started = process_time(), perf_counter()
@@ -170,6 +176,10 @@ def run_stage(stage, operations, request, snapshot):
                 _, pending = wait(pending, timeout=.25)
                 current = snapshot()
                 snapshots += 1
+                if "active_wait_categories" in current:
+                    wait_snapshots += 1
+                    for category, count in current["active_wait_categories"].items():
+                        wait_backend_samples[category] += count
                 for field in ("test_database_client_backends", "test_database_active_backends",
                               "cluster_client_backends"):
                     peak[field] = max(peak[field], current[field])
@@ -188,5 +198,8 @@ def run_stage(stage, operations, request, snapshot):
             "requested_seconds": stage.seconds, "duration_reached": bool(stage.seconds and elapsed >= stage.seconds),
             "elapsed_seconds": elapsed, "process_cpu_seconds": process_cpu,
             "headroom_stop": headroom_stop, "minimum_sampled_free_slots": minimum_free,
-            "connection_samples": snapshots, "before": before, "sampled_peak": peak,
+            "connection_samples": snapshots,
+            **({"wait_snapshots": wait_snapshots,
+                "active_wait_backend_samples": dict(wait_backend_samples)} if wait_snapshots else {}),
+            "before": before, "sampled_peak": peak,
             "after": after, **summary}

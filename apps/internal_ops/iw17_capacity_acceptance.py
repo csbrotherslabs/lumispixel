@@ -20,6 +20,7 @@ from .iw3_fixtures import assert_test_database
 from .iw17_performance_acceptance import (
     EnterpriseReadFixture, SCENARIOS, User, connection_snapshot, emit,
 )
+from .iw17_attribution import HEADER, PhaseSample, capacity_disposition, decode_timing, phase_summary
 from .iw17_workload import Operation, PROFILES, connection_timing_summary, run_stage, workload
 from .models import Department, InternalAuditEvent
 from .reporting.models import ReportRequest
@@ -32,6 +33,23 @@ def capacity_snapshot():
         # Only count aggregate client backends across the isolated cluster.
         cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'")
         result["cluster_client_backends"] = cursor.fetchone()[0]
+        if os.environ.get("IW17_CAPACITY_PROFILE") == "attribution":
+            # Coarse activity counts only: no query text, PID, session details,
+            # database names, or individual wait-event names leave this query.
+            cursor.execute("""
+                SELECT CASE
+                    WHEN wait_event_type IS NULL THEN 'active_no_reported_wait'
+                    WHEN wait_event_type = 'Lock' THEN 'lock'
+                    WHEN wait_event_type = 'LWLock' THEN 'lwlock'
+                    WHEN wait_event_type = 'IO' THEN 'io'
+                    WHEN wait_event_type = 'Client' THEN 'client'
+                    ELSE 'other_wait' END AS category, count(*)
+                FROM pg_stat_activity
+                WHERE datname = current_database() AND backend_type = 'client backend'
+                    AND state = 'active' AND pid <> pg_backend_pid()
+                GROUP BY 1
+            """)
+            result["active_wait_categories"] = dict(cursor.fetchall())
     return result
 
 
@@ -44,7 +62,8 @@ def rss_peak_bytes():
     return value if sys.platform == "darwin" else value * 1024
 
 
-@override_settings(SECURE_SSL_REDIRECT=False)
+@override_settings(SECURE_SSL_REDIRECT=False, MIDDLEWARE=[
+    "apps.internal_ops.iw17_attribution.IsolatedTimingMiddleware", *settings.MIDDLEWARE])
 class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
     # Avoid hostname resolution / IPv6-to-IPv4 fallback on Windows for every
     # fresh connection. The server and client use the same numeric address.
@@ -93,18 +112,23 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             "database": connection.vendor, "mode": "local_threaded_wsgi_http_and_report_admission",
             "operations_per_pass": len(ops), "process_peak_rss_bytes": rss_peak_bytes(),
             "http_transport": "ipv4_numeric_loopback_fresh_connection",
+            "phase_attribution": profile == "attribution",
             "connections": capacity_snapshot()})
         failures = []
+        stage_results = []
         ramp_stopped = False
         for stage in stages:
             if ramp_stopped and stage.name not in ("recovery",):
-                emit("IW17_CAPACITY_STAGE", {"stage": stage.name, "state": "not_attempted_after_stop"})
+                skipped = {"stage": stage.name, "state": "not_attempted_after_stop"}
+                stage_results.append(skipped)
+                emit("IW17_CAPACITY_STAGE", skipped)
                 continue
             token = uuid4()
             period = Period(self.end - timedelta(days=1), self.end)
             # One list per worker; only that worker writes to it. Summarize
             # after all workers have drained, without changing full latency.
             connect_samples = [[] for _ in range(stage.workers)]
+            phase_samples = [[] for _ in range(stage.workers)]
 
             def request(index, op):
                 if op.scenario == "report_admission":
@@ -121,9 +145,11 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                 try:
                     connect_start = perf_counter()
                     conn.connect()
-                    connect_samples[index].append((perf_counter() - connect_start) * 1000)
+                    tcp_ms = (perf_counter() - connect_start) * 1000
+                    connect_samples[index].append(tcp_ms)
                     conn.request("GET", paths[op.scenario], headers={"Cookie": cookies[index, op.role]})
                     response = conn.getresponse()
+                    headers_ms = (perf_counter() - connect_start) * 1000
                     status = response.status
                     cache_control = response.getheader("Cache-Control", "")
                     # Include full response transfer time, discard body, bound memory.
@@ -135,10 +161,18 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                         remaining -= len(chunk)
                         if remaining < 0:
                             return "response_too_large"
+                    total_ms = (perf_counter() - connect_start) * 1000
                     if status != op.expected:
                         return f"http_unexpected_{status}"
                     if status == 200 and "no-store" not in cache_control.lower():
                         return "missing_no_store"
+                    if profile == "attribution":
+                        try:
+                            timing = decode_timing(response.getheader(HEADER))
+                        except ValueError:
+                            return "missing_or_invalid_attribution"
+                        phase_samples[index].append(PhaseSample(op.role, op.scenario,
+                            total_ms, tcp_ms, headers_ms, 4 * 1024 * 1024 - remaining, timing))
                     return "ok"
                 finally:
                     conn.close()
@@ -147,6 +181,15 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             result["process_peak_rss_bytes"] = rss_peak_bytes()
             result["http_connect_timing"] = connection_timing_summary(
                 [ms for worker in connect_samples for ms in worker])
+            if profile == "attribution":
+                result["phase_attribution"] = phase_summary(
+                    [sample for worker in phase_samples for sample in worker])
+                attributed = sum(row["samples"] for row in result["phase_attribution"])
+                successful_http = result.get("http_200", 0) + result.get("http_expected_403", 0)
+                result["phase_coverage_complete"] = (attributed == successful_http)
+                if not result["phase_coverage_complete"]:
+                    failures.append(stage.name)
+                    ramp_stopped = True
             if result["state"] == "measured":
                 admission = next((row for row in result["operations"]
                                   if row["scenario"] == "report_admission"), None)
@@ -168,7 +211,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                 if not result["attempted"] or result["unexpected"] or result["headroom_stop"]:
                     failures.append(stage.name)
                     ramp_stopped = True
-                if profile in ("smoke", "qualification") and not stage.seconds and not ramp_stopped:
+                if profile in ("smoke", "qualification", "attribution") and not stage.seconds and not ramp_stopped:
                     if result["attempted"] != stage.workers * stage.rounds * len(ops):
                         failures.append(stage.name)
                         ramp_stopped = True
@@ -183,7 +226,10 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             else:
                 # An unrun profile is not a passing capacity measurement.
                 ramp_stopped = True
-                if stage.name in ("baseline", "recovery") or profile in ("smoke", "qualification"):
+                if stage.name in ("baseline", "recovery") or profile in ("smoke", "qualification", "attribution"):
                     failures.append(stage.name)
+            result["validation_failed"] = stage.name in failures
+            stage_results.append(result)
             emit("IW17_CAPACITY_STAGE", result)
+        emit("IW17_CAPACITY_DISPOSITION", capacity_disposition(stage_results, [s.name for s in stages]))
         self.assertEqual(failures, [], "Unexpected outcomes or insufficient smoke/recovery capacity")
