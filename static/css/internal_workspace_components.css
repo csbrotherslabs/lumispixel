@@ -791,6 +791,17 @@
     font-weight: 550;
     color: var(--li-nav-ink);
 }
+/* The public anchor reset transitions "all", including layout margins.
+   Sidebar geometry must settle immediately on toggle and restored state;
+   keep animation only for decorative hover/active feedback. */
+.li-body .li-nav > a {
+    transition: background-color var(--lp-transition-duration) var(--lp-transition-easing),
+                color var(--lp-transition-duration) var(--lp-transition-easing),
+                box-shadow var(--lp-transition-duration) var(--lp-transition-easing);
+}
+@media (prefers-reduced-motion: reduce) {
+    .li-body .li-nav > a { transition: none; }
+}
 .li-body .li-nav :is(a,.li-nav__placeholder) > i {
     flex: 0 0 18px;
     width: 18px;

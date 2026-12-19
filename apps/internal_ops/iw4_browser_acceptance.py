@@ -156,6 +156,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                     linkGap: first.getBoundingClientRect().top - previous.getBoundingClientRect().bottom,
                     railDivider: getComputedStyle(first, '::before').content,
                     railDividerHeight: parseFloat(getComputedStyle(first, '::before').height),
+                    transitionProperty: getComputedStyle(first).transitionProperty,
                 };
             })""")
         self.assertEqual([group["label"] for group in groups], ["Operations", "Intelligence", "Governance"])
@@ -164,6 +165,7 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 self.assertGreaterEqual(group["linkGap"], 16)
                 if collapsed:
                     self.assertTrue(group["hidden"])
+                    self.assertEqual(group["transitionProperty"], "none")
                     self.assertEqual(group["railDivider"], '""')
                     self.assertGreaterEqual(group["railDividerHeight"], 1)
                 else:
@@ -210,6 +212,9 @@ class InternalWorkspaceBrowserTests(StaticLiveServerTestCase):
                 desktop = page.locator(".li-sidebar__desktop-toggle")
                 desktop.click()
                 expect(desktop).to_have_attribute("aria-expanded", "false")
+                # Check the live toggle as well as the restored collapsed rail:
+                # layout spacing must not wait for a public anchor transition.
+                self.assert_sidebar_group_spacing(page.locator("[data-sidebar-nav]"), collapsed=True)
                 page.reload(wait_until="load")
                 page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                 expect(desktop).to_have_attribute("aria-expanded", "false")
