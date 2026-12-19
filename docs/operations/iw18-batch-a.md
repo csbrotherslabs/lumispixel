@@ -62,3 +62,6 @@ Minimum to unblock environment qualification; can proceed with repository-only B
 
 ## A.9 — Batch A exit and next
 Repository governance/inventory framework, risk ledger, migration applicability and qualification policy complete. Actual target and effective protection evidence BLOCKED; final A environment acceptance pending owner answers. Discovery/architecture authorized; Batch B security work requires separate owner approval; may run repository-only analysis without staging, mark deployment verification pending. No runtime tests appropriate to this docs-only batch, no CI. No branch-protection change, provisioning, live commands, merge or deployment. Link this document from status/index at this milestone.
+
+## Owner decision — Batch B
+Owner approved repository-level A deliverables and authorized Batch B, retaining actual infrastructure and branch-protection verification as mandatory release gates. See [Batch B](iw18-batch-b.md). No merge, CI or production activation authorization.
