@@ -11,11 +11,15 @@ class OperationsCIGateContractTests(SimpleTestCase):
     def setUp(self):
         self.workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_gate_runs_on_dev_pull_requests_and_pushes(self):
-        self.assertIn("pull_request:", self.workflow)
-        self.assertIn("push:", self.workflow)
-        self.assertIn("branches: [dev, feat/photographer-website-publishing]", self.workflow)
-        self.assertIn("branches: [dev]", self.workflow)
+    def test_gate_runs_on_dev_and_main_pull_requests_and_dev_pushes(self):
+        self.assertIn(
+            "on:\n"
+            "  pull_request:\n"
+            "    branches: [dev, feat/photographer-website-publishing, main]\n"
+            "  push:\n"
+            "    branches: [dev]\n",
+            self.workflow,
+        )
         self.assertIn('LUMISPIXEL_TEST_SQLITE: "true"', self.workflow)
 
     def test_gate_cannot_silently_drop_critical_operational_contracts(self):
