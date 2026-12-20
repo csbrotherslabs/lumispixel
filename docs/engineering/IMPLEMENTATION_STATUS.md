@@ -1,6 +1,10 @@
 # Current engineering status and handover
 
-Last verified: 2026-12-19. Rolling snapshot; verify live refs and PRs before work.
+Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
+
+## Active release checkpoint — IW18 Batch H
+
+IW18 A–G merged via [PR #1204](https://github.com/csbrotherslabs/lumispixel/pull/1204) into dev `28a79a0f587bc94564c77d5a84d935b48a1be0f0`; nine applicable final workflows and twelve jobs passed, expected historical rehearsal skip. Owner approved production release preparation. [Batch H](../operations/iw18-batch-h.md) supersedes the historical pre-merge decision below: `main` `e77e22eedbf9a89bd77abe7d4ab8358222778ff1`, diverged 1966 dev-only / 25 main-only commits; comparison capped, main remote semantic inference contracts and CI target mismatch require reconciliation. Branch `feature/iw18-production-release`, documentation only. Full merge-tree, actual deployed identities, staging and all mandatory A/G gates pending. No main merge, production activation, deployment, workflow dispatch or new PR. Production NO-GO.
 
 | Item | Verified state |
 | --- | --- |
