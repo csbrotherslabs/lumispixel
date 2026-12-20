@@ -33,7 +33,7 @@ def capacity_snapshot():
         # Only count aggregate client backends across the isolated cluster.
         cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'")
         result["cluster_client_backends"] = cursor.fetchone()[0]
-        if os.environ.get("IW17_CAPACITY_PROFILE") in ("attribution", "connection_reuse"):
+        if os.environ.get("IW17_CAPACITY_PROFILE") in ("attribution", "connection_reuse", "iw18_multiprocess"):
             # Coarse activity counts only: no query text, PID, session details,
             # database names, or individual wait-event names leave this query.
             cursor.execute("""
@@ -62,14 +62,8 @@ def rss_peak_bytes():
     return value if sys.platform == "darwin" else value * 1024
 
 
-@override_settings(SECURE_SSL_REDIRECT=False, MIDDLEWARE=[
-    "apps.internal_ops.iw17_attribution.IsolatedTimingMiddleware", *settings.MIDDLEWARE])
-class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
-    # Avoid hostname resolution / IPv6-to-IPv4 fallback on Windows for every
-    # fresh connection. The server and client use the same numeric address.
-    host = "127.0.0.1"
-
-    def test_bounded_mixed_workload(self):
+class CapacityWorkload(EnterpriseReadFixture):
+    def run_bounded_mixed_workload(self, server_url, *, multiprocess=False):
         assert_test_database()
         self.assertEqual(connection.vendor, "postgresql")
         self.assertEqual(settings.CELERY_BROKER_URL, "memory://")
@@ -78,7 +72,9 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
         profile = os.environ.get("IW17_CAPACITY_PROFILE", "smoke")
         self.assertIn(profile, PROFILES, "Unknown workload profile")
         stages = PROFILES[profile]
-        origin = urlsplit(self.live_server_url)
+        self.assertEqual(profile == "iw18_multiprocess", multiprocess,
+                         "Multiprocess profile requires the explicit Gunicorn test")
+        origin = urlsplit(server_url)
         self.assertEqual(origin.scheme, "http")
         self.assertEqual(origin.hostname, "127.0.0.1")
         self.assertIsNotNone(origin.port)
@@ -109,10 +105,11 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
         emit("IW17_CAPACITY_ENV", {
             "profile": profile, "population": self.population, "python": platform.python_version(),
             "platform": sys.platform, "cache_backend": caches["default"].__class__.__name__,
-            "database": connection.vendor, "mode": "local_threaded_wsgi_http_and_report_admission",
+            "database": connection.vendor, "mode": ("local_gunicorn_http_and_report_admission" if multiprocess else
+                     "local_threaded_wsgi_http_and_report_admission"),
             "operations_per_pass": len(ops), "process_peak_rss_bytes": rss_peak_bytes(),
             "http_transport": "ipv4_numeric_loopback_fresh_connection",
-            "phase_attribution": profile == "attribution",
+            "phase_attribution": profile in ("attribution", "iw18_multiprocess"),
             "connections": capacity_snapshot()})
         failures = []
         stage_results = []
@@ -166,7 +163,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                         return f"http_unexpected_{status}"
                     if status == 200 and "no-store" not in cache_control.lower():
                         return "missing_no_store"
-                    if profile == "attribution":
+                    if profile in ("attribution", "iw18_multiprocess"):
                         try:
                             timing = decode_timing(response.getheader(HEADER))
                         except ValueError:
@@ -181,7 +178,7 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             result["process_peak_rss_bytes"] = rss_peak_bytes()
             result["http_connect_timing"] = connection_timing_summary(
                 [ms for worker in connect_samples for ms in worker])
-            if profile == "attribution":
+            if profile in ("attribution", "iw18_multiprocess"):
                 result["phase_attribution"] = phase_summary(
                     [sample for worker in phase_samples for sample in worker])
                 attributed = sum(row["samples"] for row in result["phase_attribution"])
@@ -211,11 +208,11 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
                 if not result["attempted"] or result["unexpected"] or result["headroom_stop"]:
                     failures.append(stage.name)
                     ramp_stopped = True
-                if profile in ("smoke", "qualification", "attribution") and not stage.seconds and not ramp_stopped:
+                if profile in ("smoke", "qualification", "attribution", "iw18_multiprocess") and not stage.seconds and not ramp_stopped:
                     if result["attempted"] != stage.workers * stage.rounds * len(ops):
                         failures.append(stage.name)
                         ramp_stopped = True
-                if profile == "qualification" and (not result["budget_complete"] or
+                if profile in ("qualification", "iw18_multiprocess") and (not result["budget_complete"] or
                         (stage.seconds and not result["duration_reached"])):
                     failures.append(stage.name)
                     ramp_stopped = True
@@ -226,10 +223,21 @@ class EnterpriseCapacityAcceptance(EnterpriseReadFixture, LiveServerTestCase):
             else:
                 # An unrun profile is not a passing capacity measurement.
                 ramp_stopped = True
-                if stage.name in ("baseline", "recovery") or profile in ("smoke", "qualification", "attribution"):
+                if stage.name in ("baseline", "recovery") or profile in ("smoke", "qualification", "attribution", "iw18_multiprocess"):
                     failures.append(stage.name)
             result["validation_failed"] = stage.name in failures
             stage_results.append(result)
             emit("IW17_CAPACITY_STAGE", result)
         emit("IW17_CAPACITY_DISPOSITION", capacity_disposition(stage_results, [s.name for s in stages]))
         self.assertEqual(failures, [], "Unexpected outcomes or insufficient smoke/recovery capacity")
+
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, MIDDLEWARE=[
+    "apps.internal_ops.iw17_attribution.IsolatedTimingMiddleware", *settings.MIDDLEWARE])
+class EnterpriseCapacityAcceptance(CapacityWorkload, LiveServerTestCase):
+    # Avoid hostname resolution / IPv6-to-IPv4 fallback on Windows.
+    host = "127.0.0.1"
+
+    def test_bounded_mixed_workload(self):
+        self.run_bounded_mixed_workload(self.live_server_url)
