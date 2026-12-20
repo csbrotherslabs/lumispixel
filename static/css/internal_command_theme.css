@@ -1,0 +1,245 @@
+/* Internal Command Center visual contract.
+ * Loaded last by internal_ops/base.html; no public or photographer selectors.
+ * Shared workspace tokens supply semantic foregrounds and state colors.
+ * Retain each module's columns, breakpoints, scrolling and control behavior.
+ */
+.li-body {
+    --lp-internal-hero-start: #24211d;
+    --lp-internal-hero-end: #332b22;
+    --lp-internal-hero-edge: #332b23;
+    --lp-internal-hero-copy: #f1e9dd;
+    --lp-internal-gold: #8c7047;
+    --lp-internal-gold-edge: #b59a70;
+    --lp-internal-gold-soft: #f5f0e6;
+    --lp-internal-card-radius: 0.875rem;
+    --lp-internal-page-title: clamp(1.5rem, 2.6vw, 2.125rem);
+}
+
+/* The reference hero is warm charcoal, not a different gradient per module.
+   Detail headers which deliberately use a light surface remain light. */
+.li-body #internalMainContent .lp-internal-header--hero {
+    background-color: var(--lp-internal-hero-start);
+    background-image: linear-gradient(115deg, var(--lp-internal-hero-start), var(--lp-internal-hero-end));
+    border-color: var(--lp-internal-hero-edge);
+    border-radius: var(--lp-internal-card-radius);
+    color: var(--lp-text-inverse);
+    padding: var(--lp-space-5) var(--lp-space-6);
+}
+.li-body #internalMainContent .lp-internal-header--hero h1 {
+    color: var(--lp-text-inverse);
+    font-size: var(--lp-internal-page-title);
+    line-height: var(--lp-leading-tight);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+}
+.li-body #internalMainContent .lp-internal-header--hero p {
+    color: var(--lp-internal-hero-copy);
+    font-size: var(--lp-type-body);
+    line-height: var(--lp-leading-body);
+}
+.li-body #internalMainContent .lp-internal-header--hero .li-kicker {
+    color: #e5c999;
+}
+
+/* Only module navigation, never pagination, breadcrumbs, filter controls,
+   links in records or status badges. Keep the module's mobile arrangement. */
+.li-body #internalMainContent :is(.iw16-command-nav,.growth-tabs,.reporting-tabs,.iw65-tabs,.iw7-nav,.iw8-nav,.iw10-nav,.iw9-nav,.i13-tabs) {
+    background: var(--lp-color-surface);
+    border: 1px solid var(--lp-color-border);
+    border-radius: var(--lp-internal-card-radius);
+}
+.li-body #internalMainContent :is(.iw16-command-nav,.growth-tabs,.reporting-tabs,.iw65-tabs,.iw7-nav,.iw8-nav,.iw10-nav,.iw9-nav,.i13-tabs) > a {
+    border-radius: var(--lp-radius-sm);
+    color: var(--lp-text-primary);
+    font-size: var(--lp-type-label);
+    line-height: var(--lp-leading-caption);
+}
+.li-body #internalMainContent :is(.iw16-command-nav,.growth-tabs,.reporting-tabs,.iw65-tabs,.iw7-nav,.iw8-nav,.iw10-nav,.iw9-nav,.i13-tabs) > a:not([aria-current]):hover {
+    background: var(--lp-color-page);
+    color: var(--lp-text-primary);
+}
+.li-body #internalMainContent :is(.iw16-command-nav,.growth-tabs,.reporting-tabs,.iw65-tabs,.iw7-nav,.iw8-nav,.iw10-nav,.iw9-nav,.i13-tabs) > a[aria-current] {
+    background: var(--lp-color-brand);
+    border-color: var(--lp-color-brand);
+    color: var(--lp-text-inverse);
+}
+.li-body #internalMainContent :is(.iw16-command-nav,.growth-tabs,.reporting-tabs,.iw65-tabs,.iw7-nav,.iw8-nav,.iw10-nav,.iw9-nav,.i13-tabs) > a[aria-current] i {
+    color: inherit;
+}
+
+/* Align peer cards on the same row. Do not stretch asymmetric detail/sidebar
+   columns, tables, drawers, or forms; let content determine row heights. */
+.li-body #internalMainContent :is(
+    .iw16-priority-grid,.iw513-headline-grid,.iw513-attention-grid,.iw5-chart-grid,
+    .growth-kpis,.reporting-kpis,.iw65-kpis,.iw6512-analysis,.iw66-summary,.iw611-grid,
+    .iw7-command-grid,.iw7-primary-metrics,.iw7-secondary-metrics,.iw7-department-grid,
+    .iw8-metrics,.i13-domain-grid,.i13-metrics,.iw16-approval-metrics,.iw16-audit-metrics,
+    .iw9-metrics,.iw9-trend-grid,.iw10-metrics,.rw-summary-grid,.rw-panel-grid,.rw-cost-grid,.rw-pipeline-grid,
+    .ac-kpis,.ac-health-grid,.aw-kpis,.ah-summary,.ah-panels,.st-kpis,.ae-grid,.ae-grid-pair,
+    .sh-kpis,.sh-grid-two,.sh-card-grid,.ao-overview-grid,.ao-activity-grid,.ao-stat-grid
+) {
+    align-items: stretch;
+}
+.li-body #internalMainContent :is(
+    .iw16-priority-grid,.iw6512-analysis,.iw7-command-grid,.rw-summary-grid,.rw-panel-grid,.rw-cost-grid,
+    .ac-health-grid,.ah-panels,.sh-grid-two,.ao-overview-grid,.ao-activity-grid
+) > :is(section,article) {
+    align-self: stretch;
+    min-width: 0;
+}
+
+/* The already-tokenized pages follow the canonical palette in both themes.
+   The legacy explicit-light modules use the same warm neutral tokens in light
+   mode only; preserve their established dark contrast behavior for now. */
+.li-body #internalMainContent .lp-internal-panel {
+    border-radius: var(--lp-internal-card-radius);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .ai-premium {
+    --ai-ink: var(--lp-text-primary); --ai-muted: var(--lp-text-secondary);
+    --ai-border: var(--lp-color-border); --ai-soft: var(--lp-color-page); --ai-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .ai-command-center {
+    --ac-ink: var(--lp-text-primary); --ac-muted: var(--lp-text-secondary);
+    --ac-border: var(--lp-color-border); --ac-soft: var(--lp-color-page); --ac-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .aw-dashboard {
+    --aw-ink: var(--lp-text-primary); --aw-muted: var(--lp-text-secondary);
+    --aw-border: var(--lp-color-border); --aw-soft: var(--lp-color-page); --aw-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .credit-management {
+    --cm-ink: var(--lp-text-primary); --cm-muted: var(--lp-text-secondary);
+    --cm-border: var(--lp-color-border); --cm-soft: var(--lp-color-page); --cm-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .ah-history {
+    --ah-ink: var(--lp-text-primary); --ah-muted: var(--lp-text-secondary);
+    --ah-border: var(--lp-color-border); --ah-soft: var(--lp-color-page);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .ca-workspace {
+    --ca-ink: var(--lp-text-primary); --ca-muted: var(--lp-text-secondary);
+    --ca-border: var(--lp-color-border); --ca-soft: var(--lp-color-page); --ca-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .ae-workspace {
+    --ae-ink: var(--lp-text-primary); --ae-muted: var(--lp-text-secondary);
+    --ae-border: var(--lp-color-border); --ae-soft: var(--lp-color-page); --ae-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(.storage-premium,.st-drawer) {
+    --st-ink: var(--lp-text-primary); --st-muted: var(--lp-text-secondary);
+    --st-border: var(--lp-color-border); --st-soft: var(--lp-color-page); --st-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .sh-workspace {
+    --sh-ink: var(--lp-text-primary); --sh-muted: var(--lp-text-secondary);
+    --sh-border: var(--lp-color-border); --sh-soft: var(--lp-color-page); --sh-link: var(--lp-text-brand);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent .iw6512 {
+    --cu-ink: var(--lp-text-primary); --cu-muted: var(--lp-text-secondary);
+    --cu-line: var(--lp-color-border); --cu-soft: var(--lp-color-page); --cu-accent: var(--lp-text-brand);
+    --cu-accent-soft: var(--lp-color-brand-subtle); --cu-shadow: var(--lp-shadow-subtle);
+}
+
+/* White peer surfaces and warm border rhythm; nested evidence remains a
+   distinct inset surface. Leave semantic alert, attention and state styles
+   alone (including the dark Executive attention panel). */
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .lp-internal-panel:not(.iw5-metric,.iw5-chart),.rw-summary-card,.rw-business-panel,.rw-pipeline,
+    .ac-kpi,.aw-kpi,.cm-card,.cm-detail-panel,.ah-kpi,.ah-panel,.ca-panel,.ca-search,
+    .st-kpi,.sh-kpi,.ae-group,.ae-detail-panel,.iw6512-kpi,.iw9-metric,.iw9-trend,
+    .growth-kpi,.reporting-kpi,.gov-stat
+) {
+    background-color: var(--lp-color-surface);
+    border-color: var(--lp-color-border);
+    border-radius: var(--lp-internal-card-radius);
+    box-shadow: var(--lp-shadow-subtle);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(.ae-card,.sh-evidence-card,.sh-chart) {
+    background-color: var(--lp-color-page);
+    border-color: var(--lp-color-border);
+    border-radius: var(--lp-radius-md);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .iw5-metric,.growth-kpi,.reporting-kpi,.iw6512-kpi,.iw7-metric,.iw8-metric,.iw9-metric,
+    .rw-summary-card,.ac-kpi,.aw-kpi,.ah-kpi,.st-kpi,.sh-kpi
+) {
+    border-block-start-color: var(--lp-internal-gold-edge);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .iw6512-kpi-icon,.ac-icon,.aw-icon,.ah-kpi-icon,.ae-icon,.ae-group-icon,
+    .iw7-metric-label > i,.rw-summary-label > i,.sh-kpi > div > i,.st-kpi > div > i
+) {
+    color: var(--lp-internal-gold);
+    background: var(--lp-internal-gold-soft);
+    border-color: var(--lp-color-border);
+}
+
+/* Type roles for ordinary panel headings and metric labels, not state text,
+   action labels, or numeric values. Preserve the existing unavailable/value
+   sizing and tabular-number behavior. */
+.li-body #internalMainContent :is(
+    .iw16-priority-heading,.growth-panel-head,.reporting-heading,.iw7-section-heading,
+    .emp-section-title,.iw8-section-heading,.iw8-heading,.i13-panel-head,.iw9-panel-head,
+    .sh-panel-head,.rw-panel-head,.ac-panel-heading,.aw-panel-heading,.ah-panel-head,
+    .ae-heading,.ca-heading,.cm-heading,.st-panel-head
+) h2 {
+    font-size: var(--lp-type-section-title);
+    line-height: var(--lp-leading-tight);
+    font-weight: 650;
+}
+.li-body #internalMainContent :is(.lp-internal-panel,.rw-business-panel,.ae-group,.ah-panel,.ca-panel,.cm-detail-panel) > h2 {
+    font-size: var(--lp-type-section-title);
+    line-height: var(--lp-leading-tight);
+    font-weight: 650;
+}
+.li-body #internalMainContent :is(
+    .growth-panel-head,.reporting-heading,.iw7-section-heading,.emp-section-title,
+    .iw8-section-heading,.i13-panel-head,.iw9-panel-head,.sh-panel-head,
+    .rw-panel-head,.ac-panel-heading,.aw-panel-heading,.ah-panel-head,.ca-panel-head
+) h3 {
+    font-size: var(--lp-type-card-title);
+    line-height: var(--lp-leading-tight);
+    font-weight: 650;
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .lp-internal-panel,.rw-business-panel,.ae-group,.ah-panel,.ca-panel,.cm-detail-panel
+) > :is(h2,h3),
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .iw16-priority-heading,.growth-panel-head,.reporting-heading,.iw7-section-heading,
+    .emp-section-title,.iw8-section-heading,.iw8-heading,.i13-panel-head,.iw9-panel-head,
+    .sh-panel-head,.rw-panel-head,.ac-panel-heading,.aw-panel-heading,.ah-panel-head,
+    .ae-heading,.ca-heading,.cm-heading,.st-panel-head,.iw66-summary-head
+) :is(h2,h3) {
+    color: var(--lp-text-primary);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .iw6512-kpi-label,.iw7-metric-label,.iw8-metric-label,.rw-summary-label,
+    .ac-kpi-label,.aw-kpi-head,.ah-kpi-label,.sh-kpi > div,.st-kpi > span,.iw9-metric > span
+) {
+    color: var(--lp-text-primary);
+    font-size: var(--lp-type-label);
+    line-height: var(--lp-leading-caption);
+    font-weight: 650;
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .rw-summary-card,.iw9-metric,.ac-kpi,.aw-kpi,.ah-kpi,.st-kpi,.sh-kpi
+) > small {
+    color: var(--lp-text-secondary);
+    font-size: var(--lp-type-caption);
+    line-height: var(--lp-leading-caption);
+}
+/* Neutral, hard-coded remnants in the resource summaries and customer totals. */
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(
+    .rw-summary-card > strong:not(.rw-attention),.rw-pipeline h3,.rw-cost-pair strong,.iw6512-health-total strong
+) {
+    color: var(--lp-text-primary);
+}
+.li-body:not([data-workspace-theme="dark"]) #internalMainContent :is(.rw-summary-card small,.rw-muted,.rw-panel-head p) {
+    color: var(--lp-text-secondary);
+}
+@media (max-width: 620px) {
+    .li-body #internalMainContent :is(.iw16-command-nav,.growth-tabs,.reporting-tabs,.iw65-tabs,.iw7-nav,.iw8-nav,.iw10-nav,.iw9-nav,.i13-tabs) > a {
+        font-size: var(--lp-type-caption);
+    }
+}
+@media (max-width: 900px) {
+    .li-body #internalMainContent .lp-internal-header--hero {
+        padding: var(--lp-space-4);
+    }
+}

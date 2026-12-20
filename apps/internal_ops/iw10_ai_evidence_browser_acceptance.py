@@ -54,7 +54,7 @@ class AIDataEvidenceBrowserAcceptance(StaticLiveServerTestCase):
                             cards = page.locator(".ae-card")
                             expect(cards).to_have_count(len(expected))
                             for heading in page.locator(".ae-heading h2, .ae-group-title, .ae-card > h4").all():
-                                expect(heading).to_have_css("color", "rgb(23, 32, 51)")
+                                expect(heading).to_have_css("color", "rgb(25, 24, 23)")
                             groups = page.locator(".ae-workspace > .ae-group")
                             self.assertEqual(groups.count(), 2 if domain == "storage" else 3)
                             for group in groups.all():
@@ -66,7 +66,7 @@ class AIDataEvidenceBrowserAcceptance(StaticLiveServerTestCase):
                                 self.assertGreaterEqual(nested.count(), 2)
                                 bounds = group.bounding_box()
                                 for card in nested.all():
-                                    expect(card).to_have_css("background-color", "rgb(248, 249, 251)")
+                                    expect(card).to_have_css("background-color", "rgb(247, 246, 244)")
                                     box = card.bounding_box()
                                     self.assertGreater(box["x"], bounds["x"])
                                     self.assertLess(box["x"] + box["width"], bounds["x"] + bounds["width"])
@@ -92,7 +92,7 @@ class AIDataEvidenceBrowserAcceptance(StaticLiveServerTestCase):
                             drawer = page.get_by_role("dialog")
                             expect(drawer).to_be_visible()
                             expect(drawer.locator("header h2")).to_have_text(expected[0]["label"])
-                            expect(drawer.locator("header h2")).to_have_css("color", "rgb(23, 32, 51)")
+                            expect(drawer.locator("header h2")).to_have_css("color", "rgb(25, 24, 23)")
                             expect(drawer).to_contain_text(expected[0]["source"])
                             expect(drawer.locator("header")).to_be_in_viewport()
                             expect(drawer.locator("footer")).to_be_in_viewport()

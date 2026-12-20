@@ -18,7 +18,7 @@ interpret them as current production certification.
 | --- | --- |
 | Runtime architecture and local setup | [Repository README](../../README.md), [apps](../../apps/), [config](../../config/), [deployment configuration](../../deploy/) |
 | Media, upload isolation and delivery | [Gallery storage in README](../../README.md#gallery-media-storage), [B2 user uploads](../../B2_USER_UPLOADS.md), [Cloudflare implementation](../../cloudflare/) |
-| Workspace UI | [Workspace design system](../design/workspace-design-system.md), [canonical page standard](../design/workspace-page-standard.md) |
+| Workspace UI | [Workspace design system](../design/workspace-design-system.md), [canonical page standard](../design/workspace-page-standard.md), [internal Command Center visual standard](../design/internal-workspace-theme.md) |
 | Public UI | [Public premium design system](../design/public-premium-design-system.md), [legacy design system](../design/design-system.md), [components](../design/components.md), [accessibility audit](../public-homepage-accessibility-audit.md) |
 | Access, scope and audit | [IW1–IW2 handoff](../operations/IW1-IW2_HANDOFF.md), [IW4 handoff](../operations/IW4_HANDOFF.md), [IW6 authorization/privacy](../operations/IW6_04_AUTHORIZATION_PRIVACY.md), [IW6 handoff](../operations/IW6_HANDOFF.md), [IW7 handoff](../operations/IW7_HANDOFF.md), [IW8 acceptance](../operations/IW8_FINAL_ACCEPTANCE.md) |
 | Metrics, identity and finance | [IW5 release](../operations/IW5_12_RELEASE_HANDOFF.md), [IW6 data contracts](../operations/IW6_DATA_CONTRACTS.md), [IW9 acceptance](../operations/IW9_14.md) |

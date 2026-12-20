@@ -72,6 +72,16 @@ class IntegratedWorkspaceBrowserTests(StaticLiveServerTestCase):
                                     return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
                                 }""", theme)
                                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"))
+                                if section == "governance" and width == 1440:
+                                    # Same-row cards must share both edges, even when their
+                                    # evidence lists contain unequal numbers of records.
+                                    cards = page.locator(".iw16-priority-grid > .iw16-priority-group").all()
+                                    self.assertEqual(len(cards), 4)
+                                    boxes = [card.bounding_box() for card in cards]
+                                    for left, right in zip(boxes[::2], boxes[1::2]):
+                                        self.assertAlmostEqual(left["y"], right["y"], delta=1)
+                                        self.assertAlmostEqual(left["y"] + left["height"], right["y"] + right["height"], delta=1)
+                                        self.assertGreater(right["x"], left["x"])
                                 self.assertTrue(page.evaluate("""() => [...document.querySelectorAll('.iw16-command-nav a,.iw16-priority-filter nav a,.iw16-priority-heading > a')].every(a=>{
                                     const r=a.getBoundingClientRect();
                                     return r.height>=43&&r.left>=-1&&r.right<=innerWidth+1;
