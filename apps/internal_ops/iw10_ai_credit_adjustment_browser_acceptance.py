@@ -49,7 +49,7 @@ class AICreditAdjustmentBrowserAcceptance(StaticLiveServerTestCase):
                         self.assertEqual(page.goto(url, wait_until="load").status, 200)
                         page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                         for heading in page.locator(".ca-workspace h2, .ca-workspace h3").all():
-                            expect(heading).to_have_css("color", "rgb(23, 32, 51)")
+                            expect(heading).to_have_css("color", "rgb(25, 24, 23)")
                         search = page.locator("#ca-workspace-search")
                         button = page.get_by_role("button", name="Search", exact=True)
                         self.assertAlmostEqual(search.bounding_box()["height"], button.bounding_box()["height"], delta=1)

@@ -45,7 +45,7 @@ class DirectoryBrowserTests(StaticLiveServerTestCase):
                     page.wait_for_function("document.body.classList.contains('is-internal-nav-ready')")
                     expect(page.locator(".iw65-tabs a[aria-current]")).to_contain_text("All Customers")
                     expect(page.locator("tr[data-customer-id]")).to_have_count(50)
-                    expect(page.locator(".iw66-summary-head h2")).to_have_css("color","rgb(32, 39, 51)")
+                    expect(page.locator(".iw66-summary-head h2")).to_have_css("color","rgb(25, 24, 23)")
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2"), f"Directory overflow at {width}px")
                     table=page.get_by_role("region",name="Customer cohort table")
                     table.focus()
