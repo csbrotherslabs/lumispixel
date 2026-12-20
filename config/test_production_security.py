@@ -49,7 +49,7 @@ class RepositorySecretHygieneTests(SimpleTestCase):
 
 
 class ProductionConfigurationTests(SimpleTestCase):
-    def run_settings(self, **overrides):
+    def run_settings(self, *, code=None, **overrides):
         # Keep OS essentials only; never inherit local application settings or credentials.
         env = {key: value for key, value in os.environ.items()
                if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC"}}
@@ -79,7 +79,7 @@ class ProductionConfigurationTests(SimpleTestCase):
             "CELERY_RESULT_BACKEND": REDIS_TLS_URL,
         })
         env.update(overrides)
-        code = (
+        code = code or (
             "import config.settings as s;"
             "print(s.DEBUG, s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE,"
             "s.SECURE_SSL_REDIRECT, s.SECURE_HSTS_SECONDS,"
@@ -163,3 +163,35 @@ class ProductionConfigurationTests(SimpleTestCase):
                 result = self.run_settings(**options)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("AUTH_LOGIN_", result.stderr)
+
+
+    def test_ai_and_dedicated_application_routes_compose_without_overlap(self):
+        code = """
+import config.settings as s
+from celery import Celery
+app = Celery("release-routing-test", broker="memory://", set_as_current=False)
+try:
+    app.conf.task_routes = s.CELERY_TASK_ROUTES
+    app.conf.task_default_queue = s.CELERY_TASK_DEFAULT_QUEUE
+    route = lambda task: app.amqp.router.route({}, task)["queue"].name
+    ai = s.CELERY_AI_QUEUES_ENABLED
+    dedicated = s.CELERY_DEDICATED_QUEUES_ENABLED
+    assert route("apps.visual_search.query_tasks.encode_query") == ("ai.query" if ai else "celery")
+    assert route("apps.visual_search.semantic_tasks.index_semantic_photo") == (
+        "ai.semantic" if ai else "visual_index" if dedicated else "celery")
+    assert route("apps.visual_search.semantic_tasks.purge_semantic_gallery") == ("ai.semantic" if ai else "celery")
+    assert route("apps.visual_search.tasks.process_face_index_job") == (
+        "ai.face" if ai else "visual_index" if dedicated else "celery")
+    assert route("apps.automation.tasks.reconcile_jobs") == "celery"
+    assert route("apps.galleries.tasks.generate_gallery_photo_derivatives") == (
+        "media" if dedicated else "celery")
+    assert route("apps.notifications.tasks.send_email") == "celery"
+finally:
+    app.close()
+"""
+        for ai in ("0", "1"):
+            for dedicated in ("0", "1"):
+                with self.subTest(ai=ai, dedicated=dedicated):
+                    result = self.run_settings(code=code, CELERY_AI_QUEUES_ENABLED=ai,
+                                               CELERY_DEDICATED_QUEUES_ENABLED=dedicated)
+                    self.assertEqual(result.returncode, 0, result.stderr)
