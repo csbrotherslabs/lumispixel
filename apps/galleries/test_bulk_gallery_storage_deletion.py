@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -160,5 +161,63 @@ class BulkGalleryDeletionStorageTests(TestCase):
             requeue_generated_variants_for_deleted_gallery(photo=self.photo)
         rows = GalleryStorageDeletion.objects.filter(gallery_id=gallery_id)
         self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True, attempts=0).count(), 2)
+        self.assertEqual(rows.filter(object_key__contains="/originals/", completed_at__isnull=False).count(), 1)
+        dispatch.assert_called_once_with(retry=False)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    @patch("apps.galleries.storage_cleanup.delete_b2_object")
+    def test_single_photo_delete_is_durable_and_preserves_gallery(self, delete, dispatch):
+        self.gallery.image_count = 1
+        self.gallery.storage_used = self.photo.file_size
+        self.gallery.save(update_fields=["image_count", "storage_used"])
+        photo_id = self.photo.pk
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("photographer_workspace:gallery_photo_action",
+                                                kwargs={"pk": photo_id}), {"action": "delete"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(GalleryPhoto.objects.filter(pk=photo_id).exists())
+        self.gallery.refresh_from_db()
+        self.assertEqual((self.gallery.image_count, self.gallery.storage_used), (0, 0))
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).count(), 3)
+        delete.assert_not_called()
+        dispatch.assert_called_once_with(retry=False)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    @patch("apps.galleries.storage_cleanup.delete_b2_object")
+    def test_bulk_photo_delete_preserves_unselected_photo_and_counters(self, delete, dispatch):
+        other = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.photographer,
+                file=f"galleries/{self.photographer.pk}/{self.gallery.pk}/originals/other.jpg",
+                original_name="other.jpg", file_size=200, status=GalleryPhoto.Status.COMPLETED)
+        self.gallery.image_count = 2
+        self.gallery.storage_used = 300
+        self.gallery.save(update_fields=["image_count", "storage_used"])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("photographer_workspace:gallery_photo_bulk_action",
+                                                kwargs={"pk": self.gallery.pk}),
+                        data=json.dumps({"photo_ids": [self.photo.pk], "action": "delete"}),
+                        content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["deleted"], [self.photo.pk])
+        self.assertFalse(GalleryPhoto.objects.filter(pk=self.photo.pk).exists())
+        self.assertTrue(GalleryPhoto.objects.filter(pk=other.pk).exists())
+        self.gallery.refresh_from_db()
+        self.assertEqual((self.gallery.image_count, self.gallery.storage_used), (1, 200))
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).count(), 3)
+        delete.assert_not_called()
+        dispatch.assert_called_once_with(retry=False)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    def test_late_write_after_individual_photo_delete_rearms_variants(self, dispatch):
+        from django.utils import timezone
+        from apps.galleries.storage_cleanup import requeue_generated_variants_for_deleted_gallery
+        response = self.client.post(reverse("photographer_workspace:gallery_photo_action",
+                                          kwargs={"pk": self.photo.pk}), {"action": "delete"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Gallery.objects.filter(pk=self.gallery.pk).exists())
+        GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).update(completed_at=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            requeue_generated_variants_for_deleted_gallery(photo=self.photo)
+        rows = GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk)
+        self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True).count(), 2)
         self.assertEqual(rows.filter(object_key__contains="/originals/", completed_at__isnull=False).count(), 1)
         dispatch.assert_called_once_with(retry=False)
