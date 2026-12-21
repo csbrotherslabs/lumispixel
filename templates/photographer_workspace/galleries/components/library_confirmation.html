@@ -1,0 +1,26 @@
+{# One native confirmation dialog for the gallery library's three contextual actions. #}
+<dialog class="lpw-confirm-modal lp-gallery-confirm" data-gallery-modal aria-labelledby="gallery-confirm-title" aria-describedby="gallery-confirm-copy gallery-confirm-summary">
+  <header class="lp-gallery-confirm-header">
+    <span class="lp-gallery-confirm-icon" aria-hidden="true"><i class="bi bi-trash3" data-modal-icon></i></span>
+    <button class="lp-button lp-button--ghost lp-button--md lp-gallery-confirm-close" type="button" aria-label="Close confirmation" data-modal-cancel><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </header>
+  <div class="lp-gallery-confirm-heading">
+    <h2 id="gallery-confirm-title" data-modal-title>Delete gallery?</h2>
+    <p id="gallery-confirm-copy" data-modal-copy></p>
+  </div>
+  <div class="lp-gallery-confirm-preview" id="gallery-confirm-summary">
+    <span class="lp-gallery-confirm-thumbnail" aria-hidden="true">
+      <img alt="" data-modal-image hidden>
+      <i class="bi bi-images" data-modal-image-placeholder></i>
+    </span>
+    <div class="lp-gallery-confirm-details">
+      <strong data-modal-selection-title></strong>
+      <span data-modal-selection-meta></span>
+    </div>
+  </div>
+  <p class="lp-gallery-confirm-warning" id="gallery-confirm-warning" data-modal-warning hidden><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>This action cannot be undone.</span></p>
+  <footer class="lp-gallery-confirm-actions">
+    <button class="lp-button lp-button--outline lp-button--md" type="button" data-modal-cancel autofocus>Cancel</button>
+    <button class="lp-button lp-button--destructive lp-button--md" type="submit" name="action" value="delete" data-modal-submit><i class="bi bi-trash3" aria-hidden="true" data-modal-submit-icon></i><span data-modal-submit-label>Delete gallery</span></button>
+  </footer>
+</dialog>

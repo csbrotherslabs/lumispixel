@@ -56,6 +56,17 @@ class PremiumGalleryCardsTests(TestCase):
         response = self.client.get(self.url, {"photographer": 999999999})
         self.assertEqual(list(response.context["gallery_page"]), [])
 
+    def test_confirmation_is_accessibly_labelled_and_uses_real_card_metadata(self):
+        Gallery.objects.filter(pk=self.gallery.pk).update(image_count=148)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'data-gallery-modal')
+        self.assertContains(response, 'aria-labelledby="gallery-confirm-title"')
+        self.assertContains(response, 'data-gallery-photos="148"')
+        self.assertContains(response, 'data-gallery-title="Reception"')
+        self.assertContains(response, 'aria-label="Close confirmation"')
+        self.assertContains(response, 'data-modal-selection-meta')
+        self.assertContains(response, 'This action cannot be undone.')
+
     def test_individual_owner_fallback(self):
         self.studio.business_type = PhotographerProfile.BusinessType.INDIVIDUAL
         self.studio.save(update_fields=["business_type"])
