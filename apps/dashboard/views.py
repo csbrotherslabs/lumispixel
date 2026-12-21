@@ -45,7 +45,7 @@ from apps.clients.contracts import (DEFAULT_SIGNATURE_CONSENT, ContractDeliveryE
                                    validate_contract_for_email)
 from apps.galleries.forms import AlbumForm, DiscountCodeForm, GalleryForm, GallerySettingsForm, StoreProductForm, StoreSettingsForm
 from apps.galleries.activity import log_gallery_activity
-from apps.galleries.storage_cleanup import enqueue_storage_deletions, process_storage_deletions
+from apps.galleries.storage_cleanup import dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
@@ -1294,21 +1294,17 @@ def gallery_archive_actions(request):
             gallery.deleted_at = now; gallery.save(update_fields=["deleted_at", "updated_at"])
             messages.warning(request, "Gallery access was removed, but required financial transaction history was retained.")
         else:
-            deletion_items = [
-                {
-                    "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
-                    "object_key": photo.file.name,
-                    "photographer_id": photo.photographer_id,
-                    "gallery_id": gallery.pk,
-                }
-                for photo in gallery.photos.all() if photo.file
-            ]
             with transaction.atomic():
-                enqueue_storage_deletions(deletion_items)
+                gallery = get_object_or_404(records.archived().select_for_update(of=("self",)), pk=gallery.pk)
+                if gallery.orders.exists():
+                    gallery.deleted_at = now
+                    gallery.save(update_fields=["deleted_at", "updated_at"])
+                    messages.warning(request, "Gallery access was removed, but required financial transaction history was retained.")
+                    return redirect("photographer_workspace:gallery_archive")
+                enqueue_gallery_storage_cleanup([gallery])
                 gallery.deleted_at = now
                 gallery.save(update_fields=["deleted_at", "updated_at"])
                 gallery.delete()
-            process_storage_deletions()
             messages.success(request, "Gallery and associated non-financial records permanently deleted.")
     return redirect("photographer_workspace:gallery_archive")
 
@@ -1391,38 +1387,40 @@ def edit_gallery(request, pk):
 @require_POST
 def gallery_actions(request):
     profile = request.studio
-    ids = request.POST.getlist("gallery_ids")
-    records = _accessible_galleries(request).filter(pk__in=ids)
-    if ids and records.count() != len(set(ids)):
+    raw_ids = request.POST.getlist("gallery_ids")
+    if any(not value.isascii() or not value.isdecimal() or len(value) > 19 for value in raw_ids):
         raise PermissionDenied
+    ids = [int(value) for value in raw_ids]
+    if any(not 0 < value <= 9223372036854775807 for value in ids):
+        raise PermissionDenied
+    records = _accessible_galleries(request).filter(pk__in=ids)
     action = request.POST.get("action")
+    if ids and records.count() != len(set(ids)):
+        # A timed-out delete may have committed before the browser retried.
+        # Only an owner with durable, tenant-matched deletion evidence can
+        # acknowledge a fully removed selection. Never authorize live or
+        # foreign galleries here, and never bypass member assignment checks.
+        if (action == "delete" and request.studio_access.membership is None
+                and not Gallery.objects.filter(pk__in=ids).exists()
+                and set(GalleryStorageDeletion.objects.filter(
+                    photographer_id=profile.pk, gallery_id__in=ids,
+                ).values_list("gallery_id", flat=True)) == set(ids)):
+            messages.success(request, "Selected galleries were already deleted.")
+            return redirect("photographer_workspace:all_galleries")
+        raise PermissionDenied
     from .route_permissions import require_dispatch_action
     if request.studio_access.membership is not None and action in {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"}:
         require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"})
     if not ids:
         messages.error(request, "Select at least one gallery.")
     elif action == "delete":
-        galleries = list(records.prefetch_related("photos"))
-        count = len(galleries)
-        deletion_items = []
-        backend = (
-            GalleryStorageDeletion.Backend.B2
-            if settings.GALLERY_STORAGE_BACKEND == "b2"
-            else GalleryStorageDeletion.Backend.DEFAULT
-        )
-        for gallery in galleries:
-            for photo in gallery.photos.all():
-                if photo.file and photo.file.name:
-                    deletion_items.append({
-                        "storage_backend": backend,
-                        "object_key": photo.file.name,
-                        "photographer_id": profile.pk,
-                        "gallery_id": gallery.pk,
-                    })
         with transaction.atomic():
-            enqueue_storage_deletions(deletion_items)
+            galleries = list(records.select_for_update(of=("self",)).order_by("pk").prefetch_related("photos"))
+            if len(galleries) != len(set(ids)):
+                raise PermissionDenied
+            count = len(galleries)
+            enqueue_gallery_storage_cleanup(galleries)
             Gallery.objects.filter(pk__in=[gallery.pk for gallery in galleries]).delete()
-        process_storage_deletions()
         messages.success(request, f"Deleted {count} {'gallery' if count == 1 else 'galleries'}.")
     elif action == "archive":
         now = timezone.now()
@@ -1981,7 +1979,10 @@ def gallery_workspace(request, pk):
             messages.error(request, "Review the highlighted settings and try again.")
         elif action in {"archive_gallery", "duplicate_gallery", "delete_gallery"}:
             if action == "delete_gallery":
-                gallery.delete()
+                with transaction.atomic():
+                    gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=gallery.pk)
+                    enqueue_gallery_storage_cleanup([gallery])
+                    gallery.delete()
                 messages.success(request, "Gallery permanently deleted.")
                 return redirect("photographer_workspace:all_galleries")
             if action == "archive_gallery":
@@ -2804,26 +2805,31 @@ def gallery_photo_bulk_action(request, pk):
     if request.studio_access.membership is not None and action in {"delete":"delete","visibility":"update","move":"update","add_to_album":"update"}:
         require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","visibility":"update","move":"update","add_to_album":"update"})
     if action == "delete":
-        total_size = sum(photo.file_size for photo in photos)
-        deleted_ids = [photo.pk for photo in photos]
-        deletion_items = [
-            {
-                "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
-                "object_key": photo.file.name,
-                "photographer_id": photo.photographer_id,
-                "gallery_id": photo.gallery_id,
-            }
-            for photo in photos if photo.file
-        ]
-        # Persist cleanup intent in the same transaction as record deletion. Storage
-        # cleanup can then fail/retry without orphaning an untracked object.
+        # Lock the authorized parent first (same order as gallery deletion),
+        # then recheck the selected photos before decrementing counters.
         with transaction.atomic():
+            gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=pk)
+            scoped_ids = _accessible_photos(request).filter(gallery=gallery, pk__in=photo_ids).values("pk")
+            photos = list(GalleryPhoto.objects.filter(pk__in=scoped_ids).select_for_update().order_by("pk"))
+            if len(photos) != len(photo_ids):
+                return JsonResponse({"error": "One or more selected photos are unavailable."}, status=400)
+            total_size = sum(photo.file_size for photo in photos)
+            deleted_ids = [photo.pk for photo in photos]
+            deletion_items = [
+                {
+                    "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
+                    "object_key": photo.file.name,
+                    "photographer_id": photo.photographer_id,
+                    "gallery_id": photo.gallery_id,
+                }
+                for photo in photos if photo.file
+            ]
             enqueue_storage_deletions(deletion_items)
             GalleryPhoto.objects.filter(pk__in=deleted_ids).delete()
             gallery.image_count = max(gallery.image_count - len(deleted_ids), 0)
             gallery.storage_used = max(gallery.storage_used - total_size, 0)
             gallery.save(update_fields=["image_count", "storage_used", "updated_at"])
-        process_storage_deletions()
+            dispatch_storage_cleanup_after_commit()
         return JsonResponse({"ok": True, "deleted": deleted_ids})
 
     if action == "visibility":
@@ -2905,20 +2911,22 @@ def gallery_photo_action(request, pk):
     if request.studio_access.membership is not None and action in {"delete":"delete","cover":"update","remove":"update","retry":"update"}:
         require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","cover":"update","remove":"update","retry":"update"})
     if action == "delete":
-        deletion_items = [{
-            "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
-            "object_key": photo.file.name,
-            "photographer_id": photo.photographer_id,
-            "gallery_id": photo.gallery_id,
-        }] if photo.file else []
         with transaction.atomic():
+            gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=photo.gallery_id)
+            scoped_ids = _accessible_photos(request).filter(gallery=gallery, pk=pk).values("pk")
+            photo = get_object_or_404(GalleryPhoto.objects.select_for_update().filter(pk__in=scoped_ids), pk=pk)
+            deletion_items = [{
+                "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
+                "object_key": photo.file.name,
+                "photographer_id": photo.photographer_id,
+                "gallery_id": photo.gallery_id,
+            }] if photo.file else []
             enqueue_storage_deletions(deletion_items)
-            Gallery.objects.filter(pk=photo.gallery_id).update(
-                image_count=F("image_count") - 1,
-                storage_used=F("storage_used") - photo.file_size,
-            )
+            gallery.image_count = max(gallery.image_count - 1, 0)
+            gallery.storage_used = max(gallery.storage_used - photo.file_size, 0)
+            gallery.save(update_fields=["image_count", "storage_used", "updated_at"])
             photo.delete()
-        process_storage_deletions()
+            dispatch_storage_cleanup_after_commit()
     elif action == "cover":
         GalleryPhoto.objects.filter(gallery=photo.gallery).update(is_cover=False)
         photo.is_cover = True

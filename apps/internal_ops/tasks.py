@@ -8,6 +8,27 @@ def aggregate_intelligence():
     return scheduled_capture()
 
 
+@shared_task(ignore_result=True, soft_time_limit=90, time_limit=120)
+def refresh_customer_snapshot():
+    """Refresh the count-only IW6 snapshot outside dashboard requests."""
+    from django.conf import settings
+    if not getattr(settings, "IW6_CUSTOMER_SNAPSHOT_ENABLED", False):
+        return {"status": "disabled"}
+    from .customer_command import refresh_customer_command
+    observed = refresh_customer_command()
+    return {"status": "measured", "calculated_at": observed.isoformat()}
+
+
+@shared_task(ignore_result=True, soft_time_limit=90, time_limit=120)
+def refresh_customer_segment_snapshot():
+    from django.conf import settings
+    if not getattr(settings, "IW6_CUSTOMER_SNAPSHOT_ENABLED", False):
+        return {"status": "disabled"}
+    from .customer_segments import refresh_customer_segments
+    observed = refresh_customer_segments()
+    return {"status": "measured", "calculated_at": observed.isoformat()}
+
+
 @shared_task(ignore_result=True, soft_time_limit=10, time_limit=15)
 def observe_ai_workers():
     from apps.ai_engine.worker_observations import collect_worker_observation

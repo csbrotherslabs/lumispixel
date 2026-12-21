@@ -57,7 +57,12 @@ def cleanup_stale_gallery_multipart_uploads():
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=True, retry_backoff_max=300, retry_jitter=True, max_retries=5)
 def cleanup_gallery_storage_objects():
-    return process_storage_deletions()
+    result = process_storage_deletions()
+    # A large gallery may span multiple bounded batches. Continue only
+    # after a full successful batch; failed objects use periodic retries.
+    if result["completed"] == 200 and result["failed"] == 0:
+        cleanup_gallery_storage_objects.apply_async(retry=False)
+    return result
 
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True,
@@ -71,12 +76,22 @@ def generate_gallery_photo_derivatives(self, photo_id):
     if photo is None:
         return {"skipped": True}
     photo.owned_file_name()
-    return {"generated": generate_photo_derivatives(photo)}
+    from .storage_cleanup import requeue_generated_variants_for_deleted_gallery
+    try:
+        return {"generated": generate_photo_derivatives(photo)}
+    finally:
+        requeue_generated_variants_for_deleted_gallery(photo=photo)
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True,
              retry_backoff_max=600, retry_jitter=True, max_retries=5)
 def generate_gallery_cover_derivatives(self, gallery_id):
     from .models import Gallery
     from .cover_derivatives import generate_cover_derivatives
-    gallery = Gallery.objects.filter(pk=gallery_id).exclude(cover_image="").first()
-    return {"generated": generate_cover_derivatives(gallery) if gallery else False}
+    gallery = Gallery.objects.filter(pk=gallery_id, deleted_at__isnull=True).exclude(cover_image="").first()
+    if gallery is None:
+        return {"generated": False}
+    from .storage_cleanup import requeue_generated_variants_for_deleted_gallery
+    try:
+        return {"generated": generate_cover_derivatives(gallery)}
+    finally:
+        requeue_generated_variants_for_deleted_gallery(gallery=gallery)
