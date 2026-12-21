@@ -215,16 +215,33 @@
   const galleryModal = document.querySelector('[data-gallery-modal]');
   function openGalleryModal(action, id) {
     if (!galleryModal) return;
-    galleryModal.querySelector('[data-modal-title]').textContent = action === 'delete' ? 'Delete selected galleries?' : 'Archive selected galleries?';
-    galleryModal.querySelector('[data-modal-copy]').textContent = action === 'delete' ? 'This action cannot be undone. Gallery records will be permanently removed.' : 'Archived galleries leave your active workflow, but can be restored later.';
-    const submit = galleryModal.querySelector('[data-modal-submit]'); submit.value = action; submit.textContent = action === 'delete' ? 'Delete' : 'Archive'; submit.classList.toggle('lpw-btn-danger', action === 'delete');
+    const copy = {
+      delete: ['Delete selected galleries?', 'This action cannot be undone. Gallery records will be permanently removed.', 'Delete'],
+      archive: ['Archive selected galleries?', 'Archived galleries leave your active workflow, but can be restored later.', 'Archive'],
+      unpublish: ['Unpublish selected gallery?', 'The gallery returns to draft and client delivery is no longer available until published again.', 'Unpublish']
+    }[action];
+    if (!copy) return;
+    galleryModal.querySelector('[data-modal-title]').textContent = copy[0];
+    galleryModal.querySelector('[data-modal-copy]').textContent = copy[1];
+    const submit = galleryModal.querySelector('[data-modal-submit]'); submit.value = action; submit.textContent = copy[2]; submit.classList.toggle('lpw-btn-danger', action === 'delete');
     if (id) { galleryChecks.forEach(function (box) { box.checked = box.value === id; }); syncGallerySelection(); }
     galleryModal.showModal();
   }
   document.querySelectorAll('[data-gallery-confirm]').forEach(function (button) { button.addEventListener('click', function () { openGalleryModal(button.dataset.galleryConfirm); }); });
   document.querySelectorAll('[data-card-confirm]').forEach(function (button) { button.addEventListener('click', function () { openGalleryModal(button.dataset.cardConfirm, button.dataset.galleryId); }); });
   const modalCancel = document.querySelector('[data-modal-cancel]'); if (modalCancel) modalCancel.addEventListener('click', function () { galleryModal.close(); });
-  document.querySelectorAll('[data-copy-link]').forEach(function (button) { button.addEventListener('click', function () { navigator.clipboard.writeText(new URL(button.dataset.copyLink, window.location.origin).href); button.innerHTML = '<i class="bi bi-check2"></i>Link copied'; }); });
+  document.querySelectorAll('[data-copy-link]').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      const original = button.innerHTML;
+      try {
+        await navigator.clipboard.writeText(new URL(button.dataset.copyLink, window.location.origin).href);
+        button.textContent = 'Link copied';
+      } catch (error) {
+        button.textContent = 'Copy failed — try again';
+      }
+      window.setTimeout(function () { button.innerHTML = original; }, 2500);
+    });
+  });
 
   document.querySelectorAll('[data-gallery-image]').forEach(function (image) {
     function imageFailed() {
@@ -243,7 +260,26 @@
     if (image.complete && !image.naturalWidth && image.getAttribute('src')) imageFailed();
   });
   document.querySelectorAll('.lpw-gallery-menu').forEach(function (menu) {
+    const summary = menu.querySelector('summary');
+    menu.addEventListener('toggle', function () {
+      summary.setAttribute('aria-expanded', String(menu.open));
+      if (menu.open && menu.classList.contains('lp-gallery-card-menu')) {
+        document.querySelectorAll('.lp-gallery-card-menu[open]').forEach(function (other) {
+          if (other !== menu) other.open = false;
+        });
+      }
+    });
     menu.addEventListener('keydown', function (event) {
+      if (menu.classList.contains('lp-gallery-card-menu') && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        if (!menu.open) menu.open = true;
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+          event.key === 'ArrowDown' ? (index + 1) % items.length : (index <= 0 ? items.length - 1 : index - 1);
+        items[next].focus();
+      }
       if (event.key === 'Escape') {
         menu.open = false;
         menu.querySelector('summary').focus();

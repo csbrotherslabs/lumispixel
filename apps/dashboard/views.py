@@ -979,8 +979,11 @@ def galleries_dashboard(request):
         attention.append({"icon": "bi-send-check", "title": f"{ready_count} {'galleries are' if ready_count != 1 else 'gallery is'} ready to deliver", "description": "Open the gallery to complete client delivery.", "url": reverse("photographer_workspace:all_galleries") + "?status=ready", "action": "View ready", "tone": "warning"})
     if storage_state["limit_bytes"] is not None and storage_state["percent"] >= 80:
         attention.append({"icon": "bi-device-ssd", "title": "Storage is approaching its limit", "description": f"{_format_storage(storage_used)} of {storage_state['limit_label']} is in use.", "url": reverse("photographer_workspace:gallery_upload_queue"), "action": "Manage storage", "tone": "warning"})
-    recent_galleries = list(galleries[:6])
+    recent_galleries = list(galleries.prefetch_related(Prefetch(
+        "assigned_members", queryset=_gallery_card_members(request.studio), to_attr="card_members",
+    ))[:6])
     for gallery in recent_galleries:
+        _set_gallery_card_photographer(gallery, request.studio)
         gallery.delivery_label = "Delivered" if gallery.status == Gallery.Status.DELIVERED else "Published" if gallery.status == Gallery.Status.PUBLISHED else "Not delivered"
         gallery.badge_variant = "success" if gallery.status in {Gallery.Status.READY, Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED} else "warning" if gallery.status in {Gallery.Status.UPLOADING, Gallery.Status.PROCESSING, Gallery.Status.REVIEW} else "neutral"
     context = _dashboard_context(request, "galleries", "Galleries")
@@ -1100,6 +1103,23 @@ def ai_job_action(request, pk):
     return redirect("photographer_workspace:ai_processing")
 
 
+def _gallery_card_members(profile):
+    """Bounded, tenant-filtered assignment metadata; never expose member emails."""
+    return StudioMembership.objects.filter(
+        studio=profile, status=StudioMembership.Status.ACTIVE, user__isnull=False,
+    ).select_related("user").order_by("user__first_name", "user__last_name", "pk")
+
+
+def _set_gallery_card_photographer(gallery, profile):
+    names = [member.user.full_name or "Team member" for member in gallery.card_members]
+    if not names and profile.business_type == PhotographerProfile.BusinessType.INDIVIDUAL:
+        names = [profile.user.full_name or profile.display_name or "Photographer"]
+    gallery.card_photographer = ", ".join(names) if names else "Unassigned"
+    gallery.card_photographer_initials = "".join(
+        word[0].upper() for word in names[0].split()[:2]
+    ) if names else ""
+
+
 @photographer_workspace_required
 @require_GET
 def all_galleries(request):
@@ -1111,7 +1131,10 @@ def all_galleries(request):
     # Cards only use the first eligible photo ID; do not fetch every photo
     # from each gallery on the page. Preserve the original scoped queryset.
     all_records = _accessible_galleries(request).active()
-    galleries = all_records.select_related("client").annotate(
+    active_members = _gallery_card_members(profile)
+    galleries = all_records.select_related("client").prefetch_related(
+        Prefetch("assigned_members", queryset=active_members, to_attr="card_members")
+    ).annotate(
         card_photo_id=Subquery(card_photos.values("pk")[:1]),
         card_photo_file=Subquery(card_photos.values("file")[:1]),
     )
@@ -1119,6 +1142,16 @@ def all_galleries(request):
     status = request.GET.get("status", "").strip()
     client = request.GET.get("client", "").strip()
     event_date = request.GET.get("event_date", "").strip()
+    photographer_filter = request.GET.get("photographer", "").strip()
+    # Only offer team members assigned to records visible in this workspace.
+    member_choices = list(active_members.filter(
+        assigned_galleries__in=all_records
+    ).distinct())
+    member_ids = {str(member.pk): member.pk for member in member_choices}
+    if photographer_filter == "unassigned":
+        galleries = galleries.exclude(assigned_members__in=active_members)
+    elif photographer_filter:
+        galleries = galleries.filter(assigned_members__pk=member_ids[photographer_filter]) if photographer_filter in member_ids else galleries.none()
     sort = request.GET.get("sort", "updated").strip()
     if query:
         galleries = galleries.filter(Q(name__icontains=query) | Q(description__icontains=query) | Q(client__first_name__icontains=query) | Q(client__last_name__icontains=query))
@@ -1134,6 +1167,7 @@ def all_galleries(request):
     page = paginator.get_page(request.GET.get("page"))
     page.object_list = list(page.object_list)
     for gallery in page.object_list:
+        _set_gallery_card_photographer(gallery, profile)
         gallery.card_thumbnail_url = ""
         if (settings.GALLERY_STORAGE_BACKEND == "b2" and gallery.card_photo_id
                 and gallery.card_photo_file and not gallery.cover_image):
@@ -1157,10 +1191,22 @@ def all_galleries(request):
         {"label": "Published", "value": counts["published"], "status": Gallery.Status.PUBLISHED},
     ]
     context = _dashboard_context(request, "all_galleries", "All Galleries")
-    context.update({"gallery_page": page, "gallery_query": query, "selected_status": status,
+    access = request.studio_access
+    can_update = access.allows_action("galleries.update")
+    context.update({
+        "gallery_can_update": can_update,
+        "gallery_can_create": access.allows_action("galleries.create"),
+        "gallery_can_delete": access.allows_action("galleries.delete"),
+        "gallery_can_assign": can_update and (access.membership is None or (
+            access.scope("galleries") == "all" and access.allows("assignments")
+        )),
+        "gallery_photographer_choices": member_choices,
+        "gallery_show_unassigned": profile.business_type == PhotographerProfile.BusinessType.STUDIO,
+        "selected_photographer": photographer_filter,
+        "gallery_page": page, "gallery_query": query, "selected_status": status,
         "selected_client": client, "selected_event_date": event_date, "selected_sort": sort,
         "gallery_status_choices": Gallery.Status.choices, "gallery_clients": Client.objects.for_photographer(profile).order_by("first_name", "last_name"),
-        "gallery_summary_strip": summary, "retained_query": retained.urlencode(), "has_filters": any([query, status, client, event_date])})
+        "gallery_summary_strip": summary, "retained_query": retained.urlencode(), "has_filters": any([query, status, client, event_date, photographer_filter])})
     return render(request, "photographer_workspace/galleries/all.html", context)
 
 
@@ -1168,7 +1214,9 @@ def all_galleries(request):
 @require_GET
 def gallery_archive(request):
     profile = request.studio
-    records = _accessible_galleries(request).archived().select_related("client", "archived_by")
+    records = _accessible_galleries(request).archived().select_related("client", "archived_by").prefetch_related(
+        Prefetch("assigned_members", queryset=_gallery_card_members(profile), to_attr="card_members")
+    )
     query = request.GET.get("q", "").strip()
     reason, retention = request.GET.get("reason", ""), request.GET.get("retention", "")
     date_from, date_to = request.GET.get("date_from", ""), request.GET.get("date_to", "")
@@ -1192,6 +1240,9 @@ def gallery_archive(request):
     ordering = {"recent": "-archived_at", "oldest": "archived_at", "name": "name", "storage": "-storage_used", "deletion": "scheduled_deletion_at"}
     records = records.order_by(ordering.get(sort, "-archived_at"))
     page = Paginator(records, 10).get_page(request.GET.get("page"))
+    page.object_list = list(page.object_list)
+    for gallery in page.object_list:
+        _set_gallery_card_photographer(gallery, profile)
     retained_query = request.GET.copy(); retained_query.pop("page", None)
     all_archived = _accessible_galleries(request).archived()
     policy, _ = GalleryArchivePolicy.objects.get_or_create(photographer=profile)
@@ -1409,8 +1460,8 @@ def gallery_actions(request):
             return redirect("photographer_workspace:all_galleries")
         raise PermissionDenied
     from .route_permissions import require_dispatch_action
-    if request.studio_access.membership is not None and action in {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"}:
-        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"})
+    if request.studio_access.membership is not None and action in {"delete":"delete","archive":"update","publish":"update","unpublish":"update","status":"update","duplicate":"create"}:
+        require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","archive":"update","publish":"update","unpublish":"update","status":"update","duplicate":"create"})
     if not ids:
         messages.error(request, "Select at least one gallery.")
     elif action == "delete":
@@ -1442,6 +1493,13 @@ def gallery_actions(request):
                 gallery.published_at = timezone.now()
                 gallery.save(update_fields=["status", "published_at", "updated_at"])
         messages.success(request, "Selected galleries published.")
+    elif action == "unpublish":
+        with transaction.atomic():
+            for gallery in records.active().filter(status=Gallery.Status.PUBLISHED).select_for_update(of=("self",)):
+                gallery.status = Gallery.Status.DRAFT
+                gallery.published_at = None
+                gallery.save(update_fields=["status", "published_at", "updated_at"])
+        messages.success(request, "Selected published galleries moved to draft.")
     elif action == "status" and request.POST.get("status") in Gallery.Status.values:
         with transaction.atomic():
             for gallery in records.select_for_update(of=("self",)):
@@ -1449,14 +1507,20 @@ def gallery_actions(request):
                 gallery.save(update_fields=["status", "updated_at"])
         messages.success(request, "Gallery status updated.")
     elif action == "duplicate" and len(ids) == 1:
-        original = records.first()
-        original.pk = None
-        original.name = f"{original.name} Copy"
-        original.slug = _unique_gallery_slug(profile, original.name)
-        original.status = Gallery.Status.DRAFT
-        original.published_at = None
-        original.save()
-        messages.success(request, "Gallery duplicated as a draft.")
+        with transaction.atomic():
+            PhotographerProfile.objects.select_for_update().get(pk=profile.pk)
+            original = records.get()
+            name = f"{original.name[:195]} Copy"
+            duplicate = Gallery.objects.create(
+                photographer=profile, name=name, slug=_unique_gallery_slug(profile, name),
+                description=original.description, event_date=original.event_date,
+                design_template=original.design_template, cover_height=original.cover_height,
+                cover_fit=original.cover_fit, story_title=original.story_title,
+                story_description=original.story_description, story_quote=original.story_quote,
+            )
+            if request.studio_access.scope("galleries") == "assigned":
+                duplicate.assigned_members.add(request.studio_access.membership)
+        messages.success(request, "Gallery duplicated as an empty private draft.")
     else:
         messages.error(request, "Choose a valid gallery action.")
     return redirect("photographer_workspace:all_galleries")

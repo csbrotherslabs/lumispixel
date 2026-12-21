@@ -12,6 +12,8 @@
   --lp-color-page: #f7f6f4;
   --lp-color-surface: #ffffff;
   --lp-color-surface-elevated: #ffffff;
+  --lp-gallery-panel: #f8f5ef;
+  --lp-gallery-meta: #eee9e0;
   /* Semantic foreground roles. Components should consume these names; the
    * --lp-color-text* properties below remain compatibility aliases. */
   --lp-text-primary: #191817;
@@ -110,6 +112,8 @@
   --lp-color-page: #121212;
   --lp-color-surface: #1a1a1a;
   --lp-color-surface-elevated: #222222;
+  --lp-gallery-panel: #24211e;
+  --lp-gallery-meta: #312c27;
   --lp-text-primary: #f5f3f1;
   --lp-text-secondary: #d1cbc6;
   --lp-text-muted: #bbb4ae;
