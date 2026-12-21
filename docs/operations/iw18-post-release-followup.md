@@ -17,14 +17,16 @@ tenant-matched ledger evidence; missing IDs without evidence, foreign and
 mixed selections and unauthorized member requests remain denied. Empty
 galleries without storage deletion evidence do not receive the retry
 acknowledgement. No access controls are disabled. The All Galleries, gallery detail and
-archived permanent-delete paths now share durable cleanup. Archive deletion
+archived permanent-delete paths now share durable cleanup. Individual and
+bulk photo deletion paths also persist cleanup intent and dispatch after
+commit, with gallery/photo rows locked and counters updated consistently. Archive deletion
 retains its existing financial-history branch. Gallery-specific cover
 thumbnail and preview keys are queued with strict namespace and gallery
 identity checks; shared uploaded cover originals are intentionally excluded.
 A full successful 200-object batch queues the next bounded batch. Failed
 objects use the existing periodic retry. Derivative tasks rearm only their
-deterministic variant cleanup records if a gallery was deleted during
-generation. A worker crash before reconciliation, pre-existing orphaned
+deterministic variant cleanup records if a gallery or individual photo
+was deleted during generation and the object no longer has a live reference. A worker crash before reconciliation, pre-existing orphaned
 objects, cover replacement history and shared cover originals still require
 separate audit/recovery. Storage deletion is eventual, not guaranteed by an
 HTTP redirect or by an object version delete marker.
@@ -97,3 +99,12 @@ merging into dev. Before any main release, reconcile the production-only
 IW18 release commits with dev, validate pending storage deletion recovery
 and verify actual customer cards/segment snapshots with authorized users.
 No production code change or merge is part of this feature branch; the operator's earlier production scheduler installation and snapshot refresh are recorded above.
+
+## Final local regression evidence and CI authorization
+
+Owner-reported isolated Django suite at implementation commit
+`398357ccd0c7a72668383b2c2be9c1f7aba1fd68`: 21 tests completed in 15.951s,
+result OK, test database destroyed. The final evidence commit changes only
+this runbook; it triggers required PR CI with owner approval. Production
+smoke testing remains outstanding. No merge or deployment authorization
+was given with the final CI request.
