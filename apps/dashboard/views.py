@@ -1302,6 +1302,8 @@ def gallery_archive_actions(request):
                     messages.warning(request, "Gallery access was removed, but required financial transaction history was retained.")
                     return redirect("photographer_workspace:gallery_archive")
                 enqueue_gallery_storage_cleanup([gallery])
+                gallery.deleted_at = now
+                gallery.save(update_fields=["deleted_at", "updated_at"])
                 gallery.delete()
             messages.success(request, "Gallery and associated non-financial records permanently deleted.")
     return redirect("photographer_workspace:gallery_archive")
