@@ -56,8 +56,11 @@
 .li-body .iw66-directory .iw66-filters .iw66-clear {display:inline-flex;align-items:center;justify-content:center;padding:0 8px;color:var(--cu-accent);font-size:12px;font-weight:650;text-decoration:none}
 .li-body .iw66-directory .iw66-filters .iw66-clear:hover {text-decoration:underline}
 .li-body .iw66-directory .iw66-table {width:100%;min-width:0;max-width:100%;contain:inline-size;overflow-x:auto;overscroll-behavior-inline:contain}
-.li-body .iw66-directory .iw66-table .li-customer-id > div {min-width:0;max-width:280px;overflow-wrap:anywhere}
-.li-body .iw66-directory .iw66-table .li-customer-id :is(strong,small) {white-space:normal;overflow-wrap:anywhere}
+/* The table may center other cell values; keep customer identity text
+   consistently aligned with the left edge of the text block beside its avatar. */
+.li-body .iw66-directory .iw66-table .li-customer-id {justify-content:flex-start}
+.li-body .iw66-directory .iw66-table .li-customer-id > div {min-width:0;max-width:280px;overflow-wrap:anywhere;justify-items:start;text-align:left}
+.li-body .iw66-directory .iw66-table .li-customer-id :is(strong,small) {white-space:normal;overflow-wrap:anywhere;text-align:left}
 .li-body .iw66-directory .iw6512-table-heading > div {min-width:0;max-width:100%}
 .li-body .iw66-directory .iw65-hero > * {min-width:0;max-width:100%}
 @media(max-width:560px){
