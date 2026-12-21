@@ -337,6 +337,19 @@
     });
   });
 
+  document.querySelectorAll('[data-gallery-client-avatar]').forEach(function (image) {
+    function imageFailed() { image.hidden = true; }
+    image.addEventListener('error', imageFailed);
+    if (image.complete && !image.naturalWidth) imageFailed();
+  });
+  document.querySelectorAll('.lp-gallery-client-preview').forEach(function (preview) {
+    preview.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && preview.open) {
+        preview.open = false;
+        preview.querySelector('summary').focus();
+      }
+    });
+  });
   document.querySelectorAll('[data-gallery-image]').forEach(function (image) {
     function imageFailed() {
       // Only retry once, through the existing authorized media route.

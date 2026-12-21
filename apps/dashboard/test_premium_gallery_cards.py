@@ -5,7 +5,8 @@ from django.utils import timezone
 from apps.accounts.models import PhotographerProfile
 from apps.dashboard.models import StudioMembership
 from apps.dashboard.test_dashboard import make_user
-from apps.galleries.models import Gallery
+from apps.clients.models import Client
+from apps.galleries.models import Gallery, GalleryInvitation
 
 
 class PremiumGalleryCardsTests(TestCase):
@@ -55,6 +56,53 @@ class PremiumGalleryCardsTests(TestCase):
         self.assertEqual([item.pk for item in response.context["gallery_page"]], [self.unassigned.pk])
         response = self.client.get(self.url, {"photographer": 999999999})
         self.assertEqual(list(response.context["gallery_page"]), [])
+
+    def test_client_preview_deduplicates_and_bounds_visible_people(self):
+        primary = Client.objects.create(
+            photographer=self.studio, first_name="Primary", last_name="Client",
+            email="primary@example.com", profile_photo="clients/profile_photos/primary.jpg",
+        )
+        Gallery.objects.filter(pk=self.gallery.pk).update(client=primary)
+        for name, email, status in (
+            ("Duplicate primary", "PRIMARY@example.com", GalleryInvitation.Status.ACTIVE),
+            ("Saved Client", "saved@example.com", GalleryInvitation.Status.NOT_SENT),
+            ("Duplicate saved", "SAVED@example.com", GalleryInvitation.Status.PENDING),
+            ("Sent Client", "sent@example.com", GalleryInvitation.Status.PENDING),
+            ("Accepted Client", "accepted@example.com", GalleryInvitation.Status.ACTIVE),
+            ("Disabled Client", "disabled@example.com", GalleryInvitation.Status.DISABLED),
+        ):
+            GalleryInvitation.objects.create(gallery=self.gallery, client_name=name, email=email, status=status)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        cards = {item.pk: item for item in response.context["gallery_page"]}
+        card = cards[self.gallery.pk]
+        self.assertEqual([person["name"] for person in card.card_client_preview],
+                         ["Primary Client", "Saved Client", "Sent Client"])
+        self.assertEqual(card.card_client_count, 4)
+        self.assertEqual(card.card_client_overflow, 1)
+        self.assertTrue(card.card_client_preview[0]["photo_url"])
+        self.assertEqual(cards[self.unassigned.pk].card_client_count, 0)
+        self.assertContains(response, 'aria-label="View 1 more client"')
+        self.assertContains(response, 'data-gallery-client-avatar')
+        self.assertContains(response, "Not assigned")
+        self.assertNotContains(response, "Disabled Client")
+        self.assertNotContains(response, "Duplicate saved")
+
+    def test_client_preview_never_looks_up_foreign_crm_photos(self):
+        other_user = make_user("avatar-other@example.com")
+        other = PhotographerProfile.objects.create(
+            user=other_user, slug="avatar-other", onboarding_completed=True,
+        )
+        Client.objects.create(photographer=other, first_name="Other",
+                              email="guest@example.com", profile_photo="clients/foreign.jpg")
+        GalleryInvitation.objects.create(gallery=self.gallery, client_name="Guest Client",
+                                         email="guest@example.com")
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        card = next(item for item in response.context["gallery_page"] if item.pk == self.gallery.pk)
+        self.assertEqual(card.card_client_preview[0]["initials"], "GC")
+        self.assertEqual(card.card_client_preview[0]["photo_url"], "")
+        self.assertNotContains(response, "clients/foreign.jpg")
 
     def test_confirmation_is_accessibly_labelled_and_uses_real_card_metadata(self):
         Gallery.objects.filter(pk=self.gallery.pk).update(image_count=148)

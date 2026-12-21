@@ -42,15 +42,48 @@
       <label class="lpw-gallery-select"><input type="checkbox" name="gallery_ids" value="{{ gallery.pk|unlocalize }}" data-gallery-check><span class="sr-only">Select {{ gallery.name }}</span></label>
     </div>
     <div class="lpw-gallery-card-body">
-      <div class="lpw-gallery-card-title"><div><h2><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}">{{ gallery.name }}</a></h2><p>{{ gallery.client|default:"No client assigned" }}</p></div>
-        <span class="lpw-client-status lpw-gallery-status--{{ gallery.status }}"><i aria-hidden="true"></i>{{ gallery.get_status_display }}</span>
+      <div class="lpw-gallery-card-title">
+        <h2><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}">{{ gallery.name }}</a></h2>
+        <div class="lp-gallery-card-title-actions">
+          <span class="lpw-client-status lpw-gallery-status--{{ gallery.status }}"><i aria-hidden="true"></i>{{ gallery.get_status_display }}</span>
+          {% include "photographer_workspace/galleries/components/library_actions.html" %}
+        </div>
       </div>
-      <div class="lp-gallery-card-person">
-        <span class="lp-gallery-card-avatar" aria-hidden="true">{% if gallery.card_photographer_initials %}{{ gallery.card_photographer_initials }}{% else %}<i class="bi bi-person"></i>{% endif %}</span>
-        <div class="lp-gallery-card-person-name"><strong>{{ gallery.card_photographer }}</strong><small>Photographer{% if gallery.card_members|length > 1 %}s{% endif %}</small></div>
-        {% include "photographer_workspace/galleries/components/library_actions.html" %}
+      <div class="lp-gallery-card-identities lp-gallery-card-columns">
+        <div class="lp-gallery-card-client-group">
+          <small class="lp-gallery-card-role">Clients</small>
+          {% if gallery.card_client_count %}
+          <div class="lp-gallery-client-row">
+            <details class="lp-gallery-client-preview">
+              <summary aria-label="Show client names for {{ gallery.name }}">
+                <span class="lp-gallery-client-stack">
+                  {% for client in gallery.card_client_preview %}
+                  <span class="lp-gallery-client-avatar" title="{{ client.name }} · {{ client.status }}">
+                    <span aria-hidden="true">{{ client.initials }}</span>
+                    {% if client.photo_url %}<img src="{{ client.photo_url }}" alt="" loading="lazy" data-gallery-client-avatar>{% endif %}
+                  </span>
+                  {% endfor %}
+                </span>
+              </summary>
+              <div class="lp-gallery-client-names">
+                <ul>{% for client in gallery.card_client_preview %}<li><strong>{{ client.name }}</strong><small>{{ client.status }}</small></li>{% endfor %}</ul>
+                <a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=client-access#invite-client">View client access</a>
+              </div>
+            </details>
+            {% if gallery.card_client_overflow %}<a class="lp-gallery-client-overflow" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=client-access#invite-client" aria-label="View {{ gallery.card_client_overflow }} more client{{ gallery.card_client_overflow|pluralize }}">+{{ gallery.card_client_overflow }}</a>{% endif %}
+          </div>
+          <small class="lp-gallery-client-count">{{ gallery.card_client_count }} client{{ gallery.card_client_count|pluralize }}</small>
+          {% else %}<span class="lp-gallery-client-empty">Not assigned</span>{% endif %}
+        </div>
+        <div class="lp-gallery-card-photographer-group">
+          <small class="lp-gallery-card-role">Photographer{% if gallery.card_members|length > 1 %}s{% endif %}</small>
+          <div class="lp-gallery-card-person">
+            <span class="lp-gallery-card-avatar" aria-hidden="true">{% if gallery.card_photographer_initials %}{{ gallery.card_photographer_initials }}{% else %}<i class="bi bi-person"></i>{% endif %}</span>
+            <div class="lp-gallery-card-person-name"><strong>{{ gallery.card_photographer }}</strong></div>
+          </div>
+        </div>
       </div>
-      <div class="lpw-gallery-card-meta lp-gallery-card-stats">
+      <div class="lpw-gallery-card-meta lp-gallery-card-stats lp-gallery-card-columns">
         <div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ gallery.image_count }}</strong><small>Photo{{ gallery.image_count|pluralize }}</small></span></div>
         <div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div>
       </div>

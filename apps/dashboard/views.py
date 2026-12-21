@@ -1120,6 +1120,74 @@ def _set_gallery_card_photographer(gallery, profile):
     ) if names else ""
 
 
+def _set_gallery_card_clients(galleries, access):
+    """At most three client previews per page card; count unique eligible invitees in SQL."""
+    from django.db.models import Window
+    from django.db.models.functions import Lower, RowNumber, Trim
+
+    if not galleries:
+        return
+    gallery_ids = [gallery.pk for gallery in galleries]
+    eligible = GalleryInvitation.objects.filter(
+        gallery_id__in=gallery_ids,
+        status__in=(GalleryInvitation.Status.NOT_SENT, GalleryInvitation.Status.PENDING,
+                    GalleryInvitation.Status.ACTIVE),
+    ).annotate(identity=Lower(Trim("email"))).exclude(identity="")
+    primary_emails = Q()
+    for gallery in galleries:
+        if gallery.client_id and gallery.client.email.strip():
+            primary_emails |= Q(gallery_id=gallery.pk, identity=gallery.client.email.strip().lower())
+    if primary_emails:
+        eligible = eligible.exclude(primary_emails)
+
+    totals = dict(eligible.order_by().values("gallery_id").annotate(
+        total=Count("identity", distinct=True)
+    ).values_list("gallery_id", "total"))
+    # The oldest eligible invitation represents each normalized email. Partition
+    # the representatives by gallery and fetch only the first three, not every invite.
+    representative = eligible.filter(
+        gallery_id=OuterRef("gallery_id"), identity=OuterRef("identity")
+    ).order_by("pk").values("pk")[:1]
+    previews = eligible.filter(pk=Subquery(representative)).annotate(
+        card_row=Window(expression=RowNumber(), partition_by=[F("gallery_id")], order_by=F("pk").asc())
+    ).filter(card_row__lte=3).order_by("gallery_id", "pk")
+    by_gallery = {}
+    for invitation in previews:
+        by_gallery.setdefault(invitation.gallery_id, []).append(invitation)
+
+    # A gallery grant already permits viewing the primary client and its invitations.
+    # CRM photos, however, must independently respect the CRM record scope.
+    client_ids = {gallery.client_id for gallery in galleries if gallery.client_id}
+    invite_emails = {invitation.identity for invitations in by_gallery.values() for invitation in invitations}
+    photo_candidates = scope_assigned(Client.objects.all(), access).annotate(
+        identity=Lower(Trim("email"))
+    ).filter(Q(pk__in=client_ids) | Q(identity__in=invite_emails)).only("id", "email", "profile_photo")
+    photos_by_id = {}
+    photos_by_email = {}
+    for client in photo_candidates:
+        photos_by_id[client.pk] = client.profile_photo
+        photos_by_email.setdefault(client.identity, []).append(client.profile_photo)
+
+    def avatar(name, status, photo):
+        initials = "".join(word[0].upper() for word in name.split()[:2])
+        return {"name": name, "status": status, "initials": initials, "photo_url": photo.url if photo else ""}
+
+    for gallery in galleries:
+        people = []
+        if gallery.client_id:
+            people.append(avatar(str(gallery.client) or "Client", "Primary client",
+                                 photos_by_id.get(gallery.client_id)))
+        for invitation in by_gallery.get(gallery.pk, []):
+            if len(people) == 3:
+                break
+            matches = photos_by_email.get(invitation.identity, [])
+            people.append(avatar(invitation.client_name.strip() or "Invited client",
+                                 invitation.get_status_display(), matches[0] if len(matches) == 1 else None))
+        gallery.card_client_preview = people
+        gallery.card_client_count = int(bool(gallery.client_id)) + totals.get(gallery.pk, 0)
+        gallery.card_client_overflow = max(0, gallery.card_client_count - len(people))
+
+
 @photographer_workspace_required
 @require_GET
 def all_galleries(request):
@@ -1166,6 +1234,7 @@ def all_galleries(request):
     paginator = Paginator(galleries, 12)
     page = paginator.get_page(request.GET.get("page"))
     page.object_list = list(page.object_list)
+    _set_gallery_card_clients(page.object_list, request.studio_access)
     for gallery in page.object_list:
         _set_gallery_card_photographer(gallery, profile)
         gallery.card_thumbnail_url = ""

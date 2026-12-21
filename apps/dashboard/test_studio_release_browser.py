@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright, expect
 from apps.accounts.models import PhotographerProfile, User
 from apps.billing.models import Plan, PlanAllowance
 from apps.clients.models import Client, ClientSession
-from apps.galleries.models import Gallery
+from apps.galleries.models import Gallery, GalleryInvitation
 from .models import ScheduleConstraint, StudioMembership, StudioRole, StudioRolePermission
 from .studio_urls import studio_url
 
@@ -88,6 +88,34 @@ class StudioReleaseBrowserTests(StaticLiveServerTestCase):
         response = self.page.goto(self.url(name, pk, studio))
         self.assertEqual(response.status, status)
         return response
+
+    def test_gallery_card_client_and_metadata_dividers_align(self):
+        def add_invites():
+            for index in range(5):
+                GalleryInvitation.objects.create(
+                    gallery=self.gallery, client_name=f"Client {index}",
+                    email=f"gallery-client-{index}@example.test",
+                    status=GalleryInvitation.Status.ACTIVE,
+                )
+        self._db(add_invites)
+        self.login(self.owner)
+        for width in (1280, 768, 390):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 900})
+                self.open("all_galleries")
+                card = self.page.locator(f'article[data-gallery-confirm-record="{self.gallery.pk}"]')
+                expect(card).to_be_visible()
+                expect(card.locator(".lp-gallery-client-avatar")).to_have_count(3)
+                expect(card.locator(".lp-gallery-client-overflow")).to_have_text("+2")
+                upper = card.locator(".lp-gallery-card-photographer-group").bounding_box()
+                lower = card.locator(".lp-gallery-card-stats > div:nth-child(2)").bounding_box()
+                self.assertAlmostEqual(upper["x"], lower["x"], delta=1)
+                summary = card.locator(".lp-gallery-client-preview > summary")
+                summary.click()
+                expect(card.locator(".lp-gallery-client-names")).to_be_visible()
+                expect(card.locator(".lp-gallery-client-names")).to_contain_text("Client 0")
+                summary.press("Escape")
+                expect(card.locator(".lp-gallery-client-names")).not_to_be_visible()
 
     def test_gallery_confirmation_preview_bulk_cancel_and_exact_delete(self):
         self._db(lambda: Gallery.objects.filter(pk=self.gallery.pk).update(image_count=148))
