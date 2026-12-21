@@ -1391,11 +1391,27 @@ def edit_gallery(request, pk):
 @require_POST
 def gallery_actions(request):
     profile = request.studio
-    ids = request.POST.getlist("gallery_ids")
-    records = _accessible_galleries(request).filter(pk__in=ids)
-    if ids and records.count() != len(set(ids)):
+    raw_ids = request.POST.getlist("gallery_ids")
+    if any(not value.isascii() or not value.isdecimal() or len(value) > 19 for value in raw_ids):
         raise PermissionDenied
+    ids = [int(value) for value in raw_ids]
+    if any(not 0 < value <= 9223372036854775807 for value in ids):
+        raise PermissionDenied
+    records = _accessible_galleries(request).filter(pk__in=ids)
     action = request.POST.get("action")
+    if ids and records.count() != len(set(ids)):
+        # A timed-out delete may have committed before the browser retried.
+        # Only an owner with durable, tenant-matched deletion evidence can
+        # acknowledge a fully removed selection. Never authorize live or
+        # foreign galleries here, and never bypass member assignment checks.
+        if (action == "delete" and request.studio_access.membership is None
+                and not Gallery.objects.filter(pk__in=ids).exists()
+                and set(GalleryStorageDeletion.objects.filter(
+                    photographer_id=profile.pk, gallery_id__in=ids,
+                ).values_list("gallery_id", flat=True)) == set(ids)):
+            messages.success(request, "Selected galleries were already deleted.")
+            return redirect("photographer_workspace:all_galleries")
+        raise PermissionDenied
     from .route_permissions import require_dispatch_action
     if request.studio_access.membership is not None and action in {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"}:
         require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","archive":"update","publish":"update","status":"update","duplicate":"create"})
@@ -1422,7 +1438,13 @@ def gallery_actions(request):
         with transaction.atomic():
             enqueue_storage_deletions(deletion_items)
             Gallery.objects.filter(pk__in=[gallery.pk for gallery in galleries]).delete()
-        process_storage_deletions()
+            # The durable deletion ledger is committed before dispatch. Do
+            # not block the HTTP request on individual object storage calls.
+            from apps.galleries.tasks import cleanup_gallery_storage_objects
+            transaction.on_commit(
+                lambda: cleanup_gallery_storage_objects.apply_async(retry=False),
+                robust=True,
+            )
         messages.success(request, f"Deleted {count} {'gallery' if count == 1 else 'galleries'}.")
     elif action == "archive":
         now = timezone.now()
