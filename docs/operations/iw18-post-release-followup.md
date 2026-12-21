@@ -16,10 +16,18 @@ the durable retry path. Owner retries of fully removed selections require
 tenant-matched ledger evidence; missing IDs without evidence, foreign and
 mixed selections and unauthorized member requests remain denied. Empty
 galleries without storage deletion evidence do not receive the retry
-acknowledgement. No access controls are disabled. This change is scoped
-to All Galleries; direct detail and archive deletion, cover object cleanup,
-old orphaned objects and races with in-flight derivative tasks need separate
-qualification. Storage deletion is eventual, not guaranteed by an HTTP redirect.
+acknowledgement. No access controls are disabled. The All Galleries, gallery detail and
+archived permanent-delete paths now share durable cleanup. Archive deletion
+retains its existing financial-history branch. Gallery-specific cover
+thumbnail and preview keys are queued with strict namespace and gallery
+identity checks; shared uploaded cover originals are intentionally excluded.
+A full successful 200-object batch queues the next bounded batch. Failed
+objects use the existing periodic retry. Derivative tasks rearm only their
+deterministic variant cleanup records if a gallery was deleted during
+generation. A worker crash before reconciliation, pre-existing orphaned
+objects, cover replacement history and shared cover originals still require
+separate audit/recovery. Storage deletion is eventual, not guaranteed by an
+HTTP redirect or by an object version delete marker.
 
 ## Internal data availability
 
@@ -51,21 +59,41 @@ Other data availability contracts are independent:
   current settings. IW15 scheduled report execution is isolated-test only.
   Do not activate these simply to fill cards or invent historical events.
 
-Check whether Beat and the general worker are running, whether the flags
-are configured and whether snapshots have timestamps. Missing evidence
-must remain unavailable; compare every surface with its source contract.
-The current production values, all affected internal pages, and production
-deletion queue state have not been independently verified.
+Operator-reported evidence, 2026-12-21: production Beat was absent; a single
+systemd scheduler was installed and enabled. 18 observed recurring tasks
+were received and succeeded. The explicit customer population and segment
+commands completed, and the Photographer Directory displayed four
+workspaces, four individual, zero studio and zero incomplete onboarding.
+The production collector flags were false before subsequent review. In
+dev, the five recommended flags below were confirmed true and all eight
+expected schedules registered, a worker replied to ping, snapshots refreshed,
+and six targeted tasks were queued. Dispatch is not proof of execution.
+The remaining internal pages and production deletion queue are unverified.
+
+Recommended dev configuration (review before production activation):
+```dotenv
+IW5_AGGREGATION_ENABLED=1
+IW6_CUSTOMER_SNAPSHOT_ENABLED=1
+IW10_WORKER_OBSERVATION_ENABLED=1
+IW11_MONITORING_ENABLED=1
+IW11_RELIABILITY_ENABLED=1
+```
+
+IW14 capture and processing additionally enforce isolated-test admission
+at the service layer, and IW15 reporting execution is likewise gated.
+A production activation requires separate producer/policy approval and
+a reviewed implementation; changing flags alone is insufficient. Missing
+evidence must remain unavailable, not silently become zero.
 
 ## Validation
 
 Use the configured isolated test database:
 ```powershell
-python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.internal_ops.test_customer_snapshot_schedule --settings=config.settings_test --noinput
+python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.galleries.test_storage_cleanup apps.internal_ops.test_customer_snapshot_schedule --settings=config.settings_test --noinput
 ```
 
 Run required CI and review studio isolation/authorization suites before
 merging into dev. Before any main release, reconcile the production-only
 IW18 release commits with dev, validate pending storage deletion recovery
 and verify actual customer cards/segment snapshots with authorized users.
-No production changes or merge are part of this follow-up.
+No production code change or merge is part of this feature branch; the operator's earlier production scheduler installation and snapshot refresh are recorded above.
