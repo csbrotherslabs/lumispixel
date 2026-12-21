@@ -297,6 +297,10 @@ if IW6_CUSTOMER_SNAPSHOT_ENABLED:
         "task": "apps.internal_ops.tasks.refresh_customer_snapshot", "schedule": 900.0,
         "options": {"expires": 600},
     }
+    CELERY_BEAT_SCHEDULE["iw6-customer-segment-snapshot"] = {
+        "task": "apps.internal_ops.tasks.refresh_customer_segment_snapshot", "schedule": 900.0,
+        "options": {"expires": 600},
+    }
 IW10_WORKER_OBSERVATION_ENABLED = env_bool("IW10_WORKER_OBSERVATION_ENABLED", False)
 if IW10_WORKER_OBSERVATION_ENABLED:
     CELERY_BEAT_SCHEDULE["iw10-worker-observation"] = {
