@@ -6,7 +6,7 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Gallery, GalleryStorageDeletion
+from .models import Gallery, GalleryPhoto, GalleryStorageDeletion
 from .object_keys import validate_relative_gallery_name, validate_gallery_record_key, validate_gallery_record_name, validate_gallery_object_key
 from .multipart_uploads import delete_object as delete_b2_object
 
@@ -124,17 +124,19 @@ def dispatch_storage_cleanup_after_commit():
 
 
 def requeue_generated_variants_for_deleted_gallery(*, gallery=None, photo=None):
-    """A derivative writer may finish after a gallery was deleted and cleaned.
+    """A derivative writer may finish after a gallery or photo was deleted.
 
     Rearm only the deterministic variants that worker could have written.
-    Never delete a previous original or a cover shared with another gallery.
+    Never delete variants still referenced by a live photo or cover.
     """
-    gallery_id = gallery.pk if gallery is not None else photo.gallery_id
-    if Gallery.objects.filter(pk=gallery_id).exists():
-        return
     if gallery is not None:
+        if Gallery.objects.filter(pk=gallery.pk).exists():
+            return
         rows = _cover_deletion_rows(gallery)
     else:
+        if GalleryPhoto.objects.filter(gallery_id=photo.gallery_id,
+                photographer_id=photo.photographer_id, file=photo.file.name).exists():
+            return
         from .derivatives import derivative_name, VARIANTS
         backend = _gallery_backend()
         rows = []
