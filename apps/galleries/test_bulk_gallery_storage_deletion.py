@@ -94,3 +94,71 @@ class BulkGalleryDeletionStorageTests(TestCase):
         response = self.client.post(reverse("photographer_workspace:gallery_actions"),
                                     {"gallery_ids": ["999999"], "action": "delete"})
         self.assertEqual(response.status_code, 403)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    def test_bulk_deletion_enqueues_scoped_cover_variants_not_shared_original(self, dispatch):
+        from apps.galleries.cover_derivatives import cover_media_name
+        from apps.galleries.derivatives import derivative_name
+        from apps.galleries.storage_cleanup import process_storage_deletions
+
+        self.gallery.cover_image = "galleries/covers/2026/12/shared.jpg"
+        self.gallery.save(update_fields=["cover_image"])
+        gallery_id = self.gallery.pk
+        cover_name = cover_media_name(self.gallery)
+        expected = {"private/dev/" + derivative_name(cover_name, kind)
+                    for kind in ("thumbnail", "preview")}
+        url = reverse("photographer_workspace:gallery_actions")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, {"gallery_ids": [gallery_id], "action": "delete"})
+        self.assertEqual(response.status_code, 302)
+        keys = set(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id)
+                   .values_list("object_key", flat=True))
+        self.assertTrue(expected.issubset(keys))
+        self.assertFalse(any("shared.jpg" in key for key in keys))
+        with patch("apps.galleries.storage_cleanup.delete_b2_object") as delete:
+            result = process_storage_deletions()
+        self.assertEqual(result["failed"], 0)
+        self.assertTrue(expected.issubset({c.kwargs["key"] for c in delete.call_args_list}))
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    def test_detail_delete_enqueues_storage_cleanup(self, dispatch):
+        gallery_id = self.gallery.pk
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("photographer_workspace:gallery_workspace",
+                                                kwargs={"pk": gallery_id}),
+                                        {"action": "delete_gallery"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Gallery.objects.filter(pk=gallery_id).exists())
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).count(), 3)
+        dispatch.assert_called_once_with(retry=False)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    def test_archive_permanent_delete_enqueues_storage_cleanup(self, dispatch):
+        from django.utils import timezone
+        self.gallery.status = Gallery.Status.ARCHIVED
+        self.gallery.archived_at = timezone.now()
+        self.gallery.save(update_fields=["status", "archived_at"])
+        gallery_id = self.gallery.pk
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("photographer_workspace:gallery_archive_actions"),
+                {"gallery_ids": [gallery_id], "action": "permanent_delete",
+                 "gallery_name": self.gallery.name, "acknowledge_delete": "1"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Gallery.objects.filter(pk=gallery_id).exists())
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).count(), 3)
+        dispatch.assert_called_once_with(retry=False)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    def test_late_photo_derivative_write_rearms_only_variant_ledger(self, dispatch):
+        from django.utils import timezone
+        from apps.galleries.storage_cleanup import requeue_generated_variants_for_deleted_gallery
+        gallery_id = self.gallery.pk
+        self.client.post(reverse("photographer_workspace:gallery_actions"),
+                         {"gallery_ids": [gallery_id], "action": "delete"})
+        GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).update(completed_at=timezone.now(), attempts=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            requeue_generated_variants_for_deleted_gallery(photo=self.photo)
+        rows = GalleryStorageDeletion.objects.filter(gallery_id=gallery_id)
+        self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True, attempts=0).count(), 2)
+        self.assertEqual(rows.filter(object_key__contains="/originals/", completed_at__isnull=False).count(), 1)
+        dispatch.assert_called_once_with(retry=False)
