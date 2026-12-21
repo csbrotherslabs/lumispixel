@@ -290,6 +290,13 @@ if IW5_AGGREGATION_ENABLED:
     CELERY_BEAT_SCHEDULE["iw5-executive-aggregation"] = {
         "task": "apps.internal_ops.tasks.aggregate_intelligence", "schedule": 900.0,
     }
+# Customer directory metrics use a separate, bounded population snapshot.
+IW6_CUSTOMER_SNAPSHOT_ENABLED = env_bool("IW6_CUSTOMER_SNAPSHOT_ENABLED", False)
+if IW6_CUSTOMER_SNAPSHOT_ENABLED:
+    CELERY_BEAT_SCHEDULE["iw6-customer-command-snapshot"] = {
+        "task": "apps.internal_ops.tasks.refresh_customer_snapshot", "schedule": 900.0,
+        "options": {"expires": 600},
+    }
 IW10_WORKER_OBSERVATION_ENABLED = env_bool("IW10_WORKER_OBSERVATION_ENABLED", False)
 if IW10_WORKER_OBSERVATION_ENABLED:
     CELERY_BEAT_SCHEDULE["iw10-worker-observation"] = {
