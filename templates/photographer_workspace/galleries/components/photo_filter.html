@@ -1,0 +1,12 @@
+{# Shared filter controls; the caller supplies the authorized page context. #}
+<form method="get" class="lp-photo-controlbar__filters" aria-label="Search and sort photos">
+  {% if not album_mode %}<input type="hidden" name="tab" value="photos">{% endif %}
+  <label class="lp-photo-controlbar__field lp-photo-controlbar__search"><span>Search photos</span><span class="lp-photo-controlbar__input"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ filter_q|default_if_none:'' }}" placeholder="Search by file name"></span></label>
+  <label class="lp-photo-controlbar__field"><span>Sort by</span><select name="sort">
+    {% if album_mode %}<option value="order"{% if filter_sort == 'order' %} selected{% endif %}>Display order</option>{% endif %}
+    <option value="newest"{% if filter_sort == 'newest' %} selected{% endif %}>Newest first</option>
+    <option value="name"{% if filter_sort == 'name' %} selected{% endif %}>File name</option>
+  </select></label>
+  <button type="submit" class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel" aria-hidden="true"></i>Apply</button>
+  {% if album_mode %}{% if filter_q or filter_sort != 'order' %}<a class="lp-photo-controlbar__clear" href="?">Clear filters</a>{% endif %}{% else %}{% if filter_q or filter_sort %}<a class="lp-photo-controlbar__clear" href="?tab=photos">Clear filters</a>{% endif %}{% endif %}
+</form>

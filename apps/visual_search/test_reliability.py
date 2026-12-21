@@ -58,6 +58,7 @@ class WorkerRecoveryTests(TestCase):
         from apps.visual_search.maintenance import reconcile
 
         job = SimpleNamespace(
+            pk=101,
             status=FaceIndexJob.Status.PROCESSING,
             attempts=1,
             last_error="",
@@ -67,10 +68,11 @@ class WorkerRecoveryTests(TestCase):
             "apps.visual_search.models.FaceIndexJob.objects.select_for_update"
         ) as locked, patch(
             "apps.visual_search.services.dispatch_face_index_job"
-        ) as dispatch:
+        ) as dispatch, patch("apps.visual_search.maintenance.finish_attempt") as finish:
             connection.return_value.__enter__.return_value.execute.return_value.fetchall.return_value = []
             locked.return_value.filter.return_value.__getitem__.return_value = [job]
             result = reconcile()
+        finish.assert_called_once_with("face", job.pk, 1, "interrupted")
         self.assertEqual(result, {"removed_photo_vectors": 0, "recovered_jobs": 1})
         self.assertEqual(job.status, FaceIndexJob.Status.PENDING)
         self.assertEqual(job.last_error, "Worker interrupted or timed out")
@@ -85,6 +87,7 @@ class WorkerRecoveryTests(TestCase):
         from apps.visual_search.maintenance import reconcile
 
         job = SimpleNamespace(
+            pk=102,
             status=FaceIndexJob.Status.PROCESSING,
             attempts=4,
             last_error="",
@@ -92,10 +95,11 @@ class WorkerRecoveryTests(TestCase):
         )
         with patch("apps.visual_search.vector_store.vector_connection") as connection, patch(
             "apps.visual_search.models.FaceIndexJob.objects.select_for_update"
-        ) as locked:
+        ) as locked, patch("apps.visual_search.maintenance.finish_attempt") as finish:
             connection.return_value.__enter__.return_value.execute.return_value.fetchall.return_value = []
             locked.return_value.filter.return_value.__getitem__.return_value = [job]
             result = reconcile()
+        finish.assert_called_once_with("face", job.pk, 4, "interrupted")
         self.assertEqual(result["recovered_jobs"], 1)
         self.assertEqual(job.status, FaceIndexJob.Status.FAILED)
 

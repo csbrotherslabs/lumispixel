@@ -1,12 +1,12 @@
 {% extends "email/client_base.html" %}
 {% block email_title %}Invoice {{ invoice.invoice_number }} from {{ studio_name }}{% endblock %}
-{% block preheader %}{{ studio_name }} sent you invoice {{ invoice.invoice_number }}.{% endblock %}
-{% block category %}Invoice delivery{% endblock %}
+{% block preheader %}{% if purpose == "reminder" %}Payment reminder for invoice {{ invoice.invoice_number }} from {{ studio_name }}.{% else %}{{ studio_name }} sent you invoice {{ invoice.invoice_number }}.{% endif %}{% endblock %}
+{% block category %}{% if purpose == "reminder" %}Payment reminder{% elif purpose == "resend" %}Invoice copy{% else %}Invoice delivery{% endif %}{% endblock %}
 {% block content %}
 <tr><td style="padding:32px 24px;word-wrap:break-word;">
-  <h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Your invoice is ready</h1>
+  <h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">{% if purpose == "reminder" %}A friendly payment reminder{% elif purpose == "resend" %}Your invoice copy{% else %}Your invoice is ready{% endif %}</h1>
   <p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">Hello {{ invoice.client.first_name|default:"there" }},</p>
-  <p style="margin:0;color:#625b56;font-size:15px;line-height:1.7;"><strong style="color:#242323;">{{ studio_name }}</strong> sent you invoice <strong style="color:#242323;">{{ invoice.invoice_number }}</strong>. You’ll find the details and payment information below.</p>
+  <p style="margin:0;color:#625b56;font-size:15px;line-height:1.7;">{% if purpose == "reminder" %}This is a reminder from <strong style="color:#242323;">{{ studio_name }}</strong> about the outstanding balance on invoice <strong style="color:#242323;">{{ invoice.invoice_number }}</strong>.{% elif purpose == "resend" %}<strong style="color:#242323;">{{ studio_name }}</strong> has shared another copy of invoice <strong style="color:#242323;">{{ invoice.invoice_number }}</strong>.{% else %}<strong style="color:#242323;">{{ studio_name }}</strong> sent you invoice <strong style="color:#242323;">{{ invoice.invoice_number }}</strong>.{% endif %} You’ll find the details and payment information below.</p>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;">
             <tr>
               <td style="padding-top:24px;">
@@ -29,7 +29,9 @@
                   <tr><td style="padding-top:14px;font-size:14px;color:#625b56;">Subtotal</td><td align="right" style="padding-top:14px;font-size:14px;">{{ invoice.currency }} {{ invoice.subtotal|floatformat:2 }}</td></tr>
                   {% if invoice.discount_total %}<tr><td style="padding-top:8px;font-size:14px;color:#625b56;">Discounts</td><td align="right" style="padding-top:8px;font-size:14px;">-{{ invoice.currency }} {{ invoice.discount_total|floatformat:2 }}</td></tr>{% endif %}
                   {% if invoice.tax_total %}<tr><td style="padding-top:8px;font-size:14px;color:#625b56;">Tax</td><td align="right" style="padding-top:8px;font-size:14px;">{{ invoice.currency }} {{ invoice.tax_total|floatformat:2 }}</td></tr>{% endif %}
-                  <tr><td style="padding-top:14px;font-size:16px;font-weight:700;">Amount due</td><td align="right" style="padding-top:14px;font-size:20px;font-weight:700;color:#a51b26;">{{ invoice.currency }} {{ invoice.total|floatformat:2 }}</td></tr>
+                  <tr><td style="padding-top:14px;font-size:14px;font-weight:700;">Invoice total</td><td align="right" style="padding-top:14px;font-size:14px;font-weight:700;">{{ invoice.currency }} {{ invoice.total|floatformat:2 }}</td></tr>
+                  <tr><td style="padding-top:8px;font-size:14px;color:#625b56;">Payments received</td><td align="right" style="padding-top:8px;font-size:14px;">{{ invoice.currency }} {{ invoice.amount_paid|floatformat:2 }}</td></tr>
+                  <tr><td style="padding-top:14px;font-size:16px;font-weight:700;">Amount due</td><td align="right" style="padding-top:14px;font-size:20px;font-weight:700;color:#a51b26;">{{ invoice.currency }} {{ invoice.balance|floatformat:2 }}</td></tr>
                 </table>
               </td>
             </tr>

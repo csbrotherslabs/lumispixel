@@ -1,0 +1,7 @@
+<form method="get" class="iw10-filter lp-internal-filters" aria-label="Filter resource records">
+<input type="hidden" name="section" value="{{ resource_section }}">
+<label for="iw10-query-{{ resource_section }}">Search records</label>
+<input id="iw10-query-{{ resource_section }}" name="q" value="{{ query }}" maxlength="160" placeholder="Workspace ID or supported record fields">
+<button class="ops-btn lp-button lp-button--outline lp-button--md" type="submit">Search</button>
+<a class="ops-btn lp-button lp-button--outline lp-button--md" href="?section={{ resource_section }}">Clear</a>
+</form>

@@ -37,17 +37,28 @@ class DjangoModelConcurrencyTests(TransactionTestCase):
     def setUp(self):
         if connection.vendor != "postgresql":
             self.skipTest("PostgreSQL row locks required")
+        # Synthetic photos must not dispatch unrelated media work to a live broker.
+        self.enterContext(patch("apps.galleries.tasks.generate_gallery_photo_derivatives.delay"))
         Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
         user = get_user_model().objects.create(email=f"race-{uuid4().hex}@example.test")
         photographer = PhotographerProfile.objects.create(user=user, slug=f"race-{uuid4().hex}")
         self.gallery = Gallery.objects.create(
             photographer=photographer, name="Race test", slug=f"race-{uuid4().hex}"
         )
+        source_key = f"galleries/{photographer.pk}/{self.gallery.pk}/originals/synthetic-race.jpg"
         self.photo = GalleryPhoto.objects.create(
             gallery=self.gallery, photographer=photographer,
-            file="test/synthetic-race.jpg", original_name="synthetic-race.jpg",
+            file=source_key,
+            original_name="synthetic-race.jpg",
             status=GalleryPhoto.Status.COMPLETED,
         )
+        self.photo.refresh_from_db()
+        # Validate persisted tenant ownership and the studio namespace guard
+        # before starting workers; only inference and storage I/O are mocked.
+        self.photo.clean()
+        self.assertEqual(self.photo.photographer_id, self.photo.gallery.photographer_id)
+        self.assertEqual(self.photo.file.name, source_key)
+        self.assertEqual(self.photo.owned_file_name(), source_key)
         self.policy = GalleryFaceSearchPolicy.objects.create(
             gallery=self.gallery, processing_authorized=True,
         )

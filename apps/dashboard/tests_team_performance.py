@@ -18,6 +18,7 @@ class TeamPerformanceMetricTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="owner@metrics.example", password="test-pass",
                                              primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        self.user.mark_email_verified()
         self.studio = PhotographerProfile.objects.create(user=self.user, slug="metric-studio",
                                                           onboarding_completed=True)
         self.member = StudioMembership.objects.create(
@@ -174,6 +175,7 @@ class TeamPerformanceMetricTests(TestCase):
         manager_user = User.objects.create_user(
             email="manager@example.com", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        manager_user.mark_email_verified()
         StudioMembership.objects.create(
             studio=self.studio, user=manager_user, role=StudioMembership.Role.MANAGER,
             status=StudioMembership.Status.ACTIVE)
@@ -190,6 +192,7 @@ class TeamPerformanceMetricTests(TestCase):
         photographer = User.objects.create_user(
             email="assigned@example.com", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        photographer.mark_email_verified()
         StudioMembership.objects.create(
             studio=self.studio, user=photographer, role=StudioMembership.Role.PHOTOGRAPHER,
             status=StudioMembership.Status.ACTIVE)
@@ -220,6 +223,7 @@ class TeamPerformanceMetricTests(TestCase):
         other_owner = User.objects.create_user(
             email="other@example.com", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        other_owner.mark_email_verified()
         other_studio = PhotographerProfile.objects.create(
             user=other_owner, slug="other-studio", onboarding_completed=True)
         outsider = StudioMembership.objects.create(

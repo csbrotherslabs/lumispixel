@@ -23,7 +23,7 @@ class SemanticJourneyTests(TestCase):
         self.profile = PhotographerProfile.objects.create(user=self.owner, slug="semantic-test", onboarding_completed=True)
         self.gallery = Gallery.objects.create(photographer=self.profile, name="Search test", slug="search-test", status=Gallery.Status.PUBLISHED, visibility=Gallery.Visibility.PUBLIC)
         self.policy = GallerySemanticSearchPolicy.objects.create(gallery=self.gallery, processing_authorized=True)
-        self.photo = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file="test.jpg", status=GalleryPhoto.Status.COMPLETED)
+        self.photo = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.profile, file=f"galleries/{self.profile.pk}/{self.gallery.pk}/originals/test.jpg", status=GalleryPhoto.Status.COMPLETED)
         self.url = reverse("visual_search:ai-discovery-settings", args=[self.gallery.pk])
         self.client.force_login(self.owner)
 
@@ -61,6 +61,7 @@ class SemanticJourneyTests(TestCase):
     def test_other_owner_and_facial_mutation_rejected(self):
         self.assertEqual(self.client.post(self.url, json.dumps({"semantic_enabled": True, "facial_enabled": True}), content_type="application/json").status_code, 400)
         other = get_user_model().objects.create_user(email="other-semantic@example.test", password="test")
+        other.mark_email_verified()
         self.client.force_login(other)
         self.assertEqual(self.client.get(self.url).status_code, 404)
         self.assertEqual(self.client.get(reverse("visual_search:semantic-search", args=[self.gallery.pk]), {"q": "cake"}).status_code, 404)

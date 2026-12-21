@@ -14,48 +14,7 @@
         }
     };
 
-    const photoMatchImages = [
-        'photo-match-event-result-01.webp',
-        'photo-match-event-result-02.webp',
-        'photo-match-event-result-03.webp',
-    ];
-
-    document.querySelectorAll('.lumis-photo-match__grid img').forEach((image, index) => {
-        if (photoMatchImages[index]) {
-            image.src = staticPath(photoMatchImages[index]);
-        }
-    });
-
-    const workflowImages = [
-        'workflow-ai-culling.webp',
-        'workflow-ai-editing.webp',
-        'workflow-client-gallery.webp',
-        'workflow-face-recognition.webp',
-        'workflow-online-photo-sales.webp',
-        'workflow-business-dashboard.webp',
-    ];
-
-    document.querySelectorAll('.lumis-photographer-workflow__carousel .swiper-wrapper > .swiper-slide').forEach((slide, index) => {
-        const image = slide.querySelector('.wptb-item--image > img');
-        if (image && workflowImages[index]) {
-            image.src = staticPath(workflowImages[index]);
-        }
-    });
-
-    // Audience assets are rendered by Django static to retain fingerprinted URLs.
-
-    const howItWorksImages = {
-        '#lumis-workflow-upload > img': 'destination-tropical-islands.webp',
-        '#lumis-workflow-organize > img': 'destination-coastal-fishing-village.webp',
-        '#lumis-workflow-refine > img': 'destination-northern-lights.webp',
-        '#lumis-workflow-deliver > img': 'destination-geyser-sunrise.webp',
-        '#lumis-workflow-sell-share > img': 'destination-canyon-sunset.webp',
-    };
-
-    Object.entries(howItWorksImages).forEach(([selector, filename]) => {
-        setImageSource(selector, filename);
-    });
-
+    // HP3–HP6 use Django static URLs directly; retain only legacy pricing mapping.
     setImageSource('.lumis-pricing-visual__primary img', 'executive-portrait.webp');
     setImageSource('.lumis-pricing-visual__secondary img', 'creative-rainbow-portrait.webp');
     // CTA portraits use Django static URLs for cache-safe desktop/mobile delivery.

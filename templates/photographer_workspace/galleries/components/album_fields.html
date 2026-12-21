@@ -1,0 +1,11 @@
+<div class="lp-album-fields-main">
+  {% include "photographer_workspace/galleries/components/album_field.html" with field=form.name %}
+  {% include "photographer_workspace/galleries/components/album_field.html" with field=form.description %}
+  <div class="lp-album-fields-pair">
+    {% include "photographer_workspace/galleries/components/album_field.html" with field=form.visibility %}
+    {% include "photographer_workspace/galleries/components/album_field.html" with field=form.display_order %}
+  </div>
+</div>
+<div class="lp-album-fields-cover">
+  {% include "photographer_workspace/galleries/components/album_field.html" with field=form.cover_image %}
+</div>

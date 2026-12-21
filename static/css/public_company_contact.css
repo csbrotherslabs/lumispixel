@@ -1,0 +1,18 @@
+.page-company-contact .cc-wrap { padding:clamp(1.25rem,3.5vw,3rem) 0; background:var(--lpp-ivory); scroll-margin-top:calc(var(--lpp-nav-height,72px) + 1rem); }
+.page-company-contact .cc-layout { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr); gap:1rem; }
+.page-company-contact .cc-form,.page-company-contact .cc-route { min-width:0; padding:clamp(.85rem,2vw,1.5rem); border:1px solid #ddd3c8; border-radius:14px; background:#fff; }
+.page-company-contact .cc-form h2,.page-company-contact .cc-final h2 { font:500 clamp(1.45rem,2.5vw,2rem)/1.3 var(--lpp-font-display); color:#211d1a; margin:.3rem 0 .5rem; overflow-wrap:anywhere; }
+.page-company-contact .cc-form>p,.page-company-contact .cc-note { color:#514943; font-size:.85rem; }
+.page-company-contact .cc-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; margin:1rem 0; }
+.page-company-contact .cc-fields label { display:grid; gap:.3rem; min-width:0; font-size:.82rem; font-weight:600; color:#211d1a; }
+.page-company-contact .cc-fields .wide { grid-column:1/-1; }
+.page-company-contact .cc-fields :is(input,select,textarea) { width:100%; min-width:0; min-height:44px; padding:.65rem; border:1px solid #a69a8e; border-radius:8px; background:#fffdf8; color:#211d1a; font:400 .9rem/1.5 var(--lpp-font-body); }
+.page-company-contact .cc-submit { background:#d00000; color:#fff; min-height:46px; padding:.65rem 1rem; border:0; border-radius:9px; font-weight:600; cursor:pointer; }
+.page-company-contact .cc-route { align-self:start; }
+.page-company-contact .cc-route h3 { font:500 1.2rem/1.3 var(--lpp-font-display); color:#211d1a; margin:.35rem 0 .65rem; }
+.page-company-contact .cc-route a { display:flex; align-items:center; gap:.6rem; padding:.6rem 0; min-height:44px; border-top:1px solid #e4ddd4; color:#211d1a; text-decoration:none; font-size:.85rem; font-weight:600; }
+.page-company-contact .cc-route a i { display:grid; place-items:center; background:#dbe9e5; color:#416b58; border-radius:8px; width:32px; height:32px; flex:none; }
+.page-company-contact .cc-final { background:var(--lpp-ivory); padding:0 0 1.5rem; }
+.page-company-contact .cc-final > div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; border-top:1px solid #ddd3c8; padding-top:1rem; }
+.page-company-contact :is(input,select,textarea,button,a):focus-visible { outline:3px solid #921333; outline-offset:2px; }
+@media(max-width:767px) { .page-company-contact .cc-layout { grid-template-columns:minmax(0,1fr); } .page-company-contact .cc-fields { grid-template-columns:minmax(0,1fr); } .page-company-contact .cc-submit { width:100%; } }

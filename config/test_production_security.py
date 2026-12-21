@@ -49,10 +49,16 @@ class RepositorySecretHygieneTests(SimpleTestCase):
 
 
 class ProductionConfigurationTests(SimpleTestCase):
-    def run_settings(self, **overrides):
-        env = os.environ.copy()
+    def run_settings(self, *, code=None, **overrides):
+        # Keep OS essentials only; never inherit local application settings or credentials.
+        env = {key: value for key, value in os.environ.items()
+               if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC"}}
+        env["PYTHON_DOTENV_DISABLED"] = "1"
         env.update({
             "DJANGO_DEBUG": "0",
+            "EMAIL_PAYLOAD_KEYS": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "DB_TRANSACTION_POOLING": "0",
+            "USER_UPLOAD_STORAGE_BACKEND": "local",
             "DJANGO_SECRET_KEY": "production-test-secret-key-not-real-123456789",
             "DATABASE_URL": "postgresql://user:pass@localhost:5432/lumispixel",
             "GALLERY_STORAGE_BACKEND": "b2",
@@ -73,7 +79,7 @@ class ProductionConfigurationTests(SimpleTestCase):
             "CELERY_RESULT_BACKEND": REDIS_TLS_URL,
         })
         env.update(overrides)
-        code = (
+        code = code or (
             "import config.settings as s;"
             "print(s.DEBUG, s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE,"
             "s.SECURE_SSL_REDIRECT, s.SECURE_HSTS_SECONDS,"
@@ -132,3 +138,60 @@ class ProductionConfigurationTests(SimpleTestCase):
         result = self.run_settings(DATABASE_URL="")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("DATABASE_URL must be set in production", result.stderr)
+
+    def test_login_throttle_rejects_missing_or_plaintext_production_url(self):
+        for url in ("", "redis://127.0.0.1:6379/0"):
+            with self.subTest(url=url):
+                result = self.run_settings(AUTH_LOGIN_THROTTLE_REDIS_ENABLED="1",
+                                           AUTH_LOGIN_THROTTLE_REDIS_URL=url)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("AUTH_LOGIN_THROTTLE_REDIS_URL", result.stderr)
+
+    def test_login_throttle_accepts_explicit_verified_tls_without_connecting(self):
+        result = self.run_settings(AUTH_LOGIN_THROTTLE_REDIS_ENABLED="1",
+                                   AUTH_LOGIN_THROTTLE_REDIS_URL=REDIS_TLS_URL,
+                                   AUTH_LOGIN_TRUSTED_PROXY_CIDRS="127.0.0.1/32")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_login_throttle_rejects_invalid_activation_or_proxy_scope(self):
+        for options in ({"AUTH_LOGIN_THROTTLE_REDIS_ENABLED": "maybe"},
+                        {"AUTH_LOGIN_TRUSTED_PROXY_CIDRS": "0.0.0.0/0"},
+                        {"AUTH_LOGIN_THROTTLE_REDIS_ENABLED": "1", "AUTH_LOGIN_THROTTLE_REDIS_URL": REDIS_TLS_URL},
+                        {"AUTH_LOGIN_THROTTLE_REDIS_ENABLED": "1",
+                         "AUTH_LOGIN_THROTTLE_REDIS_URL": REDIS_TLS_URL + "&ssl_check_hostname=false"}):
+            with self.subTest(options=options):
+                result = self.run_settings(**options)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("AUTH_LOGIN_", result.stderr)
+
+
+    def test_ai_and_dedicated_application_routes_compose_without_overlap(self):
+        code = """
+import config.settings as s
+from celery import Celery
+app = Celery("release-routing-test", broker="memory://", set_as_current=False)
+try:
+    app.conf.task_routes = s.CELERY_TASK_ROUTES
+    app.conf.task_default_queue = s.CELERY_TASK_DEFAULT_QUEUE
+    route = lambda task: app.amqp.router.route({}, task)["queue"].name
+    ai = s.CELERY_AI_QUEUES_ENABLED
+    dedicated = s.CELERY_DEDICATED_QUEUES_ENABLED
+    assert route("apps.visual_search.query_tasks.encode_query") == ("ai.query" if ai else "celery")
+    assert route("apps.visual_search.semantic_tasks.index_semantic_photo") == (
+        "ai.semantic" if ai else "visual_index" if dedicated else "celery")
+    assert route("apps.visual_search.semantic_tasks.purge_semantic_gallery") == ("ai.semantic" if ai else "celery")
+    assert route("apps.visual_search.tasks.process_face_index_job") == (
+        "ai.face" if ai else "visual_index" if dedicated else "celery")
+    assert route("apps.automation.tasks.reconcile_jobs") == "celery"
+    assert route("apps.galleries.tasks.generate_gallery_photo_derivatives") == (
+        "media" if dedicated else "celery")
+    assert route("apps.notifications.tasks.send_email") == "celery"
+finally:
+    app.close()
+"""
+        for ai in ("0", "1"):
+            for dedicated in ("0", "1"):
+                with self.subTest(ai=ai, dedicated=dedicated):
+                    result = self.run_settings(code=code, CELERY_AI_QUEUES_ENABLED=ai,
+                                               CELERY_DEDICATED_QUEUES_ENABLED=dedicated)
+                    self.assertEqual(result.returncode, 0, result.stderr)

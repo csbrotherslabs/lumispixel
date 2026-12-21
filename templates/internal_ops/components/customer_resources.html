@@ -1,0 +1,7 @@
+<section class="li-detail-section lp-internal-panel"><div class="li-detail-heading"><div><span class="li-kicker">Owned workspace</span><h2>Workspace consumption</h2></div></div>
+{% if resources %}<div class="li-usage-grid">
+{% if 'storage' in resources %}<article><span>Galleries</span><strong>{% if resources.storage %}{{ resources.storage.galleries }}{% else %}Unavailable{% endif %}</strong></article><article><span>Storage used</span><strong>{% if resources.storage %}{{ resources.storage.bytes|filesizeformat }}{% else %}Unavailable{% endif %}</strong><small>{% if resources.storage_over_limit %}Exceeds live aggregation limit; use Storage Operations.{% endif %}</small></article>{% endif %}
+{% if 'billing' in resources %}<article><span>Plan</span><strong>{% if resources.billing %}{{ resources.billing.plan }}{% else %}Not provisioned{% endif %}</strong><small>{{ resources.billing.status }}</small>{% if resources.billing.detail_url %}<a href="{{ resources.billing.detail_url }}">View subscription operations</a>{% endif %}</article>{% endif %}
+{% if 'ai' in resources %}<article><span>AI actions</span><strong>{% if resources.ai %}{{ resources.ai.included_consumed }}{% else %}Unavailable{% endif %}</strong><small>{% if resources.ai %}{{ resources.ai.purchased_available }} extra credits available{% endif %}</small></article>{% endif %}
+</div>{% else %}<p class="li-safety-note">Resource information requires separate domain permissions.</p>{% endif %}
+</section>

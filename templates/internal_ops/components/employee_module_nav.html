@@ -1,0 +1,8 @@
+<nav class="iw7-nav" aria-label="Employee module navigation">
+  {% if can_manage_employees %}<a href="{% url 'internal_ops:employee_command' %}" {% if people_tab == 'overview' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Command center</a>{% endif %}
+  <a href="{% url 'internal_ops:employees' %}" {% if people_tab == 'directory' %}aria-current="page"{% elif people_tab == 'profile' or people_tab == 'employee_form' %}aria-current="location"{% endif %}><i class="bi bi-people" aria-hidden="true"></i> Employee directory</a>
+  <a href="{% url 'internal_ops:organization_chart' %}" {% if people_tab == 'organization' %}aria-current="page"{% endif %}><i class="bi bi-diagram-3" aria-hidden="true"></i> Organization</a>
+  {% if can_manage_employees %}<a href="{% url 'internal_ops:department_list' %}" {% if people_tab == 'departments' %}aria-current="page"{% endif %}><i class="bi bi-building" aria-hidden="true"></i> Departments</a>
+  <a href="{% url 'internal_ops:role_list' %}" {% if people_tab == 'roles' %}aria-current="page"{% endif %}><i class="bi bi-shield-lock" aria-hidden="true"></i> Roles &amp; access</a>{% endif %}
+  <a href="{% url 'internal_ops:employee_onboarding' %}" {% if people_tab == 'onboarding' %}aria-current="page"{% endif %}><i class="bi bi-person-check" aria-hidden="true"></i> Onboarding</a>
+</nav>

@@ -1,0 +1,127 @@
+{% load public_responsive static %}
+<section class="lpp-showcase lpp-section" data-lpp-showcase aria-labelledby="lpp-showcase-title">
+  <div class="lpp-container">
+    <header class="lpp-showcase__intro">
+      <div>
+        <p class="lpp-kicker">01 / THE CONNECTED PLATFORM</p>
+        <h2 class="lpp-heading" id="lpp-showcase-title">One workspace.<br><em class="lpp-editorial">Your entire business.</em></h2>
+      </div>
+      <div>
+        <a class="lpp-text-link" href="{{ homepage_workspace_url }}">Explore the platform <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <div class="lpp-showcase__tabs" role="group" aria-label="Workspace preview modules" data-lpp-showcase-tabs hidden>
+      <button type="button" data-lpp-module="overview" aria-controls="lpp-showcase-overview" aria-pressed="true"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Overview</span></button>
+      <button type="button" data-lpp-module="clients" aria-controls="lpp-showcase-clients" aria-pressed="false"><i class="bi bi-people" aria-hidden="true"></i><span>Clients &amp; leads</span></button>
+      <button type="button" data-lpp-module="bookings" aria-controls="lpp-showcase-bookings" aria-pressed="false"><i class="bi bi-calendar3" aria-hidden="true"></i><span>Bookings</span></button>
+      <button type="button" data-lpp-module="galleries" aria-controls="lpp-showcase-galleries" aria-pressed="false"><i class="bi bi-images" aria-hidden="true"></i><span>Galleries</span></button>
+      <button type="button" data-lpp-module="financials" aria-controls="lpp-showcase-financials" aria-pressed="false"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Contracts &amp; invoices</span></button>
+      <button type="button" data-lpp-module="automation" aria-controls="lpp-showcase-automation" aria-pressed="false"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Team &amp; automation</span></button>
+    </div>
+    <div class="lpp-showcase__frame">
+      <div class="lpp-showcase__bar"><span class="lpp-showcase__brand"><i class="bi bi-camera2" aria-hidden="true"></i> LUMISPIXEL <span> / WORKSPACE</span></span><span class="lpp-showcase__sample">Illustrative preview</span></div>
+      <div class="lpp-showcase__layout">
+        <aside class="lpp-showcase__sidebar" aria-label="Workspace modules">
+          <p>WORKSPACE</p>
+          <a href="{% url 'core:business_hub_dashboard' %}" data-lpp-module-link="overview"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Overview</a>
+          <a href="{% url 'core:business_hub_client_crm' %}" data-lpp-module-link="clients"><i class="bi bi-people" aria-hidden="true"></i> Clients &amp; leads</a>
+          <a href="{% url 'core:business_hub_booking_calendar' %}" data-lpp-module-link="bookings"><i class="bi bi-calendar3" aria-hidden="true"></i> Bookings</a>
+          <a href="{% url 'galleries:client_galleries' %}" data-lpp-module-link="galleries"><i class="bi bi-images" aria-hidden="true"></i> Galleries</a>
+          <a href="{% url 'core:business_hub_invoices_payments' %}" data-lpp-module-link="financials"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contracts &amp; invoices</a>
+          <a href="{% url 'core:business_hub_workflow_automation' %}" data-lpp-module-link="automation"><i class="bi bi-diagram-3" aria-hidden="true"></i> Team &amp; automation</a>
+          <p>YOUR PRESENCE</p><a href="{% url 'photographers:websites' %}"><i class="bi bi-window" aria-hidden="true"></i> Photographer websites</a>
+        </aside>
+        <div class="lpp-showcase__panels">
+          <article id="lpp-showcase-overview" data-lpp-module-panel="overview" aria-labelledby="lpp-showcase-heading-overview">
+            <div class="lpp-showcase__view-head"><div><p>YOUR STUDIO / OVERVIEW</p><h3>Studio overview</h3></div><span><i class="bi bi-circle-fill" aria-hidden="true"></i> Sample workspace</span></div>
+            <div class="lpp-showcase__flow" aria-label="Illustrative workflow stages"><span><small>01</small>Inquiry</span><span><small>02</small>Booking</span><span><small>03</small>Contract</span><span><small>04</small>Delivery</span></div>
+            <div class="lpp-showcase__data"><h4>Your upcoming work</h4>
+
+              <ul class="lpp-showcase__rows">
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span><div><strong>Wedding collection</strong><small>Booking confirmed</small></div><span class="lpp-showcase__state">Confirmed</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span><div><strong>Editorial portrait</strong><small>Contract review</small></div><span class="lpp-showcase__state">Review</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span><div><strong>Family portraits</strong><small>Gallery ready</small></div><span class="lpp-showcase__state">Ready</span></li>
+              </ul>
+            </div>
+            <div class="lpp-showcase__detail"><div><h4 id="lpp-showcase-heading-overview">Your business, in focus.</h4><p>See the work that needs your attention and move from inquiries to delivery without losing the thread.</p></div><a href="{% url 'core:business_hub_dashboard' %}" class="lpp-button lpp-button--outline">Explore the dashboard <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article id="lpp-showcase-clients" data-lpp-module-panel="clients" aria-labelledby="lpp-showcase-heading-clients" hidden>
+            <div class="lpp-showcase__view-head"><div><p>YOUR STUDIO / CLIENTS &amp; LEADS</p><h3>Client relationships</h3></div><span><i class="bi bi-circle-fill" aria-hidden="true"></i> Sample workspace</span></div>
+            <div class="lpp-showcase__flow" aria-label="Illustrative workflow stages"><span><small>01</small>New inquiry</span><span><small>02</small>Follow up</span><span><small>03</small>Booking</span><span><small>04</small>Client</span></div>
+            <div class="lpp-showcase__data"><h4>Sample client pipeline</h4>
+
+              <ul class="lpp-showcase__rows">
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-people" aria-hidden="true"></i></span><div><strong>Wedding inquiry</strong><small>New lead</small></div><span class="lpp-showcase__state">New</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-people" aria-hidden="true"></i></span><div><strong>Brand portraits</strong><small>Consultation</small></div><span class="lpp-showcase__state">In progress</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-people" aria-hidden="true"></i></span><div><strong>Family session</strong><small>Returning client</small></div><span class="lpp-showcase__state">Active</span></li>
+              </ul>
+            </div>
+            <div class="lpp-showcase__detail"><div><h4 id="lpp-showcase-heading-clients">Relationships that last.</h4><p>Keep inquiries, client information and related bookings together, from first contact to repeat sessions.</p></div><a href="{% url 'core:business_hub_client_crm' %}" class="lpp-button lpp-button--outline">Explore client management <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article id="lpp-showcase-bookings" data-lpp-module-panel="bookings" aria-labelledby="lpp-showcase-heading-bookings" hidden>
+            <div class="lpp-showcase__view-head"><div><p>YOUR STUDIO / BOOKINGS</p><h3>Booking schedule</h3></div><span><i class="bi bi-circle-fill" aria-hidden="true"></i> Sample workspace</span></div>
+            <div class="lpp-showcase__flow" aria-label="Illustrative workflow stages"><span><small>01</small>Request</span><span><small>02</small>Schedule</span><span><small>03</small>Assign</span><span><small>04</small>Confirm</span></div>
+            <div class="lpp-showcase__data"><h4>Sample upcoming sessions</h4>
+
+              <ul class="lpp-showcase__rows">
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></span><div><strong>Editorial session</strong><small>Monday · Studio</small></div><span class="lpp-showcase__state">Confirmed</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></span><div><strong>Wedding coverage</strong><small>Friday · On location</small></div><span class="lpp-showcase__state">Confirmed</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></span><div><strong>Family portrait</strong><small>Sunday · Outdoors</small></div><span class="lpp-showcase__state">Pending</span></li>
+              </ul>
+            </div>
+            <div class="lpp-showcase__detail"><div><h4 id="lpp-showcase-heading-bookings">A clearer calendar.</h4><p>Organize upcoming sessions, coordinate availability and keep your team aligned around each booking.</p></div><a href="{% url 'core:business_hub_booking_calendar' %}" class="lpp-button lpp-button--outline">Explore bookings <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article id="lpp-showcase-galleries" data-lpp-module-panel="galleries" aria-labelledby="lpp-showcase-heading-galleries" hidden>
+            <div class="lpp-showcase__view-head"><div><p>YOUR STUDIO / GALLERIES</p><h3>Gallery collection</h3></div><span><i class="bi bi-circle-fill" aria-hidden="true"></i> Sample workspace</span></div>
+            <div class="lpp-showcase__flow" aria-label="Illustrative workflow stages"><span><small>01</small>Upload</span><span><small>02</small>Organize</span><span><small>03</small>Share</span><span><small>04</small>Deliver</span></div>
+            <div class="lpp-showcase__data"><h4>Sample gallery library</h4>
+              <div class="lpp-showcase__gallery"><figure>{% public_srcset 'img/photographers/gallery/wedding-couple-lakeside-vows.webp' as responsive_set %}<img src="{% static 'img/photographers/gallery/wedding-couple-lakeside-vows.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 30vw, min(360px, 24vw)"{% endif %} alt="" loading="lazy" fetchpriority="low" decoding="async"><figcaption>Wedding story</figcaption></figure><figure>{% public_srcset 'img/photographers/gallery/bride-closeup-veil-portrait.webp' as responsive_set %}<img src="{% static 'img/photographers/gallery/bride-closeup-veil-portrait.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 30vw, min(360px, 24vw)"{% endif %} alt="" loading="lazy" fetchpriority="low" decoding="async"><figcaption>Portrait collection</figcaption></figure><figure>{% public_srcset 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' as responsive_set %}<img src="{% static 'img/photographers/gallery/wedding-couple-sunset-portrait.webp' %}"{% if responsive_set %} srcset="{{ responsive_set }}" sizes="(max-width: 1023px) 30vw, min(360px, 24vw)"{% endif %} alt="" loading="lazy" fetchpriority="low" decoding="async"><figcaption>Editorial session</figcaption></figure></div>
+              <ul class="lpp-showcase__rows">
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><strong>Wedding story</strong><small>Private gallery</small></div><span class="lpp-showcase__state">Published</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><strong>Portrait collection</strong><small>Client selection</small></div><span class="lpp-showcase__state">Ready</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><strong>Editorial session</strong><small>In preparation</small></div><span class="lpp-showcase__state">Draft</span></li>
+              </ul>
+            </div>
+            <div class="lpp-showcase__detail"><div><h4 id="lpp-showcase-heading-galleries">Delivery, beautifully done.</h4><p>Organize collections, control access and share galleries that reflect your photography.</p></div><a href="{% url 'galleries:client_galleries' %}" class="lpp-button lpp-button--outline">Explore client galleries <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article id="lpp-showcase-financials" data-lpp-module-panel="financials" aria-labelledby="lpp-showcase-heading-financials" hidden>
+            <div class="lpp-showcase__view-head"><div><p>YOUR STUDIO / CONTRACTS &amp; INVOICES</p><h3>Financial workspace</h3></div><span><i class="bi bi-circle-fill" aria-hidden="true"></i> Sample workspace</span></div>
+            <div class="lpp-showcase__flow" aria-label="Illustrative workflow stages"><span><small>01</small>Agreement</span><span><small>02</small>Invoice</span><span><small>03</small>Payment</span><span><small>04</small>Record</span></div>
+            <div class="lpp-showcase__data"><h4>Sample documents</h4>
+
+              <ul class="lpp-showcase__rows">
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><div><strong>Wedding agreement</strong><small>Contract</small></div><span class="lpp-showcase__state">Signed</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><div><strong>Portrait session</strong><small>Invoice</small></div><span class="lpp-showcase__state">Sent</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span><div><strong>Editorial commission</strong><small>Invoice</small></div><span class="lpp-showcase__state">Draft</span></li>
+              </ul>
+            </div>
+            <div class="lpp-showcase__detail"><div><h4 id="lpp-showcase-heading-financials">The business side, simplified.</h4><p>Connect contracts and invoices to your bookings so agreements and payment records stay in view.</p></div><a href="{% url 'core:business_hub_invoices_payments' %}" class="lpp-button lpp-button--outline">Explore financial tools <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article id="lpp-showcase-automation" data-lpp-module-panel="automation" aria-labelledby="lpp-showcase-heading-automation" hidden>
+            <div class="lpp-showcase__view-head"><div><p>YOUR STUDIO / TEAM &amp; AUTOMATION</p><h3>Workflow overview</h3></div><span><i class="bi bi-circle-fill" aria-hidden="true"></i> Sample workspace</span></div>
+            <div class="lpp-showcase__flow" aria-label="Illustrative workflow stages"><span><small>01</small>Trigger</span><span><small>02</small>Assign</span><span><small>03</small>Notify</span><span><small>04</small>Review</span></div>
+            <div class="lpp-showcase__data"><h4>Sample workflow activity</h4>
+
+              <ul class="lpp-showcase__rows">
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span><div><strong>Booking confirmation</strong><small>Client communication</small></div><span class="lpp-showcase__state">Ready</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span><div><strong>Gallery preparation</strong><small>Team assignment</small></div><span class="lpp-showcase__state">Assigned</span></li>
+                <li><span class="lpp-showcase__row-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span><div><strong>Invoice reminder</strong><small>Workflow action</small></div><span class="lpp-showcase__state">Scheduled</span></li>
+              </ul>
+            </div>
+            <div class="lpp-showcase__detail"><div><h4 id="lpp-showcase-heading-automation">Make room for the work.</h4><p>Coordinate team assignments and recurring workflow actions so the next step is easier to manage.</p></div><a href="{% url 'core:business_hub_workflow_automation' %}" class="lpp-button lpp-button--outline">Explore workflow automation <span aria-hidden="true">↗</span></a></div>
+          </article>
+        </div>
+      </div>
+    </div>
+    <nav class="lpp-showcase__fallback" data-lpp-showcase-fallback aria-label="Explore workspace tools">
+      <a href="{% url 'core:business_hub_dashboard' %}">Overview ↗</a>
+      <a href="{% url 'core:business_hub_client_crm' %}">Clients &amp; leads ↗</a>
+      <a href="{% url 'core:business_hub_booking_calendar' %}">Bookings ↗</a>
+      <a href="{% url 'galleries:client_galleries' %}">Galleries ↗</a>
+      <a href="{% url 'core:business_hub_invoices_payments' %}">Contracts &amp; invoices ↗</a>
+      <a href="{% url 'core:business_hub_workflow_automation' %}">Team &amp; automation ↗</a>
+    </nav>
+    <div class="lpp-showcase__footer"><p>One connected business. <span>Built around the way photographers work.</span></p><div class="lpp-actions">{% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>{% endif %}<a class="lpp-button lpp-button--outline" href="{% url 'core:for_photographers' %}">For photographers <span aria-hidden="true">↗</span></a></div></div>
+    <p class="lpp-showcase__sr" data-lpp-showcase-status role="status" aria-live="polite"></p>
+  </div>
+</section>

@@ -1,0 +1,13 @@
+{% extends "internal_ops/automation/base.html" %}
+{% load static %}
+{% block title %}Delivery #{{ delivery.pk }} | Email Operations{% endblock %}
+{% block page_title %}Email Delivery{% endblock %}
+{% block heading %}Delivery #{{ delivery.pk }}{% endblock %}
+{% block intro %}{{ delivery.get_status_display }} · {{ delivery.lifecycle_kind|default:"Transactional" }}{% endblock %}
+{% block workspace %}
+<section class="sh-panel lp-internal-panel"><h2>Recipient outcomes</h2><p>Current attempt only. Unknown outcomes do not establish failure.</p>
+<div class="lp-internal-table-region" role="region" aria-label="Recipient outcomes table scroll area" tabindex="0"><table class="lp-internal-table" aria-label="Recipient outcomes"><thead><tr><th scope="col">Recipient</th><th scope="col">Provider outcome</th></tr></thead><tbody>{% for recipient in recipients %}<tr><td>Recipient {{ recipient.number }}</td><td>{{ recipient.outcome|title }}</td></tr>{% empty %}<tr><td colspan="2" class="lp-internal-empty">No recipients recorded.</td></tr>{% endfor %}</tbody></table></div>
+{% if current.transport == "brevo" %}{% if delivery.status == "sent" or delivery.status == "uncertain" %}<form class="ao-form lp-internal-form lp-internal-form--inline" method="post" action="{% url 'internal_ops:email_reconcile_provider' delivery.pk %}">{% csrf_token %}<button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Check provider evidence</button><small>No email is sent.</small></form>{% endif %}{% endif %}
+</section>
+<section class="sh-panel lp-internal-panel"><h2>Attempt history</h2><div class="lp-internal-table-region" role="region" aria-label="Attempt history table scroll area" tabindex="0"><table class="lp-internal-table" aria-label="Attempt history"><thead><tr><th scope="col">Attempt</th><th scope="col">Transport</th><th scope="col">Outcome</th><th scope="col">Started</th><th scope="col">Finished</th><th scope="col">Diagnostic</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.number }}{% if attempt.number == delivery.attempt_count %} (current){% endif %}</td><td>{{ attempt.transport }}</td><td>{{ attempt.outcome }}</td><td>{{ attempt.started_at }}</td><td>{{ attempt.finished_at|default:"—" }}</td><td>{% if attempt.error_code %}Failure recorded{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="lp-internal-empty">No recorded attempts.</td></tr>{% endfor %}</tbody></table>{% include "internal_ops/components/keyset_navigation.html" with page_label="Attempt history pages" %}</div></section>
+{% endblock %}

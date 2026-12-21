@@ -20,10 +20,12 @@ class CrossTenantIdorTests(TestCase):
             email="owner-a@idor.example", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.owner_a.mark_email_verified()
         self.owner_b = User.objects.create_user(
             email="owner-b@idor.example", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.owner_b.mark_email_verified()
         self.studio_a = PhotographerProfile.objects.create(
             user=self.owner_a, slug="idor-a", onboarding_completed=True,
         )
@@ -132,10 +134,12 @@ class WorkerAssignmentIdorTests(TestCase):
             email="owner@worker-idor.example", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.owner.mark_email_verified()
         self.worker = User.objects.create_user(
             email="worker@worker-idor.example", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.worker.mark_email_verified()
         self.studio = PhotographerProfile.objects.create(
             user=self.owner, slug="worker-idor", onboarding_completed=True,
         )

@@ -1,0 +1,72 @@
+{
+  "source_groups": {
+    "homepage_shared_css": {
+      "max_bytes": 280000,
+      "paths": [
+        "css/public_fonts.css",
+        "css/public_icons.css",
+        "css/public_foundation.css",
+        "css/public_premium_design.css",
+        "css/public_premium_navigation.css",
+        "css/public_signup_action.css",
+        "css/public_premium_footer.css",
+        "css/public_accessibility.css",
+        "css/public_marketing_mobile.css",
+        "css/public_lean_shell.css",
+        "css/public_cinematic_hero.css",
+        "css/public_pricing_experience.css",
+        "css/public_home_shell.css",
+        "css/homepage_mobile_editorial.css",
+        "css/homepage_mobile_premium.css",
+        "css/homepage_mobile_simple.css"
+      ]
+    },
+    "homepage_desktop_css": {
+      "max_bytes": 120000,
+      "paths": [
+        "css/public_gallery_showroom.css",
+        "css/public_workflow_story.css",
+        "css/public_intelligence.css",
+        "css/public_platform_showcase.css",
+        "css/public_marketplace_experience.css",
+        "css/public_closing_experience.css"
+      ]
+    },
+    "homepage_shared_js": {
+      "max_bytes": 60000,
+      "paths": [
+        "js/public_lean_shell.js",
+        "js/public_premium_navigation.js",
+        "js/public_cinematic_hero.js",
+        "js/public_pricing_experience.js",
+        "js/public_homepage_desktop.js",
+        "js/app_alerts.js"
+      ]
+    },
+    "homepage_desktop_js": {
+      "max_bytes": 40000,
+      "paths": [
+        "js/public_platform_showcase.js",
+        "js/public_intelligence.js",
+        "js/public_workflow_story.js",
+        "js/public_marketplace_experience.js"
+      ]
+    }
+  },
+  "lighthouse": {
+    "min_performance_score": 0.9,
+    "max_audits": {
+      "largest-contentful-paint": 2500,
+      "total-blocking-time": 200,
+      "cumulative-layout-shift": 0.1,
+      "first-contentful-paint": 1800
+    },
+    "max_regression_fraction": 0.15,
+    "min_regression_delta": {
+      "largest-contentful-paint": 200,
+      "total-blocking-time": 50,
+      "cumulative-layout-shift": 0.02,
+      "first-contentful-paint": 150
+    }
+  }
+}

@@ -7,7 +7,7 @@
     <div class="lp-page-heading">
       <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:dashboard' %}">Business Hub</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{% url 'photographer_workspace:financial_overview' %}">Financial</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Transactions</strong></nav>
       <h1 class="lp-page-title" id="workspace-page-title">Transactions</h1>
-      <p class="lp-page-description">Find and manage invoices, payments, refunds, credits, and financial activity.</p>
+      <p class="lp-page-description">Summary uses {{ request.studio.default_currency }} only; individual records retain their invoice currency. Outstanding balances are current, not historical snapshots.</p>
     </div>
     <div class="lpw-transactions-header__tools">
       <form class="lpw-date-range lpw-transactions-period" method="get">
@@ -23,7 +23,7 @@
             <a role="menuitem" href="{% url 'photographer_workspace:invoices' %}"><i class="bi bi-receipt" aria-hidden="true"></i><span><strong>View All Invoices</strong><small>Open the complete invoice workspace</small></span></a>
             <a role="menuitem" href="{% url 'photographer_workspace:invoice_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i><span><strong>Create Invoice</strong><small>Start a new client invoice</small></span></a>
             <button role="menuitem" type="button" data-financial-open="payment"><i class="bi bi-cash-coin" aria-hidden="true"></i><span><strong>Record Payment</strong><small>Add a received client payment</small></span></button>
-            <button role="menuitem" type="button" data-financial-open="refund"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span><strong>Issue Refund</strong><small>Return a completed payment</small></span></button>
+            <button role="menuitem" type="button" data-financial-open="refund"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span><strong>Record Refund</strong><small>Record an externally returned payment</small></span></button>
             <button role="menuitem" type="button" data-financial-open="credit"><i class="bi bi-plus-circle" aria-hidden="true"></i><span><strong>Add Credit</strong><small>Apply credit to a client balance</small></span></button>
             <a role="menuitem" href="{% url 'photographer_workspace:financial_transaction_export' %}?{{ request.GET.urlencode }}"><i class="bi bi-download" aria-hidden="true"></i><span><strong>Export filtered view</strong><small>Download approved columns as CSV</small></span></a>
           </div>
@@ -49,8 +49,8 @@
           <label><span>Record type</span><select name="record_type"><option value="">All records</option><option value="invoice"{% if selected_filters.record_type == 'invoice' %} selected{% endif %}>Invoice</option><option value="payment"{% if selected_filters.record_type == 'payment' %} selected{% endif %}>Payment</option><option value="refund"{% if selected_filters.record_type == 'refund' %} selected{% endif %}>Refund</option><option value="credit"{% if selected_filters.record_type == 'credit' %} selected{% endif %}>Credit</option></select></label>
         </div>
         <div class="lpw-transaction-secondary-filters">
-          <label><span>Client</span><input name="client" value="{{ selected_filters.client }}" placeholder="All clients"></label>
-          <label><span>Booking</span><input name="booking" value="{{ selected_filters.booking }}" placeholder="All bookings"></label>
+          <label><span>Client</span><select name="client"><option value="">All clients</option>{% for client in transaction_filter_clients %}<option value="{{ client.email }}"{% if selected_filters.client == client.email %} selected{% endif %}>{{ client }} — {{ client.email }}</option>{% endfor %}</select></label>
+          <label><span>Booking</span><select name="booking"><option value="">All bookings</option>{% for session_type in transaction_filter_bookings %}<option value="{{ session_type }}"{% if selected_filters.booking == session_type %} selected{% endif %}>{{ session_type }}</option>{% endfor %}</select></label>
           <label><span>Payment method</span><select name="payment_method"><option value="">Any method</option><option value="card"{% if selected_filters.payment_method == 'card' %} selected{% endif %}>Card</option><option value="bank"{% if selected_filters.payment_method == 'bank' %} selected{% endif %}>Bank transfer</option><option value="cash"{% if selected_filters.payment_method == 'cash' %} selected{% endif %}>Cash</option><option value="other"{% if selected_filters.payment_method == 'other' %} selected{% endif %}>Other</option></select></label>
           <details class="lpw-transaction-advanced">
           <summary><i class="bi bi-sliders" aria-hidden="true"></i><span class="lpw-desktop-filter-label">More filters</span><span class="lpw-mobile-filter-label">Filters</span>{% if active_filter_count %}<b>{{ active_filter_count }}</b>{% endif %}</summary>

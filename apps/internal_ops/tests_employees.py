@@ -30,6 +30,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-HR-001",
             title="People Operations",
             department=self.hr_department,
+            role=InternalRole.objects.create(name="HR operator", code="iw2-test-hr", department=self.hr_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
         self.executive_user = self._user("exec@lumispixel.test", "Evan", "Executive")
@@ -38,6 +39,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-EX-001",
             title="COO",
             department=self.executive_department,
+            role=InternalRole.objects.create(name="Executive operator", code="iw2-test-exec", department=self.executive_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
         self.regular_user = self._user("engineer@lumispixel.test", "Riley", "Engineer")
@@ -46,6 +48,7 @@ class EmployeeManagementTests(TestCase):
             employee_id="LP-EN-001",
             title="Engineer",
             department=self.engineering_department,
+            role=InternalRole.objects.create(name="Engineering operator", code="iw2-test-eng", department=self.engineering_department),
             status=EmployeeProfile.Status.ACTIVE,
         )
 
@@ -89,7 +92,7 @@ class EmployeeManagementTests(TestCase):
             "employee_id": "lp-cs-101",
             "title": "Support Specialist",
             "department": self.engineering_department.pk,
-            "role": "",
+            "role": self.regular_employee.role_id,
             "manager": "",
             "hire_date": "2026-09-15",
         })
@@ -112,7 +115,7 @@ class EmployeeManagementTests(TestCase):
             "employee_id": "LP-OPS-202",
             "title": "Operations Analyst",
             "department": self.engineering_department.pk,
-            "role": "",
+            "role": self.regular_employee.role_id,
             "manager": "",
             "hire_date": "",
         })
@@ -139,20 +142,21 @@ class EmployeeManagementTests(TestCase):
             )
         self.assertFalse(EmployeeProfile.objects.filter(employee_id="LP-EX-099").exists())
 
-    def test_executive_can_assign_executive_role(self):
+    def test_executive_provisioning_requires_governed_privileged_assignment(self):
         executive_role = InternalRole.objects.create(name="Executive", code="executive-lead", is_executive=True)
-        employee, _ = create_employee(
-            actor_user=self.executive_user,
-            actor_employee=self.executive_employee,
-            email="newexec@lumispixel.test",
-            first_name="New",
-            last_name="Exec",
-            employee_id="LP-EX-099",
-            title="Executive",
-            department=self.executive_department,
-            role=executive_role,
-        )
-        self.assertEqual(employee.role, executive_role)
+        with self.assertRaises(EmployeeManagementError):
+            create_employee(
+                actor_user=self.executive_user,
+                actor_employee=self.executive_employee,
+                email="newexec@lumispixel.test",
+                first_name="New",
+                last_name="Exec",
+                employee_id="LP-EX-099",
+                title="Executive",
+                department=self.executive_department,
+                role=executive_role,
+            )
+        self.assertFalse(EmployeeProfile.objects.filter(employee_id="LP-EX-099").exists())
 
     def test_manager_cannot_suspend_own_employee_access(self):
         with self.assertRaises(EmployeeManagementError):
@@ -180,7 +184,7 @@ class EmployeeManagementTests(TestCase):
             last_name="Engineer",
             title="Senior Engineer",
             department=self.engineering_department,
-            role=None,
+            role=self.regular_employee.role,
             manager=self.executive_employee,
             status=EmployeeProfile.Status.ACTIVE,
             hire_date=None,

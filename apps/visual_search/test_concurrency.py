@@ -29,6 +29,9 @@ class PostgreSQLConcurrencyTests(SimpleTestCase):
             db = conn.execute("SELECT current_database()").fetchone()[0]
             if not db.startswith("lumispixel_visual_search_test"):
                 self.fail("Refusing concurrency tests on non-disposable database: " + db)
+            # This test must work on a fresh disposable database independently
+            # of vector persistence tests and their execution order.
+            conn.execute("CREATE SCHEMA IF NOT EXISTS visual_search")
             conn.execute("""CREATE TABLE IF NOT EXISTS visual_search.concurrency_test_jobs (
                 id uuid PRIMARY KEY, status text NOT NULL, claim_token uuid,
                 consent boolean NOT NULL DEFAULT true, generation integer NOT NULL DEFAULT 0

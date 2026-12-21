@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail CI when LumisPixel's required PR-to-dev gates are weakened or removed."""
+"""Fail CI when LumisPixel's required PR-to-dev and PR-to-main gates are weakened or removed."""
 from pathlib import Path
 import sys
 
@@ -24,12 +24,18 @@ def main():
     operations = read(".github/workflows/p2-operations-reliability.yml")
     contract = read(".github/workflows/required-ci-contract.yml")
 
+    # Scope target markers to the actual pull_request trigger and preserve push-to-dev.
+    required_pr_branches = "on:\n  pull_request:\n    branches: [dev, feat/photographer-website-publishing, main]\n"
     require(django, [
-        "pull_request:", "- dev",
+        "on:\n  pull_request:\n    branches:\n      - dev\n      - feat/photographer-website-publishing\n      - main\n",
+        "  push:\n    branches:\n      - dev\n",
+        'LUMISPIXEL_TEST_SQLITE: "true"', "report_test_skips.py", "--require-postgres",
+        "apps.dashboard.test_studio_release_browser", "--no-skips",
+        "apps.visual_search.test_django_concurrency", 'VISUAL_SEARCH_DJANGO_CONCURRENCY_TESTS: "1"',
         "Run Django system checks", "python manage.py check",
         "makemigrations --check --dry-run",
         "Run Django test suite", "python manage.py test --verbosity 2",
-        "postgres:16",
+        "postgres:18",
         "Run critical customer workflows on PostgreSQL",
         "apps.galleries.test_critical_workflows",
         "Run full Django suite on PostgreSQL",
@@ -40,16 +46,17 @@ def main():
     ], "Django CI")
 
     require(operations, [
-        "pull_request:", "branches: [dev]",
+        required_pr_branches, "  push:\n    branches: [dev]\n",
+        'LUMISPIXEL_TEST_SQLITE: "true"', "pg_dump", "pg_restore",
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
-        "postgres:16", "deployment_preflight", "verify_database_restore",
+        "postgres:18", "deployment_preflight", "verify_database_restore",
     ], "Operations reliability CI")
 
     require(contract, [
         "name: Production Readiness",
-        "pull_request:", "branches: [dev]",
-        "name: Required CI Contract",
+        required_pr_branches, "  push:\n    branches: [dev]\n",
+        "name: Required CI Contract", "context.sha",
         "Verify required CI definition",
         "python scripts/verify_required_ci_contract.py",
         "Django tests (fast SQLite feedback)",
@@ -58,8 +65,27 @@ def main():
         "Health, recovery and production contracts",
         "PostgreSQL migration and restore gate",
         "state.conclusion !== 'success'",
+        "Media Worker contracts", "semantic-contracts", "guard",
+        "PR 1175 legacy migration rehearsal",
     ], "Required CI contract")
 
+    require(read(".github/workflows/upstream-migration-rehearsal.yml"), [
+        "PR 1175 legacy migration rehearsal", "postgres:18",
+        "config.seed_migration_baseline", "config.compare_migration_snapshot",
+        "pg_dump", "pg_restore", "verify_database_restore",
+    ], "Legacy migration rehearsal")
+    require(read(".github/workflows/media-worker-contracts.yml"), [
+        required_pr_branches, "  push:\n    branches: [dev]\n",
+        "Media Worker contracts", "npm ci && npm test",
+        "cloudflare/media-worker", "cloudflare/site-media-worker",
+    ], "Media Worker integration")
+    require(read(".github/workflows/semantic-search-integration.yml"), [
+        "on:\n  pull_request:\n    branches: [dev, main, feat/photographer-website-publishing]\n",
+        "  push:\n    branches: [dev]\n", "semantic-contracts:",
+    ], "Semantic search integration")
+    require(read(".github/workflows/email-architecture.yml"), [
+        "on:\n  pull_request:\n  push:\n", "guard:",
+    ], "Email Architecture Guard")
     print("Required CI contract is intact.")
     return 0
 

@@ -24,7 +24,7 @@ class SupportTicketingTests(TestCase):
     def test_help_center_is_public_but_requires_sign_in_to_submit(self):
         response = self.client.get(reverse("support_help_center"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "How can we help?")
+        self.assertContains(response, "How can we help you?")
         self.assertContains(response, "Sign in to contact support")
         response = self.client.post(reverse("support_help_center"), {"category": SupportTicket.Category.ACCOUNT, "subject": "Cannot access account", "description": "I cannot sign in.", "related_url": ""})
         self.assertEqual(response.status_code, 302)
@@ -38,7 +38,7 @@ class SupportTicketingTests(TestCase):
         self.assertEqual(ticket.requester_type, "client")
         self.assertEqual(ticket.queue, self.support_department)
         self.assertEqual(ticket.status, SupportTicket.Status.OPEN)
-        follow = self.client.get(reverse("support_help_center"))
+        follow = self.client.get(reverse("support_help_center"), {"tab": "requests"})
         self.assertContains(follow, ticket.reference)
 
     def test_customer_can_open_own_ticket_and_reply(self):
@@ -47,7 +47,7 @@ class SupportTicketingTests(TestCase):
         detail_url = reverse("support_ticket_detail", args=[ticket.reference])
         response = self.client.get(detail_url)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Support thread")
+        self.assertContains(response, "Conversation")
         reply = self.client.post(detail_url, {"body": "Here is more information from me."})
         self.assertEqual(reply.status_code, 302)
         self.assertTrue(SupportTicketComment.objects.filter(ticket=ticket, author_user=self.client_user, is_internal=False, body__contains="more information").exists())

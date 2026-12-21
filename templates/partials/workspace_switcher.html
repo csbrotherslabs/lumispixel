@@ -1,0 +1,17 @@
+{% load static %}
+{% if workspace_choices or professional_url or can_access_internal_workspace or internal_switcher %}
+<details class="lp-switcher{% if switcher_variant %} lp-switcher--{{ switcher_variant }}{% endif %}" data-workspace-switcher{% if internal_lazy %} data-workspace-options-url="{% url 'internal_ops:workspace_options' %}"{% endif %}>
+  <summary class="lp-switcher__trigger" aria-label="Switch workspace" {% if internal_switcher %}aria-description="Current workspace: LumisPixel Internal"{% elif workspace_current %}aria-description="Current workspace: {{ workspace_current.name }}"{% endif %}>
+    <span class="lp-switcher__avatar" aria-hidden="true">{% if internal_switcher %}<i class="bi bi-shield-lock"></i>{% elif workspace_current.logo %}{% if defer_workspace_images %}<img src="{% static 'img/default-avatar.svg' %}" data-lpp-nav-image="{{ workspace_current.logo }}" alt="" width="42" height="42" decoding="async" fetchpriority="low">{% else %}<img src="{{ workspace_current.logo }}" alt="">{% endif %}{% elif workspace_current.kind == 'client' %}<i class="bi bi-images"></i>{% elif workspace_current.kind == 'professional' %}<i class="bi bi-person-workspace"></i>{% else %}{{ workspace_current.initials|default:"LP" }}{% endif %}</span>
+    <span class="lp-switcher__copy lp-switcher__trigger-copy"><small>{% if workspace_current or internal_switcher %}Current workspace{% else %}Choose workspace{% endif %}</small><strong title="{% if internal_switcher %}LumisPixel Internal{% else %}{{ workspace_current.name|default:'Workspaces' }}{% endif %}">{% if internal_switcher %}LumisPixel Internal{% else %}{{ workspace_current.name|default:"Workspaces" }}{% endif %}</strong></span>
+    <i class="bi bi-chevron-expand lp-switcher__chevron" aria-hidden="true"></i>
+  </summary>
+  <div class="lp-switcher__panel">
+    <div class="lp-switcher__heading"><strong>Switch workspace</strong><small>Choose your LumisPixel experience.</small></div>
+    <p class="lp-switcher__group-label">Your workspaces</p>
+    {% include "partials/workspace_switcher_options.html" %}
+    {% if internal_lazy %}<p class="lp-switcher__status" data-workspace-status role="status"></p>{% endif %}
+    <div class="lp-switcher__footer"><i class="bi bi-info-circle" aria-hidden="true"></i><span>One account. Multiple workspaces.<small>Workspaces open in a new tab. Your existing tabs stay open.</small></span></div>
+  </div>
+</details>
+{% endif %}

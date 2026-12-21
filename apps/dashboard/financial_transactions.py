@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import ClientInvoice, ClientSession, InvoiceCredit, InvoicePayment, PaymentRefund
@@ -21,7 +21,8 @@ SORTS = {
 
 def _decimal(value):
     try:
-        return Decimal(value) if value else None
+        amount = Decimal(value) if value else None
+        return amount if amount is None or amount.is_finite() else None
     except InvalidOperation:
         return None
 
@@ -37,9 +38,10 @@ def _base_row(kind, item, invoice, occurred_at, amount, currency, booking):
         "id": f"{kind}-{item.pk}", "type": kind, "type_label": kind.title(), "icon": icons[kind],
         "reference": f"{references[kind]}-{item.pk:06d}", "client": str(client),
         "client_url": reverse("photographer_workspace:client_detail", args=[client.pk]),
-        "booking": booking.session_type if booking else "", "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
+        "booking": booking.display_title if booking else "", "booking_url": reverse("photographer_workspace:booking_detail", args=[booking.pk]) if booking else "",
         "description": description, "date": occurred_at, "sort_amount": amount,
-        "record_url": f"{reverse('photographer_workspace:transactions')}?{kind}={item.pk}",
+        "preview_url": f"{reverse('photographer_workspace:transactions')}?{kind}={item.pk}",
+        "record_url": reverse("photographer_workspace:invoice_view", args=[item.pk]) if kind == "invoice" else reverse("photographer_workspace:financial_record_detail", args=[kind, item.pk]),
         "client_email": client.email, "due_date": invoice.due_date, "currency": invoice.currency or currency,
         "gross_amount": amount, "fee_amount": Decimal("0.00"), "net_amount": amount,
         "balance_amount": invoice.balance, "gross": format_currency(amount, currency), "fee": "—", "net": "—",
@@ -52,11 +54,11 @@ def _amount_semantics(kind, status):
     if kind == "payment":
         return ("Cash received", "Cash into the business") if status == InvoicePayment.Status.COMPLETED else ("Payment amount", "Cash not yet received")
     if kind == "refund":
-        return ("Refund pending", "Cash scheduled to leave the business") if status == PaymentRefund.Status.PENDING else ("Cash refunded", "Cash out of the business")
+        return ("Cash refunded", "Recorded cash out of the business") if status == PaymentRefund.Status.COMPLETED else ("Refund amount", "Not recorded as a completed refund")
     if kind == "credit":
-        return ("Client credit", "Non-cash reduction to the client balance")
+        return ("Client credit", "Non-cash value; only applications reduce the invoice balance")
     if status == ClientInvoice.Status.PAID:
-        return ("Invoice total", "Revenue received through related payments")
+        return ("Invoice total", "Settled through cash payments or applied credits")
     if status == ClientInvoice.Status.VOID:
         return ("Voided total", "Not collectible revenue")
     return ("Amount due", "Outstanding; not received revenue")
@@ -67,13 +69,14 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
     window = date_window(filters.get("range") or "this_month")
     bookings = ClientSession.objects.for_photographer(profile).exclude(status=ClientSession.Status.CANCELLED).order_by("-starts_at")
     prefetch = Prefetch("client__sessions", queryset=bookings, to_attr="transaction_bookings")
-    invoices = ClientInvoice.objects.for_photographer(profile).select_related("client").prefetch_related(prefetch)
+    safe_credits = InvoiceCredit.objects.for_photographer(profile)
+    invoices = ClientInvoice.objects.for_photographer(profile).select_related("client").prefetch_related(prefetch, Prefetch("credits", queryset=safe_credits))
     payments = InvoicePayment.objects.for_photographer(profile).select_related("invoice__client").prefetch_related(
-        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"))
+        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"), Prefetch("invoice__credits", queryset=safe_credits))
     refunds = PaymentRefund.objects.for_photographer(profile).select_related("payment__invoice__client").prefetch_related(
-        Prefetch("payment__invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"))
+        Prefetch("payment__invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"), Prefetch("payment__invoice__credits", queryset=safe_credits))
     credits = InvoiceCredit.objects.for_photographer(profile).select_related("invoice__client").prefetch_related(
-        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"))
+        Prefetch("invoice__client__sessions", queryset=bookings, to_attr="transaction_bookings"), Prefetch("invoice__credits", queryset=safe_credits))
 
     query, client, booking = filters.get("q", ""), filters.get("client", ""), filters.get("booking", "")
     if client:
@@ -83,12 +86,12 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
         refunds = refunds.filter(Q(payment__invoice__client__first_name__icontains=client) | Q(payment__invoice__client__last_name__icontains=client) | Q(payment__invoice__client__email__icontains=client))
         credits = credits.filter(Q(invoice__client__first_name__icontains=client) | Q(invoice__client__last_name__icontains=client) | Q(invoice__client__email__icontains=client))
     if booking:
-        invoices = invoices.filter(client__sessions__session_type__icontains=booking).distinct()
-        payments = payments.filter(invoice__client__sessions__session_type__icontains=booking).distinct()
-        refunds = refunds.filter(payment__invoice__client__sessions__session_type__icontains=booking).distinct()
-        credits = credits.filter(invoice__client__sessions__session_type__icontains=booking).distinct()
+        invoices = invoices.filter(booking__session_type__icontains=booking).distinct()
+        payments = payments.filter(invoice__booking__session_type__icontains=booking).distinct()
+        refunds = refunds.filter(payment__invoice__booking__session_type__icontains=booking).distinct()
+        credits = credits.filter(invoice__booking__session_type__icontains=booking).distinct()
 
-    dated = (("invoice", invoices, "created_at"), ("payment", payments, "paid_at"), ("refund", refunds, "refunded_at"), ("credit", credits, "applied_at"))
+    dated = (("invoice", invoices, "created_at"), ("payment", payments, "paid_at"), ("refund", refunds, "refunded_at"), ("credit", credits, "created_at"))
     rows = []
     selected_type = filters.get("record_type") or ({"invoices": "invoice", "payments": "payment", "refunds": "refund", "credits": "credit"}.get(view_key))
     minimum, maximum = _decimal(filters.get("amount_min")), _decimal(filters.get("amount_max"))
@@ -101,10 +104,11 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
         queryset = queryset.filter(**{f"{date_field}__date__lte": window.end})
         for item in queryset:
             invoice = item if kind == "invoice" else item.payment.invoice if kind == "refund" else item.invoice
+            currency = invoice.currency
             amount = item.total if kind == "invoice" else item.amount
             status = item.status
             status_label = item.get_status_display()
-            if kind == "invoice" and invoice.due_date and invoice.due_date < today and status not in (ClientInvoice.Status.PAID, ClientInvoice.Status.VOID):
+            if kind == "invoice" and invoice.due_date and invoice.due_date < today and status in (ClientInvoice.Status.SENT, ClientInvoice.Status.PARTIALLY_PAID) and invoice.balance > 0:
                 status, status_label = "overdue", "Overdue"
             if view_key == "overdue" and status != "overdue":
                 continue
@@ -112,7 +116,7 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
                 continue
             if minimum is not None and amount < minimum or maximum is not None and amount > maximum:
                 continue
-            booking_item = invoice.client.transaction_bookings[0] if invoice.client.transaction_bookings else None
+            booking_item = invoice.booking
             row = _base_row(kind, item, invoice, getattr(item, date_field), -amount if kind == "refund" else amount, currency, booking_item)
             row.update({"status": status, "status_label": status_label})
             row["amount_label"], row["amount_meaning"] = _amount_semantics(kind, status)
@@ -140,7 +144,7 @@ def transaction_records(profile, filters, view_key, page_number=1, page_size=25,
                 row["net_amount"] = -amount
                 row["net_label"] = "Net"
             else:
-                remaining = amount if status == InvoiceCredit.Status.DRAFT else Decimal("0.00")
+                remaining = item.remaining_amount if status == InvoiceCredit.Status.DRAFT else Decimal("0.00")
                 row["net"] = format_currency(remaining, currency)
                 row["net_amount"] = remaining
                 row["net_label"] = "Remaining"

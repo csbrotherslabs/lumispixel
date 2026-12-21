@@ -1,0 +1,22 @@
+/* MP7.13.5.9 — retain shared homepage shell rules from home_responsive.css.
+   Retired legacy section selectors remain in the original file for other consumers. */
+.page-home {
+    --home-ink: #11100f;
+    --home-muted: #6f6964;
+    --home-paper: #f6f3ef;
+    --home-warm: #ebe5de;
+    --home-red: #bd101b;
+    --home-line: rgba(17, 16, 15, .12);
+    background: var(--home-paper);
+}
+.page-home #main-content { overflow: clip; background: var(--home-paper); }
+.page-home .container { width: min(calc(100% - 48px), 1280px); max-width: 1280px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .page-home *, .page-home *::before, .page-home *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

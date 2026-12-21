@@ -1,0 +1,25 @@
+/* MP5–MP7 — reusable product collection cards. No private UI selectors. */
+.lpp-collection .lpp-detail__hero .lpp-heading { max-width:32ch; }
+.lpp-collection .lpp-detail__hero .lpp-copy { max-width:76ch; }
+.lpp-collection__notice { display:flex; align-items:baseline; gap:.5rem; color:#d6b77c; font-size:.8rem; line-height:1.6; margin:0 0 1.2rem; }
+.lpp-collection__showcase { padding-block:clamp(1.75rem,3.5vw,3rem); scroll-margin-top:1rem; }
+.lpp-collection__grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.lpp-collection__card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid #ddd3c8; border-radius:12px; background:#fff; color:#211d1a; text-decoration:none; }
+a.lpp-collection__card:hover { border-color:#921333; color:#211d1a; }
+a.lpp-collection__card:focus-visible { outline:3px solid #921333; outline-offset:3px; }
+.lpp-collection__card img { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; background:#e8ddd4; }
+.lpp-collection__copy { padding:1rem; display:flex; flex-direction:column; flex:1; }
+.lpp-collection__copy h3 { font:600 1rem/1.4 var(--lpp-font-body); color:#211d1a; margin:0 0 .4rem; overflow-wrap:anywhere; }
+.lpp-collection__copy p { font:400 .84rem/1.65 var(--lpp-font-body); color:#625951; margin:0; }
+.lpp-collection__copy small { font-size:.7rem; letter-spacing:.08em; color:#921333; margin-bottom:.4rem; }
+.lpp-collection__action { display:flex; justify-content:space-between; gap:.5rem; margin-top:auto; padding-top:.8rem; color:#921333; font:600 .78rem/1.5 var(--lpp-font-body); }
+.lpp-collection__theme-art { position:relative; background:#211d1a; }
+.lpp-collection__theme-art img { aspect-ratio:16/9; }
+.lpp-collection__theme-browser { display:flex; align-items:center; gap:.25rem; padding:.5rem .65rem; color:#f5f0e9; }
+.lpp-collection__theme-browser i { width:6px; height:6px; border-radius:50%; background:var(--theme-accent,#d00000); }
+.lpp-collection__theme-browser small { margin-left:auto; font-size:.65rem; }
+.lpp-collection__theme-name { position:absolute; bottom:.6rem; left:.6rem; background:#141313e8; color:white; border-left:3px solid var(--theme-accent,#d00000); padding:.35rem .6rem; font:500 1.05rem/1.3 var(--lpp-font-display); }
+.lpp-collection__note { color:#625951; font-size:.75rem; line-height:1.6; margin:.8rem 0 0; }
+.lpp-collection__showcase + .lpp-detail__features { padding-top:0; }
+@media(max-width:900px) { .lpp-collection__grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .lpp-collection__grid { grid-template-columns:minmax(0,1fr); } }

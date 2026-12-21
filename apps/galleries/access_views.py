@@ -8,6 +8,8 @@ from . import views
 
 def _gallery_unavailable(request):
     """Return a neutral 404 without disclosing why gallery access failed."""
+    from apps.internal_ops.iw13_security import observe
+    observe("media_denied")
     return render(request, "galleries/gallery_access_unavailable.html", status=404)
 
 

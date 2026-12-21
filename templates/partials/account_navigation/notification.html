@@ -1,0 +1,5 @@
+{# Existing drawer semantics remain opt-in; internal keeps its direct page link. #}
+<a class="lp-account-bell {{ bell_class }}" href="{% url 'notifications:index' %}"{% if drawer %} data-notification-open aria-haspopup="dialog" aria-controls="notification-drawer" aria-expanded="false"{% endif %} aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+  {% if unread %}<span class="lp-notification-count" aria-hidden="true">{% if unread > 10 %}10+{% else %}{{ unread }}{% endif %}</span>{% endif %}
+</a>

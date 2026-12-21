@@ -9,6 +9,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 
 from .models import Notification
+from .visibility import visible_notifications
 
 
 def _inbox_url(request):
@@ -18,6 +19,7 @@ def _inbox_url(request):
 
 @login_required
 @require_GET
+@never_cache
 def index(request):
     status = request.GET.get("status", "all")
     category = request.GET.get("category", "all")
@@ -27,7 +29,7 @@ def index(request):
     if category != "all" and category not in categories:
         raise Http404
 
-    notifications = Notification.objects.filter(recipient=request.user)
+    notifications = visible_notifications(request.user)
     if status == "unread":
         notifications = notifications.filter(is_read=False)
     elif status == "read":
@@ -35,7 +37,7 @@ def index(request):
     if category != "all":
         notifications = notifications.filter(category=category)
 
-    counts = Notification.objects.filter(recipient=request.user).aggregate(
+    counts = visible_notifications(request.user).aggregate(
         total=Count("pk"),
         unread=Count("pk", filter=Q(is_read=False)),
     )
@@ -55,7 +57,7 @@ def index(request):
 @login_required
 @require_POST
 def mark_read(request, pk):
-    notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
+    notification = get_object_or_404(visible_notifications(request.user), pk=pk)
     notification.mark_unread() if request.POST.get("state") == "unread" else notification.mark_read()
     return redirect(_inbox_url(request))
 
@@ -63,16 +65,16 @@ def mark_read(request, pk):
 @login_required
 @require_POST
 def mark_all_read(request):
-    Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True, read_at=timezone.now())
+    visible_notifications(request.user).filter(is_read=False).update(is_read=True, read_at=timezone.now())
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return JsonResponse({"unread_count": Notification.objects.filter(recipient=request.user, is_read=False).count()})
+        return JsonResponse({"unread_count": visible_notifications(request.user).filter(is_read=False).count()})
     return redirect(_inbox_url(request))
 
 
 @login_required
 @require_POST
 def dismiss(request, pk):
-    notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
+    notification = get_object_or_404(visible_notifications(request.user), pk=pk)
     notification.delete()
     return redirect(_inbox_url(request))
 
@@ -84,7 +86,7 @@ def preview(request):
     status = request.GET.get("status", "all")
     if status not in {"all", "unread"}:
         raise Http404
-    notices = Notification.objects.filter(recipient=request.user)
+    notices = visible_notifications(request.user)
     unread_count = notices.filter(is_read=False).count()
     if status == "unread":
         notices = notices.filter(is_read=False)

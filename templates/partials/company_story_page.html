@@ -1,6 +1,31 @@
-{% load core_extras %}<div class="cp cp--{{ theme }}">
-<section class="cp-hero" aria-labelledby="cp-title"><div class="cp-mark" aria-hidden="true"><i></i><i></i><b>{{ motif }}</b></div><div class="container"><a class="cp-back" href="{% url 'core:company' %}"><i class="bi bi-arrow-left"></i> All Company</a><span class="cp-kicker">{{ eyebrow }}</span><h1 id="cp-title">{{ headline }}<br><em>{{ headline_em }}</em></h1><p>{{ intro }}</p><div class="cp-actions"><a class="cp-primary" href="{{ primary_url }}">{{ primary_label }} <i class="bi bi-arrow-right"></i></a>{% if secondary_url %}<a href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}</div></div></section>
-<section class="cp-focus" aria-labelledby="cp-focus-title"><div class="container"><header><span class="cp-kicker">{{ focus_eyebrow }}</span><h2 id="cp-focus-title">{{ focus_title }}<br><em>{{ focus_em }}</em></h2><p>{{ focus_copy }}</p></header><div class="cp-pillars">{% for item in pillars|split:'|' %}<article><span>{{ forloop.counter|stringformat:'02d' }}</span><h3>{{ item }}</h3></article>{% endfor %}</div></div></section>
-<section class="cp-core" aria-labelledby="cp-core-title"><div class="container"><header><span class="cp-kicker">{{ core_eyebrow }}</span><h2 id="cp-core-title">{{ core_title }}</h2><p>{{ core_copy }}</p></header><div class="cp-grid">{% for item in items|split:'|' %}<article><span>{{ forloop.counter|stringformat:'02d' }}</span><i class="bi {{ icon }}"></i><h3>{{ item }}</h3><small>{{ item_label }}</small></article>{% endfor %}</div></div></section>
-<section class="cp-final"><div class="container"><span class="cp-kicker">{{ final_eyebrow }}</span><h2>{{ final_title }}<br><em>{{ final_em }}</em></h2><div><p>{{ final_copy }}</p><a class="btn-one" href="{{ final_url }}">{{ final_label }}</a></div></div></section>
+{% load core_extras %}
+<div class="lpp-company-detail lpp-company-detail--{{ theme }}" data-lpp-company-detail="{{ theme }}">
+  <section class="lpp-company-detail__hero" data-lpp-theme="light" aria-labelledby="rd-title">
+    <div class="lpp-container lpp-company-detail__hero-grid">
+      <a class="lpp-company-detail__back" href="{% url 'core:company' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All Company</a>
+      <div class="lpp-company-detail__copy">
+        <p class="lpp-kicker">{{ eyebrow }}</p><h1 class="lpp-heading" id="rd-title">{{ company_title }}</h1>
+        <p class="lpp-company-detail__tagline">{{ headline }} <em>{{ headline_em }}</em></p><p class="lpp-copy">{{ intro }}</p>
+      </div>
+      <div class="lpp-company-detail__overview" aria-labelledby="rd-overview-title">
+        <div class="lpp-company-detail__overview-head"><div><h2 id="rd-overview-title">What matters to us</h2></div><span class="lpp-company-detail__emblem" aria-hidden="true"><i class="bi {{ icon }}"></i></span></div>
+        <ul class="lpp-company-detail__facts">{% for item in pillars|split:'|' %}<li><span class="lpp-company-detail__fact-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>{{ item }}</li>{% endfor %}</ul>
+        <a class="lpp-company-detail__overview-link" href="#rd-feature"><span>Discover our approach</span><i class="bi bi-arrow-down" aria-hidden="true"></i></a>
+      </div>
+      <div class="lpp-actions lpp-company-detail__hero-actions">
+        <a class="lpp-button lpp-button--primary" href="{{ primary_url }}">{{ primary_label }} <span aria-hidden="true">↗</span></a>{% if secondary_url %}<a class="lpp-button lpp-button--outline" href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}
+      </div>
+    </div>
+  </section>
+  <section class="lpp-company-detail__fit" id="rd-feature" aria-labelledby="rd-feature-title"><div class="lpp-container">
+    <header class="lpp-company-detail__section-head"><div><p class="lpp-kicker">{{ focus_eyebrow }}</p><h2 id="rd-feature-title">{{ focus_title }} <em>{{ focus_em }}</em></h2></div><p>{{ focus_copy }}</p></header>
+    <p class="lpp-company-detail__rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+    <div class="lpp-company-detail__outcomes lpp-company-detail__rail" tabindex="0" role="region" aria-labelledby="rd-feature-title">{% for item in pillars|split:'|' %}<article><div class="lpp-company-detail__card-top"><span class="lpp-company-detail__card-icon"><i class="bi {{ icon }}" aria-hidden="true"></i></span><span class="lpp-company-detail__number" aria-hidden="true">{{ forloop.counter|stringformat:'02d' }}</span></div><h3>{{ item }}</h3></article>{% endfor %}</div>
+  </div></section>
+  <section class="lpp-company-detail__library" id="rd-library" aria-labelledby="rd-library-title"><div class="lpp-container">
+    <header class="lpp-company-detail__section-head"><div><p class="lpp-kicker">{{ core_eyebrow }}</p><h2 id="rd-library-title">{{ core_title }}</h2></div><p>{{ core_copy }}</p></header>
+    <p class="lpp-company-detail__rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+    <div class="lpp-company-detail__outcomes lpp-company-detail__rail lpp-company-detail__library-grid" tabindex="0" role="region" aria-labelledby="rd-library-title">{% for item in items|split:'|' %}<article><div class="lpp-company-detail__card-top"><span class="lpp-company-detail__card-icon"><i class="bi {{ icon }}" aria-hidden="true"></i></span><span class="lpp-company-detail__number" aria-hidden="true">{{ forloop.counter|stringformat:'02d' }}</span></div><h3>{{ item }}</h3><p>{{ item_label }}</p></article>{% endfor %}</div>
+  </div></section>
+  <section class="lpp-company-detail__closing" aria-labelledby="rd-next-title"><div class="lpp-container"><div class="lpp-company-detail__closing-inner"><div><p class="lpp-kicker">{{ final_eyebrow }}</p><h2 id="rd-next-title">{{ final_title }} <em>{{ final_em }}</em></h2><p>{{ final_copy }}</p></div><div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{{ final_url }}">{{ final_label }} <span aria-hidden="true">↗</span></a></div></div></div></section>
 </div>

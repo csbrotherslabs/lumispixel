@@ -5,7 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.db.models import Avg, Count, DecimalField, IntegerField, Q, Sum, Value
 from django.db.models.functions import Coalesce
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import Client, ClientActivity, ClientSession, InvoicePayment, Lead

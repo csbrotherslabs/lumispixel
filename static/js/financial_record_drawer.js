@@ -36,8 +36,8 @@
   document.addEventListener('click', function (event) {
     const closeButton = event.target.closest('[data-record-close]'); if (closeButton) { close(); return; }
     const retry = event.target.closest('[data-record-retry]'); if (retry) { const record = recordFromUrl(location.href); if (record) load(record, false); return; }
-    const link = event.target.closest('a'); const row = event.target.closest('[data-row-url]'); const url = link ? link.href : row && row.dataset.rowUrl; const record = url && recordFromUrl(url);
-    if (record && (link?.closest('.lpw-transactions-workspace') || row || link?.matches('[data-related-record]'))) { event.preventDefault(); opener = link || row; load(record, true); }
+    const link = event.target.closest('a[data-record-preview]'); const record = link && recordFromUrl(link.href);
+    if (record && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); opener = link.closest('details')?.querySelector('summary') || link; load(record, true); }
   });
   document.addEventListener('keydown', function (event) {
     if (layer.hidden) return; if (event.key === 'Escape') { event.preventDefault(); close(); return; }

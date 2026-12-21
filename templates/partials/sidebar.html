@@ -21,18 +21,15 @@
 
         <h6>// Account</h6>
         {% if request.user.is_authenticated %}
-            <div class="mobile-user-summary sidebar-user-summary">
-                <img src="{% static 'img/default-avatar.svg' %}" class="mobile-avatar" alt="Avatar for {{ request.user.get_full_name|default:request.user.username }}">
-                <div>
-                    <strong>{{ request.user.first_name|default:request.user.get_username }}</strong>
-                    <span>{% if request.user.is_staff %}Admin{% elif request.user.can_use_photographer_workspace %}Photographer{% else %}Client{% endif %}</span>
-                </div>
+            <div class="lp-account-cluster lp-account-cluster--public lp-account-cluster--mobile mobile-user-summary sidebar-user-summary">
+                <img src="{% static 'img/default-avatar.svg' %}" class="mobile-avatar lp-account-avatar" width="36" height="36" alt="Avatar for {{ request.user.get_full_name|default:request.user.username }}">
+                {% include "partials/account_navigation/identity.html" with account_name=request.user.first_name|default:request.user.get_username %}
             </div>
-            <ul class="mobile-account-links sidebar-account-links">
-                <li><a href="{% if request.user.last_active_workspace == 'client' and request.user.has_client_profile %}{% url 'clients:dashboard' %}{% elif request.user.can_use_photographer_workspace %}{% url 'photographer_workspace:dashboard' %}{% else %}{% url 'clients:dashboard' %}{% endif %}">{% if request.user.last_active_workspace == 'client' and request.user.has_client_profile %}Dashboard{% else %}Workspace{% endif %}</a></li>
-                {% if request.user.can_use_photographer_workspace %}<li><a href="{% url 'photographer_workspace:profile' %}">My Profile</a></li>{% endif %}
+            {% include "partials/workspace_switcher.html" with switcher_variant="inline" %}
+            <ul class="mobile-account-links sidebar-account-links lp-account-panel--premium">
+                {% if studio_nav_access %}<li><a href="{{ studio_nav_profile_url }}">My Profile</a></li>{% endif %}
                 <li><a href="{% url 'accounts:account-settings' %}">Account Settings</a></li>
-                {% if request.user.can_use_photographer_workspace %}<li><a href="{% url 'photographer_workspace:settings' %}">Workspace Settings</a></li>{% endif %}
+                {% if studio_nav_settings %}<li><a href="{{ studio_nav_settings_url }}">Workspace Settings</a></li>{% endif %}
                 <li><a href="{% url 'core:help_center' %}">Help Center</a></li>
                 <li>
                     <form class="nav-logout-form" method="post" action="{% url 'accounts:logout' %}">

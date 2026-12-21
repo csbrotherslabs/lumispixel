@@ -177,7 +177,9 @@ Description: Kimono - Photography Agency
         });
 
         // Sticky Header
-        var header = $("header");
+        var isClientDashboard = document.body.classList.contains("lumis-client-dashboard-page");
+        // The client hub has a semantic content header, not another site navbar.
+        var header = $(isClientDashboard ? "header.header" : "header").not("[data-lpp-navigation]");
         var body = $("body");
         var usesTransparentHeroNav = body.hasClass("page-home");
         function setNavbarState() {
@@ -199,9 +201,23 @@ Description: Kimono - Photography Agency
         setNavbarState();
         $(window).scroll(setNavbarState);
 
+        // Client dashboard needs navigation/account controls above, but has
+        // no marketing carousel, countdown, masonry, datepicker or cart.
+        // Keep the shared scroll handler and accessible back-to-top action.
+        if (isClientDashboard) {
+            $(".totop a").on("click", function(e) {
+                e.preventDefault();
+                window.scrollTo({top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+            });
+            return;
+        }
 
-        // WOW Init
-        new WOW().init();
+
+        // Do not start decorative reveal animations for public visitors
+        // who have requested reduced motion. Private/legacy behavior is unchanged.
+        const publicShell = document.body.hasAttribute('data-lpp-public-shell');
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (!publicShell || !reducedMotion.matches) new WOW().init();
         
         /* FULLSCREEN SWIPER*/
         $(window).resize(function(){
@@ -1508,13 +1524,14 @@ Description: Kimono - Photography Agency
 		});
 
         // Nice Select
-        $('select').niceSelect();
+        $('select').not('.booking-shell select, .hc-premium-shell select').niceSelect();
         
 
         // Totop Button
         $('.totop a').on('click', function(e) {
             e.preventDefault();
-            $('html, body').animate({scrollTop: 0}, '300');
+            if (publicShell && reducedMotion.matches) window.scrollTo({top: 0, behavior: 'instant'});
+            else $('html, body').animate({scrollTop: 0}, '300');
         });
 
         // Day-Night Mode Switcher
@@ -1580,18 +1597,18 @@ let lastScroll = 800;
 window.addEventListener("scroll", () => {
     const currentScroll = window.pageYOffset;
     if (currentScroll <= 800) {
-        nav.classList.remove(scrollUp);
+        if (nav && !nav.hasAttribute("data-lpp-navigation")) nav.classList.remove(scrollUp);
         $('.totop').removeClass('show');
         return;
     }
     
     if (currentScroll > lastScroll) {
         // down
-        nav.classList.add(scrollUp);
+        if (nav && !nav.hasAttribute("data-lpp-navigation")) nav.classList.add(scrollUp);
         $('.totop').addClass('show');
     } else if (currentScroll < lastScroll) {
         // up
-        nav.classList.remove(scrollUp);
+        if (nav && !nav.hasAttribute("data-lpp-navigation")) nav.classList.remove(scrollUp);
         $('.totop').removeClass('show');
     }
     lastScroll = currentScroll;

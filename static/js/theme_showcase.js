@@ -34,7 +34,7 @@
 
   function start() {
     stop();
-    if (!reduceMotion) timer = window.setInterval(function () { show(current + 1); }, 6500);
+    if (!reduceMotion && !document.body.hasAttribute("data-marketing-theme-demo")) timer = window.setInterval(function () { show(current + 1); }, 6500);
   }
 
   previousButton.addEventListener("click", function () { show(current - 1); start(); });

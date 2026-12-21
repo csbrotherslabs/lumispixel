@@ -20,7 +20,7 @@ def private_gallery_request_inbox_page(request):
     if status not in valid | {"all"}:
         status = "pending"
     records = PrivateGalleryAccessRequest.objects.filter(
-        invitation__gallery__photographer__user=request.user,
+        invitation__gallery__photographer=request.studio,
     ).select_related("requester", "invitation__gallery").order_by("-created_at", "-pk")
     counts = {key: records.filter(status=key).count() for key in valid}
     if status != "all":

@@ -1,0 +1,40 @@
+<div class="aw-dashboard">
+  <header class="aw-heading">
+    <div><h2>Worker &amp; Queue Monitoring</h2><p>Processing demand and observed worker coverage</p></div>
+    <span class="aw-collection"><i class="bi bi-broadcast" aria-hidden="true"></i>{% if not worker_observation.enabled %}Monitoring disabled{% elif worker_observation.status == "Stale" %}Stale sample{% elif worker_observation.responding_workers == None %}Awaiting usable observation{% else %}Latest sample observed{% endif %}</span>
+  </header>
+  <section class="aw-kpis" aria-label="Worker and workload summary">
+    <article class="aw-kpi"><div class="aw-kpi-head"><span>Responding workers</span><span class="aw-icon"><i class="bi bi-hdd-network" aria-hidden="true"></i></span></div><strong data-worker-metric="responders">{% if worker_observation.responding_workers == None %}—{% else %}{{ worker_observation.responding_workers }}{% endif %}</strong><small>{% if worker_observation.responding_workers == None %}No usable observation{% elif worker_observation.status == "Stale" %}Stale observation{% elif not worker_observation.enabled %}Last sample · monitoring disabled{% else %}Latest response sample{% endif %}</small></article>
+    <article class="aw-kpi"><div class="aw-kpi-head"><span>Queued jobs</span><span class="aw-icon"><i class="bi bi-layers" aria-hidden="true"></i></span></div><strong data-worker-metric="queued">{{ worker_workload.queued }}</strong><small>Awaiting processing</small></article>
+    <article class="aw-kpi"><div class="aw-kpi-head"><span>Running jobs</span><span class="aw-icon"><i class="bi bi-cpu" aria-hidden="true"></i></span></div><strong data-worker-metric="running">{{ worker_workload.running }}</strong><small>Recorded as running</small></article>
+  </section>
+  <div class="aw-main">
+    <section class="ops-panel lp-internal-panel aw-panel" aria-labelledby="aw-workload-title">
+      <div class="aw-panel-heading"><div><h2 id="aw-workload-title">Processing workload</h2><p>Active job records by pipeline</p></div><a href="?section=jobs" class="aw-link">View jobs <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+      <div class="aw-pipeline-list">
+        {% for row in pipeline_counts %}
+        <article class="aw-pipeline" data-worker-pipeline="{{ row.key }}">
+          <div class="aw-pipeline-identity"><span class="aw-icon"><i class="bi {% if row.key == 'gallery' %}bi-stars{% elif row.key == 'face' %}bi-person-bounding-box{% else %}bi-search{% endif %}" aria-hidden="true"></i></span><div><h3>{{ row.label }}</h3><small>{% if row.queued or row.running %}Active workload{% else %}No active job records{% endif %}</small></div></div>
+          <div class="aw-pipeline-counts"><div><span>Queued</span><strong>{{ row.queued }}</strong></div><div><span>Running</span><strong>{{ row.running }}</strong></div></div>
+          <a class="aw-row-link" href="?section=jobs&amp;pipeline={{ row.key }}" aria-label="View {{ row.label }} jobs"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="aw-note">Job records, not broker queue depth or unique images. No active jobs does not establish worker health.</p>
+    </section>
+    <section class="ops-panel lp-internal-panel aw-panel aw-observation" aria-labelledby="aw-observation-title">
+      <div class="aw-panel-heading"><h2 id="aw-observation-title">Worker observation</h2><span class="aw-icon"><i class="bi bi-activity" aria-hidden="true"></i></span></div>
+      {% if worker_observation.responding_workers == None %}
+      <div class="aw-evidence-state"><strong>Worker response evidence unavailable</strong><p>{% if not worker_observation.enabled %}Scheduled collection is disabled.{% else %}No usable worker response has been collected.{% endif %} Worker availability cannot be determined.</p></div>
+      {% else %}
+      <div class="aw-evidence-state{% if worker_observation.status == "Stale" %} aw-stale{% endif %}"><strong>{{ worker_observation.status }}</strong><p>Response counts reflect the recorded sample, not a live fleet inventory.</p></div>
+      <dl class="aw-coverage">
+        <div><dt>Default queue responders</dt><dd data-worker-coverage="default">{{ worker_observation.default_queue_workers|default_if_none:"Unavailable" }}</dd></div>
+        <div><dt>Visual queue responders</dt><dd data-worker-coverage="visual">{% if worker_observation.dedicated_queues %}{{ worker_observation.visual_queue_workers|default_if_none:"Unavailable" }}{% else %}Not measured{% endif %}</dd></div>
+      </dl>
+      {% endif %}
+      {% if worker_observation.observed_at %}<p class="aw-note">Last sampled {{ worker_observation.observed_at|date:"M j, H:i T" }}{% if worker_observation.status == "Stale" %} · Stale{% endif %}</p>{% endif %}
+      <details class="aw-evidence-details"><summary>Monitoring evidence</summary><p>Queue responder counts can overlap. Visual queue coverage requires dedicated routing. No response does not prove an outage. Monitoring does not measure broker depth.</p><a href="?section=evidence" class="aw-link">View data evidence <i class="bi bi-arrow-right" aria-hidden="true"></i></a></details>
+    </section>
+  </div>
+</div>

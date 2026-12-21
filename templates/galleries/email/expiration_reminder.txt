@@ -1,0 +1,7 @@
+Hi {{ client_name|default:"there" }},
+
+Your gallery "{{ gallery.name }}" from {{ studio_name }} is scheduled to expire on {{ expiry|date:"F j, Y, g:i A T" }}. Please save or download anything you need before then, where your photographer permits it.
+
+Use your existing gallery invitation or contact your photographer if you need assistance.
+
+LumisPixel

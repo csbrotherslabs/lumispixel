@@ -2,6 +2,10 @@
 
 This design system documents the visual language already established by the finished LumisPixel homepage. It is a practical reference for future Django templates, reusable components, and CSS work. It is not a redesign brief.
 
+## Premium homepage migration (HP1)
+
+The existing design system below remains the reference for legacy public pages. New premium homepage sections use the opt-in [public premium design system](public-premium-design-system.md) on `feat/premium-homepage`. Do not globally overwrite the legacy palette or workspace tokens.
+
 ## Brand Principles
 
 **Product name:** LumisPixel

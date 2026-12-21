@@ -20,11 +20,18 @@ class PrivateGalleryObjectStorage(S3Storage):
         parts = path.parts
         if len(parts) >= 4 and parts[0] == "galleries" and parts[3] != "originals":
             path = PurePosixPath(*parts[:3], "originals", *parts[3:])
-        return super().generate_filename(str(path))
+        return super().generate_filename(str(path)).replace('\\', '/')
 
 
 class PrivateGalleryB2Storage(PrivateGalleryObjectStorage):
     """Private Backblaze B2 storage using B2's S3-compatible API."""
+
+    def _get_write_parameters(self, name, content=None):
+        params = super()._get_write_parameters(name, content)
+        parts = PurePosixPath(name).parts
+        if len(parts) >= 6 and parts[-3] == "variants" and parts[-2] in {"thumbnail", "preview"} and parts[-1].endswith(".webp"):
+            params["ContentType"] = "image/webp"
+        return params
 
     def __init__(self, *args, **kwargs):
         required = {

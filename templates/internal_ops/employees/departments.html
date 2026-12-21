@@ -1,0 +1,23 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}People Operations | LumisPixel Internal{% endblock %}
+{% block page_title %}People Operations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_employees.css' %}">{% endblock %}
+{% block content %}<div class="emp-page iw7-page">
+<section class="opx-hero lp-internal-header lp-internal-header--hero"><div><span class="li-kicker">People operations</span><h1>Departments</h1><p>Manage organizational units, leadership and workforce assignments.</p></div><div class="opx-hero__aside"><a class="emp-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" href="{% url 'internal_ops:department_create' %}">Create department</a></div></section>
+{% include "internal_ops/components/employee_module_nav.html" %}
+{% for message in messages %}<div class="emp-message lp-internal-message" role="status">{{ message }}</div>{% endfor %}
+<section class="emp-card lp-internal-panel iw7-filter-panel"><form method="get" class="iw7-filters lp-internal-filters iw7-compact-filters" aria-label="Filter departments"><label class="emp-label">Search<input class="emp-field" name="q" maxlength="120" value="{{ query }}" placeholder="Name or code"></label><label class="emp-label">Status<select class="emp-field" name="status"><option value="all">All statuses</option><option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option></select></label><div class="iw7-filter-actions"><button type="submit" class="emp-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control">Apply filters</button><a class="emp-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:department_list' %}">Clear filters</a></div></form></section>
+<section class="iw7-department-grid" aria-label="Departments">
+{% for d in departments %}
+  <article class="emp-card lp-internal-panel iw7-org-card iw7-department-card">
+    <div class="iw7-department-top"><span class="iw7-department-icon"><i class="bi {{ d.display_icon }}" aria-hidden="true"></i></span><span class="emp-chip {% if d.is_active %}is-active{% else %}is-inactive{% endif %}">{{ d.is_active|yesno:"Active,Inactive" }}</span></div>
+    <h2><a href="{% url 'internal_ops:department_detail' d.pk %}">{{ d.name }}</a></h2>
+    <p class="iw7-department-description">{{ d.description|default:"No description."|truncatechars:160 }}</p>
+    <dl class="iw7-department-counts"><div><dt>Employees</dt><dd>{{ d.employee_count }}</dd></div><div><dt>Active employment</dt><dd>{{ d.active_count }}</dd></div></dl>
+    <div class="iw7-department-leader"><span class="iw7-leader-avatar"><i class="bi bi-person" aria-hidden="true"></i></span><div><small>Department leader</small><strong>{% if d.leader %}<a href="{% url 'internal_ops:employee_detail' d.leader.employee_id %}">{{ d.leader.user.display_name }}</a>{% else %}Not assigned{% endif %}</strong></div></div>
+    <a class="iw7-department-link" href="{% url 'internal_ops:department_detail' d.pk %}">View department <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </article>
+{% empty %}{% url 'internal_ops:department_list' as reset_url %}<div class="emp-card lp-internal-panel iw7-span-grid">{% include "internal_ops/components/employee_empty.html" with icon="bi-building" heading="No departments match these filters." description="Try another search or clear the status filter." action_url=reset_url action_label="Reset filters" only %}</div>{% endfor %}
+</section>{% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Organization pages" %}</div>{% endblock %}

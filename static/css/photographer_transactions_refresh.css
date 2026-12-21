@@ -457,3 +457,88 @@
     transition:none;
   }
 }
+
+/* Transaction workspace and shared record presentation. */
+.lpw-transactions-page .lpw-transactions-table tbody tr{cursor:default}
+.lpw-transactions-page .lpw-transactions-table td{padding:12px 10px;vertical-align:middle;font-size:12px}
+.lpw-transactions-page .lpw-transaction-reference a{color:#b42318;text-decoration:none}
+.lpw-transactions-page .lpw-transaction-reference a:hover{text-decoration:underline}
+.lpw-transactions-page .lpw-transactions-workspace__header{padding:16px 20px;gap:12px}
+.lpw-transactions-page .lpw-transactions-workspace__header h2{font-size:16px;font-weight:600}
+.lpw-transactions-page .lpw-transactions-workspace__header label{display:flex;align-items:center;gap:8px;font-size:12px}
+.lpw-transactions-page :is([data-record-select],[data-select-all]){appearance:auto;width:16px;height:16px;min-height:0;min-width:0;margin:0;accent-color:#b42318;cursor:pointer}
+.lpw-transactions-page .lpw-row-menu>summary{cursor:pointer;min-width:32px;min-height:32px}
+.lpw-transactions-page .lpw-row-menu:not([open])>div{display:none}
+.lpw-record-drawer{width:min(620px,100vw)}
+.lpw-record-drawer__header,.lpw-financial-record-page .lpw-record-drawer__header{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:24px;background:linear-gradient(120deg,#f0e9e3,#faf7f4);color:#25211f;border:1px solid #e8e1dc}
+.lpw-record-drawer__header h2{font-size:22px;margin:8px 0}
+.lpw-record-drawer__amount{font-size:clamp(24px,3vw,32px);font-variant-numeric:tabular-nums;margin-left:auto}
+.lpw-record-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lpw-record-header-actions .lpw-record-drawer__close{position:static}
+.lpw-record-drawer__body,.lpw-financial-record-page .lpw-record-drawer__body{display:grid;gap:14px;padding:18px}
+.lpw-record-drawer__body>section{min-width:0;border:1px solid var(--lp-color-border,#e8e1dc);border-radius:12px;padding:18px;background:var(--lp-color-surface,#fff)}
+.lpw-record-drawer__body h3{font-size:15px;font-weight:600;margin:0 0 14px}
+.lpw-record-drawer__body dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
+.lpw-record-drawer__body dt{font-size:11px;color:var(--lp-text-muted,#716963);margin-bottom:5px}
+.lpw-record-drawer__body dd{font-size:13px;margin:0;overflow-wrap:anywhere}
+.lpw-financial-record-page .lpw-record-drawer__header{border-radius:18px}
+.lpw-financial-record-page .lpw-record-drawer__body{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin-top:18px;overflow:visible}
+.lpw-financial-record-page .lpw-record-drawer__body>section:first-child{grid-column:1/-1}
+@media(max-width:700px){.lpw-financial-record-page .lpw-record-drawer__body{grid-template-columns:minmax(0,1fr)}.lpw-record-drawer__header{padding:18px}.lpw-record-drawer__body{padding:12px}}
+@media(max-width:420px){.lpw-record-drawer__body dl{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact transaction controls, isolated from generic workspace forms. */
+#main-content.lpw-transactions-page .lpw-transactions-table thead th,
+#main-content.lpw-transactions-page .lpw-transactions-table thead th a{font-size:10px;font-weight:600;letter-spacing:.035em;white-space:nowrap}
+#main-content.lpw-transactions-page .lpw-transactions-workspace__header form{width:auto;flex:0 0 auto;margin:0}
+#main-content.lpw-transactions-page .lpw-transactions-workspace__header form label{display:flex;flex-direction:row;align-items:center;gap:10px;white-space:nowrap;width:auto;font-size:12px;text-transform:none}
+#main-content.lpw-transactions-page .lpw-transactions-workspace__header form label span{white-space:nowrap;display:inline;font-size:12px;letter-spacing:normal}
+#main-content.lpw-transactions-page .lpw-transactions-workspace__header select{width:76px;min-width:76px;height:36px;min-height:36px;padding:0 10px;border:1px solid #ddd5cf;border-radius:8px;background-color:#fff;color:#302b28;font-size:12px;appearance:auto}
+#main-content.lpw-transactions-page .lpw-row-menu>div{min-width:205px;padding:6px;border:1px solid #e5ddd7;border-radius:12px;background:#fff;box-shadow:0 10px 28px rgba(35,25,20,.14);z-index:30}
+#main-content.lpw-transactions-page .lpw-row-menu>div>:is(a,button){display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:9px 11px;margin:0;border:0;border-radius:7px;background:transparent;color:#302b28;text-align:left;text-decoration:none;font-family:inherit;font-size:12px;font-weight:500;line-height:1.3;cursor:pointer}
+#main-content.lpw-transactions-page .lpw-row-menu>div>:is(a,button)>i{font-size:14px;color:#756963;width:18px;text-align:center}
+#main-content.lpw-transactions-page .lpw-row-menu>div>:is(a,button):is(:hover,:focus-visible){background:#fff2f2;color:#b42318}
+#main-content.lpw-transactions-page .lpw-transaction-filter-form input[list]{appearance:auto;padding-right:12px}
+@media(max-width:520px){#main-content.lpw-transactions-page .lpw-transactions-workspace__header{flex-wrap:wrap}}
+
+#main-content.lpw-transactions-page .lpw-transactions-workspace__header h2{font-size:18px;font-weight:600;line-height:1.35}
+#main-content.lpw-transactions-page .lpw-transactions-table thead th,#main-content.lpw-transactions-page .lpw-transactions-table thead th a{font-size:12px;line-height:1.4}
+#main-content .lpw-transaction-controls select[name="client"],#main-content .lpw-transaction-controls select[name="booking"]{width:100%;min-width:0;appearance:auto;}
+
+/* Quick previews only: compact hierarchy, independent of full detail pages. */
+[data-record-panel].lpw-record-drawer{width:min(560px,100vw)}
+[data-record-panel] .lpw-record-drawer__header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:24px;background:linear-gradient(135deg,#f4e8e5,#faf7f4);border:0;border-bottom:1px solid #e8ded8;color:#302522}
+[data-record-panel] .lpw-preview-eyebrow{display:block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#76615b;margin-bottom:12px}
+[data-record-panel] .lpw-record-drawer__header h2{font-size:20px;line-height:1.3;margin:8px 0}
+[data-record-panel] .lpw-record-drawer__amount{font-size:28px;align-self:center;white-space:nowrap}
+[data-record-panel] .lpw-record-header-actions{grid-column:1/-1;display:flex;justify-content:flex-start}
+[data-record-panel] .lpw-record-header-actions>a{display:inline-flex;align-items:center;gap:8px;background:#a52630;color:#fff;border:1px solid #a52630;border-radius:8px;padding:10px 14px;font-size:12px;font-weight:600;text-decoration:none}
+[data-record-panel] .lpw-record-header-actions .lpw-record-drawer__close{position:absolute;top:14px;right:14px;width:30px;height:30px;border:1px solid #ded2cc;border-radius:8px;background:#fff;color:#493c37}
+[data-record-panel] .lpw-record-drawer__body{display:grid;gap:12px;padding:16px;background:var(--lp-color-surface,#f8f6f4)}
+[data-record-panel] .lpw-record-drawer__body>section{padding:16px;border-radius:12px}
+[data-record-panel] .lpw-record-drawer__body h3{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;margin:0 0 14px}
+[data-record-panel] .lpw-record-drawer__body h3 i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#f8eceb;color:#a52630;font-size:14px}
+[data-record-panel] .lpw-record-drawer__body dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+[data-record-panel] .lpw-record-drawer__body dl>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+[data-record-panel] .lpw-record-drawer__body dt{font-size:11px;margin:0}
+[data-record-panel] .lpw-record-drawer__body dd{font-size:13px;font-weight:500;text-align:left;margin:0}
+[data-record-panel] .lpw-preview-summary dl>div{background:rgba(128,128,128,.055);border-radius:8px;padding:10px 12px}
+[data-record-panel] .lpw-preview-summary dd{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+[data-record-panel] .lpw-record-related{margin:0;padding:0;list-style:none}
+[data-record-panel] .lpw-record-related a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;font-size:13px}
+@media(max-width:420px){[data-record-panel] .lpw-record-drawer__header{padding:18px;grid-template-columns:1fr}[data-record-panel] .lpw-record-drawer__amount{margin:0;font-size:26px}[data-record-panel] .lpw-record-drawer__body{padding:12px}}
+
+[data-record-panel] .lpw-preview-hero{display:grid;gap:16px;padding:22px;background:linear-gradient(135deg,#f1e5e0,#faf7f4);color:#302522;border-bottom:1px solid #e8ded8}
+[data-record-panel] .lpw-preview-top{display:flex;align-items:center;gap:12px;min-width:0}
+[data-record-panel] .lpw-preview-icon{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border:1px solid #e8ded8;border-radius:12px;background:#fff;color:#a52630;font-size:21px}
+[data-record-panel] .lpw-preview-title{flex:1;min-width:0}
+[data-record-panel] .lpw-preview-title small{display:block;color:#78645e;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em}
+[data-record-panel] .lpw-preview-title h2{font-size:21px;font-weight:650;line-height:1.25;margin:4px 0 0;overflow-wrap:anywhere;color:#302522}
+[data-record-panel] .lpw-preview-close{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid #ded2cc;border-radius:9px;background:#fff;color:#51443e;cursor:pointer}
+[data-record-panel] .lpw-preview-total{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ded3cd;padding-top:15px;flex-wrap:wrap}
+[data-record-panel] .lpw-preview-total small{display:block;font-size:12px;color:#78645e;margin-bottom:5px}
+[data-record-panel] .lpw-preview-total strong{display:block;font-size:clamp(25px,5vw,32px);font-weight:650;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+[data-record-panel] .lpw-preview-full{display:flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:10px 14px;border-radius:9px;background:#a52630;color:#fff;font-size:13px;font-weight:600;text-decoration:none}
+[data-record-panel] .lpw-preview-full:hover{background:#89202a;color:#fff}
+[data-record-panel] :is(.lpw-preview-full,.lpw-preview-close):focus-visible{outline:2px solid #a52630;outline-offset:3px}
+@media(max-width:420px){[data-record-panel] .lpw-preview-hero{padding:16px;gap:12px}}

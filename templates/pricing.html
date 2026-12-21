@@ -1,16 +1,25 @@
 {% extends "base.html" %}{% load static %}
-{% block title %}LumisPixel Pricing | Plans for Photographers and Studios{% endblock %}{% block meta_description %}Choose a clear LumisPixel plan for galleries, clients, bookings, payments, AI workflows, and studio growth.{% endblock %}
-{% block body_class %}page-inner pricing-page pricing-concise{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/pricing_concise.css' %}">{% endblock %}
-{% block content %}{% url 'accounts:get-started' as signup_url %}{% url 'core:contact' as sales_url %}<div class="pc">
-<section class="pc-hero" aria-labelledby="pricing-title"><div class="pc-field" aria-hidden="true"></div><div class="container"><div class="pc-intro"><span class="pc-kicker">Simple Pricing</span><h1 id="pricing-title">Start free.<br><em>Grow with LumisPixel.</em></h1><p>Choose a plan that fits your photography business.</p><div class="pricing-toggle" role="radiogroup" aria-label="Choose billing frequency" data-pricing-toggle><button type="button" class="pricing-toggle__option" role="radio" aria-checked="false" data-billing-option="monthly">Monthly</button><button type="button" class="pricing-toggle__option is-active" role="radio" aria-checked="true" data-billing-option="annual">Annual <span>Save with annual billing</span></button></div><small>No credit card required to start.</small></div>
-<div class="pc-plans" aria-label="Pricing plans">
-{% for plan in marketing_pricing_plans %}
-<article class="pc-plan{% if plan.featured %} pc-plan--featured{% endif %}" data-pricing-plan="{{ plan.code }}">{% if plan.badge %}<b>{{ plan.badge }}</b>{% endif %}<div class="pc-plan__top"><span>0{{ forloop.counter }}</span><h2>{{ plan.name }}</h2><p>{{ plan.audience }}</p></div><p class="pc-price"><strong data-plan-price data-monthly-copy="{{ plan.monthly }}" data-annual-copy="{{ plan.annual }}">{{ plan.annual }}</strong></p><small data-plan-availability>{% if plan.available %}Available now{% else %}Paid upgrades are coming after AI launch readiness{% endif %}</small><ul>{% for feature in plan.features %}<li>{{ feature }}</li>{% endfor %}</ul>{% if plan.available %}<a href="{{ signup_url }}">{% if plan.code == 'free' %}Start Free{% else %}Choose {{ plan.name }}{% endif %}</a>{% elif plan.code == 'enterprise' %}<a href="{{ sales_url }}">Contact Sales</a>{% else %}<span class="pc-plan__unavailable" aria-disabled="true">Coming soon</span>{% endif %}</article>
-{% empty %}
-<p>Pricing is temporarily unavailable. Please check back shortly.</p>
-{% endfor %}
-</div></div></section>
-<section class="pc-compare" aria-labelledby="compare-title"><div class="container"><header><span class="pc-kicker">The useful differences</span><h2 id="compare-title">Compare what changes<br><em>as your business grows.</em></h2><p>Plan cards above are synchronized directly with LumisPixel billing configuration.</p></header><div class="pc-table-wrap" tabindex="0"><table><thead><tr><th>Plan</th><th>Monthly</th><th>Annual</th><th>Launch availability</th></tr></thead><tbody>{% for plan in marketing_pricing_plans %}<tr><th>{{ plan.name }}</th><td>{{ plan.monthly }}</td><td>{{ plan.annual }}</td><td>{% if plan.available %}Available now{% else %}Coming soon{% endif %}</td></tr>{% endfor %}</tbody></table></div><p class="pc-note"><i class="bi bi-info-circle"></i> Free is the only self-selectable launch plan until paid upgrades are enabled.</p></div></section>
-<section class="pc-answers" aria-labelledby="faq-title"><div class="container"><header><span class="pc-kicker">Before you choose</span><h2 id="faq-title">Essential answers.</h2></header><div class="pricing-faq" data-pricing-faq>{% for faq in faqs|slice:':5' %}<article class="pricing-faq__item{% if forloop.first %} is-open{% endif %}"><h3><button type="button" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="pricing-faq-{{ forloop.counter }}"><span class="pricing-faq__question">{{ faq.q }}</span><span class="pricing-faq__plus" aria-hidden="true"><i class="bi bi-plus-lg"></i></span></button></h3><div class="pricing-faq__panel" id="pricing-faq-{{ forloop.counter }}"{% if not forloop.first %} hidden{% endif %}><p>{{ faq.a }}</p></div></article>{% endfor %}</div></div></section>
-<section class="pc-final"><div class="container"><span class="pc-kicker">Start where you are</span><h2>One less decision<br><em>between you and the work.</em></h2><div><p>Begin free today. Upgrade only when paid plans become available.</p><a class="btn-one" href="{{ signup_url }}">Start Free</a></div></div></section>
-</div>{% endblock %}{% block extra_js %}<script src="{% static 'js/pricing.js' %}"></script>{% endblock %}
+{% block title %}LumisPixel Pricing | Plans for Photographers and Studios{% endblock %}
+{% block meta_description %}Explore LumisPixel plans for photographers and studios, configured capacity, and planned upgrades.{% endblock %}
+{% block body_class %}page-inner pricing-page lpp-public{% endblock %}
+{% block extra_css %}{% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/public_pricing_experience.css' %}">{% endif %}{% endblock %}
+{% block content %}
+{% url 'accounts:get-started' as signup_url %}{% url 'core:contact' as sales_url %}
+{% include "components/premium_pricing_experience.html" with pricing_full=True %}
+<section class="lpp-pricing-faq lpp-section" aria-labelledby="pricing-faq-title" data-lpp-theme="dark">
+  <div class="lpp-container lpp-pricing-faq__grid">
+    <header><p class="lpp-kicker">BEFORE YOU CHOOSE</p><h2 class="lpp-heading" id="pricing-faq-title">Essential <em class="lpp-editorial">answers.</em></h2><p class="lpp-copy">Clear expectations, before you begin.</p></header>
+    <div class="lpp-pricing-faq__items">
+      <details><summary>Can I start for free?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>The Free plan has no subscription charge under the current launch configuration. Its capacity is listed in the plan comparison.</p></details>
+      <details><summary>Can I subscribe to Pro or Studio today?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>Paid self-service upgrades are planned. Published prices and allowances help you compare future options and do not initiate checkout.</p></details>
+      <details><summary>What does annual billing mean?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>Annual prices show the monthly equivalent and the full annual amount. Savings compare that amount with twelve monthly payments using the current catalog.</p></details>
+      <details><summary>Are all AI tools available now?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>No. Configured AI allowances do not mean all AI workflows are released. Photo discovery, culling and editing capabilities are subject to launch readiness.</p></details>
+      <details><summary>What if my studio needs custom capacity?<i class="bi bi-chevron-down" aria-hidden="true"></i></summary><p>Contact LumisPixel to discuss Enterprise requirements. Custom commercial terms are not offered as a self-service purchase.</p></details>
+    </div>
+  </div>
+</section>
+<section class="lpp-pricing-final lpp-section" aria-labelledby="pricing-final-title">
+  <div class="lpp-container"><p class="lpp-kicker">YOUR NEXT CHAPTER</p><h2 class="lpp-heading" id="pricing-final-title">More room for <em class="lpp-editorial">your creativity.</em></h2><p class="lpp-copy">Build your photography presence and grow as your needs change.</p><div class="lpp-actions">{% if not request.user.is_authenticated %}{% for plan in marketing_pricing_plans %}{% if plan.code == 'free' and plan.available %}<a class="lpp-button lpp-button--primary" href="{{ signup_url }}">Start Free <span aria-hidden="true">↗</span></a>{% endif %}{% endfor %}{% endif %}<a class="lpp-button lpp-button--outline" href="{{ sales_url }}">Contact us</a></div></div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/public_pricing_experience.js' %}" defer></script>{% endblock %}

@@ -215,3 +215,27 @@
     transform:none;
   }
 }
+
+/* Financial overview: compact desktop summary and balanced dashboard. */
+#main-content.lp-financial-overview .lp-financial-header{
+  background:linear-gradient(120deg,#f0e9e3,#f8f4f0 48%,#eee5df);
+  color:#25211f;
+}
+#main-content.lp-financial-overview .lp-financial-header .lp-page-title{color:#25211f}
+#main-content.lp-financial-overview .lp-financial-header .lp-page-description{color:#625b56}
+#main-content.lp-financial-overview .lp-financial-header .lp-button--ghost,
+#main-content.lp-financial-overview .lp-financial-header .lp-button--secondary{color:#38312d;background:#fff;border:1px solid #ddd5cf}
+#main-content.lp-financial-overview .lp-financial-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#main-content.lp-financial-overview .lp-financial-kpis>.lp-kpi-card{width:auto;max-width:none;grid-column:auto;min-height:132px;padding:18px 20px;border-radius:14px}
+#main-content.lp-financial-overview .lp-financial-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr);gap:20px;align-items:start}
+#main-content.lp-financial-overview :is(.lp-financial-main,.lp-financial-side){display:grid;gap:18px;min-width:0}
+#main-content.lp-financial-overview .lp-financial-panel{border-radius:14px;min-width:0}
+#main-content.lp-financial-overview .lp-financial-panel__header{padding:18px 20px}
+#main-content.lp-financial-overview .lp-financial-panel__header h2{font-size:16px;font-weight:600}
+#main-content.lp-financial-overview .lp-financial-performance__summary{padding:16px 20px}
+#main-content.lp-financial-overview .lp-financial-chart{margin:0;padding:0 20px 20px}
+#main-content.lp-financial-overview .lp-financial-more>div{background:#fff;color:#25211f;border:1px solid #e8e1dc;border-radius:12px;box-shadow:0 12px 32px rgba(35,25,20,.14)}
+#main-content.lp-financial-overview .lp-financial-more:not([open])>div{display:none}
+@media(max-width:1000px){#main-content.lp-financial-overview .lp-financial-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){#main-content.lp-financial-overview .lp-financial-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#main-content.lp-financial-overview .lp-financial-kpis{grid-template-columns:minmax(0,1fr)}}

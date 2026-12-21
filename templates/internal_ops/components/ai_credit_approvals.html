@@ -1,0 +1,50 @@
+<div class="ca-workspace">
+  <header class="ca-heading"><div><h2>Credit adjustments</h2><p>Request manual AI credit grants and track their approval status.</p></div><a class="ca-back" href="?section=balances"><i class="bi bi-arrow-left" aria-hidden="true"></i> AI Credits &amp; Usage</a></header>
+  <form method="get" class="ca-search" aria-label="Filter by workspace">
+    <input type="hidden" name="section" value="approvals"><input type="hidden" name="approval_status" value="{{ approval_status }}">
+    <div class="ca-field ca-search-field"><label for="ca-workspace-search">Find a workspace</label><div class="ca-search-input"><i class="bi bi-search" aria-hidden="true"></i><input id="ca-workspace-search" name="q" value="{{ query }}" maxlength="160" placeholder="Enter workspace ID"></div></div>
+    <div class="ca-actions"><button class="ca-button ca-primary" type="submit">Search</button><a class="ca-button" href="?section=approvals{% if approval_status %}&amp;approval_status={{ approval_status|urlencode }}{% endif %}">Clear</a></div>
+    <p class="ca-search-hint">Filters both available workspaces and adjustment requests by workspace ID.</p>
+  </form>
+  <div class="ca-main">
+    <section class="ca-panel ca-grant" aria-labelledby="ca-grant-title">
+      <div class="ca-panel-head"><span class="ca-icon"><i class="bi bi-plus-circle" aria-hidden="true"></i></span><div><h3 id="ca-grant-title">New credit grant request</h3><p>For verified recovery or discretionary credits.</p></div></div>
+      {% if workspace_rows %}
+      <form method="post" action="{% url 'internal_ops:request_ai_credit_grant' %}" class="ca-grant-form">{% csrf_token %}
+        <div class="ca-field"><label for="ca-photographer">Photographer / studio <span class="ca-required" aria-hidden="true">*</span></label>
+          <select id="ca-photographer" name="photographer" required><option value="">Choose workspace</option>{% for row in workspace_rows %}<option value="{{ row.workspace_id }}"{% if query == row.workspace_id|stringformat:"s" %} selected{% endif %}>{{ row.workspace }}{% if row.ai %} · {{ row.ai.purchased_available }} available{% endif %}</option>{% endfor %}</select>
+          <small>Use the workspace ID filter above if the target is not listed.</small>
+        </div>
+        {% include "internal_ops/components/keyset_navigation.html" with navigation=workspace_nav page_label="Grant workspace pages" %}
+        <div class="ca-field"><label for="ca-units">Purchased AI units <span class="ca-required" aria-hidden="true">*</span></label><input id="ca-units" name="units" type="number" min="1" step="1" max="9223372036854775807" required placeholder="e.g. 500"><small>Positive whole units only.</small></div>
+        <div class="ca-field"><label for="ca-reason">Business reason <span class="ca-required" aria-hidden="true">*</span></label><textarea id="ca-reason" name="reason" rows="4" maxlength="2000" required placeholder="Explain the verified reason for this grant."></textarea><small>Required for the approval record · maximum 2,000 characters.</small></div>
+        <footer class="ca-form-footer"><div><strong>Submission creates a pending request.</strong><small>No credits are added at this stage.</small></div><button class="ca-button ca-submit" type="submit">Create approval request <i class="bi bi-arrow-right" aria-hidden="true"></i></button></footer>
+      </form>
+      {% else %}
+      <div class="ca-empty"><i class="bi bi-search" aria-hidden="true"></i><div><strong>No matching workspaces</strong><p>Clear the search or enter another workspace ID to create a request.</p></div></div>
+      {% include "internal_ops/components/keyset_navigation.html" with navigation=workspace_nav page_label="Grant workspace pages" %}
+      {% endif %}
+    </section>
+    <aside class="ca-panel ca-policy" aria-labelledby="ca-policy-title">
+      <div class="ca-panel-head"><span class="ca-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span><div><h3 id="ca-policy-title">Approval workflow</h3><p>Credits are granted only after authorization.</p></div></div>
+      <ol class="ca-steps">
+        <li><span class="ca-step-number">1</span><div><strong>Submit request</strong><p>Choose a workspace, amount and business reason.</p></div></li>
+        <li><span class="ca-step-number">2</span><div><strong>Finance review</strong><p>Required for manual grants. Requests of 10,000 units or more require high-risk approval.</p></div></li>
+        <li><span class="ca-step-number">3</span><div><strong>Authorized execution</strong><p>The approved grant is recorded in the credit ledger. Requesters cannot execute their own requests.</p></div></li>
+      </ol>
+      <div class="ca-policy-note"><i class="bi bi-info-circle" aria-hidden="true"></i><p>Manual grants do not initiate payments, checkout or refunds.</p></div>
+    </aside>
+  </div>
+  <section class="ca-panel ca-requests" aria-labelledby="ca-requests-title">
+    <div class="ca-requests-head"><div><h3 id="ca-requests-title">Credit adjustment requests</h3><p>Requests visible to your role. Open a request to review its governed workflow.</p></div>
+      <form method="get" class="ca-status-filter" aria-label="Filter adjustment requests">
+        <input type="hidden" name="section" value="approvals"><input type="hidden" name="q" value="{{ query }}">
+        <div class="ca-field"><label for="approval-status">Status</label><select id="approval-status" name="approval_status"><option value="">All statuses</option>{% for key,label in approval_statuses %}<option value="{{ key }}"{% if approval_status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="ca-actions"><button class="ca-button ca-primary" type="submit">Apply</button><a class="ca-button" href="?section=approvals{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Clear</a></div>
+      </form>
+    </div>
+    {% if credit_approvals %}
+    <div class="ops-table-wrap lp-internal-table-region ca-table-region" role="region" aria-label="Credit adjustment requests" tabindex="0"><table class="ops-table lp-internal-table ca-table"><thead><tr><th scope="col">Request</th><th scope="col">Workspace ID</th><th scope="col">Units</th><th scope="col">Risk</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col"><span class="ca-sr-only">Action</span></th></tr></thead><tbody>{% for row in credit_approvals %}<tr><th scope="row"><a href="{% url 'internal_ops:approval_detail' row.reference %}">{{ row.reference }}</a></th><td>{{ row.workspace }}</td><td class="ca-units">{{ row.units|default_if_none:"Unavailable" }}</td><td><span class="ca-chip{% if row.risk|lower == 'high' %} ca-risk-high{% endif %}">{{ row.risk }}</span></td><td><span class="ca-chip{% if row.status|lower == 'pending' %} ca-pending{% elif row.status|lower == 'approved' or row.status|lower == 'executed' %} ca-approved{% endif %}">{{ row.status }}</span></td><td>{{ row.created|date:"M j, Y" }}</td><td><a class="ca-row-action" href="{% url 'internal_ops:approval_detail' row.reference %}" aria-label="Review {{ row.reference }}">Review <i class="bi bi-chevron-right" aria-hidden="true"></i></a></td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="ca-empty ca-requests-empty"><i class="bi bi-inbox" aria-hidden="true"></i><div><strong>No matching AI-credit requests.</strong><p>New requests will appear here when they are visible to your role and match the selected filters.</p></div></div>{% endif %}
+    {% include "internal_ops/components/keyset_navigation.html" with navigation=approval_nav page_label="Credit adjustment pages" %}
+  </section>
+</div>

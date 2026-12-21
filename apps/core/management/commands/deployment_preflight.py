@@ -3,6 +3,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from apps.core.release_schema import verify_release_schema
 
 
 class Command(BaseCommand):
@@ -31,6 +32,7 @@ class Command(BaseCommand):
             if pending:
                 raise CommandError(f"Deployment has unapplied migrations: {pending}")
 
+        verify_release_schema(connection)
         self.stdout.write(self.style.SUCCESS(
-            "Deployment preflight passed: database reachable and migrations current."
+            "Deployment preflight passed: database reachable and migrations current; studio release schema verified."
         ))

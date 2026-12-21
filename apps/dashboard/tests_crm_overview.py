@@ -11,6 +11,7 @@ from apps.dashboard.crm_overview import build_crm_overview
 class CrmOverviewTests(TestCase):
     def studio(self, email, slug):
         user = User.objects.create_user(email=email, password="test", primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        user.mark_email_verified()
         profile = PhotographerProfile.objects.create(user=user, business_name=slug, slug=slug, onboarding_completed=True)
         return user, profile
 

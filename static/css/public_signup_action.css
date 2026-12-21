@@ -1,0 +1,111 @@
+/* Shared public conversion actions. Red matches the existing desktop
+   Explore AI tools button. Scope to signup and discovery actions, not
+   ordinary menu links, sample profile links, or private application UI. */
+[data-lpp-public-shell] {
+  --lp-signup-bg: #d00000;
+  --lp-signup-hover: #b90000;
+  --lp-signup-active: #a60000;
+  --lp-signup-ink: #ffffff;
+  --lp-signup-focus: #d00000;
+}
+
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+) {
+  background: var(--lp-signup-bg) !important;
+  border-color: var(--lp-signup-bg) !important;
+  color: var(--lp-signup-ink) !important;
+  text-decoration: none;
+}
+/* Legacy animated .btn wrappers and arrow icons can have independent colors. */
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+) :is(.btn-wrap, .text-first, .text-second, i, span) {
+  color: var(--lp-signup-ink) !important;
+}
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+):is(.btn, .btn-one, .btn-two, .btn-three)::before,
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+):is(.btn, .btn-one, .btn-two, .btn-three)::after {
+  background: transparent !important;
+}
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+):is(:hover, :focus-visible) {
+  background: var(--lp-signup-hover) !important;
+  border-color: var(--lp-signup-hover) !important;
+  color: var(--lp-signup-ink) !important;
+}
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+):active {
+  background: var(--lp-signup-active) !important;
+  border-color: var(--lp-signup-active) !important;
+}
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+):focus-visible {
+  outline: 2px solid var(--lp-signup-focus) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px #fff !important;
+}
+/* Text-style conversion links receive a deliberate button surface. */
+body[data-lpp-public-shell] a:is(
+  [href="/get-started/"], [href^="/get-started/?"], [href^="/get-started/#"],
+  [href="/signup/photographer/"], [href^="/signup/photographer/?"],
+  [href="/signup/client/"], [href^="/signup/client/?"], [data-lpp-signup-action],
+  [data-lpp-discovery-action],
+  :is([href="/accounts/find-photos/"], [href^="/accounts/find-photos/?"], [href^="/accounts/find-photos/#"],
+  [href="/marketplace/find-a-photographer/"], [href^="/marketplace/find-a-photographer/?"], [href^="/marketplace/find-a-photographer/#"],
+  [href="/accounts/marketplace-request/"], [href^="/accounts/marketplace-request/?"]):is(.btn, .btn-one, .btn-two, .btn-three, .lpp-button, .lp-marketplace__button, .lpm-button, .lumis-path-card__action, .lumis-audience-card__link, .lpp-hero__link, .lumis-final-cta__link, .lpp-text-link, .home-platform-button, .lumis-marketplace-panel__button, .lumis-photographer-marketplace__secondary, .lumis-photo-match__link)
+):is(.lpp-text-link, .lpm-link, .lpm-text-link, .lp-marketplace__join, .lpp-hero__link, .lumis-final-cta__link, .lumis-audience-card__link, .lumis-photo-match__link) {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: .5rem; min-height: 44px; padding: .5rem .875rem;
+  border-radius: .5rem; text-align: center; text-decoration: none;
+}
+/* Get Started reserves its header clearance in public_get_started.css from
+   the first paint. Do not add a second main-content offset on enhancement. */

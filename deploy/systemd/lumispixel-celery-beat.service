@@ -1,0 +1,18 @@
+[Unit]
+Description=LumisPixel Celery Beat (single scheduler)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=lumispixel
+Group=www-data
+WorkingDirectory=/srv/lumispixel/app
+EnvironmentFile=/srv/lumispixel/.env
+StateDirectory=lumispixel-celery-beat
+ExecStart=/srv/lumispixel/venv/bin/celery -A config beat --loglevel=INFO --pidfile= --schedule=/var/lib/lumispixel-celery-beat/celerybeat-schedule
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

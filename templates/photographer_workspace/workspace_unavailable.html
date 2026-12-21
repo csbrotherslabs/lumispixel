@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Workspace unavailable | LumisPixel{% endblock %}
+{% block content %}
+<main class="lp-switcher-recovery">
+  <span class="lp-switcher-recovery__icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+  <h1>Workspace unavailable</h1>
+  <p>Your account does not currently have access to this workspace. Choose another available workspace or contact the studio owner.</p>
+  {% include "partials/workspace_switcher.html" with switcher_variant="recovery" %}
+  <a href="{% url 'accounts:account-settings' %}">Account settings</a>
+  <a href="{% url 'core:index' %}">Back to LumisPixel</a>
+</main>
+{% endblock %}

@@ -22,7 +22,8 @@ class GalleryQuerySet(models.QuerySet):
         return self.filter(archived_at__isnull=False, deleted_at__isnull=True)
 
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
 
 class Gallery(models.Model):
@@ -53,6 +54,15 @@ class Gallery(models.Model):
         KIMONO_MASONRY = "kimono_masonry", "Masonry"
         CINEMATIC = "cinematic", "Cinematic"
 
+    class CoverHeight(models.TextChoices):
+        COMPACT = "compact", "Compact"
+        IMMERSIVE = "immersive", "Immersive"
+        FULLSCREEN = "fullscreen", "Full screen"
+
+    class CoverFit(models.TextChoices):
+        COVER = "cover", "Fill the hero"
+        CONTAIN = "contain", "Show entire image"
+
     class ArchiveReason(models.TextChoices):
         COMPLETED = "completed", "Project Completed"
         EXPIRED = "expired", "Gallery Expired"
@@ -82,6 +92,8 @@ class Gallery(models.Model):
     description = models.TextField(blank=True)
     event_date = models.DateField(blank=True, null=True)
     cover_image = models.ImageField(upload_to="galleries/covers/%Y/%m/", blank=True)
+    cover_height = models.CharField(max_length=12, choices=CoverHeight.choices, default=CoverHeight.IMMERSIVE)
+    cover_fit = models.CharField(max_length=8, choices=CoverFit.choices, default=CoverFit.COVER)
     cover_zoom = models.PositiveSmallIntegerField(default=100, validators=[MinValueValidator(100), MaxValueValidator(300)])
     cover_position_x = models.PositiveSmallIntegerField(default=50, validators=[MinValueValidator(0), MaxValueValidator(100)])
     cover_position_y = models.PositiveSmallIntegerField(default=50, validators=[MinValueValidator(0), MaxValueValidator(100)])
@@ -119,7 +131,7 @@ class Gallery(models.Model):
                 name="gallery_expiry_after_publish",
             ),
         ]
-        indexes = [
+        indexes = [models.Index(fields=["-storage_used","-id"], name="iw3_gallery_storage_idx"), 
             models.Index(fields=["photographer", "status", "-created_at"], name="gallery_owner_status_created"),
             models.Index(fields=["photographer", "deleted_at", "archived_at", "-created_at"], name="gallery_owner_active_date"),
         ]
@@ -138,11 +150,25 @@ class Gallery(models.Model):
 
     @property
     def cover_delivery_url(self):
-        """Prefer the selected gallery photo, using its signed delivery URL."""
+        """Compact workspace cover, retaining selected-photo precedence."""
         photo = self.photos.filter(is_cover=True).exclude(file="").first()
         if photo:
-            return photo.delivery_url
-        return self.cover_image.url if self.cover_image else ""
+            return photo.thumbnail_url
+        return self.cover_mobile_url
+
+    @property
+    def cover_mobile_url(self):
+        if not self.cover_image:
+            return ""
+        from .cover_derivatives import cover_media_name
+        return signed_media_url(cover_media_name(self), variant="thumbnail")
+
+    @property
+    def cover_desktop_url(self):
+        if not self.cover_image:
+            return ""
+        from .cover_derivatives import cover_media_name
+        return signed_media_url(cover_media_name(self), variant="preview")
 
     def __str__(self):
         return self.name
@@ -162,7 +188,8 @@ class GalleryArchivePolicy(models.Model):
 
 class GalleryActivityQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
 
 class GalleryActivity(models.Model):
@@ -224,7 +251,8 @@ class GalleryActivity(models.Model):
 
 class GalleryAnalyticsEventQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
     def for_gallery(self, gallery):
         return self.filter(gallery=gallery, photographer=gallery.photographer)
@@ -300,7 +328,8 @@ def gallery_photo_path(instance, filename):
 
 class GalleryPhotoQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
 
 class GalleryPhoto(models.Model):
@@ -334,6 +363,7 @@ class GalleryPhoto(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["photographer", "status", "-created_at"], name="photo_owner_status_created"),
+            models.Index(fields=["file"], name="iw10_photo_file_idx"),
             models.Index(fields=["gallery", "status", "is_visible", "-created_at"], name="photo_gallery_visible_date"),
         ]
 
@@ -341,26 +371,46 @@ class GalleryPhoto(models.Model):
         if self.gallery_id and self.photographer_id and self.gallery.photographer_id != self.photographer_id:
             raise ValidationError({"gallery": "Gallery must belong to this photographer."})
 
+    def owned_file_name(self):
+        """Never issue access to a storage key outside this photo's gallery."""
+        from .object_keys import validate_gallery_record_name
+        from django.core.exceptions import SuspiciousFileOperation
+        if not self.file or not self.gallery_id or not self.photographer_id or self.photographer_id != self.gallery.photographer_id:
+            raise SuspiciousFileOperation("Photo ownership is inconsistent.")
+        return validate_gallery_record_name(self.file.name, photographer_id=self.photographer_id, gallery_id=self.gallery_id)
+
+    def open_owned_file(self, mode="rb"):
+        self.owned_file_name()
+        return self.file.open(mode)
+
+    def _signed_delivery(self, variant):
+        from django.core.exceptions import SuspiciousFileOperation
+        try:
+            name = self.owned_file_name()
+        except SuspiciousFileOperation:
+            return ""
+        return signed_media_url(name, variant=variant)
+
     @property
     def delivery_url(self):
         """Return a short-lived Cloudflare URL for gallery preview delivery."""
         if not self.file:
             return ""
-        return signed_media_url(self.file.name, variant="preview")
+        return self._signed_delivery("preview")
 
     @property
     def thumbnail_url(self):
         """Return a short-lived Cloudflare URL for compact gallery thumbnails."""
         if not self.file:
             return ""
-        return signed_media_url(self.file.name, variant="thumbnail")
+        return self._signed_delivery("thumbnail")
 
     @property
     def original_delivery_url(self):
         """Return a short-lived Cloudflare URL for an explicitly requested original."""
         if not self.file:
             return ""
-        return signed_media_url(self.file.name, variant="original")
+        return self._signed_delivery("original")
 
 
 class GalleryMultipartUpload(models.Model):
@@ -376,6 +426,7 @@ class GalleryMultipartUpload(models.Model):
     file_size = models.PositiveBigIntegerField()
     completed_at = models.DateTimeField(blank=True, null=True)
     aborted_at = models.DateTimeField(blank=True, null=True)
+    last_activity_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -420,7 +471,8 @@ class GalleryStorageDeletion(models.Model):
 
 class AlbumQuerySet(models.QuerySet):
     def for_photographer(self, photographer):
-        return self.filter(gallery__photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(gallery__photographer=photographer))
 
 
 class Album(models.Model):
@@ -721,11 +773,12 @@ class DiscountCode(models.Model):
 
 
 class GalleryInvitation(models.Model):
-    """An email-address invitation; delivery can be attached by a future mail service."""
+    """An email invitee that may be saved before secure access is sent."""
 
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        ACTIVE = "active", "Active"
+        NOT_SENT = "not_sent", "Not sent"
+        PENDING = "pending", "Sent"
+        ACTIVE = "active", "Accepted"
         DISABLED = "disabled", "Disabled"
 
     gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="invitations")

@@ -1,0 +1,1 @@
+<li><span class="lp-financial-detail__timeline-marker" aria-hidden="true"></span><div><strong>{{ event.label }}</strong>{% if event.detail %}<p>{{ event.detail }}</p>{% endif %}<time datetime="{{ event.at|date:'c' }}">{{ event.at|date:'M j, Y' }}{% if event.at.hour != None %}, {{ event.at|time:'g:i A' }}{% endif %}</time></div></li>

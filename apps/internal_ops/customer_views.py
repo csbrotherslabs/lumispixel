@@ -1,112 +1,68 @@
 from django.contrib.auth import get_user_model
-from django.db.models import Q, Sum
-from django.shortcuts import get_object_or_404, render
-
-from apps.billing.ai_usage import get_usage_balance
-from apps.billing.models import Subscription
-from apps.galleries.models import Gallery
-
-from .decorators import internal_employee_required
-from .models import InternalAuditEvent, SupportTicket
-
-
-User = get_user_model()
-GIB = 1024 ** 3
-
-
-def _format_bytes(value):
-    value = int(value or 0)
-    if value >= 1024 ** 4:
-        return f"{value / 1024 ** 4:.1f} TB"
-    if value >= GIB:
-        amount = value / GIB
-        return f"{amount:.0f} GB" if amount.is_integer() else f"{amount:.1f} GB"
-    if value >= 1024 ** 2:
-        return f"{value / 1024 ** 2:.1f} MB"
-    return "0 GB" if value == 0 else f"{value / 1024:.1f} KB"
-
+from django.db.models import Q
+from django.http import Http404, HttpResponseBadRequest
+from django.shortcuts import render
+from django.views.decorators.http import require_safe
+from .access import Capability, has_capability
+from .decorators import internal_capability_required
+from .customer_directory import directory_context
+from .customer_360 import customer_context, audit_customer_view, owned_workspace
 
 def _customer_queryset():
-    return User.objects.filter(Q(client_profile__isnull=False) | Q(photographer_profile__isnull=False)).distinct().order_by("-date_joined")
+    """Legacy IW5 registered-customer population; excludes membership-only accounts.
+
+    Kept for existing intelligence and diagnostic consumers. Operational
+    detail and directory routes use their own IW6 population contracts.
+    """
+    return get_user_model().objects.filter(
+        Q(client_profile__isnull=False) | Q(photographer_profile__isnull=False)
+    ).order_by("-date_joined", "-pk")
 
 
-@internal_employee_required
+@internal_capability_required(Capability.CUSTOMER_READ)
+@require_safe
 def customer_list(request):
-    query = request.GET.get("q", "").strip()
-    account_type = request.GET.get("type", "all").strip().lower()
-    status = request.GET.get("status", "all").strip().lower()
-    customers = _customer_queryset()
-    if query:
-        customers = customers.filter(Q(email__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(photographer_profile__business_name__icontains=query) | Q(photographer_profile__display_name__icontains=query) | Q(client_profile__display_name__icontains=query)).distinct()
-    if account_type == "photographer":
-        customers = customers.filter(photographer_profile__isnull=False)
-    elif account_type == "client":
-        customers = customers.filter(client_profile__isnull=False)
-    if status != "all" and status in dict(User.AccountStatus.choices):
-        customers = customers.filter(account_status=status)
+    try:
+        context=directory_context(request,legacy=True)
+    except (ValueError,OverflowError):
+        return HttpResponseBadRequest("Invalid customer directory filters.")
+    return render(request,"internal_ops/customers/list.html",context)
 
-    customer_rows = []
-    for customer in customers[:100]:
-        photographer = getattr(customer, "photographer_profile", None)
-        subscription = Subscription.objects.select_related("plan").filter(photographer=photographer).first() if photographer else None
-        customer_rows.append({"user": customer, "photographer": photographer, "client": getattr(customer, "client_profile", None), "subscription": subscription})
+@internal_capability_required(Capability.CUSTOMER_READ)
+@require_safe
+def customer_detail(request,user_id):
+    context=customer_context(request.user,user_id)
+    if context is None:
+        raise Http404("Customer not found.")
+    actor=context.pop("actor")
+    context["can_read_notes"]=has_capability(actor,Capability.CUSTOMER_NOTES_READ)
+    from .customer_lifecycle import available_transitions, enabled
+    context["lifecycle_enabled"]=enabled()
+    context["lifecycle_transitions"]=available_transitions(context["customer"]["account_status"],context["customer"]["is_active"]) if context["can_request_lifecycle"] else []
+    context["recent_customer_activity"]=audit_customer_view(actor,user_id) if request.method=="GET" else []
+    return render(request,"internal_ops/customers/detail.html",context)
 
-    return render(request, "internal_ops/customers/list.html", {
-        "customer_rows": customer_rows,
-        "query": query,
-        "account_type": account_type,
-        "status_filter": status,
-        "customer_count": _customer_queryset().count(),
-        "photographer_count": _customer_queryset().filter(photographer_profile__isnull=False).count(),
-        "client_count": _customer_queryset().filter(client_profile__isnull=False).count(),
-    })
+@internal_capability_required(Capability.PHOTOGRAPHER_READ)
+@require_safe
+def photographer_list(request):
+    try:
+        context=directory_context(request,photographers=True)
+    except (ValueError,OverflowError):
+        return HttpResponseBadRequest("Invalid photographer directory filters.")
+    return render(request,"internal_ops/customers/photographers.html",context)
 
-
-@internal_employee_required
-def customer_detail(request, user_id):
-    customer = get_object_or_404(_customer_queryset(), pk=user_id)
-    photographer = getattr(customer, "photographer_profile", None)
-    client = getattr(customer, "client_profile", None)
-    subscription = None
-    storage_used = 0
-    gallery_count = 0
-    ai_summary = None
-
-    if photographer:
-        subscription = Subscription.objects.select_related("plan").filter(photographer=photographer).first()
-        gallery_qs = Gallery.objects.for_photographer(photographer)
-        gallery_count = gallery_qs.count()
-        storage_used = gallery_qs.aggregate(total=Sum("storage_used"))["total"] or 0
-        if subscription:
-            balance = get_usage_balance(photographer)
-            ai_summary = {"used": balance.included_consumed, "reserved": balance.included_reserved, "remaining": balance.included_remaining, "allowance": balance.included_allowance, "purchased": balance.purchased_available, "limit_type": balance.allowance_limit_type, "period_end": balance.period_ends_at}
-
-    InternalAuditEvent.objects.create(
-        actor=request.employee_profile,
-        category=InternalAuditEvent.Category.CUSTOMER,
-        action="internal.customer.view",
-        target_type="accounts.User",
-        target_id=str(customer.pk),
-        summary=f"Viewed customer account {customer.email}",
-        metadata={"customer_email": customer.email, "superuser": request.user.is_superuser},
-    )
-
-    account_types = []
-    if photographer:
-        account_types.append("Photographer")
-    if client:
-        account_types.append("Client")
-
-    return render(request, "internal_ops/customers/detail.html", {
-        "customer": customer,
-        "photographer": photographer,
-        "client_profile": client,
-        "subscription": subscription,
-        "account_types": account_types,
-        "gallery_count": gallery_count,
-        "storage_used": _format_bytes(storage_used),
-        "ai_summary": ai_summary,
-        "support_tickets": SupportTicket.objects.filter(requester=customer).select_related("assignee__user")[:8],
-        "open_ticket_count": SupportTicket.objects.filter(requester=customer).exclude(status__in=[SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED]).count(),
-        "recent_customer_activity": InternalAuditEvent.objects.filter(target_type="accounts.User", target_id=str(customer.pk)).select_related("actor__user")[:10],
-    })
+@internal_capability_required(Capability.PHOTOGRAPHER_READ)
+@require_safe
+def photographer_detail(request,workspace_id):
+    workspace=owned_workspace(request.user,workspace_id)
+    if workspace is None:
+        raise Http404("Workspace not found.")
+    if request.method=="GET":
+        from .governance import record_audit
+        record_audit(actor=request.employee_profile,category="customer",action="internal.photographer.view",
+            target_type="photographer_profile",target_id=workspace_id,summary="Viewed photographer workspace")
+    context={"workspace":workspace,"resources":workspace["resources"]}
+    if request.GET.get("section")=="resources":
+        from .photographer_resources import profile_context
+        context["resource_profile"]=profile_context(request.user,workspace_id)
+    return render(request,"internal_ops/customers/photographer_detail.html",context)

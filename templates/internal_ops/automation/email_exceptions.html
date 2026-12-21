@@ -1,0 +1,22 @@
+{% extends "internal_ops/automation/base.html" %}
+{% block title %}Email Exceptions | LumisPixel Internal{% endblock %}
+{% block page_title %}Email Exceptions{% endblock %}
+{% block heading %}Email delivery exceptions{% endblock %}
+{% block intro %}Review failed or uncertain submissions.{% endblock %}
+{% block workspace %}
+<section class="sh-panel lp-internal-panel">
+<header class="sh-panel-head"><h2>Review queue</h2><small>{{ deliveries.paginator.count }} matching</small></header><form method="get" class="ao-form ao-filter-form" aria-label="Filter exceptions"><label class="ao-field">Status<select name="status"><option value="">All exceptions</option><option value="uncertain"{% if selected_status == "uncertain" %} selected{% endif %}>Uncertain</option><option value="terminal"{% if selected_status == "terminal" %} selected{% endif %}>All terminal failures</option><option value="dead"{% if selected_status == "dead" %} selected{% endif %}>Dead letter</option><option value="failed"{% if selected_status == "failed" %} selected{% endif %}>Legacy failed</option></select></label><button class="lp-button lp-button--outline lp-button--md">Filter</button>{% if selected_status %}<a class="ao-form-clear" href="{% url 'internal_ops:email_exceptions' %}">Clear</a>{% endif %}</form>
+{% for delivery in deliveries %}
+<article class="ao-record ao-exception-record">
+<div class="sh-row"><div><a href="{% url 'internal_ops:email_delivery_detail' delivery.pk %}">Delivery #{{ delivery.pk }}</a><small>{{ delivery.attempt_count }} attempt{{ delivery.attempt_count|pluralize }}{% if delivery.last_attempt_at %} · Last attempt {{ delivery.last_attempt_at|date:"M j, Y H:i T" }}{% endif %}</small></div><span class="ao-tag" data-state="{{ delivery.status }}">{{ delivery.get_status_display }}</span></div>
+{% if delivery.status == 'uncertain' %}
+<details><summary>Record verified outcome</summary><form method="post" action="{% url 'internal_ops:email_resolve' delivery.pk %}" class="ao-form ao-action-form">{% csrf_token %}
+<label class="ao-field" for="outcome-{{ delivery.pk }}">Verified provider outcome<select id="outcome-{{ delivery.pk }}" name="outcome" required><option value="">Choose outcome</option><option value="accepted">Accepted</option><option value="not_accepted">Not accepted</option></select></label>
+<label class="ao-field ao-field--wide" for="evidence-{{ delivery.pk }}">Provider evidence reference<input id="evidence-{{ delivery.pk }}" name="evidence" maxlength="500" required></label>
+<button type="submit" class="lp-button lp-button--primary lp-button--md lp-internal-control">Record outcome</button><small class="ao-form-hint">Verify provider acceptance first. No resend. Keep credentials and message content private.</small></form></details>
+{% endif %}
+</article>
+{% empty %}<p class="ao-empty">No delivery exceptions.</p>{% endfor %}
+{% if deliveries.has_other_pages %}<nav class="lp-internal-pagination" aria-label="Delivery exception pages">{% if deliveries.has_previous %}<a href="?status={{ selected_status }}&amp;page={{ deliveries.previous_page_number }}">Previous</a>{% endif %} Page {{ deliveries.number }} of {{ deliveries.paginator.num_pages }} {% if deliveries.has_next %}<a href="?status={{ selected_status }}&amp;page={{ deliveries.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

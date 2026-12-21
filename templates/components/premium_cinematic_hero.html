@@ -1,0 +1,123 @@
+{% load public_responsive static %}
+{% url 'clients:for_clients' as clients_url %}
+{% url 'core:for_photographers' as photographer_url %}
+<section class="lpp-hero" data-lpp-hero data-lpp-theme="dark" aria-labelledby="lpp-hero-title">
+    <h1 class="lpp-hero__sr" id="lpp-hero-title">LumisPixel — an intelligent photography platform</h1>
+    <div class="lpp-hero__stage">
+        <article class="lpp-hero__story lpp-hero__story--platform" id="lpp-hero-platform" data-lpp-story="platform" aria-labelledby="lpp-hero-heading-platform">
+            <picture class="lpp-hero__picture">
+                {% public_srcset 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-ai-photography-platform.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-ai-photography-platform-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-ai-photography-platform.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" fetchpriority="high" loading="eager" decoding="async">
+            </picture>
+            <div class="lpp-hero__veil" aria-hidden="true"></div>
+            <div class="lpp-hero__inner">
+                <div class="lpp-hero__copy">
+                    <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>THE INTELLIGENT PHOTOGRAPHY PLATFORM</p>
+                    <h2 class="lpp-hero__heading" id="lpp-hero-heading-platform">Create. Deliver.<em>Grow.</em></h2>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Beautiful client galleries. A connected photography business. Everything you need, from the first inquiry to the final photograph.</span><span class="lpp-hero__mobile-copy">Beautiful client galleries. A connected photography business.</span></p>
+                    <div class="lpp-hero__actions">
+                        {% if not request.user.is_authenticated %}
+                        <a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a>
+                        {% endif %}
+                        <a class="lpp-button lpp-button--primary" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
+                        <a class="lpp-button lpp-button--outline" href="{{ homepage_workspace_url }}">Explore the platform <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <ul class="lpp-hero__capabilities" aria-label="Highlights"><li>Gallery delivery</li><li>Client management</li><li>Business tools</li></ul>
+                    <p class="lpp-hero__roadmap"><span>Coming next</span> AI editing, selfie search and semantic search</p>
+                </div>
+            </div>
+        </article>
+        <article class="lpp-hero__story lpp-hero__story--clients" id="lpp-hero-clients" data-lpp-story="clients" aria-labelledby="lpp-hero-heading-clients" hidden>
+            <template data-lpp-picture><picture class="lpp-hero__picture">
+                {% public_srcset 'img/landing/gallery/hero-client-photo-discovery-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-client-photo-discovery.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-client-photo-discovery-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-client-photo-discovery.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" loading="eager" decoding="async">
+            </picture></template>
+            <div class="lpp-hero__veil" aria-hidden="true"></div>
+            <div class="lpp-hero__inner">
+                <div class="lpp-hero__copy">
+                    <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>FOR THE MOMENTS THAT MATTER</p>
+                    <h2 class="lpp-hero__heading" id="lpp-hero-heading-clients">Your memories.<em>Beautifully delivered.</em></h2>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Open your gallery, save the photographs you love and share the moments worth keeping.</span><span class="lpp-hero__mobile-copy">Find, save and share the photographs you love.</span></p>
+                    <div class="lpp-hero__actions">
+                        <a class="lpp-button lpp-button--primary" href="{{ find_photos_url }}">Find my photos <span aria-hidden="true">↗</span></a>
+                        <a class="lpp-button lpp-button--outline" href="{{ clients_url }}">Explore client experience <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <ul class="lpp-hero__capabilities" aria-label="Highlights"><li>Gallery access</li><li>Favorites</li><li>Private sharing</li></ul>
+                    <p class="lpp-hero__roadmap"><span>Coming next</span> Photo discovery with a selfie</p>
+                    
+                </div>
+            </div>
+        </article>
+        <article class="lpp-hero__story lpp-hero__story--photographers" id="lpp-hero-photographers" data-lpp-story="photographers" aria-labelledby="lpp-hero-heading-photographers" hidden>
+            <template data-lpp-picture><picture class="lpp-hero__picture">
+                {% public_srcset 'img/landing/gallery/hero-photographer-workspace-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-photographer-workspace.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-photographer-workspace-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-photographer-workspace.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" loading="eager" decoding="async">
+            </picture></template>
+            <div class="lpp-hero__veil" aria-hidden="true"></div>
+            <div class="lpp-hero__inner">
+                <div class="lpp-hero__copy">
+                    <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>FOR THE BUSINESS BEHIND THE LENS</p>
+                    <h2 class="lpp-hero__heading" id="lpp-hero-heading-photographers">More time.<em>For your craft.</em></h2>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Bring clients, bookings, contracts, invoices and galleries together. Spend less time managing tools and more time behind the camera.</span><span class="lpp-hero__mobile-copy">Your clients, bookings and galleries in one workspace.</span></p>
+                    <div class="lpp-hero__actions">
+                        {% if not request.user.is_authenticated %}<a class="lpp-button lpp-button--primary" href="{{ homepage_get_started_url }}">Start free <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="{{ homepage_workspace_url }}">Explore workspace <span aria-hidden="true">↗</span></a>{% else %}<a class="lpp-button lpp-button--primary" href="{{ homepage_workspace_url }}">Explore workspace <span aria-hidden="true">↗</span></a>{% endif %}
+                    </div>
+                    <ul class="lpp-hero__capabilities" aria-label="Highlights"><li>Clients &amp; leads</li><li>Bookings &amp; contracts</li><li>Galleries &amp; invoices</li></ul>
+                    <p class="lpp-hero__roadmap"><span>Coming next</span> AI photo culling and editing</p>
+                    
+                </div>
+            </div>
+        </article>
+        <article class="lpp-hero__story lpp-hero__story--marketplace" id="lpp-hero-marketplace" data-lpp-story="marketplace" aria-labelledby="lpp-hero-heading-marketplace" hidden>
+            <template data-lpp-picture><picture class="lpp-hero__picture">
+                {% public_srcset 'img/landing/gallery/hero-photographer-marketplace-mobile.webp' as mobile_set %}
+                {% public_srcset 'img/landing/gallery/hero-photographer-marketplace.webp' as desktop_set %}
+                <source media="(max-width: 767px)" srcset="{% if mobile_set %}{{ mobile_set }}{% else %}{% static 'img/landing/gallery/hero-photographer-marketplace-mobile.webp' %}{% endif %}" sizes="max(100vw, 56.25vh)">
+                <img src="{% static 'img/landing/gallery/hero-photographer-marketplace.webp' %}"{% if desktop_set %} srcset="{{ desktop_set }}" sizes="100vw"{% endif %} alt="" loading="eager" decoding="async">
+            </picture></template>
+            <div class="lpp-hero__veil" aria-hidden="true"></div>
+            <div class="lpp-hero__inner">
+                <div class="lpp-hero__copy">
+                    <p class="lpp-hero__eyebrow"><span aria-hidden="true"></span>FIND YOUR CREATIVE CONNECTION</p>
+                    <h2 class="lpp-hero__heading" id="lpp-hero-heading-marketplace">The right photographer.<em>For your moment.</em></h2>
+                    <p class="lpp-hero__description"><span class="lpp-hero__desktop-copy">Explore photographers by specialty and location. Discover a style you love and connect for your next shoot.</span><span class="lpp-hero__mobile-copy">Discover a photographer who fits your style and occasion.</span></p>
+                    <div class="lpp-hero__actions">
+                        <a class="lpp-button lpp-button--primary" href="{{ find_photographer_url }}">Find a photographer <span aria-hidden="true">↗</span></a>
+                        <a class="lpp-button lpp-button--outline" href="{{ photographer_url }}">For photographers <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <ul class="lpp-hero__capabilities" aria-label="Highlights"><li>Weddings</li><li>Portraits</li><li>Events</li><li>Commercial</li></ul>
+                    
+                    
+                </div>
+            </div>
+        </article>
+    </div>
+    <div class="lpp-hero__rail">
+        <div class="lpp-hero__rail-inner">
+            <div class="lpp-hero__chapters" data-lpp-hero-controls hidden role="group" aria-label="Explore LumisPixel stories">
+                <button type="button" data-lpp-select="platform" aria-controls="lpp-hero-platform" aria-pressed="true"><span>01</span><strong>The platform</strong></button>
+                <button type="button" data-lpp-select="clients" aria-controls="lpp-hero-clients" aria-pressed="false"><span>02</span><strong>For clients</strong></button>
+                <button type="button" data-lpp-select="photographers" aria-controls="lpp-hero-photographers" aria-pressed="false"><span>03</span><strong>For photographers</strong></button>
+                <button type="button" data-lpp-select="marketplace" aria-controls="lpp-hero-marketplace" aria-pressed="false"><span>04</span><strong>Marketplace</strong></button>
+            </div>
+            <div class="lpp-hero__arrows" data-lpp-hero-controls hidden>
+                <span class="lpp-hero__counter" data-lpp-counter aria-hidden="true">01 / 04</span>
+                <button type="button" data-lpp-prev aria-label="Previous story"><span aria-hidden="true">←</span></button>
+                <button type="button" data-lpp-next aria-label="Next story"><span aria-hidden="true">→</span></button>
+            </div>
+            <div class="lpp-hero__fallback" data-lpp-hero-fallback aria-label="Explore LumisPixel">
+                <a href="{{ homepage_workspace_url }}">The platform</a>
+                <a href="{{ clients_url }}">For clients</a>
+                <a href="{{ photographer_url }}">For photographers</a>
+                <a href="{{ find_photographer_url }}">Marketplace</a>
+            </div>
+        </div>
+    </div>
+    <p class="lpp-hero__sr" data-lpp-announcement role="status" aria-live="polite" aria-atomic="true"></p>
+</section>

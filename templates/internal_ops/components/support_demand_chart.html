@@ -1,0 +1,21 @@
+{% if readings.created or readings.resolution_count %}
+<div class="iw8-chart" aria-hidden="true">
+  <div class="iw8-chart-axis"><span>{{ chart_peak }}</span><span>0</span></div>
+  <div class="iw8-chart-scroll">
+    <div class="iw8-chart-plot" style="--iw8-day-count:{{ series|length }}">
+      {% for row in series %}
+      <div class="iw8-chart-day" title="{{ row.day|date:'M j, Y' }} — Created: {{ row.created }}; recorded resolutions: {{ row.resolved }}">
+        <div class="iw8-chart-bars">
+          <span class="iw8-chart-bar" style="height:{{ row.created_pct|stringformat:'f' }}%"></span>
+          <span class="iw8-chart-bar iw8-chart-bar--resolved" style="height:{{ row.resolved_pct|stringformat:'f' }}%"></span>
+        </div>
+        <span class="iw8-chart-date">{% if forloop.first or forloop.counter0|divisibleby:7 %}{{ row.day|date:"M j" }}{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<p class="iw8-help">Daily counts share the same vertical scale. Scroll the chart horizontally for longer periods; open the data table for exact values.</p>
+{% else %}
+<div class="iw8-empty iw8-chart-empty"><i class="bi bi-bar-chart" aria-hidden="true"></i><strong>No recorded activity in this period</strong><p>No new requests or recorded resolutions within your authorized scope. Daily values are available in the table below.</p></div>
+{% endif %}

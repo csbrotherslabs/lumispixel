@@ -1,0 +1,10 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="lp-photo-pagination" aria-label="Photo pages" id="photo-pagination">
+  <span>Photos {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</span>
+  <div>
+    {% if page.has_previous %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}{{ page_anchor|default:'' }}">Previous</a>{% endif %}
+    <span aria-current="page">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}{{ page_anchor|default:'' }}">Next</a>{% endif %}
+  </div>
+</nav>
+{% endif %}

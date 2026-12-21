@@ -4455,3 +4455,41 @@ img, svg, video { max-width: 100%; height: auto; }
 .lumis-password-control .lumis-password-toggle:hover{background:#ffe5e7;color:#9b1621}
 .lumis-password-control .lumis-password-toggle:focus-visible{outline:2px solid #d70006;outline-offset:1px}
 .lumis-password-toggle i{color:inherit;pointer-events:none}
+
+/* Shared form required-field indicator; field labels retain their own color. */
+:is(label, legend) :is(.required-mark, .required-asterisk, .required-star, .asterisk, .asteriskField, .lp-required-mark, .password-reset-editor__required) { color: #c61b29 !important; }
+
+/* Shared album cover control, including dynamically loaded drawer forms. */
+.lp-album-cover-editor{display:grid;gap:9px;min-width:0}
+.lp-album-cover-stage{position:relative;display:grid;place-items:center;aspect-ratio:4/3;min-width:0;overflow:hidden;border:1px dashed #c6bfba;border-radius:12px;background:#faf8f7}
+.lp-album-cover-stage.has-cover{border-style:solid}
+.lp-album-cover-stage.is-dragover{outline:2px solid #a71929;outline-offset:-2px;background:#fff0f1}
+.lp-album-cover-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f0ecea}
+.lp-album-cover-editor [hidden]{display:none!important}
+.lp-album-cover-empty{display:grid;justify-items:center;gap:8px;padding:18px;text-align:center;color:#554b47}
+.lp-album-cover-empty i{font-size:30px;color:#a71929}
+.lp-album-cover-empty strong{font-size:14px}
+.lp-album-cover-input{min-width:0}
+.lp-album-cover-input input[type=file]{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;padding:7px!important;border:1px solid #c6bfba;border-radius:9px;background:#fff;color:#292423;font-size:12px}
+.lp-album-cover-input input::file-selector-button{border:1px solid #ded5d0;border-radius:6px;padding:6px 10px;margin-right:8px;background:#f8f6f5;color:#302925;cursor:pointer;font:inherit;font-weight:650}
+.lp-album-cover-status{margin:0;color:#6b625e;font-size:12px;overflow-wrap:anywhere}
+.lp-album-cover-reset{justify-self:start;border:0;background:transparent;color:#a71929;font-size:12px;font-weight:700;padding:6px;cursor:pointer}
+.lp-album-cover-editor :focus-visible{outline:2px solid #a71929;outline-offset:2px}
+.lp-al4-drawer .lp-album-cover-stage{max-height:190px}
+
+/* Album form columns are independent so a cover never stretches text fields. */
+.lp-album-fields-main,.lp-album-fields-cover{min-width:0;display:grid;align-content:start;gap:16px}
+.lp-album-fields-pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+.lp-album-fields-pair>*{min-width:0}
+.lp-album-cover-input{position:relative}
+.lp-album-cover-input input[type=file]{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden;clip-path:inset(50%);opacity:0}
+.lp-album-cover-browse{display:flex!important;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;width:100%;padding:9px 12px;border:1px solid #c6bfba;border-radius:9px;background:#fff;color:#302925!important;font-size:13px!important;font-weight:700;cursor:pointer;text-align:center}
+.lp-album-cover-input:focus-within .lp-album-cover-browse{outline:2px solid #a71929;outline-offset:2px}
+.lp-album-cover-browse:hover{border-color:#a71929;color:#a71929!important}
+.lp-al4-drawer .lp-al4-form-fields{display:block}
+.lp-al4-drawer .lp-album-fields-cover{margin-top:16px;padding:12px;border:1px solid #e5ddd7;border-radius:12px;background:#faf8f7}
+.lp-al4-drawer .lp-album-cover-stage{height:150px;aspect-ratio:auto}
+.lp-al4-drawer .lp-album-fields-main .lp-al4-field{grid-column:auto;grid-row:auto}
+.lp-al4-drawer .lp-album-fields-cover .lp-al4-field{grid-column:auto;grid-row:auto}
+@media(max-width:640px){.lp-al4-drawer .lp-al4-field :is(input:not([type=file]),select,textarea){font-size:16px}.lp-album-fields-pair{gap:10px}}
+@media(max-width:350px){.lp-album-fields-pair{grid-template-columns:minmax(0,1fr)}}

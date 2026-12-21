@@ -10,6 +10,7 @@ from apps.galleries.models import Gallery, GalleryMultipartUpload, GalleryPhoto
 class MultipartCompletionIdempotencyTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="idempotency@example.com", password="pass12345")
+        self.user.mark_email_verified()
         self.studio = PhotographerProfile.objects.create(
             user=self.user, slug="idempotency", onboarding_completed=True
         )

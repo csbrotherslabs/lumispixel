@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage, storages
@@ -11,10 +13,12 @@ class PhotographerOwnedQuerySet(models.QuerySet):
     """Query helpers that make workspace scoping explicit and reusable."""
 
     def for_photographer(self, photographer):
-        return self.filter(photographer=photographer)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer=photographer))
 
     def for_user(self, user):
-        return self.filter(photographer__user=user)
+        from apps.dashboard.tenant_integrity import consistent
+        return consistent(self.filter(photographer__user=user))
 
 
 class PhotographerOwnedModel(models.Model):
@@ -70,14 +74,11 @@ class ClientQuerySet(PhotographerOwnedQuerySet):
         ).exclude(status=ClientSession.Status.CANCELLED)
 
     def outstanding_balances(self):
-        balance = ExpressionWrapper(
-            F("total") - F("amount_paid"),
-            output_field=DecimalField(max_digits=12, decimal_places=2),
-        )
-        return ClientInvoice.objects.filter(
-            client__in=self,
-            photographer_id=F("client__photographer_id"),
-        ).exclude(status__in=(ClientInvoice.Status.PAID, ClientInvoice.Status.VOID)).annotate(balance_due=balance)
+        from .financial_ledger import ISSUED, with_balances
+        from apps.dashboard.tenant_integrity import consistent
+        return with_balances(consistent(ClientInvoice.objects.filter(
+            client__in=self, photographer_id=F("client__photographer_id"),
+            status__in=ISSUED))).filter(balance_due__gt=0)
 
     def recent_activity(self, since=None):
         activities = ClientActivity.objects.filter(
@@ -429,12 +430,18 @@ class ClientSession(PhotographerOwnedModel):
 
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="sessions")
     event_kind = models.CharField(max_length=16, choices=EventKind.choices, default=EventKind.BOOKING)
+    event_title = models.CharField(max_length=255, blank=True, default="")
     session_type = models.CharField(max_length=120)
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveIntegerField(default=120)
     location = models.CharField(max_length=255, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TENTATIVE)
     booking_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    pricing_confirmed = models.BooleanField(default=False)
+    payment_currency = models.CharField(max_length=3, blank=True)
+    deposit_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    deposit_due_date = models.DateField(null=True, blank=True)
+    balance_due_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
     # Reporting uses the business event date, not the row creation date.  Keeping
     # this separate also means a tentative request confirmed later lands in the
@@ -464,6 +471,14 @@ class ClientSession(PhotographerOwnedModel):
         if self.client_id and self.photographer_id != self.client.photographer_id:
             raise ValidationError({"client": "The client must belong to this photographer."})
 
+    @property
+    def display_title(self):
+        if self.event_title.strip():
+            return self.event_title.strip()
+        if self.session_type.strip():
+            return f"{self.client} — {self.session_type.strip()}"
+        return "Untitled booking"
+
     def __str__(self):
         return f"{self.client} — {self.session_type}"
 
@@ -483,6 +498,7 @@ class ContractTemplate(PhotographerOwnedModel):
     description = models.TextField(blank=True)
     title = models.CharField(max_length=200)
     content = models.TextField()
+    default_specialties = models.JSONField(default=list, blank=True)
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.GENERAL)
     is_active = models.BooleanField(default=True)
     version = models.PositiveIntegerField(default=1)
@@ -542,6 +558,8 @@ class Contract(PhotographerOwnedModel):
     review_token_digest = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
     review_token_expires_at = models.DateTimeField(null=True, blank=True)
     review_token_revoked_at = models.DateTimeField(null=True, blank=True)
+    previous_review_digest = models.CharField(max_length=64, blank=True, default="", db_index=True, editable=False)
+    previous_review_expires_at = models.DateTimeField(null=True, blank=True)
     sent_to_email = models.EmailField(blank=True)
     send_count = models.PositiveIntegerField(default=0)
     last_sent_at = models.DateTimeField(null=True, blank=True)
@@ -898,7 +916,11 @@ class ClientInvoice(PhotographerOwnedModel):
 
     @property
     def balance(self):
-        return self.total - self.amount_paid
+        """Current amount due, separating cash from non-cash settlement."""
+        from .financial_ledger import credit_applied
+        applied = sum((credit_applied(c) for c in self.credits.all()
+                       if c.photographer_id == self.photographer_id), Decimal("0")) if self.pk else Decimal("0")
+        return max(Decimal("0"), self.total - self.amount_paid - applied)
 
     @property
     def is_locked(self):
@@ -989,7 +1011,7 @@ class InvoicePayment(PhotographerOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["photographer", "status", "paid_at"], name="payment_owner_status_date")]
+        indexes = [models.Index(fields=["photographer", "status", "paid_at"], name="payment_owner_status_date"), models.Index(fields=["paid_at", "invoice"], condition=Q(status="completed"), name="iw9_payment_completed_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
             models.CheckConstraint(condition=Q(processor_fee__gte=0), name="payment_fee_nonnegative"),
@@ -1020,7 +1042,7 @@ class PaymentRefund(PhotographerOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["photographer", "status", "refunded_at"], name="refund_owner_status_date")]
+        indexes = [models.Index(fields=["photographer", "status", "refunded_at"], name="refund_owner_status_date"), models.Index(fields=["refunded_at", "payment"], condition=Q(status="completed"), name="iw9_refund_completed_date")]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="refund_amount_positive"),
             models.UniqueConstraint(fields=["photographer", "submission_key"], condition=~Q(submission_key=""), name="refund_owner_submission_unique"),
@@ -1063,3 +1085,22 @@ class InvoiceCredit(PhotographerOwnedModel):
     def clean(self):
         if self.invoice_id and self.photographer_id != self.invoice.photographer_id:
             raise ValidationError({"invoice": "The invoice must belong to this photographer."})
+
+
+
+class CreditApplication(models.Model):
+    """Observed non-cash consumption. No historical dates are inferred."""
+    credit = models.ForeignKey(InvoiceCredit, on_delete=models.CASCADE, related_name="applications")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    submission_key = models.CharField(max_length=64, blank=True)
+    applied_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-applied_at", "-pk"]
+        indexes = [models.Index(fields=["credit", "-applied_at"], name="credit_application_recent"), models.Index(fields=["applied_at", "currency"], name="iw9_credit_applied_date")]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="credit_application_positive"),
+            models.UniqueConstraint(fields=["credit", "submission_key"], condition=~Q(submission_key=""),
+                                    name="credit_application_submission"),
+        ]

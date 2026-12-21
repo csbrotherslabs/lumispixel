@@ -1,0 +1,10 @@
+{% extends "email/client_base.html" %}
+{% block email_title %}Booking payment reminder{% endblock %}
+{% block preheader %}Review the outstanding balance for your booking.{% endblock %}
+{% block category %}Business workspace · Payment reminder{% endblock %}
+{% block content %}
+<tr><td class="lp-email-pad" style="padding:32px 24px;word-wrap:break-word;">
+  <h1 style="margin:0 0 20px;color:#242323;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Outstanding booking payment</h1><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;"><tr><td style="padding:16px;background:#faf8f6;border:1px solid #e7e0da;border-radius:10px;"><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">Booking #{{ booking.pk }} · {{ date }}</p><p style="margin:0;color:#625b56;font-size:13px;line-height:1.7;">Outstanding balance: <strong>{{ booking.payment_currency }} {{ balance }}</strong></p></td></tr></table><p style="margin:0 0 14px;color:#625b56;font-size:15px;line-height:1.7;">Please review your booking payments.</p>
+</td></tr>
+{% endblock %}
+{% block footer %}Delivered securely with LumisPixel.{% endblock %}

@@ -3,7 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import close_old_connections, connections
-from django.test import LiveServerTestCase, override_settings
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
@@ -23,7 +24,7 @@ from apps.galleries.models import (
     GALLERY_STORAGE_BACKEND="local",
     MEDIA_SIGNING_SECRET="client-permission-browser-test-signing-secret",
 )
-class ClientPermissionBrowserMatrixTests(LiveServerTestCase):
+class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
     """Browser-visible controls and direct authorization must agree for client permissions."""
 
     serialized_rollback = True
@@ -142,6 +143,13 @@ class ClientPermissionBrowserMatrixTests(LiveServerTestCase):
         expect(viewer).to_be_visible()
         return viewer
 
+    def _open_download_menu(self, viewer):
+        group = viewer.locator("[data-viewer-download-group]")
+        expect(group).to_be_visible()
+        menu = group.locator(".lp-viewer-download-menu")
+        menu.locator("summary").click()
+        expect(menu).to_have_attribute("open", "")
+
     def _api_status(self, method, path, data=None):
         url = self.live_server_url + path
         if method == "get":
@@ -162,6 +170,7 @@ class ClientPermissionBrowserMatrixTests(LiveServerTestCase):
         # The compact card exposes Original downloads in the shared viewer.
         expect(photo.locator('a[href*="/download-original/"]')).to_be_hidden()
         viewer = self._open_photo_viewer()
+        self._open_download_menu(viewer)
         original = viewer.locator("[data-viewer-original]")
         expect(original).to_be_visible()
         expect(original).to_have_attribute("href", self.live_server_url + self.original_path)
@@ -194,8 +203,10 @@ class ClientPermissionBrowserMatrixTests(LiveServerTestCase):
         self.assertEqual(self.page.locator("[data-photo-download]").count(), 0)
         self.assertEqual(self.page.get_by_text("Download Gallery", exact=False).count(), 0)
         viewer = self._open_photo_viewer()
-        expect(viewer.locator("[data-viewer-download]")).to_be_hidden()
-        expect(viewer.locator("[data-viewer-original]")).to_be_hidden()
+        # A closed menu alone is not evidence of denied download permission.
+        expect(viewer.locator("[data-viewer-download-group]")).to_be_hidden()
+        expect(viewer.locator("[data-viewer-download]")).to_have_attribute("hidden", "")
+        expect(viewer.locator("[data-viewer-original]")).to_have_attribute("hidden", "")
         viewer.get_by_role("button", name="Close full view", exact=True).click()
         self.assertEqual(self._api_status("get", self.download_path), 403)
         self.assertEqual(self._api_status("get", self.original_path), 403)
@@ -208,7 +219,9 @@ class ClientPermissionBrowserMatrixTests(LiveServerTestCase):
         self.assertEqual(photo.locator('a[href*="/download-original/"]').count(), 0)
         self.assertTrue(photo.locator('a[href*="/download/"]').first.is_visible())
         viewer = self._open_photo_viewer()
+        self._open_download_menu(viewer)
         expect(viewer.locator("[data-viewer-original]")).to_be_hidden()
+        expect(viewer.locator("[data-viewer-original]")).to_have_attribute("hidden", "")
         expect(viewer.locator("[data-viewer-download]")).to_be_visible()
         viewer.get_by_role("button", name="Close full view", exact=True).click()
         self.assertEqual(self._api_status("get", self.original_path), 403)
@@ -245,8 +258,10 @@ class ClientPermissionBrowserMatrixTests(LiveServerTestCase):
         self.assertEqual(self.page.locator("[data-photo-download]").count(), 0)
         self.assertEqual(self.page.get_by_text("Download Gallery", exact=False).count(), 0)
         viewer = self._open_photo_viewer()
-        expect(viewer.locator("[data-viewer-download]")).to_be_hidden()
-        expect(viewer.locator("[data-viewer-original]")).to_be_hidden()
+        # A closed menu alone is not evidence of denied download permission.
+        expect(viewer.locator("[data-viewer-download-group]")).to_be_hidden()
+        expect(viewer.locator("[data-viewer-download]")).to_have_attribute("hidden", "")
+        expect(viewer.locator("[data-viewer-original]")).to_have_attribute("hidden", "")
         viewer.get_by_role("button", name="Close full view", exact=True).click()
         self.assertEqual(self._api_status("get", self.download_path), 403)
         self.assertEqual(self._api_status("get", self.original_path), 403)

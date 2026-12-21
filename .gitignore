@@ -4,6 +4,9 @@
 !.env.example
 
 # Python
+env_lumispixel/
+env_lumispixel_old/
+env_lumisface/
 venv/
 .venv/
 __pycache__/
@@ -51,5 +54,8 @@ Notes
 # Cloudflare worker dependencies and build output
 cloudflare/**/node_modules/
 cloudflare/**/.wrangler/
+.dev.vars
+.dev.vars.*
 
-env_lumisface/
+# Local IW3 validation output (may include synthetic test failure details)
+iw3-acceptance-*/

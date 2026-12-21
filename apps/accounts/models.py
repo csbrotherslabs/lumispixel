@@ -1,4 +1,5 @@
 import uuid
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
@@ -40,6 +41,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=150, blank=True)
     primary_role = models.CharField(max_length=20, choices=PrimaryRole.choices, default=PrimaryRole.CLIENT)
     last_active_workspace = models.CharField(max_length=20, choices=Workspace.choices, default=Workspace.CLIENT)
+    preferred_studio = models.ForeignKey("PhotographerProfile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     account_status = models.CharField(
         max_length=40,
         choices=AccountStatus.choices,
@@ -51,6 +53,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     required_password_reset = models.BooleanField(default=False)
     terms_accepted_at = models.DateTimeField(blank=True, null=True)
     privacy_policy_accepted_at = models.DateTimeField(blank=True, null=True)
+    session_generation = models.PositiveBigIntegerField(default=0, editable=False)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
@@ -62,8 +65,18 @@ class User(AbstractBaseUser, PermissionsMixin):
     REQUIRED_FIELDS = []
 
     class Meta:
+        indexes = [models.Index(fields=["-date_joined","-id"], name="iw3_user_recent_idx")]
         constraints = [models.UniqueConstraint(models.functions.Lower("email"), name="accounts_user_email_lower_unique")]
         ordering = ["email"]
+
+    def _get_session_auth_hash(self, secret=None):
+        # Generation zero retains the pre-IW6 session hash. A governed
+        # lifecycle change permanently invalidates earlier authenticated sessions.
+        if not self.session_generation:
+            return super()._get_session_auth_hash(secret=secret)
+        from django.utils.crypto import salted_hmac
+        return salted_hmac("lumispixel.accounts.session_generation.v1",
+            f"{self.password}:{self.session_generation}", secret=secret, algorithm="sha256").hexdigest()
 
     @property
     def username(self):
@@ -300,6 +313,15 @@ class PhotographerProfile(models.Model):
         if self.verification_status != self.VerificationStatus.APPROVED:
             return False
         return not self.verification_expires_at or self.verification_expires_at > timezone.now()
+
+    @property
+    def gallery_website_url(self):
+        from django.urls import reverse
+        try:
+            published = (self.website_profile.theme_content or {}).get("_published_website")
+        except PhotographerWebsiteProfile.DoesNotExist:
+            return ""
+        return reverse("public-photographer-website", kwargs={"slug": self.slug}) if published else ""
 
     @property
     def can_publish_marketplace_listing(self):

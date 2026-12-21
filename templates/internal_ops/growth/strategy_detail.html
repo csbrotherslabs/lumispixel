@@ -1,0 +1,15 @@
+{% extends "internal_ops/growth/base.html" %}
+{% block growth_content %}
+<section class="lp-internal-panel growth-panel growth-strategy" aria-labelledby="proposal-title">
+  <div class="growth-links"><a class="lp-button lp-button--ghost lp-button--md lp-internal-control" href="{% url 'internal_ops:growth' %}?tab=strategy&amp;days={{ days }}&amp;currency={{ currency }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to strategy</a></div>
+  <header class="growth-panel-head"><div><h2 id="proposal-title">{{ plan.title }}</h2><p>{{ plan.kind|capfirst }} · Revision {{ plan.revision }}</p></div>
+  {% if plan.reviewed %}{% include "photographer_workspace/components/badge.html" with label="Reviewed proposal" variant="success" only %}{% else %}{% include "photographer_workspace/components/badge.html" with label="Review unverified" variant="neutral" only %}{% endif %}</header>
+  <dl class="growth-facts">{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>
+  <p class="growth-note">A reviewed proposal does not authorize rollout, spending or execution.</p>
+  {% if progress %}<section class="growth-target" aria-label="Target performance"><h3>Target performance</h3>
+    {% if progress.status == 'measured' %}<dl class="growth-facts"><div><dt>Actual</dt><dd>{{ progress.actual_display }}</dd></div><div><dt>Actual / target</dt><dd>{% if progress.attainment_percent is not None %}{{ progress.attainment_percent|floatformat:1 }}%{% else %}Not applicable{% endif %}</dd></div><div><dt>Target status</dt><dd>{% if progress.met %}Met{% else %}Review required{% endif %}</dd></div></dl>
+    {% else %}<p class="growth-note">No current reviewed exact-period observation available.</p>{% endif %}
+  </section>{% endif %}
+  <div class="growth-links"><a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}">Open approvals</a></div>
+</section>
+{% endblock %}

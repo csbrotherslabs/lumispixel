@@ -26,7 +26,9 @@ class MultipartSecurityRecoveryTests(TestCase):
     def setUp(self):
         User = get_user_model()
         self.owner_user = User.objects.create_user(email="owner-security@example.com", password="test-pass-123")
+        self.owner_user.mark_email_verified()
         self.other_user = User.objects.create_user(email="other-security@example.com", password="test-pass-123")
+        self.other_user.mark_email_verified()
         self.owner = PhotographerProfile.objects.create(user=self.owner_user, onboarding_completed=True)
         self.other = PhotographerProfile.objects.create(user=self.other_user, onboarding_completed=True)
         self.gallery = Gallery.objects.create(photographer=self.owner, name="Owner Gallery")

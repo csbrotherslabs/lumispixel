@@ -1,0 +1,17 @@
+{% extends "internal_ops/base.html" %}
+{% load static %}
+{% block title %}{{ heading|default:"Trust & Safety" }} | LumisPixel Internal{% endblock %}
+{% block page_title %}Trust &amp; Safety{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_iw13.css' %}">{% endblock %}
+{% block content %}
+<div class="i13-workspace">
+  {% block iw13_header %}{% endblock %}
+  <nav class="i13-tabs" aria-label="Trust and safety workspace">
+    <a href="{% url 'internal_ops:iw13_overview' %}"{% if not domain %} aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i> Overview</a>
+    {% for tab in domain_tabs %}<a href="{% url 'internal_ops:iw13_register' tab.key %}"{% if tab.selected %} aria-current="location"{% endif %}><i class="bi {{ tab.icon }}" aria-hidden="true"></i> {{ tab.label }}</a>{% endfor %}
+  </nav>
+  {% for message in messages %}<div class="i13-notice" role="status">{{ message }}</div>{% endfor %}
+  {% if error %}<div class="i13-notice i13-notice--error" role="alert">{{ error }}</div>{% endif %}
+  {% block iw13_content %}{% endblock %}
+</div>
+{% endblock %}

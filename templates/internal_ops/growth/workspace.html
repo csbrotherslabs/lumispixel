@@ -1,0 +1,80 @@
+{% extends "internal_ops/growth/base.html" %}
+{% load l10n %}
+{% block growth_content %}
+<section class="lp-internal-panel growth-panel growth-toolbar" aria-labelledby="growth-section-title">
+  <header class="growth-panel-head"><h2 id="growth-section-title">{{ heading }}</h2></header>
+  {% if selected_tab != 'strategy' %}
+  <form method="get" class="lp-internal-form lp-internal-form--inline growth-period{% if show_currency %} growth-period--currency{% endif %}" aria-label="Reporting filters">
+    <input type="hidden" name="tab" value="{{ selected_tab }}">
+    {% if chart %}<input type="hidden" name="metric" value="{{ chart.key }}">{% endif %}
+    <div><label for="growth-days">Period</label><select id="growth-days" name="days">{% for option in periods %}<option value="{{ option }}"{% if days == option %} selected{% endif %}>Last {{ option }} days</option>{% endfor %}</select></div>
+    {% if show_currency %}<div><label for="growth-currency">Currency</label><select id="growth-currency" name="currency">{% for option in currencies %}<option value="{{ option }}"{% if currency == option %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></div>{% else %}<input type="hidden" name="currency" value="{{ currency }}">{% endif %}
+    <button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">Apply</button>
+  </form>
+  {% endif %}
+  {% if not capture_enabled %}<div class="growth-notice" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Live capture is off. Authorized historical observations may still appear.</span></div>{% endif %}
+</section>
+{% if selected_tab == 'strategy' %}
+<section class="lp-internal-panel growth-panel growth-strategy" aria-labelledby="proposals-title">
+  <header class="growth-panel-head"><div><h3 id="proposals-title">Strategy proposals</h3><p>Record-only campaign, experiment, target and initiative revisions.</p></div><a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:approvals' %}">Open approvals <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></header>
+  {% if plans %}<div class="lp-internal-table-region growth-table-wrap" role="region" aria-label="Strategy proposals" tabindex="0"><table class="lp-internal-table growth-table growth-strategy-table"><thead><tr><th scope="col">Proposal</th><th scope="col">Type</th><th scope="col">Revision</th><th scope="col">Created</th><th scope="col"><span class="lp-sr-only">Action</span></th></tr></thead><tbody>
+  {% for plan in plans %}<tr><th scope="row">{{ plan.title }}</th><td><span class="growth-cell-label" aria-hidden="true">Type</span>{{ plan.kind|capfirst }}</td><td><span class="growth-cell-label" aria-hidden="true">Revision</span>{{ plan.revision }}</td><td><span class="growth-cell-label" aria-hidden="true">Created</span>{{ plan.created_at|date:"M j, Y" }}</td><td><a class="lp-button lp-button--ghost lp-button--md lp-internal-control" href="{% url 'internal_ops:growth_strategy_detail' plan.id %}?days={{ days }}&amp;currency={{ currency }}">View <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td></tr>{% endfor %}
+  </tbody></table></div><p class="growth-note">Up to 20 recent authorized proposal revisions. Review evidence is checked on detail.</p>
+  {% else %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-bullseye" title="No strategy proposals available" description="Proposals appear here when authorized. Review does not enable rollout or execution." compact=True only %}{% endif %}
+</section>
+{% else %}
+{% if headline %}<section class="growth-kpis growth-kpis--{{ headline|length }} lp-internal-metrics" aria-label="Key performance indicators">
+{% for card in headline %}
+  <div class="growth-kpi growth-kpi--{{ card.status }}">
+    {% include "photographer_workspace/components/kpi_card.html" with label=card.label value=card.display icon=card.icon progress_value=None only %}
+    <div class="growth-kpi-meta">{% if card.status == "measured" or card.status == "stale" %}{% include "photographer_workspace/components/badge.html" with label=card.status_label variant=card.variant only %}{% elif card.status == "suppressed" %}{% include "photographer_workspace/components/badge.html" with label=card.status_label variant=card.variant only %}{% endif %}<small>{{ card.context }}</small></div>
+  </div>
+{% endfor %}
+</section>{% endif %}
+{% if review_indicators and show_segments %}<section class="lp-internal-panel growth-panel" aria-labelledby="review-title"><header class="growth-panel-head"><div><h3 id="review-title">Needs review</h3><p>Measured indicators, not individual risk scores or outreach triggers.</p></div><a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:customer_segments' %}">Review customer segments</a></header><div class="growth-links">{% for card in review_indicators %}<span>{{ card.label }}: <strong>{{ card.display }}</strong></span>{% endfor %}</div></section>{% endif %}
+{% if chart %}
+<section class="lp-internal-panel growth-panel" aria-labelledby="trend-title">
+  <header class="growth-panel-head growth-trend-head"><div><h3 id="trend-title">{{ chart.label }} trend</h3><p>{{ chart.coverage }} of {{ chart.expected }} days measured · daily observations</p></div>
+    {% if trend_choices|length > 1 %}<form method="get" class="lp-internal-form lp-internal-form--inline growth-period growth-trend-form" aria-label="Select trend">
+      <input type="hidden" name="tab" value="{{ selected_tab }}"><input type="hidden" name="days" value="{{ days }}"><input type="hidden" name="currency" value="{{ currency }}">
+      <div><label for="growth-metric">Metric</label><select id="growth-metric" name="metric">{% for item in trend_choices %}<option value="{{ item.key }}"{% if item.key == chart.key %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
+      <button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">View</button>
+    </form>{% endif %}
+  </header>
+  {% if chart.plot %}
+  <div class="growth-legend"><span><i class="growth-swatch" aria-hidden="true"></i>Measured</span><span><i class="growth-zero" aria-hidden="true"></i>Measured zero</span><span><i class="growth-gap" aria-hidden="true"></i>Not measured</span><span class="growth-utc">Daily · UTC</span></div>
+  <div class="growth-chart-wrap"><canvas data-growth-chart aria-hidden="true"></canvas></div>
+  {{ chart.plot|json_script:"growth-plot" }}
+  <noscript><p>Use the daily values table to review the observations.</p></noscript>
+  {% else %}
+  {% include "photographer_workspace/components/empty_state.html" with icon="bi-graph-up" title="No measured daily trend" description="Review the daily values for evidence availability." compact=True only %}
+  {% endif %}
+  <details class="growth-chart-data"><summary>View daily values</summary><div class="lp-internal-table-region growth-table-wrap" role="region" aria-label="Daily observations" tabindex="0"><table class="lp-internal-table growth-daily-table"><thead><tr><th scope="col">UTC date</th><th scope="col" class="growth-value">Value</th><th scope="col">Status</th></tr></thead><tbody>{% for point in chart.points %}<tr><th scope="row">{{ point.date|date:"M j, Y" }}</th><td class="growth-value">{% if point.status == 'measured' %}{{ point.display }}{% else %}—{% endif %}</td><td>{{ point.status|capfirst }}</td></tr>{% endfor %}</tbody></table></div></details>
+</section>
+{% endif %}
+<section class="lp-internal-panel growth-panel" aria-labelledby="metrics-title">
+  <header class="growth-panel-head"><div><h3 id="metrics-title">Metric detail</h3><p>Unavailable and suppressed values are not zero. Stale values retain their state.</p></div></header>
+  {% if metric_groups %}
+  {% for group in metric_groups %}
+  <section class="growth-metric-group" aria-label="{{ group.label }}">
+    <h4>{{ group.label }}</h4>
+    <div class="lp-internal-table-region growth-table-wrap" role="region" aria-label="{{ group.label }} metrics" tabindex="0">
+      <table class="lp-internal-table growth-table growth-metric-table"><thead><tr><th scope="col">Metric</th><th scope="col" class="growth-value">Value</th><th scope="col">Status</th><th scope="col">Observation</th></tr></thead><tbody>
+      {% for card in group.rows %}<tr><th scope="row">{{ card.label }}</th><td class="growth-value"><span class="growth-cell-label" aria-hidden="true">Value</span>{% if card.value is None %}—{% else %}{{ card.display }}{% endif %}</td><td><span class="growth-cell-label" aria-hidden="true">Status</span>{% include "photographer_workspace/components/badge.html" with label=card.status_label variant=card.variant only %}</td><td><span class="growth-cell-label" aria-hidden="true">Observation</span>{{ card.context }}{% if card.observed %}<small>{{ card.observed|date:"M j, Y H:i T" }}</small>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </section>
+  {% endfor %}
+  <details class="growth-definitions"><summary>Metric definitions &amp; evidence</summary><dl class="growth-evidence-list">{% for card in metrics %}<div><dt>{{ card.label }}</dt><dd>{{ card.definition }}</dd></div>{% endfor %}</dl></details>
+  {% else %}
+  {% include "photographer_workspace/components/empty_state.html" with icon="bi-bar-chart" title="No authorized metrics" description="Metrics appear when available to your role." compact=True only %}
+  {% endif %}
+</section>
+{% if selected_tab == 'acquisition' or selected_tab == 'retention' or selected_tab == 'overview' or selected_tab == 'marketplace' %}
+{% if show_customer or show_billing or show_segments and selected_tab == 'retention' %}<section class="lp-internal-panel growth-panel" aria-labelledby="related-title"><header class="growth-panel-head"><h3 id="related-title">Related workspaces</h3></header><div class="growth-links">
+{% if show_customer %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:customer_command' %}">Customer intelligence <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+{% if show_segments and selected_tab == 'retention' %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:customer_segments' %}">Customer segments <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+{% if show_billing %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:billing_operations' %}">Billing &amp; subscriptions <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+</div></section>{% endif %}{% endif %}
+{% endif %}
+{% endblock %}

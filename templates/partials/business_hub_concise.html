@@ -1,5 +1,73 @@
-<div class="bhd bhd--{{ theme }}">
-<section class="bhd-hero" aria-labelledby="bhd-title"><div class="bhd-motif" aria-hidden="true"><i></i><i></i><b>{{ motif }}</b></div><div class="container"><a class="bhd-back" href="{% url 'core:business_hub' %}"><i class="bi bi-arrow-left"></i> All Business Hub</a><div class="bhd-copy"><span class="bhc-kicker">{{ eyebrow }}</span><h1 id="bhd-title">{{ headline }}<br><em>{{ headline_em }}</em></h1><p>{{ intro }}</p><div class="bhd-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a><a href="#business-outcomes">See how it works <i class="bi bi-arrow-down"></i></a></div></div><div class="bhd-readout"><span>{{ readout_one }}</span><span>{{ readout_two }}</span><span>{{ readout_three }}</span></div></div></section>
-<section class="bhd-outcomes" id="business-outcomes" aria-labelledby="outcomes-title"><div class="container"><header><span class="bhc-kicker">Focused on the work</span><h2 id="outcomes-title">{{ outcome_title }}<br><em>{{ outcome_em }}</em></h2><p>{{ outcome_intro }}</p></header><div class="bhd-outcome-grid"><article><span>01</span><h3>{{ card_one }}</h3><p>{{ card_one_copy }}</p></article><article><span>02</span><h3>{{ card_two }}</h3><p>{{ card_two_copy }}</p></article><article><span>03</span><h3>{{ card_three }}</h3><p>{{ card_three_copy }}</p></article></div></div></section>
-<section class="bhd-flow" aria-labelledby="flow-title"><div class="container"><span class="bhc-kicker">The connected path</span><h2 id="flow-title">{{ flow_title }}</h2><ol><li><span>01</span><strong>{{ step_one }}</strong></li><li><span>02</span><strong>{{ step_two }}</strong></li><li><span>03</span><strong>{{ step_three }}</strong></li><li><span>04</span><strong>{{ step_four }}</strong></li></ol><div class="bhd-final"><p>{{ final_copy }}</p><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a></div></div></section>
+<div class="lpp-business-detail lpp-business-detail--{{ theme }}" data-lpp-business-detail="{{ theme }}">
+  <section class="lpp-business-detail__hero" data-lpp-theme="light" aria-labelledby="bhd-title">
+    <div class="lpp-container lpp-business-detail__hero-grid">
+      <a class="lpp-business-detail__back" href="{% url 'core:business_hub' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All Business Hub</a>
+      <div class="lpp-business-detail__copy">
+        <p class="lpp-kicker">{{ eyebrow }}</p>
+        <h1 class="lpp-heading" id="bhd-title">{{ tool_title }}</h1>
+        <p class="lpp-business-detail__tagline">{{ headline }} <em>{{ headline_em }}</em></p>
+        <p class="lpp-copy">{{ intro }}</p>
+      </div>
+      <div class="lpp-business-detail__overview" aria-labelledby="business-overview-title">
+        <div class="lpp-business-detail__overview-head">
+          <div><p class="lpp-business-detail__eyebrow">Built for your business</p><h2 id="business-overview-title">Your work, connected.</h2></div>
+          <span class="lpp-business-detail__emblem" aria-hidden="true"><i class="bi {{ tool_icon }}"></i></span>
+        </div>
+        <ul class="lpp-business-detail__facts">
+          <li><span class="lpp-business-detail__fact-icon"><i class="bi bi-people" aria-hidden="true"></i></span>{{ readout_one }}</li>
+          <li><span class="lpp-business-detail__fact-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>{{ readout_two }}</li>
+          <li><span class="lpp-business-detail__fact-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>{{ readout_three }}</li>
+        </ul>
+        <a class="lpp-business-detail__overview-link" href="#business-outcomes">See how it works <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
+      </div>
+      <div class="lpp-actions lpp-business-detail__hero-actions">
+        {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-business-detail__fit" id="business-outcomes" aria-labelledby="outcomes-title">
+    <div class="lpp-container">
+      <header class="lpp-business-detail__section-head">
+        <div><p class="lpp-kicker">Focused on the work</p><h2 id="outcomes-title">{{ outcome_title }} <em>{{ outcome_em }}</em></h2></div>
+        <p>{{ outcome_intro }}</p>
+      </header>
+      <p class="lpp-business-detail__rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-business-detail__outcomes lpp-business-detail__rail" tabindex="0" role="region" aria-labelledby="outcomes-title">
+        <article><div class="lpp-business-detail__card-top"><span class="lpp-business-detail__card-icon"><i class="bi bi-list-check" aria-hidden="true"></i></span><span class="lpp-business-detail__number" aria-hidden="true">01</span></div><h3>{{ card_one }}</h3><p>{{ card_one_copy }}</p></article>
+        <article><div class="lpp-business-detail__card-top"><span class="lpp-business-detail__card-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span><span class="lpp-business-detail__number" aria-hidden="true">02</span></div><h3>{{ card_two }}</h3><p>{{ card_two_copy }}</p></article>
+        <article><div class="lpp-business-detail__card-top"><span class="lpp-business-detail__card-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span><span class="lpp-business-detail__number" aria-hidden="true">03</span></div><h3>{{ card_three }}</h3><p>{{ card_three_copy }}</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-business-detail__flow" aria-labelledby="flow-title">
+    <div class="lpp-container">
+      <header class="lpp-business-detail__section-head"><div><p class="lpp-kicker">The connected path</p><h2 id="flow-title">{{ flow_title }}</h2></div></header>
+      <ol class="lpp-business-detail__steps">
+        <li><span>01</span><strong>{{ step_one }}</strong></li>
+        <li><span>02</span><strong>{{ step_two }}</strong></li>
+        <li><span>03</span><strong>{{ step_three }}</strong></li>
+        <li><span>04</span><strong>{{ step_four }}</strong></li>
+      </ol>
+    </div>
+  </section>
+  <section class="lpp-business-detail__closing" aria-labelledby="business-next-title">
+    <div class="lpp-container">
+      <div class="lpp-business-detail__closing-inner">
+        <div><h2 id="business-next-title">{{ final_copy }}</h2></div>
+        <div class="lpp-actions">
+          {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+          <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>

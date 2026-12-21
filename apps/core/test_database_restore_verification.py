@@ -63,6 +63,10 @@ class VerifyDatabaseRestoreCommandTests(SimpleTestCase):
         cursor = connection.cursor.return_value.__enter__.return_value
         cursor.fetchone.side_effect = [(1,), (0,), (0,), (0,)]
         output = StringIO()
-        call_command("verify_database_restore", stdout=output)
+        with patch("apps.core.management.commands.verify_database_restore.verify_release_schema") as verify, patch(
+                "apps.core.management.commands.verify_database_restore.audit_integrity", return_value=[]) as audit:
+            call_command("verify_database_restore", stdout=output)
+        verify.assert_called_once_with(connection)
+        audit.assert_called_once_with(connection.alias)
         self.assertIn("Restore verification passed", output.getvalue())
         self.assertIn("critical gallery relationships are intact", output.getvalue())

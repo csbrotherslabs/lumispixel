@@ -1,5 +1,17 @@
 (() => {
   const script = document.currentScript, toolbar = document.querySelector('[data-bulk-toolbar]');
+  const menus = '.lpw-row-menu, .lpw-financial-menu';
+  document.addEventListener('click', event => {
+    document.querySelectorAll(menus).forEach(menu => {
+      if (menu.open && (!menu.contains(event.target) || event.target.closest('a[href],button'))) menu.open = false;
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll(menus).forEach(menu => {
+      if (menu.open) { menu.open = false; if (menu.contains(document.activeElement)) menu.querySelector('summary').focus(); }
+    });
+  });
   if (!toolbar) return;
   const boxes = [...document.querySelectorAll('[data-record-select]')], all = document.querySelector('[data-select-all]');
   const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value;

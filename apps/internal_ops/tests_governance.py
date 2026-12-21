@@ -57,7 +57,7 @@ class GovernanceTests(TestCase):
         response = self.client.post(
             reverse("internal_ops:approval_create"),
             {
-                "kind": ApprovalRequest.Kind.AI_CREDITS,
+                "kind": ApprovalRequest.Kind.OTHER,
                 "risk_level": ApprovalRequest.Risk.HIGH,
                 "title": "Grant 20,000 complimentary AI credits",
                 "reason": "Customer recovery after a verified service incident.",
@@ -119,10 +119,11 @@ class GovernanceTests(TestCase):
     def test_wrong_department_cannot_review_request(self):
         approval = self._create_approval_via_view()
         self.client.force_login(self.other_user)
-        self.client.post(
+        response = self.client.post(
             reverse("internal_ops:approval_detail", args=[approval.reference]),
             {"action": "approved", "note": "Engineering should not approve a Finance-routed request."},
         )
+        self.assertEqual(response.status_code, 404)
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.PENDING)
 
@@ -163,7 +164,7 @@ class GovernanceTests(TestCase):
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
 
-    def test_different_employee_can_mark_approved_request_executed_and_audit_it(self):
+    def test_different_employee_cannot_manually_mark_approved_request_executed(self):
         approval = self._create_approval_via_view()
         approval.status = ApprovalRequest.Status.APPROVED
         approval.reviewed_by = self.approver
@@ -176,11 +177,11 @@ class GovernanceTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         approval.refresh_from_db()
-        self.assertEqual(approval.status, ApprovalRequest.Status.EXECUTED)
-        self.assertTrue(approval.executed_at)
-        self.assertTrue(
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertIsNone(approval.executed_at)
+        self.assertFalse(
             InternalAuditEvent.objects.filter(
-                action="approval.request.executed", target_id=approval.reference, actor=self.approver
+                action="approval.request.executed", target_id=approval.reference
             ).exists()
         )
 
@@ -188,18 +189,19 @@ class GovernanceTests(TestCase):
         InternalAuditEvent.objects.create(
             actor=self.requester,
             category=InternalAuditEvent.Category.SUPPORT,
-            action="test.audit.event",
-            target_type="test",
+            action="internal.ticket.view",
+            target_type="support_ticket",
             target_id="123",
             summary="Test audit export row",
         )
-        self.client.force_login(self.requester_user)
-        response = self.client.get(reverse("internal_ops:audit_export"))
+        admin = User.objects.create_superuser(email="audit-export-admin@example.com", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.post(reverse("internal_ops:audit_export"), {"reason": "Compliance review"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/csv")
-        self.assertIn(b"test.audit.event", response.content)
+        self.assertIn(b"internal.ticket.view", response.content)
         self.assertTrue(
-            InternalAuditEvent.objects.filter(action="audit.export.csv", actor=self.requester).exists()
+            InternalAuditEvent.objects.filter(action="audit.export.csv", metadata__user_id=str(admin.pk)).exists()
         )
 
     def test_profileless_superuser_can_view_governance_but_cannot_self_approve(self):
@@ -227,3 +229,130 @@ class GovernanceTests(TestCase):
         )
         approval.refresh_from_db()
         self.assertEqual(approval.status, ApprovalRequest.Status.PENDING)
+
+    def _review_form_data(self, **changes):
+        return {
+            "kind": ApprovalRequest.Kind.OTHER,
+            "risk_level": ApprovalRequest.Risk.HIGH,
+            "title": "Review customer recovery",
+            "reason": "Independent review of a documented exception.",
+            "target_type": "accounts.User",
+            "target_id": str(self.customer_user.pk),
+            "approver_department": str(self.finance.pk),
+            "requested_outcome": "Review only; no record mutation. <script>unsafe</script>",
+            **changes,
+        }
+
+    def test_iw16_business_request_form_and_scoped_review(self):
+        self.client.force_login(self.requester_user)
+        url = reverse("internal_ops:approval_create")
+        page = self.client.get(url)
+        self.assertContains(page, 'name="requested_outcome"')
+        self.assertContains(page, '<select id="approval-target-type" name="target_type">')
+        self.assertNotContains(page, 'name="proposed_changes"')
+        data = self._review_form_data()
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302)
+        approval = ApprovalRequest.objects.get(requester_user=self.requester_user)
+        detail = reverse("internal_ops:approval_detail", args=[approval.reference])
+        self.assertEqual(approval.proposed_changes, {"requested_outcome": data["requested_outcome"]})
+        self.assertEqual(approval.target_id, data["target_id"])
+        self.assertContains(self.client.get(detail), "&lt;script&gt;unsafe&lt;/script&gt;")
+        self.assertNotContains(self.client.get(detail), "<script>unsafe</script>")
+        self.assertNotContains(self.client.get(detail), 'value="approved"')
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("internal_ops:approvals")), approval.reference)
+        self.client.force_login(self.approver_user)
+        self.assertContains(self.client.get(detail), 'value="approved"')
+        self.assertContains(self.client.get(detail), f"?q={approval.reference}")
+        self.client.post(detail, {"action": "approved", "note": "Review completed."})
+        self.client.post(detail, {"action": "executed", "note": "Not an executable request."})
+        approval.refresh_from_db()
+        self.assertEqual(approval.status, ApprovalRequest.Status.APPROVED)
+        self.assertIsNone(approval.executed_at)
+        self.assertTrue(InternalAuditEvent.objects.filter(
+            action="approval.request.approved", target_id=approval.reference).exists())
+
+    def test_iw16_business_form_preserves_input_but_not_invalid_payload(self):
+        self.client.force_login(self.requester_user)
+        url = reverse("internal_ops:approval_create")
+        for changes in (
+            {"requested_outcome": "x" * 2001},
+            {"proposed_changes": '{"employee_policy_version":1}'},
+            {"target_type": "iw13_case"},
+            {"kind": ApprovalRequest.Kind.AI_CREDITS},
+            {"kind": ApprovalRequest.Kind.PLAN_OVERRIDE},
+            {"kind": ApprovalRequest.Kind.IW13_REMEDIATION},
+            {"kind": ApprovalRequest.Kind.ACCOUNT_RESTRICTION},
+            {"kind": ApprovalRequest.Kind.DATA_EXPORT, "risk_level": ApprovalRequest.Risk.LOW,
+             "approver_department": ""},
+        ):
+            with self.subTest(changes=list(changes)):
+                response = self.client.post(url, self._review_form_data(**changes))
+                self.assertContains(response, "Invalid approval request")
+                self.assertContains(response, 'class="gov-callout iw16-approval-error" role="alert"')
+                self.assertContains(response, 'value="Review customer recovery"')
+                self.assertNotContains(response, 'name="proposed_changes"')
+                self.assertFalse(ApprovalRequest.objects.filter(requester_user=self.requester_user).exists())
+
+    def test_iw16_queue_empty_filter_rejection_and_cancellation(self):
+        self.client.force_login(self.requester_user)
+        queue = reverse("internal_ops:approvals")
+        create = reverse("internal_ops:approval_create")
+        self.assertContains(self.client.get(queue), "No approval requests")
+        for title in ("Reject review", "Cancel review"):
+            self.assertEqual(self.client.post(create, self._review_form_data(title=title)).status_code, 302)
+        rejected = ApprovalRequest.objects.get(title="Reject review")
+        cancelled = ApprovalRequest.objects.get(title="Cancel review")
+        response = self.client.get(queue, {"q": "no-matching-reference"})
+        self.assertContains(response, "No matching requests")
+        self.assertContains(response, "Clear filters")
+        self.assertNotContains(response, rejected.reference)
+        self.assertContains(self.client.get(queue, {"mine": "1", "status": "pending"}), rejected.reference)
+        self.client.post(reverse("internal_ops:approval_detail", args=[cancelled.reference]),
+                         {"action": "cancel", "note": "No longer required."})
+        self.client.force_login(self.approver_user)
+        self.client.post(reverse("internal_ops:approval_detail", args=[rejected.reference]),
+                         {"action": "rejected", "note": "Insufficient business evidence."})
+        cancelled.refresh_from_db()
+        rejected.refresh_from_db()
+        self.assertEqual(cancelled.status, ApprovalRequest.Status.CANCELLED)
+        self.assertEqual(rejected.status, ApprovalRequest.Status.REJECTED)
+        for approval in (cancelled, rejected):
+            self.assertTrue(InternalAuditEvent.objects.filter(
+                action=f"approval.request.{approval.status}", target_id=approval.reference).exists())
+
+    def test_iw16_audit_register_preserves_projected_evidence_and_export_filters(self):
+        record = InternalAuditEvent.objects.create(
+            category=InternalAuditEvent.Category.ACCESS, action="internal.dashboard.view",
+            target_type="internal_workspace", target_id="synthetic-audit-register",
+            actor=self.requester, summary="PRIVATE audit summary marker",
+            reason="PRIVATE audit reason marker",
+            metadata={"row_count": 3, "private": "PRIVATE audit metadata marker"},
+        )
+        url = reverse("internal_ops:audit")
+        filters = {"q": record.target_id, "category": "access", "actor": str(self.requester.pk),
+                   "action": "internal.dashboard.view"}
+        admin = User.objects.create_superuser(email="audit-register-admin@example.invalid", password="test-pass-123")
+        self.client.force_login(admin)
+        response = self.client.get(url, filters)
+        self.assertContains(response, "Opened LumisPixel Internal")
+        self.assertContains(response, "internal.dashboard.view")
+        self.assertContains(response, "Export filtered records")
+        self.assertContains(response, 'name="q" value="synthetic-audit-register"')
+        self.assertContains(response, f'name="actor" value="{self.requester.pk}"')
+        self.assertContains(response, 'name="action" value="internal.dashboard.view"')
+        self.assertNotContains(response, "PRIVATE audit")
+        self.assertContains(self.client.get(url, {"q": "not-a-record"}), "No matching events")
+        detail = self.client.get(reverse("internal_ops:audit_detail", args=[record.pk]))
+        self.assertContains(detail, "Opened LumisPixel Internal")
+        self.assertContains(detail, "Access")
+        self.assertContains(detail, "row_count")
+        self.assertNotContains(detail, "PRIVATE audit")
+        self.client.force_login(self.requester_user)
+        response = self.client.get(url, filters)
+        self.assertContains(response, "Opened LumisPixel Internal")
+        self.assertNotContains(response, "Export filtered records")
+        self.assertNotContains(response, "PRIVATE audit")
+        self.assertEqual(self.client.post(reverse("internal_ops:audit_export"), {"reason": "Denied"}).status_code, 403)

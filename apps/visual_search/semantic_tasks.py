@@ -1,8 +1,12 @@
 """Semantic indexing is independently gated; jobs are idempotent and recoverable."""
 import logging
+from uuid import uuid4
+from django.utils import timezone
+from apps.ai_engine.telemetry import begin_attempt, finish_attempt
 from celery import shared_task
 from django.conf import settings
 from django.db import transaction
+from .connection_lifecycle import release_inference_connection
 from apps.galleries.models import Gallery, GalleryPhoto
 from .models import GallerySemanticSearchPolicy, SemanticIndexJob
 from .semantic import semantic_enabled, embed_image, replace_photo, purge_gallery, purge_photo
@@ -11,7 +15,8 @@ logger = logging.getLogger(__name__)
 
 def authorized(photo):
     return bool(
-        semantic_enabled()
+        photo.photographer_id == photo.gallery.photographer_id
+        and semantic_enabled()
         and getattr(settings, "VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED", False)
         and photo.status == GalleryPhoto.Status.COMPLETED
         and photo.file
@@ -49,31 +54,55 @@ def index_semantic_photo(self, job_id):
         if not job or job.status == "completed":
             return "already_completed"
         if not authorized(job.photo) or job.photo.file.name != job.source_key:
+            if job.status == "processing":
+                finish_attempt("semantic", job.pk, job.attempts, "interrupted")
             job.status = "cancelled"
-            job.save(update_fields=["status"])
+            job.claim_token = None
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "claim_token", "finished_at", "updated_at"])
             return "cancelled"
+        token = uuid4()
+        job.claim_token = token
+        job.attempts += 1
+        job.started_at = timezone.now()
+        job.finished_at = None
         job.status = "processing"
-        job.save(update_fields=["status"])
+        job.save(update_fields=["status", "claim_token", "attempts", "started_at", "finished_at", "updated_at"])
+        begin_attempt("semantic", job.pk, job.attempts)
     try:
-        with job.photo.file.open("rb") as stream:
+        release_inference_connection(job._state.db or "default")
+        with job.photo.open_owned_file("rb") as stream:
             vector = embed_image(stream)
-        # Serialize authorization changes and vector writes with the policy row.
+        # Preserve policy-first serialization with purge; lock and fence the current job.
         with transaction.atomic():
-            policy = GallerySemanticSearchPolicy.objects.select_for_update().get(gallery_id=job.photo.gallery_id)
-            job.refresh_from_db()
-            job.photo.refresh_from_db()
-            if not policy.processing_authorized or not authorized(job.photo) or job.photo.file.name != job.source_key:
-                job.status = "cancelled"
-                job.save(update_fields=["status"])
-                return "cancelled"
-            replace_photo(photo=job.photo, vector=vector)
-            job.status = "completed"
-            job.save(update_fields=["status"])
-        return "indexed"
+            policy = GallerySemanticSearchPolicy.objects.select_for_update().filter(gallery_id=job.photo.gallery_id).first()
+            current = SemanticIndexJob.objects.select_for_update().select_related("photo__gallery").filter(pk=job_id).first()
+            if not current or current.status != "processing" or current.claim_token != token:
+                finish_attempt("semantic", job.pk, job.attempts, "interrupted")
+                return "superseded"
+            if not policy or not policy.processing_authorized or not authorized(current.photo) or current.photo.file.name != current.source_key:
+                current.status = "cancelled"
+            else:
+                replace_photo(photo=current.photo, vector=vector)
+                current.status = "completed"
+            current.claim_token = None
+            current.finished_at = timezone.now()
+            current.save(update_fields=["status", "claim_token", "finished_at", "updated_at"])
+            finish_attempt("semantic", job.pk, job.attempts, current.status)
+        return "indexed" if current.status == "completed" else "cancelled"
     except Exception as exc:
-        SemanticIndexJob.objects.filter(pk=job_id).update(status="pending")
-        if self.request.retries >= self.max_retries:
-            SemanticIndexJob.objects.filter(pk=job_id).update(status="failed")
+        with transaction.atomic():
+            current = SemanticIndexJob.objects.select_for_update().filter(pk=job_id).first()
+            if not current or current.status != "processing" or current.claim_token != token:
+                finish_attempt("semantic", job.pk, job.attempts, "interrupted")
+                return "superseded"
+            retry = self.request.retries < self.max_retries
+            current.status = "pending" if retry else "failed"
+            current.claim_token = None
+            current.finished_at = None if retry else timezone.now()
+            current.save(update_fields=["status", "claim_token", "finished_at", "updated_at"])
+            finish_attempt("semantic", job.pk, job.attempts, "retry" if retry else "failed")
+        if not retry:
             raise
         raise self.retry(exc=exc, countdown=min(60 * 2 ** self.request.retries, 3600))
 
@@ -86,7 +115,7 @@ def index_semantic_gallery(gallery_id):
         return "unauthorized"
     count = 0
     for photo_id in GalleryPhoto.objects.filter(
-        gallery=gallery, status=GalleryPhoto.Status.COMPLETED
+        photographer_id=gallery.photographer_id, gallery=gallery, status=GalleryPhoto.Status.COMPLETED
     ).exclude(file="").values_list("pk", flat=True).iterator():
         if schedule_semantic_photo(photo_id):
             count += 1

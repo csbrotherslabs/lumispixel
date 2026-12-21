@@ -2,11 +2,13 @@ from django.urls import path
 from django.views.generic import TemplateView
 
 from . import views
+from .gallery_demos import gallery_demo
 
 app_name = "core"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("gallery-demo/<slug:design>/", gallery_demo, name="gallery_demo"),
     path("pricing/", views.pricing, name="pricing"),
     path("products/", TemplateView.as_view(template_name="products.html"), name="products"),
     path("for-photographers/", views.for_photographers, name="for_photographers"),

@@ -60,7 +60,7 @@ class TiledWatermarkTemplateTests(SimpleTestCase):
                 html = render_to_string(template, context)
                 title = re.search(r'<title>(.*?)</title>', html).group(1)
                 self.assertIn('Watermark test | Magdalene Golomeke | LumisPixel', title)
-                self.assertRegex(html, r'<link rel="icon"[^>]+img/lumis_favicon_v1\.png')
+                self.assertRegex(html, r'<link rel="icon"[^>]+img/lumis_favicon_v1(?:\.[0-9a-f]{12})?\.png')
                 if template.endswith('semantic_results.html'):
                     self.assertTrue(title.startswith('Search results · '))
 
@@ -68,8 +68,8 @@ class TiledWatermarkTemplateTests(SimpleTestCase):
         for design in DESIGNS:
             with self.subTest(design=design):
                 html = render_to_string(f'galleries/designs/{design}.html', gallery_context())
-                self.assertIn('client_gallery_watermark.js', html)
-                self.assertIn('client_gallery_watermark.css', html)
+                self.assertRegex(html, r'client_gallery_watermark(?:\.[0-9a-f]{12})?\.js')
+                self.assertRegex(html, r'client_gallery_watermark(?:\.[0-9a-f]{12})?\.css')
                 self.assertEqual(html.count('data-gallery-watermark '), 2)
                 self.assertNotIn('class="lp-client-photo__watermark"', html)
 
@@ -185,17 +185,21 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dialog.locator('[data-viewer-favorite-count]')).to_have_text('12')
                     expect(dialog.locator('[data-viewer-comment-count]')).to_have_text('0')
                     expect(dialog.locator('.lp-viewer__comments')).not_to_be_visible()
+                    dialog.locator('.lp-viewer-download-menu summary').click()
+                    selector = dialog.get_by_label('Download size')
                     for size in ['Small', 'Medium', 'Large']:
-                        dialog.get_by_text(size, exact=True).click()
-                        expect(dialog.get_by_role('radio', name=size, exact=True)).to_be_checked()
+                        selector.select_option(size.lower())
+                        expect(selector).to_have_value(size.lower())
                         expect(dialog.locator('[data-viewer-download]')).to_have_attribute('href', re.compile('size=' + size.lower()))
                         expect(dialog.locator('[data-viewer-download]')).to_have_text('Download ' + size)
-                    radio = dialog.get_by_role('radio', name='Large', exact=True)
-                    radio.focus()
-                    radio.press('ArrowLeft')
-                    expect(dialog.get_by_role('radio', name='Medium', exact=True)).to_be_checked()
+                    selector.focus()
+                    selector.press('ArrowUp')
+                    expect(selector).to_have_value('medium')
                     expect(dialog.locator('[data-viewer-download]')).to_have_text('Download Medium')
-                    self.assertLessEqual(dialog.locator('.lp-viewer__toolbar').evaluate('el => el.scrollWidth'), width)
+                    for toolbar_tag in ['header', 'footer']:
+                        toolbar = dialog.locator(f'{toolbar_tag}.lp-viewer__toolbar')
+                        expect(toolbar).to_have_count(1)
+                        self.assertLessEqual(toolbar.evaluate('el => el.scrollWidth'), width)
                     if width == 1440:
                         self.assertLessEqual(dialog.locator('[data-viewer-comments]').bounding_box()['height'], 34)
                         expect(dialog.locator('[data-viewer-comments] svg')).to_have_css('width', '14px')
@@ -275,7 +279,8 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             viewer.locator('textarea').fill('A great moment')
             viewer.locator('[data-comment-form] button[type="submit"]').click()
             expect(viewer.locator('[data-viewer-comment-count]')).to_have_text('1')
-            viewer.get_by_text('Medium', exact=True).click()
+            viewer.locator('.lp-viewer-download-menu summary').click()
+            viewer.get_by_label('Download size').select_option('medium')
             with self.page.expect_download() as download:
                 viewer.locator('[data-viewer-download]').click()
             self.assertEqual(download.value.suggested_filename, 'medium.jpg')
@@ -328,6 +333,8 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
         from .forms import GalleryForm
         controls = render_to_string('photographer_workspace/galleries/cover_position.html',
             {'form': GalleryForm(photographer=PhotographerProfile(pk=999))})
+        display = render_to_string('photographer_workspace/galleries/components/cover_display.html',
+            {'form': GalleryForm(photographer=PhotographerProfile(pk=999))})
         svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="red"/><rect y="200" width="800" height="200" fill="blue"/><rect y="400" width="800" height="200" fill="green"/><rect y="600" width="800" height="200" fill="yellow"/></svg>'
         source = 'data:image/svg+xml,' + quote(svg)
         preview_html = render_to_string('photographer_workspace/galleries/components/live_preview.html', {
@@ -348,16 +355,24 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 '<div class="fixture lp-gallery-create-modern ' + mode + '">'
                 '<section class="lp-cover-editor lp-gallery-client-experience"><div class="lp-cover-editor__body">'
                 '<div class="lp-gallery-create__cover" data-cover-drop><img data-cover-preview src="' + source + '"></div>'
-                + controls + '</div></section>' + preview_html + '</div>'
+                + controls + display + '</div></section>' + preview_html + '</div>'
                 '<script src="/static/js/gallery_cover_position.js" defer></script>')
             for width in [1440, 390]:
                 self.page.set_viewport_size({'width': width, 'height': 1100})
                 self.page.goto('https://gallery.example.test/')
                 preview = self.page.locator('[data-gallery-preview-cover]')
                 thumbnail = preview.locator('img')
+                crop = self.page.locator('[data-cover-drop]')
+                crop_image = crop.locator('[data-cover-preview]')
                 expect(thumbnail).to_have_css('position', 'absolute')
                 bounds = preview.bounding_box()
-                self.assertAlmostEqual(bounds['width'] / bounds['height'], 16 / 9, delta=.03)
+                expect(preview).to_have_attribute('data-cover-height', 'immersive')
+                self.assertAlmostEqual(bounds['width'] / bounds['height'], 20 / 9, delta=.03)
+                for preset, ratio in [('compact', 160 / 40.5), ('fullscreen', 16 / 9), ('immersive', 20 / 9)]:
+                    self.page.locator(f'[name=cover_height][value={preset}]').check()
+                    expect(preview).to_have_attribute('data-cover-height', preset)
+                    bounds = preview.bounding_box()
+                    self.assertAlmostEqual(bounds['width'] / bounds['height'], ratio, delta=.03)
                 initial = preview.screenshot()
                 self.page.get_by_role('button', name='Move image up', exact=True).click()
                 expect(thumbnail).to_have_css('object-position', '50% 52%')
@@ -365,6 +380,20 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.page.get_by_role('button', name='Zoom in', exact=True).click()
                 expect(thumbnail).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 self.assertNotEqual(initial, preview.screenshot())
+                self.page.locator('[name=cover_fit][value=contain]').check()
+                for container, image in [(preview, thumbnail), (crop, crop_image)]:
+                    expect(container).to_have_attribute('data-cover-fit', 'contain')
+                    expect(image).to_have_css('object-fit', 'contain')
+                    expect(image).to_have_css('object-position', '50% 50%')
+                    expect(image).to_have_css('transform', 'none')
+                expect(self.page.get_by_role('slider', name='Zoom', exact=True)).to_be_disabled()
+                self.page.locator('[name=cover_fit][value=cover]').check()
+                for container, image in [(preview, thumbnail), (crop, crop_image)]:
+                    expect(container).to_have_attribute('data-cover-fit', 'cover')
+                    expect(image).to_have_css('object-fit', 'cover')
+                    expect(image).to_have_css('object-position', '50% 52%')
+                    expect(image).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
+                expect(self.page.get_by_role('slider', name='Zoom', exact=True)).to_be_enabled()
                 self.page.evaluate("""source => {
                     document.querySelector('[data-gallery-preview-cover]').replaceChildren();
                     document.dispatchEvent(new CustomEvent('gallery:cover-preview', {detail:{url:source}}));
@@ -459,7 +488,10 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 toolbar = self.page.locator('.ms-toolbar--refresh')
                 grid = self.page.locator('[data-grid]')
                 slider = self.page.get_by_role('slider', name='Grid columns')
-                expect(slider).to_have_value('4' if width == 1440 else '2')
+                if width == 1440:
+                    expect(slider).to_have_value('4')
+                else:
+                    expect(toolbar.get_by_role('button', name='Two columns')).to_have_attribute('aria-pressed', 'true')
                 self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
                 favorite = toolbar.get_by_role('button', name='Favorites', exact=True)
                 self.assertGreaterEqual(favorite.bounding_box()['height'], 44)
@@ -468,13 +500,18 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(self.page.locator('.ms-photo:visible')).to_have_count(1)
                 favorite.click()
                 expect(self.page.locator('.ms-photo:visible')).to_have_count(2)
-                slider.focus()
-                self.page.keyboard.press('End')
-                expect(grid).to_have_css('column-count', '6')
-                expect(slider).to_have_attribute('aria-valuetext', '6 columns')
-                self.page.keyboard.press('Home')
+                if width == 1440:
+                    slider.focus()
+                    self.page.keyboard.press('End')
+                    expect(grid).to_have_css('column-count', '6')
+                    expect(slider).to_have_attribute('aria-valuetext', '6 columns')
+                    self.page.keyboard.press('Home')
+                else:
+                    toolbar.get_by_role('button', name='Three columns').click()
+                    expect(grid).to_have_css('column-count', '3')
+                    toolbar.get_by_role('button', name='Two columns').click()
                 expect(grid).to_have_css('column-count', '2')
-                expect(toolbar.get_by_role('link', name='Download Gallery')).to_have_attribute(
+                expect(toolbar.get_by_role('link', name='Download', exact=False)).to_have_attribute(
                     'href', reverse('galleries:client_gallery_download_all', args=['toolbar-test-token']))
                 toolbar.get_by_role('button', name='Share', exact=True).click()
                 dialog = self.page.locator('[data-qr-dialog]')

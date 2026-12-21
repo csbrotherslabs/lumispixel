@@ -13,7 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_SETTINGS_MODULE: config.settings_test
+      DJANGO_DEBUG: "1"
+      LUMISPIXEL_TEST_SQLITE: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -25,6 +27,18 @@ jobs:
         run: python manage.py check
       - name: Migration drift check
         run: python manage.py makemigrations --check --dry-run
+      - name: MP7.13 email branding and account recovery
+        run: >-
+          python manage.py test
+          apps.notifications.test_email_formatting
+          apps.accounts.test_password_recovery
+          apps.accounts.test_durable_password_reset
+          apps.galleries.test_invitation_email
+          apps.dashboard.tests_invoice_delivery
+          apps.dashboard.tests_financial_automation
+          apps.dashboard.tests_team_invitations
+          apps.internal_ops.tests_support_notifications
+          -v 2
       - name: Failure injection, outage, duplicate delivery, and transactional tests
         run: >-
           python manage.py test

@@ -19,46 +19,9 @@ from .services import dispatch_event, run_execution
     max_retries=5,
 )
 def execute_automation(execution_id):
-    # Claim the execution under a row lock. This prevents two workers from
-    # concurrently performing the same side effect after Redis redelivery.
-    with transaction.atomic():
-        execution = (
-            AutomationExecution.objects.select_for_update()
-            .select_related("rule", "photographer")
-            .get(pk=execution_id)
-        )
-        if execution.status in {
-            AutomationExecution.Status.RUNNING,
-            AutomationExecution.Status.SUCCEEDED,
-            AutomationExecution.Status.SKIPPED,
-        }:
-            return execution.status
-
-        execution.status = AutomationExecution.Status.RUNNING
-        execution.started_at = timezone.now()
-        execution.finished_at = None
-        execution.error = ""
-        execution.save(
-            update_fields=["status", "started_at", "finished_at", "error"]
-        )
-
-    try:
-        performed, message = run_execution(execution)
-    except Exception as exc:
-        execution.status = AutomationExecution.Status.FAILED
-        # Keep persisted diagnostics safe; detailed exceptions remain in worker logs.
-        execution.error = exc.__class__.__name__[:4000]
-        execution.finished_at = timezone.now()
-        execution.save(update_fields=["status", "error", "finished_at"])
-        raise
-
-    execution.status = (
-        AutomationExecution.Status.SUCCEEDED if performed else AutomationExecution.Status.SKIPPED
-    )
-    execution.message = message[:500]
-    execution.finished_at = timezone.now()
-    execution.save(update_fields=["status", "message", "finished_at"])
-    return execution.status
+    from .execution import claim, execute_claim
+    number, status = claim(execution_id)
+    return execute_claim(execution_id, number, run_execution) if number is not None else status
 
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=True, retry_backoff_max=300, retry_jitter=True, max_retries=5)
@@ -114,3 +77,24 @@ def scan_scheduled_automations():
             )
 
     return "scheduled automation scan complete"
+
+
+@shared_task
+def reconcile_workflow_dispatch(limit=100):
+    """Recover never-started queued work; quarantine legacy ambiguous RUNNING rows."""
+    import logging
+    from django.db.models import Q
+    from .execution import recover_stale
+    now = timezone.now()
+    recover_stale(limit)
+    ids = list(AutomationExecution.objects.filter(
+        Q(status=AutomationExecution.Status.QUEUED, queued_at__lt=now-timedelta(minutes=5)) |
+        Q(status=AutomationExecution.Status.RETRY, available_at__lte=now)
+    ).order_by("queued_at", "pk").values_list("pk", flat=True)[:limit])
+    for pk in ids:
+        try:
+            execute_automation.delay(pk)
+        except Exception:
+            logging.getLogger(__name__).error("Workflow dispatch deferred: %s", pk)
+            break
+    return len(ids)

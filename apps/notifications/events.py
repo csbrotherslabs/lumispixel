@@ -25,9 +25,10 @@ def emit(*, recipient, event_key, title, message, category=Notification.Category
 
 def owner_event(obj, event_key, title, message, module, category=Notification.Category.SYSTEM, client=False):
     from django.urls import reverse
+    from apps.dashboard.workspace_links import scope_workspace_url
     owner = obj.photographer
     emit(recipient=owner.user, event_key=event_key, title=title, message=message,
-         category=category, action_url=reverse(f"photographer_workspace:{module}"))
+         category=category, action_url=scope_workspace_url(reverse(f"photographer_workspace:{module}"), studio_id=owner.pk))
     if client and obj.client_id and obj.client.photographer_id == obj.photographer_id and obj.client.user_id:
         emit(recipient=obj.client.user, event_key=event_key, title=title, message=message,
              category=category, action_url=reverse("clients:dashboard"))

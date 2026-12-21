@@ -98,8 +98,8 @@ class InternalCustomerOperationsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "North Light Studio")
         self.assertContains(response, "Workspace consumption")
-        self.assertContains(response, "Storage used")
-        self.assertContains(response, "AI actions")
+        self.assertNotContains(response, "Storage used")
+        self.assertNotContains(response, "AI actions")
 
     def test_non_employee_cannot_access_customer_operations(self):
         self.client.force_login(self.customer)

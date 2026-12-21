@@ -1,5 +1,74 @@
-<div class="sol-detail sol-detail--{{ theme }}">
-<section class="sol-detail__hero" aria-labelledby="solution-title"><div class="sol-detail__motif" aria-hidden="true"><i></i><i></i><i></i><b>{{ motif }}</b></div><div class="container"><a class="sol-back" href="{% url 'core:solutions' %}"><i class="bi bi-arrow-left"></i> All Solutions</a><div class="sol-detail__copy"><span class="sol-kicker">{{ eyebrow }}</span><h1 id="solution-title">{{ headline }}<br><em>{{ headline_em }}</em></h1><p>{{ intro }}</p><div class="sol-actions"><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a><a class="sol-link" href="#solution-fit">See the workflow <i class="bi bi-arrow-down"></i></a></div></div><div class="sol-detail__facts"><span>{{ fact_one }}</span><span>{{ fact_two }}</span><span>{{ fact_three }}</span></div></div></section>
-<section class="sol-detail__fit" id="solution-fit" aria-labelledby="solution-fit-title"><div class="container"><header><span class="sol-kicker">Built for the assignment</span><h2 id="solution-fit-title">{{ fit_title }}<br><em>{{ fit_em }}</em></h2><p>{{ fit_intro }}</p></header><div class="sol-detail__outcomes"><article><span>01</span><h3>{{ outcome_one }}</h3><p>{{ outcome_one_copy }}</p></article><article><span>02</span><h3>{{ outcome_two }}</h3><p>{{ outcome_two_copy }}</p></article><article><span>03</span><h3>{{ outcome_three }}</h3><p>{{ outcome_three_copy }}</p></article></div></div></section>
-<section class="sol-detail__flow" aria-labelledby="solution-flow-title"><div class="container"><span class="sol-kicker">One clear path</span><h2 id="solution-flow-title">{{ flow_title }}</h2><ol><li><span>01</span><strong>{{ step_one }}</strong></li><li><span>02</span><strong>{{ step_two }}</strong></li><li><span>03</span><strong>{{ step_three }}</strong></li><li><span>04</span><strong>{{ step_four }}</strong></li><li><span>05</span><strong>{{ step_five }}</strong></li></ol><div class="sol-detail__final"><p>{{ final_copy }}</p><a class="btn-one" href="{% url 'accounts:get-started' %}">Start Free</a></div></div></section>
+<div class="lpp-solution-detail lpp-solution-detail--{{ theme }}" data-lpp-solution-detail="{{ theme }}">
+  <section class="lpp-solution-detail__hero" data-lpp-theme="light" aria-labelledby="solution-title">
+    <div class="lpp-container lpp-solution-detail__hero-grid">
+      <a class="lpp-solution-detail__back" href="{% url 'core:solutions' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All solutions</a>
+      <div class="lpp-solution-detail__copy">
+        <p class="lpp-kicker">{{ eyebrow }}</p>
+        <h1 class="lpp-heading" id="solution-title">{{ specialty_title }}</h1>
+        <p class="lpp-solution-detail__tagline">{{ headline }} <em>{{ headline_em }}</em></p>
+        <p class="lpp-copy">{{ intro }}</p>
+      </div>
+      <div class="lpp-solution-detail__overview" aria-labelledby="solution-overview-title">
+        <div class="lpp-solution-detail__overview-head">
+          <div><p class="lpp-solution-detail__eyebrow">Built for your specialty</p><h2 id="solution-overview-title">Your workflow, connected.</h2></div>
+          <span class="lpp-solution-detail__emblem" aria-hidden="true"><i class="bi {{ specialty_icon }}"></i></span>
+        </div>
+        <ul class="lpp-solution-detail__facts">
+          <li><span class="lpp-solution-detail__fact-icon"><i class="bi bi-people" aria-hidden="true"></i></span>{{ fact_one }}</li>
+          <li><span class="lpp-solution-detail__fact-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>{{ fact_two }}</li>
+          <li><span class="lpp-solution-detail__fact-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>{{ fact_three }}</li>
+        </ul>
+        <a class="lpp-solution-detail__overview-link" href="#solution-fit">See the workflow <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
+      </div>
+      <div class="lpp-actions lpp-solution-detail__hero-actions">
+        {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+        <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-solution-detail__fit" id="solution-fit" aria-labelledby="solution-fit-title">
+    <div class="lpp-container">
+      <header class="lpp-solution-detail__section-head">
+        <div><p class="lpp-kicker">Built for the assignment</p><h2 id="solution-fit-title">{{ fit_title }} <em>{{ fit_em }}</em></h2></div>
+        <p>{{ fit_intro }}</p>
+      </header>
+      <p class="lpp-solution-detail__rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-solution-detail__outcomes lpp-solution-detail__rail" tabindex="0" role="region" aria-labelledby="solution-fit-title">
+        <article><div class="lpp-solution-detail__card-top"><span class="lpp-solution-detail__card-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span><span class="lpp-solution-detail__number" aria-hidden="true">01</span></div><h3>{{ outcome_one }}</h3><p>{{ outcome_one_copy }}</p></article>
+        <article><div class="lpp-solution-detail__card-top"><span class="lpp-solution-detail__card-icon"><i class="bi bi-images" aria-hidden="true"></i></span><span class="lpp-solution-detail__number" aria-hidden="true">02</span></div><h3>{{ outcome_two }}</h3><p>{{ outcome_two_copy }}</p></article>
+        <article><div class="lpp-solution-detail__card-top"><span class="lpp-solution-detail__card-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span><span class="lpp-solution-detail__number" aria-hidden="true">03</span></div><h3>{{ outcome_three }}</h3><p>{{ outcome_three_copy }}</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="lpp-solution-detail__flow" aria-labelledby="solution-flow-title">
+    <div class="lpp-container">
+      <header class="lpp-solution-detail__section-head"><div><p class="lpp-kicker">One clear path</p><h2 id="solution-flow-title">{{ flow_title }}</h2></div></header>
+      <ol class="lpp-solution-detail__steps">
+        <li><span>01</span><strong>{{ step_one }}</strong></li>
+        <li><span>02</span><strong>{{ step_two }}</strong></li>
+        <li><span>03</span><strong>{{ step_three }}</strong></li>
+        <li><span>04</span><strong>{{ step_four }}</strong></li>
+        <li><span>05</span><strong>{{ step_five }}</strong></li>
+      </ol>
+    </div>
+  </section>
+  <section class="lpp-solution-detail__closing" aria-labelledby="solution-next-title">
+    <div class="lpp-container">
+      <div class="lpp-solution-detail__closing-inner">
+        <div><h2 id="solution-next-title">{{ final_copy }}</h2></div>
+        <div class="lpp-actions">
+          {% if request.user.is_authenticated %}
+          {% if workspace_current.url %}<a class="lpp-button lpp-button--primary" href="{{ workspace_current.url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% elif professional_url %}<a class="lpp-button lpp-button--primary" href="{{ professional_url }}">Open your workspace <span aria-hidden="true">↗</span></a>
+          {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:account-settings' %}">Manage your account <span aria-hidden="true">↗</span></a>{% endif %}
+        {% else %}<a class="lpp-button lpp-button--primary" href="{% url 'accounts:get-started' %}">Start free <span aria-hidden="true">↗</span></a>{% endif %}
+          <a class="lpp-button lpp-button--outline" href="{% url 'core:pricing' %}">View pricing</a>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>

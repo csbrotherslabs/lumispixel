@@ -1,9 +1,10 @@
 """Display-ready records for the Financial Overview operational panels."""
 from django.db.models import DecimalField, ExpressionWrapper, F
-from django.urls import reverse
+from apps.dashboard.workspace_links import reverse
 from django.utils import timezone
 
 from apps.clients.models import ClientInvoice, ClientSession
+from apps.clients.financial_ledger import with_balances
 from apps.dashboard.financial import format_currency
 
 MONEY_FIELD = DecimalField(max_digits=12, decimal_places=2)
@@ -22,10 +23,8 @@ def _booking_for(client, sessions_by_client):
 def financial_operations(profile, currency="USD", today=None):
     """Return capped, owner-scoped upcoming payments and urgent financial issues."""
     today = today or timezone.localdate()
-    balance = ExpressionWrapper(F("total") - F("amount_paid"), output_field=MONEY_FIELD)
-    invoices = (ClientInvoice.objects.for_photographer(profile).select_related("client")
-                .exclude(status__in=(ClientInvoice.Status.PAID, ClientInvoice.Status.VOID))
-                .annotate(balance_due=balance))
+    invoices = with_balances(ClientInvoice.objects.for_photographer(profile).select_related("client")
+                .filter(status__in=("sent", "partially_paid", "paid"))).filter(balance_due__gt=0)
     sessions = (ClientSession.objects.for_photographer(profile).select_related("client")
                 .exclude(status=ClientSession.Status.CANCELLED).order_by("-starts_at"))
     sessions_by_client = {}
@@ -41,7 +40,7 @@ def financial_operations(profile, currency="USD", today=None):
             "avatar": invoice.client.profile_photo.url if invoice.client.profile_photo else "",
             "booking": booking.session_type if booking else "General services",
             "invoice": f"INV-{invoice.pk:06d}", "due_date": invoice.due_date,
-            "amount": format_currency(invoice.balance_due, currency),
+            "amount": format_currency(invoice.balance_due, invoice.currency),
             "status": invoice.get_status_display(), "status_key": invoice.status,
             "timing": "Due today" if days == 0 else f"Due in {days} day{'s' if days != 1 else ''}",
             "invoice_url": f"{reverse('photographer_workspace:transactions')}?invoice={invoice.pk}",
@@ -53,14 +52,14 @@ def financial_operations(profile, currency="USD", today=None):
     def add_issue(invoice, issue, severity, action, age):
         flagged_invoice_ids.add(invoice.pk)
         attention.append({"issue": issue, "subject": str(invoice.client),
-                          "detail": f"INV-{invoice.pk:06d}", "amount": format_currency(invoice.balance_due, currency),
+                          "detail": f"INV-{invoice.pk:06d}", "amount": format_currency(invoice.balance_due, invoice.currency),
                           "age": age, "severity": severity, "severity_label": severity.title(),
                           "action": action, "url": f"{reverse('photographer_workspace:transactions')}?invoice={invoice.pk}"})
 
-    for invoice in invoices.filter(due_date__lt=today).order_by("due_date"):
+    for invoice in invoices.filter(due_date__lt=today).order_by("due_date", "pk")[:PANEL_LIMIT]:
         days = (today - invoice.due_date).days
         add_issue(invoice, "Overdue invoice", "critical" if days >= 30 else "high", "Send payment reminder", f"{days} day{'s' if days != 1 else ''} overdue")
-    for invoice in invoices.filter(due_date=None).order_by("created_at"):
+    for invoice in invoices.filter(due_date=None).order_by("created_at", "pk")[:max(0, PANEL_LIMIT - len(attention))]:
         add_issue(invoice, "Missing due date", "medium", "Add a due date", "Due date not set")
 
     invoiced_clients = set(ClientInvoice.objects.for_photographer(profile).values_list("client_id", flat=True))

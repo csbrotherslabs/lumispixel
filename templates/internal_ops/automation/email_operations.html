@@ -1,0 +1,44 @@
+{% extends "internal_ops/automation/base.html" %}
+{% block title %}Email Operations | LumisPixel Internal{% endblock %}
+{% block page_title %}Email Operations{% endblock %}
+{% block heading %}Email Operations{% endblock %}
+{% block intro %}Review transport acceptance, recipient delivery and provider evidence.{% endblock %}
+{% block workspace %}
+{% if section == "trends" %}{% include "internal_ops/automation/trends.html" %}
+{% elif section == "evidence" %}
+<div class="sh-panel-head"><h2>Reconciliation</h2><form method="get" class="ao-form ao-filter-form"><input type="hidden" name="section" value="evidence">{% include "internal_ops/automation/period.html" %}</form></div>
+<div class="sh-grid-two">
+<section class="sh-panel lp-internal-panel"><h2>Required email intents · {{ missing_intent_count }}</h2>
+<p>Overdue intents without a delivery record.</p>
+{% for intent in missing_intents %}<details><summary>Intent #{{ intent.pk }} · {{ intent.kind|default:"Unclassified" }}</summary><p>{{ intent.created_at }}</p>
+<form class="ao-form ao-action-form" method="post" action="{% url 'internal_ops:email_intent_cancel' intent.pk %}">{% csrf_token %}<label class="ao-field ao-field--wide">Cancellation reason<input name="reason" required maxlength="500"></label><button class="lp-button lp-button--primary lp-button--md">Cancel obligation</button><small class="ao-form-hint">No email is sent and credentials remain unchanged.</small></form></details>
+{% empty %}<p class="ao-empty">No overdue missing intents.</p>{% endfor %}
+{% include "internal_ops/components/keyset_navigation.html" %}</section>
+<section class="sh-panel lp-internal-panel"><h2>Business email reconciliation</h2><p>Records missing expected outbox evidence.</p>
+{% for item in business_missing %}<div class="sh-row"><div><strong>{{ item.kind }}</strong>{% if item.sample_ids %}<small>Sample IDs · {{ item.sample_ids|join:", " }}</small>{% endif %}</div><strong>{{ item.count }}</strong></div>{% empty %}<p class="sh-empty">Reconciliation not configured.</p>{% endfor %}</section>
+</div>
+<section class="sh-panel lp-internal-panel"><h2>Provider evidence</h2><p>{{ events.total }} unique events received over {{ days }} day{{ days|pluralize }} · {{ events.unmatched }} unmatched · {{ suppressions }} currently active suppressions</p>
+{% if event_types %}<div class="sh-actions">{% for item in event_types %}<span class="ao-tag">{{ item.event|title }} · {{ item.total }}</span>{% endfor %}</div>{% endif %}
+{% if recent_events %}<details><summary>Recent events</summary>{% for event in recent_events %}<div class="sh-row"><div><strong>{{ event.event|title }}</strong><small>{{ event.received_at|date:"M j, H:i T" }}</small></div>{% if event.delivery_id %}<a href="{% url 'internal_ops:email_delivery_detail' event.delivery_id %}">Delivery #{{ event.delivery_id }}</a>{% else %}Unmatched{% endif %}</div>{% endfor %}</details>{% endif %}</section>
+{% else %}
+<div class="sh-panel-head">{% include "internal_ops/automation/heartbeat.html" with heartbeat=reconciliation_health label="Reconciliation worker" %}<form class="ao-form ao-filter-form" method="get"><input type="hidden" name="status" value="{{ selected_status }}"><input type="hidden" name="q" value="{{ query }}">{% include "internal_ops/automation/period.html" %}</form></div>
+<section class="sh-kpis ao-overview-kpis" aria-label="Delivery performance">
+{% include "internal_ops/automation/kpi.html" with label="Queued records" value=metrics.total icon="inbox" note="Created in period" %}
+{% include "internal_ops/automation/kpi.html" with label="Accepted" value=metrics.accepted icon="send" note="Transport accepted" %}
+{% include "internal_ops/automation/kpi.html" with label="Fully delivered" value=metrics.delivered icon="envelope-check" note="All recipients" %}
+{% include "internal_ops/automation/kpi.html" with label="Brevo delivery evidence" value=metrics.delivery_evidence_rate percent=True icon="activity" note="Of accepted Brevo records" %}
+</section>
+<div class="sh-grid-two">
+<section class="sh-panel lp-internal-panel"><header class="sh-panel-head"><h2>Current backlog</h2><a href="{% url 'internal_ops:email_exceptions' %}">Review exceptions →</a></header>
+<div class="sh-list"><a class="sh-row" href="{% url 'internal_ops:email_exceptions' %}?status=uncertain">Uncertain outcomes <strong>{{ backlog.uncertain }}</strong></a><a class="sh-row" href="{% url 'internal_ops:email_exceptions' %}?status=terminal">Terminal failures <strong>{{ backlog.dead }}</strong></a><div class="sh-row">Overdue queued records <strong>{{ backlog.overdue }}</strong></div></div></section>
+<section class="sh-panel lp-internal-panel"><h2>Delivery evidence</h2><div class="sh-list">
+<a class="sh-row" href="?days={{ days }}&amp;status=partial_delivery#activity">Partially delivered <strong>{{ metrics.partial_delivery }}</strong></a>
+<a class="sh-row" href="?days={{ days }}&amp;status=provider_failure#activity">Provider failures <strong>{{ metrics.provider_failure }}</strong></a>
+<a class="sh-row" href="?section=evidence&amp;days={{ days }}">Unmatched events <strong>{{ events.unmatched }}</strong></a></div></section></div>
+<section id="activity" class="sh-panel lp-internal-panel"><header class="sh-panel-head"><h2>Email activity</h2><small>{{ deliveries.paginator.count }} matching records</small></header>
+<form class="ao-form ao-filter-form" method="get" action="#activity"><input type="hidden" name="days" value="{{ days }}"><label class="ao-field">Delivery ID<input name="q" value="{{ query }}" maxlength="18" inputmode="numeric"></label><label class="ao-field">Status<select name="status">{% for key,label in filter_labels %}<option value="{{ key }}"{% if selected_status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="lp-button lp-button--outline lp-button--md">Filter</button>{% if query or selected_status != "all" %}<a class="ao-form-clear" href="?days={{ days }}#activity">Clear</a>{% endif %}</form>
+{% if metrics.total %}<details><summary>Period breakdown · {{ metrics.brevo_accepted }} accepted Brevo records</summary><div class="sh-actions">{% for key,label,value in breakdown %}<a class="ao-tag" href="?days={{ days }}&amp;status={{ key }}#activity">{{ label }} · {{ value }}</a>{% endfor %}</div><p>Evidence categories can overlap. Missing delivery evidence alone does not establish failure.</p></details>{% endif %}
+<div class="lp-internal-table-region" role="region" aria-label="Email activity table scroll area" tabindex="0"><table class="lp-internal-table" aria-label="Email activity"><thead><tr><th scope="col">Delivery</th><th scope="col">Created</th><th scope="col">Status</th><th scope="col">Recipient evidence</th><th scope="col">Attempts</th><th scope="col">Details</th></tr></thead><tbody>{% for delivery in deliveries %}<tr><td><strong>#{{ delivery.pk }}</strong><small>{{ delivery.lifecycle_kind|default:"Transactional" }}</small></td><td>{{ delivery.created_at|date:"M j, Y H:i" }}</td><td><span class="ao-tag" data-state="{{ delivery.status }}">{{ delivery.get_status_display }}</span></td><td>{{ delivery.delivered_count }}/{{ delivery.recipient_count }} delivered{% if delivery.has_failure %}<small>Failure evidence</small>{% endif %}{% if delivery.has_deferred %}<small>Deferred evidence</small>{% endif %}{% if delivery.has_complaint %}<small>Complaint evidence</small>{% endif %}</td><td>{{ delivery.attempt_count }}</td><td><a href="{% url 'internal_ops:email_delivery_detail' delivery.pk %}">View details</a>{% if delivery.preview_attempts %}<details><summary>Attempts</summary><p>Accepted: {{ delivery.sent_at|default:"—" }}</p>{% for attempt in delivery.preview_attempts %}<p>#{{ attempt.number }} · {{ attempt.transport }} · {{ attempt.outcome }} · {{ attempt.started_at }} · {% if attempt.error_code %}Failure recorded{% else %}—{% endif %}</p>{% endfor %}</details>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="lp-internal-empty">No matching deliveries.</td></tr>{% endfor %}</tbody></table></div>
+{% if deliveries.has_other_pages %}<nav class="sh-panel-head lp-internal-pagination" aria-label="Delivery pages">{% if deliveries.has_previous %}<a href="?days={{ days }}&amp;status={{ selected_status|urlencode }}&amp;q={{ query|urlencode }}&amp;page={{ deliveries.previous_page_number }}#activity">Previous</a>{% endif %} Page {{ deliveries.number }} of {{ deliveries.paginator.num_pages }} {% if deliveries.has_next %}<a href="?days={{ days }}&amp;status={{ selected_status|urlencode }}&amp;q={{ query|urlencode }}&amp;page={{ deliveries.next_page_number }}#activity">Next</a>{% endif %}</nav>{% endif %}</section>
+
+{% endif %}{% endblock %}

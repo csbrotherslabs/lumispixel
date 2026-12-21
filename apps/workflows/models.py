@@ -51,6 +51,7 @@ class AutomationExecution(models.Model):
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
         RUNNING = "running", "Running"
+        RETRY = "retry", "Retry scheduled"
         SUCCEEDED = "succeeded", "Succeeded"
         SKIPPED = "skipped", "Skipped"
         FAILED = "failed", "Failed"
@@ -70,6 +71,9 @@ class AutomationExecution(models.Model):
     error = models.TextField(blank=True)
     context = models.JSONField(default=dict, blank=True)
     queued_at = models.DateTimeField(auto_now_add=True)
+    attempts = models.PositiveIntegerField(default=0)
+    max_attempts = models.PositiveIntegerField(default=6)
+    available_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
@@ -81,7 +85,23 @@ class AutomationExecution(models.Model):
         indexes = [
             models.Index(fields=["photographer", "-queued_at"], name="workflow_owner_queued"),
             models.Index(fields=["status", "-queued_at"], name="workflow_status_queued"),
+            models.Index(fields=["status", "available_at", "id"], name="iw12_workflow_due_idx"),
+            models.Index(fields=["status", "started_at", "id"], name="iw12_workflow_claim_idx"),
         ]
 
     def __str__(self):
         return f"{self.rule.name}: {self.get_status_display()}"
+
+
+class WorkflowAttempt(models.Model):
+    execution = models.ForeignKey(AutomationExecution, on_delete=models.CASCADE, related_name="attempt_history")
+    number = models.PositiveIntegerField()
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField(null=True, blank=True)
+    outcome = models.CharField(max_length=16, default="running")
+    error_code = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["execution", "number"], name="iw12_workflow_attempt_unique")]
+        indexes = [models.Index(fields=["started_at"], name="iw12_wf_attempt_start_idx"),
+                   models.Index(fields=["finished_at"], name="iw12_wf_attempt_end_idx")]

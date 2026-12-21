@@ -39,3 +39,11 @@ class DeploymentHealthTests(SimpleTestCase):
             socket_connect_timeout=2,
             socket_timeout=2,
         )
+
+
+    @override_settings(GALLERY_STORAGE_BACKEND="b2")
+    def test_readiness_excludes_media_storage(self):
+        with patch("apps.core.health._storage_ready") as storage, patch("apps.core.health.Redis.from_url"):
+            response = self.client.get("/health/ready/")
+        self.assertEqual(response.status_code, 200)
+        storage.assert_not_called()

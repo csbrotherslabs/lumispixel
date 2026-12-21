@@ -14,6 +14,7 @@ class AIWalletWorkspaceTests(TestCase):
             password="strong-test-password",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.user.mark_email_verified()
         self.photographer = PhotographerProfile.objects.create(
             user=self.user,
             display_name="AI Wallet Studio",

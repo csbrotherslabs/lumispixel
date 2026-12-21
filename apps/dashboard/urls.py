@@ -3,6 +3,7 @@ from django.urls import path
 from apps.workflows.views import automation_dashboard
 
 from . import views
+from .role_views import roles
 from .private_gallery_request_views import private_gallery_request_inbox_page
 from .billing_views import billing_account
 from .help_views import workspace_help
@@ -37,6 +38,7 @@ urlpatterns = [
     path("galleries/photos/<int:pk>/comments/<int:comment_pk>/action/", views.gallery_photo_comment_action, name="gallery_photo_comment_action"),
     path("galleries/photos/<int:pk>/media/", views.gallery_photo_media, name="gallery_photo_media"),
     path("galleries/photos/<int:pk>/action/", views.gallery_photo_action, name="gallery_photo_action"),
+    path("galleries/<int:pk>/photos/thumbnail-refresh/", views.gallery_thumbnail_refresh, name="gallery_thumbnail_refresh"),
     path("galleries/<int:pk>/photos/bulk/", views.gallery_photo_bulk_action, name="gallery_photo_bulk_action"),
     path("galleries/<int:pk>/photos/bulk-download/", views.gallery_photo_bulk_download, name="gallery_photo_bulk_download"),
     path("galleries/<int:pk>/edit/", views.edit_gallery, name="edit_gallery"),
@@ -92,6 +94,7 @@ urlpatterns = [
     path("contracts/<int:pk>/", views.contract_detail, name="contract_detail"),
     path("contracts/<int:pk>/customize/", views.contract_detail, name="contract_customize"),
     path("contracts/<int:pk>/preview/", views.contract_preview, name="contract_preview"),
+    path("contracts/<int:pk>/discard/", views.contract_discard, name="contract_discard"),
     path("contracts/<int:pk>/send/", views.contract_send, name="contract_send"),
     path("contracts/<int:pk>/signed-pdf/", views.signed_contract_pdf, name="signed_contract_pdf"),
     path("contracts/<int:pk>/signed-pdf/download/", views.signed_contract_pdf, {"disposition": "attachment"}, name="signed_contract_pdf_download"),
@@ -128,10 +131,13 @@ urlpatterns = [
     path("referrals/", views.module_placeholder, {"module_key": "referrals"}, name="referrals"),
     path("workflows/", automation_dashboard, name="workflows"),
     path("ai-assistant/", views.module_placeholder, {"module_key": "ai_assistant"}, name="ai_assistant"),
+    path("team/roles/", roles, name="team_roles"),
     path("team/", views.team_placeholder, {"page_key": "team_overview"}, name="team_overview"),
     path("team/members/", views.team_placeholder, {"page_key": "team_members"}, name="team_members"),
+    path("team/members/owner/", views.team_owner_detail, name="team_owner_detail"),
     path("team/members/invite/", views.invite_member, name="invite_member"),
     path("team/members/<int:pk>/", views.team_member_detail, name="team_member_detail"),
+    path("team/members/<int:pk>/manage/", views.team_member_detail, {"manage": True}, name="team_member_manage"),
     path("team/invitations/<int:pk>/<str:action>/", views.invitation_action, name="invitation_action"),
     path("team/invitations/accept/<str:token>/", views.invitation_accept, name="invitation_accept"),
     path("team/performance/", views.team_placeholder, {"page_key": "team_performance"}, name="team_performance"),

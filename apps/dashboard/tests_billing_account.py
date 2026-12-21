@@ -14,6 +14,7 @@ class BillingAccountWorkspaceTests(TestCase):
             password="strong-test-password",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
         )
+        self.user.mark_email_verified()
         self.photographer = PhotographerProfile.objects.create(
             user=self.user,
             display_name="Billing Account Studio",
@@ -85,7 +86,7 @@ class BillingAccountWorkspaceTests(TestCase):
         self.assertEqual(subscription.plan.code, "free")
         self.assertContains(response, "The Pro plan is not available for selection yet.")
 
-    def test_customer_selectable_plan_change_endpoint_is_future_safe(self):
+    def test_catalog_flag_alone_cannot_enable_paid_plan_selection(self):
         pro = Plan.objects.get(code="pro")
         pro.customer_selectable = True
         pro.save(update_fields=["customer_selectable", "updated_at"])
@@ -94,8 +95,8 @@ class BillingAccountWorkspaceTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         subscription = Subscription.objects.get(photographer=self.photographer)
-        self.assertEqual(subscription.plan.code, "pro")
-        self.assertContains(response, "Your workspace is now on the Pro plan.")
+        self.assertEqual(subscription.plan.code, "free")
+        self.assertContains(response, "The Pro plan is not available for selection yet.")
 
     def test_billing_page_requires_authentication(self):
         self.client.logout()

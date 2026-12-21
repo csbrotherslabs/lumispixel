@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from apps.galleries.models import GalleryPhoto
+from apps.ai_engine.telemetry import finish_attempt
 from .models import FaceIndexJob
 
 
@@ -34,6 +35,7 @@ def reconcile():
             job.claim_token = None
             job.last_error = "Worker interrupted or timed out"
             job.save(update_fields=["status", "claim_token", "last_error", "updated_at"])
+            finish_attempt("face", job.pk, job.attempts, "interrupted")
             recovered += 1
     if settings.VISUAL_SEARCH_FACE_INDEXING_ENABLED:
         ids = list(FaceIndexJob.objects.filter(status=FaceIndexJob.Status.PENDING).order_by(

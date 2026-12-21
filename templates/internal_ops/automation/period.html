@@ -1,0 +1,1 @@
+<label class="ao-field ao-field--period">Period<select name="days">{% for period in periods %}<option value="{{ period }}"{% if days == period %} selected{% endif %}>{{ period }} day{{ period|pluralize }}</option>{% endfor %}</select></label><button class="lp-button lp-button--outline lp-button--md">Apply</button>

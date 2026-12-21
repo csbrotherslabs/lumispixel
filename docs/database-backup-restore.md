@@ -12,20 +12,13 @@ Production database backups are an operational requirement, not an application-l
 
 ## Logical backup
 
-Run from an authorized environment with the production connection string supplied securely:
-
-    pg_dump --format=custom --no-owner --no-acl --file=lumispixel.dump "$DATABASE_URL"
-
-Do not commit dumps or credentials to the repository.
+Use an authorized provider-native backup or a restricted logical-backup client with a protected libpq password file or equivalent secret mechanism. Pass a non-secret connection identifier to pg_dump, not a password-bearing URI in process arguments. Use custom format, no owner/ACL; keep archives encrypted and outside the repository. Do not commit dumps or credentials.
 
 ## Restore drill
 
-Restore into an isolated, non-production PostgreSQL database:
+Restore into a newly provisioned isolated, non-production PostgreSQL database. For the local logical archive drill use the [IW18 guarded wrapper](operations/iw18-batch-d.md#d1d2--confirmed-legacy-restore-tool-risk-and-correction) with explicit authorization, restricted owner, exact fresh disposable target and exclusive access; no --clean or reuse. Use provider-native restore for approved remote isolated targets; do not bypass the local guard.
 
-    createdb lumispixel_restore_test
-    pg_restore --clean --if-exists --no-owner --no-acl --dbname=lumispixel_restore_test lumispixel.dump
-
-Then point a non-production LumisPixel instance at the restored database and run:
+The local wrapper invokes canonical verification in its isolated child. For separately approved provider restore, independently verify the actual isolated connection and infrastructure settings before invoking the following checks:
 
     python manage.py migrate --check
     python manage.py check

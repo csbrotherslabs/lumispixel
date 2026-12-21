@@ -1,8 +1,38 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}AI Photo Search | LumisPixel{% endblock %}{% block meta_description %}Help clients find relevant photos inside approved galleries with fast, privacy-aware AI-assisted search.{% endblock %}
-{% block body_class %}marketing-page dpp dpp-search{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/product_deep_diverse.css' %}">{% endblock %}
-{% block content %}<div class="dpp-page">
-<section class="dps-hero" aria-labelledby="dps-title"><div class="container dps-hero__grid"><div><a class="dpp-back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left"></i> All products</a><span class="dpp-kicker">AI Photo Search</span><h1 id="dps-title">Find the moment.<br><em>Skip the scroll.</em></h1><p>Find photos faster in galleries you can access.</p><div class="dpp-actions"><a class="btn-one" href="{% url 'accounts:find-photos-placeholder' %}">Find My Photos</a><a class="dpp-link" href="#search-process">How it works <i class="bi bi-arrow-down"></i></a></div></div><div class="dps-radar" aria-label="AI search visualization"><i></i><i></i><i></i><span class="dps-hit dps-hit--one"></span><span class="dps-hit dps-hit--two"></span><span class="dps-hit dps-hit--three"></span><b><small>MATCH</small>98%</b></div></div></section>
-<section class="dps-process" id="search-process" aria-labelledby="dps-process-title"><div class="container"><header><span class="dpp-kicker">Three clear steps</span><h2 id="dps-process-title">A smaller search space.<br><em>A faster answer.</em></h2></header><ol><li><span>01</span><i class="bi bi-shield-lock"></i><h3>Enter an approved gallery</h3><p>Access begins with the photographer’s sharing and privacy settings.</p></li><li><span>02</span><i class="bi bi-person-bounding-box"></i><h3>Provide a reference</h3><p>Use a clear selfie when face-assisted search is enabled.</p></li><li><span>03</span><i class="bi bi-stars"></i><h3>Review likely matches</h3><p>See relevant results without manually scanning every image.</p></li></ol></div></section>
-<section class="dps-trust" aria-labelledby="dps-trust-title"><div class="container dps-trust__grid"><div><span class="dpp-kicker">Privacy is part of the product</span><h2 id="dps-trust-title">Useful intelligence.<br><em>Clear boundaries.</em></h2><p>Photographers decide how a gallery is shared and whether assisted search is available.</p></div><ul><li><i class="bi bi-check2"></i> Search stays within the selected gallery</li><li><i class="bi bi-check2"></i> Availability depends on gallery settings</li><li><i class="bi bi-check2"></i> Access controls remain with the photographer</li></ul></div><div class="container dpp-final"><p>Spend less time searching. Return to the memory.</p><a class="btn-one" href="{% url 'accounts:find-photos-placeholder' %}">Find My Photos</a></div></section>
-</div>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %}page-ai-marketing lpp-public{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public_product_detail.css' %}"><link rel="stylesheet" href="{% static 'css/public_ai_marketing.css' %}">{% endblock %}
+{% block title %}AI Photo Tools | LumisPixel{% endblock %}
+{% block meta_description %}Explore LumisPixel's developing face discovery and semantic search, and planned AI culling and editing assistance.{% endblock %}
+{% block content %}
+<div class="lpp-detail lpp-ai-marketing" data-lpp-ai-marketing="overview">
+  <section class="lpp-detail__hero" data-lpp-theme="dark" data-marketing-hero="ai-photo-tools" aria-labelledby="ai-marketing-title">
+    <div class="lpp-container">
+      <a class="lpp-detail__back" href="{% url 'core:products' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All products</a>
+      <p class="lpp-kicker"><span class="lpp-marketing-desktop-copy">PRODUCTS / AI PHOTO TOOLS</span><span class="lpp-marketing-mobile-copy">Photo intelligence</span></p>
+      <h1 class="lpp-heading" id="ai-marketing-title"><span class="lpp-marketing-desktop-copy">Find, select and refine <em class="lpp-editorial">your photographs.</em></span><span class="lpp-marketing-mobile-copy">AI Photo Tools</span></h1>
+      <p class="lpp-copy"><span class="lpp-marketing-desktop-copy">Explore the intelligent tools we are developing to help clients find photographs and photographers review and prepare their collections.</span><span class="lpp-marketing-mobile-copy">Explore developing search and planned editing tools.</span></p>
+      <p class="lpp-ai-marketing__notice"><i class="bi bi-info-circle" aria-hidden="true"></i> <span class="lpp-marketing-desktop-copy">Development preview. These examples do not run AI. Public release is pending.</span><span class="lpp-marketing-mobile-copy">Development preview only. No live AI yet.</span></p>
+      <div class="lpp-actions"><a class="lpp-button lpp-button--primary" href="{% url 'accounts:find-photos-placeholder' %}">Find my photos <span aria-hidden="true">↗</span></a><a class="lpp-button lpp-button--outline" href="#ai-capabilities">Explore AI tools</a></div>
+    </div>
+  </section>
+  <section class="lpp-detail__features" id="ai-capabilities" aria-labelledby="ai-capabilities-title">
+    <div class="lpp-container">
+      <header class="lpp-detail__section-head"><h2 id="ai-capabilities-title"><span class="lpp-marketing-desktop-copy">Four intelligent capabilities</span><span class="lpp-marketing-mobile-copy">AI capabilities</span></h2><p>Discover what each tool is designed to do.</p></header>
+      <p class="lpp-marketing-rail-hint" aria-hidden="true">Swipe to explore <i class="bi bi-arrow-right" aria-hidden="true"></i></p>
+      <div class="lpp-ai-marketing__grid lpp-marketing-rail" tabindex="0" role="region" aria-labelledby="ai-capabilities-title">
+        {% include "components/public_ai_discovery_cards.html" %}
+        {% include "components/public_ai_production_cards.html" %}
+      </div>
+      <div class="lpp-ai-marketing__more"><a class="lpp-text-link" href="{% url 'ai_engine:editing_culling' %}">Explore editing and culling workflows <span aria-hidden="true">↗</span></a></div>
+    </div>
+  </section>
+  {% include "components/public_ai_boundaries.html" %}
+  <section class="lpp-detail__closing" aria-labelledby="ai-next-title">
+    <div class="lpp-container"><div class="lpp-detail__closing-inner">
+      <div><h2 id="ai-next-title"><span class="lpp-marketing-desktop-copy">Start with your photography workflow.</span><span class="lpp-marketing-mobile-copy">Photographer tools</span></h2><p>Explore the existing workspace while AI capabilities are being developed.</p></div>
+      <div class="lpp-actions">{% include "components/public_photographer_action.html" %}<a class="lpp-text-link" href="{% url 'core:for_photographers' %}">Explore workspace <span aria-hidden="true">↗</span></a></div>
+    </div></div>
+  </section>
+</div>
+{% endblock %}

@@ -2,12 +2,55 @@
 {% load static %}
 {% block title %}Approvals | LumisPixel Internal{% endblock %}
 {% block page_title %}Approvals{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_governance.css' %}"><link rel="stylesheet" href="{% static 'css/internal_operations_polish.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/internal_governance.css' %}">{% endblock %}
+{% block extra_css_after %}<link rel="stylesheet" href="{% static 'css/internal_approvals.css' %}">{% endblock %}
 {% block content %}
-<div class="gov-page opx-page">
-<section class="opx-hero"><div><span class="li-kicker">Governance</span><h1>Approval queue</h1><p>Review and track sensitive internal actions before they are executed.</p></div><div class="opx-hero__aside"><span>Governance controls</span><strong>Approval-backed operations</strong><small>Use the queue to review pending requests, then open the audit trail for the complete internal record.</small><div class="gov-actions"><a class="gov-btn" href="{% url 'internal_ops:audit' %}"><i class="bi bi-shield-check"></i> Audit trail</a><a class="gov-btn is-primary" href="{% url 'internal_ops:approval_create' %}"><i class="bi bi-plus-lg"></i> New request</a></div></div></section>
-<section class="opx-stats gov-stats"><article class="opx-stat"><div class="opx-stat__icon"><i class="bi bi-hourglass-split"></i></div><div><span>Pending approvals</span><strong>{{ pending_count }}</strong><small>Awaiting a governance decision</small></div></article><article class="opx-stat"><div class="opx-stat__icon"><i class="bi bi-exclamation-triangle"></i></div><div><span>High / critical pending</span><strong>{{ high_risk_count }}</strong><small>Highest-risk requests in queue</small></div></article><article class="opx-stat"><div class="opx-stat__icon"><i class="bi bi-person-check"></i></div><div><span>My pending requests</span><strong>{{ my_pending_count }}</strong><small>Requests submitted by you</small></div></article></section>
-<section class="gov-card opx-surface"><form method="get" class="gov-filter opx-filterbar opx-filterbar--governance"><input type="search" name="q" value="{{ query }}" placeholder="Search reference, title, target, requester..."><select name="status"><option value="all">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="risk"><option value="all">All risk levels</option>{% for value,label in risk_choices %}<option value="{{ value }}" {% if selected_risk == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><label class="opx-check"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> My requests</label><button class="gov-btn is-primary" type="submit">Filter</button></form></section>
-<section class="gov-card gov-table-wrap opx-surface"><table class="gov-table"><thead><tr><th>Request</th><th>Risk</th><th>Status</th><th>Requester</th><th>Approver group</th><th>Target</th><th>Created</th></tr></thead><tbody>{% for approval in approvals %}<tr><td><a href="{% url 'internal_ops:approval_detail' approval.reference %}">{{ approval.reference }}</a><br><small>{{ approval.title }}</small></td><td><span class="gov-chip is-{{ approval.risk_level }}">{{ approval.get_risk_level_display }}</span></td><td><span class="gov-chip is-{{ approval.status }}">{{ approval.get_status_display }}</span></td><td>{{ approval.requester_user.display_name|default:approval.requester_user.email }}</td><td>{{ approval.approver_department.name|default:"Executive / administrator" }}</td><td>{{ approval.target_type|default:"—" }}{% if approval.target_id %}<br><small>{{ approval.target_id }}</small>{% endif %}</td><td>{{ approval.created_at|date:"M j, Y g:i A" }}</td></tr>{% empty %}<tr><td colspan="7" class="gov-empty">No approval requests match these filters.</td></tr>{% endfor %}</tbody></table></section>
+<div class="gov-page iw16-approvals">
+  <section class="lp-internal-header lp-internal-header--hero iw16-approval-hero">
+    <div><h1>Approvals</h1><p>Review and track sensitive operational requests.</p></div>
+    <div class="gov-actions iw16-approval-actions">
+      <a class="gov-btn lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:audit' %}"><i class="bi bi-shield-check" aria-hidden="true"></i> Audit trail</a>
+      <a class="gov-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" href="{% url 'internal_ops:approval_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> New request</a>
+    </div>
+  </section>
+  <section class="gov-stats lp-internal-metrics iw16-approval-metrics" aria-label="Approval summary">
+    {% include "photographer_workspace/components/kpi_card.html" with label="Pending approvals" value=pending_count icon="bi-hourglass-split" progress_value=None only %}
+    {% include "photographer_workspace/components/kpi_card.html" with label="High / critical pending" value=high_risk_count icon="bi-exclamation-triangle" progress_value=None only %}
+    {% include "photographer_workspace/components/kpi_card.html" with label="My pending requests" value=my_pending_count icon="bi-person-check" progress_value=None only %}
+  </section>
+  <section class="gov-card lp-internal-panel iw16-approval-register" aria-labelledby="approval-register-heading">
+    <div class="iw16-approval-section"><h2 id="approval-register-heading">Approval requests</h2>{% if has_filters %}<a href="{% url 'internal_ops:approvals' %}" class="iw16-approval-text-link">Clear filters</a>{% endif %}</div>
+    <form method="get" class="gov-filter lp-internal-filters iw16-approval-filter" aria-label="Filter records">
+      <label><span class="lp-sr-only">Search requests</span><input type="search" name="q" value="{{ query }}" placeholder="Search requests..."></label>
+      <label><span class="lp-sr-only">Status</span><select name="status"><option value="all">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label><span class="lp-sr-only">Risk level</span><select name="risk"><option value="all">All risk levels</option>{% for value,label in risk_choices %}<option value="{{ value }}" {% if selected_risk == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="iw16-approval-check"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> My requests</label>
+      <button class="gov-btn is-primary lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">Filter</button>
+    </form>
+    {% if approvals %}
+    <div class="gov-table-wrap lp-internal-table-region" role="region" aria-label="Approval requests table scroll area" tabindex="0">
+      <table class="gov-table lp-internal-table" aria-label="Approval requests">
+        <thead><tr><th scope="col">Request</th><th scope="col">Risk</th><th scope="col">Status</th><th scope="col">Requester</th><th scope="col">Approver group</th><th scope="col">Target</th><th scope="col">Created</th></tr></thead>
+        <tbody>{% for approval in approvals %}
+          <tr><td><a class="iw16-approval-record" href="{% url 'internal_ops:approval_detail' approval.reference %}">{{ approval.reference }}<span>{{ approval.title }}</span></a></td>
+            <td><span class="gov-chip is-{{ approval.risk_level }}">{{ approval.get_risk_level_display }}</span></td>
+            <td><span class="gov-chip is-{{ approval.status }}">{{ approval.get_status_display }}</span></td>
+            <td>{{ approval.requester_user.display_name|default:approval.requester_user.email }}</td>
+            <td>{{ approval.approver_department.name|default:"Executive / administrator" }}</td>
+            <td>{% include "internal_ops/components/approval_target_label.html" with target_type=approval.target_type only %}{% if approval.target_id %}<br><small>{{ approval.target_id }}</small>{% endif %}</td>
+            <td>{{ approval.created_at|date:"M j, Y" }}<br><small>{{ approval.created_at|date:"g:i A" }}</small></td>
+          </tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}
+      {% if has_filters %}
+        {% include "photographer_workspace/components/empty_state.html" with icon="bi-search" title="No matching requests" description="No approval requests match these filters." compact=True only %}
+      {% else %}
+        {% include "photographer_workspace/components/empty_state.html" with icon="bi-clipboard-check" title="No approval requests" description="Requests will appear here when submitted for review." compact=True only %}
+      {% endif %}
+    {% endif %}
+    {% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Record pages" %}
+  </section>
 </div>
 {% endblock %}

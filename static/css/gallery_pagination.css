@@ -1,0 +1,5 @@
+.lp-photo-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:20px auto;padding:12px 16px;max-width:100%;border:1px solid currentColor;border-radius:10px;font-size:14px;color:inherit}
+.lp-photo-pagination>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lp-photo-pagination a{color:inherit;text-decoration:none;border:1px solid currentColor;border-radius:6px;padding:8px 12px}
+.lp-photo-pagination a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.lp-photo-pagination a:hover{text-decoration:underline}

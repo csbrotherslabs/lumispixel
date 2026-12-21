@@ -1,0 +1,58 @@
+{% extends "internal_ops/iw13/base.html" %}
+{% load static %}
+{% block iw13_header %}
+<header class="lp-internal-header lp-internal-header--hero"><div><h1>{{ heading }}</h1><p>{{ description }}</p></div><span class="i13-hero-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span></header>
+{% endblock %}
+{% block iw13_content %}
+<section class="lp-internal-metrics i13-metrics" aria-label="Case summary">
+  {% include "photographer_workspace/components/kpi_card.html" with label="Active cases" value=stats.active icon="bi-inboxes" progress_value=None only %}
+  {% if domain == 'privacy' or domain == 'compliance' %}
+    {% include "photographer_workspace/components/kpi_card.html" with label="Overdue" value=stats.attention icon="bi-clock-history" progress_value=None only %}
+  {% else %}
+    {% include "photographer_workspace/components/kpi_card.html" with label="High / critical" value=stats.attention icon="bi-exclamation-triangle" progress_value=None only %}
+  {% endif %}
+  {% include "photographer_workspace/components/kpi_card.html" with label="Unassigned" value=stats.unassigned icon="bi-person" progress_value=None only %}
+  {% include "photographer_workspace/components/kpi_card.html" with label="Closed" value=stats.closed icon="bi-check2-circle" progress_value=None only %}
+</section>
+<section class="lp-internal-panel i13-panel" aria-labelledby="register-title">
+  <header class="i13-panel-head"><h2 id="register-title">Case register</h2>
+    {% if can_create %}<details class="i13-create" data-i13-create><summary class="lp-button lp-button--primary lp-button--md lp-internal-control"><i class="bi bi-plus-lg" aria-hidden="true"></i> New case</summary>
+      <form class="lp-internal-form i13-create-form" method="post" data-i13-create-form>{% csrf_token %}<input type="hidden" name="action" value="create"><input type="hidden" name="version" value="{{ create_version }}">
+        <div class="i13-field"><label for="new-kind">Classification</label><select id="new-kind" name="kind" required><option value="">Choose classification</option>{% for value,label in kind_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div><div class="i13-create-actions"><button type="button" class="lp-button lp-button--outline lp-button--md lp-internal-control" data-i13-cancel hidden>Cancel</button><button class="lp-button lp-button--primary lp-button--md lp-internal-control" type="submit">Create case</button></div>
+      </form>
+    </details>{% endif %}
+  </header>
+  <form method="get" class="lp-internal-form i13-filter" aria-label="Filter case register">
+    <div class="i13-filter-fields">
+    <div class="i13-field"><label for="i13-status">Status</label><select id="i13-status" name="status"><option value="active"{% if selected_status == 'active' %} selected{% endif %}>Active cases</option><option value="all"{% if selected_status == 'all' %} selected{% endif %}>All statuses</option>{% if domain == 'privacy' or domain == 'compliance' %}<option value="overdue"{% if selected_status == 'overdue' %} selected{% endif %}>Overdue</option>{% endif %}{% for value,label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="i13-field"><label for="i13-kind">Classification</label><select id="i13-kind" name="kind"><option value="">All classifications</option>{% for value,label in kind_choices %}<option value="{{ value }}"{% if selected_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    {% if show_source %}<div class="i13-field"><label for="i13-source">Intake source</label><select id="i13-source" name="source"><option value="">All sources</option><option value="support"{% if selected_source == 'support' %} selected{% endif %}>Support intake</option><option value="biometric"{% if selected_source == 'biometric' %} selected{% endif %}>Biometric deletion</option><option value="unlinked"{% if selected_source == 'unlinked' %} selected{% endif %}>Unlinked intake</option></select></div>{% endif %}
+    </div>
+    <div class="i13-filter-actions"><button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">Apply filters</button>
+    {% if selected_status != 'active' or selected_kind or selected_source %}<a class="lp-button lp-button--ghost lp-button--md lp-internal-control" href="{% url 'internal_ops:iw13_register' domain %}">Reset</a>{% endif %}</div>
+  </form>
+  {% if rows %}
+  <div class="lp-internal-table-region" role="region" aria-label="Case register scroll area" tabindex="0">
+    <table class="lp-internal-table i13-table"><thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">{% if domain == 'privacy' or domain == 'compliance' %}Deadline{% else %}Severity{% endif %}</th><th scope="col">Assigned employee</th><th scope="col">Received</th><th scope="col"><span class="lp-sr-only">Action</span></th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td><a class="i13-case-link" href="{% url 'internal_ops:iw13_detail' domain row.pk %}">{{ row.kind_label }}</a><small>{{ row.pk|slugify|slice:":8"|upper }}{% if row.source_label %} · {{ row.source_label }}{% endif %}</small></td>
+      <td>{% if row.status == 'closed' or row.status == 'resolved' %}{% include "photographer_workspace/components/badge.html" with label=row.status_label variant="success" only %}{% elif row.status == 'escalated' %}{% include "photographer_workspace/components/badge.html" with label=row.status_label variant="warning" only %}{% else %}{% include "photographer_workspace/components/badge.html" with label=row.status_label variant="neutral" only %}{% endif %}</td>
+      <td>{% if domain == 'privacy' or domain == 'compliance' %}{% if row.due_at %}{{ row.due_at|date:"M j, Y" }}{% if row.overdue %}<small class="i13-overdue">Overdue</small>{% endif %}{% else %}Not configured{% endif %}{% else %}{{ row.severity_label }}{% endif %}</td>
+      <td>{{ row.assigned|default:"Unassigned" }}</td><td>{{ row.created_at|date:"M j, Y" }}</td>
+      <td><a class="lp-button lp-button--ghost lp-button--md lp-internal-control" href="{% url 'internal_ops:iw13_detail' domain row.pk %}" aria-label="Open {{ row.kind_label }} {{ row.pk|slugify|slice:':8' }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> View</a></td>
+    </tr>{% endfor %}</tbody></table>
+  </div>
+  {% include "internal_ops/components/keyset_navigation.html" with navigation=navigation page_label="Case pages" %}
+  {% else %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-inboxes" title="No matching cases" description="No authorized cases match the current filters." compact=True only %}{% endif %}
+</section>
+{% if domain == 'security' or domain == 'safety' %}
+<section class="lp-internal-panel i13-panel" aria-labelledby="intake-title">
+  <header class="i13-panel-head"><div><h2 id="intake-title">{% if domain == 'security' %}Recent security observations{% else %}Incoming support referrals{% endif %}</h2><p>{% if domain == 'security' %}Latest unassigned observations within seven days; not confirmed incidents.{% else %}Latest unassigned referrals; not verified findings.{% endif %}</p></div></header>
+  {% if domain == 'security' and not observations_enabled %}<p class="i13-note">New observation capture is disabled. Previously recorded observations may still appear.</p>{% endif %}
+  {% for item in intake %}<div class="i13-intake-row"><div><strong>{{ item.label }}</strong><small>{{ item.at|date:"M j, Y · H:i T" }}</small></div>{% if manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="promote"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="version" value="{{ item.version }}"><button class="lp-button lp-button--outline lp-button--md lp-internal-control" type="submit">Open investigation</button></form>{% endif %}</div>
+  {% empty %}<p class="lp-internal-empty">No pending intake records in the current view.</p>{% endfor %}
+</section>
+{% endif %}
+{% if can_reconcile %}<section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><div><h2>Recover biometric intake</h2><p>Link an existing native request if the governance capture was missed.</p></div></header><form method="post" class="lp-internal-form i13-filter">{% csrf_token %}<input type="hidden" name="action" value="reconcile"><input type="hidden" name="version" value="{{ reconcile_version }}"><div class="i13-filter-fields"><div class="i13-field"><label for="i13-request-id">Native request ID</label><input id="i13-request-id" name="request_id" type="number" min="1" required></div></div><div class="i13-filter-actions"><button type="submit" class="lp-button lp-button--outline lp-button--md lp-internal-control">Reconcile request</button></div></form></section>{% endif %}
+{% if can_create %}<script src="{% static 'js/internal_iw13.js' %}" defer></script>{% endif %}
+{% endblock %}

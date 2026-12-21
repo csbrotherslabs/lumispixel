@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -15,7 +16,7 @@ User = get_user_model()
 TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="lumispixel-support-tests-")
 
 
-@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+@override_settings(MEDIA_ROOT=str(Path(TEST_MEDIA_ROOT) / "public"), PRIVATE_MEDIA_ROOT=str(Path(TEST_MEDIA_ROOT) / "private"))
 class SupportTicketAttachmentTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -52,7 +53,7 @@ class SupportTicketAttachmentTests(TestCase):
 
     def test_customer_can_attach_file_when_opening_ticket(self):
         self.client.force_login(self.customer)
-        upload = SimpleUploadedFile("screenshot.png", b"fake-png-content", content_type="image/png")
+        upload = SimpleUploadedFile("screenshot.png", b"\x89PNG\r\n\x1a\nfixture", content_type="image/png")
         response = self.client.post(reverse("support_help_center"), {
             "category": SupportTicket.Category.TECHNICAL,
             "subject": "Screenshot included",
@@ -70,7 +71,7 @@ class SupportTicketAttachmentTests(TestCase):
     def test_customer_reply_attachment_is_visible_and_secure(self):
         ticket = self._ticket()
         self.client.force_login(self.customer)
-        upload = SimpleUploadedFile("details.pdf", b"pdf-data", content_type="application/pdf")
+        upload = SimpleUploadedFile("details.pdf", b"%PDF-1.4\nfixture", content_type="application/pdf")
         self.client.post(reverse("support_ticket_detail", args=[ticket.reference]), {
             "body": "More details attached.",
             "attachment": upload,
@@ -79,7 +80,9 @@ class SupportTicketAttachmentTests(TestCase):
         page = self.client.get(reverse("support_ticket_detail", args=[ticket.reference]))
         self.assertContains(page, "details.pdf")
         download_url = reverse("support_attachment_download", args=[ticket.reference, attachment.pk])
-        self.assertEqual(self.client.get(download_url).status_code, 200)
+        download = self.client.get(download_url)
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4\nfixture")
 
         self.client.force_login(self.other_customer)
         self.assertEqual(self.client.get(download_url).status_code, 404)
@@ -106,7 +109,7 @@ class SupportTicketAttachmentTests(TestCase):
     def test_staff_public_attachment_is_available_to_ticket_owner(self):
         ticket = self._ticket()
         self.client.force_login(self.staff_user)
-        upload = SimpleUploadedFile("resolution.pdf", b"resolution-data", content_type="application/pdf")
+        upload = SimpleUploadedFile("resolution.pdf", b"%PDF-1.4\nfixture", content_type="application/pdf")
         self.client.post(reverse("internal_ops:ticket_detail", args=[ticket.reference]), {
             "action": "reply",
             "body": "Please review this document.",
@@ -118,10 +121,9 @@ class SupportTicketAttachmentTests(TestCase):
         self.client.force_login(self.customer)
         page = self.client.get(reverse("support_ticket_detail", args=[ticket.reference]))
         self.assertContains(page, "resolution.pdf")
-        self.assertEqual(
-            self.client.get(reverse("support_attachment_download", args=[ticket.reference, attachment.pk])).status_code,
-            200,
-        )
+        download = self.client.get(reverse("support_attachment_download", args=[ticket.reference, attachment.pk]))
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4\nfixture")
 
     def test_unsupported_attachment_type_is_rejected(self):
         self.client.force_login(self.customer)

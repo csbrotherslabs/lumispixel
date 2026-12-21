@@ -1,3 +1,5 @@
+from html.parser import HTMLParser
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -30,7 +32,26 @@ class PhotographerWorkspaceNotificationsNavigationTests(TestCase):
         notifications_url = reverse("notifications:index")
         placeholder_url = reverse("photographer_workspace:notifications")
         self.assertContains(response, f'href="{notifications_url}"', count=3)
-        self.assertContains(response, f'class="lpw-icon-btn" href="{notifications_url}" data-notification-open')
+        class NotificationTriggers(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.triggers = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "a" and "data-notification-open" in attrs:
+                    self.triggers.append(attrs)
+
+        parser = NotificationTriggers()
+        parser.feed(response.content.decode(response.charset))
+        self.assertEqual(len(parser.triggers), 1)
+        trigger = parser.triggers[0]
+        self.assertEqual(trigger.get("href"), notifications_url)
+        self.assertTrue({"lpw-icon-btn", "lp-account-bell"} <= set(trigger.get("class", "").split()))
+        self.assertEqual(trigger.get("aria-controls"), "notification-drawer")
+        self.assertEqual(trigger.get("aria-haspopup"), "dialog")
+        self.assertEqual(trigger.get("aria-expanded"), "false")
+        self.assertContains(response, 'id="notification-drawer"', count=1)
         self.assertNotContains(response, f'href="{placeholder_url}"')
 
     def test_workspace_search_is_labeled_as_navigation_search(self):

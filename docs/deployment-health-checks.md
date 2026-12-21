@@ -14,3 +14,8 @@ B2 and Cloudflare are intentionally not called on every web readiness probe. The
 Email is also excluded from readiness: SMTP failure should degrade notification delivery, not remove the web application from service.
 
 Use provider monitoring and application alerts for B2, Cloudflare, SMTP, Celery worker, and Beat health separately.
+
+
+### IW6 PostgreSQL search prerequisite
+
+Before applying internal_ops migration 0015, have an authorized database administrator connect to the target database and run `CREATE EXTENSION IF NOT EXISTS pg_trgm;`. Verify `SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_trgm';` against that same database. Do not permanently grant database CREATE or superuser rights to the runtime application role. Apply normal Django migrations and verify `python manage.py migrate --check` and `python manage.py check` before running `refresh_customer_command` and `refresh_customer_segments`. Do not fake migration 0015 or manually create the snapshot tables. If a concurrent index build fails, inspect invalid indexes before retrying as described in migration 0015.

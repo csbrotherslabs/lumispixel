@@ -1,0 +1,84 @@
+<div class="lp-workspace-page inv-workspace lp-payment-detail" id="main-content">
+  {% url 'photographer_workspace:transactions' as transactions_url %}
+  <header class="inv-hero">
+    <div class="lp-payment-identity">
+      <nav aria-label="Breadcrumb"><a href="{{ transactions_url }}">Transactions</a> <i class="bi bi-chevron-right" aria-hidden="true"></i> <span aria-current="page">{{ record.reference }}</span></nav>
+      <h1 id="workspace-page-title">{{ record.reference }} <span class="inv-status lp-payment-status--{{ record.status }}">{{ record.status_label }}</span></h1>
+      <p><a href="{{ record.client_url }}">{{ record.client }}</a>{% if record.client.email %} · {{ record.client.email }}{% endif %}</p>
+      <p class="inv-hero-meta">Payment date {{ record.occurred|date:"M j, Y" }} · {{ record.payment_method }} · <a href="{{ record.invoice_url }}">{{ record.invoice_number }}</a>{% if record.booking %} · {{ record.booking.display_title|default:record.booking.session_type }}{% endif %}</p>
+    </div>
+    <div class="inv-hero-actions">
+      <a class="inv-button inv-primary" href="{{ record.invoice_url }}"><i class="bi bi-receipt" aria-hidden="true"></i> View invoice</a>
+      {% if record.booking %}<a class="inv-button inv-booking-link" href="{{ record.booking_url }}"><i class="bi bi-calendar-event" aria-hidden="true"></i> View booking</a>{% endif %}
+      <a class="inv-button inv-booking-link" href="{{ transactions_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to transactions</a>
+    </div>
+  </header>
+  <div class="inv-kpis" aria-label="Payment summary">
+    {% for label,value in record.summary %}
+    <article class="lp-payment-kpi{% if forloop.last and record.status != 'completed' %} lp-payment-kpi--neutral{% endif %}"><i class="bi {% if forloop.first %}bi-credit-card{% elif forloop.last %}bi-wallet2{% else %}bi-percent{% endif %}" aria-hidden="true"></i><div><small>{% if forloop.first %}Recorded payment amount{% elif forloop.last %}Net recorded amount{% else %}{{ label }}{% endif %}</small><strong>{{ value }}</strong></div></article>
+    {% endfor %}
+    <article><i class="bi bi-calendar-event" aria-hidden="true"></i><div><small>Payment date</small><strong>{{ record.occurred|date:"M j, Y" }}</strong></div></article>
+  </div>
+  {% if record.status != "completed" %}<div class="lp-payment-notice" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><p>This payment is {{ record.status_label|lower }}. The recorded amount is not counted as a completed payment.</p></div>{% endif %}
+  <div class="inv-grid">
+    <div class="inv-main">
+      <section class="inv-card" aria-labelledby="payment-details-title">
+        <div class="inv-card-heading"><h2 id="payment-details-title">Payment details</h2></div>
+        <nav class="inv-tabs" aria-label="Payment sections">
+          <a href="?tab=payment"{% if record_tab == 'payment' %} aria-current="page"{% endif %}>Payment</a>
+          <a href="?tab=related"{% if record_tab == 'related' %} aria-current="page"{% endif %}>Related records</a>
+          <a href="?tab=notes"{% if record_tab == 'notes' %} aria-current="page"{% endif %}>Notes</a>
+        </nav>
+        {% if record_tab == "related" %}
+          <h3 class="inv-section-title">Related records</h3>
+          <div class="inv-scroll inv-items"><table><thead><tr><th scope="col">Record</th><th scope="col">Reference</th><th scope="col">Action</th></tr></thead><tbody>
+            <tr><td>Invoice</td><td>{{ record.invoice_number }}</td><td><a class="inv-link" href="{{ record.invoice_url }}">View invoice <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td></tr>
+            {% for related in record.related_records %}<tr><td colspan="2">{{ related.label }}</td><td><a class="inv-link" href="{{ related.url }}">View record <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td></tr>{% empty %}<tr><td colspan="3">No other related transactions.</td></tr>{% endfor %}
+          </tbody></table></div>
+        {% elif record_tab == "notes" %}
+          <h3 class="inv-section-title"><i class="bi bi-sticky" aria-hidden="true"></i> Internal notes</h3>
+          <div class="inv-note">{{ record.notes|default:"No internal notes have been added."|linebreaksbr }}</div>
+        {% else %}
+          <div class="inv-billing-grid">
+            <section class="inv-billing"><h3><i class="bi bi-person" aria-hidden="true"></i> Client and booking</h3>
+              <div class="inv-client"><span class="inv-avatar" aria-hidden="true">{{ record.client.first_name|first|upper }}{{ record.client.last_name|first|upper }}</span><div><strong><a href="{{ record.client_url }}">{{ record.client }}</a></strong><small>Client</small></div></div>
+              {% if record.client.email %}<p><i class="bi bi-envelope" aria-hidden="true"></i> {{ record.client.email }}</p>{% endif %}
+              <dl class="lp-payment-booking"><div><dt>Related booking</dt><dd>{% if record.booking %}<a href="{{ record.booking_url }}">{{ record.booking.display_title|default:record.booking.session_type }}</a>{% else %}No booking linked{% endif %}</dd></div><div><dt>Invoice</dt><dd><a href="{{ record.invoice_url }}">{{ record.invoice_number }}</a></dd></div></dl>
+            </section>
+            <section class="inv-billing"><h3><i class="bi bi-credit-card" aria-hidden="true"></i> Payment information</h3><dl>
+              {% for label,value in record.details %}<div><dt>{{ label }}</dt><dd>{% if value.isoformat %}<time datetime="{{ value|date:'c' }}">{{ value|date:'M j, Y' }}{% if value.hour != None %}, {{ value|time:'g:i A' }}{% endif %}</time>{% else %}{{ value }}{% endif %}</dd></div>{% endfor %}
+              <div><dt>Status</dt><dd><span class="inv-pill inv-{{ record.status }}">{{ record.status_label }}</span></dd></div>
+            </dl></section>
+          </div>
+          <div class="inv-totals lp-payment-totals">
+            <div><h3><i class="bi bi-journal-text" aria-hidden="true"></i> Internal notes</h3><div class="inv-note">{{ record.notes|default:"No internal notes have been added."|linebreaksbr }}</div></div>
+            <section class="inv-summary" aria-labelledby="financial-summary-title"><h3 id="financial-summary-title">Financial summary</h3>
+              <dl>{% for label,value in record.summary %}<div{% if forloop.last %} class="inv-total-line"{% endif %}><dt>{% if forloop.last %}Net recorded amount{% else %}{{ label }}{% endif %}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+              <div class="inv-due{% if record.status != 'completed' %} lp-payment-amount-neutral{% endif %}"><small>Recorded payment amount</small><strong>{{ record.amount }}</strong></div>
+            </section>
+          </div>
+        {% endif %}
+      </section>
+      {% if record_tab != "related" %}<section class="inv-card"><div class="inv-card-heading"><h2><i class="bi bi-link-45deg" aria-hidden="true"></i> Related transactions</h2><a class="inv-link" href="?tab=related">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+      <div class="inv-scroll"><table><thead><tr><th scope="col">Record</th><th scope="col">Action</th></tr></thead><tbody>
+        {% for related in record.related_records|slice:":5" %}<tr><td>{{ related.label }}</td><td><a class="inv-link" href="{{ related.url }}">View record</a></td></tr>{% empty %}<tr><td colspan="2">No other related transactions.</td></tr>{% endfor %}
+      </tbody></table></div></section>{% endif %}
+    </div>
+    <aside class="inv-side" aria-label="Payment context">
+      <section class="inv-card"><h2><i class="bi bi-wallet2" aria-hidden="true"></i> Payment actions</h2>
+        <a class="inv-button inv-primary" href="{{ record.invoice_url }}?tab=payments"><i class="bi bi-credit-card" aria-hidden="true"></i> Manage invoice payments</a>
+        <a class="inv-button" href="{{ record.invoice_url }}?tab=receipts"><i class="bi bi-envelope" aria-hidden="true"></i> View invoice receipts</a>
+        <a class="inv-button" href="{{ record.client_url }}"><i class="bi bi-person" aria-hidden="true"></i> View client</a>
+        {% if record.status != "completed" %}<p class="inv-help lp-payment-action-help">This record is not a completed payment. Use the invoice to review available payment actions.</p>{% endif %}
+      </section>
+      <section class="inv-card"><h2><i class="bi bi-info-circle" aria-hidden="true"></i> Payment status</h2>
+        <span class="inv-pill inv-{{ record.status }}">{{ record.status_label }}</span>
+        <p class="inv-help lp-payment-action-help">{% if record.status == "completed" %}Recorded as completed. Related refunds are listed separately.{% else %}Not counted as a completed payment.{% endif %}</p>
+      </section>
+      <section class="inv-card"><h2><i class="bi bi-activity" aria-hidden="true"></i> Activity timeline</h2><p class="inv-help lp-payment-action-help">Record creation and recent client activity, not a payment-only audit log.</p>
+        <ol class="inv-timeline">{% for event in record.timeline|slice:":3" %}{% include "photographer_workspace/financial/_payment_activity.html" %}{% empty %}<li>No activity yet.</li>{% endfor %}</ol>
+        {% if record.timeline|length > 3 %}<details class="lp-payment-more"><summary>Show older activity <i class="bi bi-chevron-down" aria-hidden="true"></i></summary><ol class="inv-timeline" start="4">{% for event in record.timeline|slice:"3:" %}{% include "photographer_workspace/financial/_payment_activity.html" %}{% endfor %}</ol></details>{% endif %}
+      </section>
+    </aside>
+  </div>
+</div>

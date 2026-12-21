@@ -1,5 +1,7 @@
 from django.contrib import messages
 from django.db.models import Count, Q
+from django.urls import reverse
+from urllib.parse import urlencode
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -10,12 +12,22 @@ from .employee_services import (
     EmployeeInvitationError,
     EmployeeManagementError,
     create_employee,
+    can_manage_employee_target,
     is_employee_manager,
     send_employee_invitation,
     update_employee,
 )
 from .governance import actor_for_request, record_audit
-from .models import Department, EmployeeProfile, InternalAuditEvent
+from .audit_permissions import project_events, summary_rows, visible_audit_events
+from .models import Department, EmployeeProfile, InternalAuditEvent, InternalRole, ApprovalRequest
+from .approval_permissions import visible_approvals
+from .support_integrations import record_summary
+from .intelligence_contracts import fresh_actor
+from .employee_overview import (ACTIVE, SETUP_REQUIRED, filter_directory, workforce_totals,
+                                invitation_summaries, profile_access)
+from .record_permissions import (can_view_employee_private, directory_manager_visible, visible_employees)
+from .access import eligible_employee
+from .pagination import window
 
 
 def _base_context(request, active_nav="employees"):
@@ -29,41 +41,111 @@ def _base_context(request, active_nav="employees"):
 
 
 @internal_employee_required
-def employee_list(request):
-    employees = EmployeeProfile.objects.select_related("user", "department", "role", "manager__user")
-    q = request.GET.get("q", "").strip()
-    department = request.GET.get("department", "all")
-    status = request.GET.get("status", "all")
-    if q:
-        employees = employees.filter(Q(employee_id__icontains=q) | Q(user__email__icontains=q) | Q(user__first_name__icontains=q) | Q(user__last_name__icontains=q) | Q(title__icontains=q))
-    if department != "all":
-        employees = employees.filter(department__code=department)
-    if status != "all":
-        employees = employees.filter(status=status)
+@require_http_methods(["GET", "HEAD"])
+def employee_command(request):
     context = _base_context(request)
+    if not context["can_manage_employees"]:
+        return HttpResponseForbidden("Employee management access is required.")
+    scope = visible_employees(request.user)
+    totals = workforce_totals(scope)
+    directory = reverse("internal_ops:employees")
+    metrics = [
+        ("Total employee records", totals["total_count"], "All employment statuses", {}),
+        ("Active employment", totals["active_count"], "Employment status only", {"status": "active"}),
+        ("Access eligible", totals["eligible_count"], "Organizational eligibility; not sign-in evidence", {"access": "eligible"}),
+        ("Invited", totals["invited_count"], "Invited employment status", {"status": "invited"}),
+        ("Password setup required", totals["setup_required_count"], "Active records with unusable password", {"onboarding": "setup_required"}),
+        ("On leave", totals["leave_count"], "Internal access disabled by status", {"status": "leave"}),
+        ("Suspended", totals["suspended_count"], "Internal access disabled by status", {"status": "suspended"}),
+        ("Terminated", totals["terminated_count"], "Historical employee records", {"status": "terminated"}),
+        ("Eligibility exceptions", totals["assignment_exception_count"], "Active but not organizationally eligible", {"access": "exception"}),
+    ]
+    distribution = list(scope.filter(ACTIVE).order_by().values("department__name", "department__code")
+                        .annotate(count=Count("pk")).order_by("-count", "department__name", "department__code"))
+    for row in distribution:
+        row["url"] = directory + "?" + urlencode({"status": "active", "department": row["department__code"] or "unassigned"})
+    recent = list(scope.filter(Q(status=EmployeeProfile.Status.INVITED) | (ACTIVE & SETUP_REQUIRED))
+                  .select_related("user", "department").order_by("-created_at", "-pk")[:10])
+    evidence = invitation_summaries(recent)
+    for employee in recent:
+        employee.invitation_summary = evidence.get(employee.pk)
+    pending = visible_approvals(request.user).filter(kind=ApprovalRequest.Kind.EMPLOYEE_ACCESS,
+                                                       status=ApprovalRequest.Status.PENDING)
+    metric_icons = ("bi-people", "bi-person-check", "bi-shield-check", "bi-envelope",
+                    "bi-key", "bi-calendar", "bi-person-lock", "bi-person-dash", "bi-shield-exclamation")
     context.update({
-        "employees": employees[:250], "query": q, "selected_department": department, "selected_status": status,
-        "departments": Department.objects.filter(is_active=True).annotate(employee_count=Count("employees")).order_by("name"),
-        "status_choices": EmployeeProfile.Status.choices,
-        "total_count": EmployeeProfile.objects.count(),
-        "active_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.ACTIVE).count(),
-        "invited_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.INVITED).count(),
-        "suspended_count": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.SUSPENDED).count(),
+        "active_workforce_count": totals["active_count"],
+        "people_tab": "overview", "metrics": [
+            {"label": label, "value": value, "description": description, "icon": icon,
+             "url": directory + ("?" + urlencode(params) if params else "")}
+            for (label, value, description, params), icon in zip(metrics, metric_icons)],
+        "department_distribution": distribution,
+        "active_department_count": Department.objects.filter(is_active=True).count(),
+        "recent_onboarding": recent, "pending_access_count": pending.count(),
+        "pending_access_approvals": list(pending.order_by("-created_at", "-pk").values("reference", "created_at")[:5]),
+    })
+    return render(request, "internal_ops/employees/command.html", context)
+
+
+@internal_employee_required
+@require_http_methods(["GET", "HEAD"])
+def employee_list(request):
+    context = _base_context(request)
+    manager = context["can_manage_employees"]
+    scope = visible_employees(request.user)
+    employees, order, filters = filter_directory(request, scope, manager=manager)
+    employees = employees.select_related("user", "department", "role", "manager__user", "manager__department", "manager__role")
+    totals = workforce_totals(scope)
+    if not manager:
+        for key in ("invited_count", "suspended_count", "leave_count", "terminated_count",
+                    "setup_required_count", "assignment_exception_count"):
+            totals[key] = None
+    rows, navigation = window(request, employees, order)
+    for row in rows:
+        row.show_private_access = can_view_employee_private(request.user, row, request.employee_profile)
+        row.show_manager = directory_manager_visible(request.user, row.manager, request.employee_profile)
+        row.can_manage_target = can_manage_employee_target(request.user, row, request.employee_profile)
+    departments = Department.objects.filter(is_active=True)
+    if manager:
+        departments = Department.objects.filter(Q(is_active=True) | Q(pk__in=scope.order_by().values("department_id")))
+    context.update({
+        "people_tab": "directory", "employees": rows, "navigation": navigation,
+        "departments": departments.annotate(employee_count=Count("employees", filter=Q(employees__in=scope))).order_by("name"),
+        "roles": InternalRole.objects.filter(pk__in=scope.order_by().values("role_id")).select_related("department").order_by("name", "pk"),
+        "status_choices": EmployeeProfile.Status.choices, **filters, **totals,
     })
     return render(request, "internal_ops/employees/list.html", context)
 
 
 @internal_employee_required
+@require_http_methods(["GET", "HEAD"])
 def employee_detail(request, employee_id):
-    target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role", "manager__user"), employee_id=employee_id)
+    scope = visible_employees(request.user)
+    target = get_object_or_404(scope.select_related("user", "department", "role", "manager__user", "manager__department", "manager__role"), employee_id=employee_id)
     context = _base_context(request)
+    private = can_view_employee_private(request.user, target, request.employee_profile)
+    reports = scope.filter(manager=target).select_related("user", "department", "role")
+    direct_reports, report_navigation = window(request, reports, ("pk",), key="cursor_reports")
     audit_events = []
+    audit_navigation = {}
     if context["can_manage_employees"]:
-        audit_events = InternalAuditEvent.objects.filter(category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id).select_related("actor__user")[:30]
+        events = summary_rows(visible_audit_events(request.user, InternalAuditEvent.objects.all()).filter(
+            category=InternalAuditEvent.Category.EMPLOYEE, target_type="employee_profile", target_id=target.employee_id))
+        events, audit_navigation = window(request, events, ("-created_at", "-pk"), size=30, key="cursor_audit")
+        audit_events = project_events(events, include_metadata=False)
+    access_details = profile_access(target) if private else None
+    support=record_summary(fresh_actor(request.user),employee_id=target.employee_id) if private else None
     context.update({
-        "target_employee": target,
-        "direct_reports": target.direct_reports.select_related("user", "department", "role").order_by("user__last_name", "user__first_name")[:50],
-        "audit_events": audit_events,
+        "people_tab": "profile", "target_employee": target,
+        "can_manage_target": can_manage_employee_target(request.user, target, request.employee_profile),
+        "direct_reports": direct_reports, "direct_report_count": reports.count(), "report_navigation": report_navigation,
+        "show_private_access": private,
+        "show_manager": directory_manager_visible(request.user, target.manager, request.employee_profile),
+        "target_has_internal_access": eligible_employee(target) or (target.user.is_superuser and target.user.is_active),
+        "access_details": access_details,
+        "invitation_summary": invitation_summaries([target]).get(target.pk) if private else None,
+        "visible_ticket_count": support["total"] if support else None, "support_summary":support,
+        "audit_events": audit_events, "audit_navigation": audit_navigation,
     })
     return render(request, "internal_ops/employees/detail.html", context)
 
@@ -86,10 +168,11 @@ def employee_create(request):
             except EmployeeInvitationError as exc:
                 messages.warning(request, str(exc))
             else:
-                messages.success(request, f"{target.user.display_name} was added and notified.")
+                messages.success(request, f"{target.user.display_name} was added and the invitation was queued.")
             return redirect("internal_ops:employee_detail", employee_id=target.employee_id)
     context = _base_context(request)
     context["form"] = form
+    context["people_tab"] = "employee_form"
     return render(request, "internal_ops/employees/form.html", context)
 
 
@@ -100,6 +183,8 @@ def employee_edit(request, employee_id):
     if not is_employee_manager(request.user, actor):
         return HttpResponseForbidden("You do not have permission to manage LumisPixel employees.")
     target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role", "manager__user"), employee_id=employee_id)
+    if not can_manage_employee_target(request.user, target, actor):
+        return HttpResponseForbidden("You do not have permission to manage this employee.")
     initial = {
         "first_name": target.user.first_name, "last_name": target.user.last_name, "title": target.title,
         "department": target.department_id, "role": target.role_id, "manager": target.manager_id,
@@ -115,7 +200,7 @@ def employee_edit(request, employee_id):
             messages.success(request, "Employee record updated and added to the audit trail.")
             return redirect("internal_ops:employee_detail", employee_id=target.employee_id)
     context = _base_context(request)
-    context.update({"form": form, "target_employee": target, "editing": True})
+    context.update({"form": form, "target_employee": target, "editing": True, "people_tab": "employee_form"})
     return render(request, "internal_ops/employees/form.html", context)
 
 
@@ -125,21 +210,13 @@ def employee_resend_invitation(request, employee_id):
     actor = actor_for_request(request)
     if not is_employee_manager(request.user, actor):
         return HttpResponseForbidden("You do not have permission to manage LumisPixel employees.")
-    target = get_object_or_404(EmployeeProfile.objects.select_related("user"), employee_id=employee_id)
+    target = get_object_or_404(EmployeeProfile.objects.select_related("user", "department", "role"), employee_id=employee_id)
+    if not can_manage_employee_target(request.user, target, actor):
+        return HttpResponseForbidden("You do not have permission to invite this employee.")
     try:
-        send_employee_invitation(request, target, created_user=not target.user.has_usable_password())
+        delivery = send_employee_invitation(request, target, created_user=not target.user.has_usable_password())
     except EmployeeInvitationError as exc:
         messages.warning(request, str(exc))
     else:
-        record_audit(
-            actor=actor,
-            category=InternalAuditEvent.Category.EMPLOYEE,
-            action="employee.invitation.sent",
-            target_type="employee_profile",
-            target_id=target.employee_id,
-            summary=f"Sent employee access email to {target.user.display_name}",
-            reason="Employee access invitation resent",
-            metadata={"actor_user_id": str(request.user.pk), "superuser": request.user.is_superuser},
-        )
-        messages.success(request, "Employee access email sent.")
+        messages.success(request, "Employee access email queued.")
     return redirect("internal_ops:employee_detail", employee_id=target.employee_id)

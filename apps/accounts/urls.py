@@ -2,8 +2,13 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from . import views
+from apps.dashboard.workspace_selection import select_workspace
+from apps.dashboard.professional import professional_dashboard
+from apps.dashboard.professional_schedule import professional_schedule
+from apps.dashboard.professional_assignments import professional_assignments
 from .account_settings import account_settings
-from .recovery import RateLimitedPasswordResetView
+from .recovery import ExistingPasswordResetConfirmView, RateLimitedPasswordResetView
+from apps.internal_ops.employee_setup import EmployeeSetupConfirmView
 
 app_name = "accounts"
 
@@ -14,6 +19,10 @@ urlpatterns = [
     path("accounts/login/", views.login_view, name="login"),
     path("accounts/logout/", views.logout_view, name="logout"),
     path("account/settings/", account_settings, name="account-settings"),
+    path("account/workspace/select/", select_workspace, name="workspace-select"),
+    path("account/professional/", professional_dashboard, name="professional-dashboard"),
+    path("account/professional/schedule/", professional_schedule, name="professional-schedule"),
+    path("account/professional/assignments/", professional_assignments, name="professional-assignments"),
 
     path(
         "accounts/password-reset/",
@@ -33,11 +42,19 @@ urlpatterns = [
     ),
     path(
         "accounts/reset/<uidb64>/<token>/",
-        auth_views.PasswordResetConfirmView.as_view(
+        ExistingPasswordResetConfirmView.as_view(
             template_name="accounts/password_reset_confirm.html",
             success_url=reverse_lazy("accounts:password-reset-complete"),
         ),
         name="password-reset-confirm",
+    ),
+    path(
+        "accounts/employee-setup/<uidb64>/<token>/",
+        EmployeeSetupConfirmView.as_view(
+            template_name="accounts/password_reset_confirm.html",
+            success_url=reverse_lazy("accounts:password-reset-complete"),
+        ),
+        name="employee-setup-confirm",
     ),
     path(
         "accounts/reset/done/",
@@ -53,7 +70,7 @@ urlpatterns = [
     path("accounts/onboarding/photographer/", views.photographer_onboarding_entry, name="photographer-onboarding"),
     path("accounts/enable-photographer-workspace/", views.enable_photographer_workspace, name="enable-photographer-workspace"),
     path("accounts/enable-client-profile/", views.enable_client_profile, name="enable-client-profile"),
-    path("accounts/find-photos/", views.placeholder_view, {"title": "Find My Photos"}, name="find-photos-placeholder"),
+    path("accounts/find-photos/", views.photo_access_guide, name="find-photos-placeholder"),
     path("accounts/marketplace-request/", views.placeholder_view, {"title": "Marketplace Request"}, name="marketplace-request-placeholder"),
     path("accounts/dashboard/client/", views.client_dashboard, name="client-dashboard"),
     path("accounts/dashboard/photographer/", views.placeholder_view, {"title": "Photographer dashboard"}, name="photographer-dashboard"),

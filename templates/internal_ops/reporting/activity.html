@@ -1,0 +1,11 @@
+{% load tz %}{% timezone "UTC" %}
+<section class="lp-internal-panel reporting-panel reporting-record-panel" aria-labelledby="activity-title">
+  <header class="reporting-heading"><div><h2 id="activity-title">Report activity</h2><p>Execution attempts and recovery status.</p></div><a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="{% url 'internal_ops:reporting' %}?tab=library">Open library</a></header>
+  {% if not enabled %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-lock" title="Execution is not enabled" description="Report activity becomes available when generation is enabled in an authorized environment." compact=True only %}
+  {% elif attempts %}
+  <div class="lp-internal-table-region reporting-table-wrap" role="region" aria-label="Execution attempts" tabindex="0"><table class="lp-internal-table reporting-table"><thead><tr><th scope="col">Report</th><th scope="col">Attempt</th><th scope="col">Status</th><th scope="col">Started (UTC)</th><th scope="col">Finished (UTC)</th></tr></thead><tbody>
+  {% for item in attempts %}<tr><td><strong>{{ item.title }}</strong><small>v{{ item.request__definition_version }} · {{ item.request__format|upper }}</small></td><td>{{ item.attempt }}</td><td>{% if item.status == "succeeded" %}{% include "photographer_workspace/components/badge.html" with label="Succeeded" variant="success" only %}{% elif item.status == "failed" %}{% include "photographer_workspace/components/badge.html" with label="Failed" variant="danger" only %}{% else %}{% include "photographer_workspace/components/badge.html" with label=item.status|capfirst variant="neutral" only %}{% endif %}{% if item.failure %}<small>{{ item.failure }}</small>{% endif %}</td><td>{{ item.started_at|date:"M j, Y H:i T" }}</td><td>{{ item.finished_at|date:"M j, Y H:i T"|default:"—" }}</td></tr>{% endfor %}
+  </tbody></table></div><p class="reporting-muted">Up to 50 recent attempts. Recovery controls are in the report library.</p>
+  {% else %}{% include "photographer_workspace/components/empty_state.html" with icon="bi-clock-history" title="No execution attempts" description="Processing history will appear after an authorized report is executed." compact=True only %}{% endif %}
+</section>
+{% endtimezone %}

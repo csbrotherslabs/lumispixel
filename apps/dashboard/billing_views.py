@@ -1,15 +1,17 @@
 from decimal import Decimal
 
 from django.contrib import messages
+from apps.dashboard.workspace_links import reverse, redirect
 from django.db.models import DecimalField, Sum, Value
 from django.db.models.functions import Coalesce
-from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.shortcuts import render
+
 from django.views.decorators.http import require_http_methods
 
 from apps.billing.ai_usage import get_usage_balance
+from apps.billing.commercial_terms import current_terms
 from apps.billing.models import Plan, PlanAllowance, PlanPrice
-from apps.billing.services import PlanUnavailableError, ensure_subscription, select_plan
+from apps.billing.services import PlanUnavailableError, customer_can_select, ensure_subscription, select_plan
 from apps.galleries.models import Gallery
 
 from .views import _dashboard_context, photographer_workspace_required
@@ -74,7 +76,7 @@ def _plan_cards(current_plan):
             "name": plan.name,
             "description": plan.description,
             "is_current": plan.pk == current_plan.pk,
-            "selectable": plan.customer_selectable,
+            "selectable": customer_can_select(plan),
             "price": _price_copy(plan),
             "allowances": [
                 ("Storage", _allowance_display(allowances.get("storage_bytes"))) if allowances.get("storage_bytes") else ("Storage", "—"),
@@ -136,9 +138,13 @@ def billing_account(request):
     plan = subscription.plan
     ai_balance = get_usage_balance(profile)
     entitlements = list(plan.entitlements.filter(enabled=True).order_by("label").values_list("label", flat=True))
+    terms = current_terms(subscription)
     context = _dashboard_context(request, "billing", "Billing & Plan")
     context.update({
         "subscription": subscription,
+        "active_terms": terms.get("active"),
+        "pending_terms": terms.get("pending_payment"),
+        "managed_commercial_terms": bool(terms),
         "current_plan": plan,
         "plan_cards": _plan_cards(plan),
         "storage_summary": _storage_summary(profile, plan),

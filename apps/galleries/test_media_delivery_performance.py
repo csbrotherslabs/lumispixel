@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 from django.test import SimpleTestCase, override_settings
 
 from apps.galleries.media_delivery import signed_media_url
-from apps.galleries.models import GalleryPhoto
+from apps.galleries.models import Gallery, GalleryPhoto
 
 
 @override_settings(
@@ -14,7 +14,8 @@ from apps.galleries.models import GalleryPhoto
 )
 class GalleryMediaDeliveryPerformanceTests(SimpleTestCase):
     def _photo(self):
-        photo = GalleryPhoto(original_name="photo.jpg", file_size=100)
+        gallery = Gallery(pk=2, photographer_id=1)
+        photo = GalleryPhoto(gallery=gallery, photographer_id=1, original_name="photo.jpg", file_size=100)
         photo.file.name = "galleries/1/2/originals/photo.jpg"
         return photo
 
@@ -32,10 +33,17 @@ class GalleryMediaDeliveryPerformanceTests(SimpleTestCase):
 
     def test_unknown_variant_is_rejected(self):
         with self.assertRaises(ValueError):
-            signed_media_url("galleries/photo.jpg", variant="giant")
+            signed_media_url("galleries/1/2/originals/photo.jpg", variant="giant")
 
-    def test_variant_does_not_change_signed_origin_path(self):
-        preview = urlparse(signed_media_url("galleries/photo.jpg", now=100, variant="preview"))
-        original = urlparse(signed_media_url("galleries/photo.jpg", now=100, variant="original"))
+    def test_variant_is_bound_to_signature_without_changing_origin_path(self):
+        preview = urlparse(signed_media_url("galleries/1/2/originals/photo.jpg", now=100, variant="preview"))
+        original = urlparse(signed_media_url("galleries/1/2/originals/photo.jpg", now=100, variant="original"))
         self.assertEqual(preview.path, original.path)
-        self.assertEqual(parse_qs(preview.query)["signature"], parse_qs(original.query)["signature"])
+        self.assertNotEqual(parse_qs(preview.query)["signature"], parse_qs(original.query)["signature"])
+
+    def test_missing_or_mismatched_ownership_does_not_issue_signed_url(self):
+        photo = self._photo()
+        photo.photographer_id = 3
+        self.assertEqual(photo.thumbnail_url, "")
+        photo = GalleryPhoto(file="galleries/1/2/originals/photo.jpg")
+        self.assertEqual(photo.delivery_url, "")

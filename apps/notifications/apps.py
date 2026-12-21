@@ -7,3 +7,4 @@ class NotificationsConfig(AppConfig):
 
     def ready(self):
         from . import signals, event_signals  # noqa: F401
+        from apps.dashboard import assignment_signals  # noqa: F401
