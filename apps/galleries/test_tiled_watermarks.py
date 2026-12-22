@@ -227,10 +227,16 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     for control in controls.all():
                         expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                         expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
-                        expect(control).to_have_css('height', '36px' if compact else '60px')
+                        expect(control).to_have_css('height', '36px' if compact else '66px')
                         expect(control).to_have_css('row-gap', '3px' if compact else '6px')
                         expect(control.locator('svg')).to_have_css('width', '18px' if compact else '26px')
                         self.assertGreaterEqual(control.bounding_box()['height'], 36)
+                        for part in (control.locator('svg'), control.locator('.lp-photo-control__count')):
+                            part_box = part.bounding_box()
+                            panel_box = dock.bounding_box()
+                            self.assertAlmostEqual(part_box['x'] + part_box['width'] / 2,
+                                                   panel_box['x'] + panel_box['width'] / 2,
+                                                   delta=1)
                     card_box, dock_box = card.bounding_box(), dock.bounding_box()
                     self.assertGreaterEqual(dock_box['x'], card_box['x'])
                     self.assertGreaterEqual(dock_box['y'], card_box['y'])

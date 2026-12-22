@@ -130,3 +130,5 @@ required CI gates precede any merge. No PR, CI dispatch or production deployment
   Chromium is unavailable in scratch. No PR, remote CI, merge or deployment.
 
 - Owner reported insufficient visual differentiation. Increase regular dock to 68px width, 60px rows, 26px icons, 14px counters and 12px inset; strengthen separators. Preserve compact tile rules and interaction contracts. Updated browser geometry expectations; actual browser and cache verification remain pending. No CI dispatch, merge or deployment.
+
+- Owner requested slightly taller reaction rows, unchanged icon/count gap and centered favorite control. Regular rows now 66px; normalize form width, padding and centering and center icon/count wrappers. Compact dimensions retained. Browser assertions now check common horizontal centerline. Browser validation pending; no CI dispatch, merge or deployment.
