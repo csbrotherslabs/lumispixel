@@ -65,8 +65,13 @@ jobs:
                 (run.pull_requests || []).some(link => link.number === pr.number &&
                   link.base.sha === pr.base.sha && link.head.sha === pr.head.sha))];
               const states = new Map();
-              // Latest attempt wins; do not let an earlier green rerun mask failure.
-              for (const run of eligible.sort((a, b) => a.id - b.id)) {
+              // GitHub keeps a check-run id across re-run attempts. Read the
+              // latest attempt by timestamp, not id, and never use a stale
+              // failed attempt while a newer attempt is still in progress.
+              for (const run of eligible.sort((a, b) =>
+                Date.parse(a.started_at || a.created_at || 0) -
+                  Date.parse(b.started_at || b.created_at || 0) ||
+                a.id - b.id)) {
                 if (run.name === ownCheck) continue;
                 states.set(run.name, {status: run.status, conclusion: run.conclusion});
               }
