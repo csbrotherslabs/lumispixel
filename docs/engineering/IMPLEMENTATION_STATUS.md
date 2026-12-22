@@ -117,3 +117,14 @@ computed worst-case white counter contrast (13.2:1 over white) passed; Chromium
 launch failed because the executable is missing, so actual responsive and
 keyboard browser acceptance remains pending. Owner visual validation and all
 required CI gates precede any merge. No PR, CI dispatch or production deployment.
+
+- Owner reviewed the first development screenshot and selected the refined
+  unified panel. On the same feature branch, increase regular rows to 50px,
+  icon size to 22px, icon/count gap to 5px, edge inset to 9px and panel radius
+  to 16px; soften separators and shadow. Compact tiles retain 36px rows,
+  a 3px gap and 5px inset, and search retains its 44px minimum row height.
+  The original dark surface, count contrast, interaction and permission
+  contracts remain unchanged. Expanded browser assertions for actual tile
+  size, spacing, icon consistency and edge geometry. Scratch Python compile
+  and CSS structural checks passed. Browser acceptance still pending because
+  Chromium is unavailable in scratch. No PR, remote CI, merge or deployment.

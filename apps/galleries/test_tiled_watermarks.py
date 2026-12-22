@@ -204,19 +204,38 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dock.locator('[data-view-count]')).to_have_text('17')
                     expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(255, 82, 105)')
                     expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
+                    # Responsive sizing must track the actual tile, not just the viewport.
+                    geometry = dock.evaluate("""el => {
+                        const card = el.closest('[data-client-photo]');
+                        const style = getComputedStyle(card);
+                        const bounds = card.getBoundingClientRect();
+                        const panel = el.getBoundingClientRect();
+                        return {
+                            width: parseFloat(style.width) -
+                                (style.boxSizing === 'border-box' ?
+                                ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+                                    .reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0),
+                            right: bounds.left + card.clientLeft + card.clientWidth - panel.right,
+                            bottom: bounds.top + card.clientTop + card.clientHeight - panel.bottom,
+                        };
+                    }""")
+                    compact = geometry['width'] <= 180
+                    inset = 5 if compact else 9
+                    expect(dock).to_have_css('right', f'{inset}px')
+                    expect(dock).to_have_css('bottom', f'{inset}px')
+                    expect(dock).to_have_css('border-radius', '12px' if compact else '16px')
                     for control in controls.all():
                         expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                         expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
+                        expect(control).to_have_css('height', '36px' if compact else '50px')
+                        expect(control).to_have_css('row-gap', '3px' if compact else '5px')
+                        expect(control.locator('svg')).to_have_css('width', '18px' if compact else '22px')
                         self.assertGreaterEqual(control.bounding_box()['height'], 36)
                     card_box, dock_box = card.bounding_box(), dock.bounding_box()
                     self.assertGreaterEqual(dock_box['x'], card_box['x'])
                     self.assertGreaterEqual(dock_box['y'], card_box['y'])
-                    self.assertAlmostEqual(card_box['x'] + card_box['width'],
-                                           dock_box['x'] + dock_box['width'],
-                                           delta=7)
-                    self.assertAlmostEqual(card_box['y'] + card_box['height'],
-                                           dock_box['y'] + dock_box['height'],
-                                           delta=7)
+                    self.assertAlmostEqual(geometry['right'], inset, delta=1)
+                    self.assertAlmostEqual(geometry['bottom'], inset, delta=1)
                     # All controls remain reachable even when the dock has to scroll.
                     view = dock.get_by_role('button', name='View photo full screen', exact=True)
                     view.focus()
