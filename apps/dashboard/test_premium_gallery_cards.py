@@ -71,6 +71,60 @@ class PremiumGalleryCardsTests(TestCase):
         self.assertNotContains(response, "galleries/covers/2026/12/custom.jpg")
         self.assertNotContains(response, "data-gallery-fallback-url")
 
+    @override_settings(GALLERY_STORAGE_BACKEND="b2", MEDIA_DELIVERY_BASE_URL="https://media.example.test",
+                       MEDIA_SIGNING_SECRET="test-card-signing-secret-not-for-production",
+                       GALLERY_STORAGE_ENVIRONMENT="dev", MEDIA_SIGNED_URL_TTL=900)
+    def test_edit_previews_use_current_cover_without_uploading_or_signing_original(self):
+        from django.utils.html import escape
+
+        url = reverse("photographer_workspace:edit_gallery", args=[self.gallery.pk])
+        photo = self._card_photo()
+        # A later eligible image must not override an explicitly selected cover.
+        GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.studio, original_name="other.jpg",
+            file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/other.jpg",
+            status=GalleryPhoto.Status.COMPLETED,
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        cover = response.context["current_cover_url"]
+        self.assertEqual(parse_qs(urlparse(cover).query)["variant"], ["card"])
+        self.assertIn("/originals/card.jpg", urlparse(cover).path)
+        self.assertContains(response, f'src="{escape(cover)}"', count=2)
+        self.assertNotContains(response, "Your cover will appear here")
+        self.assertNotContains(response, reverse("photographer_workspace:gallery_photo_media", args=[photo.pk]))
+        self.gallery.refresh_from_db()
+        self.assertFalse(self.gallery.cover_image)
+        self.assertTrue(GalleryPhoto.objects.get(pk=photo.pk).is_cover)
+
+        Gallery.objects.filter(pk=self.gallery.pk).update(cover_image="galleries/covers/2026/12/custom.jpg")
+        response = self.client.get(url)
+        cover = response.context["current_cover_url"]
+        self.assertEqual(parse_qs(urlparse(cover).query)["variant"], ["thumbnail"])
+        self.assertIn(f"/galleries/covers-v2/{self.gallery.pk}/originals/", urlparse(cover).path)
+        self.assertContains(response, f'src="{escape(cover)}"', count=2)
+        self.assertNotContains(response, "galleries/covers/2026/12/custom.jpg")
+
+    @override_settings(GALLERY_STORAGE_BACKEND="local")
+    def test_edit_cover_fallback_and_empty_gallery(self):
+        from django.utils.html import escape
+
+        url = reverse("photographer_workspace:edit_gallery", args=[self.gallery.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.context["current_cover_url"], "")
+        self.assertContains(response, "Your cover will appear here")
+        photo = self._card_photo()
+        # Without an explicit cover, the card and editor pick an eligible photo.
+        GalleryPhoto.objects.filter(pk=photo.pk).update(is_cover=False)
+        response = self.client.get(url)
+        cover = reverse("photographer_workspace:gallery_card_thumbnail", args=[self.gallery.pk])
+        self.assertEqual(response.context["current_cover_url"], cover)
+        self.assertContains(response, f'src="{escape(cover)}"', count=2)
+        GalleryPhoto.objects.filter(pk=photo.pk).update(is_visible=False)
+        response = self.client.get(url)
+        self.assertEqual(response.context["current_cover_url"], "")
+        self.assertContains(response, "Your cover will appear here")
+
     @override_settings(GALLERY_STORAGE_BACKEND="local")
     def test_local_card_route_only_opens_prebuilt_webp(self):
         from apps.galleries.derivatives import derivative_name

@@ -57,3 +57,5 @@ Gallery library confirmation refinement: approved warm modal with single real pr
 - Corrected 960px derivative generation to current gallery cover only. Cover-specific backfill, dev-only bounded audit/explicit cleanup command, and targeted coverage added. Existing photo derivative keys plus Cloudflare card protocol stay compatible. Full Django tests and actual dev audit/apply remain pending; do not apply until dev writers are stopped and audit reviewed. No production changes.
 
 - Premium gallery card regression correction: consuming the local FileResponse via Django's test client already closes it; removed duplicate manual close and asserted response/stream closure. Owner reported PostgreSQL connection closed during next test setup; this test-only fix preserves all authorization and response assertions. Targeted suite rerun pending.
+
+- Gallery edit cover preview: fixed blank current cover in framing and live preview by using the library's private cover selection and derivative URL; no generation or storage changes. Added focused regression tests; Django runtime validation pending. No merge, PR, production deployment, or discretionary CI.

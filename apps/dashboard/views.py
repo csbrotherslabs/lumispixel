@@ -1490,6 +1490,19 @@ def create_gallery(request):
 def edit_gallery(request, pk):
     profile = request.studio
     gallery = get_object_or_404(_accessible_galleries(request), pk=pk)
+    # Resolve the persisted cover before bound ModelForm validation can mutate
+    # its instance. Match the library's cover selection and private delivery.
+    current_cover_url = ""
+    if gallery.cover_image:
+        current_cover_url = gallery.cover_mobile_url if settings.GALLERY_STORAGE_BACKEND == "b2" else reverse(
+            "photographer_workspace:gallery_card_thumbnail", args=[gallery.pk]
+        )
+    else:
+        photo = card_photo_candidates(_accessible_photos(request).filter(gallery=gallery)).first()
+        if photo:
+            current_cover_url = photo.card_thumbnail_url if settings.GALLERY_STORAGE_BACKEND == "b2" else reverse(
+                "photographer_workspace:gallery_card_thumbnail", args=[gallery.pk]
+            )
     form = GalleryForm(request.POST or None, request.FILES or None, instance=gallery, photographer=profile, access=request.studio_access)
     if request.method == "POST" and form.is_valid():
         previous = {"name": gallery.name, "status": gallery.status, "visibility": gallery.visibility, "design_template": gallery.design_template}
@@ -1503,7 +1516,7 @@ def edit_gallery(request, pk):
         messages.success(request, "Gallery updated.")
         return redirect("photographer_workspace:all_galleries")
     context = _dashboard_context(request, "all_galleries", "Edit Gallery")
-    context.update({"form": form, "gallery": gallery, "form_title": "Edit Gallery", "form_subtitle": "Update gallery details, access, and availability.", "submit_label": "Save Changes"})
+    context.update({"form": form, "gallery": gallery, "current_cover_url": current_cover_url, "form_title": "Edit Gallery", "form_subtitle": "Update gallery details, access, and availability.", "submit_label": "Save Changes"})
     return render(request, "photographer_workspace/galleries/form.html", context)
 
 
