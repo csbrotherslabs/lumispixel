@@ -37,7 +37,17 @@ VISUAL_SEARCH_SEMANTIC_ENABLED = env_bool("VISUAL_SEARCH_SEMANTIC_ENABLED", Fals
 VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED = env_bool("VISUAL_SEARCH_SEMANTIC_POLICY_APPROVED", False)
 VISUAL_SEARCH_SEMANTIC_MODEL_PATH = os.getenv("VISUAL_SEARCH_SEMANTIC_MODEL_PATH", "")
 VISUAL_SEARCH_SEMANTIC_MODEL_VERSION = os.getenv("VISUAL_SEARCH_SEMANTIC_MODEL_VERSION", "clip-v1")
-CELERY_IMPORTS = ("apps.visual_search.semantic_tasks",)
+CELERY_IMPORTS = ("apps.visual_search.semantic_tasks", "apps.visual_search.query_tasks")
+VISUAL_SEARCH_QUERY_BACKEND = os.getenv("VISUAL_SEARCH_QUERY_BACKEND", "local" if DEBUG else "celery")
+if VISUAL_SEARCH_QUERY_BACKEND not in {"local", "celery"}:
+    raise RuntimeError("VISUAL_SEARCH_QUERY_BACKEND must be local or celery.")
+VISUAL_SEARCH_QUERY_TIMEOUT = float(os.getenv("VISUAL_SEARCH_QUERY_TIMEOUT", "10"))
+if not 0 < VISUAL_SEARCH_QUERY_TIMEOUT <= 20:
+    raise RuntimeError("VISUAL_SEARCH_QUERY_TIMEOUT must be between 0 and 20 seconds.")
+from config.ai_task_routing import ai_task_routes
+
+# Enable on every producer only after the dedicated consumer is ready.
+CELERY_AI_QUEUES_ENABLED = env_bool("CELERY_AI_QUEUES_ENABLED", False)
 
 VISUAL_SEARCH_FACE_INDEXING_ENABLED = env_bool("VISUAL_SEARCH_FACE_INDEXING_ENABLED", False)
 VISUAL_SEARCH_SELFIE_API_ENABLED = env_bool("VISUAL_SEARCH_SELFIE_API_ENABLED", False)
@@ -250,6 +260,15 @@ CELERY_TASK_ROUTES = {
     "apps.visual_search.semantic_tasks.index_semantic_photo": {"queue": "visual_index"},
     "apps.visual_search.semantic_tasks.index_semantic_gallery": {"queue": "visual_index"},
 } if CELERY_DEDICATED_QUEUES_ENABLED else {}
+
+# Production AI consumers own every visual-search route when explicitly enabled.
+# Remove overlapping exact routes (Celery resolves exact names before wildcards).
+if CELERY_AI_QUEUES_ENABLED:
+    CELERY_TASK_ROUTES = {
+        task: route for task, route in CELERY_TASK_ROUTES.items()
+        if not task.startswith("apps.visual_search.")
+    }
+    CELERY_TASK_ROUTES.update(ai_task_routes(True))
 
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_ACKS_LATE = True

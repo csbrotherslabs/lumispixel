@@ -6,6 +6,7 @@
 # Python
 env_lumispixel/
 env_lumispixel_old/
+env_lumisface/
 venv/
 .venv/
 __pycache__/
