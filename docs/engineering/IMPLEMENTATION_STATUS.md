@@ -63,3 +63,33 @@ Gallery library confirmation refinement: approved warm modal with single real pr
 - PR #1210 browser CI regression: update the isolated live-preview fixture to supply the resolved `current_cover_url` context, matching the edit view. Preserve all crop geometry, screenshot, zoom, positioning and replacement assertions. Owner reported 11 premium gallery tests passed. Browser rerun pending; no product-code or delivery change.
 
 - PR #1210 PostgreSQL CI: update the legacy IP4 directory contract to require the signed `card` derivative (960px), verify its variant-bound signature and selected photo path, and forbid the removed original proxy fallback. The earlier framing browser and semantic gates passed. No production or application-code change; required CI rerun pending.
+
+### Photographer website mobile refinement — 2026-12-21
+
+New feature from verified dev `50c7e9c10a3ac701120d52d123a3e6ed3b0f7d44` (PR #1210 merged); branch `feature/photographer-website-mobile-responsive`. All six shared themes receive native mobile menu, contained hero photography, compact mobile content and full-card marketing theme rail. Preserve published data, permissions, existing media URLs and desktop layout. No migrations or env settings. Python compile, JS syntax and structural CSS/template checks pass; real Chromium executable missing and Django unavailable in scratch, so new browser and publication checks remain pending. See [mobile design record](../design/photographer-website-mobile.md). No PR, remote CI, merge or production activation.
+
+- Second mobile refinement (2026-12-22 CST): owner approved compact sample
+  disclosure, redundant demo copy removal, expandable service descriptions,
+  contained 16:9 film, shorter spacing, active-only review cards and compact
+  metrics across the six themes. Published authored content and desktop
+  layouts remain intact. Strengthened browser and publication regressions;
+  Python compilation and structural CSS/template checks pass. Django/Chromium
+  execution remains pending in the dev environment. No migrations, environment
+  changes, PR, remote CI, merge or deployment.
+
+- Third mobile refinement (2026-12-22 CST): compact, non-sticky single-row
+  marketing theme toolbar with back chevron, centered theme name and Demo
+  badge across all six themes. Fixed generic mobile column behavior with a
+  scoped grid; existing link target/accessibility and desktop/published
+  contracts unchanged. Browser matrix extended; Python compilation and
+  structural template/CSS/link checks pass. Real browser/Django acceptance
+  remains pending. No PR, CI, merge or deployment.
+
+- PR #1211 browser CI correction: owner log reported seven intermittent
+  toolbar center mismatches and two theme rail start/stretch failures.
+  Restore rail start alignment, preserve full-card snap behavior, and measure
+  toolbar geometry atomically before anchor navigation with all original
+  pixel tolerances intact. Added computed alignment/snap assertions.
+  Python compile, CSS contract and synthetic Node geometry helper checks
+  passed; actual browser acceptance pending required CI rerun. No schema,
+  environment, merge or deployment changes.

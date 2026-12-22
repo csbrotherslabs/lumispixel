@@ -19,7 +19,7 @@
             <button class="showcase-review-card__more" type="button" data-review-more aria-label="Read the full review from {{ review.name }}" hidden>…</button>
           </div>
           <footer class="showcase-review-card__client">
-            <img src="{% if review_image %}{% static review_image %}{% else %}{% static review.image %}{% endif %}" alt="Portrait of {{ review.name }}">
+            <img loading="lazy" decoding="async" src="{% if review_image %}{% static review_image %}{% else %}{% static review.image %}{% endif %}" alt="Portrait of {{ review.name }}">
             <div><strong>{{ review.name }}</strong><span>{{ review.location }} · {% if marketing_demo %}Sample client{% else %}Verified client{% endif %}</span></div>
           </footer>
         </article>

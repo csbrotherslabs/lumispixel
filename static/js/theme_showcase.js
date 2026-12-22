@@ -1,5 +1,19 @@
 (function () {
   "use strict";
+  // The native disclosure also works without JavaScript.
+  var menu = document.querySelector(".lumis-showcase-mobile-menu");
+  if (menu) {
+    menu.addEventListener("click", function (event) {
+      if (event.target.closest("a[href^='#']")) menu.open = false;
+    });
+    menu.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && menu.open) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      }
+    });
+  }
+
   var carousel = document.querySelector("[data-frame-carousel]");
   if (!carousel) return;
 

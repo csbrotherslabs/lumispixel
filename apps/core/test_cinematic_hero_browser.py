@@ -1270,6 +1270,158 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 finally:
                     context.close()
 
+    def test_all_website_theme_mobile_layouts_and_navigation(self):
+        from playwright.sync_api import expect
+        from apps.photographers.themes import THEME_DEFINITIONS
+
+        for width in (320, 375, 390, 430, 768, 1440):
+            context = self.browser.new_context(
+                viewport={"width": width, "height": 844}, reduced_motion="reduce")
+            try:
+                page = context.new_page()
+                for definition in THEME_DEFINITIONS.values():
+                    with self.subTest(width=width, theme=definition["slug"]):
+                        page.goto(self.live_server_url + reverse(
+                            "photographers:public-theme-demo", args=[definition["slug"]]))
+                        expect(page.locator("h1")).to_have_count(1)
+                        self.assertTrue(page.evaluate(
+                            "document.documentElement.scrollWidth <= innerWidth + 1"))
+                        menu = page.locator(".lumis-showcase-mobile-menu")
+                        summary = menu.locator("summary")
+                        if width <= 900:
+                            expect(summary).to_be_visible()
+                            expect(menu.locator("nav")).to_be_hidden()
+                            summary.focus()
+                            summary.press("Enter")
+                            expect(menu.get_by_role("link", name="Contact", exact=True)).to_be_visible()
+                            summary.press("Escape")
+                            expect(menu.locator("nav")).to_be_hidden()
+                            expect(summary).to_be_focused()
+                        else:
+                            expect(menu).to_be_hidden()
+                            expect(page.locator(".lumis-showcase-desktop-nav")).to_be_visible()
+                        if width <= 600:
+                            image = page.locator(".showcase-hero img").first
+                            expect(image).to_have_css("object-fit", "contain")
+                            copy = page.locator(".showcase-hero__content").bounding_box()
+                            picture = image.bounding_box()
+                            self.assertGreaterEqual(copy["y"] + 1, picture["y"] + picture["height"])
+                            expect(page.locator(".showcase-hero__content > a")).to_be_visible()
+                            toolbar = page.locator("[data-public-theme-demo]")
+                            title = toolbar.locator(".showcase-sample-mobile")
+                            back = toolbar.get_by_role("link", name="Back to website themes")
+                            badge = toolbar.locator(".showcase-demo-badge")
+                            expect(title).to_have_text(definition["name"])
+                            expect(title).to_be_visible()
+                            expect(toolbar.locator(".showcase-sample-desktop")).to_be_hidden()
+                            expect(toolbar.locator(".showcase-demo-desktop-label")).to_be_hidden()
+                            expect(back.locator("span:visible")).to_have_text("Themes")
+                            expect(back).to_have_attribute("href", reverse("photographers:websites") + "#website-themes")
+                            expect(badge).to_have_text("Demo")
+                            expect(badge).to_be_visible()
+                            expect(toolbar).to_have_css("display", "grid")
+                            expect(toolbar).to_have_css("position", "relative")
+                            expect(toolbar).to_have_css("align-items", "center")
+                            # Read one layout snapshot. Independent bounding_box calls can
+                            # straddle scroll anchoring or lazy-media layout updates.
+                            bounds, left, middle, right = toolbar.evaluate("""el => {
+                                const rect = node => {
+                                    const {x, y, width, height} = node.getBoundingClientRect();
+                                    return {x, y, width, height};
+                                };
+                                return [el, el.querySelector('.showcase-demo-back'),
+                                    el.querySelector('.showcase-sample-mobile'),
+                                    el.querySelector('.showcase-demo-badge')].map(rect);
+                            }""")
+                            self.assertGreaterEqual(left["height"], 44)
+                            self.assertAlmostEqual(middle["x"] + middle["width"] / 2,
+                                                   bounds["x"] + bounds["width"] / 2, delta=1)
+                            for item in (left, middle, right):
+                                self.assertAlmostEqual(item["y"] + item["height"] / 2,
+                                                       bounds["y"] + (bounds["height"] - 1) / 2, delta=1)
+                            self.assertLessEqual(left["x"] + left["width"], middle["x"])
+                            self.assertLessEqual(middle["x"] + middle["width"], right["x"])
+                            self.assertGreaterEqual(bounds["height"], 56)
+                            self.assertLessEqual(bounds["height"], 58)
+                            back.focus()
+                            expect(back).to_be_focused()
+                            expect(page.locator(".showcase-hero__content > span")).to_be_hidden()
+                            expect(page.locator(".showcase-hero__content > p")).to_be_hidden()
+                            for card in page.locator(".showcase-service-card").all():
+                                self.assertLess(card.bounding_box()["height"], 120)
+                                details = card.locator(".showcase-service-mobile-details")
+                                expect(details.locator("summary")).to_be_visible()
+                                expect(details.locator("p")).to_be_hidden()
+                                details.locator("summary").press("Enter")
+                                expect(details.locator("p")).to_be_visible()
+                                details.locator("summary").click()
+                                expect(details.locator("p")).to_be_hidden()
+                            for video in page.locator(".showcase-films__media video").all():
+                                bounds = video.bounding_box()
+                                self.assertAlmostEqual(bounds["height"], bounds["width"] * 9 / 16, delta=2)
+                            for stats in page.locator(".showcase-stats dl").all():
+                                metrics = stats.locator("div").all()
+                                if len(metrics) == 3:
+                                    ys = [metric.bounding_box()["y"] for metric in metrics]
+                                    self.assertLessEqual(max(ys) - min(ys), 1)
+                            for carousel in page.locator("[data-review-carousel]").all():
+                                expect(carousel.locator("[data-review-slide]:visible")).to_have_count(1)
+                                carousel.locator("[data-review-next]").click()
+                                expect(carousel.locator("[data-review-slide]:visible")).to_have_count(1)
+                        else:
+                            expect(page.locator(".showcase-sample-mobile")).to_be_hidden()
+                            expect(page.locator(".showcase-sample-desktop")).to_be_visible()
+                            expect(page.locator(".showcase-demo-badge")).to_be_hidden()
+                            expect(page.locator(".showcase-demo-desktop-label")).to_be_visible()
+                            expect(page.locator(".showcase-hero__content > p")).to_be_visible()
+                            for details in page.locator(".showcase-service-mobile-details").all():
+                                expect(details).to_be_hidden()
+                            for copy in page.locator(".showcase-service-desktop-copy").all():
+                                expect(copy.locator("p")).to_be_visible()
+                        # Exercise anchor navigation after layout assertions so the
+                        # non-sticky toolbar is measured before leaving the top of the page.
+                        if width <= 900:
+                            summary.click()
+                            menu.get_by_role("link", name="Contact", exact=True).click()
+                            expect(menu.locator("nav")).to_be_hidden()
+                            expect(page).to_have_url(self.live_server_url + reverse(
+                                "photographers:public-theme-demo", args=[definition["slug"]]) + "#contact")
+            finally:
+                context.close()
+
+    def test_mobile_theme_navigation_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 320, "height": 720},
+                                           java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("photographers:public-theme-demo", args=["frame"]))
+            menu = page.locator(".lumis-showcase-mobile-menu")
+            menu.locator("summary").click()
+            expect(menu.get_by_role("link", name="Contact", exact=True)).to_be_visible()
+            menu.get_by_role("link", name="Contact", exact=True).click()
+            expect(page).to_have_url(self.live_server_url + reverse(
+                "photographers:public-theme-demo", args=["frame"]) + "#contact")
+        finally:
+            context.close()
+
+    def test_mobile_service_disclosures_work_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 320, "height": 720},
+                                           java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse(
+                "photographers:public-theme-demo", args=["narrative"]))
+            details = page.locator(".showcase-service-mobile-details").first
+            expect(details.locator("p")).to_be_hidden()
+            details.locator("summary").click()
+            expect(details.locator("p")).to_be_visible()
+            details.locator("summary").press("Enter")
+            expect(details.locator("p")).to_be_hidden()
+        finally:
+            context.close()
+
     def test_client_marketing_and_access_guide_responsive(self):
         from playwright.sync_api import expect
         for width, scripts in ((1440, True), (390, True), (320, False)):
@@ -1492,6 +1644,11 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             for rail in root.locator(".lpp-marketing-rail").all():
                                 expect(rail).to_have_css("align-items", "start")
                                 expect(rail).to_have_css("overflow-x", "auto")
+                            if route == "photographers:websites":
+                                theme_rail = root.locator(".lpp-collection__grid.lpp-marketing-rail")
+                                expect(theme_rail).to_have_css("scroll-snap-type", "x mandatory")
+                                for theme_card in theme_rail.locator(".lpp-collection__card").all():
+                                    expect(theme_card).to_have_css("scroll-snap-align", "start")
                             for card in root.locator(".lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card)").all():
                                 expect(card).to_have_css("align-self", "start")
                                 actions = card.locator(":scope > a, :scope > .lpp-detail__feature-links, :scope > .lpp-products__card-action")
