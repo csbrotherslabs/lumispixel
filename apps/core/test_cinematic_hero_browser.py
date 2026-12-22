@@ -1312,8 +1312,40 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             picture = image.bounding_box()
                             self.assertGreaterEqual(copy["y"] + 1, picture["y"] + picture["height"])
                             expect(page.locator(".showcase-hero__content > a")).to_be_visible()
+                            expect(page.locator(".showcase-sample-mobile")).to_be_visible()
+                            expect(page.locator(".showcase-sample-desktop")).to_be_hidden()
+                            expect(page.locator(".showcase-hero__content > span")).to_be_hidden()
+                            expect(page.locator(".showcase-hero__content > p")).to_be_hidden()
+                            self.assertLessEqual(page.locator("[data-public-theme-demo]").bounding_box()["height"], 58)
                             for card in page.locator(".showcase-service-card").all():
-                                self.assertLess(card.bounding_box()["height"], 300)
+                                self.assertLess(card.bounding_box()["height"], 120)
+                                details = card.locator(".showcase-service-mobile-details")
+                                expect(details.locator("summary")).to_be_visible()
+                                expect(details.locator("p")).to_be_hidden()
+                                details.locator("summary").press("Enter")
+                                expect(details.locator("p")).to_be_visible()
+                                details.locator("summary").click()
+                                expect(details.locator("p")).to_be_hidden()
+                            for video in page.locator(".showcase-films__media video").all():
+                                bounds = video.bounding_box()
+                                self.assertAlmostEqual(bounds["height"], bounds["width"] * 9 / 16, delta=2)
+                            for stats in page.locator(".showcase-stats dl").all():
+                                metrics = stats.locator("div").all()
+                                if len(metrics) == 3:
+                                    ys = [metric.bounding_box()["y"] for metric in metrics]
+                                    self.assertLessEqual(max(ys) - min(ys), 1)
+                            for carousel in page.locator("[data-review-carousel]").all():
+                                expect(carousel.locator("[data-review-slide]:visible")).to_have_count(1)
+                                carousel.locator("[data-review-next]").click()
+                                expect(carousel.locator("[data-review-slide]:visible")).to_have_count(1)
+                        else:
+                            expect(page.locator(".showcase-sample-mobile")).to_be_hidden()
+                            expect(page.locator(".showcase-sample-desktop")).to_be_visible()
+                            expect(page.locator(".showcase-hero__content > p")).to_be_visible()
+                            for details in page.locator(".showcase-service-mobile-details").all():
+                                expect(details).to_be_hidden()
+                            for copy in page.locator(".showcase-service-desktop-copy").all():
+                                expect(copy.locator("p")).to_be_visible()
             finally:
                 context.close()
 
@@ -1330,6 +1362,23 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
             menu.get_by_role("link", name="Contact", exact=True).click()
             expect(page).to_have_url(self.live_server_url + reverse(
                 "photographers:public-theme-demo", args=["frame"]) + "#contact")
+        finally:
+            context.close()
+
+    def test_mobile_service_disclosures_work_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 320, "height": 720},
+                                           java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse(
+                "photographers:public-theme-demo", args=["narrative"]))
+            details = page.locator(".showcase-service-mobile-details").first
+            expect(details.locator("p")).to_be_hidden()
+            details.locator("summary").click()
+            expect(details.locator("p")).to_be_visible()
+            details.locator("summary").press("Enter")
+            expect(details.locator("p")).to_be_hidden()
         finally:
             context.close()
 

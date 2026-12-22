@@ -11,10 +11,14 @@
       {% for service in demo.services %}
       <article class="showcase-service-card">
         <div class="showcase-service-card__icon"><i class="bi {{ service.icon }}" aria-hidden="true"></i></div>
-        <div class="showcase-service-card__copy">
+        <div class="showcase-service-card__copy showcase-service-desktop-copy">
           <h3>{{ service.name }}</h3>
           <p>{{ service.description }}</p>
         </div>
+        <details class="showcase-service-mobile-details">
+          <summary><span>{{ service.name }}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>{{ service.description }}</p>
+        </details>
         <span class="showcase-service-card__number">{{ forloop.counter|stringformat:"02d" }}</span>
       </article>
       {% endfor %}

@@ -40,3 +40,26 @@ shared stylesheet and disclosure without a fictional banner. Published site
 visual acceptance and actual mobile photographs/contrast remain to be checked
 by owner. Run existing required CI after visual review/authorization; no PR
 or merge at this stage. Revert feature commit to undo; no data migration.
+
+## Second mobile refinement — 2026-12-22 CST
+
+Owner requested a lighter, less text-heavy phone layout following a review of
+the first mobile pass. Implemented across the same six shared themes at
+600px and below: compact fictional-preview disclosure, shorter section spacing,
+removal of redundant sample eyebrows/introductions and metadata, a clearer
+hero action, native expandable demo service descriptions, retained portfolio
+project names, contained 16:9 film player and caption, compact review/rating
+presentation with only the active slide participating in layout, and a single
+row of three demonstration metrics. The desktop copy and layouts are retained.
+Published sites keep photographer-authored introductions, descriptions,
+verified ratings/reviews, booking/contact links and section order; only
+duplicated brand labels are suppressed on phones (except Panorama's hero,
+where the header carries platform attribution).
+
+Regression coverage extends the six-width/six-theme browser matrix and adds a
+no-JS service-disclosure case and a published authored-introduction assertion.
+Python compile and structural CSS/shared-template checks passed in scratch.
+Django and a runnable Chromium binary are not available here; application and
+visual browser validation remain pending, including the owner's mobile review.
+No new schema, settings, media assets, or deployment changes. No PR or
+discretionary CI; remain on the existing feature branch until owner acceptance.
