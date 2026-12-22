@@ -59,3 +59,5 @@ Gallery library confirmation refinement: approved warm modal with single real pr
 - Premium gallery card regression correction: consuming the local FileResponse via Django's test client already closes it; removed duplicate manual close and asserted response/stream closure. Owner reported PostgreSQL connection closed during next test setup; this test-only fix preserves all authorization and response assertions. Targeted suite rerun pending.
 
 - Gallery edit cover preview: fixed blank current cover in framing and live preview by using the library's private cover selection and derivative URL; no generation or storage changes. Added focused regression tests; Django runtime validation pending. No merge, PR, production deployment, or discretionary CI.
+
+- PR #1210 browser CI regression: update the isolated live-preview fixture to supply the resolved `current_cover_url` context, matching the edit view. Preserve all crop geometry, screenshot, zoom, positioning and replacement assertions. Owner reported 11 premium gallery tests passed. Browser rerun pending; no product-code or delivery change.
