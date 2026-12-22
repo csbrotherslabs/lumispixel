@@ -71,9 +71,20 @@
  color:#fff;fill:none;stroke:currentColor;stroke-width:1.8;
  stroke-linecap:round;stroke-linejoin:round;
 }
-[data-client-photo] .lp-photo-actions [data-favorite-icon]{color:#ff8594}
+/* Premium palette: retain white counters and existing action geometry. */
+[data-client-photo] .lp-photo-actions [data-favorite-form] .lp-photo-control{--lp-action-accent:#FB8B9C}
+[data-client-photo] .lp-photo-actions [data-photo-download].lp-photo-control{--lp-action-accent:#86D9B4}
+[data-client-photo] .lp-photo-actions [data-comment-toggle]{--lp-action-accent:#C4B0F5}
+[data-client-photo] .lp-photo-actions [data-full-view]{--lp-action-accent:#8ECBF5}
+[data-client-photo] .lp-photo-actions .lp-photo-control .lp-photo-action__icon{
+ color:var(--lp-action-accent,#fff);
+}
 [data-client-photo] .lp-photo-actions [data-favorite-icon].is-filled{
- color:#ff5269;fill:currentColor;
+ color:#FB8B9C;fill:currentColor;
+}
+[data-client-photo] .lp-photo-actions .lp-photo-control:hover .lp-photo-action__icon,
+[data-client-photo] .lp-photo-actions .lp-photo-control:focus-visible .lp-photo-action__icon{
+ filter:drop-shadow(0 0 3px var(--lp-action-accent,#fff));
 }
 .lp-photo-actions .lp-photo-control__label{display:none}
 .lp-photo-actions .lp-photo-control__count{
