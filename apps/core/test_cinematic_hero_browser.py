@@ -1270,6 +1270,69 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                 finally:
                     context.close()
 
+    def test_all_website_theme_mobile_layouts_and_navigation(self):
+        from playwright.sync_api import expect
+        from apps.photographers.themes import THEME_DEFINITIONS
+
+        for width in (320, 375, 390, 430, 768, 1440):
+            context = self.browser.new_context(
+                viewport={"width": width, "height": 844}, reduced_motion="reduce")
+            try:
+                page = context.new_page()
+                for definition in THEME_DEFINITIONS.values():
+                    with self.subTest(width=width, theme=definition["slug"]):
+                        page.goto(self.live_server_url + reverse(
+                            "photographers:public-theme-demo", args=[definition["slug"]]))
+                        expect(page.locator("h1")).to_have_count(1)
+                        self.assertTrue(page.evaluate(
+                            "document.documentElement.scrollWidth <= innerWidth + 1"))
+                        menu = page.locator(".lumis-showcase-mobile-menu")
+                        summary = menu.locator("summary")
+                        if width <= 900:
+                            expect(summary).to_be_visible()
+                            expect(menu.locator("nav")).to_be_hidden()
+                            summary.focus()
+                            summary.press("Enter")
+                            expect(menu.get_by_role("link", name="Contact", exact=True)).to_be_visible()
+                            summary.press("Escape")
+                            expect(menu.locator("nav")).to_be_hidden()
+                            expect(summary).to_be_focused()
+                            summary.click()
+                            menu.get_by_role("link", name="Contact", exact=True).click()
+                            expect(menu.locator("nav")).to_be_hidden()
+                            expect(page).to_have_url(self.live_server_url + reverse(
+                                "photographers:public-theme-demo", args=[definition["slug"]]) + "#contact")
+                        else:
+                            expect(menu).to_be_hidden()
+                            expect(page.locator(".lumis-showcase-desktop-nav")).to_be_visible()
+                        if width <= 600:
+                            image = page.locator(".showcase-hero img").first
+                            expect(image).to_have_css("object-fit", "contain")
+                            copy = page.locator(".showcase-hero__content").bounding_box()
+                            picture = image.bounding_box()
+                            self.assertGreaterEqual(copy["y"] + 1, picture["y"] + picture["height"])
+                            expect(page.locator(".showcase-hero__content > a")).to_be_visible()
+                            for card in page.locator(".showcase-service-card").all():
+                                self.assertLess(card.bounding_box()["height"], 300)
+            finally:
+                context.close()
+
+    def test_mobile_theme_navigation_without_javascript(self):
+        from playwright.sync_api import expect
+        context = self.browser.new_context(viewport={"width": 320, "height": 720},
+                                           java_script_enabled=False)
+        try:
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("photographers:public-theme-demo", args=["frame"]))
+            menu = page.locator(".lumis-showcase-mobile-menu")
+            menu.locator("summary").click()
+            expect(menu.get_by_role("link", name="Contact", exact=True)).to_be_visible()
+            menu.get_by_role("link", name="Contact", exact=True).click()
+            expect(page).to_have_url(self.live_server_url + reverse(
+                "photographers:public-theme-demo", args=["frame"]) + "#contact")
+        finally:
+            context.close()
+
     def test_client_marketing_and_access_guide_responsive(self):
         from playwright.sync_api import expect
         for width, scripts in ((1440, True), (390, True), (320, False)):

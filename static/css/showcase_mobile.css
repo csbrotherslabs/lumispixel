@@ -1,0 +1,204 @@
+/* Shared mobile layout for sample, onboarding, draft and published sites.
+   Loaded after theme-specific styles; desktop styling is intentionally unchanged. */
+.lumis-showcase-mobile-menu { display: none; }
+
+@media (max-width: 1100px) {
+  /* Panorama already hides desktop navigation at 1100px. */
+  .lumis-showcase-page.lumis-public-site.lumis-showcase--panorama .lumis-showcase-nav {
+    position: relative; top: auto; grid-template-columns: minmax(0,1fr) auto auto;
+    gap: 12px; background: #141413; padding: 12px 20px;
+  }
+  .lumis-public-site.lumis-showcase--panorama .lumis-showcase-mobile-menu { display: block; }
+}
+
+@media (max-width: 900px) {
+  .lumis-showcase-page .lumis-preview-bar {
+    position: relative; min-height: 0; padding: 10px 16px;
+    gap: 6px 12px; align-items: center; font-size: 12px; line-height: 1.4;
+  }
+  .lumis-showcase-page .lumis-preview-bar strong { flex: 1 1 100%; }
+  .lumis-showcase-page .lumis-preview-bar a { margin: 0; min-height: 44px; display: inline-flex; align-items: center; padding-block: 8px; }
+  .lumis-showcase-page .lumis-showcase-nav {
+    position: relative; top: auto; grid-template-columns: minmax(0,1fr) auto auto;
+    gap: 12px; padding: 12px 20px; background: #141413;
+  }
+  .lumis-showcase-page .lumis-showcase-mobile-menu { display: block; }
+  .lumis-showcase-page .showcase-hero { padding-top: 48px; }
+  .lumis-showcase-page .showcase-hero__content { min-width: 0; }
+}
+@media (max-width: 1100px) {
+  .lumis-showcase-mobile-menu summary {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; min-height: 44px; padding: 0 10px;
+    border: 1px solid #ffffff65; border-radius: 6px;
+    list-style: none; font-size: 13px; color: #fff;
+  }
+  .lumis-showcase-mobile-menu summary::-webkit-details-marker { display: none; }
+  .lumis-showcase-page .lumis-showcase-nav .lumis-showcase-mobile-menu nav {
+    position: absolute; inset: 100% 0 auto; display: none;
+    grid-template-columns: minmax(0,1fr); gap: 0;
+    background: #141413; padding: 8px 20px 16px;
+    max-height: 60vh; overflow-y: auto; color: #fff;
+    box-shadow: 0 10px 20px #0004;
+  }
+  .lumis-showcase-page .lumis-showcase-nav .lumis-showcase-mobile-menu[open] nav { display: grid; justify-content: stretch; }
+  .lumis-showcase-mobile-menu nav a {
+    display: flex; align-items: center; min-height: 44px;
+    padding: 8px 0; border-bottom: 1px solid #ffffff25;
+    font-size: 14px; letter-spacing: .02em; text-transform: none;
+    overflow-wrap: anywhere;
+  }
+  .lumis-showcase-mobile-menu :is(summary,a):focus-visible {
+    outline: 2px solid white; outline-offset: -2px;
+  }
+}
+@media (max-width: 600px) {
+  .lumis-showcase-page { --mobile-gutter: clamp(16px,5vw,24px); --mobile-section: 44px; }
+  .lumis-showcase-page main > section { min-width: 0; overflow-wrap: anywhere; }
+  .lumis-showcase-page .lumis-showcase-nav,
+  .lumis-showcase-page.lumis-public-site.lumis-showcase--panorama .lumis-showcase-nav {
+    padding: 10px var(--mobile-gutter); gap: 10px;
+  }
+  .lumis-showcase-page .lumis-showcase-brand {
+    min-width: 0; font-size: clamp(12px,3.8vw,16px); line-height: 1.25;
+    overflow-wrap: anywhere; letter-spacing: .045em;
+  }
+  .lumis-showcase-page .lumis-showcase-inquire {
+    display: inline-flex; align-items: center; min-height: 44px;
+    font-size: 13px; padding: 0; border-bottom: 0; text-decoration: underline;
+  }
+  /* Separate photographs from copy on phones. Never crop the photographer's
+     subject into a desktop-style tall background; retain original composition. */
+  .lumis-showcase-page .showcase-hero,
+  .lumis-public-site.lumis-showcase--panorama .showcase-hero {
+    display: flex; flex-direction: column; align-items: stretch;
+    min-height: 0; height: auto; padding: 0; gap: 0; background: #191817;
+  }
+  .lumis-showcase-page .showcase-hero > img {
+    position: static; width: 100%; height: auto; max-height: 52svh;
+    object-fit: contain; background: #191817;
+  }
+  .lumis-showcase-page main img[hidden] { display: none; }
+  .lumis-showcase-page .showcase-hero__shade { display: none; }
+  .lumis-showcase-page .showcase-hero__content,
+  .lumis-public-site.lumis-showcase--panorama .showcase-hero__content {
+    width: 100%; max-width: none; margin: 0; padding: 28px var(--mobile-gutter) 32px;
+  }
+  .lumis-showcase-page .showcase-hero h1,
+  .lumis-public-site.lumis-showcase--panorama .showcase-hero h1 {
+    font-size: clamp(30px,8vw,44px); line-height: 1.08; letter-spacing: -.035em;
+    color: #fff; text-wrap: balance;
+  }
+  .lumis-showcase-page .showcase-hero__content > span {
+    margin-bottom: 12px; font-size: 11px; line-height: 1.5; letter-spacing: .12em;
+  }
+  .lumis-showcase-page .showcase-hero p,
+  .lumis-public-site.lumis-showcase--panorama .showcase-hero__content > p {
+    font-size: 15px; line-height: 1.6; margin: 16px 0;
+  }
+  .lumis-showcase-page :is(a,button,summary):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .lumis-showcase-page .showcase-hero__content > a {
+    min-height: 44px; align-items: center; font-size: 14px;
+  }
+  .lumis-public-site.lumis-showcase--panorama .panorama-hero-actions {
+    margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  .lumis-public-site.lumis-showcase--panorama .panorama-hero-actions :is(a,button) {
+    min-height: 48px; min-width: 0; padding: 10px 8px; gap: 6px; font-size: 13px;
+  }
+  .lumis-public-site.lumis-showcase--panorama .panorama-scroll-cue {
+    position: static; transform: none; margin: 0 auto 20px; height: 44px; width: 44px;
+  }
+  .lumis-showcase-page .showcase-frame-carousel__slides {
+    position: relative; width: 100%; aspect-ratio: 4/3; max-height: 52svh;
+  }
+  .lumis-showcase-page .showcase-frame-carousel__slide img { object-fit: contain; }
+  .lumis-showcase-page .showcase-frame-carousel__controls {
+    position: static; flex-wrap: wrap; gap: 8px; margin: 0 var(--mobile-gutter) 12px;
+  }
+  .lumis-showcase-page .showcase-frame-carousel__controls > button { width: 44px; height: 44px; }
+  .lumis-showcase-page .showcase-frame-carousel__dots { gap: 0; }
+  .lumis-showcase-page .showcase-frame-carousel__dots button {
+    width: 24px; height: 32px; background: transparent; display: grid; place-items: center;
+  }
+  .lumis-showcase-page .showcase-frame-carousel__dots button::after {
+    content: ""; height: 7px; width: 7px; border-radius: 8px; background: #ffffff85;
+  }
+  .lumis-showcase-page .showcase-frame-carousel__dots button.is-active::after { width: 18px; background: white; }
+  .lumis-showcase-page .showcase-hero__index { position: static; margin: 0 var(--mobile-gutter) 18px; }
+  .lumis-showcase-page main > :is(.showcase-about,.showcase-portfolio,.showcase-services,
+    .showcase-team,.showcase-stats,.showcase-reviews,.showcase-contact,.showcase-films,
+    .showcase-equipment,.showcase-availability,.showcase-notable-clients,.showcase-experience,.public-testimonial),
+  .lumis-public-site.lumis-showcase--panorama main > section:not(.showcase-hero) {
+    padding: var(--mobile-section) var(--mobile-gutter);
+  }
+  .lumis-showcase-page main > section:not(.showcase-hero) h2,
+  .lumis-public-site.lumis-showcase--panorama main > section:not(.showcase-hero) h2 {
+    font-size: clamp(28px,7.2vw,38px); line-height: 1.12; text-wrap: balance;
+  }
+  .lumis-showcase-page :is(.showcase-section-label,.showcase-services__eyebrow) { margin-bottom: 12px; }
+  .lumis-showcase-page :is(.showcase-portfolio__heading,.showcase-services__heading,
+    .showcase-team__heading,.showcase-films__heading,.showcase-equipment__heading) {
+    gap: 14px; margin-bottom: 24px; padding-right: 0;
+  }
+  .lumis-showcase-page :is(.showcase-about,.showcase-team,.showcase-services__heading) p {
+    margin: 14px 0; font-size: 15px; line-height: 1.6;
+  }
+  .lumis-showcase-page .showcase-about figure { height: auto; }
+  .lumis-showcase-page .showcase-about figure img { height: auto; aspect-ratio: auto; }
+  .lumis-showcase-page .showcase-portfolio__grid { gap: 24px; }
+  .lumis-showcase-page .showcase-portfolio__grid figure:nth-child(n) img,
+  .lumis-public-site .showcase-portfolio .public-project-grid img {
+    height: auto; aspect-ratio: auto; max-height: 68svh; object-fit: contain;
+  }
+  .lumis-showcase-page .showcase-portfolio figcaption {
+    flex-wrap: wrap; gap: 5px 12px; padding-top: 10px;
+  }
+  .lumis-showcase-page .showcase-portfolio figcaption span { font-size: 11px; }
+  .lumis-public-site .public-project-grid article > div { padding: 16px; }
+  .lumis-public-site .public-project-grid h3 { font-size: 19px; line-height: 1.25; }
+  .lumis-showcase-page .showcase-services__grid { gap: 10px; border: 0; }
+  .lumis-showcase-page .showcase-service-card {
+    min-height: 0; display: grid; grid-template-columns: 44px minmax(0,1fr);
+    gap: 14px; align-items: start; padding: 18px; border: 1px solid #555;
+    border-radius: 6px;
+  }
+  .lumis-showcase-page .showcase-service-card:hover { background: #1b1b1b; transform: none; }
+  .lumis-showcase-page .showcase-service-card:hover p { color: #aaa; }
+  .lumis-showcase-page .showcase-service-card__icon { width: 44px; height: 44px; }
+  .lumis-showcase-page .showcase-service-card__copy { min-width: 0; margin: 0; }
+  .lumis-showcase-page .showcase-service-card h3 { font-size: 17px; margin: 0 0 6px; }
+  .lumis-showcase-page .showcase-service-card p { font-size: 14px; line-height: 1.5; }
+  .lumis-showcase-page .showcase-service-card__number { display: none; }
+  .lumis-showcase-page .showcase-team__grid { margin-top: 24px; gap: 22px 12px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .lumis-showcase-page .showcase-team__grid img { height: auto; aspect-ratio: 3/4; object-position: center 25%; }
+  .lumis-showcase-page .showcase-team__grid h3 { font-size: 17px; }
+  .lumis-showcase-page .showcase-stats dl { gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .lumis-showcase-page .showcase-stats dt { font-size: 34px; }
+  .lumis-showcase-page .showcase-reviews__inner { min-height: 0; gap: 24px; }
+  .lumis-showcase-page .showcase-reviews__slides { min-height: 0; display: grid; }
+  .lumis-showcase-page .showcase-review-card {
+    position: relative; inset: auto; grid-area: 1/1; padding: 22px;
+    min-width: 0; transform: none;
+  }
+  .lumis-showcase-page .showcase-review-card__top { gap: 12px; }
+  .lumis-showcase-page .showcase-review-card__quote { height: 36px; font-size: 56px; }
+  .lumis-showcase-page .showcase-review-card__excerpt { margin: 18px 0; }
+  .lumis-showcase-page .showcase-review-card blockquote { font-size: 19px; line-height: 1.4; }
+  .lumis-showcase-page .showcase-review-card__more { height: 44px; }
+  .lumis-showcase-page .showcase-review-card__client img { width: 48px; height: 48px; flex-shrink: 0; }
+  .lumis-showcase-page .showcase-rating strong { font-size: 52px; }
+  .lumis-showcase-page .showcase-rating__label { margin-bottom: 12px; }
+  .lumis-showcase-page .showcase-rating { column-gap: 12px; }
+  .lumis-showcase-page .showcase-equipment__viewport { margin-top: 24px; }
+  .lumis-showcase-page .showcase-equipment-card { width: calc(100vw - 2 * var(--mobile-gutter)); min-width: 0; min-height: 0; }
+  .lumis-showcase-page .showcase-equipment-card__media { height: auto; aspect-ratio: 4/3; }
+  .lumis-showcase-page .showcase-equipment-card__body { padding: 16px; }
+  .lumis-showcase-page .showcase-equipment-card h3 { font-size: 19px; }
+  .lumis-showcase-page .showcase-equipment__controls button { width: 44px; height: 44px; }
+  .lumis-public-site .public-project-grid.public-equipment-carousel { display: flex; }
+  .lumis-public-site .public-equipment-carousel > article { flex-basis: 100%; }
+  .lumis-showcase-page .showcase-films__media video { object-fit: contain; }
+  .lumis-showcase-page .showcase-contact a { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+  .lumis-showcase-page .lumis-showcase-footer { padding: 24px var(--mobile-gutter); overflow-wrap: anywhere; }
+}

@@ -23,3 +23,20 @@ a.lpp-collection__card:focus-visible { outline:3px solid #921333; outline-offset
 .lpp-collection__showcase + .lpp-detail__features { padding-top:0; }
 @media(max-width:900px) { .lpp-collection__grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:560px) { .lpp-collection__grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Full-card snap points on the photographer website theme picker only. */
+@media (max-width: 767px) {
+  .lpp-public [data-lpp-websites-marketing] .lpp-collection__grid.lpp-marketing-rail {
+    grid-template-columns: none;
+    grid-auto-columns: 100%;
+    scroll-snap-type: x mandatory;
+    align-items: stretch;
+  }
+  .lpp-public [data-lpp-websites-marketing] .lpp-collection__card {
+    scroll-snap-align: start;
+  }
+  .lpp-public [data-lpp-websites-marketing] .lpp-collection__copy p {
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+  }
+}
