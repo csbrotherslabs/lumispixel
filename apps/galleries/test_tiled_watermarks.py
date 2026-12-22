@@ -220,16 +220,16 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         };
                     }""")
                     compact = geometry['width'] <= 180
-                    inset = 5 if compact else 9
+                    inset = 5 if compact else 12
                     expect(dock).to_have_css('right', f'{inset}px')
                     expect(dock).to_have_css('bottom', f'{inset}px')
-                    expect(dock).to_have_css('border-radius', '12px' if compact else '16px')
+                    expect(dock).to_have_css('border-radius', '12px' if compact else '18px')
                     for control in controls.all():
                         expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                         expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
-                        expect(control).to_have_css('height', '36px' if compact else '50px')
-                        expect(control).to_have_css('row-gap', '3px' if compact else '5px')
-                        expect(control.locator('svg')).to_have_css('width', '18px' if compact else '22px')
+                        expect(control).to_have_css('height', '36px' if compact else '60px')
+                        expect(control).to_have_css('row-gap', '3px' if compact else '6px')
+                        expect(control.locator('svg')).to_have_css('width', '18px' if compact else '26px')
                         self.assertGreaterEqual(control.bounding_box()['height'], 36)
                     card_box, dock_box = card.bounding_box(), dock.bounding_box()
                     self.assertGreaterEqual(dock_box['x'], card_box['x'])

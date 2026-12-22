@@ -128,3 +128,5 @@ required CI gates precede any merge. No PR, CI dispatch or production deployment
   size, spacing, icon consistency and edge geometry. Scratch Python compile
   and CSS structural checks passed. Browser acceptance still pending because
   Chromium is unavailable in scratch. No PR, remote CI, merge or deployment.
+
+- Owner reported insufficient visual differentiation. Increase regular dock to 68px width, 60px rows, 26px icons, 14px counters and 12px inset; strengthen separators. Preserve compact tile rules and interaction contracts. Updated browser geometry expectations; actual browser and cache verification remain pending. No CI dispatch, merge or deployment.
