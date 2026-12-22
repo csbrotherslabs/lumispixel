@@ -84,3 +84,12 @@ New feature from verified dev `50c7e9c10a3ac701120d52d123a3e6ed3b0f7d44` (PR #12
   contracts unchanged. Browser matrix extended; Python compilation and
   structural template/CSS/link checks pass. Real browser/Django acceptance
   remains pending. No PR, CI, merge or deployment.
+
+- PR #1211 browser CI correction: owner log reported seven intermittent
+  toolbar center mismatches and two theme rail start/stretch failures.
+  Restore rail start alignment, preserve full-card snap behavior, and measure
+  toolbar geometry atomically before anchor navigation with all original
+  pixel tolerances intact. Added computed alignment/snap assertions.
+  Python compile, CSS contract and synthetic Node geometry helper checks
+  passed; actual browser acceptance pending required CI rerun. No schema,
+  environment, merge or deployment changes.

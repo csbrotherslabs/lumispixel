@@ -30,7 +30,7 @@ a.lpp-collection__card:focus-visible { outline:3px solid #921333; outline-offset
     grid-template-columns: none;
     grid-auto-columns: 100%;
     scroll-snap-type: x mandatory;
-    align-items: stretch;
+    align-items: start; /* Preserve the shared mobile rail's natural card heights. */
   }
   .lpp-public [data-lpp-websites-marketing] .lpp-collection__card {
     scroll-snap-align: start;

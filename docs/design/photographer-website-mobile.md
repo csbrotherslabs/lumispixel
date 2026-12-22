@@ -79,3 +79,23 @@ focus, actual navigation destination and desktop labels for each theme.
 Python compilation and structural template/link/CSS checks passed; Django
 and runnable Chromium are unavailable here, so rendered browser acceptance
 remains pending. No migrations, settings, PR, discretionary CI or deployment.
+
+## PR #1211 browser CI correction — 2026-12-22 CST
+
+Owner-provided Chromium output from candidate 8f94ff16 reported seven
+intermittent 7–8px toolbar vertical-center mismatches and two deterministic
+theme picker rail alignment failures in a 48-test run. The CSS rail override
+had changed the existing natural-height alignment from start to stretch;
+restore start while retaining full-card snap width and mandatory snapping.
+
+Toolbar CSS and approved appearance are unchanged. The test previously read
+four viewport-relative bounding boxes in separate browser calls after
+navigation to #contact. The intermittent differences are consistent with
+scroll anchoring/layout changes between samples. Measure all four rectangles
+in a single synchronous DOM evaluation before testing anchor navigation;
+retain one-pixel center tolerances, non-overlap, 56–58px height, 44px tap
+target, visible labels and link/focus assertions. Add computed center and
+theme rail snap assertions. Python compilation, CSS contract checks and
+a synthetic Node geometry helper check pass. Actual Chromium and Django
+execution remain pending in required CI; scratch lacks Django and a runnable
+Chromium executable. No weakening of acceptance thresholds or CI gates.

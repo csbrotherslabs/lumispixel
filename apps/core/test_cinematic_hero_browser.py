@@ -1297,11 +1297,6 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             summary.press("Escape")
                             expect(menu.locator("nav")).to_be_hidden()
                             expect(summary).to_be_focused()
-                            summary.click()
-                            menu.get_by_role("link", name="Contact", exact=True).click()
-                            expect(menu.locator("nav")).to_be_hidden()
-                            expect(page).to_have_url(self.live_server_url + reverse(
-                                "photographers:public-theme-demo", args=[definition["slug"]]) + "#contact")
                         else:
                             expect(menu).to_be_hidden()
                             expect(page.locator(".lumis-showcase-desktop-nav")).to_be_visible()
@@ -1326,7 +1321,18 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             expect(badge).to_be_visible()
                             expect(toolbar).to_have_css("display", "grid")
                             expect(toolbar).to_have_css("position", "relative")
-                            bounds, left, middle, right = (el.bounding_box() for el in (toolbar, back, title, badge))
+                            expect(toolbar).to_have_css("align-items", "center")
+                            # Read one layout snapshot. Independent bounding_box calls can
+                            # straddle scroll anchoring or lazy-media layout updates.
+                            bounds, left, middle, right = toolbar.evaluate("""el => {
+                                const rect = node => {
+                                    const {x, y, width, height} = node.getBoundingClientRect();
+                                    return {x, y, width, height};
+                                };
+                                return [el, el.querySelector('.showcase-demo-back'),
+                                    el.querySelector('.showcase-sample-mobile'),
+                                    el.querySelector('.showcase-demo-badge')].map(rect);
+                            }""")
                             self.assertGreaterEqual(left["height"], 44)
                             self.assertAlmostEqual(middle["x"] + middle["width"] / 2,
                                                    bounds["x"] + bounds["width"] / 2, delta=1)
@@ -1336,11 +1342,11 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             self.assertLessEqual(left["x"] + left["width"], middle["x"])
                             self.assertLessEqual(middle["x"] + middle["width"], right["x"])
                             self.assertGreaterEqual(bounds["height"], 56)
+                            self.assertLessEqual(bounds["height"], 58)
                             back.focus()
                             expect(back).to_be_focused()
                             expect(page.locator(".showcase-hero__content > span")).to_be_hidden()
                             expect(page.locator(".showcase-hero__content > p")).to_be_hidden()
-                            self.assertLessEqual(page.locator("[data-public-theme-demo]").bounding_box()["height"], 58)
                             for card in page.locator(".showcase-service-card").all():
                                 self.assertLess(card.bounding_box()["height"], 120)
                                 details = card.locator(".showcase-service-mobile-details")
@@ -1372,6 +1378,14 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                                 expect(details).to_be_hidden()
                             for copy in page.locator(".showcase-service-desktop-copy").all():
                                 expect(copy.locator("p")).to_be_visible()
+                        # Exercise anchor navigation after layout assertions so the
+                        # non-sticky toolbar is measured before leaving the top of the page.
+                        if width <= 900:
+                            summary.click()
+                            menu.get_by_role("link", name="Contact", exact=True).click()
+                            expect(menu.locator("nav")).to_be_hidden()
+                            expect(page).to_have_url(self.live_server_url + reverse(
+                                "photographers:public-theme-demo", args=[definition["slug"]]) + "#contact")
             finally:
                 context.close()
 
@@ -1630,6 +1644,11 @@ class CinematicHeroBrowserTests(StaticLiveServerTestCase):
                             for rail in root.locator(".lpp-marketing-rail").all():
                                 expect(rail).to_have_css("align-items", "start")
                                 expect(rail).to_have_css("overflow-x", "auto")
+                            if route == "photographers:websites":
+                                theme_rail = root.locator(".lpp-collection__grid.lpp-marketing-rail")
+                                expect(theme_rail).to_have_css("scroll-snap-type", "x mandatory")
+                                for theme_card in theme_rail.locator(".lpp-collection__card").all():
+                                    expect(theme_card).to_have_css("scroll-snap-align", "start")
                             for card in root.locator(".lpp-marketing-rail :is(.lpp-detail__feature,.lpp-products__card)").all():
                                 expect(card).to_have_css("align-self", "start")
                                 actions = card.locator(":scope > a, :scope > .lpp-detail__feature-links, :scope > .lpp-products__card-action")
