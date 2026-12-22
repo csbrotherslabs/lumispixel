@@ -3,6 +3,8 @@
 .lumis-showcase-mobile-menu,
 .showcase-sample-mobile,
 .showcase-service-mobile-details { display: none; }
+.lumis-showcase-page .lumis-preview-bar .showcase-demo-mobile-only { display: none; }
+.lumis-showcase-page .lumis-preview-bar .showcase-demo-desktop-label { color: inherit; }
 .showcase-films__media > .showcase-film-player { display: contents; }
 
 @media (max-width: 1100px) {
@@ -209,18 +211,41 @@
   .lumis-showcase-page .lumis-showcase-footer { padding: 24px var(--mobile-gutter); overflow-wrap: anywhere; }
 
   /* Second pass: remove decorative demo text, not authored content. */
+  /* main.css stacks the generic preview flex bar on phones. Explicit grid
+     tracks keep the marketing-only toolbar in one row with a centered title. */
   .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] {
-    display: flex; flex-wrap: nowrap; justify-content: space-between;
-    gap: 8px; padding: 0 var(--mobile-gutter); font-size: 11px;
+    position: relative; top: auto; display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    grid-template-areas: "back title badge";
+    align-items: center; justify-content: stretch;
+    min-height: 56px; gap: 8px; padding: 5px var(--mobile-gutter);
+    background: #141414; color: #fff; border-bottom: 1px solid #353535;
+    font-size: 13px; line-height: 1.25;
   }
-  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] strong {
-    flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere;
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-sample-desktop,
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-demo-desktop-label { display: none; }
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-sample-mobile {
+    display: block; grid-area: title; min-width: 0; text-align: center;
+    font-size: clamp(14px,4vw,16px); font-weight: 700; line-height: 1.25;
   }
-  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] a {
-    flex: 0 0 auto; max-width: 48%; text-align: right; line-height: 1.25;
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-demo-back {
+    grid-area: back; justify-self: start; display: inline-flex;
+    align-items: center; gap: 4px; min-height: 44px; max-width: 100%;
+    margin: 0; padding: 0; text-decoration: none; color: #fff;
+    font-weight: 500; white-space: nowrap;
   }
-  .lumis-showcase-page .showcase-sample-desktop { display: none; }
-  .lumis-showcase-page .showcase-sample-mobile { display: block; }
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-demo-back .showcase-demo-mobile-only {
+    display: inline-block; color: inherit;
+  }
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-demo-back svg { flex-shrink: 0; }
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-demo-back:focus-visible {
+    outline: 2px solid #fff; outline-offset: -2px; border-radius: 4px;
+  }
+  .lumis-showcase-page .lumis-preview-bar[data-public-theme-demo] .showcase-demo-badge {
+    display: block; grid-area: badge; justify-self: end;
+    padding: 5px 8px; border-radius: 5px; background: #30302e;
+    color: #d5cfbf; font-size: 11px; font-weight: 500; line-height: 1.25;
+  }
 
   .lumis-showcase-page:not(.lumis-public-site) :is(
     .showcase-hero__content > span, .showcase-hero__content > p,

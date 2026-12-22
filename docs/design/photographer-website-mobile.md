@@ -63,3 +63,19 @@ Django and a runnable Chromium binary are not available here; application and
 visual browser validation remain pending, including the owner's mobile review.
 No new schema, settings, media assets, or deployment changes. No PR or
 discretionary CI; remain on the existing feature branch until owner acceptance.
+
+## Third mobile refinement — preview toolbar (2026-12-22 CST)
+
+Owner approved a single-row marketing demo toolbar across all six themes at
+600px and below: left chevron and Themes link, exactly centered theme name,
+right Demo badge, dark background and subtle bottom border. The generic
+main.css mobile flex-direction was column; the scoped marketing toolbar now
+uses explicit equal outer grid tracks and a separate centered title track.
+Target 56px height with a 44px keyboard-accessible link, unchanged destination
+and accessible link name. Non-sticky; desktop/tablet disclosure and onboarding,
+custom previews and published websites remain unchanged. Existing browser
+matrix now asserts grid placement, no overlap, center alignment, height,
+focus, actual navigation destination and desktop labels for each theme.
+Python compilation and structural template/link/CSS checks passed; Django
+and runnable Chromium are unavailable here, so rendered browser acceptance
+remains pending. No migrations, settings, PR, discretionary CI or deployment.

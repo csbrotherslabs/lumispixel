@@ -76,3 +76,11 @@ New feature from verified dev `50c7e9c10a3ac701120d52d123a3e6ed3b0f7d44` (PR #12
   Python compilation and structural CSS/template checks pass. Django/Chromium
   execution remains pending in the dev environment. No migrations, environment
   changes, PR, remote CI, merge or deployment.
+
+- Third mobile refinement (2026-12-22 CST): compact, non-sticky single-row
+  marketing theme toolbar with back chevron, centered theme name and Demo
+  badge across all six themes. Fixed generic mobile column behavior with a
+  scoped grid; existing link target/accessibility and desktop/published
+  contracts unchanged. Browser matrix extended; Python compilation and
+  structural template/CSS/link checks pass. Real browser/Django acceptance
+  remains pending. No PR, CI, merge or deployment.
