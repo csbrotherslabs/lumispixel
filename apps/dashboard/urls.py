@@ -36,6 +36,7 @@ urlpatterns = [
     path("galleries/photos/<int:pk>/comments/add/", views.gallery_photo_comment_create, name="gallery_photo_comment_create"),
     path("galleries/photos/<int:pk>/comments/", views.gallery_photo_comments, name="gallery_photo_comments"),
     path("galleries/photos/<int:pk>/comments/<int:comment_pk>/action/", views.gallery_photo_comment_action, name="gallery_photo_comment_action"),
+    path("galleries/<int:pk>/card-thumbnail/", views.gallery_card_thumbnail, name="gallery_card_thumbnail"),
     path("galleries/photos/<int:pk>/media/", views.gallery_photo_media, name="gallery_photo_media"),
     path("galleries/photos/<int:pk>/action/", views.gallery_photo_action, name="gallery_photo_action"),
     path("galleries/<int:pk>/photos/thumbnail-refresh/", views.gallery_thumbnail_refresh, name="gallery_thumbnail_refresh"),

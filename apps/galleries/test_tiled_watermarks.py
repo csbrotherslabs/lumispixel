@@ -340,7 +340,9 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
         preview_html = render_to_string('photographer_workspace/galleries/components/live_preview.html', {
             'preview_title_id': 'test-live-preview',
             'form': GalleryForm(photographer=PhotographerProfile(pk=999)),
-            'gallery': SimpleNamespace(cover_image=SimpleNamespace(url=source), event_date=None,
+            # The view resolves and authorizes the persisted cover before rendering.
+            'current_cover_url': source,
+            'gallery': SimpleNamespace(event_date=None,
                 get_visibility_display='Private', get_status_display='Draft'),
         })
         for mode in ['', 'lp-gallery-edit-modern']:

@@ -130,7 +130,7 @@ class BulkGalleryDeletionStorageTests(TestCase):
                                         {"action": "delete_gallery"})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Gallery.objects.filter(pk=gallery_id).exists())
-        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).count(), 3)
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).count(), 4)
         dispatch.assert_called_once_with(retry=False)
 
     @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
@@ -146,7 +146,7 @@ class BulkGalleryDeletionStorageTests(TestCase):
                  "gallery_name": self.gallery.name, "acknowledge_delete": "1"})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Gallery.objects.filter(pk=gallery_id).exists())
-        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).count(), 3)
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=gallery_id).count(), 4)
         dispatch.assert_called_once_with(retry=False)
 
     @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
@@ -160,7 +160,7 @@ class BulkGalleryDeletionStorageTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             requeue_generated_variants_for_deleted_gallery(photo=self.photo)
         rows = GalleryStorageDeletion.objects.filter(gallery_id=gallery_id)
-        self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True, attempts=0).count(), 2)
+        self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True, attempts=0).count(), 3)
         self.assertEqual(rows.filter(object_key__contains="/originals/", completed_at__isnull=False).count(), 1)
         dispatch.assert_called_once_with(retry=False)
 
@@ -178,7 +178,7 @@ class BulkGalleryDeletionStorageTests(TestCase):
         self.assertFalse(GalleryPhoto.objects.filter(pk=photo_id).exists())
         self.gallery.refresh_from_db()
         self.assertEqual((self.gallery.image_count, self.gallery.storage_used), (0, 0))
-        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).count(), 3)
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).count(), 4)
         delete.assert_not_called()
         dispatch.assert_called_once_with(retry=False)
 
@@ -202,7 +202,7 @@ class BulkGalleryDeletionStorageTests(TestCase):
         self.assertTrue(GalleryPhoto.objects.filter(pk=other.pk).exists())
         self.gallery.refresh_from_db()
         self.assertEqual((self.gallery.image_count, self.gallery.storage_used), (1, 200))
-        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).count(), 3)
+        self.assertEqual(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).count(), 4)
         delete.assert_not_called()
         dispatch.assert_called_once_with(retry=False)
 
@@ -218,6 +218,6 @@ class BulkGalleryDeletionStorageTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             requeue_generated_variants_for_deleted_gallery(photo=self.photo)
         rows = GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk)
-        self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True).count(), 2)
+        self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True).count(), 3)
         self.assertEqual(rows.filter(object_key__contains="/originals/", completed_at__isnull=False).count(), 1)
         dispatch.assert_called_once_with(retry=False)

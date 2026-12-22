@@ -1,0 +1,19 @@
+{% load l10n %}
+<details class="lpw-gallery-menu lp-gallery-card-menu"><summary aria-label="Actions for {{ gallery.name }}" aria-haspopup="menu" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i></summary><div role="menu">
+  <a role="menuitem" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}"><i class="bi bi-folder2-open" aria-hidden="true"></i>Open gallery</a>
+  <a role="menuitem" href="{% url 'photographer_workspace:gallery_preview' gallery.pk %}"><i class="bi bi-eye" aria-hidden="true"></i>Preview client gallery</a>
+  {% if gallery_can_update %}<a role="menuitem" href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit gallery details</a>{% endif %}
+  {% if gallery_can_create %}<a role="menuitem" href="{% url 'photographer_workspace:gallery_upload_queue' %}?gallery={{ gallery.pk }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>Upload photos</a>{% endif %}
+  {% if gallery.status == 'published' or gallery.status == 'delivered' %}
+    <a role="menuitem" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=client-access"><i class="bi bi-share" aria-hidden="true"></i>Share gallery</a>
+    <button role="menuitem" type="button" data-copy-link="{% url 'galleries:stable_gallery_access' gallery.public_id %}"><i class="bi bi-link-45deg" aria-hidden="true"></i>Copy gallery link</button>
+  {% endif %}
+  {% if gallery_can_assign %}<a role="menuitem" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}#gallery-team-assignments"><i class="bi bi-person-gear" aria-hidden="true"></i>Assign photographer</a>{% endif %}
+  {% if gallery_can_create %}<button role="menuitem" type="submit" name="action" value="duplicate" data-single-gallery="{{ gallery.pk|unlocalize }}"><i class="bi bi-copy" aria-hidden="true"></i>Duplicate as empty draft</button>{% endif %}
+  {% if gallery_can_update %}
+    {% if gallery.status == 'draft' or gallery.status == 'ready' %}<button role="menuitem" type="submit" name="action" value="publish" data-single-gallery="{{ gallery.pk|unlocalize }}"><i class="bi bi-send-check" aria-hidden="true"></i>Publish</button>{% endif %}
+    {% if gallery.status == 'published' %}<button role="menuitem" type="button" data-card-confirm="unpublish" data-gallery-id="{{ gallery.pk|unlocalize }}"><i class="bi bi-eye-slash" aria-hidden="true"></i>Unpublish</button>{% endif %}
+    <button role="menuitem" type="button" data-card-confirm="archive" data-gallery-id="{{ gallery.pk|unlocalize }}"><i class="bi bi-archive" aria-hidden="true"></i>Archive</button>
+  {% endif %}
+  {% if gallery_can_delete %}<button role="menuitem" class="is-danger" type="button" data-card-confirm="delete" data-gallery-id="{{ gallery.pk|unlocalize }}"><i class="bi bi-trash" aria-hidden="true"></i>Delete gallery</button>{% endif %}
+</div></details>

@@ -43,7 +43,8 @@ def enqueue_storage_deletions(items):
             continue
         stem = row.object_key.rsplit("/", 1)[-1].rsplit(".", 1)[0]
         prefix = row.object_key.rsplit("/originals/", 1)[0]
-        for variant in ("thumbnail", "preview"):
+        from .derivatives import VARIANTS
+        for variant in VARIANTS:
             derivative_key = f"{prefix}/variants/{variant}/{stem}.webp"
             key = (row.storage_backend, derivative_key)
             if key not in seen:

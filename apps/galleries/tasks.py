@@ -71,6 +71,7 @@ def generate_gallery_photo_derivatives(self, photo_id):
     """Idempotent background generation for an uploaded gallery photograph."""
     from .models import GalleryPhoto
     from .derivatives import generate_photo_derivatives
+    from .card_derivatives import selected_card_photo
     from django.db.models import F
     photo = GalleryPhoto.objects.filter(pk=photo_id, status=GalleryPhoto.Status.COMPLETED, photographer_id=F("gallery__photographer_id"), gallery__deleted_at__isnull=True).first()
     if photo is None:
@@ -78,7 +79,8 @@ def generate_gallery_photo_derivatives(self, photo_id):
     photo.owned_file_name()
     from .storage_cleanup import requeue_generated_variants_for_deleted_gallery
     try:
-        return {"generated": generate_photo_derivatives(photo)}
+        cover = selected_card_photo(photo.gallery)
+        return {"generated": generate_photo_derivatives(photo, include_card=bool(cover and cover.pk == photo.pk))}
     finally:
         requeue_generated_variants_for_deleted_gallery(photo=photo)
 
@@ -87,11 +89,22 @@ def generate_gallery_photo_derivatives(self, photo_id):
 def generate_gallery_cover_derivatives(self, gallery_id):
     from .models import Gallery
     from .cover_derivatives import generate_cover_derivatives
-    gallery = Gallery.objects.filter(pk=gallery_id, deleted_at__isnull=True).exclude(cover_image="").first()
+    from .card_derivatives import selected_card_photo
+    from .derivatives import generate_card_derivative
+    gallery = Gallery.objects.filter(pk=gallery_id, deleted_at__isnull=True).first()
     if gallery is None:
         return {"generated": False}
     from .storage_cleanup import requeue_generated_variants_for_deleted_gallery
+    if gallery.cover_image:
+        try:
+            return {"generated": generate_cover_derivatives(gallery)}
+        finally:
+            requeue_generated_variants_for_deleted_gallery(gallery=gallery)
+    photo = selected_card_photo(gallery)
+    if photo is None:
+        return {"generated": False}
+    photo.owned_file_name()
     try:
-        return {"generated": generate_cover_derivatives(gallery)}
+        return {"generated": generate_card_derivative(photo)}
     finally:
-        requeue_generated_variants_for_deleted_gallery(gallery=gallery)
+        requeue_generated_variants_for_deleted_gallery(photo=photo)
