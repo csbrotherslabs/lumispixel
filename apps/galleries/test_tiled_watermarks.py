@@ -202,7 +202,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dock.locator('[data-download-count]')).to_have_text('8')
                     expect(dock.locator('[data-comment-count]')).to_have_text('0')
                     expect(dock.locator('[data-view-count]')).to_have_text('17')
-                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(255, 82, 105)')
+                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(251, 139, 156)')
                     expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
                     # Responsive sizing must track the actual tile, not just the viewport.
                     geometry = dock.evaluate("""el => {
