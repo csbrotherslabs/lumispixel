@@ -61,3 +61,5 @@ Gallery library confirmation refinement: approved warm modal with single real pr
 - Gallery edit cover preview: fixed blank current cover in framing and live preview by using the library's private cover selection and derivative URL; no generation or storage changes. Added focused regression tests; Django runtime validation pending. No merge, PR, production deployment, or discretionary CI.
 
 - PR #1210 browser CI regression: update the isolated live-preview fixture to supply the resolved `current_cover_url` context, matching the edit view. Preserve all crop geometry, screenshot, zoom, positioning and replacement assertions. Owner reported 11 premium gallery tests passed. Browser rerun pending; no product-code or delivery change.
+
+- PR #1210 PostgreSQL CI: update the legacy IP4 directory contract to require the signed `card` derivative (960px), verify its variant-bound signature and selected photo path, and forbid the removed original proxy fallback. The earlier framing browser and semantic gates passed. No production or application-code change; required CI rerun pending.

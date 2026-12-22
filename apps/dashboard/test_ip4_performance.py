@@ -533,13 +533,25 @@ class GalleryPagingTests(TestCase):
         self.assertIn("no-store", response["Cache-Control"])
 
     @override_settings(GALLERY_STORAGE_BACKEND="b2")
-    def test_directory_uses_signed_thumbnail_not_original_proxy_as_primary(self):
+    def test_directory_uses_signed_card_derivative_without_original_proxy_fallback(self):
+        from django.utils.html import escape
+        from apps.galleries.media_delivery import sign_media_path
+
         self.client.force_login(self.owner)
         response = self.client.get(reverse("photographer_workspace:all_galleries"))
         self.assertEqual(response.status_code, 200)
         card = response.context["gallery_page"].object_list[0]
-        self.assertEqual(parse_qs(urlsplit(card.card_thumbnail_url).query)["variant"], ["thumbnail"])
-        self.assertContains(response, "data-gallery-fallback-url")
+        self.assertEqual(card.pk, self.gallery.pk)
+        parsed = urlsplit(card.card_thumbnail_url)
+        query = parse_qs(parsed.query)
+        self.assertEqual(query["variant"], ["card"])
+        self.assertEqual(query["signature"], [
+            sign_media_path(parsed.path, int(query["expires"][0]), "card")
+        ])
+        self.assertTrue(parsed.path.endswith("/" + self.photos[-1].file.name))
+        self.assertContains(response, escape(card.card_thumbnail_url))
+        self.assertNotContains(response, "data-gallery-fallback-url")
+        self.assertNotContains(response, reverse("photographer_workspace:gallery_photo_media", args=[self.photos[-1].pk]))
 
     def test_al6_album_scaling_and_selection_cap(self):
         """Exercise actual album memberships at 100, 1,000 and 10,000 rows."""
