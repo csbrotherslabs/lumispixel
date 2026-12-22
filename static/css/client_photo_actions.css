@@ -1,86 +1,118 @@
-/* Individual floating controls, shared across all client gallery designs. */
+/* Shared unified reaction dock: Standard, Story, Masonry, Cinematic and search. */
+[data-client-photo] {
+ container-name:lp-photo-card;
+ container-type:inline-size;
+}
+
+/* Keep the dock anchored over the photograph, independent of layout styles. */
 [data-client-photo] .lp-photo-actions,
 [data-client-photo]:hover .lp-photo-actions,
 [data-client-photo]:focus-within .lp-photo-actions {
- position:absolute;z-index:10;inset:6px 6px 6px auto;display:flex;flex-direction:column;
- flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:3px;width:44px;max-width:44px;
- height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;
- background:transparent!important;box-shadow:none;backdrop-filter:none;transform:none;
- pointer-events:none;overflow-y:auto;scrollbar-width:none;
+ position:absolute!important;z-index:10;
+ inset:auto 6px 6px auto!important;
+ display:flex;flex-direction:column;flex-wrap:nowrap;
+ align-items:stretch!important;justify-content:flex-start!important;gap:0;
+ box-sizing:border-box;width:54px!important;max-width:calc(100% - 12px);
+ height:auto!important;max-height:calc(100% - 12px);min-height:0;
+ margin:0!important;padding:3px;
+ border:1px solid #ffffff30;border-radius:14px;
+ background:rgba(25,25,25,.90)!important;
+ box-shadow:0 3px 12px #0005;
+ backdrop-filter:blur(8px);
+ transform:none!important;translate:none!important;
+ overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;
+ scrollbar-color:#ffffff60 transparent;
+ overscroll-behavior:contain;
 }
-[data-client-photo] .lp-photo-actions{opacity:0;transition:opacity .18s ease}
-[data-client-photo]:hover .lp-photo-actions,[data-client-photo]:focus-within .lp-photo-actions{opacity:1}
-.lp-photo-actions::-webkit-scrollbar{display:none}
-.lp-photo-actions form{display:flex;flex:0 0 auto;margin:0;padding:0}
+[data-client-photo] .lp-photo-actions{
+ opacity:0;pointer-events:none;transition:opacity .18s ease;
+}
+[data-client-photo]:hover .lp-photo-actions,
+[data-client-photo]:focus-within .lp-photo-actions{
+ opacity:1;pointer-events:auto;
+}
+.lp-photo-actions form{
+ display:flex;flex:0 0 auto;width:100%;margin:0;padding:0;
+}
 [data-client-photo] .lp-photo-actions .lp-photo-control{
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
- width:34px;height:36px;min-width:34px;min-height:36px;flex:0 0 auto;margin:0;padding:2px;
- border:1px solid #ffffff55;border-radius:12px;background:#202735a8;color:#fff;
- box-shadow:none;text-decoration:none;font:600 10px/1.1 Arial,sans-serif;
- text-shadow:0 1px 2px #000;cursor:pointer;transform:none;pointer-events:auto;
+ box-sizing:border-box;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:3px;
+ width:100%;height:44px;min-width:0;min-height:44px;
+ flex:0 0 auto;margin:0;padding:3px 1px;
+ border:0;border-radius:7px;background:transparent;color:#fff;
+ box-shadow:none;backdrop-filter:none;text-decoration:none;
+ font:600 12px/1 Arial,sans-serif;text-shadow:none;
+ cursor:pointer;transform:none;pointer-events:inherit;
+ transition:background-color .15s ease;
+}
+/* Separators only between actual actions, not hidden original-download links. */
+[data-client-photo] .lp-photo-actions > form ~ .lp-photo-control,
+[data-client-photo] .lp-photo-actions > .lp-photo-control ~ .lp-photo-control{
+ border-top:1px solid #ffffff24;
 }
 [data-client-photo] .lp-photo-actions .lp-photo-control:hover,
-[data-client-photo] .lp-photo-actions .lp-photo-control:focus-visible{background:#202735e0;transform:none}
-.lp-photo-actions .lp-photo-control:focus-visible{outline:2px solid white;outline-offset:-2px}
-.lp-photo-actions .lp-photo-control::before,.lp-photo-actions .lp-photo-control::after{content:none}
-.lp-photo-actions .lp-photo-control__circle{display:grid;place-items:center;width:18px;height:18px;border:0;background:none}
-.lp-photo-actions .lp-photo-action__icon{display:block;width:16px;height:16px;margin:0;padding:0;border:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.lp-photo-actions [data-favorite-icon]{color:#fb7185}
-.lp-photo-actions [data-favorite-icon].is-filled{fill:currentColor}
-.lp-photo-actions [data-photo-download] svg{color:#6ee7b7}
-.lp-photo-actions [data-comment-toggle] svg{color:#d8b4fe}
-.lp-photo-actions [data-full-view] svg{color:#7dd3fc}
+[data-client-photo] .lp-photo-actions .lp-photo-control:focus-visible{
+ background:#ffffff20;box-shadow:none;transform:none;
+}
+.lp-photo-actions .lp-photo-control:focus-visible{
+ outline:2px solid #fff;outline-offset:-2px;
+}
+.lp-photo-actions .lp-photo-control::before,
+.lp-photo-actions .lp-photo-control::after{content:none}
+.lp-photo-actions .lp-photo-control__circle{
+ display:grid;place-items:center;width:22px;height:22px;
+ flex:none;border:0;background:none;
+}
+[data-client-photo] .lp-photo-actions .lp-photo-action__icon{
+ box-sizing:border-box;display:block;width:20px;height:20px;
+ margin:0;padding:0;border:0;border-radius:0;background:none;
+ color:#fff;fill:none;stroke:currentColor;stroke-width:1.8;
+ stroke-linecap:round;stroke-linejoin:round;
+}
+[data-client-photo] .lp-photo-actions [data-favorite-icon]{color:#ff8594}
+[data-client-photo] .lp-photo-actions [data-favorite-icon].is-filled{
+ color:#ff5269;fill:currentColor;
+}
 .lp-photo-actions .lp-photo-control__label{display:none}
-.lp-photo-actions .lp-photo-control__count{display:block;position:static;width:auto;height:auto;margin:0;padding:0;border:0;background:none;color:white;font:600 10px/1.1 Arial,sans-serif}
+.lp-photo-actions .lp-photo-control__count{
+ display:block;position:static;width:auto;height:auto;max-width:100%;
+ margin:0;padding:0;border:0;background:none;color:#fff;
+ font:600 12px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;
+}
 .lp-photo-actions [hidden]{display:none!important}
-@media(hover:none),(max-width:900px){[data-client-photo] .lp-photo-actions{opacity:1}}
-@media(max-width:600px){
- [data-client-photo] .lp-photo-actions{inset:4px 3px 4px auto;width:34px;max-width:34px;gap:2px}
- [data-client-photo] .lp-photo-actions .lp-photo-control{width:30px;height:29px;min-width:30px;min-height:29px;border-radius:9px;padding:1px;gap:0}
- .lp-photo-actions .lp-photo-control__circle{width:15px;height:15px}
- .lp-photo-actions .lp-photo-action__icon{width:14px;height:14px}
- .lp-photo-actions .lp-photo-control__count{font-size:9px}
-}
-@media(prefers-reduced-motion:reduce){[data-client-photo] .lp-photo-actions{transition:none}}
 
-/* Anchor to the lower right, overriding legacy design-specific centering. */
-[data-client-photo] .lp-photo-actions,
-[data-client-photo]:hover .lp-photo-actions,
-[data-client-photo]:focus-within .lp-photo-actions {
- position:absolute!important;
- top:auto!important;left:auto!important;right:6px!important;bottom:6px!important;
- width:34px!important;height:auto!important;max-height:calc(100% - 12px);
- transform:none!important;translate:none!important;
- align-items:center!important;justify-content:flex-start!important;
- margin:0!important;
+/* Touch and smaller displays keep controls visible without hovering. */
+@media(hover:none),(max-width:900px){
+ [data-client-photo] .lp-photo-actions{opacity:1;pointer-events:auto}
 }
-@media(max-width:600px){
+/* Compact photo tiles preserve the vertical design. Short tiles scroll rather
+   than clipping actions; full-size tiles retain the 44px row height. */
+@container lp-photo-card (max-width:180px){
  [data-client-photo] .lp-photo-actions,
  [data-client-photo]:hover .lp-photo-actions,
- [data-client-photo]:focus-within .lp-photo-actions {
-  right:4px!important;bottom:4px!important;width:30px!important;
-  max-height:calc(100% - 8px);
+ [data-client-photo]:focus-within .lp-photo-actions{
+  inset:auto 4px 4px auto!important;width:44px!important;
+  max-width:calc(100% - 8px);max-height:calc(100% - 8px);
+  padding:2px;border-radius:11px;
  }
-}
-
-/* Keep icon and count visually separated without enlarging the overlay. */
-[data-client-photo] .lp-photo-actions .lp-photo-control {
- gap:3px!important;
-}
-@media(max-width:600px){
- [data-client-photo] .lp-photo-actions .lp-photo-control {
-  gap:3px!important;height:32px;min-height:32px;
+ [data-client-photo] .lp-photo-actions .lp-photo-control{
+  height:36px;min-height:36px;gap:2px;padding:2px 1px;
  }
+ [data-client-photo] .lp-photo-actions .lp-photo-control__circle,
+ [data-client-photo] .lp-photo-actions .lp-photo-action__icon{
+  width:18px;height:18px;
+ }
+ .lp-photo-actions .lp-photo-control__count{font-size:11px}
 }
-
-/* Dedicated search results retain the accessible target size at every viewport. */
-.lp-search-page [data-client-photo] .lp-photo-actions {
- width:44px!important;max-width:44px;
+/* Dedicated search keeps the existing accessible 44px target at all widths. */
+.lp-search-page [data-client-photo] .lp-photo-actions{
+ width:54px!important;
 }
-.lp-search-page [data-client-photo] .lp-photo-actions .lp-photo-control {
- box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;
+.lp-search-page [data-client-photo] .lp-photo-actions .lp-photo-control{
+ min-height:44px;height:44px;
 }
-.lp-search-page [data-client-photo] .lp-photo-actions .lp-photo-control__circle,
-.lp-search-page [data-client-photo] .lp-photo-actions .lp-photo-action__icon {
- width:18px;height:18px;
+@media(prefers-reduced-motion:reduce){
+ [data-client-photo] .lp-photo-actions,
+ [data-client-photo] .lp-photo-actions .lp-photo-control{transition:none}
 }

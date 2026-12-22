@@ -97,3 +97,23 @@ New feature from verified dev `50c7e9c10a3ac701120d52d123a3e6ed3b0f7d44` (PR #12
   Python compile, CSS contract and synthetic Node geometry helper checks
   passed; actual browser acceptance pending required CI rerun. No schema,
   environment, merge or deployment changes.
+
+### Client gallery reaction dock — 2026-12-22 CST
+
+Owner approved Option A (unified floating charcoal panel) after reporting
+that production gallery access and invitation email delivery worked.
+Development-only branch `feature/gallery-unified-reaction-panel` from verified dev `acc516e3e7e28025ad5575e441296698d4d5bfb6`.
+Standard, Story, Masonry and Cinematic share the revised client photo action
+stylesheet; semantic search uses the same dock and retains 44px row targets.
+Single dark 90%-opaque surface, white counters and non-favorite icons, visible
+keyboard focus and filled red favorite state; preserve desktop hover/focus and
+always-visible touch behavior. Full-size rows are 44px tall; tiles at most
+180px wide use compact 36px rows, with bounded scroll for short tiles.
+No template, authorization, action/analytics, migration, provider, or
+production configuration changes. Existing dedicated photo viewer unchanged.
+Extended gallery browser acceptance in `apps/galleries/test_tiled_watermarks.py`.
+Scratch Python compile, shared stylesheet/template/permission-marker checks, and
+computed worst-case white counter contrast (13.2:1 over white) passed; Chromium
+launch failed because the executable is missing, so actual responsive and
+keyboard browser acceptance remains pending. Owner visual validation and all
+required CI gates precede any merge. No PR, CI dispatch or production deployment.
