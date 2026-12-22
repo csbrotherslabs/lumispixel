@@ -14,7 +14,7 @@ from .object_keys import validate_gallery_object_key
 class GalleryStorageIsolationTests(TestCase):
     def test_valid_keys(self):
         for suffix in ("originals/photo.jpg", "variants/preview/photo.webp",
-                       "variants/thumbnail/photo.webp"):
+                       "variants/thumbnail/photo.webp", "variants/card/photo.webp"):
             key = "private/dev/galleries/1/2/" + suffix
             self.assertEqual(validate_gallery_object_key(key), key)
 

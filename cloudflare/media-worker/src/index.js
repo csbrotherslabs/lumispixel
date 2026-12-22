@@ -35,7 +35,7 @@ export function allowedGalleryKey(key, prefix) {
   if (p[0] !== "galleries" || !/^[0-9]+$/.test(p[2] || "") ||
       !(p[1] === "covers-v2" || /^[0-9]+$/.test(p[1] || ""))) return false;
   return (p.length === 5 && p[3] === "originals") ||
-    (p.length === 6 && p[3] === "variants" && ["thumbnail", "preview"].includes(p[4]) && p[5].endsWith(".webp")) ||
+    (p.length === 6 && p[3] === "variants" && ["thumbnail", "preview", "card"].includes(p[4]) && p[5].endsWith(".webp")) ||
     (p.length === 4 && p[1] !== "covers-v2" && !["originals", "variants"].includes(p[3]));
 }
 
@@ -99,7 +99,7 @@ async function authorize(requestUrl, env) {
   }
 
   const variant = requestUrl.searchParams.get("variant");
-  if (!["thumbnail", "preview", "original"].includes(variant)) {
+  if (!["thumbnail", "preview", "card", "original"].includes(variant)) {
     return { ok: false, response: textResponse("Invalid media variant", 400) };
   }
   const expected = await expectedSignature(
@@ -160,8 +160,9 @@ export default {
     const imageOptions = {
       thumbnail: { width: 640, fit: "scale-down", quality: 82, format: "webp" },
       preview: { width: 2560, fit: "scale-down", quality: 85, format: "webp" },
+      card: { width: 960, fit: "scale-down", quality: 80, format: "webp" },
     };
-    if (!["thumbnail", "preview", "original"].includes(variant)) {
+    if (!["thumbnail", "preview", "card", "original"].includes(variant)) {
       return textResponse("Invalid media variant", 400);
     }
 

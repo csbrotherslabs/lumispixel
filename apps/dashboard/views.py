@@ -1195,7 +1195,7 @@ def all_galleries(request):
     card_photos = GalleryPhoto.objects.for_photographer(profile).filter(
         gallery__in=_accessible_galleries(request),
         is_visible=True, status=GalleryPhoto.Status.COMPLETED
-    ).filter(gallery_id=OuterRef("pk")).order_by("-is_cover", "-created_at", "-pk")
+    ).exclude(file="").filter(gallery_id=OuterRef("pk")).order_by("-is_cover", "-created_at", "-pk")
     # Cards only use the first eligible photo ID; do not fetch every photo
     # from each gallery on the page. Preserve the original scoped queryset.
     all_records = _accessible_galleries(request).active()
@@ -1238,11 +1238,15 @@ def all_galleries(request):
     for gallery in page.object_list:
         _set_gallery_card_photographer(gallery, profile)
         gallery.card_thumbnail_url = ""
-        if (settings.GALLERY_STORAGE_BACKEND == "b2" and gallery.card_photo_id
-                and gallery.card_photo_file and not gallery.cover_image):
-            photo = GalleryPhoto(pk=gallery.card_photo_id, gallery=gallery,
-                                 photographer_id=gallery.photographer_id, file=gallery.card_photo_file)
-            gallery.card_thumbnail_url = photo.thumbnail_url
+        if settings.GALLERY_STORAGE_BACKEND == "b2":
+            if gallery.cover_image:
+                gallery.card_thumbnail_url = gallery.cover_mobile_url
+            elif gallery.card_photo_id and gallery.card_photo_file:
+                photo = GalleryPhoto(pk=gallery.card_photo_id, gallery=gallery,
+                                     photographer_id=gallery.photographer_id, file=gallery.card_photo_file)
+                gallery.card_thumbnail_url = photo.card_thumbnail_url
+        elif gallery.cover_image or gallery.card_photo_id:
+            gallery.card_thumbnail_url = reverse("photographer_workspace:gallery_card_thumbnail", args=[gallery.pk])
     retained = request.GET.copy()
     retained.pop("page", None)
     counts = all_records.aggregate(
@@ -2895,6 +2899,37 @@ def gallery_thumbnail_refresh(request, pk):
         str(photo.pk): (photo.delivery_url if preview else photo.thumbnail_url) for photo in photos if photo.file
     }})
     response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@photographer_workspace_required
+@require_GET
+def gallery_card_thumbnail(request, pk):
+    """Local-storage dev equivalent; only serve pre-generated private WebP."""
+    from apps.galleries.cover_derivatives import cover_media_name
+    from apps.galleries.derivatives import derivative_name
+    from apps.galleries.storage import gallery_photo_storage
+    from django.core.exceptions import SuspiciousFileOperation
+
+    if settings.GALLERY_STORAGE_BACKEND != "local":
+        raise Http404
+    gallery = get_object_or_404(_accessible_galleries(request).active(), pk=pk)
+    try:
+        if gallery.cover_image:
+            name = derivative_name(cover_media_name(gallery), "thumbnail")
+        else:
+            photo = _accessible_photos(request).filter(
+                gallery=gallery, is_visible=True, status=GalleryPhoto.Status.COMPLETED
+            ).exclude(file="").order_by("-is_cover", "-created_at", "-pk").first()
+            if photo is None:
+                raise Http404
+            name = derivative_name(photo.owned_file_name(), "card")
+        stream = gallery_photo_storage().open(name, "rb")
+    except (FileNotFoundError, SuspiciousFileOperation, ValueError):
+        raise Http404 from None
+    response = FileResponse(stream, content_type="image/webp")
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
     return response
 
 

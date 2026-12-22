@@ -1,4 +1,7 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from unittest.mock import patch
+from io import BytesIO
+from urllib.parse import parse_qs, urlparse
 from django.urls import reverse
 from django.utils import timezone
 
@@ -6,7 +9,7 @@ from apps.accounts.models import PhotographerProfile
 from apps.dashboard.models import StudioMembership
 from apps.dashboard.test_dashboard import make_user
 from apps.clients.models import Client
-from apps.galleries.models import Gallery, GalleryInvitation
+from apps.galleries.models import Gallery, GalleryInvitation, GalleryPhoto
 
 
 class PremiumGalleryCardsTests(TestCase):
@@ -40,6 +43,52 @@ class PremiumGalleryCardsTests(TestCase):
         self.client.force_login(self.owner)
         self.url = reverse("photographer_workspace:all_galleries")
         self.action_url = reverse("photographer_workspace:gallery_actions")
+
+    def _card_photo(self):
+        return GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.studio, original_name="card.jpg",
+            file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/card.jpg",
+            status=GalleryPhoto.Status.COMPLETED, is_cover=True,
+        )
+
+    @override_settings(GALLERY_STORAGE_BACKEND="b2", MEDIA_DELIVERY_BASE_URL="https://media.example.test",
+                       MEDIA_SIGNING_SECRET="test-card-signing-secret-not-for-production",
+                       GALLERY_STORAGE_ENVIRONMENT="dev", MEDIA_SIGNED_URL_TTL=900)
+    def test_cards_use_signed_derivatives_never_originals(self):
+        photo = self._card_photo()
+        response = self.client.get(self.url)
+        card = next(g for g in response.context["gallery_page"] if g.pk == self.gallery.pk)
+        self.assertEqual(parse_qs(urlparse(card.card_thumbnail_url).query)["variant"], ["card"])
+        self.assertIn("/originals/card.jpg", urlparse(card.card_thumbnail_url).path)
+        self.assertNotContains(response, "data-gallery-fallback-url")
+        self.assertNotContains(response, reverse("photographer_workspace:gallery_photo_media", args=[photo.pk]))
+        Gallery.objects.filter(pk=self.gallery.pk).update(cover_image="galleries/covers/2026/12/custom.jpg")
+        response = self.client.get(self.url)
+        card = next(g for g in response.context["gallery_page"] if g.pk == self.gallery.pk)
+        parsed = urlparse(card.card_thumbnail_url)
+        self.assertIn(f"/galleries/covers-v2/{self.gallery.pk}/originals/", parsed.path)
+        self.assertEqual(parse_qs(parsed.query)["variant"], ["thumbnail"])
+        self.assertNotContains(response, "galleries/covers/2026/12/custom.jpg")
+        self.assertNotContains(response, "data-gallery-fallback-url")
+
+    @override_settings(GALLERY_STORAGE_BACKEND="local")
+    def test_local_card_route_only_opens_prebuilt_webp(self):
+        from apps.galleries.derivatives import derivative_name
+        photo = self._card_photo()
+        route = reverse("photographer_workspace:gallery_card_thumbnail", args=[self.gallery.pk])
+        with patch("apps.galleries.storage.gallery_photo_storage") as storage:
+            storage.return_value.open.return_value = BytesIO(b"synthetic-webp")
+            response = self.client.get(route)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "image/webp")
+            self.assertEqual(b"".join(response.streaming_content), b"synthetic-webp")
+            response.close()
+            storage.return_value.open.assert_called_once_with(derivative_name(photo.file.name, "card"), "rb")
+            storage.return_value.open.side_effect = FileNotFoundError
+            self.assertEqual(self.client.get(route).status_code, 404)
+            storage.return_value.open.reset_mock()
+            self.assertEqual(self.client.get(reverse("photographer_workspace:gallery_card_thumbnail", args=[self.unassigned.pk])).status_code, 404)
+            storage.return_value.open.assert_not_called()
 
     def test_assignments_and_unassigned_filter(self):
         response = self.client.get(self.url)

@@ -64,10 +64,10 @@ class DerivativeTests(SimpleTestCase):
                    return_value=self.storage):
             self.assertTrue(generate_photo_derivatives(self.photo))
             self.assertTrue(generate_photo_derivatives(self.photo))
-        self.assertEqual(len(self.storage.writes), 2)
+        self.assertEqual(len(self.storage.writes), 3)
         self.assertEqual(self.storage.objects[ORIGINAL], self.original)
         for variant, size in (("thumbnail", (640, 960)),
-                              ("preview", (1200, 1800))):
+                              ("preview", (1200, 1800)), ("card", (640, 960))):
             name = derivative_name(ORIGINAL, variant)
             self.assertEqual(self.storage.types[name], "image/webp")
             with Image.open(BytesIO(self.storage.objects[name])) as image:
@@ -86,6 +86,7 @@ class DerivativeTests(SimpleTestCase):
         self.assertEqual(self.storage.writes, [
             derivative_name(ORIGINAL, "thumbnail"),
             derivative_name(ORIGINAL, "preview"),
+            derivative_name(ORIGINAL, "card"),
         ])
 
     def test_exif_orientation(self):
@@ -125,7 +126,7 @@ class SchedulingTests(SimpleTestCase):
                                       update_fields={"caption"})
             commit.assert_not_called()
 
-    def test_b2_cleanup_includes_both_derivatives(self):
+    def test_b2_cleanup_includes_all_derivatives(self):
         key = "private/dev/" + ORIGINAL
         with patch.object(GalleryStorageDeletion.objects, "bulk_create"):
             rows = enqueue_storage_deletions([{
@@ -138,4 +139,5 @@ class SchedulingTests(SimpleTestCase):
             key,
             "private/dev/" + derivative_name(ORIGINAL, "thumbnail"),
             "private/dev/" + derivative_name(ORIGINAL, "preview"),
+            "private/dev/" + derivative_name(ORIGINAL, "card"),
         })

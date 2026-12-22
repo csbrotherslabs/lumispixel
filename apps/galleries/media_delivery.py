@@ -29,7 +29,7 @@ def sign_media_path(path, expires, variant="original"):
 
 
 def signed_media_url(file_name, *, ttl=None, now=None, variant="original"):
-    if variant not in {"original", "preview", "thumbnail"}:
+    if variant not in {"original", "preview", "thumbnail", "card"}:
         raise ValueError("Unsupported media delivery variant.")
     base_url = settings.MEDIA_DELIVERY_BASE_URL
     if not base_url:

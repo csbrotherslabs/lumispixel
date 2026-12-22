@@ -11,7 +11,8 @@ from django.core.files.base import ContentFile
 
 from .storage import gallery_photo_storage
 
-VARIANTS = {"thumbnail": (640, 82), "preview": (2560, 85)}
+VARIANTS = {"thumbnail": (640, 82), "preview": (2560, 85), "card": (960, 80)}
+CARD_TARGET_BYTES = 100_000
 
 
 def derivative_name(original_name, variant):
@@ -28,7 +29,7 @@ def derivative_name(original_name, variant):
 
 
 def generate_photo_derivatives(photo):
-    """Create both derivatives; retries safely skip existing objects.
+    """Create display derivatives; retries safely skip existing objects.
 
     Source images are read through the private storage backend. EXIF orientation
     is applied; originals remain unmodified. Pillow's decompression-bomb
@@ -49,7 +50,7 @@ def generate_photo_derivatives(photo):
                 width, quality = VARIANTS[kind]
                 frame = ImageOps.exif_transpose(image)
                 frame.thumbnail(
-                    (width, int(width * 1.5)),
+                    (width, width if kind == "card" else int(width * 1.5)),
                     Image.Resampling.LANCZOS,
                 )
                 if frame.mode not in ("RGB", "RGBA"):
@@ -58,8 +59,12 @@ def generate_photo_derivatives(photo):
                     background = Image.new("RGB", frame.size, (255, 255, 255))
                     background.paste(frame, mask=frame.getchannel("A"))
                     frame = background
-                output = BytesIO()
-                frame.save(output, format="WEBP", quality=quality, method=4)
+                while True:
+                    output = BytesIO()
+                    frame.save(output, format="WEBP", quality=quality, method=4)
+                    if kind != "card" or output.tell() <= CARD_TARGET_BYTES or quality <= 55:
+                        break
+                    quality = max(55, quality - 5)
                 output.seek(0)
                 # S3Storage.save may uniquify names; use overwrite-enabled
                 # storage instance so deterministic URL paths remain valid.
