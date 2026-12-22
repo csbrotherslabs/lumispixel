@@ -77,12 +77,18 @@ class PremiumGalleryCardsTests(TestCase):
         photo = self._card_photo()
         route = reverse("photographer_workspace:gallery_card_thumbnail", args=[self.gallery.pk])
         with patch("apps.galleries.storage.gallery_photo_storage") as storage:
-            storage.return_value.open.return_value = BytesIO(b"synthetic-webp")
+            stream = BytesIO(b"synthetic-webp")
+            storage.return_value.open.return_value = stream
             response = self.client.get(route)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response["Content-Type"], "image/webp")
             self.assertEqual(b"".join(response.streaming_content), b"synthetic-webp")
-            response.close()
+            # The Django test client's streaming iterator closes the response
+            # on exhaustion with close_old_connections temporarily disconnected.
+            # Closing it a second time emits request_finished again and can
+            # close the database connection inside TestCase's atomic block.
+            self.assertTrue(response.closed)
+            self.assertTrue(stream.closed)
             storage.return_value.open.assert_called_once_with(derivative_name(photo.file.name, "card"), "rb")
             storage.return_value.open.side_effect = FileNotFoundError
             self.assertEqual(self.client.get(route).status_code, 404)
