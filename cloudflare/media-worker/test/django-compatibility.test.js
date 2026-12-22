@@ -14,7 +14,7 @@ const pythonCode = [
   "from django.conf import settings",
   "settings.configure(GALLERY_STORAGE_ENVIRONMENT='dev', MEDIA_SIGNING_SECRET=" + JSON.stringify(secret) + ", MEDIA_DELIVERY_BASE_URL='https://media-dev.lumispixel.com', MEDIA_SIGNED_URL_TTL=300)",
   "from apps.galleries.media_delivery import signed_media_url",
-  "print(json.dumps({v:signed_media_url(" + JSON.stringify(original) + ",variant=v,now=1795470000) for v in ('thumbnail','preview','original')}))",
+  "print(json.dumps({v:signed_media_url(" + JSON.stringify(original) + ",variant=v,now=1795470000) for v in ('thumbnail','preview','card','original')}))",
 ].join("\n");
 const env = {
   MEDIA_SIGNING_SECRET: secret,
@@ -41,7 +41,7 @@ test("Django signatures are accepted by the JavaScript Worker for each variant",
     Date.now = () => 1795470000 * 1000;
     globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
     globalThis.fetch = async () => new Response("webp", { status: 200, headers: { "content-type": "image/webp" } });
-    for (const variant of ["thumbnail", "preview", "original"]) {
+    for (const variant of ["thumbnail", "preview", "card", "original"]) {
       const response = await worker.fetch(new Request(urls[variant]), env);
       assert.equal(response.status, 200, `${variant}: ${await response.text()}`);
     }

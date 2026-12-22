@@ -47,3 +47,53 @@ PR #1205 first CI blocked at collapsed rail geometry (reported 2.875px versus mi
 ### IW18 G.9 integration acceptance checkpoint — 2026-12-20
 
 Original [PR #1204](https://github.com/csbrotherslabs/lumispixel/pull/1204) head `3f36b92a1d183a0e91b3f399856a18f87f1c8e64` had nine applicable workflows and 12 applicable check jobs successful, historical PR1175 skip inapplicable. UI PR #1205 merged into dev `43a3be76613e4f3210cffc6678a626256cee484d` with seven workflows/ten checks successful including collapsed sidebar and System Health browser acceptance. New clean GitHub test merge verified with updated dev and IW18 parents; integrate its tree into the existing IW18 feature branch, preserving both documentation histories. [G.9](../operations/iw18-batch-g.md#g9--final-ci-evidence-and-integration-requalification-2026-12-20) records prior CI and required new qualification. No IW18 merge into dev or production activation; all mandatory production NO-GO gates retained.
+
+### Premium gallery library — 2026-12-21
+
+Feature branch `feature/premium-gallery-cards` from verified dev `7a6c2ade6a0894178086d59afe2b4ce688b91343`; unrelated backmerge PR #1209 remains open at discovery. Warm ivory card, assigned photographer names and filter, permission-aware contextual actions, fresh empty draft duplication and explicit unpublish implemented. Existing archive and dashboard table layouts retained with photographer identification. No migrations or environment changes. Targeted source syntax passed; Django integration/browser acceptance pending (no checkout or Django in connector runtime). No PR or remote CI, merge, or deployment authorized. See [design record](../design/premium-gallery-library.md).
+
+Gallery library confirmation refinement: approved warm modal with single real preview, deduplicated bulk summary, scoped deletion/archive/unpublish confirmation and cancel-preserved selection; Node syntax and isolated DOM-double logic passed, Python tests parse. Chromium unavailable (missing executable), Django not installed; targeted real browser and application tests pending. No server-side mutation contract change, unrelated modal changes, PR, CI or deployment.
+
+- Premium gallery cards: approved multi-client avatar group (first three + overflow), scoped CRM photo fallback, explicit photographer column, and aligned 50% identity and metadata dividers. Added targeted render and browser regression tests; execution pending in the dev environment. No schema or environment change; CI remains frozen pending visual acceptance.
+
+- Premium gallery cards: 960px-max signed WebP covers, dedicated photo `card` variant, original fallback removed in grid/list, local scoped derivative-only route, backfill and deletion lifecycle updated. Requires corresponding media Worker deployment and photo/cover backfill before release acceptance; CI/deployment not authorized in this change.
+
+- Corrected 960px derivative generation to current gallery cover only. Cover-specific backfill, dev-only bounded audit/explicit cleanup command, and targeted coverage added. Existing photo derivative keys plus Cloudflare card protocol stay compatible. Full Django tests and actual dev audit/apply remain pending; do not apply until dev writers are stopped and audit reviewed. No production changes.
+
+- Premium gallery card regression correction: consuming the local FileResponse via Django's test client already closes it; removed duplicate manual close and asserted response/stream closure. Owner reported PostgreSQL connection closed during next test setup; this test-only fix preserves all authorization and response assertions. Targeted suite rerun pending.
+
+- Gallery edit cover preview: fixed blank current cover in framing and live preview by using the library's private cover selection and derivative URL; no generation or storage changes. Added focused regression tests; Django runtime validation pending. No merge, PR, production deployment, or discretionary CI.
+
+- PR #1210 browser CI regression: update the isolated live-preview fixture to supply the resolved `current_cover_url` context, matching the edit view. Preserve all crop geometry, screenshot, zoom, positioning and replacement assertions. Owner reported 11 premium gallery tests passed. Browser rerun pending; no product-code or delivery change.
+
+- PR #1210 PostgreSQL CI: update the legacy IP4 directory contract to require the signed `card` derivative (960px), verify its variant-bound signature and selected photo path, and forbid the removed original proxy fallback. The earlier framing browser and semantic gates passed. No production or application-code change; required CI rerun pending.
+
+### Photographer website mobile refinement — 2026-12-21
+
+New feature from verified dev `50c7e9c10a3ac701120d52d123a3e6ed3b0f7d44` (PR #1210 merged); branch `feature/photographer-website-mobile-responsive`. All six shared themes receive native mobile menu, contained hero photography, compact mobile content and full-card marketing theme rail. Preserve published data, permissions, existing media URLs and desktop layout. No migrations or env settings. Python compile, JS syntax and structural CSS/template checks pass; real Chromium executable missing and Django unavailable in scratch, so new browser and publication checks remain pending. See [mobile design record](../design/photographer-website-mobile.md). No PR, remote CI, merge or production activation.
+
+- Second mobile refinement (2026-12-22 CST): owner approved compact sample
+  disclosure, redundant demo copy removal, expandable service descriptions,
+  contained 16:9 film, shorter spacing, active-only review cards and compact
+  metrics across the six themes. Published authored content and desktop
+  layouts remain intact. Strengthened browser and publication regressions;
+  Python compilation and structural CSS/template checks pass. Django/Chromium
+  execution remains pending in the dev environment. No migrations, environment
+  changes, PR, remote CI, merge or deployment.
+
+- Third mobile refinement (2026-12-22 CST): compact, non-sticky single-row
+  marketing theme toolbar with back chevron, centered theme name and Demo
+  badge across all six themes. Fixed generic mobile column behavior with a
+  scoped grid; existing link target/accessibility and desktop/published
+  contracts unchanged. Browser matrix extended; Python compilation and
+  structural template/CSS/link checks pass. Real browser/Django acceptance
+  remains pending. No PR, CI, merge or deployment.
+
+- PR #1211 browser CI correction: owner log reported seven intermittent
+  toolbar center mismatches and two theme rail start/stretch failures.
+  Restore rail start alignment, preserve full-card snap behavior, and measure
+  toolbar geometry atomically before anchor navigation with all original
+  pixel tolerances intact. Added computed alignment/snap assertions.
+  Python compile, CSS contract and synthetic Node geometry helper checks
+  passed; actual browser acceptance pending required CI rerun. No schema,
+  environment, merge or deployment changes.

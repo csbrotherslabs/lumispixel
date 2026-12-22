@@ -78,6 +78,24 @@ class WebsitePublicationTests(PublicationFixture, TestCase):
         self.draft(hero_subheading="Saved after unpublishing")
         self.assertNotIn(PUBLISHED_KEY, self.website.theme_content)
 
+    def test_published_site_includes_shared_mobile_navigation(self):
+        authored_intro = "A portrait studio serving families and local businesses."
+        self.website.theme_content = {**self.content, "hero_subheading": authored_intro}
+        self.website.save(update_fields=["theme_content"])
+        self.post_publish()
+        self.client.logout()
+        response = self.client.get(self.public)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "css/showcase_mobile.css")
+        self.assertContains(response, 'class="lumis-showcase-mobile-menu"')
+        self.assertContains(response, 'aria-label="Mobile website navigation"')
+        self.assertNotContains(response, "Sample website")
+        self.assertNotContains(response, "Fictional demo")
+        self.assertNotContains(response, 'class="showcase-service-mobile-details"')
+        self.assertContains(response, "Original website heading")
+        self.assertContains(response, authored_intro)
+        self.assertContains(response, 'href="#contact"')
+
     def test_incomplete_draft_cannot_publish(self):
         self.website.theme_content = {}
         self.website.save(update_fields=["theme_content"])

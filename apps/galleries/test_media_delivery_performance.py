@@ -27,6 +27,10 @@ class GalleryMediaDeliveryPerformanceTests(SimpleTestCase):
         query = parse_qs(urlparse(self._photo().thumbnail_url).query)
         self.assertEqual(query["variant"], ["thumbnail"])
 
+    def test_card_thumbnail_url_requests_card_variant(self):
+        query = parse_qs(urlparse(self._photo().card_thumbnail_url).query)
+        self.assertEqual(query["variant"], ["card"])
+
     def test_original_delivery_is_explicit(self):
         query = parse_qs(urlparse(self._photo().original_delivery_url).query)
         self.assertEqual(query["variant"], ["original"])
@@ -45,5 +49,6 @@ class GalleryMediaDeliveryPerformanceTests(SimpleTestCase):
         photo = self._photo()
         photo.photographer_id = 3
         self.assertEqual(photo.thumbnail_url, "")
+        self.assertEqual(photo.card_thumbnail_url, "")
         photo = GalleryPhoto(file="galleries/1/2/originals/photo.jpg")
         self.assertEqual(photo.delivery_url, "")

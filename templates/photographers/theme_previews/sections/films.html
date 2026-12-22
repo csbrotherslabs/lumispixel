@@ -8,10 +8,12 @@
     <p>Cinematic films preserve the sound, motion, and atmosphere of a celebration alongside the still photographs.</p>
   </div>
   <div class="showcase-films__media">
+    <div class="showcase-film-player">
     <video {% if not marketing_demo %}autoplay loop{% endif %} muted playsinline controls preload="{% if marketing_demo %}none{% else %}metadata{% endif %}" poster="{% static 'img/photographers/theme-previews/Narrative/narrative-wedding-celebration.webp' %}" aria-label="North & Pine Studio wedding film preview">
       <source src="{% static 'img/photographers/theme-previews/Narrative/narrative-film-poster.mp4' %}" type="video/mp4">
       Your browser does not support the video element.
     </video>
+    </div>
     <div class="showcase-films__caption">
       <span>Featured film</span>
       <strong>A celebration in motion</strong>

@@ -406,6 +406,11 @@ class GalleryPhoto(models.Model):
         return self._signed_delivery("thumbnail")
 
     @property
+    def card_thumbnail_url(self):
+        """Signed 960px gallery-card variant; never the original."""
+        return self._signed_delivery("card") if self.file else ""
+
+    @property
     def original_delivery_url(self):
         """Return a short-lived Cloudflare URL for an explicitly requested original."""
         if not self.file:

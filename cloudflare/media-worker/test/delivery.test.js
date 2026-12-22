@@ -63,3 +63,24 @@ test("changing thumbnail URL to original is forbidden", async () => {
   mockOrigin(() => { throw Error("should not reach B2"); });
   assert.equal((await worker.fetch(new Request(url("original", "thumbnail")), env)).status, 403);
 });
+
+test("960px card uses the dedicated WebP variant key", async () => {
+  let requested;
+  mockOrigin(u => {
+    requested = decodeURIComponent(u.pathname);
+    return new Response("webp-data", { status: 200, headers: { "content-type": "image/webp" } });
+  });
+  assert.equal((await worker.fetch(new Request(url("card")), env)).status, 200);
+  assert.equal(requested, "/lumispixel-production-media/private/dev/galleries/1/2/variants/card/c5caea9fb51144cbb03a02d08be0015b.webp");
+});
+test("missing card never fetches original and changing variant fails closed", async () => {
+  let count = 0;
+  mockOrigin(u => {
+    count++;
+    assert.match(u.pathname, /\/variants\/card\/.*\.webp$/);
+    return new Response("missing", { status: 404 });
+  });
+  assert.equal((await worker.fetch(new Request(url("card")), env)).status, 404);
+  assert.equal((await worker.fetch(new Request(url("original", "card")), env)).status, 403);
+  assert.equal(count, 1);
+});

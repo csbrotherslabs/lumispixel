@@ -29,7 +29,7 @@ class PrivateGalleryB2Storage(PrivateGalleryObjectStorage):
     def _get_write_parameters(self, name, content=None):
         params = super()._get_write_parameters(name, content)
         parts = PurePosixPath(name).parts
-        if len(parts) >= 6 and parts[-3] == "variants" and parts[-2] in {"thumbnail", "preview"} and parts[-1].endswith(".webp"):
+        if len(parts) >= 6 and parts[-3] == "variants" and parts[-2] in {"thumbnail", "preview", "card"} and parts[-1].endswith(".webp"):
             params["ContentType"] = "image/webp"
         return params
 

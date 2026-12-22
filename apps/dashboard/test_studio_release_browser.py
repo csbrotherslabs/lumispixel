@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright, expect
 from apps.accounts.models import PhotographerProfile, User
 from apps.billing.models import Plan, PlanAllowance
 from apps.clients.models import Client, ClientSession
-from apps.galleries.models import Gallery
+from apps.galleries.models import Gallery, GalleryInvitation
 from .models import ScheduleConstraint, StudioMembership, StudioRole, StudioRolePermission
 from .studio_urls import studio_url
 
@@ -88,6 +88,93 @@ class StudioReleaseBrowserTests(StaticLiveServerTestCase):
         response = self.page.goto(self.url(name, pk, studio))
         self.assertEqual(response.status, status)
         return response
+
+    def test_gallery_card_client_and_metadata_dividers_align(self):
+        def add_invites():
+            for index in range(5):
+                GalleryInvitation.objects.create(
+                    gallery=self.gallery, client_name=f"Client {index}",
+                    email=f"gallery-client-{index}@example.test",
+                    status=GalleryInvitation.Status.ACTIVE,
+                )
+        self._db(add_invites)
+        self.login(self.owner)
+        for width in (1280, 768, 390):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 900})
+                self.open("all_galleries")
+                card = self.page.locator(f'article[data-gallery-confirm-record="{self.gallery.pk}"]')
+                expect(card).to_be_visible()
+                expect(card.locator(".lp-gallery-client-avatar")).to_have_count(3)
+                expect(card.locator(".lp-gallery-client-overflow")).to_have_text("+2")
+                upper = card.locator(".lp-gallery-card-photographer-group").bounding_box()
+                lower = card.locator(".lp-gallery-card-stats > div:nth-child(2)").bounding_box()
+                self.assertAlmostEqual(upper["x"], lower["x"], delta=1)
+                summary = card.locator(".lp-gallery-client-preview > summary")
+                summary.click()
+                expect(card.locator(".lp-gallery-client-names")).to_be_visible()
+                expect(card.locator(".lp-gallery-client-names")).to_contain_text("Client 0")
+                summary.press("Escape")
+                expect(card.locator(".lp-gallery-client-names")).not_to_be_visible()
+
+    def test_gallery_confirmation_preview_bulk_cancel_and_exact_delete(self):
+        self._db(lambda: Gallery.objects.filter(pk=self.gallery.pk).update(image_count=148))
+        self._db(lambda: Gallery.objects.filter(pk=self.hidden.pk).update(image_count=6))
+        self.login(self.owner)
+        self.open("all_galleries")
+        self.page.locator('[data-gallery-view="grid"]').click()
+        gallery = self.page.locator(f'[data-gallery-confirm-record="{self.gallery.pk}"]')
+        other = self.page.locator(f'[data-gallery-confirm-record="{self.hidden.pk}"]')
+        other.locator("[data-gallery-check]").check()
+        dialog = self.page.locator("[data-gallery-modal]")
+        gallery.locator(".lpw-gallery-menu summary").click()
+        gallery.locator('[data-card-confirm="delete"]').click()
+        expect(dialog).to_be_visible()
+        expect(dialog.locator("[data-modal-title]")).to_have_text("Delete gallery?")
+        expect(dialog.locator("[data-modal-selection-title]")).to_have_text(self.gallery.name)
+        expect(dialog.locator("[data-modal-selection-meta]")).to_have_text("148 photos · Draft")
+        expect(dialog.locator("[data-modal-image-placeholder]")).to_be_visible()
+        expect(dialog.get_by_role("button", name="Cancel", exact=True)).to_be_focused()
+        self.page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        expect(gallery.locator(".lpw-gallery-menu summary")).to_be_focused()
+        expect(other.locator("[data-gallery-check]")).to_be_checked()
+        expect(gallery.locator("[data-gallery-check]")).not_to_be_checked()
+
+        gallery.locator("[data-gallery-check]").check()
+        self.page.locator('[data-gallery-view="list"]').click()
+        self.page.locator('[data-gallery-confirm="delete"]').click()
+        expect(dialog.locator("[data-modal-selection-title]")).to_have_text("2 galleries selected")
+        expect(dialog.locator("[data-modal-selection-meta]")).to_have_text("154 photos in total")
+        expect(dialog.locator("[data-modal-image]")).to_be_hidden()
+        dialog.get_by_role("button", name="Close confirmation").click()
+        expect(dialog).to_be_hidden()
+
+        self.page.set_viewport_size({"width": 390, "height": 740})
+        self.page.locator('[data-gallery-view="grid"]').click()
+        gallery.locator(".lpw-gallery-menu summary").click()
+        gallery.locator('[data-card-confirm="archive"]').click()
+        expect(dialog.locator("[data-modal-warning]")).to_be_hidden()
+        expect(dialog.locator("[data-modal-submit]")).to_have_attribute("value", "archive")
+        dialog.get_by_role("button", name="Cancel", exact=True).click()
+        gallery.locator(".lpw-gallery-menu summary").click()
+        gallery.locator('[data-card-confirm="delete"]').click()
+        expect(dialog.locator("[data-modal-warning]")).to_be_visible()
+        box = dialog.bounding_box()
+        self.assertGreaterEqual(box["x"], 0)
+        self.assertLessEqual(box["x"] + box["width"], 390)
+        self.assertGreaterEqual(box["y"], 0)
+        self.assertLessEqual(box["y"] + box["height"], 740)
+        widths = dialog.locator("footer button").evaluate_all(
+            "(buttons) => buttons.map(button => button.getBoundingClientRect().width)"
+        )
+        self.assertAlmostEqual(widths[0], widths[1], delta=1)
+        with self.page.expect_navigation() as navigation:
+            dialog.get_by_role("button", name="Delete gallery", exact=True).click()
+        self.assertEqual(navigation.value.status, 200)
+        self.assertFalse(self._db(lambda: Gallery.objects.filter(pk=self.gallery.pk).exists()))
+        self.assertTrue(self._db(lambda: Gallery.objects.filter(pk=self.hidden.pk).exists()))
+        self.assertTrue(self._db(lambda: Gallery.objects.filter(pk=self.foreign.pk).exists()))
 
     def test_owner_creates_and_assigns_read_only_role_and_denies_mutation(self):
         self.login(self.owner)

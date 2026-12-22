@@ -213,19 +213,143 @@
   document.querySelectorAll('[data-single-gallery]').forEach(function (button) { button.addEventListener('click', function () { galleryChecks.forEach(function (box) { box.checked = box.value === button.dataset.singleGallery; }); }); });
 
   const galleryModal = document.querySelector('[data-gallery-modal]');
-  function openGalleryModal(action, id) {
-    if (!galleryModal) return;
-    galleryModal.querySelector('[data-modal-title]').textContent = action === 'delete' ? 'Delete selected galleries?' : 'Archive selected galleries?';
-    galleryModal.querySelector('[data-modal-copy]').textContent = action === 'delete' ? 'This action cannot be undone. Gallery records will be permanently removed.' : 'Archived galleries leave your active workflow, but can be restored later.';
-    const submit = galleryModal.querySelector('[data-modal-submit]'); submit.value = action; submit.textContent = action === 'delete' ? 'Delete' : 'Archive'; submit.classList.toggle('lpw-btn-danger', action === 'delete');
-    if (id) { galleryChecks.forEach(function (box) { box.checked = box.value === id; }); syncGallerySelection(); }
+  const galleryRecords = new Map(Array.from(document.querySelectorAll('[data-gallery-confirm-record]'))
+    .map(function (record) { return [record.dataset.galleryConfirmRecord, record]; }));
+  let confirmationIds = [];
+  let confirmationTrigger = null;
+
+  function openGalleryModal(action, id, trigger) {
+    if (!galleryModal || galleryModal.open) return;
+    const selected = id ? [id] : Array.from(new Set(galleryChecks.filter(function (box) {
+      return box.checked;
+    }).map(function (box) { return box.value; })));
+    // A card and its corresponding list row share the same ID. Count once,
+    // and never confirm an empty, unknown or partially matched selection.
+    if (!selected.length || !selected.every(function (value) { return galleryRecords.has(value); })) return;
+    const single = selected.length === 1;
+    const copy = {
+      delete: [single ? 'Delete gallery?' : 'Delete ' + selected.length + ' galleries?',
+        single ? 'You are about to permanently delete this gallery and its associated photos.' :
+          'You are about to permanently delete these galleries and their associated photos.',
+        single ? 'Delete gallery' : 'Delete galleries', 'bi-trash3'],
+      archive: [single ? 'Archive gallery?' : 'Archive ' + selected.length + ' galleries?',
+        'Archived galleries leave your active workflow, but can be restored later.',
+        single ? 'Archive gallery' : 'Archive galleries', 'bi-archive'],
+      unpublish: ['Unpublish gallery?',
+        'The gallery returns to draft and client delivery is no longer available until published again.',
+        'Unpublish gallery', 'bi-eye-slash']
+    }[action];
+    if (!copy) return;
+
+    const records = selected.map(function (value) { return galleryRecords.get(value); });
+    const total = records.reduce(function (sum, record) { return sum + Number(record.dataset.galleryPhotos); }, 0);
+    const photoLabel = Number.isSafeInteger(total) && total >= 0 ?
+      total.toLocaleString() + (total === 1 ? ' photo' : ' photos') : 'Photo count unavailable';
+    galleryModal.dataset.action = action;
+    galleryModal.setAttribute('aria-describedby', 'gallery-confirm-copy gallery-confirm-summary' +
+      (action === 'delete' ? ' gallery-confirm-warning' : ''));
+    galleryModal.querySelector('[data-modal-title]').textContent = copy[0];
+    galleryModal.querySelector('[data-modal-copy]').textContent = copy[1];
+    galleryModal.querySelector('[data-modal-icon]').className = 'bi ' + copy[3];
+    galleryModal.querySelector('[data-modal-submit-icon]').className = 'bi ' + copy[3];
+    galleryModal.querySelector('[data-modal-submit-label]').textContent = copy[2];
+    galleryModal.querySelector('[data-modal-warning]').hidden = action !== 'delete';
+    const submit = galleryModal.querySelector('[data-modal-submit]');
+    submit.value = action;
+    submit.classList.toggle('lp-button--destructive', action === 'delete');
+    submit.classList.toggle('lp-button--primary', action !== 'delete');
+
+    galleryModal.querySelector('[data-modal-selection-title]').textContent =
+      single ? records[0].dataset.galleryTitle : selected.length + ' galleries selected';
+    galleryModal.querySelector('[data-modal-selection-meta]').textContent =
+      single ? photoLabel + ' · ' + records[0].dataset.galleryStatus : photoLabel + ' in total';
+
+    const preview = galleryModal.querySelector('[data-modal-image]');
+    const placeholder = galleryModal.querySelector('[data-modal-image-placeholder]');
+    preview.hidden = true;
+    placeholder.hidden = false;
+    preview.removeAttribute('src');
+    const cover = single ? records[0].querySelector('[data-gallery-image]') : null;
+    if (cover && !cover.hidden && cover.getAttribute('src')) {
+      // Reuse the thumbnail already authorized for this visible card.
+      preview.src = cover.currentSrc || cover.src;
+    }
+
+    confirmationIds = selected;
+    const menu = trigger.closest('details');
+    confirmationTrigger = menu ? menu.querySelector('summary') : trigger;
+    if (menu) menu.open = false;
     galleryModal.showModal();
   }
-  document.querySelectorAll('[data-gallery-confirm]').forEach(function (button) { button.addEventListener('click', function () { openGalleryModal(button.dataset.galleryConfirm); }); });
-  document.querySelectorAll('[data-card-confirm]').forEach(function (button) { button.addEventListener('click', function () { openGalleryModal(button.dataset.cardConfirm, button.dataset.galleryId); }); });
-  const modalCancel = document.querySelector('[data-modal-cancel]'); if (modalCancel) modalCancel.addEventListener('click', function () { galleryModal.close(); });
-  document.querySelectorAll('[data-copy-link]').forEach(function (button) { button.addEventListener('click', function () { navigator.clipboard.writeText(new URL(button.dataset.copyLink, window.location.origin).href); button.innerHTML = '<i class="bi bi-check2"></i>Link copied'; }); });
 
+  if (galleryModal) {
+    const preview = galleryModal.querySelector('[data-modal-image]');
+    const placeholder = galleryModal.querySelector('[data-modal-image-placeholder]');
+    preview.addEventListener('load', function () {
+      if (!preview.getAttribute('src') || !preview.naturalWidth) return;
+      preview.hidden = false;
+      placeholder.hidden = true;
+    });
+    preview.addEventListener('error', function () {
+      preview.hidden = true;
+      placeholder.hidden = false;
+    });
+    galleryModal.querySelectorAll('[data-modal-cancel]').forEach(function (button) {
+      button.addEventListener('click', function () { galleryModal.close(); });
+    });
+    galleryModal.addEventListener('close', function () {
+      confirmationIds = [];
+      preview.hidden = true;
+      preview.removeAttribute('src');
+      if (confirmationTrigger && confirmationTrigger.isConnected) confirmationTrigger.focus();
+      confirmationTrigger = null;
+    });
+    const bulkForm = galleryModal.closest('form');
+    bulkForm.addEventListener('submit', function (event) {
+      if (event.submitter !== galleryModal.querySelector('[data-modal-submit]')) return;
+      if (!galleryModal.open || !confirmationIds.length) {
+        event.preventDefault();
+        return;
+      }
+      // Commit exactly the selection described by the dialog, only on confirm.
+      // Cancelling a single-card action never discards an earlier bulk selection.
+      const selected = new Set(confirmationIds);
+      galleryChecks.forEach(function (box) { box.checked = selected.has(box.value); });
+      syncGallerySelection();
+    });
+  }
+  document.querySelectorAll('[data-gallery-confirm]').forEach(function (button) {
+    button.addEventListener('click', function () { openGalleryModal(button.dataset.galleryConfirm, null, button); });
+  });
+  document.querySelectorAll('[data-card-confirm]').forEach(function (button) {
+    button.addEventListener('click', function () { openGalleryModal(button.dataset.cardConfirm, button.dataset.galleryId, button); });
+  });
+  document.querySelectorAll('[data-copy-link]').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      const original = button.innerHTML;
+      try {
+        await navigator.clipboard.writeText(new URL(button.dataset.copyLink, window.location.origin).href);
+        button.textContent = 'Link copied';
+      } catch (error) {
+        button.textContent = 'Copy failed — try again';
+      }
+      window.setTimeout(function () { button.innerHTML = original; }, 2500);
+    });
+  });
+
+  document.querySelectorAll('[data-gallery-client-avatar]').forEach(function (image) {
+    function imageFailed() { image.hidden = true; }
+    image.addEventListener('error', imageFailed);
+    if (image.complete && !image.naturalWidth) imageFailed();
+  });
+  document.querySelectorAll('.lp-gallery-client-preview').forEach(function (preview) {
+    preview.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && preview.open) {
+        preview.open = false;
+        preview.querySelector('summary').focus();
+      }
+    });
+  });
   document.querySelectorAll('[data-gallery-image]').forEach(function (image) {
     function imageFailed() {
       // Only retry once, through the existing authorized media route.
@@ -243,7 +367,26 @@
     if (image.complete && !image.naturalWidth && image.getAttribute('src')) imageFailed();
   });
   document.querySelectorAll('.lpw-gallery-menu').forEach(function (menu) {
+    const summary = menu.querySelector('summary');
+    menu.addEventListener('toggle', function () {
+      summary.setAttribute('aria-expanded', String(menu.open));
+      if (menu.open && menu.classList.contains('lp-gallery-card-menu')) {
+        document.querySelectorAll('.lp-gallery-card-menu[open]').forEach(function (other) {
+          if (other !== menu) other.open = false;
+        });
+      }
+    });
     menu.addEventListener('keydown', function (event) {
+      if (menu.classList.contains('lp-gallery-card-menu') && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        if (!menu.open) menu.open = true;
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+          event.key === 'ArrowDown' ? (index + 1) % items.length : (index <= 0 ? items.length - 1 : index - 1);
+        items[next].focus();
+      }
       if (event.key === 'Escape') {
         menu.open = false;
         menu.querySelector('summary').focus();

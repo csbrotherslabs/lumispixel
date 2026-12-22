@@ -19,7 +19,7 @@ def validate_relative_gallery_name(name):
     if not (
         (len(parts) == 5 and parts[3] == "originals")
         or (len(parts) == 6 and parts[3] == "variants"
-            and parts[4] in ("thumbnail", "preview") and parts[5].endswith(".webp"))
+            and parts[4] in ("thumbnail", "preview", "card") and parts[5].endswith(".webp"))
         or (len(parts) == 4 and parts[1] != "covers-v2" and parts[3] not in ("originals", "variants"))
     ):
         raise SuspiciousFileOperation("Invalid gallery object layout.")

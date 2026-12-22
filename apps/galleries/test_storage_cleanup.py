@@ -47,3 +47,31 @@ class GalleryStorageDeletionTests(TestCase):
         self.assertIsNotNone(record.completed_at)
         self.assertEqual(record.attempts, 2)
         self.assertEqual(second, {"completed": 1, "failed": 0, "exhausted": 0})
+
+    @patch("apps.galleries.storage_cleanup.delete_b2_object")
+    def test_forged_cover_key_is_rejected(self, delete):
+        GalleryStorageDeletion.objects.create(
+            storage_backend="b2", object_key="private/dev/galleries/covers-v2/21/variants/thumbnail/" + "a"*64 + ".webp",
+            photographer_id=10, gallery_id=20,
+        )
+        result = process_storage_deletions()
+        self.assertEqual(result["failed"], 1)
+        delete.assert_not_called()
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    @patch("apps.galleries.tasks.process_storage_deletions")
+    def test_full_successful_batch_dispatches_continuation(self, process, dispatch):
+        from apps.galleries.tasks import cleanup_gallery_storage_objects
+        process.return_value = {"completed": 200, "failed": 0, "exhausted": 0}
+        self.assertEqual(cleanup_gallery_storage_objects.run(), process.return_value)
+        dispatch.assert_called_once_with(retry=False)
+
+    @patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async")
+    @patch("apps.galleries.tasks.process_storage_deletions")
+    def test_partial_or_failed_batch_does_not_spin(self, process, dispatch):
+        from apps.galleries.tasks import cleanup_gallery_storage_objects
+        for result in ({"completed": 199, "failed": 0, "exhausted": 0},
+                       {"completed": 199, "failed": 1, "exhausted": 0}):
+            process.return_value = result
+            self.assertEqual(cleanup_gallery_storage_objects.run(), result)
+        dispatch.assert_not_called()

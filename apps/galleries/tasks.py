@@ -57,7 +57,12 @@ def cleanup_stale_gallery_multipart_uploads():
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=True, retry_backoff_max=300, retry_jitter=True, max_retries=5)
 def cleanup_gallery_storage_objects():
-    return process_storage_deletions()
+    result = process_storage_deletions()
+    # A large gallery may span multiple bounded batches. Continue only
+    # after a full successful batch; failed objects use periodic retries.
+    if result["completed"] == 200 and result["failed"] == 0:
+        cleanup_gallery_storage_objects.apply_async(retry=False)
+    return result
 
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True,
@@ -66,17 +71,40 @@ def generate_gallery_photo_derivatives(self, photo_id):
     """Idempotent background generation for an uploaded gallery photograph."""
     from .models import GalleryPhoto
     from .derivatives import generate_photo_derivatives
+    from .card_derivatives import selected_card_photo
     from django.db.models import F
     photo = GalleryPhoto.objects.filter(pk=photo_id, status=GalleryPhoto.Status.COMPLETED, photographer_id=F("gallery__photographer_id"), gallery__deleted_at__isnull=True).first()
     if photo is None:
         return {"skipped": True}
     photo.owned_file_name()
-    return {"generated": generate_photo_derivatives(photo)}
+    from .storage_cleanup import requeue_generated_variants_for_deleted_gallery
+    try:
+        cover = selected_card_photo(photo.gallery)
+        return {"generated": generate_photo_derivatives(photo, include_card=bool(cover and cover.pk == photo.pk))}
+    finally:
+        requeue_generated_variants_for_deleted_gallery(photo=photo)
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True,
              retry_backoff_max=600, retry_jitter=True, max_retries=5)
 def generate_gallery_cover_derivatives(self, gallery_id):
     from .models import Gallery
     from .cover_derivatives import generate_cover_derivatives
-    gallery = Gallery.objects.filter(pk=gallery_id).exclude(cover_image="").first()
-    return {"generated": generate_cover_derivatives(gallery) if gallery else False}
+    from .card_derivatives import selected_card_photo
+    from .derivatives import generate_card_derivative
+    gallery = Gallery.objects.filter(pk=gallery_id, deleted_at__isnull=True).first()
+    if gallery is None:
+        return {"generated": False}
+    from .storage_cleanup import requeue_generated_variants_for_deleted_gallery
+    if gallery.cover_image:
+        try:
+            return {"generated": generate_cover_derivatives(gallery)}
+        finally:
+            requeue_generated_variants_for_deleted_gallery(gallery=gallery)
+    photo = selected_card_photo(gallery)
+    if photo is None:
+        return {"generated": False}
+    photo.owned_file_name()
+    try:
+        return {"generated": generate_card_derivative(photo)}
+    finally:
+        requeue_generated_variants_for_deleted_gallery(photo=photo)

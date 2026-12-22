@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 from PIL import Image
 
-from .derivatives import derivative_name, generate_photo_derivatives
+from .derivatives import derivative_name, generate_photo_derivatives, generate_card_derivative
 from .models import GalleryPhoto, GalleryStorageDeletion
 from .signals import queue_gallery_derivatives
 from .storage_cleanup import enqueue_storage_deletions
@@ -75,6 +75,19 @@ class DerivativeTests(SimpleTestCase):
                 self.assertEqual(image.size, size)
                 image.verify()
 
+    def test_card_generation_is_explicit_and_idempotent(self):
+        with patch("apps.galleries.derivatives.gallery_photo_storage", return_value=self.storage):
+            generate_photo_derivatives(self.photo)
+            self.assertNotIn(derivative_name(ORIGINAL, "card"), self.storage.objects)
+            generate_card_derivative(self.photo)
+            generate_card_derivative(self.photo)
+        key = derivative_name(ORIGINAL, "card")
+        self.assertEqual(self.storage.writes.count(key), 1)
+        with Image.open(BytesIO(self.storage.objects[key])) as image:
+            self.assertEqual(image.size, (640, 960))
+            self.assertEqual(image.format, "WEBP")
+        self.assertEqual(self.storage.objects[ORIGINAL], self.original)
+
     def test_partial_failure_retry(self):
         with patch("apps.galleries.derivatives.gallery_photo_storage",
                    return_value=self.storage):
@@ -125,7 +138,7 @@ class SchedulingTests(SimpleTestCase):
                                       update_fields={"caption"})
             commit.assert_not_called()
 
-    def test_b2_cleanup_includes_both_derivatives(self):
+    def test_b2_cleanup_includes_all_derivatives(self):
         key = "private/dev/" + ORIGINAL
         with patch.object(GalleryStorageDeletion.objects, "bulk_create"):
             rows = enqueue_storage_deletions([{
@@ -138,4 +151,5 @@ class SchedulingTests(SimpleTestCase):
             key,
             "private/dev/" + derivative_name(ORIGINAL, "thumbnail"),
             "private/dev/" + derivative_name(ORIGINAL, "preview"),
+            "private/dev/" + derivative_name(ORIGINAL, "card"),
         })
