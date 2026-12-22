@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 from PIL import Image
 
-from .derivatives import derivative_name, generate_photo_derivatives
+from .derivatives import derivative_name, generate_photo_derivatives, generate_card_derivative
 from .models import GalleryPhoto, GalleryStorageDeletion
 from .signals import queue_gallery_derivatives
 from .storage_cleanup import enqueue_storage_deletions
@@ -64,16 +64,29 @@ class DerivativeTests(SimpleTestCase):
                    return_value=self.storage):
             self.assertTrue(generate_photo_derivatives(self.photo))
             self.assertTrue(generate_photo_derivatives(self.photo))
-        self.assertEqual(len(self.storage.writes), 3)
+        self.assertEqual(len(self.storage.writes), 2)
         self.assertEqual(self.storage.objects[ORIGINAL], self.original)
         for variant, size in (("thumbnail", (640, 960)),
-                              ("preview", (1200, 1800)), ("card", (640, 960))):
+                              ("preview", (1200, 1800))):
             name = derivative_name(ORIGINAL, variant)
             self.assertEqual(self.storage.types[name], "image/webp")
             with Image.open(BytesIO(self.storage.objects[name])) as image:
                 self.assertEqual(image.format, "WEBP")
                 self.assertEqual(image.size, size)
                 image.verify()
+
+    def test_card_generation_is_explicit_and_idempotent(self):
+        with patch("apps.galleries.derivatives.gallery_photo_storage", return_value=self.storage):
+            generate_photo_derivatives(self.photo)
+            self.assertNotIn(derivative_name(ORIGINAL, "card"), self.storage.objects)
+            generate_card_derivative(self.photo)
+            generate_card_derivative(self.photo)
+        key = derivative_name(ORIGINAL, "card")
+        self.assertEqual(self.storage.writes.count(key), 1)
+        with Image.open(BytesIO(self.storage.objects[key])) as image:
+            self.assertEqual(image.size, (640, 960))
+            self.assertEqual(image.format, "WEBP")
+        self.assertEqual(self.storage.objects[ORIGINAL], self.original)
 
     def test_partial_failure_retry(self):
         with patch("apps.galleries.derivatives.gallery_photo_storage",
@@ -86,7 +99,6 @@ class DerivativeTests(SimpleTestCase):
         self.assertEqual(self.storage.writes, [
             derivative_name(ORIGINAL, "thumbnail"),
             derivative_name(ORIGINAL, "preview"),
-            derivative_name(ORIGINAL, "card"),
         ])
 
     def test_exif_orientation(self):

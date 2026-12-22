@@ -38,6 +38,7 @@ from apps.clients.models import (Client, ClientActivity, ClientInvoice, ClientNo
                                 MiniSession, MiniSessionSlot, MiniSessionSlotBooking, PaymentRefund)
 from apps.clients.forms import ClientTaskForm, CrmClientForm, LeadForm
 from apps.clients.services import DuplicateClientError, convert_lead_to_client, create_client_note
+from apps.galleries.card_derivatives import card_photo_candidates, queue_card_refresh
 from apps.galleries.storage_quota import storage_limit as _storage_limit_bytes, storage_quota
 from apps.clients.contracts import (DEFAULT_SIGNATURE_CONSENT, ContractDeliveryError, PhotographerSignatureForm,
                                    contract_preview_content, create_contract_from_template,
@@ -1192,10 +1193,9 @@ def _set_gallery_card_clients(galleries, access):
 @require_GET
 def all_galleries(request):
     profile = request.studio
-    card_photos = GalleryPhoto.objects.for_photographer(profile).filter(
-        gallery__in=_accessible_galleries(request),
-        is_visible=True, status=GalleryPhoto.Status.COMPLETED
-    ).exclude(file="").filter(gallery_id=OuterRef("pk")).order_by("-is_cover", "-created_at", "-pk")
+    card_photos = card_photo_candidates(GalleryPhoto.objects.for_photographer(profile).filter(
+        gallery__in=_accessible_galleries(request), gallery_id=OuterRef("pk")
+    ))
     # Cards only use the first eligible photo ID; do not fetch every photo
     # from each gallery on the page. Preserve the original scoped queryset.
     all_records = _accessible_galleries(request).active()
@@ -2918,9 +2918,7 @@ def gallery_card_thumbnail(request, pk):
         if gallery.cover_image:
             name = derivative_name(cover_media_name(gallery), "thumbnail")
         else:
-            photo = _accessible_photos(request).filter(
-                gallery=gallery, is_visible=True, status=GalleryPhoto.Status.COMPLETED
-            ).exclude(file="").order_by("-is_cover", "-created_at", "-pk").first()
+            photo = card_photo_candidates(_accessible_photos(request).filter(gallery=gallery)).first()
             if photo is None:
                 raise Http404
             name = derivative_name(photo.owned_file_name(), "card")
@@ -2998,6 +2996,7 @@ def gallery_photo_bulk_action(request, pk):
             gallery.storage_used = max(gallery.storage_used - total_size, 0)
             gallery.save(update_fields=["image_count", "storage_used", "updated_at"])
             dispatch_storage_cleanup_after_commit()
+            queue_card_refresh(gallery.pk)
         return JsonResponse({"ok": True, "deleted": deleted_ids})
 
     if action == "visibility":
@@ -3005,6 +3004,7 @@ def gallery_photo_bulk_action(request, pk):
         if not isinstance(visible, bool):
             return JsonResponse({"error": "Choose visible or hidden."}, status=400)
         GalleryPhoto.objects.filter(pk__in=photo_ids).update(is_visible=visible)
+        queue_card_refresh(gallery.pk)
         return JsonResponse({"ok": True, "updated": photo_ids, "visible": visible})
 
     if action == "add_to_album":
@@ -3095,10 +3095,15 @@ def gallery_photo_action(request, pk):
             gallery.save(update_fields=["image_count", "storage_used", "updated_at"])
             photo.delete()
             dispatch_storage_cleanup_after_commit()
+            queue_card_refresh(gallery.pk)
     elif action == "cover":
-        GalleryPhoto.objects.filter(gallery=photo.gallery).update(is_cover=False)
-        photo.is_cover = True
-        photo.save(update_fields=["is_cover", "updated_at"])
+        with transaction.atomic():
+            gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=photo.gallery_id)
+            photo = get_object_or_404(_accessible_photos(request).filter(gallery=gallery), pk=pk)
+            GalleryPhoto.objects.filter(gallery=gallery).update(is_cover=False)
+            photo.is_cover = True
+            photo.save(update_fields=["is_cover", "updated_at"])
+            queue_card_refresh(gallery.pk)
     elif action == "remove":
         # Persist only transfer-manager dismissal; preserve GalleryPhoto and B2 original.
         photo.upload_queue_dismissed = True

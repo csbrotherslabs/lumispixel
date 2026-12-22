@@ -12,6 +12,7 @@ from django.core.files.base import ContentFile
 from .storage import gallery_photo_storage
 
 VARIANTS = {"thumbnail": (640, 82), "preview": (2560, 85), "card": (960, 80)}
+PHOTO_VARIANTS = ("thumbnail", "preview")
 CARD_TARGET_BYTES = 100_000
 
 
@@ -28,7 +29,17 @@ def derivative_name(original_name, variant):
     return str(PurePosixPath(*parts[:-1], variant, original.stem + ".webp"))
 
 
-def generate_photo_derivatives(photo):
+def generate_photo_derivatives(photo, *, include_card=False):
+    """Normal uploads generate only standard variants unless currently the card cover."""
+    return _generate_variants(photo, PHOTO_VARIANTS + (("card",) if include_card else ()))
+
+
+def generate_card_derivative(photo):
+    """Generate only the 960px card object for a selected gallery photo."""
+    return _generate_variants(photo, ("card",))
+
+
+def _generate_variants(photo, variants):
     """Create display derivatives; retries safely skip existing objects.
 
     Source images are read through the private storage backend. EXIF orientation
@@ -40,7 +51,7 @@ def generate_photo_derivatives(photo):
     storage = gallery_photo_storage()
     original_name = photo.file.name
     missing = {kind: derivative_name(original_name, kind)
-               for kind in VARIANTS if not storage.exists(derivative_name(original_name, kind))}
+               for kind in variants if not storage.exists(derivative_name(original_name, kind))}
     if not missing:
         return True
     with storage.open(original_name, "rb") as source:
