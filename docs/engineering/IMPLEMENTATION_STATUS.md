@@ -196,3 +196,7 @@ Isolated PostgreSQL harness passed 112 tests. Chromium passed seven journeys and
 ### C.8 manual UAT environment correction (2026-12-23)
 
 Ordinary development used B2 and a non-loopback pooled database. The operator confirmed creation of a separate lumispixel_uat database. The [dedicated UAT procedure](GALLERY_OWNERSHIP.md) uses explicit isolation, existing local PostgreSQL credentials, separate media and a guarded one-time account command. No change to ordinary settings or schema. The reduced PostgreSQL harness passed 114 tests. A separate smoke check with project account models and Django authentication verified all three logins and repeat refusal. Full Windows migrations, local provisioning and manual journeys remain pending. No production activation, discretionary CI, merge or deployment.
+
+### C.8 manual UAT upload correction (2026-12-23)
+
+From 63c436cc. Repaired local upload routing and isolated signed display delivery after repeated multipart initiation 502s. [Validation and restart](GALLERY_OWNERSHIP.md) cover the local queue and B2 regression. Reduced PostgreSQL harness passed 114 regressions and three upload checks including Chromium. A second run verified background thumbnail, preview and card generation. Windows acceptance and full application checks pending. No schema change, production activation, discretionary CI, merge or deployment.

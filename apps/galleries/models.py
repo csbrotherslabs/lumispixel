@@ -349,6 +349,8 @@ GALLERY_PHOTO_EXTENSIONS = {
 def gallery_photo_path(instance, filename):
     """Return an immutable object name; preserve the user-facing name separately."""
     suffix = GALLERY_PHOTO_EXTENSIONS.get(PurePosixPath(filename).suffix.lower(), "")
+    if getattr(settings, "GALLERY_UAT_ISOLATED", False) is True and settings.GALLERY_STORAGE_BACKEND == "local":
+        return f"galleries/{instance.photographer_id}/{instance.gallery_id}/originals/{uuid.uuid4().hex}{suffix}"
     return (
         f"galleries/{instance.photographer_id}/{instance.gallery_id}/"
         f"{uuid.uuid4().hex}{suffix}"

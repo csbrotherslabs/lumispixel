@@ -382,3 +382,18 @@ The owner reported 200 passing tests across six suites with no skips reported. T
 | Chromium | 7 | 117.603 |
 
 The ordinary settings preflight `python manage.py check_gallery_governance --strict` returned no blockers. All four flags were false. Open requests, open asset requests, stale requests, pending cleanup and exhausted cleanup were zero. Manual ownership and review sessions, rollback verification and release gates remain pending.
+
+### C.8 isolated upload correction — 2026-12-23
+
+The upload queue always attempted direct B2 multipart initiation. Local storage rejected this with HTTP 502 before a multipart record was created. The queue now selects the authenticated Django file POST for local storage. It preserves CSRF, validation, studio scope, quota and activity recording. B2 keeps direct multipart without transport fallback.
+
+In isolated UAT only, new originals use the canonical originals directory. A single background thread runs committed photo and cover derivative jobs using the local private store. Keep the process running until previews finish. The UAT URL configuration serves only signed, unexpired display variants over loopback. Originals cannot be read through this route. Restarting rotates the local signing key, so refresh open pages. This rehearsal does not qualify remote storage or broker delivery.
+
+Run these separately with the local PostgreSQL test configuration.
+
+```bat
+python manage.py test apps.galleries.upload_uat_acceptance --settings=config.settings_test --noinput -v 2
+python manage.py test apps/galleries/tests --pattern=test_multipart_upload_api.py --settings=config.settings_test --noinput
+```
+
+Restart the isolated ownership server as above, without repeating account setup. Hard refresh Upload Queue, verify existing gallery contents, then upload one small synthetic JPEG. Expect a 201 queue POST and a visible thumbnail after processing. A local upload must not initiate a B2 session. Check the gallery before retrying interrupted uploads. Continue with two client invitations once the photograph appears.

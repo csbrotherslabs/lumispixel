@@ -1,5 +1,6 @@
 """Explicit local runserver profile for synthetic data only."""
 import os
+import secrets
 from pathlib import Path
 
 from .settings import *  # noqa: F401,F403
@@ -22,6 +23,9 @@ if GALLERY_UAT_ISOLATED:
     STORAGES = {"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}}
     MEDIA_ROOT = Path.home() / ".lumispixel-uat" / "media"
     PRIVATE_MEDIA_ROOT = MEDIA_ROOT.parent / "private_media"
+    ROOT_URLCONF = "config.urls_gallery_uat"
+    MEDIA_DELIVERY_BASE_URL = "/_gallery-uat"
+    MEDIA_SIGNING_SECRET = secrets.token_urlsafe(32)
     B2_ACCESS_KEY_ID = B2_SECRET_ACCESS_KEY = B2_BUCKET_NAME = ""
     B2_SITE_ACCESS_KEY_ID = B2_SITE_SECRET_ACCESS_KEY = B2_SITE_BUCKET_NAME = ""
     B2_PRIVATE_UPLOAD_ACCESS_KEY_ID = B2_PRIVATE_UPLOAD_SECRET_ACCESS_KEY = B2_PRIVATE_UPLOAD_BUCKET_NAME = ""

@@ -1972,7 +1972,8 @@ def gallery_upload_queue(request):
     storage_percent = storage_state["percent"]
     selected_gallery = galleries.filter(pk=request.GET.get("gallery")).first() if request.GET.get("gallery") else None
     context = _dashboard_context(request, "gallery_upload_queue", "Upload Queue")
-    context.update({"gallery_choices": galleries, "uploads": uploads, "upload_counts": counts,
+    context.update({"local_gallery_upload": settings.GALLERY_STORAGE_BACKEND == "local",
+                    "gallery_choices": galleries, "uploads": uploads, "upload_counts": counts,
                     "selected_gallery": selected_gallery,
                     "max_upload_bytes": settings.MAX_GALLERY_UPLOAD_BYTES,
                     "max_upload_mb": settings.MAX_GALLERY_UPLOAD_BYTES / 1024**2,
