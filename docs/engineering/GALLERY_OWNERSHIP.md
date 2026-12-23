@@ -443,3 +443,7 @@ Intermediate runs encountered unstable native controls without JavaScript. Clien
 ### C.8 gallery actions dialog (2026-12-23)
 
 The shared card keeps a 44 px target with smaller dots and 6–8 px top padding. A native modal presents the existing scoped actions with a gallery name, close button, backdrop dismissal and Escape. The original disclosure works without JavaScript or dialog support and remains usable if opened before script initialization. Archive and restore checks wait for navigation. Verify both surfaces and keyboard focus on Windows with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2.
+
+### C.8 modal initialization (2026-12-23)
+
+Both client entry points request versioned card CSS and JS. A disclosure opened before deferred initialization now opens in the modal when the script arrives. Native inline access remains available without scripts. Chromium checks cover early click and reopen in isolation, plus the library and dashboard modal state in the card test.

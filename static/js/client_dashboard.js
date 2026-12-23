@@ -29,8 +29,9 @@
     const dialog = menu.parentElement.querySelector('.gallery-modal');
     if (!dialog) return;
     const trigger = menu.querySelector('summary');
-    // Preserve a disclosure opened before this deferred script ran.
-    if (menu.open) return;
+    // Honor clicks made while the deferred script was downloading.
+    const alreadyOpen = menu.open;
+    menu.open = false;
     trigger.setAttribute('aria-haspopup', 'dialog');
     dialog.append(menu.querySelector('.gallery-options__list'));
     trigger.addEventListener('click', event => {
@@ -44,6 +45,7 @@
       if (event.clientX < rect.left || event.clientX > rect.right ||
           event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
     });
+    if (alreadyOpen) dialog.showModal();
     dialog.addEventListener('close', () => trigger.focus({preventScroll: true}));
   });
 })();

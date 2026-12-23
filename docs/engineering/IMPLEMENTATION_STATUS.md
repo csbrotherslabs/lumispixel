@@ -228,3 +228,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 gallery actions dialog (2026-12-23)
 
 [Shared card dialog](GALLERY_OWNERSHIP.md) and tighter title spacing. After a post-restore timeout, explicit navigation waits and early disclosure handling were added. Reduced PostgreSQL/Chromium rerun passed 8/8 in 73.972s. node --check static/js/client_dashboard.js passed. Windows review pending. No activation, discretionary CI, merge or deployment.
+
+### C.8 gallery modal loading (2026-12-23)
+
+[Modal initialization](GALLERY_OWNERSHIP.md) updated for early interaction and cached assets. Reduced client card test passed in 10.806s, isolated early-open check and JS syntax passed. Windows confirmation pending. No activation, CI dispatch, merge or deployment.

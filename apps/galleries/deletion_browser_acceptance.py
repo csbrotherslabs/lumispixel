@@ -380,6 +380,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     "el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1"))
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
+            self.assertTrue(owner.locator(".gallery-modal:modal .gallery-options__list").is_visible())
+            self.assertFalse(owner.locator("details.gallery-options").evaluate("el => el.open"))
             owner.get_by_role("link", name="View gallery details", exact=True).click()
             self.assertTrue(owner.url.endswith("#gallery-details"))
             self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name"])
