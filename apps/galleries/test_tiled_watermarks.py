@@ -156,6 +156,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     parent = media.bounding_box()
                     self.assertAlmostEqual(bounds['width'], parent['width'], delta=1)
                     self.assertAlmostEqual(bounds['height'], parent['height'], delta=1)
+                    media.hover(position={'x': 5, 'y': 5})
                     self.page.get_by_role('button', name='View photo full screen', exact=True).click()
                     dialog = self.page.locator('[data-photo-lightbox]')
                     expect(dialog).to_be_visible()
@@ -189,12 +190,24 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                             dense.first.click()
                     card.scroll_into_view_if_needed()
                     if width == 1440:
+                        self.page.mouse.move(0, 0)
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
+                        expect(card.locator('.lp-photo-actions')).to_have_css('pointer-events', 'none')
+                        card.hover(position={'x': 5, 'y': 5})
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
+                        self.page.mouse.move(0, 0)
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
+                        card.locator('[data-full-view]').focus()
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
                         card.hover(position={'x': 5, 'y': 5})
                     else:
                         self.page.mouse.move(0, 0)
                     dock = card.locator('.lp-photo-actions')
                     expect(dock).to_have_css('opacity', '1')
-                    expect(dock).to_have_css('background-color', 'rgba(25, 25, 25, 0.9)')
+                    expect(dock).to_have_css('background-color', 'rgba(0, 0, 0, 0)' if width == 390 else 'rgba(25, 25, 25, 0.9)')
+                    if width == 390:
+                        expect(dock).to_have_css('border-top-color', 'rgb(255, 255, 255)')
+                        expect(dock).to_have_css('width', '40px')
                     expect(dock).to_have_css('flex-direction', 'column')
                     controls = dock.locator('.lp-photo-control')
                     expect(controls).to_have_count(4)
@@ -202,7 +215,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dock.locator('[data-download-count]')).to_have_text('8')
                     expect(dock.locator('[data-comment-count]')).to_have_text('0')
                     expect(dock.locator('[data-view-count]')).to_have_text('17')
-                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(251, 139, 156)')
+                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(255, 82, 122)' if width == 390 else 'rgb(251, 139, 156)')
                     expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
                     # Responsive sizing must track the actual tile, not just the viewport.
                     geometry = dock.evaluate("""el => {
@@ -220,17 +233,20 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         };
                     }""")
                     compact = geometry['width'] <= 180
-                    inset = 5 if compact else 12
+                    inset = 5 if compact or width == 390 else 12
                     expect(dock).to_have_css('right', f'{inset}px')
                     expect(dock).to_have_css('bottom', f'{inset}px')
-                    expect(dock).to_have_css('border-radius', '12px' if compact else '18px')
+                    expect(dock).to_have_css('border-radius', '10px' if width == 390 else ('12px' if compact else '18px'))
                     for control in controls.all():
                         expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                         expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
-                        expect(control).to_have_css('height', '36px' if compact else '66px')
-                        expect(control).to_have_css('row-gap', '3px' if compact else '6px')
-                        expect(control.locator('svg')).to_have_css('width', '18px' if compact else '26px')
+                        expect(control).to_have_css('height', '40px' if width == 390 else ('36px' if compact else '66px'))
+                        expect(control).to_have_css('row-gap', '1px' if width == 390 else ('3px' if compact else '6px'))
+                        expect(control.locator('svg')).to_have_css('width', '16px' if width == 390 else ('18px' if compact else '26px'))
                         self.assertGreaterEqual(control.bounding_box()['height'], 36)
+                        if width == 390:
+                            expect(control.locator('.lp-photo-control__circle')).to_have_css('background-color', 'rgba(25, 25, 25, 0.8)')
+                            expect(control.locator('.lp-photo-control__count')).to_have_css('font-size', '12px')
                         for part in (control.locator('svg'), control.locator('.lp-photo-control__count')):
                             part_box = part.bounding_box()
                             panel_box = dock.bounding_box()
@@ -347,8 +363,12 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             self.assertEqual(self.page.locator('[data-result-rank]').evaluate_all('cards => cards.map(card => card.dataset.resultRank)'), ['1', '2'])
             self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
             card = self.page.locator('[data-result-rank]').first
-            card.hover()
             actions = card.locator('.sf-photo__actions')
+            if width == 1440:
+                self.page.mouse.move(0, 0)
+                expect(actions).to_have_css('opacity', '0')
+            card.hover()
+            expect(actions).to_have_css('opacity', '1')
             expect(actions).to_be_visible()
             for control in ['[data-favorite-form] button', '[data-comment-toggle]', 'a[data-photo-download]', '[data-full-view]']:
                 button = actions.locator(control).first
