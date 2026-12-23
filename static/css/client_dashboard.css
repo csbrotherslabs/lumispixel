@@ -152,3 +152,7 @@
 .client-hub__gallery-body dl>div+div,.client-hub__gallery-facts>div,.client-hub__gallery-facts>div+div{padding-left:5px}
 .client-hub__gallery-badge{padding:2px 6px}
 }
+
+.client-hub__container{width:100%;max-width:1440px}
+@media(min-width:1280px){.client-hub__gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:359px){.client-hub__gallery-grid{grid-template-columns:1fr}}
