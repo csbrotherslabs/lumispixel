@@ -82,3 +82,7 @@
 .client-hub__search .client-hub__section-heading>p{font-size:10px;line-height:1.35}
 .client-hub__activity-card{padding:4px 0;gap:7px}
 }
+
+/* Consistent dashboard section labels and a quieter welcome heading. */
+.client-hub .client-hub__section-heading h2:is(#find-my-photos-title,#my-galleries-title){margin:0;color:var(--ch-red);font-size:10px;font-weight:800;letter-spacing:.12em;line-height:1;text-transform:uppercase}
+.client-hub h1#client-dashboard-title{font-size:clamp(18px,2.2vw,23px);line-height:1.25}
