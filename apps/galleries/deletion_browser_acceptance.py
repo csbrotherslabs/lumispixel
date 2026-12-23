@@ -308,7 +308,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 self.assertTrue(actions.is_visible())
                 for width in (320, 390, 768, 1024, 1440):
                     page.set_viewport_size({"width": width, "height": 900})
-                    self.assertTrue(card.evaluate("""el => {
+                    metrics = card.evaluate("""el => {
                         const box = el.getBoundingClientRect();
                         const menu = el.querySelector('.gallery-options__list').getBoundingClientRect();
                         const title = el.querySelector('h3').getBoundingClientRect();
@@ -316,16 +316,34 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                         const cover = el.querySelector('.client-hub__gallery-cover').getBoundingClientRect();
                         const manage = el.querySelector('.gallery-manage');
                         const open = el.querySelector('.client-hub__gallery-open').getBoundingClientRect();
-                        return dots.top >= cover.bottom - 1 && dots.left > title.left &&
-                            Math.abs(dots.right - title.right) <= 1 &&
-                            Math.abs(dots.top + dots.height / 2 - title.top - title.height / 2) <= 1 &&
-                            menu.top >= dots.bottom - 1 &&
-                            getComputedStyle(manage).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-                            Math.abs(manage.getBoundingClientRect().height - open.height) <= 1 &&
-                            box.left >= -1 && box.right <= innerWidth + 1 &&
-                            menu.left >= box.left && menu.right <= box.right && menu.bottom <= box.bottom &&
-                            el.scrollWidth <= el.clientWidth + 1;
-                    }"""), (role, width))
+                        const button = manage.getBoundingClientRect();
+                        return {
+                            coverOverlap: cover.bottom - dots.top,
+                            toggleOffset: dots.left - title.left,
+                            rightDelta: dots.right - title.right,
+                            centerDelta: dots.top + dots.height / 2 - title.top - title.height / 2,
+                            menuOverlap: dots.bottom - menu.top,
+                            background: getComputedStyle(manage).backgroundColor,
+                            manageHeight: button.height,
+                            openHeight: open.height,
+                            viewportOverflow: Math.max(-box.left, box.right - innerWidth),
+                            menuOverflow: Math.max(box.left - menu.left, menu.right - box.right,
+                                                   menu.bottom - box.bottom),
+                            scrollOverflow: el.scrollWidth - el.clientWidth,
+                        };
+                    }""")
+                    with self.subTest(role=role, width=width):
+                        self.assertLessEqual(metrics["coverOverlap"], 1, metrics)
+                        self.assertGreater(metrics["toggleOffset"], 0, metrics)
+                        self.assertLessEqual(abs(metrics["rightDelta"]), 1, metrics)
+                        self.assertLessEqual(abs(metrics["centerDelta"]), 1, metrics)
+                        self.assertLessEqual(metrics["menuOverlap"], 1, metrics)
+                        self.assertNotEqual(metrics["background"], "rgba(0, 0, 0, 0)", metrics)
+                        self.assertGreaterEqual(min(metrics["manageHeight"], metrics["openHeight"]), 44, metrics)
+                        self.assertAlmostEqual(metrics["manageHeight"], metrics["openHeight"], delta=1, msg=metrics)
+                        self.assertLessEqual(metrics["viewportOverflow"], 1, metrics)
+                        self.assertLessEqual(metrics["menuOverflow"], 0, metrics)
+                        self.assertLessEqual(metrics["scrollOverflow"], 1, metrics)
                 self.assertEqual(actions.locator('[href$="#gallery-deletion"]').count(), int(role == "Owner"))
                 self.assertEqual(actions.locator('[href$="#transfer-ownership"]').count(), int(role == "Owner"))
                 self.assertEqual(actions.locator('[href$="#remove-access"]').count(), int(role == "Guest"))

@@ -220,3 +220,7 @@ Fixed shared account dropdown focus theft and scoped Escape to the active galler
 ### C.8 client gallery card refinement (2026-12-23)
 
 Moved gallery actions to the title row and photographer and studio fields to [Gallery details](GALLERY_OWNERSHIP.md). Added a light Ownership & access button and single-column phone layout. Reduced Chromium suite passed 8/8. Windows rerun and manual review pending. Production activation and discretionary CI remain disabled. No merge or deployment.
+
+### C.8 tablet gallery regression (2026-12-23)
+
+Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added layout diagnostics and respected reduced motion on client pages. Reduced browser suite passed 8/8 with theme imports. Windows confirmation pending. No activation, discretionary CI, merge or deployment.

@@ -36,7 +36,10 @@
 @media(max-width:700px){.client-hub{padding:96px 0 48px}.client-hub__container{gap:13px}.client-hub__header,.client-hub__galleries,.client-hub__search,.client-hub__activity{padding:20px}.client-hub__header{align-items:flex-start;flex-direction:column}.client-hub__search-grid,.client-hub__activity-grid{grid-template-columns:1fr}.client-hub__section-heading{align-items:flex-start;flex-direction:column;gap:8px}.client-hub__search-card{min-height:205px}.client-hub__utility-actions{align-items:stretch!important;flex-direction:column}.client-hub__utility-actions a,.client-hub__utility-actions>span{justify-content:center;width:100%}}
 
 @media(max-width:420px){.client-hub__identity{align-items:flex-start}.client-hub__avatar{width:46px;height:46px;flex-basis:46px}.client-hub__search-card{grid-template-columns:1fr}.client-hub__primary-action{grid-column:1;width:100%}.client-hub__event-form{grid-template-columns:1fr}.client-hub__event-form button{justify-content:center}.client-hub__search-card>small{margin-top:-4px}}
-@media(prefers-reduced-motion:reduce){.client-hub a,.client-hub button,.client-hub input{transition:none}}
+@media(prefers-reduced-motion:reduce){
+  html:has(.client-hub){scroll-behavior:auto}
+  body:has(.client-hub),.client-hub *{transition:none}
+}
 
 /* Client home: one welcome/discovery surface, compact summary and gallery library. */
 .client-hub__welcome{min-width:0;border:1px solid var(--ch-line);border-radius:20px;background:#fff;box-shadow:0 12px 34px rgba(47,37,31,.055)}
@@ -125,7 +128,7 @@
 .client-hub__gallery-facts strong{font-size:13px;color:var(--ch-ink)}
 .client-hub__gallery-facts small{font-size:10px;color:var(--ch-muted)}
 .client-hub__gallery-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--ch-line);padding-top:10px}
-.client-hub__gallery-footer .client-hub__gallery-open{background:var(--ch-red);min-height:44px}
+.client-hub__gallery-footer .client-hub__gallery-open{background:var(--ch-red);min-height:44px;line-height:1.35}
 @media(max-width:900px){.client-hub__activity-card:nth-child(odd){border-left:0;padding-left:0}.client-hub__activity-grid{row-gap:12px}}
 @media(max-width:700px){.client-hub__gallery-body{padding:10px}.client-hub__gallery-body h3{font-size:14px}.client-hub__gallery-facts{padding:8px 5px;gap:3px}.client-hub__gallery-facts>div{gap:4px}.client-hub__gallery-facts>div+div{padding-left:4px}.client-hub__gallery-facts i{font-size:12px}.client-hub__gallery-facts strong{font-size:11px}.client-hub__gallery-facts small{font-size:9px}}
 

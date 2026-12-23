@@ -433,3 +433,9 @@ The reduced PostgreSQL and Chromium suite passed 8/8 with the account trigger pr
 The dashboard and gallery library share a title row with a right-aligned 44 px actions toggle. The menu expands below the title, keeping the cover visible. View gallery details opens the existing invitation-scoped page where Photographer and Studio name appear together. Ownership & access uses a light secondary button alongside Open gallery. Below 640 px the gallery grid uses one column to keep both actions readable.
 
 The reduced PostgreSQL and Chromium environment passed all eight deletion_browser_acceptance tests in 45.445 seconds. The card test checks the toggle position, menu bounds, button styling and height, keyboard behavior and details navigation. Widths include 320, 390, 768, 1024 and 1440 px. Repeat on Windows with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2. Manually check owner and guest cards on both surfaces with real covers. No authorization or feature flag changes.
+
+### C.8 gallery footer height regression (2026-12-23)
+
+Loading the CSS imports from main.css reproduced the Windows Owner failure at 768 px. The inherited 28 px line height and 20 px vertical padding made Open gallery 48 px high beside a 44 px ownership action. Both now use a 1.35 line height with a 44 px minimum. The card test reports individual metrics by role and viewport, retains the one-pixel alignment tolerance and enforces the minimum height.
+
+Intermediate runs encountered unstable native controls without JavaScript. Client pages now respect reduced motion for document scrolling and transitions. The reduced PostgreSQL/Chromium harness with imported styles passed all eight tests in 87.485 seconds. Recheck on Windows with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2.
