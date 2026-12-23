@@ -127,7 +127,7 @@
   inset:auto 5px 5px auto!important;width:40px!important;
   max-width:calc(100% - 10px);max-height:calc(100% - 10px);
   padding:2px;border-radius:10px;
-  background:rgba(25,25,25,.50)!important;
+  background:rgba(25,25,25,.40)!important;
   backdrop-filter:blur(3px);
  }
  [data-client-photo] .lp-photo-actions .lp-photo-control{
