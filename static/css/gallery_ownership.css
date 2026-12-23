@@ -109,3 +109,8 @@
 }
 .oa-page .oa-copy>svg { padding:9px }
 .oa-page .oa-cover img[hidden] { display:none }
+
+.oa-details { grid-column:1/-1; border-top:1px solid var(--lp-color-border); padding-top:var(--lp-space-4) }
+.oa-details dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--lp-space-4); margin:var(--lp-space-3) 0 0 }
+.oa-details dt { font:500 var(--lp-type-body-small)/1.5 var(--lp-font-sans); color:var(--lp-text-secondary) }
+.oa-details dd { margin:4px 0 0; font:600 var(--lp-type-body)/1.4 var(--lp-font-sans); color:var(--lp-text-primary) }

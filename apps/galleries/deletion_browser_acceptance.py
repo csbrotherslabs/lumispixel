@@ -301,6 +301,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             for page, role in ((owner, "Owner"), (guest, "Guest")):
                 card = page.locator(".client-hub__gallery-card").first
                 self.assertEqual(card.locator(".gallery-role").inner_text().strip(), role)
+                self.assertEqual(card.locator(".client-hub__gallery-people").count(), 0)
                 toggle = card.locator("summary")
                 toggle.press("Enter")
                 actions = card.locator(".gallery-options__list")
@@ -310,7 +311,18 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     self.assertTrue(card.evaluate("""el => {
                         const box = el.getBoundingClientRect();
                         const menu = el.querySelector('.gallery-options__list').getBoundingClientRect();
-                        return box.left >= -1 && box.right <= innerWidth + 1 &&
+                        const title = el.querySelector('h3').getBoundingClientRect();
+                        const dots = el.querySelector('summary').getBoundingClientRect();
+                        const cover = el.querySelector('.client-hub__gallery-cover').getBoundingClientRect();
+                        const manage = el.querySelector('.gallery-manage');
+                        const open = el.querySelector('.client-hub__gallery-open').getBoundingClientRect();
+                        return dots.top >= cover.bottom - 1 && dots.left > title.left &&
+                            Math.abs(dots.right - title.right) <= 1 &&
+                            Math.abs(dots.top + dots.height / 2 - title.top - title.height / 2) <= 1 &&
+                            menu.top >= dots.bottom - 1 &&
+                            getComputedStyle(manage).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                            Math.abs(manage.getBoundingClientRect().height - open.height) <= 1 &&
+                            box.left >= -1 && box.right <= innerWidth + 1 &&
                             menu.left >= box.left && menu.right <= box.right && menu.bottom <= box.bottom &&
                             el.scrollWidth <= el.clientWidth + 1;
                     }"""), (role, width))
@@ -337,6 +349,11 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 owner.set_viewport_size({"width": width, "height": 900})
                 self.assertTrue(owner.locator(".oa-management").evaluate(
                     "el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1"))
+            owner.goto(self.live_server_url + library)
+            owner.locator(".gallery-options summary").click()
+            owner.get_by_role("link", name="View gallery details", exact=True).click()
+            self.assertTrue(owner.url.endswith("#gallery-details"))
+            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name"])
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
             owner.get_by_role("button", name="Archive Shared", exact=True).click()

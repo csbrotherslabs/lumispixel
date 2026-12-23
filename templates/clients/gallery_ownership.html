@@ -22,9 +22,16 @@
           <span>{{ owner_count }} registered owner{{ owner_count|pluralize }}</span>
         </div>
         <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
-        <p>{{ invitation.gallery.photographer.business_name|default:invitation.gallery.photographer.user.display_name }} · {{ invitation.gallery.image_count }} photo{{ invitation.gallery.image_count|pluralize }}</p>
+        <p>{{ invitation.gallery.image_count }} photo{{ invitation.gallery.image_count|pluralize }}</p>
       </div>
       <div class="oa-expiry"><span>Viewing access</span><strong>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</strong></div>
+      <div class="oa-details">
+        <h3>Gallery details</h3>
+        <dl>
+          <div><dt>Photographer</dt><dd>{{ invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name }}</dd></div>
+          <div><dt>Studio name</dt><dd>{{ invitation.gallery.photographer.business_name|default:"Not set" }}</dd></div>
+        </dl>
+      </div>
     </section>
 
     <div id="manage-ownership" class="oa-management" tabindex="-1">
