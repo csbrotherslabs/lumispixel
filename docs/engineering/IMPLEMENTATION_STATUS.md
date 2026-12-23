@@ -174,3 +174,7 @@ C.5.5 owner acceptance passed 136/136 at c10a9c84. Added receipt verification, e
 ### C.5.6 browser correction (2026-12-23)
 
 Windows 144/144 non-browser tests passed at 4383a6f3. Fixed client theme startup and gridless portfolio initialization after two Chromium failures. Isolated Chromium 3/3 with shared assets and two additional grid/slider checks passed. Full Windows browser rerun pending. See [gallery ownership](GALLERY_OWNERSHIP.md). CI freeze and activation restrictions unchanged.
+
+### C.5 local acceptance — 2026-12-23
+
+Owner-reported Windows results complete the [gallery deletion](GALLERY_OWNERSHIP.md) test plan. 144 regression tests passed at 4383a6f3 and all three Chromium tests passed after the 34df84c6 fix (51.248s). Next scope is C.6 asset-level safeguards. Discretionary CI remains frozen. No feature activation, merge or deployment.
