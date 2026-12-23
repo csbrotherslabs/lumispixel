@@ -156,6 +156,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     parent = media.bounding_box()
                     self.assertAlmostEqual(bounds['width'], parent['width'], delta=1)
                     self.assertAlmostEqual(bounds['height'], parent['height'], delta=1)
+                    media.hover(position={'x': 5, 'y': 5})
                     self.page.get_by_role('button', name='View photo full screen', exact=True).click()
                     dialog = self.page.locator('[data-photo-lightbox]')
                     expect(dialog).to_be_visible()
@@ -189,6 +190,15 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                             dense.first.click()
                     card.scroll_into_view_if_needed()
                     if width == 1440:
+                        self.page.mouse.move(0, 0)
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
+                        expect(card.locator('.lp-photo-actions')).to_have_css('pointer-events', 'none')
+                        card.hover(position={'x': 5, 'y': 5})
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
+                        self.page.mouse.move(0, 0)
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
+                        card.locator('[data-full-view]').focus()
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
                         card.hover(position={'x': 5, 'y': 5})
                     else:
                         self.page.mouse.move(0, 0)
@@ -347,8 +357,12 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             self.assertEqual(self.page.locator('[data-result-rank]').evaluate_all('cards => cards.map(card => card.dataset.resultRank)'), ['1', '2'])
             self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
             card = self.page.locator('[data-result-rank]').first
-            card.hover()
             actions = card.locator('.sf-photo__actions')
+            if width == 1440:
+                self.page.mouse.move(0, 0)
+                expect(actions).to_have_css('opacity', '0')
+            card.hover()
+            expect(actions).to_have_css('opacity', '1')
             expect(actions).to_be_visible()
             for control in ['[data-favorite-form] button', '[data-comment-toggle]', 'a[data-photo-download]', '[data-full-view]']:
                 button = actions.locator(control).first
