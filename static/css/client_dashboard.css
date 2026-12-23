@@ -167,3 +167,5 @@
 .client-hub__pagination{display:flex;justify-content:center;align-items:center;gap:20px;margin-top:20px;font-size:13px}
 .client-hub__pagination a{color:var(--ch-red)}
 @media(max-width:700px){.client-hub__archive-action{padding:6px;font-size:11px}}
+
+.client-hub__ownership-list{display:grid;gap:8px;margin:12px 0 24px}.client-hub__ownership-list>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px;border:1px solid var(--ch-line);border-radius:10px}.client-hub__ownership-list span{color:var(--ch-muted)}

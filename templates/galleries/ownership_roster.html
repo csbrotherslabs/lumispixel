@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Gallery ownership | LumisPixel{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}">{% endblock %}
+{% block content %}
+<main class="client-hub"><div class="container client-hub__container"><section class="client-hub__galleries">
+<div class="client-hub__section-heading"><h1>Gallery ownership</h1><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=client-access">Back to client access</a></div>
+<h2>{{ gallery.name }}</h2>
+<p>All registered owners must approve future ordinary deletion requests. Guest invitations do not confer ownership.</p>
+{% if not ownership_enabled %}<p role="status">Ownership changes are not enabled.</p>{% endif %}
+<h3>Registered owners</h3>
+<div class="client-hub__ownership-list">{% for owner in owners %}<div><strong>{{ owner.user.display_name }}</strong><span>Owner · {{ owner.designated_at|date:"M j, Y" }}</span></div>{% empty %}<p>No registered owners.</p>{% endfor %}</div>
+<h3>Ownership nominations</h3>
+<div class="client-hub__ownership-list">{% for nomination in nominations %}<div><strong>{{ nomination.user.display_name }}</strong><span>{{ nomination.get_status_display }}</span></div>{% empty %}<p>No nominations.</p>{% endfor %}</div>
+</section></div></main>
+{% endblock %}

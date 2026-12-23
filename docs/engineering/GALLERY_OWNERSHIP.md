@@ -11,3 +11,7 @@ Acceptance pending: migration graph and drift, targeted ownership tests, existin
 ## C.4.2 initial implementation
 
 Studio account owner may nominate an existing verified, onboarded invited client. Client must explicitly accept or decline through authenticated CSRF-protected POST. Gallery row serializes nominations and responses; accepted ownership increments ownership_revision. Existing gallery activity records nomination and response. No removal or re-nomination after decline in this batch. Client card links to ownership review. Studio action is in Client Access. Pending: studio roster presentation, notifications, targeted tests, feature activation gate and account erasure integration. No deletion execution enabled. Do not deploy before C.4.4 and final acceptance.
+
+## C.4.2B
+
+Ownership mutations fail closed unless Django setting GALLERY_OWNERSHIP_MANAGEMENT_ENABLED is explicitly true (default absent/false). Test override enables it. Studio roster is owner-account scoped; client review exposes count only. Transactional inbox notices use existing notification service and are emitted only on first nomination/response. Active account and invitation required. Email delivery, polished integrated roster and browser/concurrency acceptance remain pending. Six workflow tests authored, not executed. Do not enable in production until account erasure and deletion governance are qualified.

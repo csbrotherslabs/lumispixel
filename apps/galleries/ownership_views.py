@@ -6,6 +6,10 @@ from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.urls import reverse
+from django.conf import settings
+from apps.notifications.services import notify_user
+from apps.notifications.models import Notification
 from django.views.decorators.http import require_GET, require_POST
 
 from .account_views import available_invitations_for_user
@@ -15,7 +19,7 @@ from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitat
 
 
 def _available(gallery, user):
-    return (user.email_verified and user.has_client_profile and
+    return (user.is_active and user.account_status == user.AccountStatus.ACTIVE and user.email_verified and user.has_client_profile and
             user.client_profile.onboarding_completed and
             available_invitations_for_user(user).filter(gallery=gallery).exists() and
             not GalleryPermission.objects.filter(gallery=gallery, view_gallery=False).exists())
@@ -25,8 +29,12 @@ def _available(gallery, user):
 @require_POST
 @transaction.atomic
 def nominate_owner(request, gallery_id, invitation_id):
+    if not getattr(settings, 'GALLERY_OWNERSHIP_MANAGEMENT_ENABLED', False) or not request.user.can_login:
+        raise Http404
     gallery = _owned_gallery(request, gallery_id)
     invitation = get_object_or_404(GalleryInvitation, gallery=gallery, pk=invitation_id)
+    if invitation.status not in (GalleryInvitation.Status.PENDING, GalleryInvitation.Status.ACTIVE):
+        raise Http404
     candidates = list(get_user_model().objects.filter(email__iexact=invitation.email, email_verified=True)[:2])
     if len(candidates) != 1 or not _available(gallery, candidates[0]):
         messages.error(request, "Ownership requires an active invitation and a verified client account.")
@@ -40,6 +48,9 @@ def nominate_owner(request, gallery_id, invitation_id):
     if created:
         log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
             title="Client ownership nominated", actor=request.user, related_object=nomination)
+        notify_user(recipient=user, category=Notification.Category.GALLERY,
+            title="Gallery ownership invitation", message="Your photographer has invited you to accept shared gallery ownership.",
+            action_url=reverse("galleries:ownership_review", args=[invitation.pk]), action_label="Review ownership")
     messages.info(request, "Ownership nomination recorded. The client must accept in their account.")
     return redirect(_client_access_url(gallery))
 
@@ -55,6 +66,8 @@ def ownership_review(request, invitation_id):
         "invitation": invitation, "nomination": nomination,
         "is_owner": GalleryClientOwner.objects.filter(gallery=invitation.gallery, user=request.user).exists(),
         "client_dashboard_shell": True,
+        "ownership_enabled": getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False),
+        "owner_count": GalleryClientOwner.objects.filter(gallery=invitation.gallery).count(),
     })
 
 
@@ -62,6 +75,8 @@ def ownership_review(request, invitation_id):
 @require_POST
 @transaction.atomic
 def respond_ownership(request, invitation_id):
+    if not getattr(settings, 'GALLERY_OWNERSHIP_MANAGEMENT_ENABLED', False):
+        raise Http404
     invitation = get_object_or_404(available_invitations_for_user(request.user), pk=invitation_id)
     gallery = get_object_or_404(Gallery.objects.select_for_update(), pk=invitation.gallery_id)
     if not _available(gallery, request.user):
@@ -84,4 +99,21 @@ def respond_ownership(request, invitation_id):
         log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
             title="Client ownership " + nomination.status, actor=request.user,
             actor_type=GalleryActivity.ActorType.CLIENT, related_object=nomination)
+        notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
+            title="Gallery ownership response", message="A client has responded to an ownership nomination.",
+            action_url=reverse("galleries:ownership_roster", args=[gallery.pk]), action_label="View ownership")
     return redirect("galleries:ownership_review", invitation_id=invitation.pk)
+
+
+@login_required
+@require_GET
+def ownership_roster(request, gallery_id):
+    if not request.user.can_login:
+        raise Http404
+    gallery = get_object_or_404(Gallery, pk=gallery_id, photographer__user=request.user)
+    return render(request, "galleries/ownership_roster.html", {
+        "gallery": gallery,
+        "owners": gallery.client_owners.select_related("user").order_by("designated_at", "pk"),
+        "nominations": gallery.ownership_nominations.select_related("user").order_by("-created_at", "-pk"),
+        "ownership_enabled": getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False),
+    })

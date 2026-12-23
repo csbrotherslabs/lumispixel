@@ -5,10 +5,10 @@
 {% block content %}
 <section class="client-hub"><div class="container client-hub__container"><section class="client-hub__galleries">
 <div class="client-hub__section-heading"><h1>Ownership &amp; access</h1><a href="{% url 'clients:gallery-library' %}">All galleries</a></div>
-<h2>{{ invitation.gallery.name }}</h2>
+<h2>{{ invitation.gallery.name }}</h2><p>{{ owner_count }} registered owner{{ owner_count|pluralize }}.</p>
 {% if is_owner %}<p>You are a registered client owner. Ownership is separate from gallery viewing permissions.</p>
 {% elif nomination.status == 'pending' %}<p>Your photographer has nominated you as a gallery owner. Accepting establishes shared decision rights, including future deletion approval responsibilities. It does not change your viewing permissions.</p>
-<form method="post" action="{% url 'galleries:respond_ownership' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<button type="submit" name="action" value="accept">Accept ownership</button><button type="submit" name="action" value="decline">Decline</button></form>
+{% if ownership_enabled %}<form method="post" action="{% url 'galleries:respond_ownership' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<button type="submit" name="action" value="accept">Accept ownership</button><button type="submit" name="action" value="decline">Decline</button></form>{% else %}<p role="status">Ownership responses are not enabled.</p>{% endif %}
 {% elif nomination.status == 'declined' %}<p>You declined ownership. Your existing guest access is unchanged.</p>
 {% else %}<p>You have invited guest access, not ownership.</p>{% endif %}
 </section></div></section>
