@@ -11,5 +11,9 @@
 {% if ownership_enabled %}<form method="post" action="{% url 'galleries:respond_ownership' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<button type="submit" name="action" value="accept">Accept ownership</button><button type="submit" name="action" value="decline">Decline</button></form>{% else %}<p role="status">Ownership responses are not enabled.</p>{% endif %}
 {% elif nomination.status == 'declined' %}<p>You declined ownership. Your existing guest access is unchanged.</p>
 {% else %}<p>You have invited guest access, not ownership.</p>{% endif %}
+{% if ownership_enabled and not is_owner %}
+<section class="client-hub__ownership-list"><h3>Remove from my account</h3><p>This ends your invited access and invalidates your invitation links. It does not delete photographs or affect other clients. Public galleries may still be accessible publicly. Ask your photographer for a new invitation if you change your mind.</p>
+<form method="post" action="{% url 'galleries:remove_personal_access' invitation.pk %}">{% csrf_token %}<label><input type="checkbox" name="confirm" value="yes" required> I understand that my invited access will end.</label><button class="client-hub__archive-action" type="submit">Remove from my account</button></form></section>
+{% endif %}
 </section></div></section>
 {% endblock %}

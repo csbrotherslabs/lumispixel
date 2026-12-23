@@ -140,3 +140,5 @@ Draft PR #1218, feature/gallery-hover-regression. Dashboard archive/library impl
 C.4.1 owner-reported five tests passed (0.383s). C.4.2 initial nomination/acceptance endpoints and UI added, validation pending; see ownership contract. No manual CI or deployment.
 
 C.4.2B: owner-reported foundation 5/5 passed (0.176s). Added default-off ownership mutation gate, scoped roster, transactional inbox notices and six workflow tests (unexecuted). Email and browser acceptance pending. No manual CI or deployment.
+
+C.4.2B owner-reported 11/11 passed (2.280s). C.4.3 initial guest access removal committed; three new tests pending, broader access and concurrency qualification outstanding. See ownership contract.

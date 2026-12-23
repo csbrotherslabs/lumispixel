@@ -64,3 +64,40 @@ class OwnershipWorkflowTests(TestCase):
     def test_get_cannot_mutate(self):
         self.client.force_login(self.studio)
         self.assertEqual(self.client.get(self.nominate).status_code, 405)
+
+
+    def test_remove_access_revokes_links_without_removing_gallery(self):
+        from apps.galleries.models import AccessToken
+        self.nominate_client()
+        token, raw = AccessToken.issue(self.invitation)
+        other = GalleryInvitation.objects.create(gallery=self.gallery, email="other@example.com", client_name="Other")
+        other_token, _ = AccessToken.issue(other)
+        self.client.force_login(self.user)
+        url = reverse("galleries:remove_personal_access", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 302)
+        self.invitation.refresh_from_db()
+        token.refresh_from_db()
+        other_token.refresh_from_db()
+        self.assertEqual(self.invitation.status, GalleryInvitation.Status.DISABLED)
+        self.assertIsNotNone(token.revoked_at)
+        self.assertIsNone(other_token.revoked_at)
+        self.assertTrue(Gallery.objects.filter(pk=self.gallery.pk).exists())
+        self.assertEqual(GalleryOwnershipNomination.objects.get(gallery=self.gallery, user=self.user).status, "declined")
+        self.assertEqual(self.client.get(reverse("galleries:client_account_gallery_access", args=[self.invitation.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("galleries:client_gallery_access", args=[raw])).status_code, 404)
+
+    def test_registered_owner_cannot_remove_access(self):
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.user)
+        self.client.force_login(self.user)
+        url = reverse("galleries:remove_personal_access", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 302)
+        self.invitation.refresh_from_db()
+        self.assertEqual(self.invitation.status, GalleryInvitation.Status.PENDING)
+        self.assertTrue(GalleryClientOwner.objects.filter(gallery=self.gallery, user=self.user).exists())
+
+    def test_remove_requires_confirmation_and_recipient(self):
+        self.client.force_login(self.user)
+        url = reverse("galleries:remove_personal_access", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.client.force_login(self.studio)
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 404)

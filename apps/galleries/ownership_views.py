@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .account_views import available_invitations_for_user
 from .activity import log_gallery_activity
 from .invitation_views import _owned_gallery, _client_access_url
-from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, GalleryPermission
+from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, GalleryPermission, AccessToken
 
 
 def _available(gallery, user):
@@ -117,3 +117,41 @@ def ownership_roster(request, gallery_id):
         "nominations": gallery.ownership_nominations.select_related("user").order_by("-created_at", "-pk"),
         "ownership_enabled": getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False),
     })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def remove_personal_access(request, invitation_id):
+    """Relinquish invited access, not gallery content or ownership."""
+    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+        raise Http404
+    user = request.user
+    invitation = get_object_or_404(available_invitations_for_user(user), pk=invitation_id)
+    gallery = get_object_or_404(Gallery.objects.select_for_update(), pk=invitation.gallery_id)
+    if not _available(gallery, user):
+        raise Http404
+    if GalleryClientOwner.objects.filter(gallery=gallery, user=user).exists():
+        messages.error(request, "Registered owners must use the ownership relinquishment process.")
+        return redirect("galleries:ownership_review", invitation_id=invitation.pk)
+    if request.POST.get("confirm") != "yes":
+        raise Http404
+    invitations = list(GalleryInvitation.objects.select_for_update().filter(
+        gallery=gallery, email__iexact=user.email))
+    ids = [item.pk for item in invitations]
+    GalleryInvitation.objects.filter(pk__in=ids).update(status=GalleryInvitation.Status.DISABLED)
+    AccessToken.objects.filter(invitation_id__in=ids, revoked_at__isnull=True).update(revoked_at=timezone.now())
+    nomination = GalleryOwnershipNomination.objects.filter(gallery=gallery, user=user,
+        status=GalleryOwnershipNomination.Status.PENDING).first()
+    if nomination:
+        nomination.status = GalleryOwnershipNomination.Status.DECLINED
+        nomination.responded_at = timezone.now()
+        nomination.save(update_fields=["status", "responded_at"])
+    log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
+        title="Client relinquished invited access", actor=user, actor_type=GalleryActivity.ActorType.CLIENT,
+        related_object=invitation)
+    notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
+        title="Client removed gallery access", message="A client relinquished their invited gallery access.",
+        action_url=_client_access_url(gallery), action_label="View client access")
+    messages.success(request, "Gallery removed from your account. No photographs were deleted.")
+    return redirect("clients:gallery-library")
