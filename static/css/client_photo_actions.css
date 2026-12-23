@@ -25,7 +25,7 @@
  overscroll-behavior:contain;
 }
 [data-client-photo] .lp-photo-actions{
- opacity:1;pointer-events:auto;transition:opacity .18s ease;
+ opacity:0;pointer-events:none;transition:opacity .18s ease;
 }
 [data-client-photo]:hover .lp-photo-actions,
 [data-client-photo]:focus-within .lp-photo-actions{
