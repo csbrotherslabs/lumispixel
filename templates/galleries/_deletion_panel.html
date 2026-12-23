@@ -57,11 +57,12 @@
           {% endif %}
         </div>
         {% if deletion.orders %}<p class="gd-notice">Order history must be preserved. Deletion is blocked.</p>
+        {% elif deletion.blocked %}<p class="gd-notice">Removal is blocked pending review. You can still decline this request.</p>
         {% elif not deletion.execution %}<p class="gd-notice">Permanent deletion is currently disabled.</p>{% endif %}
         <details><summary>Decline request</summary>
           {% include "galleries/_deletion_form.html" with endpoint=review_url command="decline" confirmation="Close this request and keep the gallery." button="Decline request" variant="secondary" %}
         </details>
-        {% if deletion.execution and not deletion.retained and not deletion.orders %}
+        {% if deletion.execution and not deletion.retained and not deletion.orders and not deletion.blocked %}
           {% if deletion.asset_kind %}
           <details class="gd-danger"><summary>Remove selected {{ deletion.asset_kind }}</summary>
             <p>Only the listed items will be removed. This cannot be undone.</p>

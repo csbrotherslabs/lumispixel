@@ -188,3 +188,34 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.assertEqual(self.gallery.photos.count(), 0)
         self.assertEqual(self.gallery.albums.count(), 0)
         self.assertEqual(self.gallery.deletion_requests.filter(status="executed").count(), 2)
+
+    def test_erasure_intake_blocks_execution_and_preserves_decline(self):
+        from playwright.sync_api import sync_playwright
+        from apps.internal_ops.iw13_governance import submit_privacy_request
+        from apps.internal_ops.models import SupportTicket
+
+        self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
+        self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
+        self.gallery.save(update_fields=["retention_type", "retention_until"])
+        ticket = SupportTicket.objects.create(requester=self.owner, category="account",
+            subject="Private erasure intake", description="Confidential test detail")
+        submit_privacy_request(self.owner, kind="account_erasure", ticket_id=ticket.pk)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            owner = self.visit(browser, self.owner, self.owner_url)
+            self.submit_form(owner, "Request gallery deletion")
+            self.submit_form(owner, "Approve deletion")
+            studio = self.visit(browser, self.studio, self.studio_url)
+            self.layout(studio)
+            panel = studio.locator("#gallery-deletion")
+            self.assertIn("Removal is blocked pending review", panel.inner_text())
+            self.assertEqual(panel.locator('[name="gallery_name"]').count(), 0)
+            self.assertNotIn(ticket.subject, studio.content())
+            self.assertNotIn(ticket.description, studio.content())
+            self.submit_form(studio, "Decline request")
+            owner.reload()
+            self.assertIn("Photographer declined", owner.locator("#gallery-deletion").inner_text())
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.assertEqual(self.gallery.deletion_requests.get().status, "declined")
+        self.assertTrue(self.gallery.client_owners.filter(user=self.owner).exists())

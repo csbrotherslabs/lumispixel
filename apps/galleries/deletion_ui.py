@@ -54,7 +54,7 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
             except Http404:
                 panel["unavailable"] = True
         if studio and panel["review"] and not panel.get("unavailable"):
-            from .deletion_review import _retained
+            from .deletion_review import _privacy_hold, _retained
             today = timezone.localdate()
             until = gallery.retention_until
             panel.update(
@@ -63,6 +63,7 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
                 minimum=max(today, until or today).isoformat(), retained=_retained(gallery),
                 execution=getattr(settings, "GALLERY_DELETION_EXECUTION_ENABLED", False) is True,
                 orders=gallery.orders.exists(),
+                blocked=_privacy_hold(gallery, owners | {user.pk}),
             )
     else:
         if row and (studio or (row.ownership_revision == gallery.ownership_revision

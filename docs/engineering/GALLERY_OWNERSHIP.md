@@ -234,3 +234,44 @@ The owner reported all five Windows suites passing for the C.6.1–C.6.6 batch. 
 | Total | 174 | 238.963 |
 
 This closes local test acceptance. The test logs do not establish that migration 0055 was applied outside the test database. Release checks and feature activation remain separate.
+
+## C.7 — Integrated qualification and handover (2026-12-23)
+
+C.7 evaluates C.4–C.6 together. It grants no permission for irreversible account erasure, feature activation, a merge or production changes.
+
+### C.7.1–C.7.3 — Authority, erasure and concurrency
+
+- Registered owners and the independent studio principal retain separate authority. Guest access never grants execution. The request scope, owner revision, unanimous decisions, retention clearance and current dependencies are checked on the server. A general edit of a protected gallery locks the parent and leaves the retained dates, schedule, studio identity, deletion marker and media counters to their dedicated writers. The gallery admin displays these as read-only. Archive and restore preserve the protected retention terms. Direct archive retention edits reject a mixed batch before updating any row. Existing studio-only retention controls remain available for never-owned galleries.
+- A subject can still refer an erasure request while ownership dependencies exist. Retain the account and gallery relationships, assess counts and follow IW13 review. An open participant case blocks destructive execution. A nonparticipant referral alone does not block the gallery. Keep review, decline and consent withdrawal available. The photographer receives generic feedback without subject, ticket or case details.
+- Execution and privacy intake share the provisioning lock. The gallery lock serializes execution, ownership acceptance and retention extension. Intake first blocks execution. Execution first leaves its durable cleanup intent intact and permits subsequent intake. Nomination acceptance invalidates the old consent. If an extension wins, the original execution form cannot remove content.
+
+### C.7.4 — Cleanup and recovery
+
+Within the deletion transaction, verify every required key against a pending, non-exhausted ledger row for the correct backend, studio and gallery. A uniqueness collision with a completed, exhausted or mismatched row must abort the destructive transaction. Never treat an old successful queue record as proof of a new cleanup. Execution receipts confirm database removal and queued work only.
+
+1. For failed dispatch, check the broker, worker and periodic cleanup schedule. Leave committed ledger rows in place. Let the existing retry process resume. Do not resubmit a destructive request to force a retry.
+2. For repeated provider errors, inspect aggregate counts and restricted operator evidence. Confirm backend, environment, owner, live references, retention obligations and independent storage state before authorized reconciliation. Never reset attempts or remove ledger evidence blindly.
+3. Late derivative generation may rearm deterministic variants. It must leave the completed original alone. Verify pending and exhausted counts after recovery. An empty ledger does not prove absence of provider-side orphans. Provider inventory and restoration rehearsal require independent evidence.
+
+### C.7.5 — Windows acceptance
+
+Use a local PostgreSQL test database and installed Playwright Chromium. Run from the project root. The integrated suite and browser gate are explicit modules. Expected test counts are 13 + 19 + 63 + 38 + 51 + 5 = 189 with no skips.
+
+```cmd
+python manage.py check --settings=config.settings_test
+python manage.py makemigrations --check --dry-run --settings=config.settings_test
+python manage.py test apps.galleries.governance_acceptance --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_asset_removal.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_deletion_requests.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py --settings=config.settings_test --noinput
+python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.galleries.test_storage_cleanup apps.accounts.tests.test_account_erasure apps.accounts.tests.test_account_settings apps.internal_ops.test_iw13_governance --settings=config.settings_test --noinput
+python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
+```
+
+The isolated PostgreSQL harness passed 103 tests including the 13 integrated cases and two workspace route tests. All three new races passed three additional runs. Chromium passed five scenarios including erasure referral, generic studio hold feedback, decline and owner status. Python compilation passed. The harness uses simplified models, identity/audit services, routing, workspace access and page shell with extracted application handlers, shared assets and simulated provider/dispatch. Full Windows acceptance is pending. Expected failure-injection log messages are separate from the final test runner outcome.
+
+### C.7.6 — Activation preflight
+
+On a verified local development database run `python manage.py check_gallery_governance --strict`. This command reads the configured database outside Django's disposable test runner. It emits only flags, aggregate counts and blocker codes. It checks PostgreSQL row locking, migration 0055, the Executive provisioning lock, Boolean flag dependencies, open request identity/revision drift and exhausted cleanup. Pending counts include exhausted rows. A nonzero exit calls for investigation. Zero blockers do not establish activation approval, backup health, broker delivery or provider reconciliation.
+
+Before enabling anything, verify the complete migration graph, a recoverable backup, scope-aware code on all web and worker instances, required CI, worker readiness and signed operational approval. Keep execution off while checking ownership and request behavior. Asset intake also requires GALLERY_ASSET_REMOVAL_ENABLED. Enable execution only as a separate authorized decision. During an incident turn execution off first, preserve withdrawal access where safe, reconcile in-flight requests and committed jobs, and retain the schema and ledger. Never roll back to scope-unaware handlers with asset requests present. No settings were enabled in C.7.

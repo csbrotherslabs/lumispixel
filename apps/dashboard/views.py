@@ -47,7 +47,7 @@ from apps.clients.contracts import (DEFAULT_SIGNATURE_CONSENT, ContractDeliveryE
 from apps.galleries.forms import AlbumForm, DiscountCodeForm, GalleryForm, GallerySettingsForm, StoreProductForm, StoreSettingsForm
 from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
-from apps.galleries.storage_cleanup import dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
+from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
@@ -1408,8 +1408,15 @@ def gallery_archive_actions(request):
             messages.error(request, "Choose a valid retention status.")
             return redirect("photographer_workspace:gallery_archive")
         until = request.POST.get("retention_until") or None
-        records.archived().update(retention_type=retention_type, retention_until=until,
-            scheduled_deletion_at=timezone.make_aware(timezone.datetime.fromisoformat(until)) if until and retention_type in [Gallery.RetentionType.SCHEDULED, Gallery.RetentionType.DELETION_PENDING] else None)
+        with transaction.atomic():
+            archived = list(records.archived().select_for_update(of=("self",)).order_by("pk"))
+            require_legacy_selection(archived)
+            scheduled = retention_type in [Gallery.RetentionType.SCHEDULED, Gallery.RetentionType.DELETION_PENDING]
+            Gallery.objects.filter(pk__in=[item.pk for item in archived]).update(
+                retention_type=retention_type, retention_until=until,
+                scheduled_deletion_at=timezone.make_aware(timezone.datetime.fromisoformat(until))
+                if until and scheduled else None,
+            )
         messages.success(request, "Retention settings updated.")
     elif action == "permanent_delete":
         gallery = records.archived().first()
@@ -3012,7 +3019,7 @@ def gallery_photo_bulk_action(request, pk):
                 }
                 for photo in photos if photo.file
             ]
-            enqueue_storage_deletions(deletion_items)
+            require_pending_cleanup(enqueue_storage_deletions(deletion_items))
             delete_studio_photos(gallery, deleted_ids)
             gallery.image_count = max(gallery.image_count - len(deleted_ids), 0)
             gallery.storage_used = max(gallery.storage_used - total_size, 0)
@@ -3112,7 +3119,7 @@ def gallery_photo_action(request, pk):
                 "photographer_id": photo.photographer_id,
                 "gallery_id": photo.gallery_id,
             }] if photo.file else []
-            enqueue_storage_deletions(deletion_items)
+            require_pending_cleanup(enqueue_storage_deletions(deletion_items))
             gallery.image_count = max(gallery.image_count - 1, 0)
             gallery.storage_used = max(gallery.storage_used - photo.file_size, 0)
             gallery.save(update_fields=["image_count", "storage_used", "updated_at"])

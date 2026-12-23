@@ -182,3 +182,7 @@ Owner-reported Windows results complete the [gallery deletion](GALLERY_OWNERSHIP
 ### C.6.1–C.6.6 — Asset-level deletion and content protection (2026-12-23)
 
 Consolidated batch from 79e4edfe. Guarded studio and ORM deletion paths, scoped C.5 consent to selected photos or albums, protected live storage references, and retained reversible organization. Migration galleries.0055_asset_scope required. Asset removal defaults off. See [gallery ownership](GALLERY_OWNERSHIP.md) for upgrade boundaries, inventory and test commands. Isolated PostgreSQL 89/89 and Chromium 4/4 with simplified surrounding services. Owner-reported Windows test acceptance passed 174/174 for the fac420f3 candidate (19 asset, 63 gallery deletion, 38 ownership, 50 storage and governance, 4 Chromium). Discretionary CI frozen. No feature activation, merge or deployment.
+
+### C.7.1–C.7.6 — Integrated qualification (2026-12-23)
+
+Consolidated work from ec52effb. Protected retention across archive, restore and stale edits, checked durable cleanup collision handling, added privacy-safe hold feedback, integrated races, Chromium coverage and a read-only check_gallery_governance preflight. [Qualification and handover](GALLERY_OWNERSHIP.md) records recovery steps and activation boundaries. Isolated PostgreSQL 103 passed, three repeats of three races passed, Chromium 5 passed. Windows 189-test validation and local preflight pending. No new migration. Discretionary CI frozen. No activation, merge, deployment or irreversible account erasure.

@@ -282,3 +282,31 @@ class BulkGalleryDeletionStorageTests(TestCase):
         self.assertTrue(self.gallery.photos.exists())
         self.assertTrue(self.gallery.albums.exists())
         self.assertFalse(GalleryStorageDeletion.objects.exists())
+
+    def test_archive_restore_and_mixed_bulk_cannot_shorten_shared_retention(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.galleries.models import GalleryClientOwner
+        owner = get_user_model().objects.create_user(email="archive-policy@example.test")
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=owner)
+        future = timezone.localdate() + timedelta(days=30)
+        self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
+        self.gallery.retention_until = future
+        self.gallery.save(update_fields=["retention_type", "retention_until"])
+        other = Gallery.objects.create(photographer=self.photographer, name="Studio", slug="other-retention",
+                                       archived_at=timezone.now(), status=Gallery.Status.ARCHIVED)
+        url = reverse("photographer_workspace:gallery_archive_actions")
+        self.assertEqual(self.client.post(url, {"gallery_ids": [self.gallery.pk], "action": "archive",
+            "confirm_archive": "1", "archive_reason": Gallery.ArchiveReason.OTHER,
+            "retention_days": "1"}).status_code, 302)
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.status, Gallery.Status.ARCHIVED)
+        self.assertEqual(self.gallery.retention_until, future)
+        self.assertEqual(self.client.post(url, {"gallery_ids": [other.pk, self.gallery.pk], "action": "retention",
+            "retention_type": "until_date", "retention_until": timezone.localdate().isoformat()}).status_code, 403)
+        other.refresh_from_db()
+        self.assertIsNone(other.retention_until)
+        self.assertEqual(self.client.post(url, {"gallery_ids": [self.gallery.pk], "action": "restore"}).status_code, 302)
+        self.gallery.refresh_from_db()
+        self.assertIsNone(self.gallery.archived_at)
+        self.assertEqual(self.gallery.retention_until, future)

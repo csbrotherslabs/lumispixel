@@ -23,7 +23,7 @@ from .models import (
     GalleryPermission, GalleryPhoto,
 )
 from .ownership import ownership_access_available
-from .storage_cleanup import enqueue_gallery_storage_cleanup
+from .storage_cleanup import CleanupConflict, enqueue_gallery_storage_cleanup
 
 
 def _blocked():
@@ -99,7 +99,7 @@ def review_gallery_deletion(request, public_id, request_id):
     try:
         with transaction.atomic():
             return _review(request, studio, public_id, request_id, execute)
-    except ProtectedError:
+    except (ProtectedError, CleanupConflict):
         # Catch outside the savepoint so all ledger and audit writes roll back.
         return _blocked()
 

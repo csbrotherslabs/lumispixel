@@ -98,8 +98,10 @@ def remove_selection(gallery, proposal, items):
     if proposal.asset_scope["kind"] == "albums":
         delete_reviewed_assets(gallery, proposal, Album)
         return
-    enqueue_storage_deletions([{"storage_backend": _gallery_backend(), "object_key": p.file.name,
+    from .storage_cleanup import require_pending_cleanup
+    rows = enqueue_storage_deletions([{"storage_backend": _gallery_backend(), "object_key": p.file.name,
         "photographer_id": gallery.photographer_id, "gallery_id": gallery.pk} for p in items])
+    require_pending_cleanup(rows)
     delete_reviewed_assets(gallery, proposal, GalleryPhoto)
     gallery.image_count = max(0, gallery.image_count - len(items))
     gallery.storage_used = max(0, gallery.storage_used - sum(p.file_size for p in items))

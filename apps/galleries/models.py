@@ -147,6 +147,19 @@ class Gallery(models.Model):
                 update_fields = {field.name for field in self._meta.concrete_fields
                                  if not field.primary_key and not field.generated
                                  and field.attname not in deferred and field.name != "ownership_revision"}
+                # A general workspace save must not overwrite a concurrent review
+                # or asset removal. Dedicated commands name their fields explicitly.
+                from django.db import router, transaction
+                from .deletion_guard import requires_review
+                using = using or router.db_for_write(type(self), instance=self)
+                with transaction.atomic(using=using):
+                    type(self).objects.using(using).select_for_update().only("pk").get(pk=self.pk)
+                    if requires_review([self.pk], using):
+                        update_fields.difference_update({
+                            "retention_until", "retention_type", "scheduled_deletion_at",
+                            "image_count", "storage_used", "photographer", "deleted_at",
+                        })
+                    return super().save(force_update=force_update, using=using, update_fields=update_fields)
             elif "ownership_revision" in update_fields:
                 raise ValueError("Only roster transactions may update ownership_revision.")
         return super().save(force_insert=force_insert, force_update=force_update,

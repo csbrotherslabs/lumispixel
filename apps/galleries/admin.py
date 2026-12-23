@@ -11,6 +11,13 @@ class GalleryAdmin(admin.ModelAdmin):
 
     readonly_fields = ("deleted_at",)
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if obj and requires_review([obj.pk]):
+            return fields + ("photographer", "retention_type", "retention_until",
+                             "scheduled_deletion_at", "image_count", "storage_used")
+        return fields
+
     def delete_queryset(self, request, queryset):
         from django.core.exceptions import PermissionDenied
         if requires_review(queryset.values("pk")):
