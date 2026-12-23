@@ -77,7 +77,7 @@ class Gallery(models.Model):
         SCHEDULED = "scheduled", "Scheduled for Deletion"
         DELETION_PENDING = "deletion_pending", "Deletion Pending"
 
-    ownership_revision = models.PositiveBigIntegerField(default=0)
+    ownership_revision = models.PositiveBigIntegerField(default=0, editable=False)
     public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     photographer = models.ForeignKey(
         "accounts.PhotographerProfile", on_delete=models.PROTECT, related_name="galleries"
@@ -136,6 +136,20 @@ class Gallery(models.Model):
             models.Index(fields=["photographer", "status", "-created_at"], name="gallery_owner_status_created"),
             models.Index(fields=["photographer", "deleted_at", "archived_at", "-created_at"], name="gallery_owner_active_date"),
         ]
+
+    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+        # Roster transactions advance this counter with an atomic F() update.
+        # A stale workspace form must never write its earlier revision back.
+        if self.pk is not None and not self._state.adding and not force_insert:
+            if update_fields is None:
+                deferred = self.get_deferred_fields()
+                update_fields = {field.name for field in self._meta.concrete_fields
+                                 if not field.primary_key and not field.generated
+                                 and field.attname not in deferred and field.name != "ownership_revision"}
+            elif "ownership_revision" in update_fields:
+                raise ValueError("Only roster transactions may update ownership_revision.")
+        return super().save(force_insert=force_insert, force_update=force_update,
+                            using=using, update_fields=update_fields)
 
     def clean(self):
         errors = {}
@@ -904,6 +918,7 @@ class GalleryDeletionRequest(models.Model):
         REVIEW = "review", "Awaiting photographer review"
         REJECTED = "rejected", "Rejected"
         WITHDRAWN = "withdrawn", "Withdrawn"
+        REVOKED = "revoked", "Consent withdrawn"
         STALE = "stale", "Ownership changed"
 
     OPEN_STATES = (Status.PENDING, Status.REVIEW)
@@ -926,7 +941,7 @@ class GalleryDeletionRequest(models.Model):
                                     name="gallery_deletion_one_open"),
             models.CheckConstraint(condition=(
                 Q(status__in=["pending", "review"], closed_at__isnull=True) |
-                Q(status__in=["withdrawn", "stale", "rejected"], closed_at__isnull=False)
+                Q(status__in=["withdrawn", "stale", "rejected", "revoked"], closed_at__isnull=False)
             ), name="gallery_deletion_valid_state"),
         ]
 
@@ -939,6 +954,7 @@ class GalleryDeletionEvent(models.Model):
         REVIEW = "review", "Awaiting photographer review"
         REJECTED = "rejected", "Rejected"
         WITHDRAWN = "withdrawn", "Withdrawn"
+        REVOKED = "revoked", "Consent withdrawn"
         STALE = "stale", "Ownership changed"
 
     request = models.ForeignKey(GalleryDeletionRequest, on_delete=models.PROTECT, related_name="events")
