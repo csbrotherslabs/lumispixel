@@ -206,7 +206,7 @@ The immutable scope records kind, ordered IDs and a digest of the original ident
 
 ### C.6.6 — Acceptance
 
-Python compilation passed. A minimal migration graph applied 0055 on isolated PostgreSQL with no detected drift. Isolated PostgreSQL passed 89 tests (19 asset, 63 gallery deletion, six cleanup and one workspace route test). Chromium passed all four scenarios including sequential album and photo approvals. The harness uses simplified surrounding models, permissions, URLs, base markup and infrastructure, extracted workspace handlers and shared theme assets. No live provider was exercised. Full Windows project acceptance remains pending.
+Python compilation passed. A minimal migration graph applied 0055 on isolated PostgreSQL with no detected drift. Isolated PostgreSQL passed 89 tests (19 asset, 63 gallery deletion, six cleanup and one workspace route test). Chromium passed all four scenarios including sequential album and photo approvals. The harness uses simplified surrounding models, permissions, URLs, base markup and infrastructure, extracted workspace handlers and shared theme assets. No live provider was exercised. Windows test results are recorded below.
 
 Run these from the repository root with local PostgreSQL and Playwright Chromium. Expect 19 + 63 + 38 + 50 + 4 = 174 tests with no skips. Test database migrations are automatic.
 
@@ -219,3 +219,18 @@ python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py 
 python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.galleries.test_storage_cleanup apps.accounts.tests.test_account_erasure apps.accounts.tests.test_account_settings apps.internal_ops.test_iw13_governance --settings=config.settings_test --noinput
 python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
 ```
+
+### C.6 local test acceptance — 2026-12-23
+
+The owner reported all five Windows suites passing for the C.6.1–C.6.6 batch. The PR candidate was fac420f3. No skips were reported.
+
+| Suite | Passed | Seconds |
+| --- | ---: | ---: |
+| Asset protection and concurrency | 19 | 26.094 |
+| Gallery deletion | 63 | 76.890 |
+| Ownership | 38 | 30.138 |
+| Storage, account erasure and governance | 50 | 35.266 |
+| Chromium | 4 | 70.575 |
+| Total | 174 | 238.963 |
+
+This closes local test acceptance. The test logs do not establish that migration 0055 was applied outside the test database. Release checks and feature activation remain separate.
