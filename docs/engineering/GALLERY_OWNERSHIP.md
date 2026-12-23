@@ -268,10 +268,25 @@ python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.gal
 python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
 ```
 
-The isolated PostgreSQL harness passed 103 tests including the 13 integrated cases and two workspace route tests. All three new races passed three additional runs. Chromium passed five scenarios including erasure referral, generic studio hold feedback, decline and owner status. Python compilation passed. The harness uses simplified models, identity/audit services, routing, workspace access and page shell with extracted application handlers, shared assets and simulated provider/dispatch. Full Windows acceptance is pending. Expected failure-injection log messages are separate from the final test runner outcome.
+The isolated PostgreSQL harness passed 103 tests including the 13 integrated cases and two workspace route tests. All three new races passed three additional runs. Chromium passed five scenarios including erasure referral, generic studio hold feedback, decline and owner status. Python compilation passed. The harness uses simplified models, identity/audit services, routing, workspace access and page shell with extracted application handlers, shared assets and simulated provider/dispatch. Windows acceptance is recorded below. Expected failure-injection log messages are separate from the final test runner outcome.
 
 ### C.7.6 — Activation preflight
 
 On a verified local development database run `python manage.py check_gallery_governance --strict`. This command reads the configured database outside Django's disposable test runner. It emits only flags, aggregate counts and blocker codes. It checks PostgreSQL row locking, migration 0055, the Executive provisioning lock, Boolean flag dependencies, open request identity/revision drift and exhausted cleanup. Pending counts include exhausted rows. A nonzero exit calls for investigation. Zero blockers do not establish activation approval, backup health, broker delivery or provider reconciliation.
 
 Before enabling anything, verify the complete migration graph, a recoverable backup, scope-aware code on all web and worker instances, required CI, worker readiness and signed operational approval. Keep execution off while checking ownership and request behavior. Asset intake also requires GALLERY_ASSET_REMOVAL_ENABLED. Enable execution only as a separate authorized decision. During an incident turn execution off first, preserve withdrawal access where safe, reconcile in-flight requests and committed jobs, and retain the schema and ledger. Never roll back to scope-unaware handlers with asset requests present. No settings were enabled in C.7.
+
+### C.7.1–C.7.6 local acceptance — 2026-12-23
+
+The owner reported all 189 Windows tests passing for the 661f861c candidate with no skips reported.
+
+| Suite | Passed | Seconds |
+| --- | ---: | ---: |
+| Integrated governance | 13 | 30.636 |
+| Asset removal | 19 | 23.463 |
+| Gallery deletion | 63 | 94.581 |
+| Ownership | 38 | 35.379 |
+| Storage, accounts and governance | 51 | 44.690 |
+| Chromium | 5 | 96.278 |
+
+The local development database passed `python manage.py check_gallery_governance --strict` with no blockers. Open requests, open asset requests, stale requests, pending cleanup and exhausted cleanup were all zero. Ownership management, deletion requests, deletion execution and asset removal were all disabled. This closes local qualification. The C.7.6 release checks remain outstanding.
