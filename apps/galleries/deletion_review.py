@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.models import ClientProfile, PhotographerProfile
 from .activity import log_gallery_activity
+from .deletion_ui import browser_result
 from .deletion_requests import _close, _current, _receipt, _stale_response
 from .models import (
     Gallery, GalleryActivity, GalleryClientOwner, GalleryDeletionDecision, GalleryDeletionRequest,
@@ -82,6 +83,7 @@ def _valid_consent(gallery, proposal, owners, users):
 @require_POST
 @never_cache
 @csrf_protect
+@browser_result
 def review_gallery_deletion(request, public_id, request_id):
     actions = request.POST.getlist("action")
     if (getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False) is not True

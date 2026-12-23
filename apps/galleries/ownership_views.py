@@ -16,6 +16,8 @@ from django.views.decorators.http import require_GET, require_POST
 from .account_views import available_invitations_for_user
 from .ownership import ownership_access_available as _available
 from .activity import log_gallery_activity
+from django.views.decorators.cache import never_cache
+from .deletion_ui import deletion_panel
 from .deletion_requests import invalidate_deletion_request
 from .invitation_views import _owned_gallery, _client_access_url
 from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, AccessToken, GalleryOwnershipTransfer, GalleryOwnershipRelinquishment
@@ -56,6 +58,7 @@ def nominate_owner(request, gallery_id, invitation_id):
 
 @login_required
 @require_GET
+@never_cache
 def ownership_review(request, invitation_id):
     invitation = get_object_or_404(available_invitations_for_user(request.user), pk=invitation_id)
     if not _available(invitation.gallery, request.user):
@@ -66,6 +69,7 @@ def ownership_review(request, invitation_id):
         status=GalleryOwnershipRelinquishment.Status.PENDING,
     ).first()
     return render(request, "clients/gallery_ownership.html", {
+        "deletion": deletion_panel(invitation.gallery, request.user),
         "invitation": invitation, "nomination": nomination,
         "is_owner": GalleryClientOwner.objects.filter(gallery=invitation.gallery, user=request.user).exists(),
         "client_dashboard_shell": True,
@@ -117,12 +121,14 @@ def respond_ownership(request, invitation_id):
 
 @login_required
 @require_GET
+@never_cache
 def ownership_roster(request, gallery_id):
     if not request.user.can_login:
         raise Http404
     gallery = get_object_or_404(Gallery, pk=gallery_id, photographer__user=request.user)
     return render(request, "galleries/ownership_roster.html", {
         "gallery": gallery,
+        "deletion": deletion_panel(gallery, request.user, studio=True),
         "owners": gallery.client_owners.select_related("user").order_by("designated_at", "pk"),
         "nominations": gallery.ownership_nominations.select_related("user").order_by("-created_at", "-pk"),
         "relinquishments": gallery.ownership_relinquishments.select_related("user", "transfer", "transfer__replacement").order_by("-created_at", "-pk"),

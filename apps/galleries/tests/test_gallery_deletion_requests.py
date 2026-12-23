@@ -544,6 +544,103 @@ class GalleryDeletionRequestTests(DeletionFixtures, TestCase):
         self.assertIsNone(row.closed_at)
         self.assertFalse(row.events.filter(kind="revoked").exists())
 
+    def owner_page(self, invitation=None):
+        return self.client.get(reverse("galleries:ownership_review", args=[(invitation or self.invite).pk]))
+
+    def studio_page(self):
+        return self.client.get(reverse("galleries:ownership_roster", args=[self.gallery.pk]))
+
+    def test_owner_ui_is_private_guest_and_flags_hide_panel(self):
+        page = self.owner_page()
+        self.assertContains(page, "Request gallery deletion")
+        self.assertIn("no-store", page["Cache-Control"])
+        for flag in ("GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", "GALLERY_DELETION_REQUESTS_ENABLED"):
+            with self.settings(**{flag: False}):
+                self.assertNotContains(self.owner_page(), 'id="gallery-deletion"')
+        self.client.force_login(self.other)
+        self.assertNotContains(self.owner_page(self.second), 'id="gallery-deletion"')
+        self.assertEqual(self.studio_page().status_code, 404)
+
+    def test_browser_submission_and_vote_return_to_client_panel(self):
+        panel = self.owner_page().context["deletion"]
+        response = self.client.post(self.url, self.data | {"submission_id": panel["submission_id"],
+                                                          "presentation": "ownership"}, follow=True)
+        self.assertContains(response, "Approve deletion")
+        self.assertContains(response, "Withdraw my request")
+        self.assertContains(response, "0 of 1")
+        row = self.gallery.deletion_requests.get()
+        url = reverse("galleries:decide_gallery_deletion", args=[self.invite.pk, row.pk])
+        page = self.client.post(url, self.data | {"decision": "approve", "presentation": "ownership"}, follow=True)
+        self.assertContains(page, "Withdraw my approval")
+        self.assertContains(page, "Photographer review")
+        self.assertNotContains(page, "Delete gallery permanently")
+
+    def test_aggregate_only_and_no_other_owner_decision_details(self):
+        row = self.shared_request()
+        self.vote(row)
+        self.client.force_login(self.other)
+        page = self.owner_page(self.second)
+        self.assertContains(page, "1 of 2")
+        self.assertNotContains(page, self.owner.email)
+        self.assertNotContains(page, str(self.owner.pk))
+        self.assertNotContains(page, "Withdraw my approval")
+        self.assertNotContains(page, "Withdraw my request")
+
+    def test_studio_controls_wait_for_review_and_clearance(self):
+        row = self.submit()
+        self.client.force_login(self.studio)
+        self.assertContains(self.studio_page(), "Awaiting votes")
+        self.assertNotContains(self.studio_page(), "Decline request")
+        self.client.force_login(self.owner)
+        self.vote(row)
+        self.client.force_login(self.studio)
+        with self.settings(GALLERY_DELETION_EXECUTION_ENABLED=True):
+            page = self.studio_page()
+            self.assertContains(page, "Set retention date")
+            self.assertContains(page, "Decline request")
+            self.assertNotContains(page, 'name="gallery_name"')
+
+    def test_execution_flag_hidden_and_order_blocked_in_review_ui(self):
+        from apps.galleries.models import GalleryStore, GalleryOrder
+        self.prepare_review()
+        with self.settings(GALLERY_DELETION_EXECUTION_ENABLED=False):
+            self.assertNotContains(self.studio_page(), 'name="gallery_name"')
+        with self.settings(GALLERY_DELETION_EXECUTION_ENABLED=True):
+            self.assertContains(self.studio_page(), 'name="gallery_name"')
+            store, _ = GalleryStore.objects.get_or_create(gallery=self.gallery, photographer=self.gallery.photographer)
+            GalleryOrder.objects.create(gallery=self.gallery, store=store, photographer=self.gallery.photographer,
+                order_number="ui-hold", customer_name="Client", customer_email=self.owner.email)
+            page = self.studio_page()
+            self.assertContains(page, "Order history must be preserved")
+            self.assertNotContains(page, 'name="gallery_name"')
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_browser_execution_receipt_authorized_reviewer_only(self):
+        row = self.prepare_review()
+        with patch("apps.galleries.deletion_review.enqueue_gallery_storage_cleanup"):
+            response = self.review(presentation="ownership")
+        url = reverse("galleries:deletion_receipt", args=[row.pk])
+        self.assertRedirects(response, url)
+        receipt = self.client.get(url)
+        self.assertContains(receipt, "media cleanup is queued")
+        self.assertIn("no-store", receipt["Cache-Control"])
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_browser_conflict_returns_safe_feedback(self):
+        self.submit()
+        page = self.client.post(self.url, self.data | {"submission_id": str(uuid4()),
+                                                       "presentation": "ownership"}, follow=True)
+        self.assertContains(page, "A request is already pending.")
+        self.assertEqual(self.gallery.deletion_requests.count(), 1)
+
+    def test_browser_stale_vote_denied_without_leaking_roster(self):
+        row = self.shared_request()
+        response = self.vote(row, presentation="ownership", ownership_revision="99")
+        self.assertContains(response, "Request unavailable", status_code=404)
+        self.assertNotContains(response, self.other.email, status_code=404)
+        self.assertFalse(row.decisions.exists())
+
 
 @override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True, GALLERY_DELETION_REQUESTS_ENABLED=True)
 class GalleryDeletionConcurrencyTests(DeletionFixtures, TransactionTestCase):

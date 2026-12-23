@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}">{% endblock %}
+{% block extra_css %}{% include "galleries/_ownership_assets.html" %}{% endblock %}
 {% block content %}
-<section class="client-hub"><div class="container client-hub__container"><section class="client-hub__galleries">
+<section class="client-hub gd-shell"><div class="container client-hub__container"><section class="client-hub__galleries">
 <div class="client-hub__section-heading"><h1>Ownership &amp; access</h1><a href="{% url 'clients:gallery-library' %}">All galleries</a></div>
 <h2>{{ invitation.gallery.name }}</h2><p>{{ owner_count }} registered owner{{ owner_count|pluralize }}.</p>
 {% if is_owner %}<p>You are a registered client owner. Ownership is separate from gallery viewing permissions.</p>
@@ -11,6 +11,7 @@
 {% if ownership_enabled %}<form method="post" action="{% url 'galleries:respond_ownership' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<button type="submit" name="action" value="accept">Accept ownership</button><button type="submit" name="action" value="decline">Decline</button></form>{% else %}<p role="status">Ownership responses are not enabled.</p>{% endif %}
 {% elif nomination.status == 'declined' %}<p>You declined ownership. Your existing guest access is unchanged.</p>
 {% else %}<p>You have invited guest access, not ownership.</p>{% endif %}
+{% include "galleries/_deletion_panel.html" %}
 {% if ownership_enabled and is_owner %}
 <section class="client-hub__ownership-list"><h3>Request ownership relinquishment</h3><p>This requests a governed review. Your ownership and approval responsibilities remain unchanged until review is completed. A final owner needs an accepted replacement.</p>{% if current_request %}<p>Request pending review. You remain an owner until the photographer completes the review.</p>
 <form method="post" action="{% url 'galleries:withdraw_ownership_relinquishment' invitation.pk current_request.pk %}">{% csrf_token %}<label><input type="checkbox" name="confirm" value="yes" required> Withdraw my request and any replacement proposal.</label><button type="submit">Withdraw request</button></form>

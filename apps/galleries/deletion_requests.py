@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from .account_views import available_invitations_for_user
 from .activity import log_gallery_activity
+from .deletion_ui import browser_result
 from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryDeletionDecision, GalleryDeletionEvent, GalleryDeletionRequest
 from .ownership import ownership_access_available
 
@@ -97,6 +98,7 @@ def _receipt(proposal):
 @require_POST
 @never_cache
 @csrf_protect
+@browser_result
 @transaction.atomic
 def request_gallery_deletion(request, invitation_id):
     gallery, actor, snapshot, _ = _owner_context(request, invitation_id)
@@ -135,6 +137,7 @@ def request_gallery_deletion(request, invitation_id):
 @require_POST
 @never_cache
 @csrf_protect
+@browser_result
 @transaction.atomic
 def withdraw_gallery_deletion(request, invitation_id, request_id):
     gallery, actor, snapshot, _ = _owner_context(request, invitation_id)
@@ -156,6 +159,7 @@ def withdraw_gallery_deletion(request, invitation_id, request_id):
 @require_POST
 @never_cache
 @csrf_protect
+@browser_result
 @transaction.atomic
 def decide_gallery_deletion(request, invitation_id, request_id):
     """Only validated unanimous decisions advance to independent review."""
@@ -213,6 +217,7 @@ def decide_gallery_deletion(request, invitation_id, request_id):
 @require_POST
 @never_cache
 @csrf_protect
+@browser_result
 @transaction.atomic
 def withdraw_deletion_consent(request, invitation_id, request_id):
     """A prior approver can end the entire proposal, preserving all decision evidence."""
