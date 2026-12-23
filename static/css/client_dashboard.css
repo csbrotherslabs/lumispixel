@@ -91,3 +91,14 @@
 .client-hub__activity .client-hub__section-heading,
 .client-hub__search .client-hub__section-heading,
 .client-hub__galleries .client-hub__section-heading{margin-bottom:19px}
+
+/* Align actual content edges, not just heading margins. */
+.client-hub__search .client-hub__section-heading,
+.client-hub__activity .client-hub__section-heading,
+.client-hub__galleries .client-hub__section-heading{align-items:center;min-height:18px;margin-bottom:19px}
+.client-hub__section-heading>div{margin:0;padding:0;line-height:1}
+.client-hub__activity-grid{align-items:start}
+.client-hub__activity-card{min-height:0;margin:0;padding:0;align-items:start}
+.client-hub__activity-card>div{margin:0;padding:0;line-height:1.2}
+.client-hub__activity-card>div>span{display:block;line-height:1.2}
+.client-hub__activity-card strong{margin:4px 0 0}
