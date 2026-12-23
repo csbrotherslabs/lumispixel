@@ -1,0 +1,154 @@
+"""Explicit Chromium gate. Run separately with config.settings_test on a local test database."""
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.conf import settings
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import Client, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.billing.models import Plan
+from apps.internal_ops.iw3_fixtures import assert_test_database
+from apps.internal_ops.models import Department
+from .models import Gallery, GalleryClientOwner, GalleryDeletionRequest
+from .deletion_test_fixtures import DeletionFixtures
+
+
+@override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True, GALLERY_DELETION_REQUESTS_ENABLED=True,
+                   GALLERY_DELETION_EXECUTION_ENABLED=True)
+class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
+    def setUp(self):
+        assert_test_database()
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        Department.objects.get_or_create(code="executive", defaults={"name": "Executive"})
+        super().setUp()
+        self.cookies = {}
+        for user in (self.owner, self.other, self.studio):
+            client = Client()
+            client.force_login(user)
+            self.cookies[user.pk] = {"name": settings.SESSION_COOKIE_NAME, "url": self.live_server_url,
+                                     "value": client.cookies[settings.SESSION_COOKIE_NAME].value}
+        self.owner_url = reverse("galleries:ownership_review", args=[self.invite.pk])
+        self.other_url = reverse("galleries:ownership_review", args=[self.second.pk])
+        self.studio_url = reverse("galleries:ownership_roster", args=[self.gallery.pk])
+        self.errors = []
+
+    def visit(self, browser, user, url, *, javascript=True):
+        context = browser.new_context(java_script_enabled=javascript, reduced_motion="reduce")
+        context.add_cookies([self.cookies[user.pk]])
+        context.route("**/*", lambda route: route.continue_()
+                      if route.request.url.startswith(self.live_server_url + "/") else route.abort())
+        page = context.new_page()
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.assertEqual(page.goto(self.live_server_url + url).status, 200)
+        return page
+
+    def layout(self, page):
+        panel = page.locator("#gallery-deletion")
+        self.assertTrue(panel.is_visible())
+        for width in (1440, 1024, 768, 320, 390):
+            with self.subTest(width=width, url=page.url):
+                page.set_viewport_size({"width": width, "height": 900})
+                self.assertTrue(panel.evaluate("""el => {
+                    const rect = el.getBoundingClientRect();
+                    return rect.left >= 0 && rect.right <= innerWidth &&
+                           el.scrollWidth <= el.clientWidth + 1 &&
+                           getComputedStyle(el).display === 'grid';
+                }"""))
+
+    def submit_form(self, page, label, *, name=None, date=None, expected=200):
+        section = page.locator("#gallery-deletion details").filter(
+            has=page.get_by_text(label, exact=True).and_(page.locator("summary")))
+        summary = section.locator("summary")
+        summary.focus()
+        summary.press("Enter")
+        form = section.locator("form")
+        self.assertTrue(form.is_visible())
+        self.assertTrue(summary.evaluate("el => getComputedStyle(el).outlineStyle !== 'none'"))
+        self.assertFalse(form.evaluate("el => el.checkValidity()"))
+        if name is not None:
+            form.locator('[name="gallery_name"]').fill(name)
+        if date is not None:
+            form.locator('[name="retention_until"]').fill(date)
+        for checkbox in form.get_by_role("checkbox").all():
+            checkbox.check()
+        self.assertTrue(form.evaluate("el => el.checkValidity()"))
+        self.layout(page)
+        with page.expect_navigation() as navigation:
+            form.get_by_role("button").click()
+        self.assertEqual(navigation.value.status, expected)
+
+    def test_two_owners_stale_studio_form_and_private_execution_receipt(self):
+        from playwright.sync_api import sync_playwright
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.other)
+        self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
+        self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
+        self.gallery.save(update_fields=["retention_type", "retention_until"])
+        with patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async") as dispatch, \
+                sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            owner = self.visit(browser, self.owner, self.owner_url)
+            self.submit_form(owner, "Request gallery deletion")
+            self.assertIn("0 of 2", owner.locator("#gallery-deletion").inner_text())
+            self.submit_form(owner, "Approve deletion")
+            other = self.visit(browser, self.other, self.other_url)
+            self.assertIn("1 of 2", other.locator("#gallery-deletion").inner_text())
+            self.assertNotIn(self.owner.email, other.locator("#gallery-deletion").inner_text())
+            self.submit_form(other, "Approve deletion")
+            studio = self.visit(browser, self.studio, self.studio_url)
+            self.assertIn("2 of 2", studio.locator("#gallery-deletion").inner_text())
+            self.submit_form(other, "Withdraw my approval")
+            self.submit_form(studio, "Delete gallery permanently", name=self.gallery.name, expected=404)
+            dispatch.assert_not_called()
+            owner.reload()
+            self.submit_form(owner, "Request gallery deletion")
+            self.submit_form(owner, "Approve deletion")
+            other.reload()
+            self.submit_form(other, "Approve deletion")
+            studio.goto(self.live_server_url + self.studio_url)
+            self.submit_form(studio, "Delete gallery permanently", name=self.gallery.name)
+            self.assertTrue(studio.get_by_role("heading", name="Gallery removed").is_visible())
+            self.assertEqual(owner.goto(studio.url).status, 404)
+            dispatch.assert_called_once_with(retry=False)
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.assertFalse(Gallery.objects.filter(pk=self.gallery.pk).exists())
+        self.assertCountEqual(GalleryDeletionRequest.objects.filter(gallery_public_id=self.gallery.public_id)
+                              .values_list("status", flat=True), ["revoked", "executed"])
+
+    @override_settings(GALLERY_DELETION_REQUESTS_ENABLED=False)
+    def test_request_kill_switch_hides_both_panels(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            for user, url in ((self.owner, self.owner_url), (self.studio, self.studio_url)):
+                page = self.visit(browser, user, url)
+                self.assertTrue(page.locator(".gd-shell h1").is_visible())
+                self.assertEqual(page.locator("#gallery-deletion, .gd-form").count(), 0)
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.assertFalse(GalleryDeletionRequest.objects.exists())
+
+    def test_native_forms_guest_isolation_and_retention(self):
+        from playwright.sync_api import sync_playwright
+        future = (timezone.localdate() + timedelta(days=7)).isoformat()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            guest = self.visit(browser, self.other, self.other_url, javascript=False)
+            self.assertEqual(guest.locator("#gallery-deletion").count(), 0)
+            owner = self.visit(browser, self.owner, self.owner_url, javascript=False)
+            self.submit_form(owner, "Request gallery deletion")
+            self.submit_form(owner, "Approve deletion")
+            studio = self.visit(browser, self.studio, self.studio_url, javascript=False)
+            self.assertIn("Retained indefinitely", studio.locator("#gallery-deletion").inner_text())
+            self.assertEqual(studio.locator('[name="gallery_name"]').count(), 0)
+            self.submit_form(studio, "Set retention date", date=future)
+            self.assertIn("Deletion is blocked", studio.locator("#gallery-deletion").inner_text())
+            self.assertEqual(studio.locator('[name="gallery_name"]').count(), 0)
+            self.submit_form(studio, "Decline request")
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.retention_until.isoformat(), future)
+        self.assertEqual(self.gallery.deletion_requests.get().status, "declined")

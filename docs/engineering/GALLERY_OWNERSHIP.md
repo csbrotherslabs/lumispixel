@@ -146,3 +146,23 @@ Photographers open Client access → Manage gallery ownership. Review follows un
 The panel requires both GALLERY_OWNERSHIP_MANAGEMENT_ENABLED and GALLERY_DELETION_REQUESTS_ENABLED. Execution also requires GALLERY_DELETION_EXECUTION_ENABLED. Defaults remain off. Native CSRF-protected POST forms opt into HTML feedback with presentation=ownership. Existing API consumers retain JSON responses. JavaScript adds duplicate-submit feedback only. No new migration.
 
 Owner reported C.5.4 passing 47 + 38 + 43. C.5.5 adds eight tests. Isolated Django harness with simplified dependencies passed 55 on PostgreSQL, 50 on SQLite with five lock tests skipped. Chromium checked four rendered states at 320, 390, 768 and 1440 px with a simplified base template, keyboard disclosure, form validation and long names. Full application and live storage were outside this harness. Run the three C.5.1 test commands above on PostgreSQL expecting 55 + 38 + 43. Verify both real workspace entry points and feature-off behavior in integrated acceptance.
+
+## C.5.6 — Integrated security, concurrency and browser acceptance (2026-12-23)
+
+Owner reported C.5.5 at c10a9c84 passing 55 + 38 + 43 on Windows. C.5.6 keeps execution flags off by default and requires the original executing actor to remain active and verified when reading the private receipt. No migration. The explicit Chromium suite and regression suite share synthetic data setup in deletion_test_fixtures.py.
+
+- Security regressions cover verification loss, disabling any gate after a form opens, duplicate execution fields, mixed bulk deletion of never-owned and formerly owned galleries, and protected deletion after ledger insertion. A late failure must roll back clearance, terminal evidence, ledger and post-commit dispatch.
+- PostgreSQL races now include duplicate execution, decline versus execution and retention extension versus execution. Duplicate successful receipts must share one terminal event, one set of cleanup rows and one dispatch. A winning extension blocks the old execution form.
+- Chromium uses separate authenticated sessions, live CSRF submissions and local requests only. It checks five widths (320, 390, 768, 1024, 1440), keyboard focus and validation, guest and disabled states, retention and decline without JavaScript, withdrawal against an open studio form, fresh unanimous approval, execution and receipt isolation. Only synthetic galleries are used. Broker dispatch is intercepted. The browser starts at the two ownership URLs. Separately verify the client gallery card and photographer Client access links in the full workspace.
+
+Isolated harness results: Python compilation passed. PostgreSQL 63/63 and three more runs of eight races passed. SQLite 55 passed with eight expected row-lock skips. Chromium 3/3 passed with a live Django server on PostgreSQL. Harness used simplified surrounding models, URL configuration, base template and infrastructure. No provider or production operation was performed. Full application acceptance is pending.
+
+Run the C.5.1 regression commands on local PostgreSQL with config.settings_test expecting 63 + 38 + 43. Also run system and migration checks and the separate explicit browser gate below. It requires Playwright Chromium and the isolated test database guard (local test_ database). Missing dependencies are failures, not skips.
+
+```cmd
+python manage.py check --settings=config.settings_test
+python manage.py makemigrations --check --dry-run --settings=config.settings_test
+python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
+```
+
+Expect three browser passes and 147 total tests with no skips before local acceptance. Keep discretionary CI frozen. Required release gates, activation, merge and deployment remain separate decisions.

@@ -166,3 +166,7 @@ C.5.3 owner-reported 111/111 local acceptance (33 + 38 + 40). C.5.4 draft PR #12
 ### C.5.5 — Client and photographer gallery deletion management (2026-12-23)
 
 C.5.4 owner acceptance passed 128/128. Added role-scoped controls, approval progress, retention review, confirmed execution and private receipt on the existing ownership flow. See [gallery ownership](GALLERY_OWNERSHIP.md). No migration or flag activation. Isolated PostgreSQL 55 passed, SQLite 50 passed with five skips, Chromium 16 state/width checks in a simplified shell. Full Windows acceptance pending (55 + 38 + 43). C.5.6 integrated security, concurrency and browser validation follows local acceptance. Discretionary CI frozen. No merge or deployment.
+
+### C.5.6 — Integrated gallery deletion acceptance (2026-12-23)
+
+C.5.5 owner acceptance passed 136/136 at c10a9c84. Added receipt verification, eight security/concurrency tests and three explicit live Chromium scenarios. [Gallery ownership](GALLERY_OWNERSHIP.md) records coverage, limitations and commands. Isolated PostgreSQL 63 passed plus 3 × 8 repeat races, SQLite 55 passed with eight expected skips, Chromium 3 passed in a simplified shell. Full Windows acceptance pending (63 + 38 + 43 + 3). No flags changed, migration, discretionary CI, merge or deployment.

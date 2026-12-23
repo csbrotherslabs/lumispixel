@@ -105,7 +105,9 @@ def browser_result(view):
 @require_GET
 @never_cache
 def deletion_receipt(request, request_id):
-    if not request.user.can_login or not 0 < request_id < 2**63:
+    if (not request.user.can_login or not request.user.email_verified
+            or request.user.account_status != request.user.AccountStatus.ACTIVE
+            or not 0 < request_id < 2**63):
         raise Http404
     row = get_object_or_404(GalleryDeletionRequest, pk=request_id, status="executed",
                             events__kind="executed", events__actor_id=request.user.pk)
