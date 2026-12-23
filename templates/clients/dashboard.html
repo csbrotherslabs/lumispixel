@@ -10,12 +10,12 @@
   <div class="container client-hub__container">
     <section class="client-hub__welcome" aria-labelledby="client-dashboard-title">
     <header class="client-hub__header">
+      <span class="client-hub__eyebrow client-hub__welcome-label">Your photo space</span>
       <div class="client-hub__identity">
         <span class="client-hub__avatar" aria-hidden="true">
           {% if client_profile.profile_photo %}<img src="{{ client_profile.profile_photo.url }}" alt="">{% else %}<i class="bi bi-person"></i>{% endif %}
         </span>
         <div>
-          <span class="client-hub__eyebrow">Your photo space</span>
           <h1 id="client-dashboard-title">Welcome back, {{ display_name }}</h1>
           <p>Find your galleries, return to saved moments, and keep everything close.</p>
         </div>
@@ -50,7 +50,7 @@
 
     <section class="client-hub__activity" aria-labelledby="dashboard-summary-title">
       <div class="client-hub__section-heading">
-        <div><h2 id="dashboard-summary-title">At a glance</h2></div>
+        <div><h2 id="dashboard-summary-title" class="client-hub__eyebrow">At a glance</h2></div>
         <a href="#find-my-photos-title">Find more photos <i class="bi bi-arrow-up" aria-hidden="true"></i></a>
       </div>
       <div class="client-hub__activity-grid">
