@@ -106,3 +106,25 @@
 /* Welcome label follows the same heading row and content spacing contract. */
 .client-hub__welcome .client-hub__header{gap:19px}
 .client-hub__welcome-label{display:flex;align-items:center;min-height:18px;margin:0;padding:0}
+
+/* Shared gallery-card visual language; client-safe metadata only. */
+.client-hub__activity-grid{gap:0}
+.client-hub__activity-card:not(:first-child){border-left:1px solid var(--ch-line);border-radius:0;padding-left:16px}
+.client-hub__gallery-cover{aspect-ratio:3/2}
+.client-hub__gallery-card{background:#faf8f5;box-shadow:0 5px 14px rgba(47,37,31,.045)}
+.client-hub__gallery-body{padding:16px;gap:12px}
+.client-hub__gallery-body h3{font-size:17px}
+.client-hub__gallery-photographer{display:grid;gap:4px;margin:12px 0;color:var(--ch-muted);font-size:11px}
+.client-hub__gallery-photographer strong{color:var(--ch-ink);font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.client-hub__gallery-facts{display:grid;grid-template-columns:1fr 1fr;background:#eee9e1;border-radius:10px;padding:10px 8px}
+.client-hub__gallery-facts>div{display:flex;align-items:center;gap:7px;min-width:0}
+.client-hub__gallery-facts>div+div{border-left:1px solid #d4ccc3;padding-left:8px}
+.client-hub__gallery-facts i{font-size:17px;color:var(--ch-muted)}
+.client-hub__gallery-facts span{min-width:0}
+.client-hub__gallery-facts strong,.client-hub__gallery-facts small{display:block;overflow-wrap:anywhere}
+.client-hub__gallery-facts strong{font-size:13px;color:var(--ch-ink)}
+.client-hub__gallery-facts small{font-size:10px;color:var(--ch-muted)}
+.client-hub__gallery-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--ch-line);padding-top:10px}
+.client-hub__gallery-footer .client-hub__gallery-open{background:var(--ch-red);min-height:44px}
+@media(max-width:900px){.client-hub__activity-card:nth-child(odd){border-left:0;padding-left:0}.client-hub__activity-grid{row-gap:12px}}
+@media(max-width:700px){.client-hub__gallery-body{padding:10px}.client-hub__gallery-body h3{font-size:14px}.client-hub__gallery-facts{padding:8px 5px;gap:3px}.client-hub__gallery-facts>div{gap:4px}.client-hub__gallery-facts>div+div{padding-left:4px}.client-hub__gallery-facts i{font-size:12px}.client-hub__gallery-facts strong{font-size:11px}.client-hub__gallery-facts small{font-size:9px}}
