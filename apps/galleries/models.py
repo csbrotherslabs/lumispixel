@@ -80,7 +80,7 @@ class Gallery(models.Model):
     ownership_revision = models.PositiveBigIntegerField(default=0)
     public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     photographer = models.ForeignKey(
-        "accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="galleries"
+        "accounts.PhotographerProfile", on_delete=models.PROTECT, related_name="galleries"
     )
     client = models.ForeignKey(
         "clients.Client", on_delete=models.SET_NULL, related_name="galleries", blank=True, null=True

@@ -13,7 +13,7 @@ from .access import Capability, eligible_employee, has_capability
 from .decorators import internal_employee_required
 from .iw13_access import (DOMAINS, active_identity, domain_for, permits, scoped_records,
                           _visible_remediation_approvals_for_current, case_stats as _stats, FINAL)
-from .iw13_governance import (biometric_status, close_review, configure_review, reconcile_biometric_intake,
+from .iw13_governance import (account_erasure_status, biometric_status, close_review, configure_review, reconcile_biometric_intake,
                               resolve_review, retention_review_plan, set_retention_hold)
 from .iw13_models import EvidenceReference, RemediationAction, TrustSafetyCase
 from .iw13_safety import advance_case, promote_referral, read_referral, visible_referrals
@@ -300,6 +300,13 @@ def detail(request, name, case_id):
     refs = list(EvidenceReference.objects.filter(**{d.field:row}).order_by("-created_at","-pk").values("pk","created_at")[:30]) if can_evidence else []
     proposals = _visible_remediation_approvals_for_current(current).filter(
         pk__in=RemediationAction.objects.filter(**{d.field:row}).values("approval_id")).order_by("-created_at","-pk")[:30]
+    erasure_available = name == "privacy" and can_evidence and row.kind == "account_erasure" and bool(row.source_ticket_id and row.subject_id)
+    erasure_counts = None
+    if erasure_available and request.GET.get("erasure") == "1":
+        try:
+            erasure_counts = account_erasure_status(current, row.pk)
+        except PermissionDenied:
+            erasure_available = False
     source = None
     source_available = False
     if name == "privacy" and can_evidence and row.biometric_request_id:
@@ -316,6 +323,7 @@ def detail(request, name, case_id):
     return render(request,"internal_ops/iw13/detail.html",{**_context(current,name),"heading":LABELS[name][0],
         "case":row,"actions":actions,"error":error,"refs":refs,"can_evidence":can_evidence,
         "proposals":proposals,"source":source,"source_available":source_available,"plan":plan,
+        "erasure_available":erasure_available,"erasure_counts":erasure_counts,
         "observations":observations,"has_account_provenance":name == "privacy" and bool(row.identity_verified_at)},
         status=400 if error else 200)
 

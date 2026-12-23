@@ -348,6 +348,41 @@ class OwnershipWorkflowTests(TestCase):
         self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 404)
 
 
+    def _erasure_intake(self, user):
+        from apps.internal_ops.iw13_governance import submit_privacy_request
+        from apps.internal_ops.models import SupportTicket
+        ticket = SupportTicket.objects.create(requester=user, category="account",
+            subject="Account erasure", description="Review requested.")
+        return submit_privacy_request(user, kind="account_erasure", ticket_id=ticket.pk)
+
+    def test_account_erasure_blocks_pending_nomination_acceptance(self):
+        self.nominate_client()
+        self._erasure_intake(self.user)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(self.respond, {"action": "accept"}).status_code, 404)
+        self.assertFalse(GalleryClientOwner.objects.filter(user=self.user).exists())
+        self.assertEqual(self.client.post(self.respond, {"action": "decline"}).status_code, 302)
+
+    def test_erasure_pending_replacement_cannot_accept_or_execute(self):
+        replacement, transfer, url = self._transfer_fixture()
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 302)
+        self._erasure_intake(replacement)
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [self.user.pk])
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 404)
+
+    def test_owner_erasure_request_allows_governed_outgoing_transfer(self):
+        replacement, transfer = self._accepted_transfer()
+        self._erasure_intake(self.user)
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer).status_code, 302)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [replacement.pk])
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+
 
 @override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True)
 class OwnershipReviewConcurrencyTests(TransactionTestCase):
@@ -402,3 +437,56 @@ class OwnershipReviewConcurrencyTests(TransactionTestCase):
             self.assertEqual(record.status, GalleryOwnershipRelinquishment.Status.WITHDRAWN)
             self.assertEqual(roster, [owner.pk])
             self.assertEqual(gallery.ownership_revision, 0)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_erasure_intake_and_nomination_acceptance_serialize(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import close_old_connections, connections
+        from apps.accounts.erasure import assess_account_erasure
+        from apps.internal_ops.iw13_governance import submit_privacy_request
+        from apps.internal_ops.models import SupportTicket
+
+        studio = User.objects.create_user(email="erasure-race-studio@example.test", email_verified=True,
+            account_status=User.AccountStatus.ACTIVE, primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        profile = PhotographerProfile.objects.create(user=studio, slug="erasure-race")
+        gallery = Gallery.objects.create(photographer=profile, name="Race", slug="race", status=Gallery.Status.PUBLISHED)
+        user = User.objects.create_user(email="erasure-race-client@example.test", email_verified=True,
+            account_status=User.AccountStatus.ACTIVE)
+        ClientProfile.objects.update_or_create(user=user, defaults={"onboarding_completed": True})
+        invitation = GalleryInvitation.objects.create(gallery=gallery, email=user.email, client_name="Client")
+        GalleryOwnershipNomination.objects.create(gallery=gallery, user=user, nominated_by=studio)
+        ticket = SupportTicket.objects.create(requester=user, category="account", subject="Erasure", description="Review")
+        barrier = Barrier(2, timeout=15)
+
+        def intake():
+            close_old_connections()
+            try:
+                actor = User.objects.get(pk=user.pk)
+                barrier.wait()
+                return submit_privacy_request(actor, kind="account_erasure", ticket_id=ticket.pk)
+            finally:
+                connections.close_all()
+
+        def accept():
+            close_old_connections()
+            try:
+                client = Client()
+                client.force_login(User.objects.get(pk=user.pk))
+                barrier.wait()
+                return client.post(reverse("galleries:respond_ownership", args=[invitation.pk]),
+                                   {"action": "accept"}).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            intake_result = executor.submit(intake)
+            accept_result = executor.submit(accept)
+            self.assertIsNotNone(intake_result.result(timeout=30))
+            status = accept_result.result(timeout=30)
+        self.assertIn(status, (302, 404))
+        gallery.refresh_from_db()
+        expected = 1 if status == 302 else 0
+        self.assertEqual(assess_account_erasure(user).client_ownerships, expected)
+        self.assertEqual(gallery.ownership_revision, expected)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())

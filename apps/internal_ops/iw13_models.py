@@ -151,6 +151,7 @@ class PrivacyRequest(CaseIdentity):
         ACCESS = "access", "Access"
         CORRECTION = "correction", "Correction"
         ERASURE = "erasure", "Erasure"
+        ACCOUNT_ERASURE = "account_erasure", "Account erasure"
         RESTRICTION = "restriction", "Restriction"
         PORTABILITY = "portability", "Portability"
         OTHER = "other", "Other privacy request"
@@ -171,7 +172,7 @@ class PrivacyRequest(CaseIdentity):
     class Meta(CaseIdentity.Meta):
         indexes = [*CaseIdentity.Meta.indexes, models.Index(fields=["status", "due_at"], name="iw13_priv_due_idx")]
         constraints = [
-            models.CheckConstraint(condition=Q(kind__in=("access", "correction", "erasure", "restriction", "portability", "other")), name="iw13_priv_kind"),
+            models.CheckConstraint(condition=Q(kind__in=("access", "correction", "erasure", "account_erasure", "restriction", "portability", "other")), name="iw13_priv_kind"),
             models.CheckConstraint(condition=Q(status__in=GovernanceStatus.values), name="iw13_priv_status"),
             models.CheckConstraint(condition=Q(source_ticket__isnull=True) | Q(biometric_request__isnull=True), name="iw13_priv_single_source"),
             models.CheckConstraint(condition=Q(biometric_request__isnull=True) | Q(kind="erasure"), name="iw13_priv_bio_kind"),

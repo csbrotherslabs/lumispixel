@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from apps.accounts.erasure import assess_account_erasure
 from apps.visual_search.models import ClientBiometricDeletionRequest, ClientSelfieSearchPermission
 from .access import Capability
 from .approval_validation import has_review_evidence
@@ -13,7 +14,7 @@ from .iw13_access import DOMAINS, active_identity, scoped_records
 from .iw13_approvals import _approval_matches
 from .iw13_models import (ComplianceObligation, EvidenceReference, GovernanceStatus as State,
                           PrivacyRequest, RemediationAction)
-from .iw13_services import _audit, _lock_identities, _locked_case, _preflight, _source
+from .iw13_services import _audit, _lock_identities, _locked_case, _preflight, _source, _uuid
 from .models import SupportTicket
 
 
@@ -101,6 +102,22 @@ def biometric_status(actor, case_id):
     return {"status": source.status, "unwithdrawn_consent_record": active,
             "selfie_permission_active": active_client_permission(source.user),
             "completed_at": source.completed_at, "scope_verified": bool(source.scope_verified_at and source.scope_verified_by_id)}
+
+
+@transaction.atomic
+def account_erasure_status(actor, case_id):
+    """Assigned privacy evidence readers see counts only, never deletion authority."""
+    domain = DOMAINS["privacy"]
+    _preflight(actor, domain.read, Capability.IW13_EVIDENCE_READ)
+    current = _lock_identities(actor)
+    row = _locked_case(current, domain, case_id, Capability.IW13_EVIDENCE_READ)
+    if row.kind != PrivacyRequest.Kind.ACCOUNT_ERASURE or not row.source_ticket_id or not _source_available(row):
+        raise PermissionDenied("Account erasure evidence unavailable.")
+    result = assess_account_erasure(row.subject).as_counts()
+    _audit(current, "privacy", row, "governance_read")
+    return result
+
+
 
 
 def _source_available(row):
@@ -196,8 +213,13 @@ def _approved(row, domain):
 def resolve_review(actor, name, case_id, *, expected_revision):
     """Record an independently reviewed disposition, never execute a deletion/export."""
     domain = _domain(name)
-    _preflight(actor, domain.read, domain.manage)
-    current = _lock_identities(actor)
+    preflight = _preflight(actor, domain.read, domain.manage)
+    case_id = _uuid(case_id)
+    subject_id = None
+    if name == "privacy":
+        subject_id = scoped_records(preflight, domain).filter(
+            pk=case_id, kind=PrivacyRequest.Kind.ACCOUNT_ERASURE).values_list("subject_id", flat=True).first()
+    current = _lock_identities(actor, *([subject_id] if subject_id else []))
     row = _locked_case(current, domain, case_id, domain.manage)
     _version(row, expected_revision)
     if not review_ready(name, row, current):
@@ -205,8 +227,15 @@ def resolve_review(actor, name, case_id, *, expected_revision):
     approved = _approved(row, domain)
     if approved is None:
         raise PermissionDenied("Independent review required.")
+    metadata = {}
     if name == "privacy":
         row.disposition = "referred"
+        if row.kind == PrivacyRequest.Kind.ACCOUNT_ERASURE:
+            if not subject_id or subject_id != row.subject_id or not row.source_ticket_id:
+                raise ValueError("Account erasure intake source unavailable.")
+            # The counts are a referral snapshot, not a retention or execution decision.
+            metadata["gallery_dependencies"] = assess_account_erasure(row.subject).as_counts()
+            metadata["erasure_executed"] = False
         if row.biometric_request_id:
             source = ClientBiometricDeletionRequest.objects.select_for_update().filter(
                 pk=row.biometric_request_id, user_id=row.subject_id).first()
@@ -217,7 +246,14 @@ def resolve_review(actor, name, case_id, *, expected_revision):
     row.reviewed_remediation = approved
     row.resolved_by = current
     row.status = State.RESOLVED
-    return _write(current, name, row, "transition", status=row.status)
+    result = _write(current, name, row, "transition", status=row.status, **metadata)
+    if name == "privacy" and row.kind == PrivacyRequest.Kind.ACCOUNT_ERASURE:
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_user
+        notify_user(recipient=row.subject, category=Notification.Category.SYSTEM,
+            title="Privacy request update",
+            message="Your account erasure request was referred for authorized fulfillment. Your account and gallery ownership have not been deleted.")
+    return result
 
 
 @transaction.atomic

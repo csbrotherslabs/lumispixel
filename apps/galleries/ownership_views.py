@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
 from django.conf import settings
+from apps.accounts.erasure import account_erasure_under_review
 from apps.notifications.services import notify_user
 from apps.notifications.models import Notification
 from django.views.decorators.http import require_GET, require_POST
@@ -39,7 +40,10 @@ def nominate_owner(request, gallery_id, invitation_id):
     if len(candidates) != 1 or not _available(gallery, candidates[0]):
         messages.error(request, "Ownership requires an active invitation and a verified client account.")
         return redirect(_client_access_url(gallery))
-    user = candidates[0]
+    user = get_object_or_404(get_user_model().objects.select_for_update(), pk=candidates[0].pk)
+    if user.email.casefold() != invitation.email.casefold() or not _available(gallery, user) or account_erasure_under_review(user.pk):
+        messages.error(request, "This client is not currently eligible to acquire ownership.")
+        return redirect(_client_access_url(gallery))
     if GalleryClientOwner.objects.filter(gallery=gallery, user=user).exists():
         messages.info(request, "This client is already an owner.")
         return redirect(_client_access_url(gallery))
@@ -86,7 +90,8 @@ def respond_ownership(request, invitation_id):
         raise Http404
     invitation = get_object_or_404(available_invitations_for_user(request.user), pk=invitation_id)
     gallery = get_object_or_404(Gallery.objects.select_for_update(), pk=invitation.gallery_id)
-    if not _available(gallery, request.user):
+    user = get_object_or_404(get_user_model().objects.select_for_update(), pk=request.user.pk)
+    if not _available(gallery, user) or not available_invitations_for_user(user).filter(pk=invitation.pk).exists():
         raise Http404
     nomination = get_object_or_404(GalleryOwnershipNomination.objects.select_for_update(), gallery=gallery, user=request.user)
     action = request.POST.get("action")
@@ -94,6 +99,8 @@ def respond_ownership(request, invitation_id):
         raise Http404
     if nomination.status == GalleryOwnershipNomination.Status.PENDING:
         if action == "accept":
+            if account_erasure_under_review(user.pk):
+                raise Http404
             _, created = GalleryClientOwner.objects.get_or_create(gallery=gallery, user=request.user,
                 defaults={"designated_by": nomination.nominated_by})
             if created:
@@ -217,6 +224,9 @@ def propose_ownership_transfer(request, invitation_id):
         messages.error(request, "Choose an eligible invited client who is not already an owner.")
         return redirect("galleries:ownership_review", invitation_id=invitation.pk)
     replacement = candidates[0]
+    if account_erasure_under_review(replacement.pk):
+        messages.error(request, "Choose an eligible invited client who is not already an owner.")
+        return redirect("galleries:ownership_review", invitation_id=invitation.pk)
     record, _ = GalleryOwnershipRelinquishment.objects.get_or_create(
         gallery=gallery, user=user, ownership_revision=gallery.ownership_revision,
         status=GalleryOwnershipRelinquishment.Status.PENDING)
@@ -261,6 +271,8 @@ def respond_ownership_transfer(request, invitation_id, transfer_id):
     if (not _available(gallery, proposer)
             or not GalleryClientOwner.objects.filter(gallery=gallery, user=proposer).exists()
             or GalleryClientOwner.objects.filter(gallery=gallery, user=user).exists()):
+        raise Http404
+    if action == "accept" and account_erasure_under_review(user.pk):
         raise Http404
     desired = GalleryOwnershipTransfer.Status.ACCEPTED if action == "accept" else GalleryOwnershipTransfer.Status.DECLINED
     if transfer.status not in (GalleryOwnershipTransfer.Status.PENDING, desired):
@@ -382,6 +394,7 @@ def review_ownership_relinquishment(request, gallery_id, request_id):
         if transfer:
             if (transfer.status != GalleryOwnershipTransfer.Status.ACCEPTED or not transfer.responded_at or not replacement
                     or replacement.pk == old_user.pk or not _available(gallery, replacement)
+                    or account_erasure_under_review(replacement.pk)
                     or GalleryClientOwner.objects.filter(gallery=gallery, user=replacement).exists()):
                 raise Http404
             # Establish the replacement BEFORE removing the existing owner.
