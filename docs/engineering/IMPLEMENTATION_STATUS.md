@@ -212,3 +212,7 @@ Windows upload acceptance passed 4/4. Updated three outdated multipart test mock
 ### C.8 client management experience (2026-12-23)
 
 From 5dda940c. Owner reported 14/14 Windows multipart tests passed. Redesigned the client [ownership page and shared gallery cards](GALLERY_OWNERSHIP.md) with role-aware controls. Reduced PostgreSQL harness passed 114 checks and Chromium passed eight journeys. The new card journey passed again with open-request checks. Both client scripts passed node --check. Full Windows UI acceptance pending. No migration or activation. Discretionary CI frozen, no merge or deployment.
+
+### C.8 gallery keyboard regression (2026-12-23)
+
+Fixed shared account dropdown focus theft and scoped Escape to the active gallery disclosure. [Reproduction and evidence](GALLERY_OWNERSHIP.md) include eight passing reduced browser tests. Windows verification pending. No activation, discretionary CI, merge or deployment.

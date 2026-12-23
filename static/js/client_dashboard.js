@@ -33,11 +33,13 @@
   }
   document.addEventListener('click', dismissOutside);
   document.addEventListener('focusin', dismissOutside);
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    const menu = menus.find(item => item.open);
-    if (!menu) return;
-    menu.open = false;
-    menu.querySelector('summary').focus();
-  });
+  for (const menu of menus) {
+    menu.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    });
+  }
 })();

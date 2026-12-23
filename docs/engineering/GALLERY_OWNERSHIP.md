@@ -421,3 +421,9 @@ python manage.py test apps.galleries.deletion_browser_acceptance --settings=conf
 python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py --settings=config.settings_test --noinput
 python manage.py test apps/galleries/tests --pattern=test_gallery_deletion_requests.py --settings=config.settings_test --noinput
 ```
+
+### C.8 keyboard focus correction — 2026-12-23
+
+The Windows client card journey failed on Escape. Adding the account trigger to the reduced Chromium shell reproduced the failure. The theme handler focused closed account menus and displaced the gallery toggle. The theme now restores focus only for an open account menu. Each gallery disclosure handles Escape locally while open. The browser test tabs to the first action, verifies dismissal and focus return, then checks a second Escape leaves focus intact.
+
+The reduced PostgreSQL and Chromium suite passed 8/8 with the account trigger present. A separate keyboard check at 320 and 1440 px covered two gallery cards, the open account dropdown and an unrelated control. Both scripts passed node --check. Repeat the full Windows browser gate above before manual sign-off.
