@@ -163,6 +163,96 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     self.page.get_by_role('button', name='Close full view', exact=True).click()
                     expect(dialog).not_to_be_visible()
 
+    def test_unified_reaction_dock_contrast_and_accessibility(self):
+        for design in DESIGNS:
+            for width in [1440, 390]:
+                with self.subTest(design=design, width=width):
+                    context = gallery_context(watermark='none')
+                    context.update(can_favorite=True, can_comment=True, can_download=True,
+                                   can_download_originals=True, access_token='viewer-test-token')
+                    photo = context['photos'][0]
+                    photo.thumbnail_url = '/photo.svg'
+                    photo.client_favorite_count = 12
+                    photo.client_download_count = 8
+                    photo.client_comment_list = []
+                    photo.client_view_count = 17
+                    photo.is_client_favorite = True
+                    self.html = render_to_string(f'galleries/designs/{design}.html', context)
+                    self.page.set_viewport_size({'width': width, 'height': 900})
+                    self.page.goto('https://gallery.example.test/')
+                    if design == 'cinematic':
+                        self.page.locator('[data-open-gallery][data-filter="all"]:not([data-favorites-only])').first.click()
+                    card = self.page.locator('[data-client-photo]').first
+                    if width == 390:
+                        dense = self.page.locator('[data-mobile-columns="3"]')
+                        if dense.count() and dense.first.is_visible():
+                            dense.first.click()
+                    card.scroll_into_view_if_needed()
+                    if width == 1440:
+                        card.hover(position={'x': 5, 'y': 5})
+                    else:
+                        self.page.mouse.move(0, 0)
+                    dock = card.locator('.lp-photo-actions')
+                    expect(dock).to_have_css('opacity', '1')
+                    expect(dock).to_have_css('background-color', 'rgba(25, 25, 25, 0.9)')
+                    expect(dock).to_have_css('flex-direction', 'column')
+                    controls = dock.locator('.lp-photo-control')
+                    expect(controls).to_have_count(4)
+                    expect(dock.locator('[data-favorite-count]')).to_have_text('12')
+                    expect(dock.locator('[data-download-count]')).to_have_text('8')
+                    expect(dock.locator('[data-comment-count]')).to_have_text('0')
+                    expect(dock.locator('[data-view-count]')).to_have_text('17')
+                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(251, 139, 156)')
+                    expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
+                    # Responsive sizing must track the actual tile, not just the viewport.
+                    geometry = dock.evaluate("""el => {
+                        const card = el.closest('[data-client-photo]');
+                        const style = getComputedStyle(card);
+                        const bounds = card.getBoundingClientRect();
+                        const panel = el.getBoundingClientRect();
+                        return {
+                            width: parseFloat(style.width) -
+                                (style.boxSizing === 'border-box' ?
+                                ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+                                    .reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0),
+                            right: bounds.left + card.clientLeft + card.clientWidth - panel.right,
+                            bottom: bounds.top + card.clientTop + card.clientHeight - panel.bottom,
+                        };
+                    }""")
+                    compact = geometry['width'] <= 180
+                    inset = 5 if compact else 12
+                    expect(dock).to_have_css('right', f'{inset}px')
+                    expect(dock).to_have_css('bottom', f'{inset}px')
+                    expect(dock).to_have_css('border-radius', '12px' if compact else '18px')
+                    for control in controls.all():
+                        expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
+                        expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
+                        expect(control).to_have_css('height', '36px' if compact else '66px')
+                        expect(control).to_have_css('row-gap', '3px' if compact else '6px')
+                        expect(control.locator('svg')).to_have_css('width', '18px' if compact else '26px')
+                        self.assertGreaterEqual(control.bounding_box()['height'], 36)
+                        for part in (control.locator('svg'), control.locator('.lp-photo-control__count')):
+                            part_box = part.bounding_box()
+                            panel_box = dock.bounding_box()
+                            self.assertAlmostEqual(part_box['x'] + part_box['width'] / 2,
+                                                   panel_box['x'] + panel_box['width'] / 2,
+                                                   delta=1)
+                    card_box, dock_box = card.bounding_box(), dock.bounding_box()
+                    self.assertGreaterEqual(dock_box['x'], card_box['x'])
+                    self.assertGreaterEqual(dock_box['y'], card_box['y'])
+                    self.assertAlmostEqual(geometry['right'], inset, delta=1)
+                    self.assertAlmostEqual(geometry['bottom'], inset, delta=1)
+                    # All controls remain reachable even when the dock has to scroll.
+                    view = dock.get_by_role('button', name='View photo full screen', exact=True)
+                    view.focus()
+                    self.page.keyboard.press('Shift+Tab')
+                    self.page.keyboard.press('Tab')
+                    view.scroll_into_view_if_needed()
+                    self.assertTrue(view.evaluate('el => document.activeElement === el'))
+                    expect(view).to_have_css('outline-style', 'solid')
+                    self.page.keyboard.press('Enter')
+                    expect(self.page.locator('[data-photo-lightbox]')).to_be_visible()
+
     def test_photo_viewer_sizes_comments_and_restored_forms(self):
         for design in DESIGNS:
             for width in [1440, 390]:
