@@ -920,12 +920,15 @@ class GalleryDeletionRequest(models.Model):
         WITHDRAWN = "withdrawn", "Withdrawn"
         REVOKED = "revoked", "Consent withdrawn"
         STALE = "stale", "Ownership changed"
+        DECLINED = "declined", "Photographer declined"
+        EXECUTED = "executed", "Gallery removed, cleanup queued"
 
     OPEN_STATES = (Status.PENDING, Status.REVIEW)
 
     submission_id = models.UUIDField(editable=False)
     gallery = models.ForeignKey(Gallery, null=True, on_delete=models.SET_NULL, related_name="deletion_requests")
     gallery_public_id = models.UUIDField(editable=False)
+    cleared_retention_until = models.DateField(null=True, editable=False)
     studio_id = models.PositiveBigIntegerField()
     requester_id = models.UUIDField()
     ownership_revision = models.PositiveBigIntegerField()
@@ -941,7 +944,7 @@ class GalleryDeletionRequest(models.Model):
                                     name="gallery_deletion_one_open"),
             models.CheckConstraint(condition=(
                 Q(status__in=["pending", "review"], closed_at__isnull=True) |
-                Q(status__in=["withdrawn", "stale", "rejected", "revoked"], closed_at__isnull=False)
+                Q(status__in=["withdrawn", "stale", "rejected", "revoked", "declined", "executed"], closed_at__isnull=False)
             ), name="gallery_deletion_valid_state"),
         ]
 
@@ -956,6 +959,8 @@ class GalleryDeletionEvent(models.Model):
         WITHDRAWN = "withdrawn", "Withdrawn"
         REVOKED = "revoked", "Consent withdrawn"
         STALE = "stale", "Ownership changed"
+        DECLINED = "declined", "Photographer declined"
+        EXECUTED = "executed", "Gallery removed, cleanup queued"
 
     request = models.ForeignKey(GalleryDeletionRequest, on_delete=models.PROTECT, related_name="events")
     kind = models.CharField(max_length=12, choices=Kind.choices)

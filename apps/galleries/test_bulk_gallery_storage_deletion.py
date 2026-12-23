@@ -221,3 +221,45 @@ class BulkGalleryDeletionStorageTests(TestCase):
         self.assertEqual(rows.filter(object_key__contains="/variants/", completed_at__isnull=True).count(), 3)
         self.assertEqual(rows.filter(object_key__contains="/originals/", completed_at__isnull=False).count(), 1)
         dispatch.assert_called_once_with(retry=False)
+
+    def test_shared_detail_and_mixed_bulk_denied_before_cleanup(self):
+        from apps.galleries.models import GalleryClientOwner
+        owner = get_user_model().objects.create_user(email="registered-owner@example.test")
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=owner)
+        second = Gallery.objects.create(photographer=self.photographer, name="Studio only", slug="studio-only")
+        with patch("apps.dashboard.views.enqueue_gallery_storage_cleanup") as cleanup:
+            detail = self.client.post(reverse("photographer_workspace:gallery_workspace", args=[self.gallery.pk]),
+                                      {"action": "delete_gallery"})
+            bulk = self.client.post(reverse("photographer_workspace:gallery_actions"),
+                {"gallery_ids": [second.pk, self.gallery.pk], "action": "delete"})
+            self.assertEqual((detail.status_code, bulk.status_code), (403, 403))
+            cleanup.assert_not_called()
+        self.assertEqual(Gallery.objects.filter(pk__in=[self.gallery.pk, second.pk]).count(), 2)
+        self.assertTrue(GalleryPhoto.objects.filter(pk=self.photo.pk).exists())
+
+    def test_previous_ownership_blocks_legacy_deletion_without_current_roster(self):
+        Gallery.objects.filter(pk=self.gallery.pk).update(ownership_revision=1)
+        response = self.client.post(reverse("photographer_workspace:gallery_actions"),
+            {"gallery_ids": [self.gallery.pk], "action": "delete"})
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Gallery.objects.filter(pk=self.gallery.pk).exists())
+        self.assertFalse(GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk).exists())
+
+    def test_archive_order_branch_cannot_soft_delete_shared_gallery(self):
+        from django.utils import timezone
+        from apps.galleries.models import GalleryClientOwner, GalleryStore, GalleryOrder
+        owner = get_user_model().objects.create_user(email="archived-owner@example.test")
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=owner)
+        store, _ = GalleryStore.objects.get_or_create(gallery=self.gallery, photographer=self.photographer)
+        GalleryOrder.objects.create(gallery=self.gallery, photographer=self.photographer, store=store,
+            order_number="archive-hold", customer_name="Client", customer_email=owner.email)
+        self.gallery.status = Gallery.Status.ARCHIVED
+        self.gallery.archived_at = timezone.now()
+        self.gallery.save(update_fields=["status", "archived_at"])
+        response = self.client.post(reverse("photographer_workspace:gallery_archive_actions"),
+            {"gallery_ids": [self.gallery.pk], "action": "permanent_delete",
+             "gallery_name": self.gallery.name, "acknowledge_delete": "1"})
+        self.assertEqual(response.status_code, 403)
+        self.gallery.refresh_from_db()
+        self.assertIsNone(self.gallery.deleted_at)
+        self.assertTrue(self.gallery.orders.exists())

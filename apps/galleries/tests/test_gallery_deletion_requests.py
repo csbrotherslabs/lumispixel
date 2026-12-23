@@ -126,14 +126,193 @@ class GalleryDeletionRequestTests(DeletionFixtures, TestCase):
         self.assertFalse(GalleryDeletionRequest.objects.exists())
         self.assertFalse(GalleryDeletionEvent.objects.exists())
 
-    def test_evidence_survives_gallery_cascade(self):
+    def test_shared_gallery_direct_and_bulk_deletion_denied_even_with_flags_off(self):
+        from django.db.models.deletion import ProtectedError
+        with self.settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=False, GALLERY_DELETION_REQUESTS_ENABLED=False):
+            with self.assertRaises(ProtectedError), transaction.atomic():
+                self.gallery.delete()
+            with self.assertRaises(ProtectedError), transaction.atomic():
+                Gallery.objects.filter(pk=self.gallery.pk).delete()
+        self.assertTrue(self.gallery.client_owners.filter(user=self.owner).exists())
+
+    def prepare_review(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.internal_ops.models import Department
+        Department.objects.get_or_create(code="executive", defaults={"name": "Executive"})
+        self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
+        self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
+        self.gallery.save(update_fields=["retention_type", "retention_until"])
         row = self.submit()
+        self.assertEqual(self.vote(row).json()["status"], "review")
+        self.client.force_login(self.studio)
+        self.review_url = reverse("galleries:review_gallery_deletion", args=[self.gallery.public_id, row.pk])
+        self.review_data = {"action": "execute", "ownership_revision": "0", "gallery_name": self.gallery.name,
+                            "confirm": "yes", "retention_confirmed": "yes"}
+        return row
+
+    def review(self, **changes):
+        return self.client.post(self.review_url, self.review_data | changes)
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_evidence_survives_gallery_cascade(self):
+        row = self.prepare_review()
         public_id = self.gallery.public_id
-        self.gallery.delete()
+        with patch("apps.galleries.deletion_review.enqueue_gallery_storage_cleanup") as cleanup:
+            for _ in range(2):
+                self.assertEqual(self.review().json()["status"], "executed")
+            cleanup.assert_called_once()
+        self.assertFalse(Gallery.objects.filter(pk=self.gallery.pk).exists())
         row.refresh_from_db()
         self.assertIsNone(row.gallery_id)
         self.assertEqual(row.gallery_public_id, public_id)
-        self.assertEqual(row.events.get().kind, "opened")
+        self.assertEqual(row.events.get(kind="opened").actor_id, self.owner.pk)
+        self.assertEqual(row.events.get(kind="executed").actor_id, self.studio.pk)
+        self.assertEqual(row.decisions.get().owner_id, self.owner.pk)
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=False)
+    def test_execution_flag_and_independent_decline(self):
+        row = self.prepare_review()
+        self.assertEqual(self.review().status_code, 404)
+        for _ in range(2):
+            self.assertEqual(self.review(action="decline").json()["status"], "declined")
+        self.assertEqual(row.events.get(kind="declined").actor_id, self.studio.pk)
+        self.assertTrue(Gallery.objects.filter(pk=self.gallery.pk).exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_only_independent_studio_can_execute(self):
+        row = self.prepare_review()
+        self.client.force_login(self.owner)
+        self.assertEqual(self.review().status_code, 404)
+        PhotographerProfile.objects.create(user=self.other, slug="foreign-review")
+        self.client.force_login(self.other)
+        self.assertEqual(self.review().status_code, 404)
+        self.client.force_login(self.studio)
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.studio)
+        self.assertEqual(self.review().status_code, 404)
+        row.refresh_from_db()
+        self.assertEqual(row.status, "review")
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_confirmation_revision_csrf_and_post(self):
+        self.prepare_review()
+        self.assertEqual(self.client.get(self.review_url).status_code, 405)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.studio)
+        self.assertEqual(strict.post(self.review_url, self.review_data).status_code, 403)
+        for field in ("confirm", "retention_confirmed", "gallery_name", "ownership_revision", "action"):
+            self.assertEqual(self.review(**{field: "wrong"}).status_code, 404)
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_retention_and_scheduling_fail_closed(self):
+        from django.utils import timezone
+        self.prepare_review()
+        for changes in ({"retention_until": timezone.localdate()}, {"retention_until": None},
+                        {"scheduled_deletion_at": timezone.now()}, {"retention_type": "indefinite"}):
+            with transaction.atomic():
+                Gallery.objects.filter(pk=self.gallery.pk).update(**changes)
+                self.assertEqual(self.review().status_code, 409)
+                transaction.set_rollback(True)
+        self.assertFalse(GalleryStorageDeletion.objects.exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_order_preserved_and_no_soft_delete(self):
+        from apps.galleries.models import GalleryStore, GalleryOrder
+        self.prepare_review()
+        store, _ = GalleryStore.objects.get_or_create(gallery=self.gallery, photographer=self.gallery.photographer)
+        order = GalleryOrder.objects.create(gallery=self.gallery, store=store, photographer=self.gallery.photographer,
+            order_number="review-test", customer_name="Client", customer_email=self.owner.email)
+        self.assertEqual(self.review().status_code, 409)
+        self.gallery.refresh_from_db()
+        self.assertIsNone(self.gallery.deleted_at)
+        self.assertTrue(GalleryOrder.objects.filter(pk=order.pk).exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_iw13_hold_and_open_privacy_request_block_execution(self):
+        from apps.internal_ops.iw13_models import ComplianceObligation, PrivacyRequest
+        self.prepare_review()
+        hold = ComplianceObligation.objects.create(kind="retention", hold_active=True)
+        self.assertEqual(self.review().status_code, 409)
+        ComplianceObligation.objects.filter(pk=hold.pk).update(hold_active=False)
+        PrivacyRequest.objects.create(kind="restriction", subject=self.owner)
+        self.assertEqual(self.review().status_code, 409)
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_fresh_eligibility_and_consent_required(self):
+        row = self.prepare_review()
+        User.objects.filter(pk=self.owner.pk).update(email_verified=False)
+        self.assertEqual(self.review().status_code, 409)
+        User.objects.filter(pk=self.owner.pk).update(email_verified=True)
+        row.decisions.all().delete()
+        self.assertEqual(self.review().status_code, 409)
+        self.assertFalse(row.events.filter(kind="executed").exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_cleanup_failure_rolls_back_execution(self):
+        row = self.prepare_review()
+        with patch("apps.galleries.deletion_review.enqueue_gallery_storage_cleanup", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.review()
+        row.refresh_from_db()
+        self.assertEqual(row.status, "review")
+        self.assertFalse(row.events.filter(kind="executed").exists())
+        self.assertTrue(self.gallery.client_owners.exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_photographer_sets_date_without_backdating_or_shortening(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        row = self.prepare_review()
+        Gallery.objects.filter(pk=self.gallery.pk).update(retention_type="indefinite", retention_until=None)
+        today = timezone.localdate()
+        def set_date(offset):
+            return self.review(action="set_retention", retention_until=(today + timedelta(days=offset)).isoformat())
+        self.assertEqual(set_date(-1).status_code, 409)
+        self.assertEqual(set_date(2).json()["status"], "review")
+        self.assertEqual(set_date(1).status_code, 409)
+        self.assertEqual(self.review().status_code, 409)
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.retention_until, today + timedelta(days=2))
+        self.assertFalse(row.events.filter(kind="executed").exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True, GALLERY_STORAGE_BACKEND="b2",
+                       GALLERY_STORAGE_ENVIRONMENT="dev")
+    def test_execution_queues_original_and_variants_once(self):
+        from apps.galleries.models import GalleryPhoto
+        row = self.prepare_review()
+        key = f"galleries/{self.gallery.photographer_id}/{self.gallery.pk}/originals/owned.jpg"
+        GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.gallery.photographer,
+            file=key, original_name="owned.jpg", file_size=10, status=GalleryPhoto.Status.COMPLETED)
+        with patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async") as dispatch:
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.review().json()["status"], "executed")
+                self.assertEqual(self.review().json()["status"], "executed")
+                dispatch.assert_not_called()
+            dispatch.assert_called_once_with(retry=False)
+        ledger = GalleryStorageDeletion.objects.filter(gallery_id=self.gallery.pk,
+            photographer_id=self.gallery.photographer_id, completed_at=None)
+        self.assertEqual(ledger.count(), 4)
+        self.assertTrue(ledger.filter(object_key="private/dev/" + key).exists())
+        row.refresh_from_db()
+        self.assertEqual(row.cleared_retention_until, self.gallery.retention_until)
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_pending_upload_blocks_execution(self):
+        from apps.galleries.models import GalleryPhoto
+        self.prepare_review()
+        GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.gallery.photographer,
+            file="pending.jpg", original_name="pending.jpg", file_size=10, status="uploading")
+        self.assertEqual(self.review().status_code, 409)
+        self.assertFalse(GalleryStorageDeletion.objects.exists())
+
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_withdrawn_consent_prevents_execution(self):
+        row = self.prepare_review()
+        self.client.force_login(self.owner)
+        self.assertEqual(self.revoke(row).json()["status"], "revoked")
+        self.client.force_login(self.studio)
+        self.assertEqual(self.review().status_code, 404)
+        self.assertTrue(Gallery.objects.filter(pk=self.gallery.pk).exists())
 
     def vote(self, row, choice="approve", invitation=None, **changes):
         url = reverse("galleries:decide_gallery_deletion", args=[(invitation or self.invite).pk, row.pk])
@@ -469,3 +648,30 @@ class GalleryDeletionConcurrencyTests(DeletionFixtures, TransactionTestCase):
                               (self.other, other_url, self.data | {"submission_id": str(uuid4())}))
         self.assertCountEqual(result, [200, 409])
         self.assertEqual(self.gallery.deletion_requests.get().events.get().kind, "opened")
+
+    @skipUnlessDBFeature("has_select_for_update")
+    @override_settings(GALLERY_DELETION_EXECUTION_ENABLED=True)
+    def test_concurrent_execution_and_revocation_have_one_winner(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.internal_ops.models import Department
+        Department.objects.get_or_create(code="executive", defaults={"name": "Executive"})
+        self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
+        self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
+        self.gallery.save(update_fields=["retention_type", "retention_until"])
+        row = self.submit()
+        vote = reverse("galleries:decide_gallery_deletion", args=[self.invite.pk, row.pk])
+        consent = {"confirm": "yes", "ownership_revision": "0"}
+        self.assertEqual(self.client.post(vote, consent | {"decision": "approve"}).json()["status"], "review")
+        revoke = reverse("galleries:withdraw_deletion_consent", args=[self.invite.pk, row.pk])
+        execute = reverse("galleries:review_gallery_deletion", args=[self.gallery.public_id, row.pk])
+        with patch("apps.galleries.deletion_review.enqueue_gallery_storage_cleanup") as cleanup:
+            result = self.compete((self.owner, revoke, consent), (self.studio, execute, consent | {
+                "action": "execute", "retention_confirmed": "yes", "gallery_name": self.gallery.name}))
+            self.assertCountEqual(result, [200, 404])
+            row.refresh_from_db()
+            executed = result[1] == 200
+            self.assertEqual(row.status, "executed" if executed else "revoked")
+            self.assertEqual(cleanup.call_count, int(executed))
+            self.assertEqual(Gallery.objects.filter(pk=self.gallery.pk).exists(), not executed)
+            self.assertEqual(row.events.filter(kind__in=["revoked", "executed"]).count(), 1)

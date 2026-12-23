@@ -1,11 +1,13 @@
 from django.urls import path
 
-from . import deletion_requests
+from . import deletion_requests, deletion_review
 from . import access_views, account_views, download_views, invitation_views, ownership_views, views
 
 app_name = "galleries"
 
 urlpatterns = [
+    path("invite/<uuid:public_id>/deletion/<int:request_id>/review/",
+         deletion_review.review_gallery_deletion, name="review_gallery_deletion"),
     path("my/invitations/<int:invitation_id>/deletion/<int:request_id>/withdraw-consent/",
          deletion_requests.withdraw_deletion_consent, name="withdraw_deletion_consent"),
     path("my/invitations/<int:invitation_id>/deletion/<int:request_id>/decision/",

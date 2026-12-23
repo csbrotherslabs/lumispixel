@@ -46,6 +46,7 @@ from apps.clients.contracts import (DEFAULT_SIGNATURE_CONSENT, ContractDeliveryE
                                    validate_contract_for_email)
 from apps.galleries.forms import AlbumForm, DiscountCodeForm, GalleryForm, GallerySettingsForm, StoreProductForm, StoreSettingsForm
 from apps.galleries.activity import log_gallery_activity
+from apps.galleries.deletion_guard import require_legacy_selection
 from apps.galleries.storage_cleanup import dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
@@ -1414,12 +1415,12 @@ def gallery_archive_actions(request):
         gallery = records.archived().first()
         if not gallery or len(ids) != 1 or request.POST.get("gallery_name") != gallery.name or not request.POST.get("acknowledge_delete"):
             messages.error(request, "Permanent deletion requires the exact gallery name and explicit acknowledgment.")
-        elif gallery.orders.exists():
-            gallery.deleted_at = now; gallery.save(update_fields=["deleted_at", "updated_at"])
-            messages.warning(request, "Gallery access was removed, but required financial transaction history was retained.")
         else:
             with transaction.atomic():
                 gallery = get_object_or_404(records.archived().select_for_update(of=("self",)), pk=gallery.pk)
+                require_legacy_selection([gallery])
+                if request.POST.get("gallery_name") != gallery.name:
+                    raise PermissionDenied
                 if gallery.orders.exists():
                     gallery.deleted_at = now
                     gallery.save(update_fields=["deleted_at", "updated_at"])
@@ -1556,6 +1557,7 @@ def gallery_actions(request):
             if len(galleries) != len(set(ids)):
                 raise PermissionDenied
             count = len(galleries)
+            require_legacy_selection(galleries)
             enqueue_gallery_storage_cleanup(galleries)
             Gallery.objects.filter(pk__in=[gallery.pk for gallery in galleries]).delete()
         messages.success(request, f"Deleted {count} {'gallery' if count == 1 else 'galleries'}.")
@@ -2131,6 +2133,7 @@ def gallery_workspace(request, pk):
             if action == "delete_gallery":
                 with transaction.atomic():
                     gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=gallery.pk)
+                    require_legacy_selection([gallery])
                     enqueue_gallery_storage_cleanup([gallery])
                     gallery.delete()
                 messages.success(request, "Gallery permanently deleted.")

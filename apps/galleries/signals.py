@@ -56,3 +56,6 @@ def validate_order_photo_links(sender, instance, action, reverse, pk_set, using,
             gallery_id=identity[0], photographer_id=identity[1]) if identity else GalleryPhoto.objects.none()
     if not identity or valid.count() != len(pk_set):
         raise ValidationError("Selected photos must belong to the order's own gallery and studio.")
+
+# Register the always-on shared gallery ORM interlock.
+from . import deletion_guard  # noqa: F401, E402

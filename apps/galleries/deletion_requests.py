@@ -23,7 +23,9 @@ def _record(gallery, proposal, kind, actor=None):
     log_gallery_activity(
         gallery=gallery, event_type=GalleryActivity.EventType.GALLERY_UPDATED,
         title="Gallery deletion request " + kind, related_object=proposal, actor=actor,
-        actor_type=GalleryActivity.ActorType.CLIENT if actor else GalleryActivity.ActorType.SYSTEM,
+        actor_type=(GalleryActivity.ActorType.SYSTEM if actor is None else
+                    GalleryActivity.ActorType.PHOTOGRAPHER if actor.pk == gallery.photographer.user_id
+                    else GalleryActivity.ActorType.CLIENT),
         metadata={"ownership_revision": proposal.ownership_revision},
     )
 
