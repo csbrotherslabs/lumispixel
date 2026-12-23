@@ -12,6 +12,19 @@
 <div class="client-hub__ownership-list">{% for owner in owners %}<div><strong>{{ owner.user.display_name }}</strong><span>Owner · {{ owner.designated_at|date:"M j, Y" }}</span></div>{% empty %}<p>No registered owners.</p>{% endfor %}</div>
 <h3>Ownership nominations</h3>
 <div class="client-hub__ownership-list">{% for nomination in nominations %}<div><strong>{{ nomination.user.display_name }}</strong><span>{{ nomination.get_status_display }}</span></div>{% empty %}<p>No nominations.</p>{% endfor %}</div>
-<h3>Relinquishment requests</h3><div class="client-hub__ownership-list">{% for item in relinquishments %}<div><strong>{{ item.user.display_name }}</strong><span>Review required · revision {{ item.ownership_revision }}{% if item.transfer %} · Replacement: {{ item.transfer.replacement.display_name }} · {{ item.transfer.get_status_display }}{% endif %}</span></div>{% empty %}<p>No requests.</p>{% endfor %}</div>
+<h3>Relinquishment requests</h3><div class="client-hub__ownership-list">{% for item in relinquishments %}<div><strong>{{ item.user.display_name }}</strong><span>{{ item.get_status_display }} · revision {{ item.ownership_revision }}{% if item.transfer %} · Replacement: {{ item.transfer.replacement.display_name }} · {{ item.transfer.get_status_display }}{% endif %}</span>
+{% if ownership_enabled and item.status == 'pending' %}
+{% if item.ownership_revision != gallery.ownership_revision %}<p>Outdated ownership revision. Reject this request; fresh consent is required.</p>
+{% elif item.transfer and item.transfer.status != 'accepted' %}<p>Replacement consent is required.</p>
+{% elif not item.transfer and owners|length == 1 %}<p>A final owner needs an accepted replacement.</p>
+{% else %}<form method="post" action="{% url 'galleries:review_ownership_relinquishment' gallery.pk item.pk %}">{% csrf_token %}
+<input type="hidden" name="transfer_id" value="{% if item.transfer %}{{ item.transfer.pk }}{% endif %}">
+<label><input type="checkbox" name="confirm" value="yes" required> Confirm the requested ownership change. Gallery viewing access is unchanged.</label>
+<button type="submit" name="action" value="approve">Approve and execute</button></form>{% endif %}
+<form method="post" action="{% url 'galleries:review_ownership_relinquishment' gallery.pk item.pk %}">{% csrf_token %}
+<input type="hidden" name="transfer_id" value="{% if item.transfer %}{{ item.transfer.pk }}{% endif %}">
+<label><input type="checkbox" name="confirm" value="yes" required> Close the request without changing ownership.</label>
+<button type="submit" name="action" value="reject">Reject request</button></form>
+{% endif %}</div>{% empty %}<p>No requests.</p>{% endfor %}</div>
 </section></div></main>
 {% endblock %}

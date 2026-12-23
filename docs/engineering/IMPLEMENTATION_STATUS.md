@@ -146,3 +146,5 @@ C.4.2B owner-reported 11/11 passed (2.280s). C.4.3 initial guest access removal 
 C.4.3 owner-reported 14/14 passed. C.4.4A request foundation committed, migration 0047 and three tests pending. No actual ownership removal or transfer enabled.
 
 C.4.4A owner-reported 17/17 passed. C.4.4B replacement consent committed, migration 0048 and five tests pending. Execution remains disabled; no manual CI or deployment.
+
+C.4.4B owner-reported 22/22 tests passed (6.211s). C.4.4C governed review/withdrawal/atomic roster change implemented on existing draft PR #1218 branch from 01af7a65. Migration 0049 adds terminal request state and pending-only uniqueness; existing inbox/audit and gallery revision lock reused. 11 functional cases and one row-lock race authored, Python compile passed; full app not available in scratch and migration/test/real PostgreSQL/browser acceptance pending. See [ownership contract](GALLERY_OWNERSHIP.md#c44c--governed-review-withdrawal-and-atomic-execution-2026-12-23). Default-off guard remains, no merge, deployment or discretionary CI; C.4.4D account-erasure/deletion interlock next only after local acceptance.

@@ -1,5 +1,6 @@
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
+from django.utils import timezone
 from apps.accounts.models import User, PhotographerProfile, ClientProfile
 from apps.galleries.models import Gallery, GalleryInvitation, GalleryClientOwner, GalleryOwnershipNomination
 from apps.notifications.models import Notification
@@ -174,3 +175,230 @@ class OwnershipWorkflowTests(TestCase):
         self.client.force_login(self.user)
         url = reverse("galleries:propose_ownership_transfer", args=[self.invitation.pk])
         self.assertEqual(self.client.post(url, {"confirm": "yes", "replacement_email": "other@example.com"}).status_code, 404)
+
+    def _review_transfer(self, transfer, action="approve", **overrides):
+        data = {"action": action, "confirm": "yes", "transfer_id": str(transfer.pk)}
+        data.update(overrides)
+        url = reverse("galleries:review_ownership_relinquishment", args=[self.gallery.pk, transfer.request_id])
+        return self.client.post(url, data)
+
+    def _accepted_transfer(self):
+        replacement, transfer, url = self._transfer_fixture()
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 302)
+        transfer.refresh_from_db()
+        return replacement, transfer
+
+    def test_governed_execution_atomic_and_replay_safe(self):
+        from apps.galleries.models import AccessToken, GalleryActivity, GalleryOwnershipRelinquishment
+
+        replacement, transfer = self._accepted_transfer()
+        token, _ = AccessToken.issue(self.invitation)
+        self.client.force_login(self.studio)
+        for _ in range(2):
+            self.assertEqual(self._review_transfer(transfer).status_code, 302)
+        transfer.request.refresh_from_db()
+        self.gallery.refresh_from_db()
+        self.invitation.refresh_from_db()
+        token.refresh_from_db()
+        self.assertEqual(transfer.request.status, GalleryOwnershipRelinquishment.Status.EXECUTED)
+        self.assertEqual(transfer.request.closed_by_id, self.studio.pk)
+        self.assertIsNotNone(transfer.request.closed_at)
+        self.assertEqual(self.gallery.ownership_revision, 1)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [replacement.pk])
+        self.assertEqual(self.invitation.status, GalleryInvitation.Status.PENDING)
+        self.assertIsNone(token.revoked_at)
+        self.assertEqual(GalleryActivity.objects.filter(gallery=self.gallery, title="Ownership relinquishment executed").count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=replacement, title="Gallery ownership review update").count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.user, title="Gallery ownership review update").count(), 1)
+
+    def test_pending_or_declined_replacement_cannot_be_executed(self):
+        replacement, transfer, url = self._transfer_fixture()
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.post(url, {"action": "decline"}).status_code, 302)
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 0)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [self.user.pk])
+
+    def test_stale_review_and_changed_recipient_access_rejected(self):
+        replacement, transfer = self._accepted_transfer()
+        self.client.force_login(self.studio)
+        GalleryInvitation.objects.filter(gallery=self.gallery, email=replacement.email).update(status=GalleryInvitation.Status.DISABLED)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        GalleryInvitation.objects.filter(gallery=self.gallery, email=replacement.email).update(status=GalleryInvitation.Status.PENDING)
+        Gallery.objects.filter(pk=self.gallery.pk).update(ownership_revision=1)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        self.assertTrue(self.gallery.client_owners.filter(user=self.user).exists())
+        self.assertFalse(self.gallery.client_owners.filter(user=replacement).exists())
+
+    def test_review_is_independent_scoped_and_confirmed(self):
+        replacement, transfer = self._accepted_transfer()
+        for actor in (self.user, replacement):
+            self.client.force_login(actor)
+            self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        other = User.objects.create_user(email="other-studio@example.com", email_verified=True,
+            account_status=User.AccountStatus.ACTIVE, primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        PhotographerProfile.objects.create(user=other, slug="other-owner")
+        self.client.force_login(other)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer, confirm="").status_code, 404)
+        self.assertEqual(self._review_transfer(transfer, transfer_id="").status_code, 404)
+        self.assertEqual(self.client.get(reverse("galleries:review_ownership_relinquishment",
+                         args=[self.gallery.pk, transfer.request_id])).status_code, 405)
+        self.assertTrue(self.gallery.client_owners.filter(user=self.user).exists())
+
+    def test_owner_withdrawal_closes_consent_and_allows_new_request(self):
+        from apps.galleries.models import GalleryOwnershipRelinquishment, GalleryOwnershipTransfer
+        replacement, transfer = self._accepted_transfer()
+        self.client.force_login(self.user)
+        url = reverse("galleries:withdraw_ownership_relinquishment", args=[self.invitation.pk, transfer.request_id])
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 302)
+        transfer.request.refresh_from_db()
+        self.assertEqual(transfer.request.status, GalleryOwnershipRelinquishment.Status.WITHDRAWN)
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        self.client.force_login(self.user)
+        propose = reverse("galleries:propose_ownership_transfer", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(propose, {"confirm": "yes", "replacement_email": replacement.email}).status_code, 302)
+        self.assertEqual(GalleryOwnershipTransfer.objects.filter(request__gallery=self.gallery).count(), 2)
+        self.assertEqual(GalleryOwnershipRelinquishment.objects.filter(gallery=self.gallery, status="pending").count(), 1)
+        self.assertTrue(self.gallery.client_owners.filter(user=self.user).exists())
+
+    def test_replacement_withdraws_accepted_consent(self):
+        replacement, transfer = self._accepted_transfer()
+        invite = GalleryInvitation.objects.get(gallery=self.gallery, email=replacement.email)
+        url = reverse("galleries:withdraw_ownership_relinquishment", args=[invite.pk, transfer.request_id])
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 302)
+        self.client.force_login(self.studio)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        transfer.request.refresh_from_db()
+        self.assertEqual(transfer.request.status, "withdrawn")
+        self.assertEqual(transfer.request.closed_by_id, replacement.pk)
+        self.assertTrue(self.gallery.client_owners.filter(user=self.user).exists())
+
+    def test_rejection_is_terminal_and_idempotent(self):
+        replacement, transfer = self._accepted_transfer()
+        self.client.force_login(self.studio)
+        for _ in range(2):
+            self.assertEqual(self._review_transfer(transfer, "reject").status_code, 302)
+        self.assertEqual(self._review_transfer(transfer).status_code, 404)
+        transfer.request.refresh_from_db()
+        self.assertEqual(transfer.request.status, "rejected")
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 0)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [self.user.pk])
+
+    def test_final_owner_blocked_without_replacement(self):
+        from apps.galleries.models import GalleryOwnershipRelinquishment
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.user)
+        self.client.force_login(self.user)
+        self.client.post(reverse("galleries:request_ownership_relinquishment", args=[self.invitation.pk]), {"confirm": "yes"})
+        record = GalleryOwnershipRelinquishment.objects.get(gallery=self.gallery)
+        url = reverse("galleries:review_ownership_relinquishment", args=[self.gallery.pk, record.pk])
+        self.client.force_login(self.studio)
+        data = {"action": "approve", "confirm": "yes", "transfer_id": ""}
+        self.assertEqual(self.client.post(url, data).status_code, 404)
+        self.assertTrue(self.gallery.client_owners.filter(user=self.user).exists())
+
+    def test_coowner_can_relinquish_when_another_eligible_owner_remains(self):
+        from apps.galleries.models import GalleryOwnershipRelinquishment
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.user)
+        other = User.objects.create_user(email="coowner@example.com", email_verified=True, account_status=User.AccountStatus.ACTIVE)
+        ClientProfile.objects.update_or_create(user=other, defaults={"onboarding_completed": True})
+        GalleryInvitation.objects.create(gallery=self.gallery, email=other.email, client_name="Coowner")
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=other)
+        self.client.force_login(self.user)
+        self.client.post(reverse("galleries:request_ownership_relinquishment", args=[self.invitation.pk]), {"confirm": "yes"})
+        record = GalleryOwnershipRelinquishment.objects.get(gallery=self.gallery)
+        url = reverse("galleries:review_ownership_relinquishment", args=[self.gallery.pk, record.pk])
+        self.client.force_login(self.studio)
+        self.assertEqual(self.client.post(url, {"action": "approve", "confirm": "yes", "transfer_id": ""}).status_code, 302)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [other.pk])
+
+    def test_execution_rolls_back_if_audit_fails(self):
+        from unittest.mock import patch
+        replacement, transfer = self._accepted_transfer()
+        self.client.force_login(self.studio)
+        with patch("apps.galleries.ownership_views.log_gallery_activity", side_effect=RuntimeError("synthetic audit failure")):
+            with self.assertRaises(RuntimeError):
+                self._review_transfer(transfer)
+        transfer.request.refresh_from_db()
+        self.gallery.refresh_from_db()
+        self.assertEqual(transfer.request.status, "pending")
+        self.assertEqual(self.gallery.ownership_revision, 0)
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [self.user.pk])
+        self.assertFalse(Notification.objects.filter(recipient=replacement, title="Gallery ownership review update").exists())
+
+    @override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=False)
+    def test_governance_feature_default_off(self):
+        from apps.galleries.models import GalleryOwnershipRelinquishment
+        record = GalleryOwnershipRelinquishment.objects.create(gallery=self.gallery, user=self.user, ownership_revision=0)
+        self.client.force_login(self.studio)
+        url = reverse("galleries:review_ownership_relinquishment", args=[self.gallery.pk, record.pk])
+        self.assertEqual(self.client.post(url, {"action": "approve", "confirm": "yes"}).status_code, 404)
+        self.client.force_login(self.user)
+        url = reverse("galleries:withdraw_ownership_relinquishment", args=[self.invitation.pk, record.pk])
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 404)
+
+
+
+@override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True)
+class OwnershipReviewConcurrencyTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_approval_and_withdrawal_serialize_on_gallery(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import close_old_connections, connections
+        from apps.galleries.models import GalleryOwnershipRelinquishment, GalleryOwnershipTransfer
+
+        studio = User.objects.create_user(email="race-studio@example.com", email_verified=True,
+            account_status=User.AccountStatus.ACTIVE, primary_role=User.PrimaryRole.PHOTOGRAPHER)
+        profile = PhotographerProfile.objects.create(user=studio, slug="race-studio")
+        gallery = Gallery.objects.create(photographer=profile, name="Race", slug="race", status=Gallery.Status.PUBLISHED)
+        owner = User.objects.create_user(email="race-owner@example.com", email_verified=True, account_status=User.AccountStatus.ACTIVE)
+        replacement = User.objects.create_user(email="race-replacement@example.com", email_verified=True, account_status=User.AccountStatus.ACTIVE)
+        for participant in (owner, replacement):
+            ClientProfile.objects.update_or_create(user=participant, defaults={"onboarding_completed": True})
+            GalleryInvitation.objects.create(gallery=gallery, email=participant.email, client_name="Client")
+        invitation = GalleryInvitation.objects.get(gallery=gallery, email=owner.email)
+        GalleryClientOwner.objects.create(gallery=gallery, user=owner)
+        record = GalleryOwnershipRelinquishment.objects.create(gallery=gallery, user=owner, ownership_revision=0)
+        transfer = GalleryOwnershipTransfer.objects.create(request=record, replacement=replacement,
+            status=GalleryOwnershipTransfer.Status.ACCEPTED, responded_at=timezone.now())
+        review_url = reverse("galleries:review_ownership_relinquishment", args=[gallery.pk, record.pk])
+        withdraw_url = reverse("galleries:withdraw_ownership_relinquishment", args=[invitation.pk, record.pk])
+        barrier = Barrier(2, timeout=15)
+
+        def post(actor_id, url, data):
+            close_old_connections()
+            try:
+                client = Client()
+                client.force_login(User.objects.get(pk=actor_id))
+                barrier.wait()
+                return client.post(url, data).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            approval = pool.submit(post, studio.pk, review_url,
+                                   {"action": "approve", "confirm": "yes", "transfer_id": str(transfer.pk)})
+            withdrawal = pool.submit(post, owner.pk, withdraw_url, {"confirm": "yes"})
+            responses = [approval.result(timeout=30), withdrawal.result(timeout=30)]
+        self.assertCountEqual(responses, [302, 404])
+        record.refresh_from_db()
+        gallery.refresh_from_db()
+        roster = list(gallery.client_owners.values_list("user_id", flat=True))
+        if record.status == GalleryOwnershipRelinquishment.Status.EXECUTED:
+            self.assertEqual(roster, [replacement.pk])
+            self.assertEqual(gallery.ownership_revision, 1)
+        else:
+            self.assertEqual(record.status, GalleryOwnershipRelinquishment.Status.WITHDRAWN)
+            self.assertEqual(roster, [owner.pk])
+            self.assertEqual(gallery.ownership_revision, 0)

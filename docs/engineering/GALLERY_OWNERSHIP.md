@@ -29,3 +29,24 @@ Owner reported 14/14 tests passed (3.495s). Added revision-bound, idempotent rel
 ## C.4.4B — replacement consent
 
 Owner reported 17/17 tests passed (4.460s). Revision-bound one-to-one transfer proposal attached to relinquishment request. Only current owner proposes, only eligible invited non-owner replacement responds. Both use gallery row lock; stale revision rejects response. No roster mutation or transfer execution. One proposal per owner/revision; withdrawal/replacement/retry and governed execution remain C.4.4C. Revalidate both parties and current access before execution; pending/accepted consent alone cannot authorize deletion or account erasure. Five tests authored, not run. Default-off guard retained.
+
+## C.4.4C — governed review, withdrawal and atomic execution (2026-12-23)
+
+Owner reported 22/22 C.4.1–C.4.4B tests passed (6.211s); branch `feature/gallery-hover-regression`, draft PR #1218, base `01af7a65b87dfd433d651fc19508b94eb96f476f`. C.4.4B consent remains separate from execution.
+
+- The gallery's own active photographer account is the independent reviewer; an involved client or registered gallery owner cannot review, even if also a photographer. Other studios, GET, missing confirmation and disabled feature guard are denied. The review is tied to the exact request and replacement proposal. Approval requires the current ownership revision, eligible requester and current owner membership; a transfer additionally requires timestamped replacement acceptance, currently available invitation/account, and non-owner status.
+- Existing gallery row locking serializes requests, consent, withdrawal, nomination acceptance and execution. Insert the replacement before removing the former owner; alternatively, a co-owner may relinquish without a proposal only if another eligible owner remains. Exactly one revision increment on execution, none on rejection or withdrawal. Previously accepted nominations cannot replay into ownership; any old pending nomination is declined in the same transaction. Execution does not delete gallery, media, invitations, or tokens. Former owner retains independently authorized guest access; C.4.3 is the separate access removal operation.
+- Request status records pending/withdrawn/rejected/executed, terminal actor and time. Owner can withdraw before execution; accepted replacement can withdraw consent before execution. Terminal requests retain their original transfer response as historical evidence. Rejection and withdrawal are distinct from transfer decline. Repeated identical terminal actions do not mutate or notify again; opposite terminal actions and stale approvals fail closed. Only one pending request per gallery/owner/revision; a new explicit request after closure receives a new ID and requires fresh consent. Revision changes invalidate other pending approvals and proposals. Stale requests can be closed by the reviewer; no automatic review based on silence.
+- Existing database inbox notifications and activity audit participate in the same transaction; failure rolls back the roster and revision. No new external delivery or email integration. No arbitrary transfer-expiration period selected; gallery/invitation availability is revalidated at execution, and a dedicated consent TTL policy would need a separate decision.
+- Migration `0049_governed_ownership_review` adds closure state and changes the unconditional unique constraint to pending-only, preserving all existing rows as pending. Once multiple historical requests exist for a revision, reversing to 0048 could conflict with its old unique constraint; use forward remediation or reviewed backup/restore, not destructive history cleanup. Default-off `GALLERY_OWNERSHIP_MANAGEMENT_ENABLED` remains unchanged.
+
+Targeted validation: Python compilation of models, migration, URLs, views and workflow tests passed in scratch; full Django test attempt could not start (no complete checkout/manage.py or Django in scratch). Added 11 functional cases and one real row-lock concurrency case, expected ownership-discovery count 34 total including earlier 22. The concurrency test skips on backends without select-for-update; run on isolated PostgreSQL before acceptance. Browser/CSRF integration, concurrent external invitation/account mutations and actual migration application remain pending. Use:
+
+```cmd
+python manage.py makemigrations --check --dry-run
+python manage.py migrate
+python manage.py check
+python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py --settings=config.settings_test --noinput
+```
+
+No production activation, no merge, no discretionary CI. C.4.4D must integrate account erasure and deletion interlocks; C.5/C.6 still need revision-aware ordinary deletion approvals, governance and existing destructive-path inventory. In particular do not enable ownership management in production until actual account deletion/erasure and gallery deletion paths are qualified.

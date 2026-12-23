@@ -863,14 +863,24 @@ class GalleryOwnershipNomination(models.Model):
 
 class GalleryOwnershipRelinquishment(models.Model):
     """Durable request; no automatic authority to remove an owner."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        REJECTED = "rejected", "Rejected"
+        EXECUTED = "executed", "Executed"
     gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="ownership_relinquishments")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     ownership_revision = models.PositiveBigIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                  on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["gallery", "user", "ownership_revision"],
-            name="gallery_relinquishment_revision_unique")]
+            condition=Q(status="pending"), name="gallery_relinquishment_pending_unique")]
 
 
 class GalleryOwnershipTransfer(models.Model):
