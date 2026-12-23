@@ -17,7 +17,9 @@ from .models import Gallery, GalleryDeletionRequest
 from .ownership import owner_ids
 
 
-def deletion_panel(gallery, user, *, studio=False):
+def deletion_panel(gallery, user, *, studio=False, params=None):
+    from django.core.paginator import Paginator
+    from .asset_removal import LIMIT, eligible, enabled, fingerprint, resolve
     if (getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False) is not True
             or getattr(settings, "GALLERY_DELETION_REQUESTS_ENABLED", False) is not True
             or not user.can_login or not user.email_verified or user.account_status != user.AccountStatus.ACTIVE):
@@ -42,7 +44,16 @@ def deletion_panel(gallery, user, *, studio=False):
                      approved=user.pk in approvals, requester=user.pk == row.requester_id,
                      count=len(owners & approvals), progress=f"{len(owners & approvals)} of {len(owners)}",
                      opened=row.created_at)
-        if studio and panel["review"]:
+        if row.asset_scope is not None:
+            panel["asset_kind"] = row.asset_scope["kind"]
+            panel["asset_token"] = fingerprint(row.asset_scope)
+            try:
+                if not enabled():
+                    raise Http404
+                panel["selection"] = resolve(gallery, row.asset_scope, lock=False)
+            except Http404:
+                panel["unavailable"] = True
+        if studio and panel["review"] and not panel.get("unavailable"):
             from .deletion_review import _retained
             today = timezone.localdate()
             until = gallery.retention_until
@@ -56,9 +67,16 @@ def deletion_panel(gallery, user, *, studio=False):
     else:
         if row and (studio or (row.ownership_revision == gallery.ownership_revision
                                and str(user.pk) in row.owner_snapshot)):
-            panel.update(last=row.get_status_display(), closed=row.closed_at)
+            label = row.get_status_display()
+            if row.asset_scope is not None:
+                label = "Selection removed" if row.status == "executed" else "Asset removal · " + label
+            panel.update(last=label, closed=row.closed_at)
         if not studio:
             panel["submission_id"] = str(uuid4())
+            if enabled():
+                for kind in ("photos", "albums"):
+                    rows = eligible(gallery, kind).order_by("pk")
+                    panel[kind] = Paginator(rows, LIMIT).get_page((params or {}).get(kind))
     return panel
 
 
@@ -111,4 +129,6 @@ def deletion_receipt(request, request_id):
         raise Http404
     row = get_object_or_404(GalleryDeletionRequest, pk=request_id, status="executed",
                             events__kind="executed", events__actor_id=request.user.pk)
-    return render(request, "galleries/deletion_result.html", {"receipt": row.pk})
+    return render(request, "galleries/deletion_result.html", {
+        "receipt": row.pk, "asset_kind": (row.asset_scope or {}).get("kind"),
+    })

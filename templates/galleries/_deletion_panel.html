@@ -1,7 +1,7 @@
 {% if deletion %}
 <section class="lp-card gd-panel" id="gallery-deletion" aria-labelledby="gd-title" tabindex="-1">
   <header class="gd-heading">
-    <h3 id="gd-title">Gallery deletion</h3>
+    <h3 id="gd-title">{% if deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>
     {% if deletion.stale %}
       {% include "photographer_workspace/components/badge.html" with label="Ownership changed" variant="warning" only %}
     {% elif deletion.review %}
@@ -15,6 +15,8 @@
     <p>This request no longer matches the registered owners. Contact support before proceeding.</p>
   {% elif not deletion.pk %}
     {% if deletion.last %}<p>Last request · {{ deletion.last }} · {{ deletion.closed|date:"M j, Y" }}</p>{% endif %}
+    {% if deletion.photos %}{% include "galleries/_asset_picker.html" with page=deletion.photos kind="photos" %}{% endif %}
+    {% if deletion.albums %}{% include "galleries/_asset_picker.html" with page=deletion.albums kind="albums" %}{% endif %}
     {% if deletion.studio %}
       <p>No open request. All registered owners must approve before you can review deletion.</p>
     {% else %}
@@ -25,12 +27,22 @@
       </details>
     {% endif %}
   {% else %}
+    {% if deletion.asset_kind %}
+      <strong>Selected {{ deletion.asset_kind }} only</strong>
+      {% if deletion.unavailable %}
+        <p>This selection is unavailable. Approval and execution are blocked. The requester can withdraw the request.</p>
+      {% else %}
+        <p>The gallery stays available. {% if deletion.asset_kind == "albums" %}Deleting albums preserves all photos.{% else %}Removing these originals also removes their album memberships and queues file cleanup.{% endif %}</p>
+        <ul>{% for item in deletion.selection %}<li>#{{ item.pk }} · {% if deletion.asset_kind == "albums" %}{{ item.name }}{% else %}{{ item.original_name }}{% endif %}</li>{% endfor %}</ul>
+      {% endif %}
+    {% endif %}
     <div class="gd-progress">
       {% include "photographer_workspace/components/progress.html" with label="Owner approvals" value=deletion.count max=deletion.total value_text=deletion.progress only %}
       <span>Requested {{ deletion.opened|date:"M j, Y" }}</span>
     </div>
     {% if deletion.studio %}
-      {% if deletion.review %}
+      {% if deletion.unavailable %}
+      {% elif deletion.review %}
         {% url 'galleries:review_gallery_deletion' gallery.public_id deletion.pk as review_url %}
         <div class="gd-retention">
           <strong>Retention</strong>
@@ -50,10 +62,17 @@
           {% include "galleries/_deletion_form.html" with endpoint=review_url command="decline" confirmation="Close this request and keep the gallery." button="Decline request" variant="secondary" %}
         </details>
         {% if deletion.execution and not deletion.retained and not deletion.orders %}
+          {% if deletion.asset_kind %}
+          <details class="gd-danger"><summary>Remove selected {{ deletion.asset_kind }}</summary>
+            <p>Only the listed items will be removed. This cannot be undone.</p>
+            {% include "galleries/_deletion_form.html" with endpoint=review_url command="execute" confirmation="I authorize permanent removal of the listed items only." button="Remove selection permanently" variant="destructive" %}
+          </details>
+          {% else %}
           <details class="gd-danger"><summary>Delete gallery permanently</summary>
             <p>This removes access for everyone and queues media cleanup. This action cannot be undone.</p>
             {% include "galleries/_deletion_form.html" with endpoint=review_url command="execute" confirmation="I authorize permanent deletion for all owners and guests." button="Delete gallery permanently" variant="destructive" %}
           </details>
+          {% endif %}
         {% endif %}
       {% else %}<p>Review becomes available when every registered owner approves.</p>{% endif %}
     {% else %}
@@ -63,11 +82,11 @@
           {% url 'galleries:withdraw_deletion_consent' invitation.pk deletion.pk as revoke_url %}
           {% include "galleries/_deletion_form.html" with endpoint=revoke_url confirmation="End this request. Any new request will need fresh votes." button="Withdraw approval" variant="secondary" %}
         </details>
-      {% elif not deletion.review %}
-        <p>Deletion affects everyone. One rejection closes the request. You can withdraw approval until the photographer deletes the gallery.</p>
+      {% elif not deletion.review and not deletion.unavailable %}
+        <p>Deletion affects everyone. One rejection closes the request. You can withdraw approval until the photographer completes the request.</p>
         {% url 'galleries:decide_gallery_deletion' invitation.pk deletion.pk as vote_url %}
         <div class="gd-votes">
-          <details><summary>Keep gallery</summary>
+          <details><summary>{% if deletion.asset_kind %}Keep selected items{% else %}Keep gallery{% endif %}</summary>
             {% include "galleries/_deletion_form.html" with endpoint=vote_url decision="reject" confirmation="Reject deletion and close this request." button="Reject deletion" variant="secondary" %}
           </details>
           <details class="gd-danger"><summary>Approve deletion</summary>

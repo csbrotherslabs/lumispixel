@@ -176,3 +176,46 @@ Reproduced both reported errors with the shared scripts in the isolated live-ser
 ### C.5 local test acceptance — 2026-12-23
 
 Owner reported the Windows Chromium rerun passing 3/3 in 51.248s after the 34df84c6 browser correction. Together with the 63 deletion, 38 ownership and 43 companion tests at 4383a6f3, all 147 planned tests passed across the two runs. No single-revision rerun of all suites is claimed. This closes targeted C.5 testing. C.6 still needs individual and bulk photo removal bypass review. Production activation and required release checks remain separate.
+
+## C.6.1–C.6.6 — Governed asset removal (2026-12-23)
+
+Owner policy requires unanimous registered-owner consent, independent photographer execution and explicit retention clearance for permanent removal in shared or previously owned galleries. Allow reversible organization and visibility. Govern album deletion and block original replacement.
+
+### C.6.1–C.6.4 — Destructive paths and interlocks
+
+| Surface | Enforcement |
+| --- | --- |
+| Workspace gallery_photo_action and gallery_photo_bulk_action | Preserve studio scoping and dispatch permissions. Lock the authorized gallery and selection, deny shared or historic ownership before cleanup, counters or deletion. Never-owned studios retain the ordinary path. |
+| Workspace album_action and Django album admin | Recheck gallery and collection. Protect admin instance and bulk deletion, including mixed selections. Album removal deletes memberships only. |
+| Album move, add, membership removal, photo visibility, transfer dismissal, retry and cover selection | Preserve existing permission checks and reversible operations. These do not authorize destroying an original. |
+| GalleryPhoto and Album ORM | Reject unauthorized instance, queryset and cascade deletes. Block identity-changing saves and updates for protected parents. Disallow conflicting asset upserts and direct original FieldFile deletion or replacement on persisted records. New uploads use independent keys. |
+| Whole-gallery removal | Existing parent interlock remains authoritative for the cascade. An executed asset request cannot authorize a gallery cascade. |
+| Storage ledger and worker | Validate studio and gallery key prefixes. Block cleanup of referenced originals and matching live variants. Keep cleanup dispatch after transaction commit. No provider calls in the review transaction. |
+
+Scope covers application paths and supported ORM operations. Direct SQL, private ORM internals, privileged provider administration and changes outside these services are outside this gate. A previously owned gallery without an eligible roster remains protected.
+
+### C.6.5 — Selection, consent and execution
+
+Use Ownership & access for registered clients and Manage gallery ownership for the independent photographer. The additional Django setting GALLERY_ASSET_REMOVAL_ENABLED must be exactly True and defaults off. C.5 gates still apply. Protection of direct destructive paths stays on with every flag off. No environment variables or production settings were changed.
+
+Migration galleries.0055_asset_scope adds nullable JSON evidence. Existing null rows represent whole-gallery requests. Deploy the schema and scope-aware code everywhere before considering asset intake. Never run older, scope-unaware review handlers against asset requests. Keep execution disabled during upgrades and rollback. Preserve evidence if rolling back.
+
+A separate POST endpoint accepts 1–50 unique positive IDs of one kind per request. The picker uses pages of 50 visible completed photos or non-hidden albums without separate cover files. Each page submits its own selection. The cap limits lock and review size. Unavailable content and unsupported dependencies fail closed. The original gallery endpoint rejects asset fields. One open request per gallery covers both workflows.
+
+The immutable scope records kind, ordered IDs and a digest of the original identity or album identity. It stores no filenames or keys. The digest binds displayed scope to votes and independent review. It never grants access. C.5 rechecks the roster, ownership revision, current eligibility, explicit ballots, review evidence, retention through the entire local date, typed gallery name, clearance, holds, orders, uploads and pending ownership changes. A changed selection cannot execute. Rejection, revocation, withdrawal and retry use the same ledger. Album removal preserves originals and storage counters. Photo execution removes only the approved selection, updates counts and storage, queues original and derivative cleanup, and refreshes the card after commit. The receipt distinguishes selection removal from gallery removal. Completion of storage work still depends on the worker.
+
+### C.6.6 — Acceptance
+
+Python compilation passed. A minimal migration graph applied 0055 on isolated PostgreSQL with no detected drift. Isolated PostgreSQL passed 89 tests (19 asset, 63 gallery deletion, six cleanup and one workspace route test). Chromium passed all four scenarios including sequential album and photo approvals. The harness uses simplified surrounding models, permissions, URLs, base markup and infrastructure, extracted workspace handlers and shared theme assets. No live provider was exercised. Full Windows project acceptance remains pending.
+
+Run these from the repository root with local PostgreSQL and Playwright Chromium. Expect 19 + 63 + 38 + 50 + 4 = 174 tests with no skips. Test database migrations are automatic.
+
+```cmd
+python manage.py check --settings=config.settings_test
+python manage.py makemigrations --check --dry-run --settings=config.settings_test
+python manage.py test apps/galleries/tests --pattern=test_asset_removal.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_deletion_requests.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py --settings=config.settings_test --noinput
+python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.galleries.test_storage_cleanup apps.accounts.tests.test_account_erasure apps.accounts.tests.test_account_settings apps.internal_ops.test_iw13_governance --settings=config.settings_test --noinput
+python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
+```

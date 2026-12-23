@@ -2,6 +2,7 @@
   {% csrf_token %}
   <input type="hidden" name="presentation" value="ownership">
   <input type="hidden" name="ownership_revision" value="{{ deletion.revision|stringformat:'d' }}">
+  {% if deletion.asset_token %}<input type="hidden" name="asset_token" value="{{ deletion.asset_token }}">{% endif %}
   {% if decision %}<input type="hidden" name="decision" value="{{ decision }}">{% endif %}
   {% if command %}<input type="hidden" name="action" value="{{ command }}">{% endif %}
   {% if deletion.submission_id %}<input type="hidden" name="submission_id" value="{{ deletion.submission_id }}">{% endif %}

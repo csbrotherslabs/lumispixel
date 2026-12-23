@@ -263,3 +263,22 @@ class BulkGalleryDeletionStorageTests(TestCase):
         self.gallery.refresh_from_db()
         self.assertIsNone(self.gallery.deleted_at)
         self.assertTrue(self.gallery.orders.exists())
+
+    def test_protected_asset_routes_block_before_queue_or_counter_changes(self):
+        from apps.galleries.models import Album, GalleryClientOwner
+        owner = get_user_model().objects.create_user(email="protected-client@example.test")
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=owner)
+        album = Album.objects.create(gallery=self.gallery, name="Protected")
+        with patch("apps.dashboard.views.enqueue_storage_deletions") as cleanup:
+            single = self.client.post(reverse("photographer_workspace:gallery_photo_action",
+                args=[self.photo.pk]), {"action": "delete"})
+            bulk = self.client.post(reverse("photographer_workspace:gallery_photo_bulk_action",
+                args=[self.gallery.pk]), data=json.dumps({"photo_ids": [self.photo.pk], "action": "delete"}),
+                content_type="application/json")
+            collection = self.client.post(reverse("photographer_workspace:album_action",
+                args=[album.pk]), {"action": "delete"})
+            self.assertEqual([single.status_code, bulk.status_code, collection.status_code], [403, 403, 403])
+            cleanup.assert_not_called()
+        self.assertTrue(self.gallery.photos.exists())
+        self.assertTrue(self.gallery.albums.exists())
+        self.assertFalse(GalleryStorageDeletion.objects.exists())

@@ -132,6 +132,8 @@ def _review(request, studio, public_id, request_id, execute):
             or request.POST.getlist("ownership_revision") != [str(proposal.ownership_revision)]):
         raise Http404
     status = GalleryDeletionRequest.Status
+    from .asset_removal import check_scope, remove_selection, resolve
+    check_scope(request, proposal)
     desired = status.EXECUTED if execute else status.DECLINED
     if request.POST.get("action") != "set_retention" and proposal.status == desired and proposal.events.filter(kind=desired, actor_id=reviewer.pk).exists():
         return _receipt(proposal)
@@ -150,9 +152,22 @@ def _review(request, studio, public_id, request_id, execute):
     if (_retained(gallery) or not _valid_consent(gallery, proposal, owners, users)
             or _dependencies_block(gallery, participants)):
         return _blocked()
+    if proposal.asset_scope is not None:
+        try:
+            selected = resolve(gallery, proposal.asset_scope)
+        except Http404:
+            return _stale_response(gallery, proposal)
+        if proposal.asset_scope["kind"] == "photos":
+            names = [p.file.name for p in selected]
+            if (len(set(names)) != len(names) or gallery.cover_image.name in names
+                    or GalleryPhoto.objects.filter(file__in=names).exclude(pk__in=proposal.asset_scope["ids"]).exists()):
+                return _blocked()
     proposal.cleared_retention_until = gallery.retention_until
     proposal.save(update_fields=["cleared_retention_until"])
     _close(gallery, proposal, desired, reviewer)
+    if proposal.asset_scope is not None:
+        remove_selection(gallery, proposal, selected)
+        return _receipt(proposal)
     enqueue_gallery_storage_cleanup([gallery])
     from .deletion_guard import delete_reviewed_gallery
     delete_reviewed_gallery(gallery, proposal)

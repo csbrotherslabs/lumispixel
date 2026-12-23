@@ -178,6 +178,17 @@ def _validate_deletion(deletion):
     else:
         validate_gallery_record_name(name, photographer_id=deletion.photographer_id,
                                      gallery_id=deletion.gallery_id)
+        # A stale or forged ledger row cannot authorize removal of a live original
+        # or a derivative still shared by another original with the same stem.
+        photos = GalleryPhoto.objects.filter(gallery_id=deletion.gallery_id)
+        if "/variants/" in name:
+            prefix, tail = name.split("/variants/", 1)
+            stem = tail.rsplit("/", 1)[-1].removesuffix(".webp")
+            if photos.filter(file__startswith=f"{prefix}/originals/{stem}.").exists():
+                raise SuspiciousFileOperation("Derivative still belongs to a live photo.")
+        if photos.filter(file=name).exists() or Gallery.objects.filter(
+                pk=deletion.gallery_id, cover_image=name).exists():
+            raise SuspiciousFileOperation("Cannot delete a referenced gallery object.")
 
 
 def process_storage_deletions(*, limit=200, max_attempts=None):

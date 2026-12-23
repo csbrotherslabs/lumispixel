@@ -9,6 +9,7 @@ import secrets
 import uuid
 from pathlib import PurePosixPath
 
+from .asset_integrity import AssetIdentityMixin, AssetQuerySet, OriginalFile
 from .storage import gallery_photo_storage
 from .media_delivery import signed_media_url
 
@@ -341,13 +342,13 @@ def gallery_photo_path(instance, filename):
     )
 
 
-class GalleryPhotoQuerySet(models.QuerySet):
+class GalleryPhotoQuerySet(AssetQuerySet):
     def for_photographer(self, photographer):
         from apps.dashboard.tenant_integrity import consistent
         return consistent(self.filter(photographer=photographer))
 
 
-class GalleryPhoto(models.Model):
+class GalleryPhoto(AssetIdentityMixin, models.Model):
     """Private original stored in DigitalOcean Spaces when USE_SPACES is enabled."""
 
     class Status(models.TextChoices):
@@ -361,6 +362,7 @@ class GalleryPhoto(models.Model):
     gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="photos")
     photographer = models.ForeignKey("accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="gallery_photos")
     file = models.ImageField(storage=gallery_photo_storage, upload_to=gallery_photo_path, validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])])
+    file.attr_class = OriginalFile
     original_name = models.CharField(max_length=255)
     file_size = models.PositiveBigIntegerField(default=0)
     multipart_upload = models.OneToOneField("GalleryMultipartUpload", on_delete=models.SET_NULL, blank=True, null=True, related_name="photo")
@@ -489,13 +491,13 @@ class GalleryStorageDeletion(models.Model):
         ]
 
 
-class AlbumQuerySet(models.QuerySet):
+class AlbumQuerySet(AssetQuerySet):
     def for_photographer(self, photographer):
         from apps.dashboard.tenant_integrity import consistent
         return consistent(self.filter(gallery__photographer=photographer))
 
 
-class Album(models.Model):
+class Album(AssetIdentityMixin, models.Model):
     """A curated, ordered collection of photos within a gallery."""
 
     class Visibility(models.TextChoices):
@@ -910,6 +912,13 @@ class GalleryOwnershipTransfer(models.Model):
     responded_at = models.DateTimeField(null=True, blank=True)
 
 
+class RemovalRequestQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        if "asset_scope" in kwargs:
+            raise ValueError("Removal scope is immutable.")
+        return super().update(**kwargs)
+
+
 class GalleryDeletionRequest(models.Model):
     """A proposal only. Keep evidence independently of gallery and account cascades."""
 
@@ -933,9 +942,23 @@ class GalleryDeletionRequest(models.Model):
     requester_id = models.UUIDField()
     ownership_revision = models.PositiveBigIntegerField()
     owner_snapshot = models.JSONField(editable=False)
+    asset_scope = models.JSONField(null=True, editable=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     closed_at = models.DateTimeField(null=True)
+
+    objects = RemovalRequestQuerySet.as_manager()
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not kwargs.get("force_insert"):
+            if self._state.adding or "asset_scope" in (kwargs.get("update_fields") or ()):
+                raise ValueError("Removal scope is immutable.")
+            if kwargs.get("update_fields") is None:
+                persisted = type(self).objects.values_list("asset_scope", flat=True).get(pk=self.pk)
+                if self.asset_scope != persisted:
+                    raise ValueError("Removal scope is immutable.")
+        return super().save(*args, **kwargs)
 
     class Meta:
         constraints = [

@@ -25,6 +25,20 @@ class GalleryAdmin(admin.ModelAdmin):
 
 @admin.register(Album)
 class AlbumAdmin(admin.ModelAdmin):
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (obj is None or not requires_review([obj.gallery_id]))
+
+    def delete_queryset(self, request, queryset):
+        from django.core.exceptions import PermissionDenied
+        if requires_review(queryset.values("gallery_id")):
+            raise PermissionDenied
+        super().delete_queryset(request, queryset)
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and requires_review([obj.gallery_id]):
+            return ("gallery", "cover_image")
+        return super().get_readonly_fields(request, obj)
+
     list_display = ("name", "gallery", "visibility", "display_order", "updated_at")
     list_filter = ("visibility",)
     search_fields = ("name", "gallery__name")

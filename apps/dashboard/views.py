@@ -46,7 +46,7 @@ from apps.clients.contracts import (DEFAULT_SIGNATURE_CONSENT, ContractDeliveryE
                                    validate_contract_for_email)
 from apps.galleries.forms import AlbumForm, DiscountCodeForm, GalleryForm, GallerySettingsForm, StoreProductForm, StoreSettingsForm
 from apps.galleries.activity import log_gallery_activity
-from apps.galleries.deletion_guard import require_legacy_selection
+from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
@@ -2671,7 +2671,12 @@ def album_action(request, pk):
         require_dispatch_action(request.studio_access, "galleries", action, {"delete":"delete","duplicate":"create"})
     if action == "delete":
         gallery_pk = album.gallery_id
-        album.delete()
+        with transaction.atomic():
+            gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=gallery_pk)
+            require_legacy_selection([gallery])
+            scoped = _accessible_albums(request).filter(pk=pk, gallery=gallery).values("pk")
+            album = get_object_or_404(Album.objects.select_for_update().filter(pk__in=scoped), pk=pk)
+            album.delete()
         messages.success(request, "Album deleted. Your gallery photos were not removed.")
         return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery_pk])}?tab=albums")
     if action == "duplicate":
@@ -2995,6 +3000,7 @@ def gallery_photo_bulk_action(request, pk):
             photos = list(GalleryPhoto.objects.filter(pk__in=scoped_ids).select_for_update().order_by("pk"))
             if len(photos) != len(photo_ids):
                 return JsonResponse({"error": "One or more selected photos are unavailable."}, status=400)
+            require_legacy_selection([gallery])
             total_size = sum(photo.file_size for photo in photos)
             deleted_ids = [photo.pk for photo in photos]
             deletion_items = [
@@ -3007,7 +3013,7 @@ def gallery_photo_bulk_action(request, pk):
                 for photo in photos if photo.file
             ]
             enqueue_storage_deletions(deletion_items)
-            GalleryPhoto.objects.filter(pk__in=deleted_ids).delete()
+            delete_studio_photos(gallery, deleted_ids)
             gallery.image_count = max(gallery.image_count - len(deleted_ids), 0)
             gallery.storage_used = max(gallery.storage_used - total_size, 0)
             gallery.save(update_fields=["image_count", "storage_used", "updated_at"])
@@ -3099,6 +3105,7 @@ def gallery_photo_action(request, pk):
             gallery = get_object_or_404(_accessible_galleries(request).select_for_update(of=("self",)), pk=photo.gallery_id)
             scoped_ids = _accessible_photos(request).filter(gallery=gallery, pk=pk).values("pk")
             photo = get_object_or_404(GalleryPhoto.objects.select_for_update().filter(pk__in=scoped_ids), pk=pk)
+            require_legacy_selection([gallery])
             deletion_items = [{
                 "storage_backend": "b2" if settings.GALLERY_STORAGE_BACKEND == "b2" else "default",
                 "object_key": photo.file.name,

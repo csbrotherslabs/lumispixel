@@ -45,3 +45,7 @@
   .gd-shell .client-hub__section-heading { align-items:flex-start; flex-direction:column }
 }
 @media(prefers-reduced-motion:reduce) { .gd-shell * { transition:none!important; animation:none!important } }
+.gd-form fieldset { min-width:0; max-height:20rem; overflow:auto; padding:var(--lp-space-3); border:1px solid var(--lp-color-border); border-radius:var(--lp-radius-sm) }
+.gd-form legend { float:none; width:auto; font:inherit; padding-inline:var(--lp-space-2) }
+.gd-form fieldset .gd-check { min-height:44px; align-items:center; overflow-wrap:anywhere }
+.gd-form nav { display:flex; flex-wrap:wrap; gap:var(--lp-space-3); align-items:center }

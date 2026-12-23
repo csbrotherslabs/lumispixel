@@ -6,6 +6,8 @@ from . import access_views, account_views, download_views, invitation_views, own
 app_name = "galleries"
 
 urlpatterns = [
+    path("my/invitations/<int:invitation_id>/asset-removal/", deletion_requests.request_gallery_deletion,
+         {"assets": True}, name="request_asset_removal"),
     path("deletion/<int:request_id>/receipt/", deletion_ui.deletion_receipt, name="deletion_receipt"),
     path("invite/<uuid:public_id>/deletion/<int:request_id>/review/",
          deletion_review.review_gallery_deletion, name="review_gallery_deletion"),

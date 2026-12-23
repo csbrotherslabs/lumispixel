@@ -69,7 +69,7 @@ def ownership_review(request, invitation_id):
         status=GalleryOwnershipRelinquishment.Status.PENDING,
     ).first()
     return render(request, "clients/gallery_ownership.html", {
-        "deletion": deletion_panel(invitation.gallery, request.user),
+        "deletion": deletion_panel(invitation.gallery, request.user, params=request.GET),
         "invitation": invitation, "nomination": nomination,
         "is_owner": GalleryClientOwner.objects.filter(gallery=invitation.gallery, user=request.user).exists(),
         "client_dashboard_shell": True,

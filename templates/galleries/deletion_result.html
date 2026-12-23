@@ -8,7 +8,11 @@
     <h1>Request unavailable</h1><p>The request may have changed or your access may have expired. Reopen the gallery to check its current status.</p>
     <a class="lp-text-action" href="{% url 'clients:gallery-library' %}">My galleries</a>
   {% else %}
+    {% if asset_kind %}
+    <h1>Selection removed</h1><p>Request #{{ receipt }} is complete. The gallery remains available. {% if asset_kind == "photos" %}Media cleanup is queued.{% else %}Album photos were preserved.{% endif %}</p>
+    {% else %}
     <h1>Gallery removed</h1><p>Request #{{ receipt }} is complete. Access has ended and media cleanup is queued.</p>
+    {% endif %}
     <a class="lp-text-action" href="{% url 'photographer_workspace:all_galleries' %}">Back to galleries</a>
   {% endif %}
 </div></div></section>

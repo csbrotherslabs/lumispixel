@@ -152,3 +152,39 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.retention_until.isoformat(), future)
         self.assertEqual(self.gallery.deletion_requests.get().status, "declined")
+
+    @override_settings(GALLERY_ASSET_REMOVAL_ENABLED=True)
+    def test_asset_consent_preserves_gallery_and_album_originals(self):
+        from playwright.sync_api import sync_playwright
+        from .models import Album, AlbumPhoto
+        self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
+        self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
+        self.gallery.image_count = 1
+        self.gallery.storage_used = 10
+        self.gallery.save(update_fields=["retention_type", "retention_until", "image_count", "storage_used"])
+        with patch("apps.galleries.tasks.generate_gallery_photo_derivatives.delay"):
+            self.add_original()
+        album = Album.objects.create(gallery=self.gallery, name="Portraits")
+        AlbumPhoto.objects.create(album=album, photo=self.gallery.photos.get())
+        with patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async") as dispatch, \
+                patch("apps.galleries.card_derivatives.queue_card_refresh"), sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            for kind, label in (("albums", "Portraits"), ("photos", "owned.jpg")):
+                owner = self.visit(browser, self.owner, self.owner_url)
+                self.submit_form(owner, "Request removal of selected " + kind)
+                self.assertIn(label, owner.locator("#gallery-deletion").inner_text())
+                self.submit_form(owner, "Approve deletion")
+                studio = self.visit(browser, self.studio, self.studio_url)
+                self.assertIn(label, studio.locator("#gallery-deletion").inner_text())
+                self.assertEqual(studio.get_by_text("Delete gallery permanently", exact=True).count(), 0)
+                self.submit_form(studio, "Remove selected " + kind, name=self.gallery.name)
+                self.assertTrue(studio.get_by_role("heading", name="Selection removed").is_visible())
+                if kind == "albums":
+                    dispatch.assert_not_called()
+            dispatch.assert_called_once_with(retry=False)
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.photos.count(), 0)
+        self.assertEqual(self.gallery.albums.count(), 0)
+        self.assertEqual(self.gallery.deletion_requests.filter(status="executed").count(), 2)

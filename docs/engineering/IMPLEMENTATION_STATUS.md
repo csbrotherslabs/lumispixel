@@ -178,3 +178,7 @@ Windows 144/144 non-browser tests passed at 4383a6f3. Fixed client theme startup
 ### C.5 local acceptance — 2026-12-23
 
 Owner-reported Windows results complete the [gallery deletion](GALLERY_OWNERSHIP.md) test plan. 144 regression tests passed at 4383a6f3 and all three Chromium tests passed after the 34df84c6 fix (51.248s). Next scope is C.6 asset-level safeguards. Discretionary CI remains frozen. No feature activation, merge or deployment.
+
+### C.6.1–C.6.6 — Asset-level deletion and content protection (2026-12-23)
+
+Consolidated batch from 79e4edfe. Guarded studio and ORM deletion paths, scoped C.5 consent to selected photos or albums, protected live storage references, and retained reversible organization. Migration galleries.0055_asset_scope required. Asset removal defaults off. See [gallery ownership](GALLERY_OWNERSHIP.md) for upgrade boundaries, inventory and test commands. Isolated PostgreSQL 89/89 and Chromium 4/4 with simplified surrounding services. Full Windows acceptance pending (174 expected). Discretionary CI frozen. No feature activation, merge or deployment.

@@ -23,7 +23,7 @@ def _record(gallery, proposal, kind, actor=None):
     GalleryDeletionEvent.objects.create(request=proposal, kind=kind, actor_id=actor.pk if actor else None)
     log_gallery_activity(
         gallery=gallery, event_type=GalleryActivity.EventType.GALLERY_UPDATED,
-        title="Gallery deletion request " + kind, related_object=proposal, actor=actor,
+        title=("Asset removal request " if proposal.asset_scope is not None else "Gallery deletion request ") + kind, related_object=proposal, actor=actor,
         actor_type=(GalleryActivity.ActorType.SYSTEM if actor is None else
                     GalleryActivity.ActorType.PHOTOGRAPHER if actor.pk == gallery.photographer.user_id
                     else GalleryActivity.ActorType.CLIENT),
@@ -91,7 +91,12 @@ def _stale_response(gallery, proposal):
 
 
 def _receipt(proposal):
-    return JsonResponse({"request_id": proposal.pk, "status": proposal.status})
+    data = {"request_id": proposal.pk, "status": proposal.status}
+    if proposal.asset_scope is not None:
+        from .asset_removal import fingerprint
+        data.update(asset_kind=proposal.asset_scope["kind"], asset_ids=proposal.asset_scope["ids"],
+                    asset_token=fingerprint(proposal.asset_scope))
+    return JsonResponse(data)
 
 
 @login_required
@@ -100,7 +105,8 @@ def _receipt(proposal):
 @csrf_protect
 @browser_result
 @transaction.atomic
-def request_gallery_deletion(request, invitation_id):
+def request_gallery_deletion(request, invitation_id, *, assets=False):
+    from .asset_removal import submitted_scope
     gallery, actor, snapshot, _ = _owner_context(request, invitation_id)
     if request.POST.getlist("ownership_revision") != [str(gallery.ownership_revision)]:
         raise Http404
@@ -111,10 +117,11 @@ def request_gallery_deletion(request, invitation_id):
         raise Http404 from None
     if key.version != 4:
         raise Http404
+    scope = submitted_scope(request, gallery, assets=assets)
     requests = GalleryDeletionRequest.objects.select_for_update()
     previous = requests.filter(requester_id=actor.pk, submission_id=key).first()
     if previous:
-        if previous.gallery_id != gallery.pk:
+        if previous.gallery_id != gallery.pk or previous.asset_scope != scope:
             raise Http404
         if not _current(gallery, previous, snapshot):
             return _stale_response(gallery, previous)
@@ -127,7 +134,7 @@ def request_gallery_deletion(request, invitation_id):
     proposal = GalleryDeletionRequest.objects.create(
         gallery=gallery, gallery_public_id=gallery.public_id, studio_id=gallery.photographer_id,
         requester_id=actor.pk, submission_id=key, ownership_revision=gallery.ownership_revision,
-        owner_snapshot=snapshot,
+        owner_snapshot=snapshot, asset_scope=scope,
     )
     _record(gallery, proposal, GalleryDeletionEvent.Kind.OPENED, actor)
     return _receipt(proposal)
@@ -180,6 +187,13 @@ def decide_gallery_deletion(request, invitation_id, request_id):
             or proposal.status not in (*GalleryDeletionRequest.OPEN_STATES, status.REJECTED)):
         raise Http404
 
+    from .asset_removal import check_scope, resolve
+    check_scope(request, proposal)
+    if proposal.asset_scope is not None and choice == GalleryDeletionDecision.Choice.APPROVE:
+        try:
+            resolve(gallery, proposal.asset_scope)
+        except Http404:
+            return _stale_response(gallery, proposal)
     votes = dict(proposal.decisions.values_list("owner_id", "choice"))
     if actor.pk in votes:
         if votes[actor.pk] == choice:
@@ -202,7 +216,7 @@ def decide_gallery_deletion(request, invitation_id, request_id):
     else:
         log_gallery_activity(
             gallery=gallery, event_type=GalleryActivity.EventType.GALLERY_UPDATED,
-            title="Gallery deletion approval recorded", actor=actor,
+            title="Asset removal approval recorded" if proposal.asset_scope is not None else "Gallery deletion approval recorded", actor=actor,
             actor_type=GalleryActivity.ActorType.CLIENT, related_object=decision,
             metadata={"ownership_revision": proposal.ownership_revision, "request_id": proposal.pk},
         )
