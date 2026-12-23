@@ -186,3 +186,9 @@ Consolidated batch from 79e4edfe. Guarded studio and ORM deletion paths, scoped 
 ### C.7.1–C.7.6 — Integrated qualification (2026-12-23)
 
 Consolidated work from ec52effb. Protected retention across archive, restore and stale edits, checked durable cleanup collision handling, added privacy-safe hold feedback, integrated races, Chromium coverage and a read-only check_gallery_governance preflight. [Qualification and handover](GALLERY_OWNERSHIP.md) records recovery steps and activation boundaries. Isolated PostgreSQL 103 passed, three repeats of three races passed, Chromium 5 passed. Owner-reported Windows acceptance at 661f861c passed 189/189. Strict local preflight found no blockers, all five counts zero and all four flags disabled. C.7 local qualification is complete. Release checks remain pending. No new migration. Discretionary CI frozen. No activation, merge, deployment or irreversible account erasure.
+
+### C.8.1–C.8.8 — Controlled activation and end-to-end acceptance (2026-12-23)
+
+From 3f8dc944 on draft PR #1218. Added a separate local settings profile, strict ownership checks and form parsing, scoped nominations, responsive client controls, final-owner referral guidance, stage rollback tests and Chromium ownership journeys. See [the local runbook](GALLERY_OWNERSHIP.md) for Windows acceptance and rollback. No migrations or ordinary settings changes. Governed execution stays off in the profile. No irreversible personal erasure, production activation, discretionary CI, merge or deployment.
+
+Isolated PostgreSQL harness passed 112 tests. Chromium passed seven journeys and both ownership journeys passed again after the closed-nomination correction. The harness uses a reduced application shell, notification doubles, a synthetic settings import and an extracted account row. Full Windows acceptance, manual local rehearsal and release checks remain pending.

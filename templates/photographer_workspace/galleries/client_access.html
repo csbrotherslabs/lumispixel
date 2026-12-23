@@ -1,4 +1,5 @@
-{% load static gallery_qr %}
+{% load static gallery_qr gallery_governance %}
+{% management_enabled as ownership_enabled %}
 {% gallery_qr_png stable_gallery_url as stable_qr_png %}
 {% gallery_qr_svg stable_gallery_url as stable_qr_svg %}
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_client_access_refresh.css' %}">
@@ -87,7 +88,7 @@
                   <div class="lp-invite-client-name"><span>Client</span><strong>{{ invitation.client_name }}</strong></div>
                   <div class="lp-invite-client-name"><span>Added</span><strong>{{ invitation.invited_at|date:"M j, Y" }}</strong></div>
                   <div class="lp-invite-action-buttons">
-                    {% if invitation.status == 'pending' or invitation.status == 'active' %}<form method="post" action="{% url 'galleries:nominate_owner' gallery.pk invitation.pk %}">{% csrf_token %}<button class="lpw-btn lpw-btn-outline" type="submit">Nominate as owner</button></form>{% endif %}
+                    {% if ownership_enabled %}{% if invitation.status == 'pending' or invitation.status == 'active' %}<form method="post" action="{% url 'galleries:nominate_owner' gallery.pk invitation.pk %}">{% csrf_token %}<button class="lpw-btn lpw-btn-outline" type="submit">Nominate as owner</button></form>{% endif %}{% endif %}
                     {% if invitation.status != 'disabled' %}<button class="lpw-btn lpw-btn-outline" type="button" data-invite-confirm data-action="resend" data-action-label="{% if invitation.status == 'not_sent' %}Send invitation{% else %}Resend invitation{% endif %}" data-submit-label="{% if invitation.status == 'not_sent' %}Send{% else %}Resend{% endif %}" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}" data-resend-url="{% url 'galleries:resend_client_gallery_invitation' gallery.pk invitation.pk %}"{% if not can_send_invitations %} disabled{% endif %}>{% if invitation.status == 'not_sent' %}Send{% else %}Resend{% endif %}</button>{% endif %}
                     {% if invitation.status != 'not_sent' %}<button class="lpw-btn lpw-btn-outline" type="button" data-invite-confirm data-action="disable" data-action-label="Disable access" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}">Disable</button>{% endif %}
                     <button class="lpw-btn lpw-btn-outline is-danger" type="button" data-invite-confirm data-action="remove" data-action-label="Remove invitation" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}">Remove</button>

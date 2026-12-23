@@ -49,3 +49,18 @@
 .gd-form legend { float:none; width:auto; font:inherit; padding-inline:var(--lp-space-2) }
 .gd-form fieldset .gd-check { min-height:44px; align-items:center; overflow-wrap:anywhere }
 .gd-form nav { display:flex; flex-wrap:wrap; gap:var(--lp-space-3); align-items:center }
+
+.gd-shell .client-hub__ownership-list > div,
+.gd-shell section.client-hub__ownership-list {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--lp-space-3);
+  padding:var(--lp-space-4); border:1px solid var(--lp-color-border);
+  border-radius:var(--lp-radius-sm); margin-block:var(--lp-space-3);
+}
+.gd-shell .client-hub__ownership-list form { justify-content:space-between; min-width:0 }
+.gd-shell .client-hub__ownership-list form + form { margin-top:var(--lp-space-3) }
+.gd-shell .client-hub__ownership-list :is(strong,label,button) { min-width:0; white-space:normal }
+.gd-shell .client-hub__ownership-list input[type=email] {
+  display:block; width:100%; min-height:44px; padding:8px 12px; margin-top:6px;
+  border:1px solid var(--lp-color-border-strong); border-radius:var(--lp-radius-sm);
+  background:var(--lp-color-surface); color:var(--lp-text-primary); font-size:16px;
+}

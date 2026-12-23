@@ -9,7 +9,7 @@
 <h2>{{ invitation.gallery.name }}</h2><p>{{ owner_count }} registered owner{{ owner_count|pluralize }}.</p>
 {% if is_owner %}<p>You are a registered client owner. Ownership is separate from gallery viewing permissions.</p>
 {% elif nomination.status == 'pending' %}<p>Your photographer has nominated you as a gallery owner. Accepting establishes shared decision rights, including future deletion approval responsibilities. It does not change your viewing permissions.</p>
-{% if ownership_enabled %}<form method="post" action="{% url 'galleries:respond_ownership' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<button type="submit" name="action" value="accept">Accept ownership</button><button type="submit" name="action" value="decline">Decline</button></form>{% else %}<p role="status">Ownership responses are not enabled.</p>{% endif %}
+{% if ownership_enabled %}<div class="client-hub__ownership-list"><form method="post" action="{% url 'galleries:respond_ownership' invitation.pk %}">{% csrf_token %}<button type="submit" name="action" value="accept">Accept ownership</button><button type="submit" name="action" value="decline">Decline</button></form></div>{% else %}<p role="status">Ownership responses are not enabled.</p>{% endif %}
 {% elif nomination.status == 'declined' %}<p>You declined ownership. Your existing guest access is unchanged.</p>
 {% else %}<p>You have invited guest access, not ownership.</p>{% endif %}
 {% include "galleries/_deletion_panel.html" %}
@@ -21,11 +21,11 @@
 {% if ownership_enabled and is_owner %}
 <section class="client-hub__ownership-list"><h3>Propose ownership transfer</h3>
 {% if outgoing_transfer %}<p>Replacement response: {{ outgoing_transfer.get_status_display }}. Ownership remains unchanged until review. Withdraw your request to propose a different replacement.</p>
-{% else %}<form method="post" action="{% url 'galleries:propose_ownership_transfer' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<label>Invited client's email<input type="email" name="replacement_email" required maxlength="254"></label><label><input type="checkbox" name="confirm" value="yes" required> I consent to proposing a transfer.</label><button type="submit">Propose transfer</button></form>{% endif %}
+{% else %}<form method="post" action="{% url 'galleries:propose_ownership_transfer' invitation.pk %}">{% csrf_token %}<label>Invited client's email<input type="email" name="replacement_email" required maxlength="254"></label><label><input type="checkbox" name="confirm" value="yes" required> I consent to proposing a transfer.</label><button type="submit">Propose transfer</button></form>{% endif %}
 </section>{% endif %}
 {% if ownership_enabled %}{% for transfer in incoming_transfers %}
 <section class="client-hub__ownership-list"><h3>Ownership transfer invitation</h3><p>Accepting records your consent only. Ownership changes require governed review.</p>
-{% if transfer.status == 'pending' %}<form method="post" action="{% url 'galleries:respond_ownership_transfer' invitation.pk transfer.pk %}" class="client-hub__library-filter">{% csrf_token %}<button name="action" value="accept">Accept proposed transfer</button><button name="action" value="decline">Decline</button></form>{% else %}<p>{{ transfer.get_status_display }}</p>{% if transfer.status == 'accepted' %}
+{% if transfer.status == 'pending' %}<form method="post" action="{% url 'galleries:respond_ownership_transfer' invitation.pk transfer.pk %}">{% csrf_token %}<button name="action" value="accept">Accept proposed transfer</button><button name="action" value="decline">Decline</button></form>{% else %}<p>{{ transfer.get_status_display }}</p>{% if transfer.status == 'accepted' %}
 <form method="post" action="{% url 'galleries:withdraw_ownership_relinquishment' invitation.pk transfer.request_id %}">{% csrf_token %}<label><input type="checkbox" name="confirm" value="yes" required> Withdraw my consent before execution.</label><button type="submit">Withdraw consent</button></form>
 {% endif %}{% endif %}</section>
 {% endfor %}{% endif %}

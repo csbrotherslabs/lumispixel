@@ -219,3 +219,71 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.assertEqual(self.errors, [])
         self.assertEqual(self.gallery.deletion_requests.get().status, "declined")
         self.assertTrue(self.gallery.client_owners.filter(user=self.owner).exists())
+
+    def ownership_action(self, page, label, *, expected=200):
+        button = page.get_by_role("button", name=label, exact=True)
+        form = page.locator("form").filter(has=button)
+        self.assertEqual(form.count(), 1, label)
+        for checkbox in form.get_by_role("checkbox").all():
+            checkbox.check()
+        for width in (320, 390, 768, 1024, 1440):
+            page.set_viewport_size({"width": width, "height": 900})
+            self.assertTrue(form.evaluate("""el => el.scrollWidth <= el.clientWidth + 1 &&
+                el.getBoundingClientRect().right <= innerWidth + 1 && el.getBoundingClientRect().left >= -1"""),
+                (label, width))
+        button.focus()
+        with page.expect_navigation() as navigation:
+            button.press("Enter")
+        self.assertEqual(navigation.value.status, expected)
+
+    def test_nomination_rollback_acceptance_and_relinquishment(self):
+        from config.gallery_uat import stage_flags
+        from playwright.sync_api import sync_playwright
+        with self.settings(**stage_flags("ownership")), sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            studio = self.visit(browser, self.studio, self.studio_url, javascript=False)
+            self.ownership_action(studio, "Nominate as owner")
+            guest = self.visit(browser, self.other, self.other_url, javascript=False)
+            with self.settings(**stage_flags("off")):
+                self.ownership_action(guest, "Accept ownership", expected=404)
+                studio.reload()
+                self.assertEqual(studio.locator("form[action*='nominate-owner']").count(), 0)
+            guest.goto(self.live_server_url + self.other_url)
+            self.ownership_action(guest, "Accept ownership")
+            self.assertIn("2 registered owners", guest.locator(".gd-shell").inner_text())
+            self.ownership_action(guest, "Submit request")
+            studio.reload()
+            self.ownership_action(studio, "Approve and execute")
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 2)
+        self.assertEqual(self.gallery.client_owners.get().user_id, self.owner.pk)
+
+    def test_replacement_withdrawal_stale_review_and_fresh_transfer(self):
+        from config.gallery_uat import stage_flags
+        from playwright.sync_api import sync_playwright
+        with self.settings(**stage_flags("review")), sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            owner = self.visit(browser, self.owner, self.owner_url)
+            guest = self.visit(browser, self.other, self.other_url)
+            studio = self.visit(browser, self.studio, self.studio_url)
+            for withdraw in (True, False):
+                owner.reload()
+                owner.locator('input[name="replacement_email"]').fill(self.other.email)
+                self.ownership_action(owner, "Propose transfer")
+                guest.reload()
+                self.ownership_action(guest, "Accept proposed transfer")
+                studio.goto(self.live_server_url + self.studio_url)
+                if withdraw:
+                    self.ownership_action(guest, "Withdraw consent")
+                    self.ownership_action(studio, "Approve and execute", expected=404)
+                else:
+                    self.ownership_action(studio, "Approve and execute")
+            guest.reload()
+            self.assertIn("You are a registered client owner", guest.locator(".gd-shell").inner_text())
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 1)
+        self.assertEqual(self.gallery.client_owners.get().user_id, self.other.pk)

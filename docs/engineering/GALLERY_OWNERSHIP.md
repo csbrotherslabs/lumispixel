@@ -290,3 +290,62 @@ The owner reported all 189 Windows tests passing for the 661f861c candidate with
 | Chromium | 5 | 96.278 |
 
 The local development database passed `python manage.py check_gallery_governance --strict` with no blockers. Open requests, open asset requests, stale requests, pending cleanup and exhausted cleanup were all zero. Ownership management, deletion requests, deletion execution and asset removal were all disabled. This closes local qualification. The C.7.6 release checks remain outstanding.
+
+## C.8 — Controlled local activation and end-to-end acceptance (2026-12-23)
+
+### C.8.1–C.8.2 — Environment and activation
+
+Only explicit use of `config.settings_gallery_uat` reads `LUMISPIXEL_GALLERY_UAT_STAGE`. Ordinary settings stay unchanged. An unset stage means off. Unknown values fail startup. The profile requires DEBUG, dev gallery environment, local gallery and upload storage, and loopback PostgreSQL named lumispixel_uat or lumispixel_local. It limits peer addresses and hosts, separates cookies and uses process-local mail, broker and cache. Delivery and background jobs are outside this rehearsal.
+
+| Stage | Ownership | Gallery requests | Asset requests | Governed deletion execution |
+| --- | --- | --- | --- | --- |
+| off | Off | Off | Off | Off |
+| ownership | On | Off | Off | Off |
+| review | On | On | On | Off |
+
+Use an isolated, migrated, synthetic local database and media directories. Check the actual database destination and disconnect tunnels, proxies, live credentials and workers. Do not expose runserver externally. A local hostname alone cannot establish isolation. These sessions make real local changes including ownership transfers. Existing studio-only controls for never-owned galleries remain available. Use only disposable fixtures. Keep the C.7.6 release gates for any shared environment.
+
+From Windows CMD in the activated environment, verify the checkout and run the regression and full-shell browser gates first.
+
+```bat
+git branch --show-current
+git rev-parse HEAD
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test apps.galleries.activation_acceptance apps.galleries.governance_acceptance --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_asset_removal.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_deletion_requests.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py --settings=config.settings_test --noinput
+python manage.py test apps.galleries.test_bulk_gallery_storage_deletion apps.galleries.test_storage_cleanup apps.accounts.tests.test_account_erasure apps.accounts.tests.test_account_settings apps.internal_ops.test_iw13_governance --settings=config.settings_test --noinput
+python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
+python manage.py check_gallery_governance --strict
+```
+
+Expect 22, 19, 63, 38, 51 and 7 cases respectively on the C.7 baseline. Investigate skips or errors. Inspect all four baseline flags and record the five counts. Then use a dedicated CMD session.
+
+```bat
+set "LUMISPIXEL_GALLERY_UAT_STAGE=ownership"
+python manage.py check_gallery_governance --strict --settings=config.settings_gallery_uat && python manage.py runserver 127.0.0.1:8018 --settings=config.settings_gallery_uat --noreload
+```
+
+Stop with Ctrl+C before changing stages. Repeat the command with the stage set to review. Inspect the flag matrix before interacting. Use distinct browser profiles for a photographer and two verified, onboarded clients with active invitations to a published test gallery.
+
+### C.8.3–C.8.7 — User acceptance checklist
+
+1. Photographer opens Client access and Manage gallery ownership. Nominate a client. Check the invitation and roster. Reload to verify a single pending nomination. Verify an unrelated studio cannot reach the roster.
+2. Check client ownership acceptance, decline on a separate fixture, multi-owner relinquishment and final-owner protection. Propose a replacement. Have the recipient accept, withdraw and invalidate an already open studio approval form. Repeat with fresh consent and independent approval. Verify one ownership revision change for the transfer and unchanged viewing access.
+3. In review, request whole-gallery and selected-content removal on separate fixtures. Verify scope, unanimous approval, original preservation, consent withdrawal, rejection and unavailable execution. Exercise permanent execution only with the isolated Django browser tests, expired retention, independent clearance and mocked cleanup dispatch. Never enable execution manually.
+4. Check Account settings → Security for last-owner guidance and Help Center referral. Check that an unresolved dependency permits intake. Verify a pending privacy hold blocks execution while decline stays available. Retain all records and avoid real tickets. Full personal erasure remains deferred.
+5. Review keyboard focus, form validation, long names, private messaging, no-script navigation and layouts at 320, 390, 768, 1024 and 1440 px. Record browser, commit, widths, outcomes and aggregate counts without identifiers.
+
+### C.8.8 — Rollback
+
+Stop runserver, clear the process variable and verify both profiles.
+
+```bat
+set "LUMISPIXEL_GALLERY_UAT_STAGE="
+python manage.py check_gallery_governance --strict --settings=config.settings_gallery_uat
+python manage.py check_gallery_governance --strict
+```
+
+Expect all flags false. Restart the off profile at the same address for stale-form checks. An old mutation must be refused and controls must disappear after refresh. Reconcile counts against deliberate test actions. Disabling controls preserves existing owners, open requests, votes, audit events and committed jobs. Resolve authorized open synthetic requests by withdrawal or rejection in review before final shutdown. Do not reset ledgers or reverse migrations. Record evidence and stop on a blocker. Production and CI require separate authorization.

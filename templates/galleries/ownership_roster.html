@@ -11,6 +11,20 @@
 {% include "galleries/_deletion_panel.html" %}
 <h3>Registered owners</h3>
 <div class="client-hub__ownership-list">{% for owner in owners %}<div><strong>{{ owner.user.display_name }}</strong><span>Owner · {{ owner.designated_at|date:"M j, Y" }}</span></div>{% empty %}<p>No registered owners.</p>{% endfor %}</div>
+{% if candidates %}
+<h3>Nominate a client</h3>
+<p>Only a verified client can accept. Their viewing access stays the same.</p>
+<div class="client-hub__ownership-list">
+  {% for candidate in candidates %}
+  <form method="post" action="{% url 'galleries:nominate_owner' gallery.pk candidate.pk %}">
+    {% csrf_token %}<input type="hidden" name="source" value="roster">
+    <strong id="candidate-{{ candidate.pk }}">{{ candidate.email }}</strong>
+    <button type="submit" aria-describedby="candidate-{{ candidate.pk }}">Nominate as owner</button>
+  </form>
+  {% endfor %}
+  {% if candidates|length == 50 %}<p>Showing the first 50 invitations. See Client access for all invitations.</p>{% endif %}
+</div>
+{% endif %}
 <h3>Ownership nominations</h3>
 <div class="client-hub__ownership-list">{% for nomination in nominations %}<div><strong>{{ nomination.user.display_name }}</strong><span>{{ nomination.get_status_display }}</span></div>{% empty %}<p>No nominations.</p>{% endfor %}</div>
 <h3>Relinquishment requests</h3><div class="client-hub__ownership-list">{% for item in relinquishments %}<div><strong>{{ item.user.display_name }}</strong><span>{{ item.get_status_display }} · revision {{ item.ownership_revision }}{% if item.transfer %} · Replacement: {{ item.transfer.replacement.display_name }} · {{ item.transfer.get_status_display }}{% endif %}</span>

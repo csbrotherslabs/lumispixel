@@ -7,7 +7,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
-from django.conf import settings
+from .ownership_flags import management_enabled
 from apps.accounts.erasure import account_erasure_under_review
 from apps.notifications.services import notify_user
 from apps.notifications.models import Notification
@@ -23,27 +23,36 @@ from .invitation_views import _owned_gallery, _client_access_url
 from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, AccessToken, GalleryOwnershipTransfer, GalleryOwnershipRelinquishment
 
 
+def _single_value(request, key):
+    values = request.POST.getlist(key)
+    if len(values) > 1:
+        raise Http404
+    return values[0] if values else ""
+
+
 @login_required
 @require_POST
 @transaction.atomic
 def nominate_owner(request, gallery_id, invitation_id):
-    if not getattr(settings, 'GALLERY_OWNERSHIP_MANAGEMENT_ENABLED', False) or not request.user.can_login:
+    if not management_enabled() or not request.user.can_login:
         raise Http404
     gallery = _owned_gallery(request, gallery_id)
+    destination = (reverse("galleries:ownership_roster", args=[gallery.pk])
+                   if request.POST.get("source") == "roster" else _client_access_url(gallery))
     invitation = get_object_or_404(GalleryInvitation, gallery=gallery, pk=invitation_id)
     if invitation.status not in (GalleryInvitation.Status.PENDING, GalleryInvitation.Status.ACTIVE):
         raise Http404
     candidates = list(get_user_model().objects.filter(email__iexact=invitation.email, email_verified=True)[:2])
     if len(candidates) != 1 or not _available(gallery, candidates[0]):
         messages.error(request, "Ownership requires an active invitation and a verified client account.")
-        return redirect(_client_access_url(gallery))
+        return redirect(destination)
     user = get_object_or_404(get_user_model().objects.select_for_update(), pk=candidates[0].pk)
     if user.email.casefold() != invitation.email.casefold() or not _available(gallery, user) or account_erasure_under_review(user.pk):
         messages.error(request, "This client is not currently eligible to acquire ownership.")
-        return redirect(_client_access_url(gallery))
+        return redirect(destination)
     if GalleryClientOwner.objects.filter(gallery=gallery, user=user).exists():
         messages.info(request, "This client is already an owner.")
-        return redirect(_client_access_url(gallery))
+        return redirect(destination)
     nomination, created = GalleryOwnershipNomination.objects.get_or_create(
         gallery=gallery, user=user, defaults={"nominated_by": request.user})
     if created:
@@ -52,8 +61,11 @@ def nominate_owner(request, gallery_id, invitation_id):
         notify_user(recipient=user, category=Notification.Category.GALLERY,
             title="Gallery ownership invitation", message="Your photographer has invited you to accept shared gallery ownership.",
             action_url=reverse("galleries:ownership_review", args=[invitation.pk]), action_label="Review ownership")
+    elif nomination.status != GalleryOwnershipNomination.Status.PENDING:
+        messages.info(request, "This nomination has already closed. Ownership is unchanged.")
+        return redirect(destination)
     messages.info(request, "Ownership nomination recorded. The client must accept in their account.")
-    return redirect(_client_access_url(gallery))
+    return redirect(destination)
 
 
 @login_required
@@ -73,7 +85,7 @@ def ownership_review(request, invitation_id):
         "invitation": invitation, "nomination": nomination,
         "is_owner": GalleryClientOwner.objects.filter(gallery=invitation.gallery, user=request.user).exists(),
         "client_dashboard_shell": True,
-        "ownership_enabled": getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False),
+        "ownership_enabled": management_enabled(),
         "owner_count": GalleryClientOwner.objects.filter(gallery=invitation.gallery).count(),
         "current_request": current_request,
         "outgoing_transfer": GalleryOwnershipTransfer.objects.filter(request=current_request).first() if current_request else None,
@@ -85,7 +97,7 @@ def ownership_review(request, invitation_id):
 @require_POST
 @transaction.atomic
 def respond_ownership(request, invitation_id):
-    if not getattr(settings, 'GALLERY_OWNERSHIP_MANAGEMENT_ENABLED', False):
+    if not management_enabled():
         raise Http404
     invitation = get_object_or_404(available_invitations_for_user(request.user), pk=invitation_id)
     gallery = get_object_or_404(Gallery.objects.select_for_update(), pk=invitation.gallery_id)
@@ -93,7 +105,7 @@ def respond_ownership(request, invitation_id):
     if not _available(gallery, user) or not available_invitations_for_user(user).filter(pk=invitation.pk).exists():
         raise Http404
     nomination = get_object_or_404(GalleryOwnershipNomination.objects.select_for_update(), gallery=gallery, user=request.user)
-    action = request.POST.get("action")
+    action = _single_value(request, "action")
     if action not in ("accept", "decline"):
         raise Http404
     if nomination.status == GalleryOwnershipNomination.Status.PENDING:
@@ -129,10 +141,15 @@ def ownership_roster(request, gallery_id):
     return render(request, "galleries/ownership_roster.html", {
         "gallery": gallery,
         "deletion": deletion_panel(gallery, request.user, studio=True),
+        "candidates": gallery.invitations.filter(
+            status__in=(GalleryInvitation.Status.ACTIVE, GalleryInvitation.Status.PENDING)
+        ).exclude(email__in=gallery.client_owners.values("user__email")).exclude(
+            email__in=gallery.ownership_nominations.values("user__email")
+        ).order_by("email", "pk")[:50] if management_enabled() else (),
         "owners": gallery.client_owners.select_related("user").order_by("designated_at", "pk"),
         "nominations": gallery.ownership_nominations.select_related("user").order_by("-created_at", "-pk"),
         "relinquishments": gallery.ownership_relinquishments.select_related("user", "transfer", "transfer__replacement").order_by("-created_at", "-pk"),
-        "ownership_enabled": getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False),
+        "ownership_enabled": management_enabled(),
     })
 
 
@@ -141,7 +158,7 @@ def ownership_roster(request, gallery_id):
 @transaction.atomic
 def remove_personal_access(request, invitation_id):
     """Relinquish invited access, not gallery content or ownership."""
-    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+    if not management_enabled():
         raise Http404
     user = request.user
     invitation = get_object_or_404(available_invitations_for_user(user), pk=invitation_id)
@@ -151,7 +168,7 @@ def remove_personal_access(request, invitation_id):
     if GalleryClientOwner.objects.filter(gallery=gallery, user=user).exists():
         messages.error(request, "Registered owners must use the ownership relinquishment process.")
         return redirect("galleries:ownership_review", invitation_id=invitation.pk)
-    if request.POST.get("confirm") != "yes":
+    if request.POST.getlist("confirm") != ["yes"]:
         raise Http404
     invitations = list(GalleryInvitation.objects.select_for_update().filter(
         gallery=gallery, email__iexact=user.email))
@@ -179,7 +196,7 @@ def remove_personal_access(request, invitation_id):
 @transaction.atomic
 def request_ownership_relinquishment(request, invitation_id):
     """Record a request only; never reduce the approval quorum here."""
-    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+    if not management_enabled():
         raise Http404
     user = request.user
     invitation = get_object_or_404(available_invitations_for_user(user), pk=invitation_id)
@@ -187,7 +204,7 @@ def request_ownership_relinquishment(request, invitation_id):
     user = get_object_or_404(get_user_model().objects.select_for_update(), pk=user.pk)
     if not available_invitations_for_user(user).filter(pk=invitation.pk).exists():
         raise Http404
-    if not _available(gallery, user) or request.POST.get("confirm") != "yes":
+    if not _available(gallery, user) or request.POST.getlist("confirm") != ["yes"]:
         raise Http404
     get_object_or_404(GalleryClientOwner, gallery=gallery, user=user)
     record, created = GalleryOwnershipRelinquishment.objects.get_or_create(
@@ -209,7 +226,7 @@ def request_ownership_relinquishment(request, invitation_id):
 @require_POST
 @transaction.atomic
 def propose_ownership_transfer(request, invitation_id):
-    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+    if not management_enabled():
         raise Http404
     user = request.user
     invitation = get_object_or_404(available_invitations_for_user(user), pk=invitation_id)
@@ -217,10 +234,10 @@ def propose_ownership_transfer(request, invitation_id):
     user = get_object_or_404(get_user_model().objects.select_for_update(), pk=user.pk)
     if not available_invitations_for_user(user).filter(pk=invitation.pk).exists():
         raise Http404
-    if not _available(gallery, user) or request.POST.get("confirm") != "yes":
+    if not _available(gallery, user) or request.POST.getlist("confirm") != ["yes"]:
         raise Http404
     get_object_or_404(GalleryClientOwner, gallery=gallery, user=user)
-    email = request.POST.get("replacement_email", "").strip()
+    email = _single_value(request, "replacement_email").strip()
     candidates = list(get_user_model().objects.filter(email__iexact=email, email_verified=True)[:2])
     if len(candidates) != 1 or candidates[0].pk == user.pk or not _available(gallery, candidates[0]) or GalleryClientOwner.objects.filter(gallery=gallery, user=candidates[0]).exists():
         messages.error(request, "Choose an eligible invited client who is not already an owner.")
@@ -253,7 +270,7 @@ def propose_ownership_transfer(request, invitation_id):
 @require_POST
 @transaction.atomic
 def respond_ownership_transfer(request, invitation_id, transfer_id):
-    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+    if not management_enabled():
         raise Http404
     user = request.user
     invitation = get_object_or_404(available_invitations_for_user(user), pk=invitation_id)
@@ -266,7 +283,7 @@ def respond_ownership_transfer(request, invitation_id, transfer_id):
     transfer = get_object_or_404(GalleryOwnershipTransfer.objects.select_for_update(),
         pk=transfer_id, replacement=user, request__gallery=gallery, request__ownership_revision=gallery.ownership_revision,
         request__status=GalleryOwnershipRelinquishment.Status.PENDING)
-    action = request.POST.get("action")
+    action = _single_value(request, "action")
     if action not in ("accept", "decline"):
         raise Http404
     proposer = transfer.request.user
@@ -324,13 +341,13 @@ def _notice_review_outcome(gallery, record, transfer):
 @require_POST
 @transaction.atomic
 def withdraw_ownership_relinquishment(request, invitation_id, request_id):
-    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+    if not management_enabled():
         raise Http404
     invitation = get_object_or_404(available_invitations_for_user(request.user), pk=invitation_id)
     gallery = get_object_or_404(Gallery.objects.select_for_update(), pk=invitation.gallery_id)
     user = get_object_or_404(get_user_model().objects.select_for_update(), pk=request.user.pk)
     if (not available_invitations_for_user(user).filter(pk=invitation.pk).exists()
-            or not _available(gallery, user) or request.POST.get("confirm") != "yes"):
+            or not _available(gallery, user) or request.POST.getlist("confirm") != ["yes"]):
         raise Http404
     record = get_object_or_404(GalleryOwnershipRelinquishment.objects.select_for_update(),
                                pk=request_id, gallery=gallery)
@@ -359,17 +376,17 @@ def withdraw_ownership_relinquishment(request, invitation_id, request_id):
 @transaction.atomic
 def review_ownership_relinquishment(request, gallery_id, request_id):
     """Independent photographer review; never execute without current client consent."""
-    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+    if not management_enabled():
         raise Http404
     gallery = _owned_gallery(request, gallery_id)
     record = get_object_or_404(GalleryOwnershipRelinquishment.objects.select_for_update(),
                                gallery=gallery, pk=request_id)
     transfer = GalleryOwnershipTransfer.objects.select_for_update().filter(request=record).first()
-    action = request.POST.get("action")
-    if action not in ("approve", "reject") or request.POST.get("confirm") != "yes":
+    action = _single_value(request, "action")
+    if action not in ("approve", "reject") or request.POST.getlist("confirm") != ["yes"]:
         raise Http404
     # Bind review to the actual proposal, not a possibly obsolete roster page.
-    if request.POST.get("transfer_id", "") != (str(transfer.pk) if transfer else ""):
+    if _single_value(request, "transfer_id") != (str(transfer.pk) if transfer else ""):
         raise Http404
     user_ids = {request.user.pk, record.user_id}
     if transfer:
