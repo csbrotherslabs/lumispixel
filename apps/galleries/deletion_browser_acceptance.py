@@ -303,15 +303,17 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 self.assertEqual(card.locator(".gallery-role").inner_text().strip(), role)
                 self.assertEqual(card.locator(".client-hub__gallery-people").count(), 0)
                 toggle = card.locator("summary")
+                height = card.bounding_box()["height"]
                 toggle.press("Enter")
+                self.assertAlmostEqual(card.bounding_box()["height"], height, delta=1)
                 actions = card.locator(".gallery-options__list")
                 self.assertTrue(actions.is_visible())
                 for width in (320, 390, 768, 1024, 1440):
                     page.set_viewport_size({"width": width, "height": 900})
                     metrics = card.evaluate("""el => {
                         const box = el.getBoundingClientRect();
-                        const dialog = el.querySelector('dialog:modal');
-                        const menu = (dialog || el.querySelector('.gallery-options__list')).getBoundingClientRect();
+                        const facts = el.querySelector('.client-hub__gallery-facts').getBoundingClientRect();
+                        const menu = el.querySelector('.gallery-options__list').getBoundingClientRect();
                         const title = el.querySelector('h3').getBoundingClientRect();
                         const dots = el.querySelector('summary').getBoundingClientRect();
                         const cover = el.querySelector('.client-hub__gallery-cover').getBoundingClientRect();
@@ -323,21 +325,22 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                             toggleOffset: dots.left - title.left,
                             rightDelta: dots.right - title.right,
                             centerDelta: dots.top + dots.height / 2 - title.top - title.height / 2,
-                            modal: !!dialog,
+                            rightEdge: menu.right - dots.right,
+                            belowGap: menu.top - facts.top,
                             gap: dots.top - cover.bottom,
                             target: Math.min(dots.width, dots.height),
-                            menuOverlap: dialog ? Math.abs(menu.left + menu.right - innerWidth) : dots.bottom - menu.top,
+                            menuOverlap: dots.bottom - menu.top,
                             background: getComputedStyle(manage).backgroundColor,
                             manageHeight: button.height,
                             openHeight: open.height,
                             viewportOverflow: Math.max(-box.left, box.right - innerWidth),
-                            menuOverflow: dialog ? Math.max(-menu.left, -menu.top, menu.right - innerWidth, menu.bottom - innerHeight) : Math.max(box.left - menu.left, menu.right - box.right,
-                                                   menu.bottom - box.bottom),
+                            menuOverflow: Math.max(box.left - menu.left, menu.right - box.right),
                             scrollOverflow: el.scrollWidth - el.clientWidth,
                         };
                     }""")
                     with self.subTest(role=role, width=width):
-                        self.assertEqual(metrics["modal"], role == "Owner", metrics)
+                        self.assertLessEqual(abs(metrics["rightEdge"]), 1, metrics)
+                        self.assertLessEqual(metrics["belowGap"], 0, metrics)
                         self.assertLessEqual(metrics["gap"], 8, metrics)
                         self.assertGreaterEqual(metrics["target"], 44, metrics)
                         self.assertLessEqual(metrics["coverOverlap"], 1, metrics)
@@ -358,9 +361,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertTrue(guest.locator("#remove-access").is_visible())
             self.assertEqual(guest.locator("#gallery-deletion").count(), 0)
             toggle = owner.locator(".gallery-options summary")
-            close = owner.get_by_role("button", name="Close gallery actions")
-            close.click()
-            self.assertFalse(owner.locator("dialog:modal").is_visible())
+            owner.locator(".gallery-title-row h3").first.click()
+            self.assertFalse(owner.locator(".gallery-options__list").first.is_visible())
             toggle.press("Enter")
             owner.keyboard.press("Tab")
             first_action = owner.get_by_role("link", name="View gallery details", exact=True)
@@ -380,8 +382,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     "el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1"))
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
-            self.assertTrue(owner.locator(".gallery-modal:modal .gallery-options__list").is_visible())
-            self.assertFalse(owner.locator("details.gallery-options").evaluate("el => el.open"))
+            self.assertTrue(owner.locator("details.gallery-options[open] .gallery-options__list").is_visible())
+            self.assertEqual(owner.locator("dialog:modal").count(), 0)
             owner.get_by_role("link", name="View gallery details", exact=True).click()
             self.assertTrue(owner.url.endswith("#gallery-details"))
             self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name"])

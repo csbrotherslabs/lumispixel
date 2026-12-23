@@ -447,3 +447,7 @@ The shared card keeps a 44 px target with smaller dots and 6–8 px top padding.
 ### C.8 modal initialization (2026-12-23)
 
 Both client entry points request versioned card CSS and JS. A disclosure opened before deferred initialization now opens in the modal when the script arrives. Native inline access remains available without scripts. Chromium checks cover early click and reopen in isolation, plus the library and dashboard modal state in the card test.
+
+### C.8 anchored gallery actions (2026-12-23)
+
+Supersedes the centered dialog. The native disclosure floats 4 px below the title, aligned to the right of the title row. The photo and event information stays in place beneath it. Outside clicks, focus leaving the disclosure and Escape dismiss it with JavaScript. Without scripts the summary toggles the same action list. The browser journey checks placement, unchanged height, dismissal, permissions and navigation on the shared surfaces.

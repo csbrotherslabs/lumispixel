@@ -232,3 +232,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 gallery modal loading (2026-12-23)
 
 [Modal initialization](GALLERY_OWNERSHIP.md) updated for early interaction and cached assets. Reduced client card test passed in 10.806s, isolated early-open check and JS syntax passed. Windows confirmation pending. No activation, CI dispatch, merge or deployment.
+
+### C.8 anchored gallery actions (2026-12-23)
+
+[Card popover](GALLERY_OWNERSHIP.md) replaces the modal on dashboard and library. Reduced Chromium test_client_card_actions_and_ownership_layout passed in 11.325s and node --check static/js/client_dashboard.js passed. Windows review pending. No CI dispatch, merge or activation.
