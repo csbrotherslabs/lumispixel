@@ -136,3 +136,5 @@ required CI gates precede any merge. No PR, CI dispatch or production deployment
 ## Client dashboard / ownership checkpoint — 2026-12-23
 
 Draft PR #1218, feature/gallery-hover-regression. Dashboard archive/library implementation committed at f95e3e99; local migration and acceptance unverified. C.4.1 explicit ownership schema and read-only policy foundation added; see [ownership contract](GALLERY_OWNERSHIP.md). No ownership mutation or deletion approval exposed. Targeted tests authored, not executed. No manual CI dispatch or merge.
+
+C.4.1 owner-reported five tests passed (0.383s). C.4.2 initial nomination/acceptance endpoints and UI added, validation pending; see ownership contract. No manual CI or deployment.

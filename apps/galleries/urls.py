@@ -1,10 +1,13 @@
 from django.urls import path
 
-from . import access_views, account_views, download_views, invitation_views, views
+from . import access_views, account_views, download_views, invitation_views, ownership_views, views
 
 app_name = "galleries"
 
 urlpatterns = [
+    path("invite/<int:gallery_id>/<int:invitation_id>/nominate-owner/", ownership_views.nominate_owner, name="nominate_owner"),
+    path("my/invitations/<int:invitation_id>/ownership/", ownership_views.ownership_review, name="ownership_review"),
+    path("my/invitations/<int:invitation_id>/ownership/respond/", ownership_views.respond_ownership, name="respond_ownership"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/favorite/", views.owner_gallery_favorite, name="owner_gallery_favorite"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comment/", views.owner_gallery_comment, name="owner_gallery_comment"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comment-like/", views.owner_gallery_comment_like, name="owner_gallery_comment_like"),

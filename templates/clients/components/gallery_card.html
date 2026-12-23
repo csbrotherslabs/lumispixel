@@ -14,7 +14,7 @@
           </div>
           <div class="client-hub__gallery-body">
             <div>
-              <h3>{{ invitation.gallery.name }}</h3>
+              <h3>{{ invitation.gallery.name }}</h3><a href="{% url 'galleries:ownership_review' invitation.pk %}">Ownership &amp; access</a>
               <div class="client-hub__gallery-people"><div class="client-hub__gallery-photographer"><span>Photographer</span><strong>{{ invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name }}</strong></div><div class="client-hub__gallery-photographer"><span>Studio name</span><strong>{{ invitation.gallery.photographer.business_name|default:"Not set" }}</strong></div></div>
               <div class="client-hub__gallery-facts"><div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ invitation.gallery.image_count }}</strong><small>Photos</small></span></div><div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ invitation.gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div></div>
             </div>

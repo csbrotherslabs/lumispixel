@@ -77,6 +77,7 @@ class Gallery(models.Model):
         SCHEDULED = "scheduled", "Scheduled for Deletion"
         DELETION_PENDING = "deletion_pending", "Deletion Pending"
 
+    ownership_revision = models.PositiveBigIntegerField(default=0)
     public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     photographer = models.ForeignKey(
         "accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="galleries"
@@ -841,3 +842,20 @@ class GalleryClientOwner(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["gallery", "user"], name="gallery_client_owner_unique"),
         ]
+
+
+class GalleryOwnershipNomination(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="ownership_nominations")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="gallery_owner_nominations")
+    nominated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["gallery", "user"], name="gallery_owner_nomination_unique")]
