@@ -894,3 +894,53 @@ class GalleryOwnershipTransfer(models.Model):
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     responded_at = models.DateTimeField(null=True, blank=True)
+
+
+class GalleryDeletionRequest(models.Model):
+    """A proposal only. Keep evidence independently of gallery and account cascades."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending owner decisions"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        STALE = "stale", "Ownership changed"
+
+    submission_id = models.UUIDField(editable=False)
+    gallery = models.ForeignKey(Gallery, null=True, on_delete=models.SET_NULL, related_name="deletion_requests")
+    gallery_public_id = models.UUIDField(editable=False)
+    studio_id = models.PositiveBigIntegerField()
+    requester_id = models.UUIDField()
+    ownership_revision = models.PositiveBigIntegerField()
+    owner_snapshot = models.JSONField(editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["requester_id", "submission_id"], name="gallery_deletion_submission"),
+            models.UniqueConstraint(fields=["gallery"], condition=Q(status="pending"),
+                                    name="gallery_deletion_one_pending"),
+            models.CheckConstraint(condition=(
+                Q(status="pending", closed_at__isnull=True) |
+                Q(status__in=["withdrawn", "stale"], closed_at__isnull=False)
+            ), name="gallery_deletion_valid_state"),
+        ]
+
+
+class GalleryDeletionEvent(models.Model):
+    """Append one event per transition. No media keys, email addresses or free text."""
+
+    class Kind(models.TextChoices):
+        OPENED = "opened", "Opened"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        STALE = "stale", "Ownership changed"
+
+    request = models.ForeignKey(GalleryDeletionRequest, on_delete=models.PROTECT, related_name="events")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    actor_id = models.UUIDField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["request", "kind"], name="gallery_deletion_event_once"),
+        ]

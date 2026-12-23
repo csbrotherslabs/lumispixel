@@ -1,10 +1,13 @@
 from django.urls import path
 
+from . import deletion_requests
 from . import access_views, account_views, download_views, invitation_views, ownership_views, views
 
 app_name = "galleries"
 
 urlpatterns = [
+    path("my/invitations/<int:invitation_id>/deletion/", deletion_requests.request_gallery_deletion, name="request_gallery_deletion"),
+    path("my/invitations/<int:invitation_id>/deletion/<int:request_id>/withdraw/", deletion_requests.withdraw_gallery_deletion, name="withdraw_gallery_deletion"),
     path("my/invitations/<int:invitation_id>/relinquishment/<int:request_id>/withdraw/", ownership_views.withdraw_ownership_relinquishment, name="withdraw_ownership_relinquishment"),
     path("invite/<int:gallery_id>/ownership/<int:request_id>/review/", ownership_views.review_ownership_relinquishment, name="review_ownership_relinquishment"),
     path("my/invitations/<int:invitation_id>/propose-transfer/", ownership_views.propose_ownership_transfer, name="propose_ownership_transfer"),

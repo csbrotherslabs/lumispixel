@@ -14,16 +14,11 @@ from apps.notifications.models import Notification
 from django.views.decorators.http import require_GET, require_POST
 
 from .account_views import available_invitations_for_user
+from .ownership import ownership_access_available as _available
 from .activity import log_gallery_activity
+from .deletion_requests import invalidate_deletion_request
 from .invitation_views import _owned_gallery, _client_access_url
-from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, GalleryPermission, AccessToken, GalleryOwnershipTransfer, GalleryOwnershipRelinquishment
-
-
-def _available(gallery, user):
-    return (user.is_active and user.account_status == user.AccountStatus.ACTIVE and user.email_verified and user.has_client_profile and
-            user.client_profile.onboarding_completed and
-            available_invitations_for_user(user).filter(gallery=gallery).exists() and
-            not GalleryPermission.objects.filter(gallery=gallery, view_gallery=False).exists())
+from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, AccessToken, GalleryOwnershipTransfer, GalleryOwnershipRelinquishment
 
 
 @login_required
@@ -105,6 +100,7 @@ def respond_ownership(request, invitation_id):
                 defaults={"designated_by": nomination.nominated_by})
             if created:
                 Gallery.objects.filter(pk=gallery.pk).update(ownership_revision=F("ownership_revision") + 1)
+                invalidate_deletion_request(gallery)
             nomination.status = GalleryOwnershipNomination.Status.ACCEPTED
         else:
             nomination.status = GalleryOwnershipNomination.Status.DECLINED
@@ -409,6 +405,7 @@ def review_ownership_relinquishment(request, gallery_id, request_id):
             status=GalleryOwnershipNomination.Status.PENDING).update(
                 status=GalleryOwnershipNomination.Status.DECLINED, responded_at=timezone.now())
         Gallery.objects.filter(pk=gallery.pk).update(ownership_revision=F("ownership_revision") + 1)
+        invalidate_deletion_request(gallery)
     _close_relinquishment(record, reviewer, desired)
     _notice_review_outcome(gallery, record, transfer)
     messages.success(request, "Ownership review recorded.")

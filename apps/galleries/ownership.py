@@ -18,3 +18,13 @@ def relinquishment_eligible(gallery, user):
     """A conservative preflight, not authorization to mutate the roster."""
     owners = owner_ids(gallery)
     return user.pk in owners and len(owners) > 1
+
+
+def ownership_access_available(gallery, user):
+    from .account_views import available_invitations_for_user
+    from .models import GalleryPermission
+
+    return (user.is_active and user.account_status == user.AccountStatus.ACTIVE and user.email_verified and user.has_client_profile and
+            user.client_profile.onboarding_completed and
+            available_invitations_for_user(user).filter(gallery=gallery).exists() and
+            not GalleryPermission.objects.filter(gallery=gallery, view_gallery=False).exists())
