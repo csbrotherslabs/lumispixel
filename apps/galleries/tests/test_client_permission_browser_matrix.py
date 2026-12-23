@@ -138,6 +138,8 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
 
     def _open_photo_viewer(self):
         photo = self.page.locator(f"#photo-{self.photo.pk}")
+        photo.hover(position={"x": 5, "y": 5})
+        expect(photo.locator(".lp-photo-actions")).to_have_css("opacity", "1")
         photo.get_by_role("button", name="View photo full screen", exact=True).click()
         viewer = self.page.get_by_role("dialog", name="Photo viewer", exact=True)
         expect(viewer).to_be_visible()
