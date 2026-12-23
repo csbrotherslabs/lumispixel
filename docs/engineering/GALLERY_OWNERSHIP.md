@@ -1,0 +1,9 @@
+# Gallery ownership and personal access management
+
+C.4.1 foundation, 2026-12-23. Feature branch feature/gallery-hover-regression, draft PR 1218.
+
+Existing Gallery.photographer, CRM client, email invitations and access tokens remain unchanged. GalleryClientOwner is an explicit account-bound decision-rights record, unique per gallery/account. No automatic backfill or guest promotion. Ownership alone never grants media access. The read-only quorum includes all recorded owners, including unavailable accounts. Account deletion is protected while ownership exists; a compliant account erasure/relinquishment workflow must be implemented before enabling ownership mutations in production. No assignment UI, endpoint, approval or deletion execution is introduced in C.4.1.
+
+C.4.2 must implement tenant-scoped authorized designation, verified client acceptance, audit, and transactional ownership revision tracking. C.4.3 must distinguish archive from personal access revocation and address existing bearer tokens, sessions and reinvitation. C.4.4 must implement protected transfer/relinquishment and account erasure integration. C.5 must require unanimous authenticated approval from a nonempty verified ownership roster, invalidate stale approvals on ownership changes, prevent bypass via concurrent mutations, and preserve photographer retention review and independent statutory privacy review. No silence-as-consent. Existing photographer deletion paths must be inventoried before claiming the approval gate is universally enforced.
+
+Acceptance pending: migration graph and drift, targeted ownership tests, existing delivery authorization regression, account deletion integration, PostgreSQL concurrency qualification in later batches. No production activation.

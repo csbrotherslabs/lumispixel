@@ -132,3 +132,7 @@ required CI gates precede any merge. No PR, CI dispatch or production deployment
 - Owner reported insufficient visual differentiation. Increase regular dock to 68px width, 60px rows, 26px icons, 14px counters and 12px inset; strengthen separators. Preserve compact tile rules and interaction contracts. Updated browser geometry expectations; actual browser and cache verification remain pending. No CI dispatch, merge or deployment.
 
 - Owner requested slightly taller reaction rows, unchanged icon/count gap and centered favorite control. Regular rows now 66px; normalize form width, padding and centering and center icon/count wrappers. Compact dimensions retained. Browser assertions now check common horizontal centerline. Browser validation pending; no CI dispatch, merge or deployment.
+
+## Client dashboard / ownership checkpoint — 2026-12-23
+
+Draft PR #1218, feature/gallery-hover-regression. Dashboard archive/library implementation committed at f95e3e99; local migration and acceptance unverified. C.4.1 explicit ownership schema and read-only policy foundation added; see [ownership contract](GALLERY_OWNERSHIP.md). No ownership mutation or deletion approval exposed. Targeted tests authored, not executed. No manual CI dispatch or merge.

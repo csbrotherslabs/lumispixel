@@ -823,3 +823,21 @@ class AccessToken(models.Model):
     @classmethod
     def digest(cls, raw_token):
         return hashlib.sha256(raw_token.encode()).hexdigest()
+
+class GalleryClientOwner(models.Model):
+    """Explicit client decision rights, separate from delivery credentials.
+
+    Ownership records are retained on account removal; an unavailable owner
+    must never silently disappear from a future unanimous approval quorum.
+    """
+    gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="client_owners")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="gallery_ownerships")
+    designated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                      null=True, related_name="+")
+    designated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["gallery", "user"], name="gallery_client_owner_unique"),
+        ]
