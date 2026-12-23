@@ -2,7 +2,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.db import IntegrityError, transaction
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 
 from apps.accounts.models import ClientProfile, PhotographerProfile, User
@@ -12,8 +12,7 @@ from apps.galleries.models import (
 )
 
 
-@override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True, GALLERY_DELETION_REQUESTS_ENABLED=True)
-class GalleryDeletionRequestTests(TestCase):
+class DeletionFixtures:
     def setUp(self):
         self.studio = User.objects.create_user(email="studio@example.test", email_verified=True,
             primary_role=User.PrimaryRole.PHOTOGRAPHER, account_status=User.AccountStatus.ACTIVE)
@@ -38,6 +37,9 @@ class GalleryDeletionRequestTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return GalleryDeletionRequest.objects.get(pk=response.json()["request_id"])
 
+
+@override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True, GALLERY_DELETION_REQUESTS_ENABLED=True)
+class GalleryDeletionRequestTests(DeletionFixtures, TestCase):
     def test_complete_roster_and_retry_without_deletion(self):
         GalleryClientOwner.objects.create(gallery=self.gallery, user=self.other)
         User.objects.filter(pk=self.other.pk).update(email_verified=False)
@@ -132,3 +134,170 @@ class GalleryDeletionRequestTests(TestCase):
         self.assertIsNone(row.gallery_id)
         self.assertEqual(row.gallery_public_id, public_id)
         self.assertEqual(row.events.get().kind, "opened")
+
+    def vote(self, row, choice="approve", invitation=None, **changes):
+        url = reverse("galleries:decide_gallery_deletion", args=[(invitation or self.invite).pk, row.pk])
+        data = {"decision": choice, "confirm": "yes", "ownership_revision": "0"}
+        return self.client.post(url, data | changes)
+
+    def shared_request(self):
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.other)
+        return self.submit()
+
+    def test_every_owner_including_requester_must_approve(self):
+        row = self.shared_request()
+        self.assertFalse(row.decisions.exists())
+        self.client.force_login(self.other)
+        self.assertEqual(self.vote(row, invitation=self.second).json()["status"], "pending")
+        self.client.force_login(self.owner)
+        self.assertEqual(self.vote(row).json(), {"request_id": row.pk, "status": "review"})
+        self.assertEqual(row.decisions.count(), 2)
+        self.assertEqual(row.events.filter(kind="review").count(), 1)
+        self.gallery.refresh_from_db()
+        self.assertIsNone(self.gallery.deleted_at)
+        self.assertIsNone(self.gallery.scheduled_deletion_at)
+        self.assertFalse(GalleryStorageDeletion.objects.exists())
+
+    def test_single_owner_requires_explicit_consent_and_review_remains_open(self):
+        row = self.submit()
+        self.assertEqual(self.vote(row).json()["status"], "review")
+        self.assertEqual(self.vote(row).json()["status"], "review")
+        self.assertEqual(row.decisions.count(), 1)
+        self.assertEqual(row.events.filter(kind="review").count(), 1)
+        self.data["submission_id"] = str(uuid4())
+        self.assertEqual(self.client.post(self.url, self.data).status_code, 409)
+        url = reverse("galleries:withdraw_gallery_deletion", args=[self.invite.pk, row.pk])
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).json()["status"], "withdrawn")
+        self.assertEqual(self.vote(row).status_code, 404)
+
+    def test_rejection_closes_and_new_request_inherits_no_votes(self):
+        row = self.shared_request()
+        for _ in range(2):
+            self.assertEqual(self.vote(row, "reject").json()["status"], "rejected")
+        self.assertEqual(row.events.filter(kind="rejected", actor_id=self.owner.pk).count(), 1)
+        self.assertEqual(row.decisions.count(), 1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.vote(row, invitation=self.second).status_code, 404)
+        self.client.force_login(self.owner)
+        self.data["submission_id"] = str(uuid4())
+        self.assertFalse(self.submit().decisions.exists())
+
+    def test_repeated_and_conflicting_votes_do_not_change_consent(self):
+        row = self.shared_request()
+        for _ in range(2):
+            self.assertEqual(self.vote(row).json()["status"], "pending")
+        self.assertEqual(self.vote(row, "reject").status_code, 409)
+        self.assertEqual(row.decisions.get().choice, "approve")
+        self.assertEqual(GalleryActivity.objects.filter(gallery=self.gallery,
+            title="Gallery deletion approval recorded").count(), 1)
+
+    def test_decision_requires_post_csrf_flags_and_confirmation(self):
+        row = self.submit()
+        url = reverse("galleries:decide_gallery_deletion", args=[self.invite.pk, row.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.owner)
+        self.assertEqual(strict.post(url, self.data | {"decision": "approve"}).status_code, 403)
+        for flag in ("GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", "GALLERY_DELETION_REQUESTS_ENABLED"):
+            with self.settings(**{flag: False}):
+                self.assertEqual(self.vote(row).status_code, 404)
+        for change in ({"decision": ["approve", "reject"]}, {"decision": "yes"}, {"confirm": ""},
+                       {"ownership_revision": "1"}):
+            self.assertEqual(self.vote(row, **change).status_code, 404)
+        self.assertFalse(row.decisions.exists())
+
+    def test_guest_and_foreign_invitation_cannot_vote(self):
+        row = self.submit()
+        self.assertEqual(self.vote(row, invitation=self.second).status_code, 404)
+        self.client.force_login(self.other)
+        self.assertEqual(self.vote(row, invitation=self.second, owner_id=str(self.owner.pk)).status_code, 404)
+        self.assertFalse(row.decisions.exists())
+
+    def test_revision_and_snapshot_must_both_match(self):
+        row = self.submit()
+        Gallery.objects.filter(pk=self.gallery.pk).update(ownership_revision=1)
+        self.assertEqual(self.vote(row, ownership_revision="1").status_code, 404)
+        Gallery.objects.filter(pk=self.gallery.pk).update(ownership_revision=0)
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.other)
+        self.assertEqual(self.vote(row).status_code, 404)
+        self.assertFalse(row.decisions.exists())
+
+    def test_previous_voter_losing_access_blocks_review(self):
+        row = self.shared_request()
+        self.assertEqual(self.vote(row).status_code, 200)
+        GalleryInvitation.objects.filter(pk=self.invite.pk).update(status=GalleryInvitation.Status.DISABLED)
+        self.client.force_login(self.other)
+        self.assertEqual(self.vote(row, invitation=self.second).status_code, 409)
+        row.refresh_from_db()
+        self.assertEqual(row.status, "pending")
+        self.assertEqual(row.decisions.count(), 1)
+        self.assertEqual(self.vote(row, "reject", self.second).json()["status"], "rejected")
+
+    def test_review_invalidated_on_owner_acquisition(self):
+        row = self.submit()
+        self.assertEqual(self.vote(row).json()["status"], "review")
+        GalleryOwnershipNomination.objects.create(gallery=self.gallery, user=self.other, nominated_by=self.studio)
+        self.client.force_login(self.other)
+        response = self.client.post(reverse("galleries:respond_ownership", args=[self.second.pk]), {"action": "accept"})
+        self.assertEqual(response.status_code, 302)
+        row.refresh_from_db()
+        self.assertEqual(row.status, "stale")
+        self.assertEqual(row.decisions.count(), 1)
+
+    def test_database_rejects_duplicate_and_invalid_decisions(self):
+        row = self.submit()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            row.decisions.create(owner_id=self.owner.pk, choice="invalid")
+        self.assertEqual(self.vote(row).status_code, 200)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            row.decisions.create(owner_id=self.owner.pk, choice="reject")
+
+    def test_review_audit_failure_rolls_back_final_vote(self):
+        row = self.submit()
+        with patch("apps.galleries.deletion_requests._record", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.vote(row)
+        row.refresh_from_db()
+        self.assertEqual(row.status, "pending")
+        self.assertFalse(row.decisions.exists())
+        self.assertFalse(GalleryActivity.objects.filter(gallery=self.gallery,
+            title="Gallery deletion approval recorded").exists())
+
+
+@override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True, GALLERY_DELETION_REQUESTS_ENABLED=True)
+class GalleryDeletionConcurrencyTests(DeletionFixtures, TransactionTestCase):
+    def setUp(self):
+        from apps.billing.models import Plan
+
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        super().setUp()
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_approvals_enter_review_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import close_old_connections, connections
+
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.other)
+        row = self.submit()
+        barrier = Barrier(2, timeout=15)
+
+        def approve(user_id, invitation_id):
+            close_old_connections()
+            try:
+                client = Client()
+                client.force_login(User.objects.get(pk=user_id))
+                url = reverse("galleries:decide_gallery_deletion", args=[invitation_id, row.pk])
+                barrier.wait()
+                return client.post(url, {"confirm": "yes", "decision": "approve", "ownership_revision": "0"}).json()["status"]
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(approve, self.owner.pk, self.invite.pk)
+            second = pool.submit(approve, self.other.pk, self.second.pk)
+            self.assertCountEqual([first.result(timeout=30), second.result(timeout=30)], ["pending", "review"])
+        row.refresh_from_db()
+        self.assertEqual(row.status, "review")
+        self.assertEqual(row.decisions.count(), 2)
+        self.assertEqual(row.events.filter(kind="review").count(), 1)

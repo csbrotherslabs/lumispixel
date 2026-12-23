@@ -901,8 +901,12 @@ class GalleryDeletionRequest(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending owner decisions"
+        REVIEW = "review", "Awaiting photographer review"
+        REJECTED = "rejected", "Rejected"
         WITHDRAWN = "withdrawn", "Withdrawn"
         STALE = "stale", "Ownership changed"
+
+    OPEN_STATES = (Status.PENDING, Status.REVIEW)
 
     submission_id = models.UUIDField(editable=False)
     gallery = models.ForeignKey(Gallery, null=True, on_delete=models.SET_NULL, related_name="deletion_requests")
@@ -918,11 +922,11 @@ class GalleryDeletionRequest(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["requester_id", "submission_id"], name="gallery_deletion_submission"),
-            models.UniqueConstraint(fields=["gallery"], condition=Q(status="pending"),
-                                    name="gallery_deletion_one_pending"),
+            models.UniqueConstraint(fields=["gallery"], condition=Q(status__in=["pending", "review"]),
+                                    name="gallery_deletion_one_open"),
             models.CheckConstraint(condition=(
-                Q(status="pending", closed_at__isnull=True) |
-                Q(status__in=["withdrawn", "stale"], closed_at__isnull=False)
+                Q(status__in=["pending", "review"], closed_at__isnull=True) |
+                Q(status__in=["withdrawn", "stale", "rejected"], closed_at__isnull=False)
             ), name="gallery_deletion_valid_state"),
         ]
 
@@ -932,6 +936,8 @@ class GalleryDeletionEvent(models.Model):
 
     class Kind(models.TextChoices):
         OPENED = "opened", "Opened"
+        REVIEW = "review", "Awaiting photographer review"
+        REJECTED = "rejected", "Rejected"
         WITHDRAWN = "withdrawn", "Withdrawn"
         STALE = "stale", "Ownership changed"
 
@@ -943,4 +949,24 @@ class GalleryDeletionEvent(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["request", "kind"], name="gallery_deletion_event_once"),
+        ]
+
+
+
+class GalleryDeletionDecision(models.Model):
+    """One explicit, account-bound response per proposal, retained with the request."""
+
+    class Choice(models.TextChoices):
+        APPROVE = "approve", "Approve"
+        REJECT = "reject", "Reject"
+
+    request = models.ForeignKey(GalleryDeletionRequest, on_delete=models.PROTECT, related_name="decisions")
+    owner_id = models.UUIDField(editable=False)
+    choice = models.CharField(max_length=7, choices=Choice.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["request", "owner_id"], name="gallery_deletion_owner_vote"),
+            models.CheckConstraint(condition=Q(choice__in=["approve", "reject"]), name="gallery_deletion_choice"),
         ]
