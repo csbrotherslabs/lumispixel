@@ -142,3 +142,5 @@ C.4.1 owner-reported five tests passed (0.383s). C.4.2 initial nomination/accept
 C.4.2B: owner-reported foundation 5/5 passed (0.176s). Added default-off ownership mutation gate, scoped roster, transactional inbox notices and six workflow tests (unexecuted). Email and browser acceptance pending. No manual CI or deployment.
 
 C.4.2B owner-reported 11/11 passed (2.280s). C.4.3 initial guest access removal committed; three new tests pending, broader access and concurrency qualification outstanding. See ownership contract.
+
+C.4.3 owner-reported 14/14 passed. C.4.4A request foundation committed, migration 0047 and three tests pending. No actual ownership removal or transfer enabled.

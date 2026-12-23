@@ -859,3 +859,15 @@ class GalleryOwnershipNomination(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["gallery", "user"], name="gallery_owner_nomination_unique")]
+
+
+class GalleryOwnershipRelinquishment(models.Model):
+    """Durable request; no automatic authority to remove an owner."""
+    gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="ownership_relinquishments")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    ownership_revision = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["gallery", "user", "ownership_revision"],
+            name="gallery_relinquishment_revision_unique")]

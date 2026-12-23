@@ -12,3 +12,9 @@ def is_verified_client_owner(gallery, user):
     if not user.is_authenticated or not user.email_verified or not user.has_client_profile:
         return False
     return GalleryClientOwner.objects.filter(gallery=gallery, user=user).exists()
+
+
+def relinquishment_eligible(gallery, user):
+    """A conservative preflight, not authorization to mutate the roster."""
+    owners = owner_ids(gallery)
+    return user.pk in owners and len(owners) > 1

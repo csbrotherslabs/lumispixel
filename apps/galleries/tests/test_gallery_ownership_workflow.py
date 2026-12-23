@@ -101,3 +101,27 @@ class OwnershipWorkflowTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 404)
         self.client.force_login(self.studio)
         self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 404)
+
+
+    def test_relinquishment_request_retains_final_owner_and_is_idempotent(self):
+        from apps.galleries.models import GalleryOwnershipRelinquishment
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.user)
+        self.client.force_login(self.user)
+        url = reverse("galleries:request_ownership_relinquishment", args=[self.invitation.pk])
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 302)
+        self.assertEqual(GalleryOwnershipRelinquishment.objects.filter(gallery=self.gallery, user=self.user).count(), 1)
+        self.assertTrue(GalleryClientOwner.objects.filter(gallery=self.gallery, user=self.user).exists())
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 0)
+
+    def test_guest_cannot_request_relinquishment(self):
+        self.client.force_login(self.user)
+        url = reverse("galleries:request_ownership_relinquishment", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(url, {"confirm": "yes"}).status_code, 404)
+
+    def test_relinquishment_requires_confirmation(self):
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.user)
+        self.client.force_login(self.user)
+        url = reverse("galleries:request_ownership_relinquishment", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(url).status_code, 404)

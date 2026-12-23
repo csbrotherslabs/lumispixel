@@ -12,5 +12,6 @@
 <div class="client-hub__ownership-list">{% for owner in owners %}<div><strong>{{ owner.user.display_name }}</strong><span>Owner · {{ owner.designated_at|date:"M j, Y" }}</span></div>{% empty %}<p>No registered owners.</p>{% endfor %}</div>
 <h3>Ownership nominations</h3>
 <div class="client-hub__ownership-list">{% for nomination in nominations %}<div><strong>{{ nomination.user.display_name }}</strong><span>{{ nomination.get_status_display }}</span></div>{% empty %}<p>No nominations.</p>{% endfor %}</div>
+<h3>Relinquishment requests</h3><div class="client-hub__ownership-list">{% for item in relinquishments %}<div><strong>{{ item.user.display_name }}</strong><span>Review required · revision {{ item.ownership_revision }}</span></div>{% empty %}<p>No requests.</p>{% endfor %}</div>
 </section></div></main>
 {% endblock %}

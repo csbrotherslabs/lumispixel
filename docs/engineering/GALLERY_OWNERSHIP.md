@@ -21,3 +21,7 @@ C.4.2B local run: 10/11 passed; notification assertion counted all recipient not
 ## C.4.3 initial implementation
 
 Owner reported 11/11 tests passed (2.280s). Guest removal uses authenticated confirmed POST under existing default-off ownership feature guard. Locks gallery and matching invitation rows, disables all matching email invitations, revokes their tokens, declines pending nomination, logs activity and notifies studio. Registered owners blocked. Public access and already downloaded or previously signed media are not revoked by this operation. Existing disabled-invitation resend behavior remains; explicit reinvitation policy, alternate access paths, concurrent token issuance and signed media TTL qualification pending. Three regression tests authored, not run. No migration or deployment.
+
+## C.4.4A — request foundation
+
+Owner reported 14/14 tests passed (3.495s). Added revision-bound, idempotent relinquishment requests, client confirmation, studio roster and transactional audit/inbox notification. No roster mutation occurs, even for a final owner. Existing account deletion protection retained; new request records also protect account references pending erasure design. Transfer acceptance, withdrawal, review authorization, atomic execution, account erasure and deletion-request interlock remain mandatory before activation. Three tests authored, not executed. No manual CI or deployment.

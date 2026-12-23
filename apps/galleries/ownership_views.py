@@ -115,6 +115,7 @@ def ownership_roster(request, gallery_id):
         "gallery": gallery,
         "owners": gallery.client_owners.select_related("user").order_by("designated_at", "pk"),
         "nominations": gallery.ownership_nominations.select_related("user").order_by("-created_at", "-pk"),
+        "relinquishments": gallery.ownership_relinquishments.select_related("user").order_by("-created_at", "-pk"),
         "ownership_enabled": getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False),
     })
 
@@ -155,3 +156,31 @@ def remove_personal_access(request, invitation_id):
         action_url=_client_access_url(gallery), action_label="View client access")
     messages.success(request, "Gallery removed from your account. No photographs were deleted.")
     return redirect("clients:gallery-library")
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def request_ownership_relinquishment(request, invitation_id):
+    """Record a request only; never reduce the approval quorum here."""
+    if not getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False):
+        raise Http404
+    user = request.user
+    invitation = get_object_or_404(available_invitations_for_user(user), pk=invitation_id)
+    gallery = get_object_or_404(Gallery.objects.select_for_update(), pk=invitation.gallery_id)
+    if not _available(gallery, user) or request.POST.get("confirm") != "yes":
+        raise Http404
+    owner = get_object_or_404(GalleryClientOwner, gallery=gallery, user=user)
+    from .models import GalleryOwnershipRelinquishment
+    record, created = GalleryOwnershipRelinquishment.objects.get_or_create(
+        gallery=gallery, user=user, ownership_revision=gallery.ownership_revision)
+    if created:
+        log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
+            title="Client requested ownership relinquishment", actor=user,
+            actor_type=GalleryActivity.ActorType.CLIENT, related_object=record)
+        notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
+            title="Ownership relinquishment requested",
+            message="An owner requested relinquishment. Ownership remains unchanged pending governed review.",
+            action_url=reverse("galleries:ownership_roster", args=[gallery.pk]), action_label="View ownership")
+    messages.info(request, "Your request is recorded. You remain an owner until governed review is completed.")
+    return redirect("galleries:ownership_review", invitation_id=invitation.pk)
