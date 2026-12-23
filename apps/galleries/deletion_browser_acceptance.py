@@ -310,7 +310,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     page.set_viewport_size({"width": width, "height": 900})
                     metrics = card.evaluate("""el => {
                         const box = el.getBoundingClientRect();
-                        const menu = el.querySelector('.gallery-options__list').getBoundingClientRect();
+                        const dialog = el.querySelector('dialog:modal');
+                        const menu = (dialog || el.querySelector('.gallery-options__list')).getBoundingClientRect();
                         const title = el.querySelector('h3').getBoundingClientRect();
                         const dots = el.querySelector('summary').getBoundingClientRect();
                         const cover = el.querySelector('.client-hub__gallery-cover').getBoundingClientRect();
@@ -322,17 +323,23 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                             toggleOffset: dots.left - title.left,
                             rightDelta: dots.right - title.right,
                             centerDelta: dots.top + dots.height / 2 - title.top - title.height / 2,
-                            menuOverlap: dots.bottom - menu.top,
+                            modal: !!dialog,
+                            gap: dots.top - cover.bottom,
+                            target: Math.min(dots.width, dots.height),
+                            menuOverlap: dialog ? Math.abs(menu.left + menu.right - innerWidth) : dots.bottom - menu.top,
                             background: getComputedStyle(manage).backgroundColor,
                             manageHeight: button.height,
                             openHeight: open.height,
                             viewportOverflow: Math.max(-box.left, box.right - innerWidth),
-                            menuOverflow: Math.max(box.left - menu.left, menu.right - box.right,
+                            menuOverflow: dialog ? Math.max(-menu.left, -menu.top, menu.right - innerWidth, menu.bottom - innerHeight) : Math.max(box.left - menu.left, menu.right - box.right,
                                                    menu.bottom - box.bottom),
                             scrollOverflow: el.scrollWidth - el.clientWidth,
                         };
                     }""")
                     with self.subTest(role=role, width=width):
+                        self.assertEqual(metrics["modal"], role == "Owner", metrics)
+                        self.assertLessEqual(metrics["gap"], 8, metrics)
+                        self.assertGreaterEqual(metrics["target"], 44, metrics)
                         self.assertLessEqual(metrics["coverOverlap"], 1, metrics)
                         self.assertGreater(metrics["toggleOffset"], 0, metrics)
                         self.assertLessEqual(abs(metrics["rightDelta"]), 1, metrics)
@@ -351,7 +358,11 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertTrue(guest.locator("#remove-access").is_visible())
             self.assertEqual(guest.locator("#gallery-deletion").count(), 0)
             toggle = owner.locator(".gallery-options summary")
-            toggle.press("Tab")
+            close = owner.get_by_role("button", name="Close gallery actions")
+            close.click()
+            self.assertFalse(owner.locator("dialog:modal").is_visible())
+            toggle.press("Enter")
+            owner.keyboard.press("Tab")
             first_action = owner.get_by_role("link", name="View gallery details", exact=True)
             self.assertTrue(first_action.evaluate("el => el === document.activeElement"))
             owner.keyboard.press("Escape")
@@ -374,9 +385,11 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name"])
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
-            owner.get_by_role("button", name="Archive Shared", exact=True).click()
+            with owner.expect_navigation(wait_until="domcontentloaded"):
+                owner.get_by_role("button", name="Archive Shared", exact=True).click()
             owner.locator(".gallery-options summary").click()
-            owner.get_by_role("button", name="Restore Shared", exact=True).click()
+            with owner.expect_navigation(wait_until="domcontentloaded"):
+                owner.get_by_role("button", name="Restore Shared", exact=True).click()
             owner.locator(".gallery-options summary").click()
             owner.get_by_role("link", name="Request gallery deletion").click()
             self.assertTrue(owner.url.endswith("#gallery-deletion"))

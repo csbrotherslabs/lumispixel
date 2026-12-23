@@ -224,3 +224,7 @@ Moved gallery actions to the title row and photographer and studio fields to [Ga
 ### C.8 tablet gallery regression (2026-12-23)
 
 Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added layout diagnostics and respected reduced motion on client pages. Reduced browser suite passed 8/8 with theme imports. Windows confirmation pending. No activation, discretionary CI, merge or deployment.
+
+### C.8 gallery actions dialog (2026-12-23)
+
+[Shared card dialog](GALLERY_OWNERSHIP.md) and tighter title spacing. After a post-restore timeout, explicit navigation waits and early disclosure handling were added. Reduced PostgreSQL/Chromium rerun passed 8/8 in 73.972s. node --check static/js/client_dashboard.js passed. Windows review pending. No activation, discretionary CI, merge or deployment.

@@ -24,22 +24,26 @@
 })();
 
 (() => {
-  const menus = [...document.querySelectorAll('details.gallery-options')];
-  if (!menus.length) return;
-  function dismissOutside(event) {
-    for (const menu of menus) {
-      if (menu.open && !menu.contains(event.target)) menu.open = false;
-    }
-  }
-  document.addEventListener('click', dismissOutside);
-  document.addEventListener('focusin', dismissOutside);
-  for (const menu of menus) {
-    menu.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !menu.open) return;
+  if (typeof window.HTMLDialogElement?.prototype.showModal !== 'function') return;
+  document.querySelectorAll('details.gallery-options').forEach(menu => {
+    const dialog = menu.parentElement.querySelector('.gallery-modal');
+    if (!dialog) return;
+    const trigger = menu.querySelector('summary');
+    // Preserve a disclosure opened before this deferred script ran.
+    if (menu.open) return;
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    dialog.append(menu.querySelector('.gallery-options__list'));
+    trigger.addEventListener('click', event => {
       event.preventDefault();
-      event.stopPropagation();
-      menu.open = false;
-      menu.querySelector('summary').focus();
+      dialog.showModal();
     });
-  }
+    dialog.querySelector('button').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
+    dialog.addEventListener('close', () => trigger.focus({preventScroll: true}));
+  });
 })();

@@ -187,7 +187,7 @@
 .gallery-options summary {
   position:absolute; top:0; right:0; display:grid; place-items:center; list-style:none;
   width:44px; height:44px; border-radius:var(--lp-radius-pill); cursor:pointer;
-  color:var(--lp-text-secondary); font:700 16px/1 var(--lp-font-sans); letter-spacing:2px
+  color:var(--lp-text-secondary); font:600 12px/1 var(--lp-font-sans); letter-spacing:1px
 }
 .gallery-options summary::-webkit-details-marker { display:none }
 .gallery-options summary:hover,.gallery-options[open] summary { background:var(--lp-color-page); color:var(--lp-text-primary) }
@@ -219,3 +219,18 @@
     width:100%; justify-content:center; gap:8px; font-size:var(--lp-type-label)
   }
 }
+
+.client-hub .client-hub__gallery-body { padding-top:8px }
+@media(max-width:700px){.client-hub .client-hub__gallery-body { padding-top:6px }}
+.gallery-modal:not([open]) { display:none }
+.gallery-modal {
+  position:fixed; inset:0; margin:auto; width:min(400px,calc(100% - 32px)); max-height:85dvh;
+  overflow:auto; overscroll-behavior:contain; padding:12px; border:0; border-radius:16px;
+  background:var(--lp-color-surface); color:var(--lp-text-primary); box-shadow:0 18px 60px #0003
+}
+.gallery-modal::backdrop { background:rgb(24 20 18 / 45%) }
+html:has(.gallery-modal[open]) { overflow:hidden }
+.gallery-modal__header { display:flex; align-items:center; gap:8px; padding:0 0 8px 10px; border-bottom:1px solid var(--lp-color-border) }
+.gallery-modal__header strong { flex:1; overflow-wrap:anywhere; font:700 16px/1.35 var(--lp-font-sans) }
+.gallery-modal__header button { flex:none; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:var(--lp-color-page); color:inherit; font:400 22px/1 var(--lp-font-sans) }
+.gallery-modal .gallery-options__list { margin:6px 0 0; padding:0; border:0; box-shadow:none }

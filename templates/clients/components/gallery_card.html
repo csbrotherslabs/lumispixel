@@ -36,6 +36,12 @@
                     {% endif %}
                   </div>
                 </details>
+                <dialog class="gallery-modal" aria-labelledby="gallery-actions-{{ invitation.pk }}">
+                  <div class="gallery-modal__header">
+                    <strong id="gallery-actions-{{ invitation.pk }}">Gallery actions · {{ invitation.gallery.name }}</strong>
+                    <button type="button" aria-label="Close gallery actions" autofocus>×</button>
+                  </div>
+                </dialog>
               </div>
               <div class="client-hub__gallery-facts"><div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ invitation.gallery.image_count }}</strong><small>Photos</small></span></div><div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ invitation.gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div></div>
             </div>

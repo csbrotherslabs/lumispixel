@@ -439,3 +439,7 @@ The reduced PostgreSQL and Chromium environment passed all eight deletion_browse
 Loading the CSS imports from main.css reproduced the Windows Owner failure at 768 px. The inherited 28 px line height and 20 px vertical padding made Open gallery 48 px high beside a 44 px ownership action. Both now use a 1.35 line height with a 44 px minimum. The card test reports individual metrics by role and viewport, retains the one-pixel alignment tolerance and enforces the minimum height.
 
 Intermediate runs encountered unstable native controls without JavaScript. Client pages now respect reduced motion for document scrolling and transitions. The reduced PostgreSQL/Chromium harness with imported styles passed all eight tests in 87.485 seconds. Recheck on Windows with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2.
+
+### C.8 gallery actions dialog (2026-12-23)
+
+The shared card keeps a 44 px target with smaller dots and 6–8 px top padding. A native modal presents the existing scoped actions with a gallery name, close button, backdrop dismissal and Escape. The original disclosure works without JavaScript or dialog support and remains usable if opened before script initialization. Archive and restore checks wait for navigation. Verify both surfaces and keyboard focus on Windows with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2.
