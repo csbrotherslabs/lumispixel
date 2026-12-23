@@ -64,3 +64,48 @@
   border:1px solid var(--lp-color-border-strong); border-radius:var(--lp-radius-sm);
   background:var(--lp-color-surface); color:var(--lp-text-primary); font-size:16px;
 }
+
+/* Client ownership and access */
+.oa-page .client-hub__container { gap:var(--lp-space-4); max-width:970px }
+.oa-page .oa-heading a,.oa-page .oa-note,.oa-meta { display:flex; gap:var(--lp-space-2); align-items:center }
+.oa-page .oa-heading a { width:fit-content; min-height:44px; color:var(--lp-text-secondary); font-size:var(--lp-type-body-small); font-weight:600 }
+.oa-page .oa-heading h1 { margin-bottom:var(--lp-space-2); letter-spacing:-.035em }
+.oa-summary,.oa-panel {
+  display:grid; align-items:center; gap:var(--lp-space-5); padding:clamp(18px,3vw,30px);
+  border:1px solid var(--lp-color-border); border-radius:var(--lp-radius-lg);
+  background:var(--lp-color-surface); box-shadow:var(--lp-shadow-subtle)
+}
+.oa-page [id] { scroll-margin-top:110px }
+.oa-page :is(.oa-summary,.oa-panel,.gd-panel):target { border-color:var(--lp-color-brand-border); box-shadow:var(--lp-shadow-standard) }
+.oa-summary { grid-template-columns:104px minmax(0,1fr) auto }
+.oa-cover { display:grid; position:relative; place-items:center; overflow:hidden; height:88px; color:var(--lp-text-muted); background:var(--lp-gallery-panel); border-radius:var(--lp-radius-md); font-size:24px }
+.oa-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.oa-meta,.oa-summary .oa-expiry,.oa-page .oa-summary p,.oa-page .oa-note { font-size:var(--lp-type-body-small); color:var(--lp-text-secondary); flex-wrap:wrap }
+.oa-page .oa-summary h2 { margin:8px 0 3px; font-size:1.4rem }
+.oa-page .oa-summary p,.oa-page .oa-note { margin:0 }
+.oa-expiry { display:grid; gap:6px; border-left:1px solid var(--lp-color-border); padding:8px 0 8px var(--lp-space-6) }
+.oa-expiry strong { color:var(--lp-text-primary); font-size:var(--lp-type-body) }
+.oa-management,.oa-panel form,.oa-panel .oa-field { display:grid; gap:var(--lp-space-4); min-width:0; margin:0 }
+.oa-page .oa-note { align-items:baseline; flex-wrap:nowrap; padding-inline:4px }
+.oa-note i { color:var(--lp-text-success) }
+.oa-panel { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(24px,5vw,58px) }
+.oa-page .oa-panel h3 { font-size:1.1rem; line-height:1.35 }
+.oa-copy>:is(i,svg) { display:grid; place-items:center; width:38px; height:38px; border-radius:var(--lp-radius-md); background:var(--lp-gallery-panel); color:var(--lp-text-secondary); margin-bottom:14px; font-size:18px }
+#transfer-ownership .oa-copy>:is(i,svg) { color:var(--lp-text-brand); background:var(--lp-color-brand-subtle) }
+.oa-page .oa-panel p { font-size:14px; margin-bottom:0 }
+.oa-page .oa-panel label { display:flex; align-items:baseline; gap:10px; margin:0; font:500 14px/1.5 var(--lp-font-sans); color:var(--lp-text-secondary); letter-spacing:normal; text-transform:none; cursor:pointer }
+.oa-page .oa-panel .oa-field { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-weight:650; color:var(--lp-text-primary) }
+.oa-panel input[type=email] { width:100%; min-width:0; min-height:46px; padding:10px 13px; background:var(--lp-color-surface); border:1px solid var(--lp-color-border-strong); border-radius:var(--lp-radius-sm); font:400 16px/1.4 var(--lp-font-sans); color:var(--lp-text-primary) }
+.oa-page .oa-panel input[type=checkbox] { appearance:auto; width:17px; height:17px; flex:none; margin:0; align-self:flex-start; margin-top:2px; accent-color:var(--lp-text-brand) }
+.oa-panel .lp-button { justify-self:end; min-height:44px; white-space:normal; line-height:1.35 }
+.oa-panel .oa-controls { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap }
+.oa-page .gd-panel { margin:0 }
+@media(max-width:720px) {
+  .oa-summary { grid-template-columns:64px minmax(0,1fr); gap:14px }
+  .oa-cover { height:72px }
+  .oa-expiry { grid-column:1/-1; border:0; border-top:1px solid var(--lp-color-border); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:14px 0 0 }
+  .oa-panel { grid-template-columns:minmax(0,1fr); gap:20px }
+  .oa-panel .lp-button { width:100% }
+}
+.oa-page .oa-copy>svg { padding:9px }
+.oa-page .oa-cover img[hidden] { display:none }

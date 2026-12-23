@@ -321,7 +321,7 @@ python manage.py test apps.galleries.deletion_browser_acceptance --settings=conf
 python manage.py check_gallery_governance --strict
 ```
 
-Expect 24, 19, 63, 38, 51 and 7 cases respectively after the isolated profile update. Investigate skips or errors. Inspect all four baseline flags and record the five counts. Then use a dedicated CMD session.
+Expect 24, 19, 63, 38, 51 and 8 cases respectively after the isolated profile update. Investigate skips or errors. Inspect all four baseline flags and record the five counts. Then use a dedicated CMD session.
 
 ```bat
 set "LUMISPIXEL_GALLERY_UAT_STAGE=ownership"
@@ -407,3 +407,17 @@ The reduced PostgreSQL and Chromium harness reproduced the configuration error w
 ### C.8 multipart regression alignment — 2026-12-23
 
 The owner reported 4/4 Windows upload acceptance tests passing in 17.572 seconds. The separate 14-case multipart suite reported three errors. All three completion cases still patched the former byte reader. They now supply fresh seekable streams to the current view binding and check the object key and stream closure on success, invalid image bytes and MIME mismatch. Existing cleanup and quota assertions remain. All 14 passed in a reduced PostgreSQL harness with the repository multipart handlers and mocked provider calls. Repeat the Windows multipart command above before closing this gate.
+
+### C.8 client ownership page and gallery actions — 2026-12-23
+
+Windows multipart acceptance passed 14/14 in 14.155 seconds. The owner supplied a screenshot of the single-owner page and requested the shared dashboard and library card upgrade.
+
+Cards show Owner or Guest using a user-scoped existence check. The three-dot disclosure links to gallery details and management, preserves the existing CSRF-protected archive or restore form and uses the same visibility gate as the deletion panel. Owner transfer and relinquishment shortcuts require management. Guests can review personal access removal. Only eligible registered owners see deletion review. An existing open request replaces the new request shortcut with Review removal request. All sensitive links navigate to the existing review page and preserve explicit confirmation, ownership checks, unanimous consent and independent review. No role or request flags are supplied by the browser.
+
+The client page presents a gallery summary, role, viewing expiry and separate action forms. Test the dashboard and library at 320, 390, 768, 1024 and 1440 px. Verify native keyboard navigation, Escape focus return, archive and restore, owner and guest isolation, pending request visibility and both kill switches. In the dedicated UAT shell use the ownership stage first. After stopping the server, set LUMISPIXEL_GALLERY_UAT_STAGE to review, repeat the strict preflight and restart with the same isolated settings to see the request option. Execution must remain disabled.
+
+```bat
+python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
+python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py --settings=config.settings_test --noinput
+python manage.py test apps/galleries/tests --pattern=test_gallery_deletion_requests.py --settings=config.settings_test --noinput
+```

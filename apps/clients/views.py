@@ -15,7 +15,9 @@ from apps.notifications.models import Notification
 
 from .forms import ClientOnboardingProfileForm
 from .models import ClientGalleryArchive
-from apps.galleries.models import GalleryPermission
+from apps.galleries.models import GalleryClientOwner, GalleryDeletionRequest, GalleryPermission
+from apps.galleries.deletion_ui import deletion_review_enabled
+from apps.galleries.ownership_flags import management_enabled
 
 CLIENT_DESTINATION_ROUTE = "clients:dashboard"
 CLIENT_TOTAL_STEPS = 3
@@ -109,6 +111,7 @@ def dashboard(request):
         "saved_photos_url":"#saved-photos",
         "notification_count":counts["total"],
         "unread_notification_count":counts["unread"],
+        "ownership_enabled": management_enabled(), "deletion_enabled": deletion_review_enabled(user),
         "invited_galleries":invited_galleries,
         "invited_gallery_count":available.count(),
     })
@@ -123,8 +126,14 @@ def account_settings(request):
 def _client_gallery_queryset(user):
     denied = GalleryPermission.objects.filter(gallery_id=OuterRef("gallery_id"), view_gallery=False)
     archived = ClientGalleryArchive.objects.filter(user=user, gallery_id=OuterRef("gallery_id"))
-    return available_invitations_for_user(user).annotate(
-        is_archived=Exists(archived), view_denied=Exists(denied)
+    owners = GalleryClientOwner.objects.filter(user=user, gallery_id=OuterRef("gallery_id"))
+    invitations = available_invitations_for_user(user)
+    if deletion_review_enabled(user):
+        pending = GalleryDeletionRequest.objects.filter(
+            gallery_id=OuterRef("gallery_id"), status__in=GalleryDeletionRequest.OPEN_STATES)
+        invitations = invitations.annotate(has_open_removal=Exists(pending))
+    return invitations.annotate(
+        is_gallery_owner=Exists(owners), is_archived=Exists(archived), view_denied=Exists(denied)
     ).filter(view_denied=False).order_by("-invited_at", "-pk")
 
 
@@ -163,7 +172,8 @@ def gallery_library(request):
             Q(gallery__photographer__business_name__icontains=query))
     page = Paginator(galleries.order_by(*ordering[sort]), 12).get_page(request.GET.get("page"))
     return render(request, "clients/gallery_library.html", {
-        "client_dashboard_shell": True, "invited_galleries": _prepare_gallery_cards(page.object_list),
+        "client_dashboard_shell": True, "ownership_enabled": management_enabled(), "deletion_enabled": deletion_review_enabled(user),
+        "invited_galleries": _prepare_gallery_cards(page.object_list),
         "page_obj": page, "scope": scope, "query": query, "sort": sort,
         "total_count": counts["total"], "archived_count": counts["archived"],
         "active_count": counts["total"] - counts["archived"], "library": True,

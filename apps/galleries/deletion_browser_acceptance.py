@@ -287,3 +287,72 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.ownership_revision, 1)
         self.assertEqual(self.gallery.client_owners.get().user_id, self.other.pk)
+
+    def test_client_card_actions_and_ownership_layout(self):
+        from config.gallery_uat import stage_flags
+        from playwright.sync_api import sync_playwright
+
+        library = reverse("clients:gallery-library")
+        dashboard = reverse("clients:dashboard")
+        with self.settings(**stage_flags("review")), sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            owner = self.visit(browser, self.owner, dashboard)
+            guest = self.visit(browser, self.other, library, javascript=False)
+            for page, role in ((owner, "Owner"), (guest, "Guest")):
+                card = page.locator(".client-hub__gallery-card").first
+                self.assertEqual(card.locator(".gallery-role").inner_text().strip(), role)
+                toggle = card.locator("summary")
+                toggle.press("Enter")
+                actions = card.locator(".gallery-options__list")
+                self.assertTrue(actions.is_visible())
+                for width in (320, 390, 768, 1024, 1440):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    self.assertTrue(card.evaluate("""el => {
+                        const box = el.getBoundingClientRect();
+                        const menu = el.querySelector('.gallery-options__list').getBoundingClientRect();
+                        return box.left >= -1 && box.right <= innerWidth + 1 &&
+                            menu.left >= box.left && menu.right <= box.right && menu.bottom <= box.bottom &&
+                            el.scrollWidth <= el.clientWidth + 1;
+                    }"""), (role, width))
+                self.assertEqual(actions.locator('[href$="#gallery-deletion"]').count(), int(role == "Owner"))
+                self.assertEqual(actions.locator('[href$="#transfer-ownership"]').count(), int(role == "Owner"))
+                self.assertEqual(actions.locator('[href$="#remove-access"]').count(), int(role == "Guest"))
+            guest.get_by_role("link", name="Remove from my account").click()
+            self.assertTrue(guest.locator("#remove-access").is_visible())
+            self.assertEqual(guest.locator("#gallery-deletion").count(), 0)
+            owner.keyboard.press("Escape")
+            self.assertTrue(owner.locator(".gallery-options summary").evaluate("el => el === document.activeElement"))
+            owner.locator(".gallery-options summary").press("Enter")
+            owner.get_by_role("link", name="Transfer ownership", exact=True).click()
+            self.assertTrue(owner.url.endswith("#transfer-ownership"))
+            for width in (320, 390, 768, 1024, 1440):
+                owner.set_viewport_size({"width": width, "height": 900})
+                self.assertTrue(owner.locator(".oa-management").evaluate(
+                    "el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1"))
+            owner.goto(self.live_server_url + library)
+            owner.locator(".gallery-options summary").click()
+            owner.get_by_role("button", name="Archive Shared", exact=True).click()
+            owner.locator(".gallery-options summary").click()
+            owner.get_by_role("button", name="Restore Shared", exact=True).click()
+            owner.locator(".gallery-options summary").click()
+            owner.get_by_role("link", name="Request gallery deletion").click()
+            self.assertTrue(owner.url.endswith("#gallery-deletion"))
+            self.assertTrue(owner.locator("#gallery-deletion").is_visible())
+            with self.settings(**stage_flags("ownership")):
+                owner.goto(self.live_server_url + library)
+                self.assertEqual(owner.locator('[href$="#gallery-deletion"]').count(), 0)
+                self.assertEqual(owner.locator('[href$="#transfer-ownership"]').count(), 1)
+            with self.settings(**stage_flags("off")):
+                owner.reload()
+                self.assertEqual(owner.locator('[href$="#transfer-ownership"]').count(), 0)
+                self.assertEqual(owner.locator(".gallery-role").inner_text(), "Owner")
+            browser.close()
+        self.assertEqual(self.errors, [])
+        self.assertFalse(self.gallery.deletion_requests.exists())
+        self.assertFalse(self.gallery.ownership_relinquishments.exists())
+        self.submit()
+        response = self.client.get(library)
+        self.assertContains(response, "Review removal request")
+        self.assertNotContains(response, "Request gallery deletion")
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get(library), "Review removal request")

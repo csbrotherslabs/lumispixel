@@ -169,3 +169,37 @@
 @media(max-width:700px){.client-hub__archive-action{padding:6px;font-size:11px}}
 
 .client-hub__ownership-list{display:grid;gap:8px;margin:12px 0 24px}.client-hub__ownership-list>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px;border:1px solid var(--ch-line);border-radius:10px}.client-hub__ownership-list span{color:var(--ch-muted)}
+
+/* Shared dashboard and library cards */
+.client-hub__gallery-card { position:relative; font-family:var(--lp-font-sans) }
+.gallery-labels { position:absolute; inset:12px 64px auto 12px; display:flex; gap:6px; flex-wrap:wrap; align-items:center }
+.gallery-labels .client-hub__gallery-badge,.gallery-labels .gallery-role {
+  position:static; border-radius:var(--lp-radius-pill); font:700 11px/16px var(--lp-font-sans);
+  padding:6px 10px; box-shadow:var(--lp-shadow-subtle); background:var(--lp-color-surface); color:var(--lp-text-secondary)
+}
+.gallery-labels .gallery-role--owner { background:var(--lp-color-success-subtle); color:var(--lp-text-success) }
+.client-hub .gallery-options { position:absolute; z-index:3; inset:10px 10px auto auto; width:min(304px,calc(100% - 20px)); pointer-events:none }
+.gallery-options summary,.gallery-options__list { pointer-events:auto; background:var(--lp-color-surface); box-shadow:var(--lp-shadow-standard) }
+.gallery-options summary { display:grid; place-items:center; list-style:none; border-radius:50%; width:44px; height:44px; margin-left:auto; cursor:pointer; color:var(--lp-text-primary); font:700 16px/1 var(--lp-font-sans); letter-spacing:2px }
+.gallery-options summary::-webkit-details-marker { display:none }
+.gallery-options[open] summary { background:var(--lp-text-primary); color:var(--lp-text-inverse) }
+.gallery-options__list { margin-top:6px; padding:6px; border:1px solid var(--lp-color-border); border-radius:var(--lp-radius-md); box-shadow:var(--lp-shadow-elevated) }
+.gallery-options__list form { margin:0 }
+.client-hub .gallery-options__list :is(a,button),.client-hub .gallery-manage {
+  display:flex; align-items:center; gap:9px; min-height:44px; text-align:left; padding:8px 10px; width:100%;
+  border:0; border-radius:var(--lp-radius-sm); background:transparent; font:600 13px/1.35 var(--lp-font-sans);
+  text-transform:none; letter-spacing:normal; color:var(--lp-text-primary); cursor:pointer; text-decoration:none; white-space:normal
+}
+.client-hub .gallery-manage { width:auto; padding-inline:0; color:var(--lp-text-secondary) }
+.gallery-options__list :is(i,svg) { font-size:16px; flex:none; width:18px; text-align:center }
+.client-hub .gallery-options__list .gallery-options__danger { color:var(--lp-text-danger); border-top:1px solid var(--lp-color-border) }
+.client-hub .gallery-options__list :is(a,button):hover { background:var(--lp-color-page) }
+.client-hub .gallery-manage:hover { color:var(--lp-text-brand) }
+.client-hub .client-hub__gallery-card :is(summary,button,a):focus-visible { outline:3px solid var(--lp-text-brand); outline-offset:2px }
+
+.client-hub__gallery-footer { container-type:inline-size }
+@container (max-width: 300px) {
+  .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) {
+    width:100%; justify-content:center; gap:8px; font-size:var(--lp-type-label)
+  }
+}

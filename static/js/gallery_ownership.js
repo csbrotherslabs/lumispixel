@@ -15,3 +15,11 @@
     if (event.persisted && forms.length) window.location.reload();
   });
 })();
+
+(() => {
+  const cover = document.querySelector('.oa-cover img');
+  if (cover) {
+    cover.addEventListener('error', () => { cover.hidden = true; });
+    if (cover.complete && !cover.naturalWidth) cover.hidden = true;
+  }
+})();

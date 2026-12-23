@@ -17,12 +17,16 @@ from .models import Gallery, GalleryDeletionRequest
 from .ownership import owner_ids
 
 
+def deletion_review_enabled(user):
+    return (getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False) is True
+            and getattr(settings, "GALLERY_DELETION_REQUESTS_ENABLED", False) is True
+            and user.can_login and user.email_verified and user.account_status == user.AccountStatus.ACTIVE)
+
+
 def deletion_panel(gallery, user, *, studio=False, params=None):
     from django.core.paginator import Paginator
     from .asset_removal import LIMIT, eligible, enabled, fingerprint, resolve
-    if (getattr(settings, "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED", False) is not True
-            or getattr(settings, "GALLERY_DELETION_REQUESTS_ENABLED", False) is not True
-            or not user.can_login or not user.email_verified or user.account_status != user.AccountStatus.ACTIVE):
+    if not deletion_review_enabled(user):
         return None
     owners = owner_ids(gallery)
     if studio:
