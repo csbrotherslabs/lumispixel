@@ -204,3 +204,7 @@ From 63c436cc. Repaired local upload routing and isolated signed display deliver
 ### C.8 upload test isolation (2026-12-23)
 
 Corrected the Free storage allowance fixture after the Windows queue GET failed. [Upload acceptance evidence](GALLERY_OWNERSHIP.md) records the prior quota stub and reproduction with real quota checks. Reduced harness passed 4/4 in each order. Windows rerun pending. Test and documentation changes only. Discretionary CI frozen.
+
+### C.8 multipart acceptance (2026-12-23)
+
+Windows upload acceptance passed 4/4. Updated three outdated multipart test mocks and verified 14/14 in a reduced PostgreSQL harness. [Windows multipart rerun](GALLERY_OWNERSHIP.md) and manual acceptance remain pending. No runtime changes or discretionary CI.
