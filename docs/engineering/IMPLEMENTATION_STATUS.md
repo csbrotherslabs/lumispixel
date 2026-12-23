@@ -170,3 +170,7 @@ C.5.4 owner acceptance passed 128/128. Added role-scoped controls, approval prog
 ### C.5.6 — Integrated gallery deletion acceptance (2026-12-23)
 
 C.5.5 owner acceptance passed 136/136 at c10a9c84. Added receipt verification, eight security/concurrency tests and three explicit live Chromium scenarios. [Gallery ownership](GALLERY_OWNERSHIP.md) records coverage, limitations and commands. Isolated PostgreSQL 63 passed plus 3 × 8 repeat races, SQLite 55 passed with eight expected skips, Chromium 3 passed in a simplified shell. Full Windows acceptance pending (63 + 38 + 43 + 3). No flags changed, migration, discretionary CI, merge or deployment.
+
+### C.5.6 browser correction (2026-12-23)
+
+Windows 144/144 non-browser tests passed at 4383a6f3. Fixed client theme startup and gridless portfolio initialization after two Chromium failures. Isolated Chromium 3/3 with shared assets and two additional grid/slider checks passed. Full Windows browser rerun pending. See [gallery ownership](GALLERY_OWNERSHIP.md). CI freeze and activation restrictions unchanged.

@@ -166,3 +166,9 @@ python manage.py test apps.galleries.deletion_browser_acceptance --settings=conf
 ```
 
 Expect three browser passes and 147 total tests with no skips before local acceptance. Keep discretionary CI frozen. Required release gates, activation, merge and deployment remain separate decisions.
+
+### C.5.6 browser correction (2026-12-23)
+
+Windows at 4383a6f3 passed 63 + 38 + 43. Two of three browser scenarios failed the zero-page-error assertion. Client ownership already requests the lightweight client asset set. Its body must carry the client dashboard class so theme.js keeps navigation and skips absent marketing plug-ins (WOW, Swiper and others). The shared Isotope initializer must skip portfolio setup on pages with no grid while preserving independent slider effects. No page errors are filtered.
+
+Reproduced both reported errors with the shared scripts in the isolated live-server harness. After correction all three Chromium scenarios passed with the repository theme, plug-ins, styles and pointer markup in a simplified base. Separate Chromium checks exercised pages with and without a grid, slider event binding, load more and filter counts. Node syntax check passed. Rerun the explicit browser command above on Windows for full application acceptance. No changes to server authorization, deletion workflow, settings or schema.

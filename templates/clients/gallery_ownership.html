@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
 {% block extra_css %}{% include "galleries/_ownership_assets.html" %}{% endblock %}
 {% block content %}
