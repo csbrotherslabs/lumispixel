@@ -25,3 +25,7 @@ Owner reported 11/11 tests passed (2.280s). Guest removal uses authenticated con
 ## C.4.4A — request foundation
 
 Owner reported 14/14 tests passed (3.495s). Added revision-bound, idempotent relinquishment requests, client confirmation, studio roster and transactional audit/inbox notification. No roster mutation occurs, even for a final owner. Existing account deletion protection retained; new request records also protect account references pending erasure design. Transfer acceptance, withdrawal, review authorization, atomic execution, account erasure and deletion-request interlock remain mandatory before activation. Three tests authored, not executed. No manual CI or deployment.
+
+## C.4.4B — replacement consent
+
+Owner reported 17/17 tests passed (4.460s). Revision-bound one-to-one transfer proposal attached to relinquishment request. Only current owner proposes, only eligible invited non-owner replacement responds. Both use gallery row lock; stale revision rejects response. No roster mutation or transfer execution. One proposal per owner/revision; withdrawal/replacement/retry and governed execution remain C.4.4C. Revalidate both parties and current access before execution; pending/accepted consent alone cannot authorize deletion or account erasure. Five tests authored, not run. Default-off guard retained.

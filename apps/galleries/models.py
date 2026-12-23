@@ -871,3 +871,16 @@ class GalleryOwnershipRelinquishment(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["gallery", "user", "ownership_revision"],
             name="gallery_relinquishment_revision_unique")]
+
+
+class GalleryOwnershipTransfer(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    request = models.OneToOneField(GalleryOwnershipRelinquishment, on_delete=models.CASCADE, related_name="transfer")
+    replacement = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="gallery_transfer_offers")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)

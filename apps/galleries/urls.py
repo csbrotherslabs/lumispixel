@@ -5,6 +5,8 @@ from . import access_views, account_views, download_views, invitation_views, own
 app_name = "galleries"
 
 urlpatterns = [
+    path("my/invitations/<int:invitation_id>/propose-transfer/", ownership_views.propose_ownership_transfer, name="propose_ownership_transfer"),
+    path("my/invitations/<int:invitation_id>/transfer/<int:transfer_id>/respond/", ownership_views.respond_ownership_transfer, name="respond_ownership_transfer"),
     path("my/invitations/<int:invitation_id>/relinquish-ownership/", ownership_views.request_ownership_relinquishment, name="request_ownership_relinquishment"),
     path("my/invitations/<int:invitation_id>/remove-access/", ownership_views.remove_personal_access, name="remove_personal_access"),
     path("invite/<int:gallery_id>/ownership/", ownership_views.ownership_roster, name="ownership_roster"),

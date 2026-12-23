@@ -125,3 +125,52 @@ class OwnershipWorkflowTests(TestCase):
         self.client.force_login(self.user)
         url = reverse("galleries:request_ownership_relinquishment", args=[self.invitation.pk])
         self.assertEqual(self.client.post(url).status_code, 404)
+
+
+    def _transfer_fixture(self):
+        from apps.galleries.models import GalleryOwnershipTransfer
+        GalleryClientOwner.objects.create(gallery=self.gallery, user=self.user)
+        replacement = User.objects.create_user(email="replacement@example.com", email_verified=True, account_status=User.AccountStatus.ACTIVE)
+        ClientProfile.objects.update_or_create(user=replacement, defaults={"onboarding_completed": True})
+        invited = GalleryInvitation.objects.create(gallery=self.gallery, email=replacement.email, client_name="Replacement")
+        self.client.force_login(self.user)
+        url = reverse("galleries:propose_ownership_transfer", args=[self.invitation.pk])
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {"confirm": "yes", "replacement_email": replacement.email}).status_code, 302)
+        transfer = GalleryOwnershipTransfer.objects.get(request__gallery=self.gallery)
+        return replacement, transfer, reverse("galleries:respond_ownership_transfer", args=[invited.pk, transfer.pk])
+
+    def test_transfer_acceptance_preserves_roster(self):
+        replacement, transfer, url = self._transfer_fixture()
+        self.client.force_login(replacement)
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 302)
+        transfer.refresh_from_db()
+        self.assertEqual(transfer.status, "accepted")
+        self.assertEqual(list(GalleryClientOwner.objects.filter(gallery=self.gallery).values_list("user_id", flat=True)), [self.user.pk])
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 0)
+
+    def test_transfer_decline_preserves_roster(self):
+        replacement, transfer, url = self._transfer_fixture()
+        self.client.force_login(replacement)
+        self.client.post(url, {"action": "decline"})
+        transfer.refresh_from_db()
+        self.assertEqual(transfer.status, "declined")
+        self.assertEqual(GalleryClientOwner.objects.filter(gallery=self.gallery).count(), 1)
+
+    def test_stale_transfer_rejected(self):
+        replacement, transfer, url = self._transfer_fixture()
+        Gallery.objects.filter(pk=self.gallery.pk).update(ownership_revision=1)
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 404)
+
+    def test_wrong_recipient_cannot_respond(self):
+        replacement, transfer, url = self._transfer_fixture()
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(url, {"action": "accept"}).status_code, 404)
+
+    def test_guest_cannot_propose_transfer(self):
+        self.client.force_login(self.user)
+        url = reverse("galleries:propose_ownership_transfer", args=[self.invitation.pk])
+        self.assertEqual(self.client.post(url, {"confirm": "yes", "replacement_email": "other@example.com"}).status_code, 404)

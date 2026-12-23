@@ -144,3 +144,5 @@ C.4.2B: owner-reported foundation 5/5 passed (0.176s). Added default-off ownersh
 C.4.2B owner-reported 11/11 passed (2.280s). C.4.3 initial guest access removal committed; three new tests pending, broader access and concurrency qualification outstanding. See ownership contract.
 
 C.4.3 owner-reported 14/14 passed. C.4.4A request foundation committed, migration 0047 and three tests pending. No actual ownership removal or transfer enabled.
+
+C.4.4A owner-reported 17/17 passed. C.4.4B replacement consent committed, migration 0048 and five tests pending. Execution remains disabled; no manual CI or deployment.

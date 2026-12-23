@@ -14,6 +14,15 @@
 {% if ownership_enabled and is_owner %}
 <section class="client-hub__ownership-list"><h3>Request ownership relinquishment</h3><p>This requests a governed review. Your ownership and approval responsibilities remain unchanged until review is completed. A final owner needs an accepted replacement.</p><form method="post" action="{% url 'galleries:request_ownership_relinquishment' invitation.pk %}">{% csrf_token %}<label><input type="checkbox" name="confirm" value="yes" required> I wish to request relinquishment.</label><button class="client-hub__archive-action" type="submit">Submit request</button></form></section>
 {% endif %}
+{% if ownership_enabled and is_owner %}
+<section class="client-hub__ownership-list"><h3>Propose ownership transfer</h3>
+{% if outgoing_transfer %}<p>Replacement response: {{ outgoing_transfer.get_status_display }}. Ownership remains unchanged.</p>
+{% else %}<form method="post" action="{% url 'galleries:propose_ownership_transfer' invitation.pk %}" class="client-hub__library-filter">{% csrf_token %}<label>Invited client's email<input type="email" name="replacement_email" required maxlength="254"></label><label><input type="checkbox" name="confirm" value="yes" required> I consent to proposing a transfer.</label><button type="submit">Propose transfer</button></form>{% endif %}
+</section>{% endif %}
+{% if ownership_enabled %}{% for transfer in incoming_transfers %}
+<section class="client-hub__ownership-list"><h3>Ownership transfer invitation</h3><p>Accepting records your consent only. Ownership changes require governed review.</p>
+{% if transfer.status == 'pending' %}<form method="post" action="{% url 'galleries:respond_ownership_transfer' invitation.pk transfer.pk %}" class="client-hub__library-filter">{% csrf_token %}<button name="action" value="accept">Accept proposed transfer</button><button name="action" value="decline">Decline</button></form>{% else %}<p>{{ transfer.get_status_display }}</p>{% endif %}</section>
+{% endfor %}{% endif %}
 {% if ownership_enabled and not is_owner %}
 <section class="client-hub__ownership-list"><h3>Remove from my account</h3><p>This ends your invited access and invalidates your invitation links. It does not delete photographs or affect other clients. Public galleries may still be accessible publicly. Ask your photographer for a new invitation if you change your mind.</p>
 <form method="post" action="{% url 'galleries:remove_personal_access' invitation.pk %}">{% csrf_token %}<label><input type="checkbox" name="confirm" value="yes" required> I understand that my invited access will end.</label><button class="client-hub__archive-action" type="submit">Remove from my account</button></form></section>
