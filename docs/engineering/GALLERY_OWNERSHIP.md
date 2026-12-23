@@ -321,7 +321,7 @@ python manage.py test apps.galleries.deletion_browser_acceptance --settings=conf
 python manage.py check_gallery_governance --strict
 ```
 
-Expect 22, 19, 63, 38, 51 and 7 cases respectively on the C.7 baseline. Investigate skips or errors. Inspect all four baseline flags and record the five counts. Then use a dedicated CMD session.
+Expect 24, 19, 63, 38, 51 and 7 cases respectively after the isolated profile update. Investigate skips or errors. Inspect all four baseline flags and record the five counts. Then use a dedicated CMD session.
 
 ```bat
 set "LUMISPIXEL_GALLERY_UAT_STAGE=ownership"
@@ -329,6 +329,24 @@ python manage.py check_gallery_governance --strict --settings=config.settings_ga
 ```
 
 Stop with Ctrl+C before changing stages. Repeat the command with the stage set to review. Inspect the flag matrix before interacting. Use distinct browser profiles for a photographer and two verified, onboarded clients with active invitations to a published test gallery.
+
+#### Dedicated local database for developers using remote storage or pooling
+
+In a dedicated Windows CMD session, use the following sequence before starting the server when ordinary development settings use B2 or a remote database. Keep isolation set for every stage including rollback. Close the session after use. The fixed database lumispixel_uat must already exist on the same loopback PostgreSQL instance as the local tests. Use a synthetic database only.
+
+```bat
+set "LUMISPIXEL_GALLERY_UAT_ISOLATED=1"
+set "LUMISPIXEL_GALLERY_UAT_STAGE=ownership"
+python manage.py check --settings=config.settings_gallery_uat
+python manage.py migrate --settings=config.settings_gallery_uat --noinput
+python manage.py check_gallery_governance --strict --settings=config.settings_gallery_uat
+python manage.py prepare_gallery_uat --settings=config.settings_gallery_uat
+python manage.py runserver 127.0.0.1:8018 --settings=config.settings_gallery_uat --noreload
+```
+
+Stop on any error. Verify ownership alone is enabled. The profile uses TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER and TEST_DB_PASSWORD with local test defaults. It discards inherited pool options and remote storage configuration, uses local files under ~/.lumispixel-uat and requires DEBUG and dev storage environment. It never targets the test runner database. Do not put live data in the rehearsal environment.
+
+Run prepare_gallery_uat once. Enter a new disposable password twice in the hidden prompt. It creates studio@example.test, jessica@example.test and michael@example.test in a single transaction. It refuses existing accounts and never grants staff rights. These identities are already verified. Create a new synthetic gallery in the photographer workspace. Use in-app invitations and separate browser sessions. No external email is needed.
 
 ### C.8.3–C.8.7 — User acceptance checklist
 

@@ -53,6 +53,38 @@ class ActivationPolicyTests(SimpleTestCase):
             with self.assertRaises(ImproperlyConfigured):
                 runpy.run_module("config.settings_gallery_uat")
 
+    def test_isolated_profile_replaces_pooled_database_and_b2(self):
+        base = ModuleType("config.settings")
+        base.DEBUG, base.GALLERY_STORAGE_ENVIRONMENT = True, "dev"
+        base.GALLERY_STORAGE_BACKEND = base.USER_UPLOAD_STORAGE_BACKEND = "b2"
+        base.DATABASES = {"default": {"HOST": "remote", "OPTIONS": {"prepare_threshold": None}}}
+        base.MIDDLEWARE, base.STORAGES = [], {"contract_documents": {"BACKEND": "remote"}}
+        env = {"LUMISPIXEL_GALLERY_UAT_ISOLATED": "1", "TEST_DB_PASSWORD": "synthetic",
+               "LUMISPIXEL_GALLERY_UAT_STAGE": "ownership", "TEST_DB_NAME": "lumispixel_local"}
+        with patch.dict("sys.modules", {"config.settings": base}), patch.dict(os.environ, env, clear=True):
+            profile = runpy.run_module("config.settings_gallery_uat")
+            db = profile["DATABASES"]["default"]
+            self.assertEqual((db["HOST"], db["NAME"]), ("127.0.0.1", "lumispixel_uat"))
+            self.assertNotIn("OPTIONS", db)
+            self.assertEqual(profile["GALLERY_STORAGE_BACKEND"], "local")
+            self.assertEqual(profile["USER_UPLOAD_STORAGE_BACKEND"], "local")
+            self.assertNotIn("contract_documents", profile["STORAGES"])
+            self.assertEqual(base.DATABASES["default"]["HOST"], "remote")
+            self.assertIs(profile["GALLERY_DELETION_EXECUTION_ENABLED"], False)
+            for key, value in (("TEST_DB_HOST", "remote"), ("TEST_DB_PASSWORD", ""),
+                               ("TEST_DB_NAME", "lumispixel_uat"), ("TEST_DB_PORT", "0")):
+                with patch.dict(os.environ, {key: value}), self.assertRaises(ImproperlyConfigured):
+                    runpy.run_module("config.settings_gallery_uat")
+            base.DEBUG = False
+            with self.assertRaises(ImproperlyConfigured):
+                runpy.run_module("config.settings_gallery_uat")
+
+    def test_seed_refuses_ordinary_test_settings(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        with self.assertRaisesMessage(CommandError, "isolated gallery UAT"):
+            call_command("prepare_gallery_uat")
+
     def test_reject_nonlocal_targets(self):
         for change in (dict(debug=False), dict(environment="prod"), dict(storage="b2"), dict(uploads="b2"),
                        *(dict(database=self.local["database"] | override) for override in (

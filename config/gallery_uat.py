@@ -32,3 +32,17 @@ def loopback_only(get_response):
             return HttpResponseForbidden()
         return get_response(request)
     return middleware
+
+
+def isolated_database(env):
+    """Use the existing local PostgreSQL login, never its normal or test database."""
+    host = env.get("TEST_DB_HOST", "127.0.0.1")
+    port = env.get("TEST_DB_PORT", "5432")
+    user = env.get("TEST_DB_USER", "lumispixel_test")
+    password = env.get("TEST_DB_PASSWORD")
+    if (host not in (*LOOPBACK, "localhost") or not user or not password
+            or not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535
+            or env.get("TEST_DB_NAME") == "lumispixel_uat"):
+        raise ImproperlyConfigured("Gallery UAT needs a separate database and local TEST_DB credentials.")
+    return {"ENGINE": "django.db.backends.postgresql", "NAME": "lumispixel_uat",
+            "HOST": host, "PORT": port, "USER": user, "PASSWORD": password}
