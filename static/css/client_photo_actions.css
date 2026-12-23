@@ -118,6 +118,26 @@
  }
  .lp-photo-actions .lp-photo-control__count{font-size:11px}
 }
+/* Mobile gallery dock: compact geometry regardless of photo column width.
+   Search retains its dedicated accessible sizing. */
+@media(max-width:900px){
+ [data-client-photo] .lp-photo-actions,
+ [data-client-photo]:hover .lp-photo-actions,
+ [data-client-photo]:focus-within .lp-photo-actions{
+  inset:auto 5px 5px auto!important;width:44px!important;
+  max-width:calc(100% - 10px);max-height:calc(100% - 10px);
+  padding:2px;border-radius:10px;
+ }
+ [data-client-photo] .lp-photo-actions .lp-photo-control{
+  height:44px!important;min-height:44px!important;max-height:44px;
+  gap:3px;padding:2px 1px!important;
+ }
+ [data-client-photo] .lp-photo-actions .lp-photo-control__circle,
+ [data-client-photo] .lp-photo-actions .lp-photo-action__icon{
+  width:18px;height:18px;
+ }
+ .lp-photo-actions .lp-photo-control__count{font-size:11px}
+}
 /* Dedicated search keeps the existing accessible 44px target at all widths. */
 .lp-search-page [data-client-photo] .lp-photo-actions{
  width:68px!important;min-width:56px;
