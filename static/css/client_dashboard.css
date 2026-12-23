@@ -138,3 +138,17 @@
 .client-hub__gallery-facts strong,.client-hub__gallery-facts small{margin:0;line-height:1.15}
 .client-hub__gallery-facts span{display:grid;gap:1px}
 @media(max-width:700px){.client-hub__gallery-people{gap:5px;margin:8px 0}.client-hub__gallery-people .client-hub__gallery-photographer+div{padding-left:5px}.client-hub__gallery-people strong{font-size:11px}}
+
+/* All gallery metadata dividers share the exact card midpoint. */
+.client-hub__gallery-people,.client-hub__gallery-facts,.client-hub__gallery-body dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:0}
+.client-hub__gallery-body dl{width:100%;row-gap:0}
+.client-hub__gallery-body dl>div+div{border-left:1px solid var(--ch-line);padding-left:10px}
+.client-hub__gallery-facts{padding-inline:0}
+.client-hub__gallery-facts>div{padding-left:10px}
+.client-hub__gallery-facts>div+div{padding-left:10px}
+.client-hub__gallery-badge{padding:3px 8px;line-height:1.2}
+@media(max-width:700px){
+.client-hub__gallery-people,.client-hub__gallery-facts,.client-hub__gallery-body dl{column-gap:0}
+.client-hub__gallery-body dl>div+div,.client-hub__gallery-facts>div,.client-hub__gallery-facts>div+div{padding-left:5px}
+.client-hub__gallery-badge{padding:2px 6px}
+}
