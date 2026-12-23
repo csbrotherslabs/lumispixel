@@ -215,4 +215,4 @@ From 5dda940c. Owner reported 14/14 Windows multipart tests passed. Redesigned t
 
 ### C.8 gallery keyboard regression (2026-12-23)
 
-Fixed shared account dropdown focus theft and scoped Escape to the active gallery disclosure. [Reproduction and evidence](GALLERY_OWNERSHIP.md) include eight passing reduced browser tests. Windows verification pending. No activation, discretionary CI, merge or deployment.
+Fixed shared account dropdown focus theft and scoped Escape to the active gallery disclosure. [Reproduction and evidence](GALLERY_OWNERSHIP.md) include eight passing reduced browser tests. Owner-reported Windows browser verification passed 8/8 in 139.225 seconds. Resume manual owner and guest acceptance. No activation, discretionary CI, merge or deployment.
