@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}All galleries | LumisPixel{% endblock %}
+{% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}">{% endblock %}
+{% block content %}
+<section class="client-hub" aria-labelledby="library-title"><div class="container client-hub__container">
+<section class="client-hub__galleries">
+<div class="client-hub__section-heading"><h1 id="library-title">All galleries</h1><a href="{% url 'clients:dashboard' %}">Back to dashboard</a></div>
+<form method="get" class="client-hub__library-filter">
+<label>Search galleries<input type="search" name="q" value="{{ query }}" maxlength="200"></label>
+<label>Status<select name="scope"><option value="all"{% if scope == 'all' %} selected{% endif %}>All ({{ total_count }})</option><option value="active"{% if scope == 'active' %} selected{% endif %}>Active ({{ active_count }})</option><option value="archived"{% if scope == 'archived' %} selected{% endif %}>Archived ({{ archived_count }})</option></select></label>
+<label>Sort<select name="sort"><option value="recent"{% if sort == 'recent' %} selected{% endif %}>Most recent</option><option value="oldest"{% if sort == 'oldest' %} selected{% endif %}>Oldest</option><option value="name"{% if sort == 'name' %} selected{% endif %}>Name</option></select></label>
+<button type="submit">Apply</button>
+</form>
+<div class="client-hub__gallery-grid">{% for invitation in invited_galleries %}{% include "clients/components/gallery_card.html" %}{% empty %}<p class="client-hub__empty">No matching galleries.</p>{% endfor %}</div>
+{% if page_obj.paginator.num_pages > 1 %}<nav class="client-hub__pagination" aria-label="Gallery pages">{% if page_obj.has_previous %}<a href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section></div></section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}" defer></script>{% endblock %}

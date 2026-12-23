@@ -1,9 +1,12 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Q
-from django.shortcuts import redirect, render
+from django.db.models import Count, Q, Exists, OuterRef
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.contrib import messages
+from django.shortcuts import redirect, render, get_object_or_404
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.models import ClientProfile
 from apps.accounts.onboarding import get_client_onboarding_resume_url
@@ -11,6 +14,8 @@ from apps.galleries.account_views import available_invitations_for_user
 from apps.notifications.models import Notification
 
 from .forms import ClientOnboardingProfileForm
+from .models import ClientGalleryArchive
+from apps.galleries.models import GalleryPermission
 
 CLIENT_DESTINATION_ROUTE = "clients:dashboard"
 CLIENT_TOTAL_STEPS = 3
@@ -92,11 +97,8 @@ def dashboard(request):
     if not profile.onboarding_completed:return redirect("clients:setup-dashboard")
     display_name=profile.display_name or user.first_name or user.display_name
     notifications=Notification.objects.filter(recipient=user)
-    invited_galleries=list(available_invitations_for_user(user))
-    for invitation in invited_galleries:
-        invitation.account_access_url=reverse("galleries:client_account_gallery_access", args=[invitation.pk])
-        photographer=invitation.gallery.photographer
-        invitation.studio_name=photographer.business_name or photographer.display_name or photographer.user.display_name
+    available = _client_gallery_queryset(user)
+    invited_galleries = _prepare_gallery_cards(available.filter(is_archived=False)[:6])
     counts = notifications.aggregate(total=Count("pk"), unread=Count("pk", filter=Q(is_read=False)))
     request._notification_unread = (user.pk, counts["unread"])
     return render(request,"clients/dashboard.html",{
@@ -108,7 +110,7 @@ def dashboard(request):
         "notification_count":counts["total"],
         "unread_notification_count":counts["unread"],
         "invited_galleries":invited_galleries,
-        "invited_gallery_count":len(invited_galleries),
+        "invited_gallery_count":available.count(),
     })
 
 @login_required
@@ -116,3 +118,72 @@ def dashboard(request):
 def account_settings(request):
     """Backward-compatible client URL; personal settings now live at account level."""
     return redirect("accounts:account-settings")
+
+
+def _client_gallery_queryset(user):
+    denied = GalleryPermission.objects.filter(gallery_id=OuterRef("gallery_id"), view_gallery=False)
+    archived = ClientGalleryArchive.objects.filter(user=user, gallery_id=OuterRef("gallery_id"))
+    return available_invitations_for_user(user).annotate(
+        is_archived=Exists(archived), view_denied=Exists(denied)
+    ).filter(view_denied=False).order_by("-invited_at", "-pk")
+
+
+def _prepare_gallery_cards(queryset):
+    invitations = list(queryset)
+    for invitation in invitations:
+        invitation.account_access_url = reverse("galleries:client_account_gallery_access", args=[invitation.pk])
+        photographer = invitation.gallery.photographer
+        invitation.studio_name = photographer.business_name or photographer.display_name or photographer.user.display_name
+    return invitations
+
+
+@login_required
+@require_GET
+def gallery_library(request):
+    user = request.user
+    if not user.has_client_profile:
+        return redirect("accounts:post-login-redirect")
+    if not user.client_profile.onboarding_completed:
+        return redirect("clients:setup-dashboard")
+    galleries = _client_gallery_queryset(user)
+    scope = request.GET.get("scope", "all")
+    if scope not in ("all", "active", "archived"):
+        scope = "all"
+    query = request.GET.get("q", "").strip()[:200]
+    sort = request.GET.get("sort", "recent")
+    ordering = {"recent": ("-invited_at", "-pk"), "oldest": ("invited_at", "pk"), "name": ("gallery__name", "pk")}
+    if sort not in ordering:
+        sort = "recent"
+    counts = galleries.aggregate(total=Count("pk"), archived=Count("pk", filter=Q(is_archived=True)))
+    if scope != "all":
+        galleries = galleries.filter(is_archived=scope == "archived")
+    if query:
+        galleries = galleries.filter(Q(gallery__name__icontains=query) |
+            Q(gallery__photographer__display_name__icontains=query) |
+            Q(gallery__photographer__business_name__icontains=query))
+    page = Paginator(galleries.order_by(*ordering[sort]), 12).get_page(request.GET.get("page"))
+    return render(request, "clients/gallery_library.html", {
+        "client_dashboard_shell": True, "invited_galleries": _prepare_gallery_cards(page.object_list),
+        "page_obj": page, "scope": scope, "query": query, "sort": sort,
+        "total_count": counts["total"], "archived_count": counts["archived"],
+        "active_count": counts["total"] - counts["archived"], "library": True,
+    })
+
+
+@login_required
+@require_POST
+def gallery_archive(request, invitation_id):
+    user = request.user
+    if not user.has_client_profile or not user.client_profile.onboarding_completed:
+        raise Http404
+    invitation = get_object_or_404(_client_gallery_queryset(user), pk=invitation_id)
+    action = request.POST.get("action")
+    if action == "archive":
+        ClientGalleryArchive.objects.get_or_create(user=user, gallery_id=invitation.gallery_id)
+        messages.success(request, "Gallery archived. You can restore it from All galleries.")
+    elif action == "restore":
+        ClientGalleryArchive.objects.filter(user=user, gallery_id=invitation.gallery_id).delete()
+        messages.success(request, "Gallery restored to your active collection.")
+    else:
+        raise Http404
+    return redirect("clients:gallery-library" if request.POST.get("source") == "library" else "clients:dashboard")

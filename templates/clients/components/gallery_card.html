@@ -1,0 +1,27 @@
+<article class="client-hub__gallery-card">
+          <div class="client-hub__gallery-cover">
+            {% with cover_url=invitation.gallery.cover_delivery_url %}
+              {% if cover_url %}
+              <img src="{{ cover_url }}" alt="" loading="lazy" decoding="async"
+                   data-client-gallery-image
+                   data-cover-x="{{ invitation.gallery.cover_position_x|default_if_none:50 }}"
+                   data-cover-y="{{ invitation.gallery.cover_position_y|default_if_none:50 }}"
+                   data-cover-zoom="{{ invitation.gallery.cover_zoom|default:100 }}">
+              {% endif %}
+              <span class="client-hub__gallery-placeholder"{% if cover_url %} hidden{% endif %}><i class="bi bi-images" aria-hidden="true"></i><span>Cover unavailable</span></span>
+            {% endwith %}
+            <span class="client-hub__gallery-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i> Private{% if invitation.is_archived %} · Archived{% endif %}</span>
+          </div>
+          <div class="client-hub__gallery-body">
+            <div>
+              <h3>{{ invitation.gallery.name }}</h3>
+              <div class="client-hub__gallery-people"><div class="client-hub__gallery-photographer"><span>Photographer</span><strong>{{ invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name }}</strong></div><div class="client-hub__gallery-photographer"><span>Studio name</span><strong>{{ invitation.gallery.photographer.business_name|default:"Not set" }}</strong></div></div>
+              <div class="client-hub__gallery-facts"><div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ invitation.gallery.image_count }}</strong><small>Photos</small></span></div><div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ invitation.gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div></div>
+            </div>
+            <dl>
+              <div><dt>Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y" }}</dd></div>
+              <div><dt>Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
+            </dl>
+            <div class="client-hub__gallery-footer"><form method="post" action="{% url 'clients:gallery-archive' invitation.pk %}">{% csrf_token %}<input type="hidden" name="source" value="{% if library %}library{% else %}dashboard{% endif %}"><button class="client-hub__archive-action" type="submit" name="action" value="{% if invitation.is_archived %}restore{% else %}archive{% endif %}" aria-label="{% if invitation.is_archived %}Restore{% else %}Archive{% endif %} {{ invitation.gallery.name }}"><i class="bi bi-archive" aria-hidden="true"></i> {% if invitation.is_archived %}Restore{% else %}Archive{% endif %}</button></form><a class="client-hub__gallery-open" href="{{ invitation.account_access_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open gallery: {{ invitation.gallery.name }} (opens in a new tab)">Open gallery <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+          </div>
+        </article>
