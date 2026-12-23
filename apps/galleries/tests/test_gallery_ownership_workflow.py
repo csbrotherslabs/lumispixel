@@ -26,7 +26,7 @@ class OwnershipWorkflowTests(TestCase):
     def test_nomination_and_acceptance_idempotent(self):
         self.nominate_client()
         self.client.post(self.nominate)
-        self.assertEqual(Notification.objects.filter(recipient=self.user).count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.user, category=Notification.Category.GALLERY, title="Gallery ownership invitation", action_url=reverse("galleries:ownership_review", args=[self.invitation.pk])).count(), 1)
         self.assertFalse(GalleryClientOwner.objects.exists())
         self.client.force_login(self.user)
         for _ in range(2):
@@ -34,7 +34,7 @@ class OwnershipWorkflowTests(TestCase):
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.ownership_revision, 1)
         self.assertEqual(GalleryClientOwner.objects.count(), 1)
-        self.assertEqual(Notification.objects.filter(recipient=self.studio).count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.studio, category=Notification.Category.GALLERY, title="Gallery ownership response", action_url=reverse("galleries:ownership_roster", args=[self.gallery.pk])).count(), 1)
 
     def test_decline_preserves_invitation(self):
         self.nominate_client()

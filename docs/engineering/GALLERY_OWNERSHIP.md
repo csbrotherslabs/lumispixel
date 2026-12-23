@@ -15,3 +15,5 @@ Studio account owner may nominate an existing verified, onboarded invited client
 ## C.4.2B
 
 Ownership mutations fail closed unless Django setting GALLERY_OWNERSHIP_MANAGEMENT_ENABLED is explicitly true (default absent/false). Test override enables it. Studio roster is owner-account scoped; client review exposes count only. Transactional inbox notices use existing notification service and are emitted only on first nomination/response. Active account and invitation required. Email delivery, polished integrated roster and browser/concurrency acceptance remain pending. Six workflow tests authored, not executed. Do not enable in production until account erasure and deletion governance are qualified.
+
+C.4.2B local run: 10/11 passed; notification assertion counted all recipient notices (2 vs 1). Workflow inspection confirms creation is conditional on new nomination / pending response. Scope assertions to exact ownership category, title, recipient and gallery-specific action URL; retain exact-one requirement. Unrelated notification source not independently verified. Rerun pending.
