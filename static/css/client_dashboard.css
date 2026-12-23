@@ -231,3 +231,12 @@
   z-index:1; max-height:70dvh; overflow:auto;
   box-shadow:0 10px 30px rgb(35 25 20 / 16%),0 2px 6px rgb(35 25 20 / 6%)
 }
+
+/* Color the action glyphs without changing label or focus colors. */
+.gallery-options__list .bi-info-circle { color:var(--lp-color-info) }
+.gallery-options__list .bi-person-circle { color:var(--lp-text-success) }
+.gallery-options__list [href$="#transfer-ownership"] .oa-icon { color:var(--lp-color-info) }
+.gallery-options__list [href$="#relinquish-ownership"] .oa-icon { color:var(--lp-text-warning) }
+.gallery-options__archive .oa-icon { color:var(--lp-color-accent) }
+.gallery-options__archive[value="restore"] .oa-icon { color:var(--lp-text-success) }
+.gallery-options__danger :is(i,svg) { color:var(--lp-text-danger) }

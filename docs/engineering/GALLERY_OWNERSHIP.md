@@ -451,3 +451,7 @@ Both client entry points request versioned card CSS and JS. A disclosure opened 
 ### C.8 anchored gallery actions (2026-12-23)
 
 Supersedes the centered dialog. The native disclosure floats 4 px below the title, aligned to the right of the title row. The photo and event information stays in place beneath it. Outside clicks, focus leaving the disclosure and Escape dismiss it with JavaScript. Without scripts the summary toggles the same action list. The browser journey checks placement, unchanged height, dismissal, permissions and navigation on the shared surfaces.
+
+### C.8 gallery action icons (2026-12-23)
+
+The popover uses shared color tokens for blue details and transfer, green ownership and restore, amber relinquishment, slate archive and red destructive icons. Labels remain explicit. Dashboard and library request the refreshed stylesheet.

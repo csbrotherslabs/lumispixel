@@ -236,3 +236,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 anchored gallery actions (2026-12-23)
 
 [Card popover](GALLERY_OWNERSHIP.md) replaces the modal on dashboard and library. Reduced Chromium test_client_card_actions_and_ownership_layout passed in 11.325s and node --check static/js/client_dashboard.js passed. Windows review pending. No CI dispatch, merge or activation.
+
+### C.8 gallery icon colors (2026-12-23)
+
+[Popover icon styles](GALLERY_OWNERSHIP.md) verified with computed colors for owner and guest. Reduced Chromium test_client_card_actions_and_ownership_layout passed in 8.114s. No permission, activation, CI or deployment changes.
