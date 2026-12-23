@@ -8,6 +8,7 @@
 {% block content %}
 <section class="client-hub" aria-labelledby="client-dashboard-title">
   <div class="container client-hub__container">
+    <section class="client-hub__welcome" aria-labelledby="client-dashboard-title">
     <header class="client-hub__header">
       <div class="client-hub__identity">
         <span class="client-hub__avatar" aria-hidden="true">
@@ -19,13 +20,50 @@
           <p>Find your galleries, return to saved moments, and keep everything close.</p>
         </div>
       </div>
-      <span class="client-hub__status"><i aria-hidden="true"></i> Account ready</span>
     </header>
 
-    {% if invited_galleries %}
+    <section class="client-hub__search" aria-labelledby="find-my-photos-title">
+      <div class="client-hub__section-heading">
+        <div><h2 id="find-my-photos-title">Find my photos</h2></div>
+        <p>Use the option shared by your photographer.</p>
+      </div>
+      <div class="client-hub__search-grid">
+        <article class="client-hub__search-card client-hub__search-card--selfie">
+          <span class="client-hub__card-icon" aria-hidden="true"><i class="bi bi-person-bounding-box"></i></span>
+          <div class="client-hub__card-copy"><span class="client-hub__availability">Early access</span><h3>Search with a selfie</h3><p>Upload a clear photo of yourself to surface matching moments.</p></div>
+          <a class="client-hub__primary-action" href="{{ find_photos_url }}" aria-label="Upload a selfie to find matching photos">Upload selfie <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </article>
+        <article class="client-hub__search-card">
+          <span class="client-hub__card-icon client-hub__card-icon--code" aria-hidden="true"><i class="bi bi-upc-scan"></i></span>
+          <div class="client-hub__card-copy"><span class="client-hub__availability">Have a code?</span><h3>Open an event gallery</h3><p>Enter the private event code supplied by your photographer.</p></div>
+          <form class="client-hub__event-form" action="{{ find_photos_url }}" method="get">
+            <label class="visually-hidden" for="event-code">Event code</label>
+            <input id="event-code" name="event_code" type="text" autocomplete="off" inputmode="text" placeholder="Enter event code" aria-describedby="event-code-help">
+            <button type="submit">Find photos <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          </form>
+          <small id="event-code-help">Codes are not case-sensitive.</small>
+        </article>
+      </div>
+    </section>
+
+    </section>
+
+    <section class="client-hub__activity" aria-labelledby="dashboard-summary-title">
+      <div class="client-hub__section-heading">
+        <div><h2 id="dashboard-summary-title">At a glance</h2></div>
+        <a href="#find-my-photos-title">Find more photos <i class="bi bi-arrow-up" aria-hidden="true"></i></a>
+      </div>
+      <div class="client-hub__activity-grid">
+        <article class="client-hub__activity-card"><span class="client-hub__activity-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><span>Available galleries</span><strong>{{ invited_gallery_count }}</strong><p>Private galleries tied to your verified email.</p></div></article>
+        <article class="client-hub__activity-card" id="saved-photos"><span class="client-hub__activity-icon client-hub__activity-icon--saved"><i class="bi bi-heart" aria-hidden="true"></i></span><div><span>Saved photos</span><strong>0</strong><p>Favorite moments stay easy to revisit.</p></div></article>
+        <article class="client-hub__activity-card"><span class="client-hub__activity-icon client-hub__activity-icon--download"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i></span><div><span>Downloads</span><strong>0</strong><p>Completed downloads will be tracked here.</p></div></article>
+        <article class="client-hub__activity-card client-hub__activity-card--clear"><span class="client-hub__activity-icon client-hub__activity-icon--clear"><i class="bi bi-bell" aria-hidden="true"></i></span><div><span>Notifications</span><strong>{% if unread_notification_count %}{{ unread_notification_count }} new{% else %}All clear{% endif %}</strong><p>{% if unread_notification_count %}You have unread updates waiting.{% else %}You are completely caught up.{% endif %}</p></div></article>
+      </div>
+    </section>
+
     <section class="client-hub__galleries" aria-labelledby="my-galleries-title">
       <div class="client-hub__section-heading">
-        <div><span class="client-hub__eyebrow">Private access</span><h2 id="my-galleries-title">Your galleries</h2></div>
+        <div><h2 id="my-galleries-title">My galleries</h2></div>
         <p>Galleries sent to your verified email appear here automatically.</p>
       </div>
       <div class="client-hub__gallery-grid">
@@ -57,45 +95,7 @@
             <a class="client-hub__gallery-open" href="{{ invitation.account_access_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open gallery: {{ invitation.gallery.name }} (opens in a new tab)">Open gallery <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
           </div>
         </article>
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
-
-    <section class="client-hub__search" aria-labelledby="find-my-photos-title">
-      <div class="client-hub__section-heading">
-        <div><span class="client-hub__eyebrow">Find my photos</span><h2 id="find-my-photos-title">How would you like to search?</h2></div>
-        <p>Use the option shared by your photographer.</p>
-      </div>
-      <div class="client-hub__search-grid">
-        <article class="client-hub__search-card client-hub__search-card--selfie">
-          <span class="client-hub__card-icon" aria-hidden="true"><i class="bi bi-person-bounding-box"></i></span>
-          <div class="client-hub__card-copy"><span class="client-hub__availability">Early access</span><h3>Search with a selfie</h3><p>Upload a clear photo of yourself to surface matching moments.</p></div>
-          <a class="client-hub__primary-action" href="{{ find_photos_url }}" aria-label="Upload a selfie to find matching photos">Upload selfie <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-        </article>
-        <article class="client-hub__search-card">
-          <span class="client-hub__card-icon client-hub__card-icon--code" aria-hidden="true"><i class="bi bi-upc-scan"></i></span>
-          <div class="client-hub__card-copy"><span class="client-hub__availability">Have a code?</span><h3>Open an event gallery</h3><p>Enter the private event code supplied by your photographer.</p></div>
-          <form class="client-hub__event-form" action="{{ find_photos_url }}" method="get">
-            <label class="visually-hidden" for="event-code">Event code</label>
-            <input id="event-code" name="event_code" type="text" autocomplete="off" inputmode="text" placeholder="Enter event code" aria-describedby="event-code-help">
-            <button type="submit">Find photos <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-          </form>
-          <small id="event-code-help">Codes are not case-sensitive.</small>
-        </article>
-      </div>
-    </section>
-
-    <section class="client-hub__activity" aria-labelledby="dashboard-summary-title">
-      <div class="client-hub__section-heading">
-        <div><span class="client-hub__eyebrow">At a glance</span><h2 id="dashboard-summary-title">Your activity</h2></div>
-        <a href="#find-my-photos-title">Find more photos <i class="bi bi-arrow-up" aria-hidden="true"></i></a>
-      </div>
-      <div class="client-hub__activity-grid">
-        <article class="client-hub__activity-card"><span class="client-hub__activity-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><span>Available galleries</span><strong>{{ invited_gallery_count }}</strong><p>Private galleries tied to your verified email.</p></div></article>
-        <article class="client-hub__activity-card" id="saved-photos"><span class="client-hub__activity-icon client-hub__activity-icon--saved"><i class="bi bi-heart" aria-hidden="true"></i></span><div><span>Saved photos</span><strong>0</strong><p>Favorite moments stay easy to revisit.</p></div></article>
-        <article class="client-hub__activity-card"><span class="client-hub__activity-icon client-hub__activity-icon--download"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i></span><div><span>Downloads</span><strong>0</strong><p>Completed downloads will be tracked here.</p></div></article>
-        <article class="client-hub__activity-card client-hub__activity-card--clear"><span class="client-hub__activity-icon client-hub__activity-icon--clear"><i class="bi bi-bell" aria-hidden="true"></i></span><div><span>Notifications</span><strong>{% if unread_notification_count %}{{ unread_notification_count }} new{% else %}All clear{% endif %}</strong><p>{% if unread_notification_count %}You have unread updates waiting.{% else %}You are completely caught up.{% endif %}</p></div></article>
+        {% empty %}<p class="client-hub__empty">Galleries shared with your verified email will appear here.</p>{% endfor %}
       </div>
     </section>
 
