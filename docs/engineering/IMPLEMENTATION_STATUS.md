@@ -97,3 +97,38 @@ New feature from verified dev `50c7e9c10a3ac701120d52d123a3e6ed3b0f7d44` (PR #12
   Python compile, CSS contract and synthetic Node geometry helper checks
   passed; actual browser acceptance pending required CI rerun. No schema,
   environment, merge or deployment changes.
+
+### Client gallery reaction dock — 2026-12-22 CST
+
+Owner approved Option A (unified floating charcoal panel) after reporting
+that production gallery access and invitation email delivery worked.
+Development-only branch `feature/gallery-unified-reaction-panel` from verified dev `acc516e3e7e28025ad5575e441296698d4d5bfb6`.
+Standard, Story, Masonry and Cinematic share the revised client photo action
+stylesheet; semantic search uses the same dock and retains 44px row targets.
+Single dark 90%-opaque surface, white counters and non-favorite icons, visible
+keyboard focus and filled red favorite state; preserve desktop hover/focus and
+always-visible touch behavior. Full-size rows are 44px tall; tiles at most
+180px wide use compact 36px rows, with bounded scroll for short tiles.
+No template, authorization, action/analytics, migration, provider, or
+production configuration changes. Existing dedicated photo viewer unchanged.
+Extended gallery browser acceptance in `apps/galleries/test_tiled_watermarks.py`.
+Scratch Python compile, shared stylesheet/template/permission-marker checks, and
+computed worst-case white counter contrast (13.2:1 over white) passed; Chromium
+launch failed because the executable is missing, so actual responsive and
+keyboard browser acceptance remains pending. Owner visual validation and all
+required CI gates precede any merge. No PR, CI dispatch or production deployment.
+
+- Owner reviewed the first development screenshot and selected the refined
+  unified panel. On the same feature branch, increase regular rows to 50px,
+  icon size to 22px, icon/count gap to 5px, edge inset to 9px and panel radius
+  to 16px; soften separators and shadow. Compact tiles retain 36px rows,
+  a 3px gap and 5px inset, and search retains its 44px minimum row height.
+  The original dark surface, count contrast, interaction and permission
+  contracts remain unchanged. Expanded browser assertions for actual tile
+  size, spacing, icon consistency and edge geometry. Scratch Python compile
+  and CSS structural checks passed. Browser acceptance still pending because
+  Chromium is unavailable in scratch. No PR, remote CI, merge or deployment.
+
+- Owner reported insufficient visual differentiation. Increase regular dock to 68px width, 60px rows, 26px icons, 14px counters and 12px inset; strengthen separators. Preserve compact tile rules and interaction contracts. Updated browser geometry expectations; actual browser and cache verification remain pending. No CI dispatch, merge or deployment.
+
+- Owner requested slightly taller reaction rows, unchanged icon/count gap and centered favorite control. Regular rows now 66px; normalize form width, padding and centering and center icon/count wrappers. Compact dimensions retained. Browser assertions now check common horizontal centerline. Browser validation pending; no CI dispatch, merge or deployment.
