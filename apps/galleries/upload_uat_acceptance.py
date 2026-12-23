@@ -8,10 +8,11 @@ from PIL import Image
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.files.storage import FileSystemStorage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, SimpleTestCase, override_settings
 from django.urls import reverse
 
-from apps.billing.models import Plan
+from apps.billing.models import Plan, PlanAllowance
 from apps.internal_ops.iw3_fixtures import assert_test_database
 from apps.internal_ops.models import Department
 from .deletion_test_fixtures import DeletionFixtures
@@ -46,7 +47,14 @@ class DispatchTests(SimpleTestCase):
 class LocalQueueTests(DeletionFixtures, StaticLiveServerTestCase):
     def setUp(self):
         assert_test_database()
-        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        # Live-server tests flush migration data between cases. Restore the Free
+        # storage allowance before the studio and its subscription are created.
+        plan, _ = Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        self.allowance, _ = PlanAllowance.objects.get_or_create(
+            plan=plan, key="storage_bytes",
+            defaults={"label": "Storage", "limit_type": PlanAllowance.LimitType.NUMERIC,
+                      "value": 5 * 1024**3, "unit": "bytes"},
+        )
         Department.objects.get_or_create(code="executive", defaults={"name": "Executive"})
         super().setUp()
         studio = self.gallery.photographer
@@ -61,6 +69,19 @@ class LocalQueueTests(DeletionFixtures, StaticLiveServerTestCase):
         self.assertContains(response, 'data-upload-transport="multipart"')
         self.assertContains(response, 'data-multipart-init-url=')
         self.assertNotContains(response, 'data-upload-transport="local"')
+
+    def test_local_queue_enforces_free_storage_limit(self):
+        buffer = BytesIO()
+        Image.new("RGB", (32, 32), "blue").save(buffer, "JPEG")
+        self.allowance.value = len(buffer.getvalue()) - 1
+        self.allowance.save(update_fields=["value"])
+        upload = SimpleUploadedFile("portrait.jpg", buffer.getvalue(), content_type="image/jpeg")
+        response = self.client.post(self.queue, {"gallery": self.gallery.pk, "files": upload})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["errors"][0]["error"], "Not enough storage to upload these files.")
+        self.gallery.refresh_from_db()
+        self.assertEqual((self.gallery.image_count, self.gallery.storage_used), (0, 0))
+        self.assertFalse(self.gallery.photos.exists())
 
     def test_upload_queue_and_private_preview(self):
         from playwright.sync_api import sync_playwright

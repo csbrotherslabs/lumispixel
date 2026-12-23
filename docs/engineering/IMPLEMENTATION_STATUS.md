@@ -200,3 +200,7 @@ Ordinary development used B2 and a non-loopback pooled database. The operator co
 ### C.8 manual UAT upload correction (2026-12-23)
 
 From 63c436cc. Repaired local upload routing and isolated signed display delivery after repeated multipart initiation 502s. [Validation and restart](GALLERY_OWNERSHIP.md) cover the local queue and B2 regression. Reduced PostgreSQL harness passed 114 regressions and three upload checks including Chromium. A second run verified background thumbnail, preview and card generation. Windows acceptance and full application checks pending. No schema change, production activation, discretionary CI, merge or deployment.
+
+### C.8 upload test isolation (2026-12-23)
+
+Corrected the Free storage allowance fixture after the Windows queue GET failed. [Upload acceptance evidence](GALLERY_OWNERSHIP.md) records the prior quota stub and reproduction with real quota checks. Reduced harness passed 4/4 in each order. Windows rerun pending. Test and documentation changes only. Discretionary CI frozen.

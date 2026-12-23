@@ -397,3 +397,9 @@ python manage.py test apps/galleries/tests --pattern=test_multipart_upload_api.p
 ```
 
 Restart the isolated ownership server as above, without repeating account setup. Hard refresh Upload Queue, verify existing gallery contents, then upload one small synthetic JPEG. Expect a 201 queue POST and a visible thumbnail after processing. A local upload must not initiate a B2 session. Check the gallery before retrying interrupted uploads. Continue with two client invitations once the photograph appears.
+
+### C.8 upload acceptance fixture correction — 2026-12-23
+
+The Windows live-server run at the upload gate returned HTTP 500 on the queue GET. The Free plan was present without its storage_bytes allowance after the transaction test database flush. The earlier reduced harness stubbed the quota lookup. The upload suite now restores the missing 5 GiB numeric Free allowance from billing migration 0002 in each isolated fixture before studio creation. A fourth test checks that an upload one byte over quota leaves photo and byte counts unchanged. No change to runtime billing or the persistent UAT database.
+
+The reduced PostgreSQL and Chromium harness reproduced the configuration error with the repository billing models, services and storage quota query. All four cases then passed in normal and reverse order. Rerun the upload acceptance command above on Windows. Add `--reverse` to verify order independence.
