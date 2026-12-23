@@ -349,3 +349,18 @@ python manage.py check_gallery_governance --strict
 ```
 
 Expect all flags false. Restart the off profile at the same address for stale-form checks. An old mutation must be refused and controls must disappear after refresh. Reconcile counts against deliberate test actions. Disabling controls preserves existing owners, open requests, votes, audit events and committed jobs. Resolve authorized open synthetic requests by withdrawal or rejection in review before final shutdown. Do not reset ledgers or reverse migrations. Record evidence and stop on a blocker. Production and CI require separate authorization.
+
+### C.8 Windows automated acceptance — 2026-12-23
+
+The owner reported 200 passing tests across six suites with no skips reported. The draft PR candidate was c2725daf. The console excerpt did not include the local Git SHA, Django system check or migration drift check.
+
+| Suite | Passed | Seconds |
+| --- | ---: | ---: |
+| Activation and integrated governance | 22 | 35.401 |
+| Asset removal | 19 | 23.397 |
+| Gallery deletion | 63 | 89.056 |
+| Ownership | 38 | 26.694 |
+| Storage, accounts and governance | 51 | 38.337 |
+| Chromium | 7 | 117.603 |
+
+The ordinary settings preflight `python manage.py check_gallery_governance --strict` returned no blockers. All four flags were false. Open requests, open asset requests, stale requests, pending cleanup and exhausted cleanup were zero. Manual ownership and review sessions, rollback verification and release gates remain pending.
