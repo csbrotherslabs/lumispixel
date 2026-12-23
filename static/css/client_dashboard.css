@@ -102,3 +102,7 @@
 .client-hub__activity-card>div{margin:0;padding:0;line-height:1.2}
 .client-hub__activity-card>div>span{display:block;line-height:1.2}
 .client-hub__activity-card strong{margin:4px 0 0}
+
+/* Welcome label follows the same heading row and content spacing contract. */
+.client-hub__welcome .client-hub__header{gap:19px}
+.client-hub__welcome-label{display:flex;align-items:center;min-height:18px;margin:0;padding:0}
