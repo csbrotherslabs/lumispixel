@@ -71,3 +71,5 @@ python manage.py test apps/galleries/tests --pattern=test_gallery_ownership*.py 
 python manage.py test apps.accounts.tests.test_account_erasure apps.accounts.tests.test_account_settings apps.internal_ops.test_iw13_governance --settings=config.settings_test --noinput
 ```
 Expected ownership discovery 38 cases (including prior 34); real row-lock race tests require isolated PostgreSQL, SQLite skips them. Account and IW13 runtime/browser and migrations pending owner acceptance. Default-off ownership flag remains. No merge, deployment or discretionary CI.
+
+C.4.4D local acceptance correction (2026-12-23): owner reported 38 tests run, 37 passed and one setup error (20.890s), `PlanConfigurationError` in the erasure-intake/nomination-acceptance race. `TransactionTestCase` flushes migration-seeded rows after each race. Restore the active Free plan and Executive department prerequisites per test, following the existing governance concurrency fixture pattern. Keep real profile provisioning, privacy intake, row locks and all race assertions intact. No production change or migration. Full ownership discovery and account/IW13 acceptance remain pending.

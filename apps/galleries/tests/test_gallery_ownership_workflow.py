@@ -386,6 +386,15 @@ class OwnershipWorkflowTests(TestCase):
 
 @override_settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True)
 class OwnershipReviewConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        from apps.billing.models import Plan
+        from apps.internal_ops.models import Department
+
+        # TransactionTestCase flushes migration-seeded rows between tests.
+        # Restore the real billing and governance prerequisites for each race.
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
+        Department.objects.get_or_create(code="executive", defaults={"name": "Executive"})
+
     @skipUnlessDBFeature("has_select_for_update")
     def test_approval_and_withdrawal_serialize_on_gallery(self):
         from concurrent.futures import ThreadPoolExecutor
