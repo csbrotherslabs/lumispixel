@@ -384,3 +384,7 @@ Photos now has a responsive grid, selection toolbar and temporary individual and
 ### Gallery Store alignment — 2026-12-24
 
 Updated the gallery-only template, CSS and JavaScript to show the product chooser alongside the setup stack, with mobile actions and empty-catalog guidance. Isolated Chromium checks covered configuration at 320, 390, 768, 1024 and 1440 px, product filtering and cancellation, submitted fields, and empty galleries at 320, 390 and 1440 px. Node syntax passed. No schema or authorization changes. Authenticated integration pending.
+
+### Gallery photo merchandising — 2026-12-24
+
+Store preset empty state now links to the separate owner library and keeps the disabled Apply preset label legible. Save catalog-only, all client-ready photos including future uploads, or selected IDs in existing catalog JSON. Store no signed URLs. Recheck visibility, status and studio/gallery scope at read time. Print previews are illustrative and do not grant file or checkout access. Isolated Django and Chromium checks covered photo eligibility, watermarked catalog rendering, selection and form payload at five widths. Full database, live storage and authenticated tests remain pending.

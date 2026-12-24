@@ -88,3 +88,31 @@ class GalleryCommerceTests(TestCase):
         self.assertFalse(resolve(store, dict(store.draft_catalog, start="2099-01-01T00:00:00+00:00")))
         StudioPrint.objects.filter(pk=self.product.pk).update(active=False)
         self.assertFalse(resolve(store, store.draft_catalog))
+
+    def test_photo_selection_is_gallery_scoped_and_visibility_is_rechecked(self):
+        from django.test import RequestFactory
+        from .models import GalleryPhoto
+        from .print_photos import catalog_photos
+        import json
+
+        photo = GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.studio, original_name="one.jpg", file_size=500,
+            file=f"galleries/{self.studio.pk}/{self.gallery.pk}/originals/one.jpg",
+            status=GalleryPhoto.Status.COMPLETED, is_visible=True)
+        other = Gallery.objects.create(photographer=self.studio, name="Other", slug="other")
+        outsider = GalleryPhoto.objects.create(
+            gallery=other, photographer=self.studio, original_name="two.jpg", file_size=500,
+            file=f"galleries/{self.studio.pk}/{other.pk}/originals/two.jpg",
+            status=GalleryPhoto.Status.COMPLETED, is_visible=True)
+        self.post["photo_mode"] = "selected"
+        self.post["photo_ids"] = json.dumps([str(outsider.pk)])
+        with self.assertRaises(ValidationError):
+            self.save()
+        self.post["photo_ids"] = json.dumps([str(photo.pk)])
+        plan = self.save().draft_catalog
+        request = RequestFactory().get("/", {"photo": outsider.pk})
+        self.assertEqual(catalog_photos(request, self.gallery, plan)["print_photo"], photo)
+        GalleryPhoto.objects.filter(pk=photo.pk).update(is_visible=False)
+        self.assertIsNone(catalog_photos(request, self.gallery, plan)["print_photo"])
+        with self.assertRaises(ValidationError):
+            self.save()

@@ -831,16 +831,21 @@ def client_gallery_print_store(request, token):
     products = resolve_catalog(store, store.published_catalog)
     if not products:
         raise Http404
-    return render(
+    from .print_photos import catalog_photos
+    response = render(
         request,
         "galleries/client_print_store.html",
         {
             "gallery": gallery,
             "store": store,
             "products": products,
+            "permissions": permissions,
+            **catalog_photos(request, gallery, store.published_catalog),
             "access_token": token,
         },
     )
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_POST

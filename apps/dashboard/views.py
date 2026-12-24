@@ -2349,6 +2349,12 @@ def gallery_workspace(request, pk):
         safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
         safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
         from apps.galleries.gallery_commerce import editor_data, resolve
+        from apps.galleries.print_photos import catalog_photos, photo_choices
+        if not is_post and request.GET.get("catalog_photos") == "1":
+            if not (request.studio_access.allows_action("financials.update")
+                    and request.studio_access.allows_action("galleries.update")):
+                raise PermissionDenied
+            return photo_choices(request, gallery)
         permission = GalleryPermission.objects.filter(gallery=gallery, purchase_prints=True).exists()
         if not is_post and request.GET.get("preview") == "prints":
             plan = store.draft_catalog or store.published_catalog
@@ -2356,9 +2362,13 @@ def gallery_workspace(request, pk):
                 raise PermissionDenied
             if plan:
                 store.message = plan["message"]
-            return render(request, "galleries/client_print_store.html", {
+            response = render(request, "galleries/client_print_store.html", {
                 "gallery": gallery, "store": store, "products": resolve(store, plan, preview=True), "studio_preview": True,
+                "permissions": GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery),
+                **catalog_photos(request, gallery, plan),
             })
+            response["Cache-Control"] = "private, no-store"
+            return response
         context.update(editor_data(store, request.studio_access, _accessible_galleries(request), permission))
         context.update(
             can_edit_print_access=request.studio_access.allows_action("financials.update") and request.studio_access.allows_action("galleries.update"),

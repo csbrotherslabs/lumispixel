@@ -91,8 +91,10 @@ def editor_data(store, access, sources, permission):
     locked = not shared and bool(plan["list"] or plan["promotion"])
     starts_at = (store.published_catalog or {}).get("start")
     scheduled = bool(starts_at and parse_datetime(starts_at) > timezone.now())
+    scope = plan.get("photos") or {}
     return dict(catalog_timezone=timezone.get_current_timezone_name(),
-                catalog_data=dict(today=timezone.localdate().isoformat(), products=products, presets=presets, copies=copies,
+                catalog_data=dict(photoMode=scope.get("mode", "none"), photoIds=scope.get("ids", []),
+                                  today=timezone.localdate().isoformat(), products=products, presets=presets, copies=copies,
                                   selected=[] if locked else plan["products"]),
                 price_lists=lists(store) if shared else [], promotions=promos, plan=plan if not locked else {},
                 scheduled=scheduled, catalog_locked=locked, version=stamp(store), owner=access.membership is None,
@@ -150,6 +152,9 @@ def save_catalog(gallery, studio, access, post):
     keys = list(dict.fromkeys(post.getlist("products")))
     plan = dict(preset=preset, list=group, promotion=promo, products=keys, message=data["message"],
                 permission=data["allow"], start=start.isoformat() if start else "", end=end.isoformat() if end else "")
+    from .print_photos import photo_scope
+    previous = store.draft_catalog or store.published_catalog or {}
+    plan["photos"] = photo_scope(gallery, post, previous.get("photos"))
     if len(resolve(store, plan, preview=True)) != len(keys):
         raise ValidationError("Product availability changed. Review your selection.")
     if data["operation"] == "publish":

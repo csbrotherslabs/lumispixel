@@ -26,6 +26,105 @@
     dirty = true;
     get('status').textContent = 'Unsaved changes. Preview Store uses the last saved catalog.';
   }
+  const mode = fields.photo_mode;
+  const photos = get('photos');
+  let chosen = new Set(data.photoIds);
+  mode.value = data.photoMode || 'none';
+  function photoSummary() {
+    fields.photo_ids.value = JSON.stringify([...chosen]);
+    const manual = mode.value === 'selected';
+    get('photo-count').textContent = manual ? chosen.size + ' selected' : '';
+    get('photo-note').textContent = manual && !chosen.size ? 'Choose at least one photo.' :
+      mode.value === 'all' ? 'New photos are included when visible and ready.' :
+      manual ? 'Save a draft and preview to see your photos on products.' : 'The store will show product images only.';
+    get('photo-open').textContent = manual && chosen.size ? 'Review selection' : 'Choose photos';
+  }
+  photoSummary();
+  if (photos) {
+    let draft, page, query, responseId = 0;
+    const results = get('photo-results');
+    function refresh() {
+      get('photo-total').textContent = draft.size + ' selected';
+      get('photo-done').disabled = !draft.size;
+      for (const box of results.querySelectorAll('input')) box.checked = draft.has(box.value);
+    }
+    async function load(number) {
+      const id = ++responseId;
+      results.textContent = 'Loading photos…';
+      get('photo-index').textContent = '';
+      get('photo-prev').disabled = get('photo-next').disabled = get('photo-page').disabled = true;
+      try {
+        const url = new URL(location.pathname, location.origin);
+        url.search = new URLSearchParams({tab:'store',catalog_photos:'1',page:number,q:query});
+        const response = await fetch(url, {cache:'no-store',credentials:'same-origin'});
+        if (!response.ok) throw new Error();
+        const payload = await response.json();
+        if (id !== responseId) return;
+        page = payload.page;
+        results.replaceChildren();
+        for (const item of payload.items) {
+          const label = document.createElement('label');
+          const img = new Image();
+          img.alt = '';
+          img.loading = 'lazy';
+          if (item.image) img.src = item.image;
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          check.value = item.id;
+          check.onchange = () => {
+            if (check.checked) draft.add(item.id);
+            else draft.delete(item.id);
+            refresh();
+          };
+          label.append(img, check, item.name);
+          results.append(label);
+        }
+        if (!payload.items.length) results.textContent = 'No visible, completed photos match.';
+        results.scrollTop = 0;
+        get('photo-index').textContent = page + ' / ' + payload.pages;
+        get('photo-prev').disabled = page <= 1;
+        get('photo-next').disabled = page >= payload.pages;
+        get('photo-page').disabled = !payload.items.length;
+        refresh();
+      } catch {
+        if (id === responseId) results.textContent = 'Unable to load photos. Try Search again.';
+      }
+    }
+    get('photo-open').onclick = () => {
+      draft = new Set(chosen);
+      query = get('photo-query').value = '';
+      photos.showModal();
+      refresh();
+      load(1);
+    };
+    mode.onchange = () => {
+      photoSummary();
+      if (mode.value === 'selected') get('photo-open').click();
+    };
+    get('photo-find').onclick = () => { query = get('photo-query').value; load(1); };
+    get('photo-query').onkeydown = e => { if (e.key === 'Enter') get('photo-find').click(); };
+    get('photo-prev').onclick = () => load(page - 1);
+    get('photo-next').onclick = () => load(page + 1);
+    get('photo-clear').onclick = () => { draft.clear(); refresh(); };
+    get('photo-page').onclick = () => {
+      for (const box of results.querySelectorAll('input')) draft.add(box.value);
+      refresh();
+    };
+    get('photo-close').onclick = () => photos.close();
+    get('photo-done').onclick = () => {
+      chosen = draft;
+      mode.value = 'selected';
+      changed();
+      photoSummary();
+      photos.close();
+    };
+    form.addEventListener('submit', e => {
+      if (mode.value === 'selected' && !chosen.size) {
+        e.preventDefault();
+        get('photo-open').focus();
+      }
+    });
+  }
   function visual(p) {
     if (p.image) {
       const img = new Image();
