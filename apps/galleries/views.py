@@ -18,7 +18,7 @@ from apps.internal_ops.iw13_security import observe
 
 from .activity import log_gallery_activity
 from .analytics import track_gallery_event
-from .print_catalog import print_catalog
+from .gallery_commerce import resolve as resolve_catalog
 from .models import (
     AccessToken,
     Album,
@@ -448,9 +448,7 @@ def client_gallery_access(request, token, search_results=False):
         ).first()
         print_products = []
         if permissions.purchase_prints and store:
-            print_products = list(
-                print_catalog(StoreProduct.objects.filter(store=store, gallery=gallery, photographer_id=gallery.photographer_id))
-            )
+            print_products = resolve_catalog(store, store.published_catalog)
 
     downloads_active = permissions.download_images and (
         not permissions.download_expires_at or permissions.download_expires_at > timezone.now()
@@ -830,9 +828,7 @@ def client_gallery_print_store(request, token):
     store = GalleryStore.objects.filter(gallery=gallery, photographer_id=gallery.photographer_id, enabled=True).first()
     if not store or (store.expires_at and store.expires_at <= timezone.now()):
         raise Http404
-    products = list(
-        print_catalog(StoreProduct.objects.filter(store=store, gallery=gallery, photographer_id=gallery.photographer_id))
-    )
+    products = resolve_catalog(store, store.published_catalog)
     if not products:
         raise Http404
     return render(

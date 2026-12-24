@@ -1,37 +1,114 @@
-{% load static core_extras %}
-<link rel="stylesheet" href="{% static 'css/photographer_gallery_store_refresh.css' %}">
-<link rel="stylesheet" href="{% static 'css/photographer_gallery_store_setup_layout.css' %}">
-<link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}?v=prints">
-<section class="lp-store">
-  <header class="lp-store-head"><div><span>Gallery commerce</span><h2>Gallery Store</h2><p>Set prices, curate the print catalog and review orders.</p></div><div><form method="post">{% csrf_token %}<button class="lp-store-toggle {% if store.enabled %}is-on{% endif %}" name="action" value="toggle_store"><i></i>Store {% if store.enabled %}Enabled{% else %}Disabled{% endif %}</button></form><a class="lpw-btn lpw-btn-outline" href="?tab=store&amp;preview=prints" target="_blank" rel="noopener noreferrer" aria-label="Preview Store (opens in new tab)"><i class="bi bi-eye"></i>Preview Store</a><a class="lpw-btn lpw-btn-primary" href="{% url 'photographer_workspace:store_product_add' gallery.pk %}"><i class="bi bi-plus-lg"></i>Add Product</a></div></header>
-  <section class="gw-ready" aria-labelledby="print-access">
-    <header><h3 id="print-access">Client print catalog</h3><span>Preview uses saved settings. Checkout and fulfillment are not connected.</span></header>
-    <nav class="gw-steps" aria-label="Print catalog setup">
-      <a href="#store-setup" class="{% if store.enabled and not store_expired %}ready{% endif %}"><i class="bi bi-shop"></i> {% if store_expired %}Store expired{% elif store.enabled %}Store enabled{% else %}Enable store{% endif %}</a>
-      <a href="#store-catalog" class="{% if print_count %}ready{% endif %}"><i class="bi bi-images"></i> {% if print_count %}{{ print_count }} print product{{ print_count|pluralize }}{% else %}Add print products{% endif %}</a>
-      <a href="#store-print-access" class="{% if print_permission %}ready{% endif %}"><i class="bi bi-person-check"></i> {% if print_permission %}Print access enabled{% else %}Allow print purchases{% endif %}</a>
-      <a href="?tab=overview" class="{% if gallery_published %}ready{% endif %}"><i class="bi bi-collection"></i> {% if gallery_published %}Gallery published{% else %}Check gallery status{% endif %}</a>
-    </nav>
-  </section>
-  <div class="lp-store-summary"><article><i class="bi bi-currency-dollar"></i><span>Total Revenue<strong>{{ store.currency }} {{ store_summary.revenue|floatformat:2 }}</strong></span></article><article><i class="bi bi-bag-check"></i><span>Orders<strong>{{ store_summary.orders }}</strong></span></article><article><i class="bi bi-receipt"></i><span>Average Order Value<strong>{{ store.currency }} {{ store_summary.average|floatformat:2 }}</strong></span></article><article><i class="bi bi-box-seam"></i><span>Active products<strong>{{ store_summary.products }}</strong></span></article></div>
-  <article class="lp-store-card" id="store-setup"><header><div><span><h3>Store Setup</h3><p>Configure how this gallery’s storefront appears and operates.</p></span></div><b class="lp-pill {% if store.enabled %}is-active{% endif %}">{% if store.enabled %}{% if store_expired %}Expired{% else %}Enabled{% endif %}{% else %}Draft{% endif %}</b></header><form class="lp-store-form lp-store-setup-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="save_store">{{ store_form.non_field_errors }}{% for field in store_form %}<div class="{% if field.name == 'name' or field.name == 'currency' %}is-store-primary-field{% elif field.name == 'enabled' or field.name == 'collect_sales_tax' or field.name == 'digital_delivery_enabled' %}is-store-toggle-field{% elif field.name == 'message' %}is-store-message-field{% elif field.name == 'expires_at' %}is-store-expiry-field{% elif field.name == 'minimum_order_amount' %}is-store-minimum-field{% elif field.name == 'delivery_message' %}is-store-delivery-message-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<footer><button class="lpw-btn lpw-btn-primary">Save Store Setup</button></footer></form></article>
-  <section id="store-print-access" aria-labelledby="store-print-heading">
-    <div>
-      <h3 id="store-print-heading">Purchase prints</h3>
-      <p>Allow clients to purchase prints from this gallery. The store must be open with active print products.</p>
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/gallery_commerce.css' %}">
+<script defer src="{% static 'js/gallery_commerce.js' %}"></script>
+<section class="gc" id="gallery-commerce" aria-labelledby="catalog-heading">
+  <header>
+    <div class="gc-line"><h2 id="catalog-heading">Gallery Store</h2>
+      <span class="gc-pill">{% if store_expired %}Expired{% elif store.enabled and scheduled %}Scheduled{% elif store.enabled and print_permission and gallery_published %}Catalog enabled{% elif store.published_catalog %}Paused{% else %}Draft{% endif %}</span>
+      {% if store.draft_catalog %}<span class="gc-pill">Saved draft</span>{% endif %}
     </div>
-    <strong>{% if print_permission %}Allowed{% else %}Off{% endif %}</strong>
+    {% if not catalog_locked %}
+    <div class="gc-line gc-actions">
+      <a class="gc-btn" href="?tab=store&amp;preview=prints" target="_blank" rel="noopener noreferrer"><i class="bi bi-eye"></i> Preview Store</a>
+      {% if can_edit_print_access %}<button class="gc-primary" form="gc-config" name="operation" disabled value="draft">Save draft</button>{% endif %}
+    </div>
+    {% endif %}
+  </header>
+  <div class="gc-notice"><i class="bi bi-exclamation-circle"></i><div><strong>Checkout unavailable.</strong> Preview and share a print catalog only. Payments and fulfillment are disconnected.</div></div>
+  {% if catalog_locked %}<p>Ask the studio owner to manage this studio price list.</p>{% else %}
+  <form id="gc-config" method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="configure_catalog"><input type="hidden" name="version" value="{{ version }}">
+    <fieldset {% if not can_edit_print_access %}disabled{% endif %}>
+      <div class="gc-columns">
+        <section class="gc-card">
+          <header><h3>Store preset</h3>{% if owner %}<a href="{% url 'photographer_workspace:commerce_library' %}" target="_blank" rel="noopener">Studio library ↗</a>{% endif %}</header>
+          <p>Apply saved settings to this gallery only.</p>
+          <div class="gc-pair">
+            <input type="hidden" name="preset" value="{{ plan.preset }}">
+            <button type="button" id="gc-choose" {% if not catalog_data.presets %}disabled{% endif %}>Choose a preset</button>
+            <select id="gc-preset" aria-label="Store preset"><option value="">Custom settings</option>
+              {% for preset in catalog_data.presets %}<option value="{{ preset.id }}" {% if plan.preset == preset.id %}selected{% endif %}>{{ preset.name }}</option>{% endfor %}
+            </select>
+            <button type="button" class="gc-primary" id="gc-apply" {% if not catalog_data.presets %}disabled{% endif %}>Apply preset</button>
+          </div>
+          {% if not catalog_data.presets %}<p>No matching presets. Choose products manually or ask the owner to create a preset.</p>{% endif %}
+          <label>Price list<select name="price_list"><option value="">Gallery products · {{ store.currency }}</option>
+            {% for list in price_lists %}<option value="{{ list.pk }}" {% if plan.list == list.pk|stringformat:"s" %}selected{% endif %}>{{ list }}</option>{% endfor %}
+          </select></label>
+          {% if catalog_data.copies %}<details><summary>Copy from another gallery</summary>
+            <p>Copy the published studio selection and promotion. Access, dates, messages and orders stay separate.</p>
+            <div class="gc-pair"><select aria-label="Source gallery" id="gc-source">{% for source in catalog_data.copies %}<option value="{{ forloop.counter0 }}">{{ source.name }}</option>{% endfor %}</select>
+            <button type="button" id="gc-copy">Copy settings</button></div></details>{% endif %}
+        </section>
+        <section class="gc-card" id="store-catalog">
+          <header><h3>Products for this gallery</h3><button type="button" class="gc-link" id="gc-open">Select products</button></header>
+          <div id="gc-summary"></div><p id="gc-count" aria-live="polite"></p>
+          <p id="gc-period"></p>
+          <div id="gc-keys"></div>
+          <noscript>Enable JavaScript to select products and save your draft.</noscript>
+        </section>
+      </div>
+      <section class="gc-card">
+        <h3>Purchasing permissions</h3>
+        <label class="gc-between">Include print offers in this catalog<input type="checkbox" name="allow" role="switch" {% if plan.permission %}checked{% endif %}></label>
+        <p>Digital purchases are unavailable. Free downloads are managed separately.</p>
+      </section>
+      <details class="gc-card"><summary>Promotions</summary>
+        <label>Studio promotion<select name="promotion"><option value="">None</option>
+          {% for key, promo in promotions.items %}<option value="{{ key }}" {% if plan.promotion == key %}selected{% endif %}>{{ promo }}</option>{% endfor %}
+        </select></label>
+        <p>Saved for future checkout. No discounts are charged or redeemed here.</p>
+        {% for code in discounts %}<p>{{ code.code }} · {{ code.get_discount_type_display }} · {{ code.amount }} · {{ code.times_used }} used{% if not code.active %} · Inactive{% endif %}</p>{% endfor %}
+      </details>
+      <details class="gc-card"><summary>Store availability and message</summary>
+        <div class="gc-columns"><label>Opens<input type="datetime-local" step="1" name="start" value="{{ starts }}"></label>
+          <label>Closes<input type="datetime-local" step="1" name="end" value="{{ ends }}"></label></div>
+        <p>Times in {{ catalog_timezone }}. Leave both dates blank for indefinite availability.</p>
+        <label>Store message<textarea name="message" rows="3" maxlength="2000">{{ plan.message }}</textarea></label>
+      </details>
+    </fieldset>
+    <p id="gc-ready" data-published="{{ gallery_published|yesno:'yes,no' }}" data-access="{{ print_permission|yesno:'yes,no' }}"></p>
+    <p id="gc-status" role="status"></p>
+  </form>
+  {% endif %}
+  <section class="gc-card" id="store-print-access">
+    <header><h3>Client print access</h3><span class="gc-pill">{% if print_permission %}Allowed{% else %}Off{% endif %}</span></header>
+    <p>This permission takes effect immediately on the current catalog. Save draft changes first.</p>
     {% if can_edit_print_access %}
-      <form method="post">{% csrf_token %}
-        <input type="hidden" name="action" value="save_print_access">
-        <button class="lpw-btn lpw-btn-outline" type="submit" name="purchase_prints" value="{% if print_permission %}0{% else %}1{% endif %}">
-          {% if print_permission %}Turn off print purchases{% else %}Allow print purchases{% endif %}
-        </button>
+    <div class="gc-line">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="save_print_access">
+        <button name="purchase_prints" value="{% if print_permission %}0{% else %}1{% endif %}">{% if print_permission %}Turn off print purchases{% else %}Allow print purchases{% endif %}</button>
       </form>
+      {% if store.enabled %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="configure_catalog">
+        <input type="hidden" name="version" value="{{ version }}"><button name="operation" value="pause">Pause catalog</button></form>{% endif %}
+      {% if not catalog_locked and print_permission and gallery_published %}<button form="gc-config" name="operation" disabled value="publish" class="gc-primary">Publish catalog</button>{% endif %}
+    </div>
+    {% if not gallery_published %}<p>Publish the gallery before sharing a catalog.</p>{% endif %}
     {% endif %}
   </section>
-  <article class="lp-store-card" id="store-catalog"><header><div><span><h3>Product Catalog</h3><p>Active prints, canvas, frames and albums appear in the print catalog. Digital products stay separate.</p></span></div><a class="lpw-btn" href="{% url 'photographer_workspace:store_product_add' gallery.pk %}">Add Product</a></header><div class="lp-product-grid">{% for product in products %}<article class="lp-product"><div class="lp-product-image">{% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}">{% else %}<i class="bi bi-image"></i>{% endif %}<b class="{% if product.active %}is-active{% endif %}">{% if product.active %}Active{% else %}Inactive{% endif %}</b></div><div><small>{{ product.get_product_type_display }}</small><h4>{{ product.name }}</h4><p>{{ product.description|default:"No description yet."|truncatechars:85 }}</p><div class="lp-price">{% if product.sale_price != None %}<s>{{ store.currency }} {{ product.price }}</s><strong>{{ store.currency }} {{ product.sale_price }}</strong>{% else %}<strong>{{ store.currency }} {{ product.price }}</strong>{% endif %}<span>{{ product.variants.count }} variant{{ product.variants.count|pluralize }}</span></div><footer><a href="{% url 'photographer_workspace:store_product_edit' gallery.pk product.pk %}">Edit</a><form method="post" action="{% url 'photographer_workspace:store_product_action' product.pk %}">{% csrf_token %}<button name="action" value="duplicate">Duplicate</button><button name="action" value="toggle">{% if product.active %}Deactivate{% else %}Activate{% endif %}</button><button type="button" class="danger" data-product-delete>Delete</button><dialog class="lpw-confirm-modal"><h2>Delete “{{ product.name }}”?</h2><p>This removes the product from the catalog. Existing order records remain intact.</p><div><button type="button" data-product-cancel>Cancel</button><button class="lpw-btn lpw-btn-danger" name="action" value="delete">Delete Product</button></div></dialog></form></footer></div></article>{% empty %}<div class="lp-store-empty"><i class="bi bi-box2-heart"></i><h3>Your catalog is empty</h3><p>Add a digital download, print, canvas, framed print, or album.</p><a class="lpw-btn lpw-btn-primary" href="{% url 'photographer_workspace:store_product_add' gallery.pk %}">Add Your First Product</a></div>{% endfor %}</div>{% if products.paginator.num_pages > 1 %}<nav class="lp-store-pages">{% if products.has_previous %}<a href="?tab=store&products_page={{ products.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ products.number }} of {{ products.paginator.num_pages }}</span>{% if products.has_next %}<a href="?tab=store&products_page={{ products.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}</article>
-  <article class="lp-store-card"><header><div><span><h3 id="store-orders">Orders</h3><p>Review recorded orders and fulfillment status.</p></span></div></header><div class="lp-order-table"><table><thead><tr><th>Order</th><th>Customer</th><th>Gallery</th><th>Items</th><th>Total</th><th>Payment</th><th>Fulfillment</th><th>Order date</th><th></th></tr></thead><tbody>{% for order in orders %}<tr><td><strong>{{ order.order_number }}</strong></td><td>{{ order.customer_name }}<small>{{ order.customer_email }}</small></td><td>{{ order.gallery.name }}</td><td>{{ order.items.count }}</td><td>{{ store.currency }} {{ order.total }}</td><td><b class="lp-order-status is-{{ order.payment_status }}">{{ order.get_payment_status_display }}</b></td><td><b class="lp-order-status is-{{ order.fulfillment_status }}">{{ order.get_fulfillment_status_display }}</b></td><td>{{ order.created_at|date:"M j, Y" }}</td><td><a href="{% url 'photographer_workspace:gallery_order_detail' order.pk %}">View</a></td></tr>{% empty %}<tr><td colspan="9"><div class="lp-table-empty"><i class="bi bi-bag"></i><strong>No orders yet</strong><span>New purchases will appear here.</span></div></td></tr>{% endfor %}</tbody></table></div>{% if orders.has_other_pages %}<nav class="gw-jump" aria-label="Order pages">{% if orders.has_previous %}<a href="?tab=store&amp;orders_page={{ orders.previous_page_number }}#store-orders">Previous</a>{% endif %}<span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>{% if orders.has_next %}<a href="?tab=store&amp;orders_page={{ orders.next_page_number }}#store-orders">Next</a>{% endif %}</nav>{% endif %}</article>
-  <article class="lp-store-card"><header><div><span><h3>Discounts</h3><p>Create simple percentage or fixed-amount promotions.</p></span></div></header><div class="lp-discount-layout"><form method="post" class="lp-store-form">{% csrf_token %}<input type="hidden" name="action" value="add_discount">{{ discount_form.non_field_errors }}{% for field in discount_form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<footer><button class="lpw-btn lpw-btn-primary">Create Discount</button></footer></form><div class="lp-discounts">{% for discount in discounts %}<article><b>{{ discount.code }}</b><span>{{ discount.amount }}{% if discount.discount_type == 'percentage' %}%{% else %} {{ store.currency }}{% endif %} off</span><small>Minimum {{ store.currency }} {{ discount.minimum_order }} · {{ discount.times_used }} used{% if discount.usage_limit %} / {{ discount.usage_limit }}{% endif %}</small><i class="{% if discount.active %}is-active{% endif %}">{% if discount.active %}Active{% else %}Inactive{% endif %}</i></article>{% empty %}<div class="lp-store-empty compact"><i class="bi bi-tag"></i><p>No discount codes created.</p></div>{% endfor %}</div></div></article>
+  <details class="gc-card" id="store-orders" {% if request.GET.orders_page %}open{% endif %}><summary>Sales and recent orders · {{ store_summary.orders }}</summary>
+    <p>Paid revenue {{ store.currency }} {{ store_summary.revenue|floatformat:2 }} · Average paid order {{ store.currency }} {{ store_summary.average|floatformat:2 }}</p>
+    {% for order in orders %}<div class="gc-order"><a href="{% url 'photographer_workspace:gallery_order_detail' order.pk %}">{{ order.order_number }}</a><span>{{ order.customer_name }}</span><span>{{ store.currency }} {{ order.total }}</span><span>{{ order.get_payment_status_display }} · {{ order.get_fulfillment_status_display }}</span></div>
+    {% empty %}<p>No orders for this gallery yet.</p>{% endfor %}
+    {% if orders.has_previous %}<a href="?tab=store&amp;orders_page={{ orders.previous_page_number }}#store-orders">Newer orders</a>{% endif %}
+    {% if orders.has_next %}<a href="?tab=store&amp;orders_page={{ orders.next_page_number }}#store-orders">Older orders</a>{% endif %}
+  </details>
+  {% if can_edit_print_access and not catalog_locked %}
+  <dialog id="gc-sheet" aria-labelledby="gc-sheet-title">
+    <header><h3 id="gc-sheet-title">Choose a preset</h3><button id="gc-back" aria-label="Cancel">✕</button></header>
+    {% for preset in catalog_data.presets %}
+      <label class="gc-between"><span>{{ preset.name }}<small>{{ preset.products|length }} products · {% if preset.days %}{{ preset.days }} days{% else %}No closing date{% endif %}</small></span><input type="radio" name="template" value="{{ preset.id }}"></label>
+    {% endfor %}
+    <button type="button" class="gc-primary" id="gc-use">Apply preset</button>
+  </dialog>
+  <dialog id="gc-picker" aria-labelledby="gc-title">
+    <header><h3 id="gc-title">Select products</h3><button type="button" aria-label="Cancel selection" id="gc-close">✕</button></header>
+    <p>Only {{ gallery.name }} will change.</p>
+    <div class="gc-pair"><input type="search" id="gc-search" aria-label="Search products" placeholder="Search products" autofocus><select id="gc-kind" aria-label="Category"><option value="">All categories</option></select></div>
+    <div class="gc-line"><button class="gc-link" id="gc-all">Select all shown</button><button class="gc-link" id="gc-clear">Clear selection</button></div>
+    <div id="gc-items"></div>
+    <footer><strong id="gc-total" aria-live="polite"></strong><button class="gc-primary" id="gc-done">Done</button></footer>
+  </dialog>
+  {% endif %}
+  {% if not catalog_locked %}{{ catalog_data|json_script:"gc-data" }}{% endif %}
 </section>
-<script>document.querySelectorAll('[data-product-delete]').forEach(b=>b.addEventListener('click',()=>b.parentElement.querySelector('dialog').showModal()));document.querySelectorAll('[data-product-cancel]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));</script>

@@ -177,4 +177,6 @@ CRM, leads, clients, bookings, growth, team overview, and team members use the s
 
 Keep the gallery navigation intact. Group the collapsed editing guide with search. Offer Edit on hover, keyboard focus and touch. Use the existing selection controller for Batch edit and keep action confirmations independent. Adjustments preview the current page's authorized thumbnails only and are discarded on close. The selection count includes other pages. Album cards retain their own controls.
 
-The Photos toolbar groups search, sort, Apply and thumbnail size. Keep selection shortcuts contextual. Place the edit pencil after Preview in the photo action strip. Touch users open actions with the filename ellipsis.
+### Gallery Store
+
+The gallery Store assigns a studio price list, preset, promotion and the products to show. Studio owners create reusable records in the separate Commerce library. Keep the workspace navigation unchanged. Use the desktop product drawer, a full-screen mobile picker and a mobile preset sheet. Done updates the form, Save draft persists it, Preview Store reads the saved version, and Publish catalog controls publication. Client print access and pausing have immediate effects. Never label a catalog as accepting payments while checkout is unavailable.
