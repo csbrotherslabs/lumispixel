@@ -23,3 +23,20 @@
     if (cover.complete && !cover.naturalWidth) cover.hidden = true;
   }
 })();
+
+(() => {
+  const page = document.querySelector('.oa-page');
+  if (!page) return;
+  function reveal() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target || !page.contains(target)) return;
+    const panel = target.matches('details.oa-panel') ? target :
+      target.id === 'gallery-deletion' ? target.querySelector('.oa-delete') : null;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector('summary').focus({preventScroll: true});
+    target.scrollIntoView({block: 'start'});
+  }
+  window.addEventListener('hashchange', reveal);
+  reveal();
+})();

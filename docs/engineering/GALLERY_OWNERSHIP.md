@@ -465,3 +465,9 @@ Reduced PostgreSQL and Chromium passed nine tests in 74.094s. The new test cover
 ### C.8 left-aligned library (2026-12-23)
 
 Each page starts in the leftmost column. Previous and Next remain visible with the page position for nonempty results. Links preserve search, scope and sort across 12-item pages. Verify the 13-gallery case with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2.
+
+### C.8 client Ownership & access
+
+Back to All Galleries sits above the title. The cover stacks above the mobile summary. Matching photographer and studio values share one field. Open gallery uses the existing authenticated invitation endpoint. Native details keep actions keyboard accessible without scripts. With scripts, transfer, relinquishment, guest removal and new deletion request fragments expand their corresponding forms. Existing votes, progress and retention gates remain in the deletion panel. Pending invitations and withdrawal use the same scoped POST forms.
+
+Isolated Django template and Chromium checks covered five widths (320–1440), deep links, disabled actions, pending requests, keyboard operation and guest isolation. Run python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2 for integrated validation.

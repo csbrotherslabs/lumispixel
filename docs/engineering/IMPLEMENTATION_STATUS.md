@@ -248,3 +248,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 library pagination (2026-12-23)
 
 [Gallery library](GALLERY_OWNERSHIP.md) removed centering. Isolated Django template and Chromium checks covered 0, 1, 2 and 13 results at five widths. Browser module compiled. Integrated Windows rerun pending. No activation, CI dispatch, merge or deployment.
+
+### C.8 ownership page redesign
+
+[Client ownership](GALLERY_OWNERSHIP.md) responsive summary and expandable actions implemented. Isolated template and Chromium checks, JS syntax and Python test compilation passed. Full Windows browser suite and real cover review pending. No production activation, discretionary CI, merge or deployment.

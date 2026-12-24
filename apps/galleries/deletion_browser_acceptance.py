@@ -222,6 +222,10 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
 
     def ownership_action(self, page, label, *, expected=200):
         button = page.get_by_role("button", name=label, exact=True)
+        panel = page.locator("details.oa-panel:not([open])").filter(
+            has=page.get_by_role("button", name=label, exact=True, include_hidden=True))
+        if panel.count():
+            panel.locator("summary").press("Enter")
         form = page.locator("form").filter(has=button)
         self.assertEqual(form.count(), 1, label)
         for checkbox in form.get_by_role("checkbox").all():
@@ -270,6 +274,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             studio = self.visit(browser, self.studio, self.studio_url)
             for withdraw in (True, False):
                 owner.reload()
+                owner.locator("#transfer-ownership summary").press("Enter")
                 owner.locator('input[name="replacement_email"]').fill(self.other.email)
                 self.ownership_action(owner, "Propose transfer")
                 guest.reload()
@@ -377,6 +382,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             toggle.press("Enter")
             owner.get_by_role("link", name="Transfer ownership", exact=True).click()
             self.assertTrue(owner.url.endswith("#transfer-ownership"))
+            self.assertTrue(owner.locator("#transfer-ownership input[type=email]").is_visible())
+            self.assertFalse(owner.locator("#relinquish-ownership form").is_visible())
             for width in (320, 390, 768, 1024, 1440):
                 owner.set_viewport_size({"width": width, "height": 900})
                 self.assertTrue(owner.locator(".oa-management").evaluate(
@@ -387,7 +394,13 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertEqual(owner.locator("dialog:modal").count(), 0)
             owner.get_by_role("link", name="View gallery details", exact=True).click()
             self.assertTrue(owner.url.endswith("#gallery-details"))
-            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name"])
+            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name", "Viewing access"])
+            self.assertEqual(owner.locator(".oa-panel[open]").count(), 0)
+            back = owner.get_by_role("link", name="Back to All Galleries")
+            self.assertTrue(back.is_visible())
+            self.assertEqual(back.get_attribute("href"), library)
+            self.assertLessEqual(back.bounding_box()["y"] + back.bounding_box()["height"],
+                                 owner.locator("#oa-title").bounding_box()["y"])
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
             with owner.expect_navigation(wait_until="domcontentloaded"):
@@ -399,6 +412,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             owner.get_by_role("link", name="Request gallery deletion").click()
             self.assertTrue(owner.url.endswith("#gallery-deletion"))
             self.assertTrue(owner.locator("#gallery-deletion").is_visible())
+            self.assertTrue(owner.locator("#gallery-deletion .oa-delete form").is_visible())
             with self.settings(**stage_flags("ownership")):
                 owner.goto(self.live_server_url + library)
                 self.assertEqual(owner.locator('[href$="#gallery-deletion"]').count(), 0)

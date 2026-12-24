@@ -7,7 +7,7 @@
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
   <div class="container client-hub__container">
     <header class="oa-heading">
-      <a href="{% url 'clients:gallery-library' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All galleries</a>
+      <a href="{% url 'clients:gallery-library' %}">Back to All Galleries</a>
       <h1 id="oa-title">Ownership &amp; access</h1>
     </header>
     <section class="oa-summary" id="gallery-details" tabindex="-1" aria-labelledby="oa-gallery">
@@ -17,46 +17,46 @@
       </div>
       <div class="oa-identity">
         <div class="oa-meta">
+          <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
           {% if is_owner %}{% include "photographer_workspace/components/badge.html" with variant="success" label="Owner" only %}
           {% else %}{% include "photographer_workspace/components/badge.html" with variant="neutral" label="Guest" only %}{% endif %}
-          <span>{{ owner_count }} registered owner{{ owner_count|pluralize }}</span>
+          <a href="{% url 'galleries:client_account_gallery_access' invitation.pk %}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
         </div>
-        <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
-        <p>{{ invitation.gallery.image_count }} photo{{ invitation.gallery.image_count|pluralize }}</p>
-      </div>
-      <div class="oa-expiry"><span>Viewing access</span><strong>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</strong></div>
-      <div class="oa-details">
-        <h3>Gallery details</h3>
-        <dl>
-          <div><dt>Photographer</dt><dd>{{ invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name }}</dd></div>
-          <div><dt>Studio name</dt><dd>{{ invitation.gallery.photographer.business_name|default:"Not set" }}</dd></div>
+        <p class="oa-counts"><span><i class="bi bi-images" aria-hidden="true"></i> {{ invitation.gallery.image_count }} photo{{ invitation.gallery.image_count|pluralize }}</span><span><i class="bi bi-people" aria-hidden="true"></i> {{ owner_count }} registered owner{{ owner_count|pluralize }}</span></p>
+        {% with photographer=invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name studio=invitation.gallery.photographer.business_name %}
+        <dl class="oa-details">
+          {% if studio and studio == photographer %}
+            <div><dt>Photographer &amp; studio</dt><dd>{{ studio }}</dd></div>
+          {% else %}
+            <div><dt>Photographer</dt><dd>{{ photographer }}</dd></div>
+            <div><dt>Studio name</dt><dd>{{ studio|default:"Not set" }}</dd></div>
+          {% endif %}
+          <div><dt>Viewing access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
         </dl>
+        {% endwith %}
       </div>
     </section>
 
     <div id="manage-ownership" class="oa-management" tabindex="-1">
+      <h2>{% if is_owner %}Manage ownership{% else %}Manage access{% endif %}</h2>
       {% if is_owner %}
         <p class="oa-note"><i class="bi bi-shield-check" aria-hidden="true"></i><span>You are a registered client owner. Changing ownership keeps your viewing access intact.</span></p>
       {% elif nomination.status == 'pending' %}
-        <section class="oa-panel">
-          <div><h3>Ownership invitation</h3><p>Your photographer invited you to share ownership. Accepting gives you a vote on deletion requests. Your viewing access stays the same.</p></div>
+        <details class="oa-panel oa-pending" id="ownership-invitation">
+          <summary><span class="oa-mark"><i class="bi bi-clock" aria-hidden="true"></i></span><span><strong>Pending requests · Ownership invitation</strong><span>Your photographer invited you to share ownership. Accepting gives you a vote on deletion requests. Your viewing access stays the same.</span></span></summary>
           {% if ownership_enabled %}
           <form method="post" class="oa-controls" action="{% url 'galleries:respond_ownership' invitation.pk %}">{% csrf_token %}
             <button class="lp-button lp-button--primary lp-button--md" name="action" value="accept">Accept ownership</button>
             <button class="lp-button lp-button--outline lp-button--md" name="action" value="decline">Decline</button>
           </form>
           {% else %}<p role="status">Ownership responses are not enabled.</p>{% endif %}
-        </section>
+        </details>
       {% elif nomination.status == 'declined' %}<p class="oa-note">You declined ownership. Your existing guest access is unchanged.</p>
       {% else %}<p class="oa-note"><i class="bi bi-person" aria-hidden="true"></i> You have guest access. Only registered owners can vote on deletion requests.</p>{% endif %}
 
       {% if ownership_enabled and is_owner %}
-      <section class="oa-panel" id="transfer-ownership" tabindex="-1" aria-labelledby="oa-transfer">
-        <div class="oa-copy">
-          {% include "clients/components/ownership_icon.html" with icon="transfer" only %}
-          <h3 id="oa-transfer">Transfer ownership</h3>
-          <p>Choose a client already invited to this gallery. They must accept before the photographer can approve the transfer.</p>
-        </div>
+      <details class="oa-panel oa-transfer" id="transfer-ownership">
+          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}</span><span><strong>Transfer ownership</strong><span>Choose a client already invited to this gallery. They must accept before the photographer can approve the transfer.</span></span></summary>
         {% if outgoing_transfer %}
           <div>{% include "photographer_workspace/components/badge.html" with label=outgoing_transfer.get_status_display variant="info" only %}
           <p>You remain an owner until approval. To choose someone else, <a href="#relinquish-ownership">withdraw your request</a> first.</p></div>
@@ -67,15 +67,9 @@
             {% include "photographer_workspace/components/button.html" with type="submit" label="Propose transfer" variant="primary" only %}
           </form>
         {% endif %}
-      </section>
-      <section class="oa-panel" id="relinquish-ownership" tabindex="-1" aria-labelledby="oa-leave">
-        <div class="oa-copy">
-          {% include "clients/components/ownership_icon.html" with icon="leave" only %}
-          <h3 id="oa-leave">Request ownership relinquishment</h3>
-          {% if current_request %}<p>Request pending review. You remain an owner until the photographer completes the review.</p>
-          {% elif owner_count == 1 %}<p>You’re the only owner. A replacement must accept before the photographer can release you from ownership.</p>
-          {% else %}<p>Ask the photographer to remove your ownership. At least one eligible owner must remain.</p>{% endif %}
-        </div>
+      </details>
+      <details class="oa-panel oa-{% if current_request %}pending{% else %}leave{% endif %}" id="relinquish-ownership">
+          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="leave" only %}</span><span><strong>{% if current_request %}Pending requests{% else %}Give up ownership{% endif %}</strong><span>{% if current_request %}{% if outgoing_transfer %}Transfer · {{ outgoing_transfer.get_status_display }}. {% else %}Request pending review. {% endif %}You remain an owner until the photographer completes the review.{% elif owner_count == 1 %}You’re the only owner. A replacement must accept before the photographer can release you from ownership.{% else %}Ask the photographer to remove your ownership. At least one eligible owner must remain.{% endif %}</span></span></summary>
         {% if current_request %}
           <form method="post" action="{% url 'galleries:withdraw_ownership_relinquishment' invitation.pk current_request.pk %}">{% csrf_token %}
             <label><input type="checkbox" name="confirm" value="yes" required> Withdraw my request and any replacement proposal.</label>
@@ -87,13 +81,13 @@
             {% include "photographer_workspace/components/button.html" with type="submit" label="Submit request" variant="outline" only %}
           </form>
         {% endif %}
-      </section>
+      </details>
       {% endif %}
 
       {% if ownership_enabled %}
         {% for transfer in incoming_transfers %}
-        <section class="oa-panel">
-          <div><h3>Ownership transfer invitation</h3><p>Accepting records your consent. The photographer must approve the transfer before ownership changes.</p></div>
+        <details class="oa-panel oa-pending" id="incoming-{{ transfer.pk }}">
+          <summary><span class="oa-mark"><i class="bi bi-clock" aria-hidden="true"></i></span><span><strong>Ownership transfer invitation · {{ transfer.get_status_display }}</strong><span>Accepting records your consent. The photographer must approve the transfer before ownership changes.</span></span></summary>
           {% if transfer.status == 'pending' %}
             <form class="oa-controls" method="post" action="{% url 'galleries:respond_ownership_transfer' invitation.pk transfer.pk %}">{% csrf_token %}
               <button class="lp-button lp-button--primary lp-button--md" name="action" value="accept">Accept proposed transfer</button>
@@ -108,17 +102,16 @@
             </form>
             {% endif %}</div>
           {% endif %}
-        </section>
+        </details>
         {% endfor %}
         {% if not is_owner %}
-        <section class="oa-panel" id="remove-access" tabindex="-1">
-          <div class="oa-copy"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-            <h3>Remove from my account</h3><p>This ends your invited access and invalidates your invitation links. It does not delete photographs or affect other clients. Public galleries may still be accessible publicly. Ask your photographer for a new invitation if you change your mind.</p></div>
+        <details class="oa-panel oa-danger" id="remove-access">
+          <summary><span class="oa-mark"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></span><span><strong>Remove from my account</strong><span>This ends your invited access and invalidates your invitation links. It does not delete photographs or affect other clients. Public galleries may still be accessible publicly. Ask your photographer for a new invitation if you change your mind.</span></span></summary>
           <form method="post" action="{% url 'galleries:remove_personal_access' invitation.pk %}">{% csrf_token %}
             <label><input type="checkbox" name="confirm" value="yes" required> I understand that my invited access will end.</label>
             {% include "photographer_workspace/components/button.html" with type="submit" label="Remove from my account" variant="outline" only %}
           </form>
-        </section>
+        </details>
         {% endif %}
       {% endif %}
     </div>
