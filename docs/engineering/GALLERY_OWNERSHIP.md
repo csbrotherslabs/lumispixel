@@ -471,3 +471,7 @@ Each page starts in the leftmost column. Previous and Next remain visible with t
 Back to All Galleries sits above the title. The cover stacks above the mobile summary. Matching photographer and studio values share one field. Open gallery uses the existing authenticated invitation endpoint. Native details keep actions keyboard accessible without scripts. With scripts, transfer, relinquishment, guest removal and new deletion request fragments expand their corresponding forms. Existing votes, progress and retention gates remain in the deletion panel. Pending invitations and withdrawal use the same scoped POST forms.
 
 Isolated Django template and Chromium checks covered five widths (320–1440), deep links, disabled actions, pending requests, keyboard operation and guest isolation. Run python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2 for integrated validation.
+
+### Ownership card layout
+
+The back link sits above two separate workspace cards. The first groups the title with the gallery summary. The second groups the management heading, role notice and expandable controls. The conditional deletion panel stays separate. Existing fragment IDs remain unchanged.

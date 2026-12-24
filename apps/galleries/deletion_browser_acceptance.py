@@ -396,6 +396,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertTrue(owner.url.endswith("#gallery-details"))
             self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name", "Viewing access"])
             self.assertEqual(owner.locator(".oa-panel[open]").count(), 0)
+            self.assertEqual(owner.locator(".oa-overview.lp-card > #oa-title + #gallery-details").count(), 1)
+            self.assertEqual(owner.locator(".oa-overview + .oa-management.lp-card #transfer-ownership").count(), 1)
             back = owner.get_by_role("link", name="Back to All Galleries")
             self.assertTrue(back.is_visible())
             self.assertEqual(back.get_attribute("href"), library)

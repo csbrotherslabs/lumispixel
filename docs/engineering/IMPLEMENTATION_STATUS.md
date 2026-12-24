@@ -252,3 +252,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 ownership page redesign
 
 [Client ownership](GALLERY_OWNERSHIP.md) responsive summary and expandable actions implemented. Isolated template and Chromium checks, JS syntax and Python test compilation passed. Full Windows browser suite and real cover review pending. No production activation, discretionary CI, merge or deployment.
+
+### Ownership page card grouping
+
+[Ownership card layout](GALLERY_OWNERSHIP.md) verified in isolated Django/Chromium checks at five widths and pending action checks. Browser module compiled. Full Windows acceptance pending. No CI dispatch, merge or production change.
