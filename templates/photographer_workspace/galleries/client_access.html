@@ -9,8 +9,8 @@
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/photographer_gallery_permissions.js?v=access4' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
-<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=2">
-<section class="lp-access lp-access-modern ca">
+<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=3">
+<section class="lp-access lp-access-modern ca" id="gallery-access">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
       <p>{{ gallery.get_visibility_display }} · {{ invitations|length }} client{{ invitations|length|pluralize }}{% if review_summary.owners != None %} · {{ review_summary.owners }} owner{{ review_summary.owners|pluralize }}{% endif %}</p>
@@ -21,9 +21,9 @@
     <h3 id="ca-visibility">Gallery access</h3>
     <p>Choose how clients can access this gallery.</p>
     <div class="lp-choice-grid" role="radiogroup" aria-labelledby="ca-visibility">
-          <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Invited clients only</small></span></label>
-          <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Require a shared password</small></span></label>
-          <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Only invited clients can access.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with a password can access.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link can view.</small></span></label>
     </div>
     <p class="ca-warning" role="status">Anyone with the link can view a public gallery. Check your selection before saving.</p>
   </section>
@@ -32,7 +32,7 @@
     <script src="{% static 'js/gallery_ownership.js' %}?v=preview-1" defer></script>
   {% endif %}
   <section class="lp-access-panel lp-invitations" id="invite-client" data-activity-url="{% url 'galleries:invitation_activity' gallery.pk %}">
-    <header class="lp-invitations__head"><div><span class="lp-access-panel__icon"><i class="bi bi-envelope"></i></span><div><h3>Client Invitations{% if review_summary.count %} <span class="lp-review-count">{{ review_summary.count }} pending</span>{% endif %}</h3><p>Manage clients, their roles and gallery access.</p></div></div></header>
+    <header class="ca-invitation-heading"><div><span class="lp-access-panel__icon"><i class="bi bi-envelope"></i></span><div><h3>Client invitations{% if review_summary.count %} <span class="lp-review-count">{{ review_summary.count }} pending</span>{% endif %}</h3><p>Manage invited clients, their roles and access to this gallery.</p></div></div></header>
     {% if review_summary.count %}<noscript><a href="{% url 'galleries:ownership_roster' gallery.pk %}">Review pending requests without JavaScript</a></noscript>{% endif %}
     {% if review_summary.closed_link %}<p role="status">This removal request is no longer available for review.</p>{% endif %}
     <dialog id="ca-dialog" aria-labelledby="ca-dialog-title">
@@ -47,8 +47,8 @@
     {% endif %}
     {% if invitations %}
     <div class="gw-find" hidden>
-      <label>Find a client<input type="search" placeholder="Name or email" autocomplete="off" data-find-client></label>
-      <label>Invitation status<select data-find-status><option value="">All statuses</option><option value="active">Accepted</option><option value="pending">Sent</option><option value="not_sent">Not sent</option><option value="disabled">Disabled</option></select></label>
+      <label><i class="bi bi-search" aria-hidden="true"></i><input type="search" aria-label="Find a client" placeholder="Search clients…" autocomplete="off" data-find-client></label>
+      <label><select aria-label="Invitation status" data-find-status><option value="">All statuses</option><option value="active">Accepted</option><option value="pending">Sent</option><option value="not_sent">Not sent</option><option value="disabled">Disabled</option></select></label>
       <button type="button" class="lpw-btn lpw-btn-outline" data-find-reset>Clear</button>
       <output aria-live="polite"></output>
     </div>
