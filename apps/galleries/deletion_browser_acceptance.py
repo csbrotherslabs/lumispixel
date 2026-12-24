@@ -436,8 +436,9 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                         return el.scrollWidth <= el.clientWidth + 1 && body.top >= cover.bottom - 1 &&
                             Math.abs(back.top + back.height/2 - title.top - title.height/2) <= 1 &&
                             Math.abs(search.top - sort.top) <= 2 && search.right <= sort.left &&
-                            Math.abs(cover.left + cover.right - innerWidth) <= 2;
+                            Math.abs(cover.left - rect('.library-heading').left) <= 2;
                     }"""))
+            self.assertEqual(page.locator(".client-hub__pagination [aria-disabled]").count(), 2)
             page.get_by_role("link", name="Archived (0)").click()
             self.assertTrue(page.get_by_text("No matching galleries.", exact=False).is_visible())
             with page.expect_navigation(wait_until="domcontentloaded"):
@@ -449,5 +450,36 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertIn("sort=name", page.url)
             self.assertIn("q=Shared", page.url)
             self.assertTrue(page.locator(".gallery-title-row").is_visible())
+            browser.close()
+        self.assertEqual(self.errors, [])
+
+    def test_client_card_library_pagination(self):
+        from playwright.sync_api import sync_playwright
+        from .models import GalleryInvitation
+
+        for index in range(12):
+            gallery = Gallery.objects.create(photographer=self.gallery.photographer,
+                name=f"Shared {index:02d}", slug=f"shared-{index}", status=Gallery.Status.PUBLISHED)
+            GalleryInvitation.objects.create(gallery=gallery, email=self.owner.email, client_name="owner")
+        url = reverse("clients:gallery-library") + "?scope=active&q=Shared&sort=name"
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = self.visit(browser, self.owner, url)
+            cards = page.locator(".client-hub__gallery-card")
+            self.assertEqual(cards.count(), 12)
+            first = cards.first.bounding_box()
+            self.assertGreater(cards.nth(1).bounding_box()["x"], first["x"])
+            with page.expect_navigation():
+                page.get_by_role("link", name="Next", exact=True).click()
+            for param in ("scope=active", "q=Shared", "sort=name", "page=2"):
+                self.assertIn(param, page.url)
+            self.assertEqual(cards.count(), 1)
+            last = cards.first.bounding_box()
+            for key in ("x", "width"):
+                self.assertAlmostEqual(first[key], last[key], delta=1)
+            self.assertEqual(page.locator(".client-hub__pagination [aria-current]").inner_text(), "Page 2 of 2")
+            with page.expect_navigation():
+                page.get_by_role("link", name="Previous", exact=True).click()
+            self.assertEqual(cards.count(), 12)
             browser.close()
         self.assertEqual(self.errors, [])

@@ -244,3 +244,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 client gallery library (2026-12-23)
 
 [All galleries](GALLERY_OWNERSHIP.md) now has a compact header, status links, responsive toolbar and vertical cards. Reduced Chromium suite passed 9/9. JS syntax and Python compilation passed. Windows and real-cover review pending. No migrations, activation, discretionary CI, merge or deployment.
+
+### C.8 library pagination (2026-12-23)
+
+[Gallery library](GALLERY_OWNERSHIP.md) removed centering. Isolated Django template and Chromium checks covered 0, 1, 2 and 13 results at five widths. Browser module compiled. Integrated Windows rerun pending. No activation, CI dispatch, merge or deployment.

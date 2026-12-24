@@ -461,3 +461,7 @@ The popover uses shared color tokens for blue details and transfer, green owners
 The library keeps gallery details below the cover and the action popover anchored to the title. Status links use existing invitation counts and preserve submitted search and sort. Submit search with Enter or the magnifier. Sort changes submit the GET form, with Apply available without scripts. Pagination and invitation scoping remain server-side. A single result is centered. The grid allows two columns from 700 px and three from 1024 px. The dashboard keeps its existing layout.
 
 Reduced PostgreSQL and Chromium passed nine tests in 74.094s. The new test covers single-card geometry at 320, 390, 768, 1024 and 1440 px, archive filtering, empty results, search and sorting. Run python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2 on Windows. Review populated covers and multiple cards in UAT.
+
+### C.8 left-aligned library (2026-12-23)
+
+Each page starts in the leftmost column. Previous and Next remain visible with the page position for nonempty results. Links preserve search, scope and sort across 12-item pages. Verify the 13-gallery case with python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2.

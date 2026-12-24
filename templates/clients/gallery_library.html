@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}All galleries | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}?v=left-grid-1">{% endblock %}
 {% block content %}
 <section class="client-hub gallery-library" aria-labelledby="library-title">
   <div class="container client-hub__container">
@@ -33,7 +33,21 @@
         <p class="client-hub__empty">No matching galleries.{% if query or scope != 'all' %} <a href="{% url 'clients:gallery-library' %}">Show all galleries</a>{% endif %}</p>
       {% endfor %}
     </div>
-    {% if page_obj.paginator.num_pages > 1 %}<nav class="client-hub__pagination" aria-label="Gallery pages">{% if page_obj.has_previous %}<a href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+    {% if page_obj.paginator.count %}
+      <nav class="client-hub__pagination" aria-label="Gallery pages">
+        {% if page_obj.has_previous %}
+          <a class="library-step" rel="prev" href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>
+        {% else %}
+          <span class="library-step" aria-disabled="true">Previous</span>
+        {% endif %}
+        <span aria-current="page">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="library-step" rel="next" href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.next_page_number }}">Next</a>
+        {% else %}
+          <span class="library-step" aria-disabled="true">Next</span>
+        {% endif %}
+      </nav>
+    {% endif %}
 </div></section>
 {% endblock %}
 {% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-library-1" defer></script>{% endblock %}
