@@ -96,6 +96,20 @@
     target.focus();
     target.scrollIntoView({block:'center'});
   }
+  const success=root.querySelector('[data-selection-removed]');
+  if(success){
+    const url=new URL(location.href);
+    url.searchParams.delete('removal');
+    if(url.hash==='#gallery-deletion') url.hash='';
+    history.replaceState(history.state,'',url);
+    setTimeout(()=>{
+      const row=success.closest('.lp-invite-actions-row');
+      if(row && document.activeElement===success){
+        root.querySelector('[data-invite-actions-toggle="'+row.id+'"]')?.focus({preventScroll:true});
+      }
+      success.closest('[data-removal-complete]')?.remove();
+    },4500);
+  }
   root.querySelectorAll('.lp-review-light.is-complete').forEach(light=>{
     setTimeout(()=>{
       const panel=document.getElementById(light.getAttribute('aria-controls'));

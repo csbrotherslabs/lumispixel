@@ -200,11 +200,26 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 self.assertEqual(scope.locator('[name="asset_token"]').first.get_attribute("value"),
                                  studio.locator('[name="asset_token"]').first.get_attribute("value"))
                 self.assertEqual(scope.get_by_text("Delete gallery permanently", exact=True).count(), 0)
-                inline.close()
-                self.submit_form(studio, "Remove selected " + kind, name=self.gallery.name)
-                self.assertTrue(studio.get_by_role("heading", name="Selection removed").is_visible())
                 if kind == "albums":
+                    self.submit_form(studio, "Remove selected " + kind, name=self.gallery.name)
+                    self.assertTrue(studio.get_by_role("heading", name="Selection removed").is_visible())
                     dispatch.assert_not_called()
+                else:
+                    action = scope.locator("details.review-photo-removal")
+                    action.locator("summary").click()
+                    action.locator('[name="gallery_name"]').fill(self.gallery.name)
+                    for checkbox in action.get_by_role("checkbox").all():
+                        checkbox.check()
+                    with inline.expect_navigation():
+                        action.get_by_role("button").click()
+                    self.assertIn("tab=client-access", inline.url)
+                    notice = inline.locator(f"#invite-actions-{self.invite.pk} [data-selection-removed]")
+                    notice.wait_for(state="visible")
+                    self.assertIn("1 photo removed.", notice.inner_text())
+                    notice.wait_for(state="detached", timeout=8000)
+                    self.assertTrue(inline.locator(f"#invite-actions-{self.invite.pk}").is_visible())
+                    self.assertNotIn("removal=", inline.url)
+                inline.close()
             dispatch.assert_called_once_with(retry=False)
             browser.close()
         self.assertEqual(self.errors, [])

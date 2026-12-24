@@ -100,6 +100,8 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
                 label = "Selection removed" if row.status == "executed" else "Asset removal · " + label
             panel.update(last=label, closed=row.closed_at)
             if studio and row.studio_id == gallery.photographer_id and row.gallery_public_id == gallery.public_id:
+                if row.status == "executed" and row.asset_scope:
+                    panel.update(removed_kind=row.asset_scope["kind"], removed_count=len(row.asset_scope["ids"]))
                 panel.update(last_id=row.pk, requested_by=row.requester_id, outcome=row.status)
         if not studio:
             panel["submission_id"] = str(uuid4())
@@ -133,7 +135,8 @@ def browser_result(view):
         if response.status_code not in (200, 409):
             return render(request, "galleries/deletion_result.html", {"unavailable": True}, status=response.status_code)
         data = json.loads(response.content)
-        if data.get("status") == "executed":
+        executed = data.get("status") == "executed"
+        if executed and not (inline and data.get("asset_kind") in ("photos", "albums")):
             return redirect("galleries:deletion_receipt", request_id=data["request_id"])
         if "invitation_id" in kwargs:
             target = reverse("galleries:ownership_review", args=[kwargs["invitation_id"]])
@@ -143,6 +146,8 @@ def browser_result(view):
             if not gallery_id:
                 return redirect("photographer_workspace:all_galleries")
             target = reverse("galleries:ownership_roster", args=[gallery_id])
+        if executed:
+            return redirect(invitation_review_url(gallery_id, data["request_id"]))
         if response.status_code == 409:
             messages.error(request, data["error"], extra_tags="gallery-deletion")
         else:

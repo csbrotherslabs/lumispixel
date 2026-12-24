@@ -191,3 +191,10 @@
     & button[type=submit] {width:100%;margin-top:4px}
   }
 }
+
+.lp-invitations .lp-removal-review .gd-panel.removal-success {
+  display:flex;align-items:center;gap:10px;padding:12px 16px;
+  background:#effaf4;border:1px solid #bce4cd;color:#18573b;
+  border-radius:10px;line-height:1.5;white-space:normal;
+}
+.lp-removal-review .removal-success i {font-size:18px}

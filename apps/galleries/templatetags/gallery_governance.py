@@ -94,6 +94,8 @@ def _attach_removal(request, gallery, by_email, owners, summary):
     current = panel.get("pk")
     recent = (panel.get("outcome") in ("declined", "executed") and panel.get("closed")
               and (timezone.now() - panel["closed"]).total_seconds() < 30)
+    if panel.get("removed_kind") and focused != str(panel["last_id"]):
+        return
     if not current and not panel.get("stale") and not recent:
         if focused:
             summary["closed_link"] = True
@@ -115,9 +117,11 @@ def _attach_removal(request, gallery, by_email, owners, summary):
         if not getattr(invite, "signal", None):
             invite.signal = "complete"
         invite.removal = panel
+    elif panel.get("removed_kind"):
+        summary["unmatched_removal"] = panel
     if focused and focused == str(current or panel.get("last_id")) and invite:
         invite.focused = True
-    elif focused:
+    elif focused and not panel.get("removed_kind"):
         summary["closed_link"] = True
 
 
