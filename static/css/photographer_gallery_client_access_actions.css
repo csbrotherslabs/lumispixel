@@ -40,7 +40,9 @@ body.lp-invite-modal-open{overflow:hidden}
 .lp-gallery-qr-card{display:grid;grid-template-columns:240px 1fr;gap:30px;align-items:center;padding:28px}.lp-gallery-qr-card__preview{display:grid;place-items:center;padding:10px;border:1px solid #e5e7eb;border-radius:18px;background:#fff;box-shadow:0 12px 32px rgba(15,23,42,.07)}.lp-gallery-qr-card__preview img{display:block;width:100%;height:auto}.lp-gallery-qr-card__body h3{margin:5px 0 8px;font-size:1.35rem}.lp-gallery-qr-card__body p{max-width:680px;color:#64748b;line-height:1.55}.lp-gallery-qr-card__url{display:flex;gap:8px;margin:18px 0 10px}.lp-gallery-qr-card__url input{flex:1;min-width:0;padding:11px 13px;border:1px solid #dbe3ec;border-radius:10px;background:#f8fafc}.lp-gallery-qr-card__url button,.lp-gallery-qr-card__actions a,.lp-gallery-qr-card__actions button{display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border:1px solid #dbe3ec;border-radius:10px;background:#fff;color:#334155;text-decoration:none;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}.lp-gallery-qr-card__actions{display:flex;gap:8px;flex-wrap:wrap}.lp-gallery-qr-card__body>small{display:block;margin-top:14px;color:#64748b}@media(max-width:720px){.lp-gallery-qr-card{grid-template-columns:1fr}.lp-gallery-qr-card__preview{max-width:240px;margin:auto}.lp-gallery-qr-card__url{flex-direction:column}}
 
 /* Client invitation ownership review */
-.lp-invite-controls {display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.lp-gallery-workspace-v2 .lp-invitations .lp-access-table th:last-child {width:1%;text-align:left}
+.lp-invite-controls {display:grid;grid-template-columns:132px 40px;align-items:center;justify-content:start;gap:4px}
+.lp-gallery-workspace-v2 .lp-invite-controls .lp-invite-actions-toggle {width:100%;margin:0;white-space:nowrap}
 .lp-review-light {display:grid;place-items:center;background:transparent;border:0;width:40px;height:40px;padding:0;flex:none;cursor:pointer;border-radius:50%}
 .lp-review-light::before {content:"";width:11px;height:11px;border-radius:50%;background:#d48609;box-shadow:0 0 0 4px #d486091a}
 .lp-review-light.is-complete::before {background:#10845c;box-shadow:0 0 0 4px #10845c20}
@@ -63,8 +65,9 @@ body.lp-invite-modal-open{overflow:hidden}
 .lp-review-note {color:var(--lp-text-warning)}
 .lp-review-decisions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px;padding-top:14px;border-top:1px solid var(--lp-color-border)}
 .lp-review-decisions form {display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:12px;margin:0}
-.lp-review-decisions label {display:flex;gap:9px;font-size:13px;text-transform:none;letter-spacing:normal}
-.lp-review-decisions input[type=checkbox] {width:16px;height:16px;flex:none;margin:2px 0;accent-color:var(--lp-color-brand)}
+.lp-gallery-workspace-v2 .lp-review-decisions form label {display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:9px;margin:0;padding:0;font-size:13px;line-height:20px;text-transform:none;letter-spacing:normal}
+.lp-gallery-workspace-v2 .lp-review-decisions label span {line-height:20px;margin:0;padding:0}
+.lp-gallery-workspace-v2 .lp-review-decisions label input[type=checkbox] {position:static;box-sizing:border-box;width:16px;height:16px;margin:2px 0 0;padding:0;accent-color:var(--lp-color-brand)}
 .lp-review-decisions button:disabled {opacity:.55;cursor:not-allowed}
 .lp-gallery-workspace-v2 .lp-access-table td {overflow-wrap:anywhere;white-space:normal}
 .lp-gallery-workspace-v2 .lp-access-table tr[hidden] {display:none}
@@ -74,7 +77,6 @@ body.lp-invite-modal-open{overflow:hidden}
   .lp-gallery-workspace-v2 .lp-invitations .lp-access-table tr:not(.lp-invite-actions-row) {padding:10px;border-top:1px solid #ebe4df}
   .lp-gallery-workspace-v2 .lp-invitations .lp-access-table tr:not(.lp-invite-actions-row) td {padding:5px;border:0;font-size:13px}
   .lp-invitations tr:not(.lp-invite-actions-row) td:nth-child(2)::before {content:"Last access · ";color:var(--lp-text-muted)}
-  .lp-invite-controls {justify-content:flex-start}
   .lp-owner-review {padding:10px;margin:8px}
   .lp-owner-review article {padding:10px}
   .lp-review-decisions {grid-template-columns:minmax(0,1fr)}

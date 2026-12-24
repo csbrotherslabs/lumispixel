@@ -286,3 +286,5 @@ C.8 discovery styling — selected controls use a blush highlight, with instruct
 ### Photographer invitation ownership review
 
 Client Access now handles review in expanded Client Invitations rows with pending counts, motion-aware signals and targeted notification links. Isolated Django template / Chromium checks passed at 320, 390, 768, 1024 and 1440 pixels for all three states. Run apps.galleries.deletion_browser_acceptance against local PostgreSQL for the integrated gate. No feature activation or migrations.
+
+Client Invitations alignment — fixed action and signal tracks, first-line checkbox alignment. Isolated Chromium passed at five widths with and without indicators. Integrated browser test updated.

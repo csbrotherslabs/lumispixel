@@ -587,6 +587,17 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 light.click()
                 self.assertTrue(page.locator(".lp-review-decisions button[value=approve]").is_disabled())
                 self.assertTrue(page.locator(".lp-access-table").evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
+                self.assertTrue(page.locator(".lp-invite-actions-toggle").evaluate_all("""buttons =>
+                    buttons.length >= 2 && buttons.every(b =>
+                        Math.abs(b.getBoundingClientRect().left - buttons[0].getBoundingClientRect().left) <= 1)
+                """))
+                for label in page.locator(".lp-review-decisions label").all():
+                    self.assertTrue(label.evaluate("""el => {
+                        const box = el.querySelector('input').getBoundingClientRect();
+                        const text = el.querySelector('span');
+                        const center = text.getBoundingClientRect().top + parseFloat(getComputedStyle(text).lineHeight)/2;
+                        return Math.abs(box.top + box.height/2 - center) <= 1;
+                    }"""))
                 light.click()
             page.goto(self.live_server_url + workspace + f"&review={record.pk}#ownership-request-{record.pk}")
             self.assertTrue(page.locator(".lp-review-decisions").is_visible())
