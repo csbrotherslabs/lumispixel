@@ -130,3 +130,61 @@
     & .gd-check {justify-content:flex-start}
   }
 }
+
+/* Selected photos only. Keep permanent removal separate from the acknowledgements. */
+.lp-invitations .lp-removal-review .review-actions details.review-photo-removal[open] {
+  box-sizing:border-box;
+  border:1px solid #e7c7cd;
+  border-radius:12px;
+  background:#fff;
+  gap:0;
+  & summary {
+    justify-content:space-between;
+    text-align:left;
+    border:0;
+    border-radius:11px 11px 0 0;
+    background:#fff6f7;
+    color:#922237;
+    font-size:15px;
+    padding:12px 16px;
+  }
+  & summary:hover {background:#ffedf0}
+  & summary::after {content:"−";font-size:20px}
+  & .photo-impact {
+    background:#fff6f7;
+    padding:0 16px 14px;
+    color:#594047;
+    border-bottom:1px solid #f2dfe3;
+  }
+  & .photo-impact strong {color:#852135}
+  & .gd-form {
+    display:grid;
+    grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+    gap:4px 28px;
+    align-items:center;
+    padding:16px;
+    background:transparent;
+  }
+  & .gd-field {grid-row:1 / 3;gap:8px;overflow-wrap:anywhere}
+  & .gd-field strong {font-weight:700;color:#25213f;white-space:pre-wrap}
+  & .gd-field input[type=text] {width:100%;min-height:46px;margin:0}
+  & .gd-check {cursor:pointer;min-height:44px;justify-content:flex-start;gap:12px}
+  & .gd-check input[type=checkbox] {accent-color:#a12238}
+  & button[type=submit] {
+    grid-column:1/-1;
+    justify-self:end;
+    margin-top:12px;
+    min-height:46px;
+    gap:8px;
+  }
+  & button[type=submit]:hover:not(:disabled) {background:#8e192d}
+  & .gd-busy {grid-column:1/-1;text-align:right}
+}
+@container (max-width:760px) {
+  .lp-invitations .lp-removal-review .review-actions details.review-photo-removal[open] {
+    & summary, & .photo-impact {padding-inline:12px}
+    & .gd-form {grid-template-columns:minmax(0,1fr);padding:12px;gap:10px}
+    & .gd-field {grid-row:auto}
+    & button[type=submit] {width:100%;margin-top:4px}
+  }
+}

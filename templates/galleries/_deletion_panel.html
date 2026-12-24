@@ -95,8 +95,12 @@
         </details>
         {% if deletion.execution and not deletion.retained and not deletion.orders and not deletion.blocked %}
           {% if deletion.asset_kind %}
-          <details class="gd-danger"><summary>Remove selected {{ deletion.asset_kind }}</summary>
-            <p>Only the listed items will be removed. This cannot be undone.</p>
+          <details class="gd-danger{% if inline_review and deletion.asset_kind == 'photos' %} review-photo-removal{% endif %}"><summary>Remove selected {{ deletion.asset_kind }}</summary>
+            {% if inline_review and deletion.asset_kind == "photos" %}
+              <p class="photo-impact"><strong>{{ deletion.selection|length }} photo{{ deletion.selection|length|pluralize }} will be permanently removed.</strong> The gallery and its other photos will remain available. This cannot be undone.</p>
+            {% else %}
+              <p>Only the listed items will be removed. This cannot be undone.</p>
+            {% endif %}
             {% include "galleries/_deletion_form.html" with endpoint=review_url command="execute" confirmation="I authorize permanent removal of the listed items only." button="Remove selection permanently" variant="destructive" %}
           </details>
           {% else %}

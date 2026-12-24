@@ -10,7 +10,7 @@
     {% if inline_review %}<p class="retention-help">The gallery and its contents stay protected through the selected date. Nothing is deleted automatically.</p>{% endif %}
     <label class="gd-field">Retain through<input type="date" required name="retention_until" min="{{ deletion.minimum }}"></label>
   {% elif command == "execute" %}
-    <label class="gd-field">Type the gallery name to confirm<strong>{{ gallery.name }}</strong><input type="text" autocomplete="off" required maxlength="200" name="gallery_name"></label>
+    <label class="gd-field">{% if inline_review and deletion.asset_kind == "photos" %}<span>Type <strong>{{ gallery.name }}</strong> to confirm</span>{% else %}Type the gallery name to confirm<strong>{{ gallery.name }}</strong>{% endif %}<input type="text" autocomplete="off" required maxlength="200" name="gallery_name"></label>
     <label class="gd-check"><input type="checkbox" required name="retention_confirmed" value="yes">I verified that all retention requirements have been met.</label>
   {% endif %}
   <label class="gd-check"><input type="checkbox" name="confirm" value="yes" required>{% if inline_review and command == "set_retention" %}I confirm the retention date.{% else %}{{ confirmation }}{% endif %}</label>
