@@ -671,7 +671,8 @@ class GallerySettings(models.Model):
 
 
 class GalleryStore(models.Model):
-    """Gallery-scoped storefront configuration; payment providers live outside this model."""
+    draft_catalog = models.JSONField(null=True, editable=False)
+    published_catalog = models.JSONField(null=True, editable=False)
     gallery = models.OneToOneField(Gallery, on_delete=models.CASCADE, related_name="store")
     photographer = models.ForeignKey("accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="gallery_stores")
     enabled = models.BooleanField(default=False)
@@ -1029,3 +1030,6 @@ class GalleryDeletionDecision(models.Model):
             models.UniqueConstraint(fields=["request", "owner_id"], name="gallery_deletion_owner_vote"),
             models.CheckConstraint(condition=Q(choice__in=["approve", "reject"]), name="gallery_deletion_choice"),
         ]
+
+
+from .studio_catalog import StudioPriceList, StudioPrint, StudioPromotion, StudioStorePreset  # noqa: E402,F401

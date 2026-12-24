@@ -2012,7 +2012,7 @@ def gallery_workspace(request, pk):
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {
             "save_team_assignments": "update", "publish_gallery": "update", "save_store": "update",
-            "add_discount": "create", "toggle_store": "update", "save_settings": "update",
+            "configure_catalog": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update", "save_settings": "update",
             "archive_gallery": "update", "duplicate_gallery": "create", "delete_gallery": "delete",
             "save_access": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
     if request.method == "POST" and request.POST.get("action") == "save_team_assignments":
@@ -2038,7 +2038,7 @@ def gallery_workspace(request, pk):
         return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
     context = _dashboard_context(request, "all_galleries", gallery.name)
     can_view_commerce = request.studio_access.allows_view("financials")
-    commerce_actions = {"save_store": "update", "add_discount": "create", "toggle_store": "update"}
+    commerce_actions = {"save_store": "update", "configure_catalog": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update"}
     if request.method == "POST" and request.POST.get("action") in commerce_actions:
         if not can_view_commerce or not request.studio_access.allows_action("financials." + commerce_actions[request.POST["action"]]):
             raise PermissionDenied
@@ -2069,8 +2069,10 @@ def gallery_workspace(request, pk):
         store = consistent(GalleryStore.objects.filter(gallery=gallery, photographer=request.studio)).first() if can_view_commerce else None
         if store is None:
             store = GalleryStore(gallery=gallery, photographer=request.studio, name=f"{gallery.name} Store")
-        store_form = StoreSettingsForm(request.POST or None, instance=store, prefix="store")
-        discount_form = DiscountCodeForm(request.POST or None, prefix="discount")
+        store_form = StoreSettingsForm(request.POST if is_post and request.POST.get("action") == "save_store" else None,
+                                      instance=store, prefix="store")
+        discount_form = DiscountCodeForm(request.POST if is_post and request.POST.get("action") == "add_discount" else None,
+                                         prefix="discount")
     if is_post or tab == "settings":
         settings_form = GallerySettingsForm(request.POST or None, request.FILES or None, instance=settings,
                                             photographer=request.studio, prefix="settings")
@@ -2099,6 +2101,39 @@ def gallery_workspace(request, pk):
                     )
                 messages.success(request, "Gallery published and ready for client access. Saved invitations are not sent automatically; send them from Client Access.")
             return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
+        if action == "configure_catalog":
+            from apps.galleries.gallery_commerce import save_catalog
+            if not request.studio_access.allows_action("galleries.update"):
+                raise PermissionDenied
+            try:
+                with transaction.atomic():
+                    operation = save_catalog(gallery, request.studio, request.studio_access, request.POST)
+                    notice = {"draft": "Catalog draft saved.", "publish": "Print catalog published.",
+                              "pause": "Print catalog paused."}[operation]
+                    log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.GALLERY_UPDATED,
+                                         description=notice, actor=request.user)
+                messages.success(request, notice)
+            except ValidationError as error:
+                messages.error(request, " ".join(error.messages))
+            return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=store")
+        if action == "save_print_access":
+            values = request.POST.getlist("purchase_prints")
+            if values not in (["0"], ["1"]):
+                return HttpResponseBadRequest("Choose a print purchase permission.")
+            enabled = values == ["1"]
+            with transaction.atomic():
+                policy, _ = GalleryPermission.objects.update_or_create(
+                    gallery=gallery, defaults={"purchase_prints": enabled},
+                )
+                log_gallery_activity(
+                    gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
+                    description="Print purchase permission updated.", actor=request.user,
+                    related_object=policy, metadata={"new_value": {"purchase_prints": enabled}},
+                )
+            messages.success(request, "Print purchase permission saved.")
+            return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=store#store-print-access")
+        if action in {"toggle_store", "save_store"} and (store.draft_catalog or store.published_catalog):
+            return HttpResponseBadRequest("Use the catalog controls to update this store.")
         if action == "save_store":
             if store_form.is_valid():
                 configured = store_form.save(commit=False); configured.photographer = request.studio; configured.gallery = gallery
@@ -2182,7 +2217,7 @@ def gallery_workspace(request, pk):
             expiration = request.POST.get("expiration_date")
             gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
             gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
-            boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "purchase_prints", "automatic_gallery_lock")
+            boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
             for field in boolean_fields:
                 setattr(permissions, field, field in request.POST)
             watermark = request.POST.get("watermark")
@@ -2190,7 +2225,11 @@ def gallery_workspace(request, pk):
                 permissions.watermark = watermark
             download_expiration = request.POST.get("download_expiration")
             permissions.download_expires_at = timezone.make_aware(timezone.datetime.fromisoformat(download_expiration)) if download_expiration else None
-            permissions.save()
+            # Store owns purchase_prints. Never overwrite it from a stale Access page.
+            access_fields = (*boolean_fields, "watermark", "watermark_density", "download_expires_at")
+            permissions, _ = GalleryPermission.objects.update_or_create(
+                gallery=gallery, defaults={key: getattr(permissions, key) for key in access_fields},
+            )
             log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
                                  description="Client access permissions were updated.", actor=request.user,
                                  related_object=permissions, metadata={"new_value": {"visibility": gallery.visibility, "watermark": permissions.watermark, "watermark_density": permissions.watermark_density}})
@@ -2309,16 +2348,43 @@ def gallery_workspace(request, pk):
     elif tab == "store":
         safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
         safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
+        from apps.galleries.gallery_commerce import editor_data, resolve
+        from apps.galleries.print_photos import catalog_photos, photo_choices
+        if not is_post and request.GET.get("catalog_photos") == "1":
+            if not (request.studio_access.allows_action("financials.update")
+                    and request.studio_access.allows_action("galleries.update")):
+                raise PermissionDenied
+            return photo_choices(request, gallery)
+        permission = GalleryPermission.objects.filter(gallery=gallery, purchase_prints=True).exists()
+        if not is_post and request.GET.get("preview") == "prints":
+            plan = store.draft_catalog or store.published_catalog
+            if plan and plan["list"] and request.studio_access.membership and request.studio_access.scope("financials") != "all":
+                raise PermissionDenied
+            if plan:
+                store.message = plan["message"]
+            response = render(request, "galleries/client_print_store.html", {
+                "gallery": gallery, "store": store, "products": resolve(store, plan, preview=True), "studio_preview": True,
+                "permissions": GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery),
+                **catalog_photos(request, gallery, plan),
+            })
+            response["Cache-Control"] = "private, no-store"
+            return response
+        context.update(editor_data(store, request.studio_access, _accessible_galleries(request), permission))
+        context.update(
+            can_edit_print_access=request.studio_access.allows_action("financials.update") and request.studio_access.allows_action("galleries.update"),
+            print_permission=permission,
+            store_expired=bool(store.expires_at and store.expires_at <= timezone.now()),
+            gallery_published=gallery.status in (Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED) and not (gallery.expires_at and gallery.expires_at <= timezone.now()),
+        )
         paid = Q(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
         totals = safe_orders.aggregate(
             revenue=Coalesce(Sum("total", filter=paid), Value(Decimal("0.00")), output_field=DecimalField(max_digits=10, decimal_places=2)),
             orders=Count("pk"), paid=Count("pk", filter=paid),
         )
         revenue = totals["revenue"]
-        orders_page = Paginator(safe_orders.select_related("gallery").prefetch_related("items"), 10).get_page(request.GET.get("orders_page"))
-        products_page = Paginator(safe_products.prefetch_related("variants"), 8).get_page(request.GET.get("products_page"))
+        orders_page = Paginator(safe_orders.order_by("-created_at", "-pk"), 5).get_page(request.GET.get("orders_page"))
         context.update(store=store, store_form=store_form, discount_form=discount_form,
-                       products=products_page, orders=orders_page,
+                       orders=orders_page,
                        discounts=consistent(gallery.discount_codes.filter(photographer=request.studio)) if can_view_commerce else gallery.discount_codes.none(),
                        store_summary={"revenue": revenue, "orders": totals["orders"],
                                       "average": revenue / totals["paid"] if totals["paid"] else Decimal("0.00"),
@@ -2335,7 +2401,7 @@ def gallery_workspace(request, pk):
                         {"title": title, "items": [(field, label, icon, getattr(permissions, field)) for field, label, icon in items]}
                         for title, items in [
                             ("Access & sharing", [("view_gallery", "View gallery", "eye"), ("share_gallery", "Share gallery", "share")]),
-                            ("Downloads & prints", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark"), ("purchase_prints", "Purchase prints", "printer")]),
+                            ("Downloads", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark")]),
                             ("Client feedback", [("favorite_photos", "Favorite photos", "heart"), ("comment", "Comments", "chat")]),
                         ]
                     ],
@@ -2343,7 +2409,6 @@ def gallery_workspace(request, pk):
                         ("view_gallery", "View Gallery"), ("download_images", "Download Images"),
                         ("download_originals", "Download Originals"), ("favorite_photos", "Favorite Photos"),
                         ("comment", "Comment"), ("share_gallery", "Share Gallery"),
-                        ("purchase_prints", "Purchase Prints"),
                     )], "watermark_options": GalleryPermission.Watermark.choices,
         })
     elif tab == "settings":
@@ -2501,6 +2566,30 @@ def gallery_analytics(request, pk):
     context.update({"gallery": gallery, "report": report, "albums": gallery.albums.only("id", "name"),
                     "device_choices": GalleryAnalyticsEvent.Device.choices})
     return render(request, "photographer_workspace/galleries/analytics.html", context)
+
+
+@photographer_workspace_required
+@require_http_methods(["GET", "POST"])
+def commerce_library(request):
+    from apps.galleries.catalog_library import library_forms, create_entry
+    from apps.galleries.models import StudioPriceList, StudioStorePreset, StudioPromotion
+    if request.studio_access.membership is not None or not request.studio_access.allows_view("financials"):
+        raise PermissionDenied
+    forms = library_forms(request.studio, request.POST, request.FILES)
+    if request.method == "POST":
+        form = forms.get(request.POST.get("kind"))
+        if form is None:
+            return HttpResponseBadRequest("Unknown library action.")
+        if form.is_valid():
+            create_entry(form, request.studio)
+            messages.success(request, "Added to your studio library.")
+            return redirect("photographer_workspace:commerce_library")
+    context = _dashboard_context(request, "all_galleries", "Studio commerce library")
+    lists = StudioPriceList.objects.filter(photographer=request.studio)
+    context.update(library_forms=forms, lists=lists.prefetch_related("prints"),
+                   presets=StudioStorePreset.objects.filter(price_list__in=lists),
+                   promotions=StudioPromotion.objects.filter(photographer=request.studio))
+    return render(request, "photographer_workspace/commerce_library.html", context)
 
 
 @photographer_workspace_required

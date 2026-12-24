@@ -1,22 +1,48 @@
 {% load static %}
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ store.name|default:"Print Store" }} | {{ gallery.name }}</title><link rel="stylesheet" href="{% static 'css/client_gallery_delivery.css' %}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ store.name|default:"Print Store" }} | {{ gallery.name }}</title><link rel="stylesheet" href="{% static 'css/client_gallery_delivery.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}"><link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
+<script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'css/print_photo_preview.css' %}"></head>
 <body class="lp-client-gallery">
-<main class="lp-client-gallery__main">
-  <a href="{% url 'galleries:client_gallery_access' access_token %}">← Back to gallery</a>
+<main class="lp-client-gallery__main gw-print">
+  {% if studio_preview %}<aside><strong>Studio preview</strong> · Saved print products only. This preview does not enable client access. <a href="?tab=store">Back to Store</a></aside>{% else %}<a href="{% url 'galleries:client_gallery_access' access_token %}">← Back to gallery</a>{% endif %}
   <header><span class="lp-client-gallery__eyebrow">Print store</span><h1>{{ store.name|default:"Shop Prints" }}</h1>{% if store.message %}<p>{{ store.message }}</p>{% endif %}</header>
-  <section class="lp-client-gallery__grid" aria-label="Print products">
+  {% if print_page %}
+  <section class="print-selection" aria-label="Choose a gallery photo">
+    <h2>Choose a photo</h2>
+    <p>See your photo on the products below. These are previews only. Final cropping may vary.</p>
+    <div class="print-strip">
+      {% for item in print_page %}
+      <a href="?{% if studio_preview %}tab=store&amp;preview=prints&amp;{% endif %}photo_page={{ print_page.number }}&amp;photo={{ item.pk }}#print-offers" {% if print_photo.pk == item.pk %}aria-current="true"{% endif %}>
+        <img src="{{ item.thumbnail_url }}" alt="Preview photo {{ forloop.counter }}" loading="lazy">
+        {% include "galleries/components/tiled_watermark.html" %}
+      </a>
+      {% endfor %}
+    </div>
+    {% if print_page.has_previous %}<a href="?{% if studio_preview %}tab=store&amp;preview=prints&amp;{% endif %}photo_page={{ print_page.previous_page_number }}">Previous</a>{% endif %}
+    Page {{ print_page.number }} of {{ print_page.paginator.num_pages }}
+    {% if print_page.has_next %}<a href="?{% if studio_preview %}tab=store&amp;preview=prints&amp;{% endif %}photo_page={{ print_page.next_page_number }}">Next</a>{% endif %}
+  </section>
+  {% elif print_page != None %}<p>No eligible photos available.</p>{% endif %}
+  {% with sample=print_photo.thumbnail_url %}
+  <section id="print-offers" class="lp-client-gallery__grid" aria-label="Print products">
     {% for product in products %}
       <article class="lp-client-photo">
-        {% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}">{% endif %}
+        {% if sample %}
+          <div class="print-mock"><div class="print-object print-{{ product.product_type }}">
+            <img src="{{ sample }}" alt="Photo preview on {{ product.name }}">
+            {% include "galleries/components/tiled_watermark.html" %}
+          </div></div>
+        {% elif product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}">{% endif %}
         <h2>{{ product.name }}</h2>
         {% if product.description %}<p>{{ product.description }}</p>{% endif %}
-        <p>{% if product.sale_price %}<strong>{{ store.currency }} {{ product.sale_price }}</strong> <s>{{ store.currency }} {{ product.price }}</s>{% else %}<strong>{{ store.currency }} {{ product.price }}</strong>{% endif %}</p>
+        <p>{% if product.sale_price != None %}<strong>{{ store.currency }} {{ product.sale_price }}</strong> <s>{{ store.currency }} {{ product.price }}</s>{% else %}<strong>{{ store.currency }} {{ product.price }}</strong>{% endif %}</p>
         {% if product.variants.all %}<ul>{% for variant in product.variants.all %}{% if variant.active %}<li>{{ variant.name }}{% if variant.price_adjustment %} — {{ store.currency }} {{ variant.price_adjustment }} adjustment{% endif %}</li>{% endif %}{% endfor %}</ul>{% endif %}
       </article>
-    {% endfor %}
+    {% empty %}<p>No active print products yet. Add a print, canvas, framed print or album to preview it here.</p>{% endfor %}
   </section>
+  {% endwith %}
   <p>Checkout and payment will be enabled when the gallery commerce workflow is connected.</p>
 </main>
 </body></html>

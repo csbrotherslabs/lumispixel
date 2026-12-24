@@ -1,13 +1,17 @@
-.lp-gallery-workspace-v2 .lp-gw-tabs a[href="?tab=client-access"] {position:relative}
+.lp-gallery-workspace-v2 .lp-gw-tabs a[href="?tab=client-access"] {position:relative;overflow:visible}
+.lp-gallery-workspace-v2 .lp-gw-tabs.lp-gw-tabs--upgraded:has(.lp-tab-attention) {
+  padding-top:13px
+}
 .lp-gallery-workspace-v2 .lp-gw-tabs a .lp-tab-attention {
-  position:absolute;display:block;inset:5px 5px auto auto;width:9px;height:9px;
-  background:#e20c22;border-radius:50%;border:1px solid white;pointer-events:none
+  position:absolute;display:block;inset:-9px -9px auto auto;z-index:2;
+  box-sizing:border-box;width:14px;height:14px;
+  background:#e20c22;border-radius:50%;border:2px solid white;pointer-events:none
 }
 @media(prefers-reduced-motion:no-preference) {
   .lp-tab-attention {animation:lp-tab-flash 1.6s ease-in-out infinite}
 }
 @keyframes lp-tab-flash {
-  0%,100% {opacity:.55;box-shadow:0 0 0 1px #ee142411}
+  0%,100% {opacity:.75;box-shadow:0 0 0 1px #ee142411}
   50% {opacity:1;box-shadow:0 0 0 4px #ee142433,0 0 8px #ee142488}
 }
 .lp-invitations .lp-removal-review {margin:14px;min-width:0;border-radius:12px;overflow-wrap:anywhere}

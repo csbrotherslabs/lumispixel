@@ -5,6 +5,59 @@
 
   // Refresh only activity cells. Leave any in-progress review or confirmation intact.
   const invitations=root.querySelector('[data-activity-url]');
+  const finder=root.querySelector('.gw-find');
+  const rowsByClient=Array.from(root.querySelectorAll('[data-invite-row]'));
+  // Detail rows belong to their client. Measure the next client boundary so
+  // wrapped names, expanded reviews and the sticky header all fit.
+  const list=root.querySelector('.lp-access-table');
+  const table=list?.querySelector('table');
+  const desktop=window.matchMedia('(min-width:901px)');
+  const pageSize=20;
+  function sizeClientList(){
+    if(!table)return;
+    const next=desktop.matches && table.querySelectorAll('[data-invite-row]:not([hidden])')[pageSize];
+    if(!next){
+      list.style.removeProperty('--client-list-height');
+      return;
+    }
+    const height=next.getBoundingClientRect().top-table.getBoundingClientRect().top;
+    list.style.setProperty('--client-list-height',Math.ceil(height+2*list.clientTop)+'px');
+  }
+  if(table && rowsByClient.length>pageSize){
+    if(window.ResizeObserver)new ResizeObserver(sizeClientList).observe(table);
+    else window.addEventListener('resize',sizeClientList);
+    desktop.addEventListener('change',sizeClientList);
+    sizeClientList();
+  }
+  function filterInvitations(){
+    if(!finder)return;
+    const query=finder.querySelector('[data-find-client]').value.trim().toLowerCase();
+    const status=finder.querySelector('[data-find-status]').value;
+    let visible=0;
+    for(const row of rowsByClient){
+      const identity=(row.dataset.clientName+' '+row.cells[0].textContent).toLowerCase();
+      const badge=row.querySelector('.lp-invite-status');
+      const show=identity.includes(query) && (!status || badge.classList.contains('is-'+status));
+      const detail=document.getElementById('invite-actions-'+row.dataset.inviteRow);
+      if(!show && detail?.contains(document.activeElement))continue;
+      row.hidden=!show;
+      if(detail)detail.hidden=!show || row.querySelector('[data-invite-actions-toggle]').getAttribute('aria-expanded')!=='true';
+      if(show)visible++;
+    }
+    if(rowsByClient.length>pageSize)sizeClientList();
+    finder.querySelector('output').textContent=visible ? visible+' of '+rowsByClient.length : 'No matching clients';
+  }
+  if(finder){
+    finder.hidden=false;
+    finder.addEventListener('input',filterInvitations);
+    finder.querySelector('[data-find-reset]').addEventListener('click',()=>{
+      finder.querySelector('[data-find-client]').value='';
+      finder.querySelector('[data-find-status]').value='';
+      filterInvitations();
+      finder.querySelector('[data-find-client]').focus();
+    });
+    filterInvitations();
+  }
   const activityRows=new Map(Array.from(root.querySelectorAll('[data-invite-row]'))
     .filter(row=>row.querySelector('.lp-invite-status.is-pending, .lp-invite-status.is-active'))
     .map(row=>[row.dataset.inviteRow,row]));
@@ -32,6 +85,7 @@
               badge.classList.remove('is-pending','is-active');
               badge.classList.add('is-'+item.status);
               badge.replaceChildren(document.createElement('i'),item.label);
+              if(finder?.querySelector('[data-find-status]').value)filterInvitations();
             }
           }
         }
@@ -90,7 +144,7 @@
   };
 
   root.addEventListener('click',(event)=>{
-    const toggle=event.target.closest('.lp-invite-controls')?.querySelector('[data-invite-actions-toggle]');
+    const toggle=event.target.closest('[data-invite-actions-toggle],.lp-review-light')?.closest('.lp-invite-controls')?.querySelector('[data-invite-actions-toggle]');
     if(toggle){
       const rowId=toggle.dataset.inviteActionsToggle;
       const row=document.getElementById(rowId);
@@ -155,7 +209,12 @@
     setTimeout(()=>{
       const panel=document.getElementById(light.getAttribute('aria-controls'));
       panel?.querySelector('[data-removal-complete]')?.remove();
-      light.remove();
+      const idle = document.createElement('span');
+      idle.className = 'ca-idle';
+      idle.setAttribute('role', 'img');
+      idle.title = 'No request alert';
+      idle.setAttribute('aria-label', idle.title);
+      light.replaceWith(idle);
     },4500);
   });
 

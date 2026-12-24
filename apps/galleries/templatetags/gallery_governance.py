@@ -85,8 +85,10 @@ def invitation_reviews(request, gallery, invitations):
 
 def _attach_removal(request, gallery, by_email, owners, summary):
     from django.utils import timezone
-    from apps.galleries.deletion_ui import deletion_panel
+    from apps.galleries.deletion_ui import deletion_panel, deletion_review_enabled
 
+    if deletion_review_enabled(request.user) and request.user.pk not in owners:
+        summary["show_retention"] = True
     panel = deletion_panel(gallery, request.user, studio=True)
     if not panel:
         return
@@ -105,7 +107,7 @@ def _attach_removal(request, gallery, by_email, owners, summary):
     invite = by_email.get(owner.email.lower()) if owner else None
     if current or panel.get("stale"):
         summary["count"] += 1
-        attention = bool(panel.get("review") and not panel.get("retained") and not panel.get("unavailable"))
+        attention = bool(panel.get("review") and not panel.get("unavailable"))
         summary["attention"] |= attention
         if invite:
             if attention or getattr(invite, "signal", None) != "attention":
@@ -129,7 +131,6 @@ def _attach_removal(request, gallery, by_email, owners, summary):
 def gallery_attention(request, gallery):
     """Other tabs only need an indicator. Never generate media URLs here."""
     from apps.galleries.deletion_ui import deletion_review_enabled
-    from apps.galleries.deletion_review import _retained
     from apps.galleries.models import GalleryDeletionRequest
 
     user = getattr(request, "user", None)
@@ -140,7 +141,7 @@ def gallery_attention(request, gallery):
         transfer = getattr(item, "transfer", None)
         if not transfer or transfer.status != "pending" or item.ownership_revision != gallery.ownership_revision:
             return True
-    return (deletion_review_enabled(user) and not _retained(gallery)
+    return (deletion_review_enabled(user)
             and gallery.deletion_requests.filter(status=GalleryDeletionRequest.Status.REVIEW,
                 studio_id=gallery.photographer_id, gallery_public_id=gallery.public_id,
                 ownership_revision=gallery.ownership_revision).exists()

@@ -301,3 +301,114 @@ Manual synthetic acceptance passed through 6H per owner. Reviewed a936293e on PR
 ### C.8 integrated regression corrections
 
 The 135 focused tests passed on cb007aed. Both previously failing browser cases passed. The IW15 rehearsal now verifies the 0042 successor and restores current migration leaves. One client card position comparison sampled across a scroll and now compares the same edges synchronously. Isolate the remaining private media fixtures and target the current commit dispatcher in scheduling tests following the full SQLite run. Final qualification requires a clean rerun on the new head.
+
+## Gallery workspace refresh — 2026-12-24
+
+Feature branch `feature/gallery-client-access-store-and-photographer-links` from dev `70f6a463`. Pending integrated validation and owner review.
+
+- Client Access includes section navigation and local invitation filters. Verify search, reset, live status changes and the existing consent and retention controls with an expanded invitation.
+- Use Photos after upload for review, cover selection and organization. Retouch externally and upload a separate copy today. Reserve Photos → Preview → Edit for future non-destructive adjustments. Keep original replacement protections intact.
+- Store previews the saved active physical catalog under financial view permissions. Verify draft, empty, expired and enabled states and cross-studio isolation. Client access still requires gallery access, purchase permission and an enabled, unexpired store with eligible products. Preview creates no order and provides no checkout.
+- Verify published website buttons in all four designs, client cards and ownership details. Unpublished names remain text.
+- Isolated template and Chromium checks covered 320, 390, 768, 1024 and 1440 px. Run the Django gallery, dashboard and client suites in the complete checkout before acceptance.
+
+### AI Photo Discovery placement
+
+Gallery AI Tools now owns the existing discovery component and script. Client Access links directly to it. The standalone panel supplies its own CSRF token. Gallery creation, discovery endpoints, account permissions, consent and indexing rules are unchanged. Exercise desktop and mobile navigation, unavailable settings, semantic opt-in and opt-out, and the disabled facial control before release.
+
+### Client Access A–F — desktop and mobile
+
+Single page without local tabs. Gallery visibility radios use native form association with the later permissions form. Keep invitation, confirmation and review forms independent. The invitation form stays inline without JavaScript. Permissions and sharing use native disclosure elements. The existing Photos shortcut opens protection. Access expiration does not modify retention. No new password configuration or changes to authorization, consent, storage or production flags.
+
+Isolated Chromium checks with fixture data at 320/390/768/1024/1440 covered invitation dialog, filter, row expansion, removal cancellation, visibility submission data, expiration shortcuts, discard and disclosure layout. Before acceptance run the Django workspace and gallery suites including apps.galleries.test_workspace_refresh. Verify real signed previews, live invitation refresh, QR sharing, ownership and removal reviews with isolated UAT accounts. CI deferred.
+
+Client Access follow-up — Permissions and Sharing default open across widths. Above 900px the invitation list scrolls independently with sticky column headings and keyboard focus. Mobile cards remain in normal page flow. Individual review actions remain on demand.
+
+Client Access visual correction — Scope typography and table sizing to the gallery access panel. Test with workspace base CSS loaded. A fixed 68px cell height caused the following client to intercept expanded actions on tablets. Isolated Chromium checks including opening and canceling a removal confirmation passed at 320, 390, 768, 900, 901, 1024, 1440 and 1920px. Check signed media, real data and full browser UAT separately.
+
+Client Access sizing and Store print permission — Removed the independent width cap and reduced heading weights. Store now owns the gallery print purchase permission with gallery and financial update checks. Access saves only its own permission fields. Existing values carry over without migration. Isolated browser measurements matched both navbar edges at eight widths. Isolated SQLite handler checks covered stale access saves, enable, disable and malformed requests. Integrated role and PostgreSQL tests remain pending.
+
+Client invitations follow-up — Inline email entry and the header dialog share one form. Show a neutral placeholder between review signals and explain disabled nomination states. Maintain the existing owner acceptance, authorization and confirmation paths. Verify active and pending client nomination, registered owner review, disabled ownership and unsent invitations under UAT before release.
+
+## Ordinary gallery activation — 2026-12-24
+
+[Deployment and rollback](GALLERY_ACTIVATION.md) supersedes the ordinary local off default for the verified local PostgreSQL profile only. Production ceiling remains off. Six isolated policy tests passed. Separate synthetic settings imports verified local ownership only, off rollback, locked production, UAT review and test defaults. Integrated PostgreSQL preflight, browser acceptance and CI remain pending. No deployment.
+
+### Normal local gallery workflows — 2026-12-24
+
+Supersedes the ownership-only local default above. The verified local profile without an explicit stage enables ownership, transfer, gallery deletion requests, selected asset requests and both execution paths. Production remains locked off. Seven policy tests and eight synthetic settings imports passed. No actual deletion was performed. Run the strict preflight and integrated PostgreSQL acceptance locally. See [activation and rollback](GALLERY_ACTIVATION.md).
+
+Read-only access diagnostic — see GALLERY_ACTIVATION.md. The local eligibility predicate is shared with startup. No changes to activation policy or execution gates.
+
+### Development PostgreSQL pool and B2
+
+Optional per-user registration supports the normal dev workspace using dedicated remote resources. See [setup and rollback](GALLERY_ACTIVATION.md). Nine policy tests passed, plus synthetic settings and registration checks including changed pool and production bucket rejection. Live registration and strict ledger preflight must run in the target development environment. No production activation, migration or external deletion.
+
+### Client Access — independent development ownership
+
+The named TLS development pool can enable ownership even when gallery media safety checks block deletion. No storage configuration, deletion criteria or nomination handlers changed. The diagnostic distinguishes deletion-only blockers. See [activation and rollback](GALLERY_ACTIVATION.md). Test with the real development server and an eligible verified client before acceptance.
+
+Ten activation tests, isolated Django template checks and Chromium nomination checks at 320, 390, 768, 900, 901, 1024, 1440 and 1920px passed. No nomination was sent. Integrated database validation remains pending.
+
+### Development request review and retention
+
+Ordinary settings now disable permanent execution unconditionally. The existing development pool supports ownership, gallery and selected-content requests and retention review with no storage changes. See [activation and rollback](GALLERY_ACTIVATION.md). Ten policy tests passed. Isolated template and browser checks covered review controls and retention dates at five widths. Four isolated execution attempts were rejected before mutation. Integrated PostgreSQL and end-to-end checks remain pending.
+
+### Client Access review indicators and invitation sizing — 2026-12-24
+
+Photographer review triggers the tab and invitation indicators even during retention. Pending consent remains a waiting state. Execution and storage policy are unchanged. Desktop measures the first 20 matching clients including expanded details. Mobile retains page scrolling. Isolated Chromium checks covered 1, 19, 20 and 21 matches, responsive layouts and animations. Integrated database browser tests remain pending.
+
+
+### Gallery navigation alert — 2026-12-24
+
+The Client Access light sits outside the upper right corner with extra space for the pulse. Isolated Chromium checks covered active and inactive tabs from 320 to 1536 pixels. Review rules and navigation spacing between tabs are unchanged.
+
+### Gallery workspace navigation — 2026-12-24
+
+Visible tabs share spare width with centered labels and retain their intrinsic minimum width for horizontal scrolling. Isolated Chromium checks passed for five widths with Store visible or hidden and Client Access active or inactive, including review light placement and keyboard access to Settings on narrow screens.
+
+
+### Photos workspace — 2026-12-24
+
+Photos now has a responsive grid, selection toolbar and temporary individual and batch previews. No image writes, new endpoints or activation changes. The existing controller still handles search-scoped selection and mutations. Isolated Django rendering and Chromium checks covered five widths, keyboard access, selection, cancellation, previews, guide expansion and empty results. Live authenticated gallery tests, PostgreSQL regression and CI remain pending.
+
+### Gallery Store A–G — 2026-12-24
+
+- A. Legacy products, variants, discount usage and orders remain gallery records. The existing client route offers print browsing only.
+- B. Migration 0056_gallery_catalog adds two nullable JSON configurations and four independent studio library tables. No backfill. Apply the migration before serving the new code. Keep the schema and take a backup before any downgrade. Reverting to legacy readers could show a different assortment, so pause published catalogs before rollback.
+- C–D. Studio owners open Studio library from Store to add a price list, products, optional percentage promotions and presets. Gallery editors select compatible lists, save a draft and preview. Price lists supply the currency for new stores. Existing stores retain their currency. Publishing requires both print access and an explicit eligible catalog. Digital access remains independent.
+- E. Only reusable studio products and promotion assignments can be copied by an owner from another accessible published configuration. Local products, permissions, dates, messages and orders stay isolated. Promotion assignment is metadata until checkout exists.
+- F. Paid revenue and average use recorded paid/completed orders. Orders are paged five at a time. Studio preview uses the saved draft in preference to the published catalog. Public reads ignore drafts.
+- G. Isolated SQLite migration and model tests used substitute account/gallery fixtures. Browser checks rendered the Store at 320, 390, 768, 1024 and 1440 px, including preset application, filtering, clear/select shown, cancel, form payload, and the separate library at 320 px. No real storage, checkout or production writes. Run python manage.py migrate --plan and python manage.py test apps.galleries.test_gallery_commerce apps.galleries.test_workspace_refresh --settings=config.settings_test --noinput in the full project. PostgreSQL, authenticated integration, live image storage and CI remain pending.
+
+### Gallery Store alignment — 2026-12-24
+
+Updated the gallery-only template, CSS and JavaScript to show the product chooser alongside the setup stack, with mobile actions and empty-catalog guidance. Isolated Chromium checks covered configuration at 320, 390, 768, 1024 and 1440 px, product filtering and cancellation, submitted fields, and empty galleries at 320, 390 and 1440 px. Node syntax passed. No schema or authorization changes. Authenticated integration pending.
+
+### Gallery photo merchandising — 2026-12-24
+
+Store preset empty state now links to the separate owner library and keeps the disabled Apply preset label legible. Save catalog-only, all client-ready photos including future uploads, or selected IDs in existing catalog JSON. Store no signed URLs. Recheck visibility, status and studio/gallery scope at read time. Print previews are illustrative and do not grant file or checkout access. Isolated Django and Chromium checks covered photo eligibility, watermarked catalog rendering, selection and form payload at five widths. Full database, live storage and authenticated tests remain pending.
+
+
+### Gallery feature acceptance candidate — 2026-12-24
+
+Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `70f6a463ddc362680c6941e6d533d51710c25cc9`, 21 ahead and zero behind. This evidence-only update starts final PR qualification. Verify the resulting PR head and current base before merge.
+
+- Python compilation and changed JavaScript syntax passed. All ten gallery activation tests passed.
+- Isolated Chromium checks passed for the 20-client boundary, responsive ownership and retention controls, navigation with and without Store, individual and batch preview, keyboard cancellation, mobile product picker, preset payload, empty state and the Studio library. SQLite checks used substitute account and gallery fixtures for the new migration, publication, stale state, cross-studio filtering, photo eligibility and watermark rendering.
+- Full repository PostgreSQL, browser, migration, reliability and CI gates require green results on the PR. No production activation or external commerce calls. Migration 0056 is required before serving. Preserve existing order history and pause affected catalogs before rolling readers back. Merge remains subject to owner approval.
+
+
+### Gallery PR #1219 — Client Access regression
+- The first CI run exposed an outdated watermark confirmation and save-bar test. Cover cancel, accept, unchanged permissions, explicit save and discard without a POST. Native reset must restore inputs before recalculating the preview and unsaved changes.
+- Passed the focused isolated Chromium reproduction, Client Access layout checks, eight isolated template tests and script syntax validation. Full PR checks must run on the corrected revision.
+
+
+### Gallery PR #1219 — photographer delivery journey
+- Update the browser journey to select private visibility through the associated radio label, enable permissions, save via the sticky bar and invite using the named email form. Verify persisted private access and all four permissions before checking encrypted outbox delivery.
+- Isolated Chromium passed the control interactions against the current template and workspace styles. The full PostgreSQL journey and remaining CI gates require confirmation on this revision.
+
+
+### Gallery PR #1219 — database regression assertions
+- The first PostgreSQL suite reported two stale markup expectations in 2,611 tests. Preserve contextual count checks and album screen-reader headings. Verify the gallery's visible heading with its accessible association and require both download controls without a print toggle in Client Access.
+- Checked the new assertions against the failing HTML and compiled the test modules. Revalidate both databases and browser flows on the new head.

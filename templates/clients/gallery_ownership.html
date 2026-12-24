@@ -2,7 +2,7 @@
 {% load static %}
 {% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
-{% block extra_css %}{% include "galleries/_ownership_assets.html" %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}{% endblock %}
 {% block content %}
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
   <div class="container client-hub__container">
@@ -27,9 +27,9 @@
           {% with photographer=invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name studio=invitation.gallery.photographer.business_name %}
           <dl class="oa-details">
             {% if studio and studio == photographer %}
-              <div><dt>Photographer &amp; studio</dt><dd>{{ studio }}</dd></div>
+              <div><dt>Photographer &amp; studio</dt><dd>{% include "galleries/components/studio_home.html" with name=studio url=invitation.gallery.photographer.gallery_website_url only %}</dd></div>
             {% else %}
-              <div><dt>Photographer</dt><dd>{{ photographer }}</dd></div>
+              <div><dt>Photographer</dt><dd>{% include "galleries/components/studio_home.html" with name=photographer url=invitation.gallery.photographer.gallery_website_url only %}</dd></div>
               <div><dt>Studio name</dt><dd>{{ studio|default:"Not set" }}</dd></div>
             {% endif %}
             <div><dt>Viewing access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>

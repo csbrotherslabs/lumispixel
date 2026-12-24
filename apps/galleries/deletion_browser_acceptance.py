@@ -714,6 +714,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         studio.force_login(self.studio)
         response = studio.get(workspace)
         self.assertContains(response, "lp-review-light is-waiting")
+        self.assertNotContains(response, 'class="lp-tab-attention"')
         self.assertNotContains(response, 'name="gallery_name"')
         self.assertNotContains(response, 'value="decline"')
         with self.settings(GALLERY_DELETION_REQUESTS_ENABLED=False):
@@ -725,6 +726,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             page = self.visit(browser, self.studio, url)
+            self.assertTrue(page.locator(".lp-tab-attention").is_visible())
+            self.assertTrue(page.locator(".lp-review-light.is-attention").is_visible())
             panel = page.locator(f"#invite-actions-{self.invite.pk} #gallery-deletion")
             self.assertTrue(panel.is_visible())
             self.assertEqual(page.locator(f"#invite-actions-{self.second.pk} #gallery-deletion").count(), 0)

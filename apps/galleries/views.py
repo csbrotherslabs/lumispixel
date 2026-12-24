@@ -18,6 +18,7 @@ from apps.internal_ops.iw13_security import observe
 
 from .activity import log_gallery_activity
 from .analytics import track_gallery_event
+from .gallery_commerce import resolve as resolve_catalog
 from .models import (
     AccessToken,
     Album,
@@ -442,24 +443,12 @@ def client_gallery_access(request, token, search_results=False):
     with public_phase(request, "gallery_store"):
         # GalleryStore is one-to-one with the gallery. One query preserves the
         # same enabled/unexpired eligibility, including non-expiring stores.
-        store = GalleryStore.objects.filter(gallery=gallery, enabled=True).filter(
+        store = GalleryStore.objects.filter(gallery=gallery, photographer_id=gallery.photographer_id, enabled=True).filter(
             Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
         ).first()
         print_products = []
         if permissions.purchase_prints and store:
-            print_products = list(
-                StoreProduct.objects.filter(
-                    store=store,
-                    gallery=gallery,
-                    active=True,
-                    product_type__in=[
-                        StoreProduct.ProductType.PRINT,
-                        StoreProduct.ProductType.CANVAS,
-                        StoreProduct.ProductType.FRAMED,
-                        StoreProduct.ProductType.ALBUM,
-                    ],
-                ).prefetch_related("variants")
-            )
+            print_products = resolve_catalog(store, store.published_catalog)
 
     downloads_active = permissions.download_images and (
         not permissions.download_expires_at or permissions.download_expires_at > timezone.now()
@@ -836,34 +825,27 @@ def client_gallery_print_store(request, token):
     token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
     if not permissions.purchase_prints:
         return HttpResponseForbidden()
-    store = GalleryStore.objects.filter(gallery=gallery, enabled=True).first()
+    store = GalleryStore.objects.filter(gallery=gallery, photographer_id=gallery.photographer_id, enabled=True).first()
     if not store or (store.expires_at and store.expires_at <= timezone.now()):
         raise Http404
-    products = list(
-        StoreProduct.objects.filter(
-            store=store,
-            gallery=gallery,
-            active=True,
-            product_type__in=[
-                StoreProduct.ProductType.PRINT,
-                StoreProduct.ProductType.CANVAS,
-                StoreProduct.ProductType.FRAMED,
-                StoreProduct.ProductType.ALBUM,
-            ],
-        ).prefetch_related("variants")
-    )
+    products = resolve_catalog(store, store.published_catalog)
     if not products:
         raise Http404
-    return render(
+    from .print_photos import catalog_photos
+    response = render(
         request,
         "galleries/client_print_store.html",
         {
             "gallery": gallery,
             "store": store,
             "products": products,
+            "permissions": permissions,
+            **catalog_photos(request, gallery, store.published_catalog),
             "access_token": token,
         },
     )
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_POST

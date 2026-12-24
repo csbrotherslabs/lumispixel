@@ -171,3 +171,16 @@ The page hero owns the single h1; the topbar provides a compact navigation label
 ### Actionable summary card rows
 
 CRM, leads, clients, bookings, growth, team overview, and team members use the shared `kpi_card.html` with `variant="summary"` inside `.lp-summary-grid`. The compact white cards keep icons at the top right, display existing metrics, and place supporting copy and a real destination link beneath a quiet divider. They omit decorative stripes and curves. Use three columns for three metrics and four for four metrics, two columns on tablet, and an 86% width horizontal snap row below 768px. Keyboard focus remains visible and mobile links have 44px targets. Loading, unavailable data, comparisons, and definition controls remain supported. Other KPI card variants retain their existing presentation.
+
+
+### Gallery Photos
+
+Keep the gallery navigation intact. Group the collapsed editing guide with search. Offer Edit on hover, keyboard focus and touch. Use the existing selection controller for Batch edit and keep action confirmations independent. Adjustments preview the current page's authorized thumbnails only and are discarded on close. The selection count includes other pages. Album cards retain their own controls.
+
+### Gallery Store
+
+The gallery Store assigns a studio price list, preset, promotion and the products to show. Studio owners create reusable records in the separate Commerce library. Keep the workspace navigation unchanged. Use the desktop product drawer, a full-screen mobile picker and a mobile preset sheet. Done updates the form, Save draft persists it, Preview Store reads the saved version, and Publish catalog controls publication. Client print access and pausing have immediate effects. Never label a catalog as accepting payments while checkout is unavailable.
+
+Gallery Store layout refinement — Use a persistent adjacent product chooser when the setup region is at least 890 px wide. Stack preset, selected product thumbnails and purchase controls on the left. Narrow layouts use a modal picker and mobile places Preview and Save at the bottom. Do not supply fictional products to fill empty stores.
+
+Gallery Store photo selection uses a paged dialog and stays separate from product configuration. Keep the disabled Apply preset label readable, explain the missing prerequisite, and use the existing tiled watermark in print previews. The default is catalog only.
