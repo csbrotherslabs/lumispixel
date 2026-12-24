@@ -117,3 +117,28 @@ class GalleryActivationTests(TestCase):
             self.check_flags(dict(profile, environment="prod"))
             self.check_flags(dict(profile, debug=False))
             self.check_flags(dict(profile, uploads="local"))
+
+    def test_development_pool_ownership_is_independent_of_storage(self):
+        self.env.update(DATABASE_URL="postgresql://client@direct.invalid/lumispixel-dev",
+                        B2_BUCKET_NAME="lumispixel-production-media",
+                        B2_SITE_BUCKET_NAME="lumispixel-dev-site-media",
+                        B2_PRIVATE_UPLOAD_BUCKET_NAME="lumispixel-dev-private-media",
+                        B2_ENDPOINT_URL="https://storage.invalid")
+        db = dict(self.database, HOST="pool.invalid", NAME="lumispixel-dev-pool",
+                  OPTIONS={"sslmode": "require", "application_name": "lumispixel-dev", "prepare_threshold": None})
+        profile = dict(self.local, database=db, storage="b2", uploads="b2")
+        self.assertIn("production_target_label", local_blockers(env=self.env, **profile))
+        self.check_flags(profile, True)
+        self.check_flags(dict(profile, storage="local", uploads="local"), True)
+        for stage in ("ownership", "requests", "review", "off"):
+            with patch.dict(self.env, {"LUMISPIXEL_GALLERY_STAGE": stage}):
+                self.check_flags(profile, stage != "off")
+        for change in (dict(debug=False), dict(environment="prod"), dict(debug=False, environment="prod")):
+            self.check_flags(dict(profile, **change))
+        for overrides in (dict(PGSERVICE="other"), dict(DJANGO_SETTINGS_MODULE="config.settings_test"),
+                          dict(DATABASE_URL="postgresql://direct.invalid/production")):
+            with patch.dict(self.env, overrides):
+                self.check_flags(profile)
+        for change in (dict(NAME="other"), dict(HOST="prod.invalid"), dict(OPTIONS={"sslmode": "disable"}),
+                       dict(OPTIONS={"sslmode": "require", "hostaddr": "other"})):
+            self.check_flags(dict(profile, database=dict(db, **change)))

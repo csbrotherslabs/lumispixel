@@ -2,6 +2,12 @@
 
 This supersedes the earlier all-off ordinary **local** default. Production remains locked off. The runtime reads the configuration at process startup. No data migration, owner backfill or administrative override is introduced.
 
+## Ownership on the existing development pool
+
+With config.settings, DEBUG true and the dev environment, the named lumispixel-dev-pool PostgreSQL database can enable ownership independently of media storage. Existing database checks still apply, including TLS, approved options, no production database labels and no routing overrides. This assumes the configured development pool is dedicated to development. No B2 changes or storage registration are required for nomination. An explicit off override disables it.
+
+After restart, run `python manage.py diagnose_gallery_access`. When ownership is true and blockers_apply_to is deletion_only, storage blockers still prevent all three deletion-related flags. Check Client Access → Client invitations → Manage with a sent or accepted non-owner invitation. Confirm that Nominate as owner requires client acceptance. The existing owner review, transfer, withdrawal and stale consent invalidation controls remain in force. Do not use this profile to test permanent removal.
+
 ## Windows development with separate remote PostgreSQL and B2
 
 Use the ordinary config.settings profile. Only register dedicated development resources verified independently of production. Registration compares configuration identities, not live infrastructure. Never point a development pool, DNS alias or storage proxy at production. Use development-only credentials and keep web, workers and cleanup tasks on matching resources. Restart all of them after changing settings.
@@ -17,7 +23,7 @@ python manage.py check_gallery_governance --strict
 
 Require normal settings, debug on, dev storage, PostgreSQL with TLS, no routing overrides, separate development B2 gallery, site and private buckets with a dev or development name segment, and HTTPS storage. The supported pooled configuration includes prepare_threshold=None. Registration writes one SHA-256 fingerprint under the current user's .lumispixel/gallery-development.sha256. The input includes the direct and effective database identities, endpoint, region and bucket names. Passwords and keys are excluded. No live services are contacted by the fingerprint calculation. Registration refuses an existing file. A different Windows user must register separately. The ordinary local filesystem profile below needs no registration.
 
-On the next startup with no explicit stage all four flags should be true. Check the strict preflight before running the server on 127.0.0.1. Verify ownership and deletion only with disposable media. The off override takes precedence. To revoke registration stop affected processes, remove the fingerprint and restart. Verify all flags are off. Independently verify any changed targets before registering again. Never register production.
+On the next startup with no explicit stage all four flags should be true. Check the strict preflight before running the server on 127.0.0.1. Verify ownership and deletion only with disposable media. The off override takes precedence. To revoke registration stop affected processes, remove the fingerprint and restart. Verify deletion flags are off. Ownership may remain available on the named development pool unless the off override is set. Independently verify any changed targets before registering again. Never register production.
 
 ## Normal Windows development with local storage
 

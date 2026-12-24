@@ -343,3 +343,9 @@ Read-only access diagnostic — see GALLERY_ACTIVATION.md. The local eligibility
 ### Development PostgreSQL pool and B2
 
 Optional per-user registration supports the normal dev workspace using dedicated remote resources. See [setup and rollback](GALLERY_ACTIVATION.md). Nine policy tests passed, plus synthetic settings and registration checks including changed pool and production bucket rejection. Live registration and strict ledger preflight must run in the target development environment. No production activation, migration or external deletion.
+
+### Client Access — independent development ownership
+
+The named TLS development pool can enable ownership even when gallery media safety checks block deletion. No storage configuration, deletion criteria or nomination handlers changed. The diagnostic distinguishes deletion-only blockers. See [activation and rollback](GALLERY_ACTIVATION.md). Test with the real development server and an eligible verified client before acceptance.
+
+Ten activation tests, isolated Django template checks and Chromium nomination checks at 320, 390, 768, 900, 901, 1024, 1440 and 1920px passed. No nomination was sent. Integrated database validation remains pending.

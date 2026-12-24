@@ -80,3 +80,20 @@ class GalleryWorkspaceRefreshTests(SimpleTestCase):
             html = render_to_string(template, dict(context, can_edit_print_access=True, print_permission=enabled))
             self.assertIn('value="save_print_access"', html)
             self.assertIn(f'name="purchase_prints" value="{next_value}"', html)
+
+    def test_nomination_available_without_deletion_controls(self):
+        with self.settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True,
+                           GALLERY_DELETION_REQUESTS_ENABLED=False,
+                           GALLERY_ASSET_REMOVAL_ENABLED=False,
+                           GALLERY_DELETION_EXECUTION_ENABLED=False):
+            html = render_to_string("photographer_workspace/galleries/client_access.html", {
+                "gallery": {"pk": 3, "name": "Example"}, "csrf_token": "test-token",
+                "stable_gallery_url": "https://example.test/gallery/",
+                "invitations": [
+                    {"pk": i, "client_name": "Test", "email": f"{i}@example.test", "status": status}
+                    for i, status in enumerate(("pending", "active", "disabled", "not_sent"), 1)
+                ],
+            })
+        self.assertEqual(html.count("Nominate as owner"), 2)
+        self.assertNotIn("ownership management is turned off", html)
+        self.assertNotIn('id="gallery-deletion"', html)
