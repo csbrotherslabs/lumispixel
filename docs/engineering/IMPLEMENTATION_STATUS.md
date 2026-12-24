@@ -298,4 +298,6 @@ Integrated studio review for photos, albums and galleries, with combined counts,
 
 Manual synthetic acceptance passed through 6H per owner. Reviewed a936293e on PR #1218. Updated the redirect regression while retaining private receipt and denial coverage. See GALLERY_OWNERSHIP.md for scope. Required CI and integrated acceptance remain unverified until green on the candidate. No merge or deployment.
 
-Follow-up on 3f250d6e: corrected SQLite revision migration and synthetic original-file isolation. The focused PostgreSQL suites passed 38 ownership, 63 deletion, 20 selection and 14 multipart tests. Integrated run passed 41 of 43. Use the submitted review URL to identify the private receipt without synchronous ORM access inside Playwright. Give both invitation review buttons explicit accessible names. Requalify the updated candidate before acceptance.
+### C.8 integrated regression corrections
+
+The 135 focused tests passed on cb007aed. Both previously failing browser cases passed. The IW15 rehearsal now verifies the 0042 successor and restores current migration leaves. One client card position comparison sampled across a scroll and now compares the same edges synchronously. Isolate the remaining private media fixtures and target the current commit dispatcher in scheduling tests following the full SQLite run. Final qualification requires a clean rerun on the new head.

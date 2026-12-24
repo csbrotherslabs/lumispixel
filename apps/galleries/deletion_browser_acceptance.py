@@ -453,8 +453,14 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             back = owner.get_by_role("link", name="Back to All Galleries")
             self.assertTrue(back.is_visible())
             self.assertEqual(back.get_attribute("href"), library)
-            self.assertLessEqual(back.bounding_box()["y"] + back.bounding_box()["height"],
-                                 owner.locator("#oa-title").bounding_box()["y"])
+            # Anchor navigation can scroll between Playwright calls. Compare both
+            # viewport coordinates in one layout snapshot after fonts are ready.
+            owner.evaluate("document.fonts.ready.then(() => true)")
+            bounds = back.evaluate("""link => ({
+                bottom: link.getBoundingClientRect().bottom,
+                title: document.getElementById('oa-title').getBoundingClientRect().top
+            })""")
+            self.assertLessEqual(bounds["bottom"], bounds["title"])
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
             with owner.expect_navigation(wait_until="domcontentloaded"):

@@ -13,6 +13,8 @@ from apps.galleries.models import (
 @override_settings(MEDIA_SIGNING_SECRET="test-client-token-isolation-signing-secret-32chars")
 class ClientGalleryTokenIsolationTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         owner = User.objects.create_user(
             email="token-owner@example.com", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
@@ -45,11 +47,6 @@ class ClientGalleryTokenIsolationTests(TestCase):
         self.token_b_record, self.token_b = AccessToken.issue(self.invitation_b)
         self.recipient = User.objects.create_user(email=self.invitation_a.email, email_verified=True)
         self.client.force_login(self.recipient)
-
-    def tearDown(self):
-        for photo in (self.photo_a, self.photo_b):
-            if photo.file:
-                photo.file.delete(save=False)
 
     def _photo(self, gallery, name):
         photo = GalleryPhoto(
