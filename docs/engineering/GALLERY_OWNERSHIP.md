@@ -483,3 +483,7 @@ The client card groups eligible photos, albums and whole-gallery requests. The f
 Owner and studio review render the resolved selection. Photo tiles use GalleryPhoto.thumbnail_url after visibility, tenant and gallery checks, never the original variant. If signing or display fails, the photo number remains available. No filenames appear as tile labels. Only album names and IDs are displayed for album removal. Removing an album preserves its photos.
 
 Run the asset removal and deletion browser suites on Windows. Verify real private thumbnail delivery with isolated local UAT in review mode, including failure fallback and guest isolation. Do not enable execution.
+
+### Ownership browser regression
+
+Read the photo fixture before entering sync_playwright. Fragment navigation waits for the target disclosure to open and its form to become visible. The keyboard helper checks closing and reopening when a reload has already expanded the deletion action. No async safety override or workflow changes.

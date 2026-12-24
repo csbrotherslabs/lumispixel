@@ -61,7 +61,11 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         section = page.locator("#gallery-deletion details").filter(
             has=page.get_by_text(label, exact=True).and_(page.locator("summary, summary strong")))
         summary = section.locator("summary")
+        # Reloading a #gallery-deletion receipt can already expand the request.
         summary.focus()
+        if section.evaluate("el => el.open"):
+            summary.press("Enter")
+            self.assertFalse(section.evaluate("el => el.open"))
         summary.press("Enter")
         form = section.locator("form")
         self.assertTrue(form.is_visible())
@@ -165,11 +169,12 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         with patch("apps.galleries.tasks.generate_gallery_photo_derivatives.delay"):
             self.add_original()
         album = Album.objects.create(gallery=self.gallery, name="Portraits")
-        AlbumPhoto.objects.create(album=album, photo=self.gallery.photos.get())
+        photo = self.gallery.photos.get()
+        photo_id = photo.pk
+        AlbumPhoto.objects.create(album=album, photo=photo)
         with patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async") as dispatch, \
                 patch("apps.galleries.card_derivatives.queue_card_refresh"), sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
-            photo_id = self.gallery.photos.get().pk
             for kind, label in (("albums", "Portraits"), ("photos", f"Photo #{photo_id}")):
                 owner = self.visit(browser, self.owner, self.owner_url)
                 if kind == "photos":
@@ -388,7 +393,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             toggle.press("Enter")
             owner.get_by_role("link", name="Transfer ownership", exact=True).click()
             self.assertTrue(owner.url.endswith("#transfer-ownership"))
-            self.assertTrue(owner.locator("#transfer-ownership input[type=email]").is_visible())
+            owner.locator("#transfer-ownership[open] input[type=email]").wait_for(state="visible")
             self.assertFalse(owner.locator("#relinquish-ownership form").is_visible())
             for width in (320, 390, 768, 1024, 1440):
                 owner.set_viewport_size({"width": width, "height": 900})
@@ -420,7 +425,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             owner.get_by_role("link", name="Request gallery deletion").click()
             self.assertTrue(owner.url.endswith("#gallery-deletion"))
             self.assertTrue(owner.locator("#gallery-deletion").is_visible())
-            self.assertTrue(owner.locator("#gallery-deletion .oa-delete form").is_visible())
+            owner.locator("#gallery-deletion .oa-delete[open] form").wait_for(state="visible")
             with self.settings(**stage_flags("ownership")):
                 owner.goto(self.live_server_url + library)
                 self.assertEqual(owner.locator('[href$="#gallery-deletion"]').count(), 0)

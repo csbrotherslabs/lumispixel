@@ -260,3 +260,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### Client gallery and content deletion
 
 [Thumbnail picker and pending review](GALLERY_OWNERSHIP.md) implemented. Isolated Django/Chromium rendering passed at 320, 390, 768, 1024 and 1440 px using synthetic preview data. Python compilation and JavaScript syntax passed. Integrated PostgreSQL, real thumbnail delivery and Windows acceptance remain pending. No activation, CI dispatch, merge or deployment.
+
+### Ownership browser fixture and fragment navigation
+
+[Regression notes](GALLERY_OWNERSHIP.md). Isolated Chromium checks passed at five widths with delayed script loading and open and closed deletion states. Python compilation passed. Full Windows PostgreSQL browser suite pending. No activation, merge, CI dispatch or deployment.
