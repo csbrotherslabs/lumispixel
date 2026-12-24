@@ -1,5 +1,36 @@
 # Current engineering status and handover
 
+## CW1.B–I • 2026-12-24
+
+[Commerce implementation and acceptance](CW1_COMMERCE.md). Owner approved the seven discovery decisions. Focused isolated database and browser checks passed. Full project CI, visual comparison and owner walkthrough pending. Migration 0057 required. No merge or activation.
+
+## CW1.A — Commerce discovery and proposed foundation · 2026-12-24
+
+Base dev 44946dad7b5c0e3bca4d73a4391859e5938c471d (PR #1219). All batches on feature/commerce-workspace-catalog-pricing-and-presets. Planning only, awaiting owner decisions. No application changes, test execution, CI dispatch or activation.
+
+### What to preserve
+
+- Dashboard commerce_library is owner-only with financial visibility. Keep the commerce/library/ route as a compatibility entry. Replace its create-only forms with a dedicated Commerce destination using shared lp components and persisted data. Gallery access and financial scope remain separate checks. Never give gallery editors implicit access to studio costs.
+- Galleries migration 0056 follows 0055_asset_scope. studio_catalog.py defines lists, prints, promotions and presets. gallery_commerce.py handles local g and shared s keys, draft/publication, pause, schedules, currency, row locks and updated_at checks. Preserve legacy null-plan behavior and scoped gallery order detail.
+- print_photos.py rechecks client-ready photos. client_gallery_print_store enforces token access, print permission, enabled store, expiration and private no-store responses. Preserve ownership, deletion, retention, signed derivatives and client visibility checks. Never copy originals, URLs or consent into a preset.
+- Billing services.has_entitlement resolves plan codes. Confirm code and plan mapping before enabling new capabilities. Keep client invoice ledger, dashboard payment actions, gallery orders and SaaS subscription billing separate. The reviewed print route renders a catalog. It does not establish a checkout or lab integration.
+
+### Proposed contracts pending approval
+
+1. Retain StudioPriceList and StudioStorePreset. Separate studio product identity from list membership. Add studio products and variants (including a default variant), evolve StudioPrint into the list offer linked to a variant, unique per list and variant. Keep legacy IDs and preset M2M. Use explicit product defaults per list and variant overrides. Require same studio, currency and active state across every relation. Archive instead of cascading removal. Keep StoreProduct and ProductVariant gallery-local.
+2. Introduce additive nullable links, backfill one product and default variant per old print without name matching, reconcile IDs, currencies, prices, images and preset counts, then enforce constraints. Preserve dual readers and pause incompatible publications before rollback. Capture existing shared publications at verified current values before permitting edits. Flag unresolved rows for review. Never infer original historical prices or rewrite orders.
+3. Current resolve reads live offered rows. Freeze reviewed public labels, variant attributes, amounts, currency, promotion terms and stable asset references in a versioned published_catalog payload. Keep source revisions and explicit overrides in draft_catalog. Avoid duplicate revision tables initially. Never expose costs. Normal edits require diff, explicit reapply and republish. Emergency withdrawal and access revocation take effect immediately. Order items retain unit and line amounts. Future checkout must independently snapshot currency, options, discounts and totals.
+4. Recompute Decimal prices on server from cost C plus fixed amount, C × (1 + markup), or C / (1 − target margin). Round target prices upward to currency precision. Reject invalid rates, nonpositive sales, overflow, missing required costs and mixed currency. Preview bulk changes before atomic confirmation. Show gross profit and margin before fees, taxes and shipping. Keep USD/CAD/EUR/GBP and no FX.
+5. One default preset per studio, never auto-publish. Pin selected offers, presentation, schedule rules, fulfillment preference and restrictions. Gallery Store previews differences, applies explicitly to draft, then selects eligible photos, narrows products, previews as client and checks readiness. Require a currently eligible photo for new personalized publications. Explain that all eligible includes later eligible uploads. Revalidate on every read. Presets cannot grant access or digital rights.
+6. Enforce CSRF, scoped reads/writes, entitlements, server validation, atomic locks, revision conflicts, idempotent retries and redacted actor audit. Reject stale list/preset revisions on apply and publish. Paginate inventory and photo selection instead of serializing all offers and copies into the editor. Keep media private, sign on demand.
+
+### Delivery and acceptance
+
+- B shell, policies and compatibility routes. C products, variants, migration and legacy protection before editable prices. D price calculations and bulk preview. E preset lifecycle and defaults. F Store application, photo eligibility and readiness. G shared preview. H responsive, keyboard, query and performance checks. I acceptance and handover.
+- Start with Catalog, Pricing and Store Presets. Add Overview only with useful persisted activity. Keep existing order and promotion access. Defer full order operations, discount engine, standalone settings, live digital delivery, lab fulfillment, checkout, payouts and tax automation.
+- Confirm physical-first scope, price freeze and withdrawal policy, owner permissions, subscription mapping, photo scope and pricing rules. Recover approved sketch before visual signoff.
+- Static source review only. Start regression with apps.galleries.test_gallery_commerce and apps.galleries.test_workspace_refresh. Verify migration plans, backfill and rollback on SQLite and PostgreSQL, concurrent writes on PostgreSQL, tenant/role boundaries, pricing, stale/repeated apply, historical orders, governance, signed media and client filtering. Require desktop/mobile sketch comparison, accessibility, performance, owner walkthrough and final required CI. No merge or production activation without separate approval.
+
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
 ## Active release checkpoint — IW18 Batch H

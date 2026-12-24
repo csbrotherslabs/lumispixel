@@ -1032,4 +1032,4 @@ class GalleryDeletionDecision(models.Model):
         ]
 
 
-from .studio_catalog import StudioPriceList, StudioPrint, StudioPromotion, StudioStorePreset  # noqa: E402,F401
+from .studio_catalog import CommerceEvent, StudioProduct, StudioProductVariant, StudioPriceList, StudioPrint, StudioPromotion, StudioStorePreset  # noqa: E402,F401

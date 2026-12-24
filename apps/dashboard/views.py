@@ -304,6 +304,7 @@ def _dashboard_context(request, active_key="dashboard", title="Dashboard"):
     # never need to calculate studio-wide data that is discarded below.
     route = getattr(getattr(request, "resolver_match", None), "view_name", "")
     legacy_cards = access.membership is None and route not in {
+        "photographer_workspace:commerce",
         "photographer_workspace:dashboard", "photographer_workspace:galleries",
         "photographer_workspace:all_galleries", "photographer_workspace:gallery_workspace",
         "photographer_workspace:clients", "photographer_workspace:schedule",
@@ -2570,11 +2571,22 @@ def gallery_analytics(request, pk):
 
 @photographer_workspace_required
 @require_http_methods(["GET", "POST"])
+def commerce(request):
+    from apps.galleries.commerce_workspace import workspace
+    if request.studio_access.membership is not None or not request.studio_access.allows_view("financials"):
+        raise PermissionDenied
+    return workspace(request, _dashboard_context(request, "commerce", "Commerce"))
+
+
+@photographer_workspace_required
+@require_http_methods(["GET", "POST"])
 def commerce_library(request):
     from apps.galleries.catalog_library import library_forms, create_entry
     from apps.galleries.models import StudioPriceList, StudioStorePreset, StudioPromotion
     if request.studio_access.membership is not None or not request.studio_access.allows_view("financials"):
         raise PermissionDenied
+    if request.method == "GET":
+        return redirect("photographer_workspace:commerce")
     forms = library_forms(request.studio, request.POST, request.FILES)
     if request.method == "POST":
         form = forms.get(request.POST.get("kind"))
