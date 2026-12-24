@@ -362,3 +362,7 @@ Photographer review triggers the tab and invitation indicators even during reten
 ### Gallery navigation alert — 2026-12-24
 
 The Client Access light sits outside the upper right corner with extra space for the pulse. Isolated Chromium checks covered active and inactive tabs from 320 to 1536 pixels. Review rules and navigation spacing between tabs are unchanged.
+
+### Gallery workspace navigation — 2026-12-24
+
+Visible tabs share spare width with centered labels and retain their intrinsic minimum width for horizontal scrolling. Isolated Chromium checks passed for five widths with Store visible or hidden and Client Access active or inactive, including review light placement and keyboard access to Settings on narrow screens.
