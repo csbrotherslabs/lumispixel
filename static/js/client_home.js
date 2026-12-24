@@ -1,35 +1,39 @@
 (() => {
   'use strict';
-  if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
-  document.querySelectorAll('[data-home-popup]').forEach(trigger => {
-    const panel = document.querySelector(trigger.hash);
-    const dialog = document.createElement('dialog');
-    dialog.setAttribute('aria-labelledby', panel.getAttribute('aria-labelledby'));
-    panel.replaceWith(dialog);
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'home-close';
-    close.setAttribute('aria-label', 'Close');
-    close.textContent = '×';
-    dialog.append(panel, close);
-    trigger.setAttribute('aria-haspopup', 'dialog');
-    trigger.addEventListener('click', event => {
-      event.preventDefault();
-      dialog.showModal();
-    });
-    close.onclick = () => dialog.close();
-    dialog.onclick = event => {
-      if (event.target === dialog) dialog.close();
-    };
+  const strip = document.querySelector('.home-discovery');
+  if (!strip) return;
+  let active;
+  strip.querySelectorAll('[data-home-toggle]').forEach(link => {
+    const panel = strip.querySelector(link.hash);
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = link.className;
+    trigger.dataset.homeToggle = '';
+    trigger.append(...link.childNodes);
+    link.replaceWith(trigger);
+    trigger.setAttribute('aria-controls', panel.id);
+    trigger.setAttribute('aria-expanded', 'false');
+    panel.hidden = true;
+    panel.dataset.ready = '';
     let pending;
     const form = panel.querySelector('form');
-    dialog.onclose = () => {
+    function collapse() {
       pending?.abort();
       form?.reset();
       panel.querySelector('[role=alert]')?.remove();
-      trigger.focus({preventScroll:true});
-    };
-    if (panel.hasAttribute('data-error') || location.hash === trigger.hash) dialog.showModal();
+      panel.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      active = null;
+    }
+    function toggle() {
+      if (!panel.hidden) return collapse();
+      active?.collapse();
+      active = {trigger, collapse};
+      panel.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+    trigger.addEventListener('click', toggle);
+    if (panel.hasAttribute('data-error') || location.hash === '#' + panel.id) toggle();
     if (!form?.matches('[data-selfie]')) return;
     const file = form.elements.selfie;
     const status = form.querySelector('output');
@@ -57,5 +61,11 @@
         event.submitter.disabled = false;
       }
     };
+  });
+  strip.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && active) {
+      active.trigger.focus();
+      active.collapse();
+    }
   });
 })();

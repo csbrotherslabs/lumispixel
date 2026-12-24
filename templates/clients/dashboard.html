@@ -3,7 +3,7 @@
 
 {% block title %}Client Dashboard | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/client_home.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/client_home.css' %}?v=inline1">{% endblock %}
 
 {% block content %}
 <section class="client-hub" aria-labelledby="client-dashboard-title">
@@ -21,10 +21,9 @@
       </nav>
       <div class="home-discovery">
         <h2 id="find-my-photos-title">Find my photos</h2>
-        <a class="lp-button lp-button--primary lp-button--md" href="#selfie-search" data-home-popup><i class="bi bi-camera" aria-hidden="true"></i>Search with a selfie <small>Early access</small></a>
-        <a class="lp-button lp-button--outline lp-button--md" href="#event-search" data-home-popup><i class="bi bi-key" aria-hidden="true"></i>Enter event code</a>
-      </div>
-      <section class="home-popup" id="selfie-search" aria-labelledby="selfie-title">
+        <a class="lp-button lp-button--primary lp-button--md" href="#selfie-search" data-home-toggle><i class="bi bi-camera" aria-hidden="true"></i>Search with a selfie <small>Early access</small></a>
+        <a class="lp-button lp-button--outline lp-button--md" href="#event-search" data-home-toggle><i class="bi bi-key" aria-hidden="true"></i>Enter event code</a>
+      <section class="home-panel" id="selfie-search" aria-labelledby="selfie-title">
         <h2 id="selfie-title">Search with a selfie</h2>
         {% if selfie_enabled and selfie_permitted %}
           <form method="post" enctype="multipart/form-data" action="{% url 'visual_search:selfie' %}" data-selfie>
@@ -40,7 +39,7 @@
         {% else %}<p>Selfie search is currently unavailable. You can still open your invited galleries.</p>{% endif %}
         <a href="{% url 'visual_search:selfie-privacy' %}">Manage selfie privacy</a>
       </section>
-      <section class="home-popup" id="event-search" aria-labelledby="event-title"{% if code_error %} data-error{% endif %}>
+      <section class="home-panel" id="event-search" aria-labelledby="event-title"{% if code_error %} data-error{% endif %}>
         <h2 id="event-title">Enter event code</h2>
         <form method="post" action="{% url 'clients:dashboard' %}">
           {% csrf_token %}
@@ -52,6 +51,7 @@
         </form>
         <a href="{{ find_photos_url }}">Help finding your photos</a>
       </section>
+      </div>
     </section>
     {% if activity_page != None %}
     <section class="lp-card home-history" id="activity">
@@ -93,4 +93,4 @@
 </section>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-popover-1" defer></script><script src="{% static 'js/client_home.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-popover-1" defer></script><script src="{% static 'js/client_home.js' %}?v=inline1" defer></script>{% endblock %}
