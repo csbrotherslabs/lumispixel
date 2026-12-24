@@ -397,3 +397,8 @@ Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `7
 - Python compilation and changed JavaScript syntax passed. All ten gallery activation tests passed.
 - Isolated Chromium checks passed for the 20-client boundary, responsive ownership and retention controls, navigation with and without Store, individual and batch preview, keyboard cancellation, mobile product picker, preset payload, empty state and the Studio library. SQLite checks used substitute account and gallery fixtures for the new migration, publication, stale state, cross-studio filtering, photo eligibility and watermark rendering.
 - Full repository PostgreSQL, browser, migration, reliability and CI gates require green results on the PR. No production activation or external commerce calls. Migration 0056 is required before serving. Preserve existing order history and pause affected catalogs before rolling readers back. Merge remains subject to owner approval.
+
+
+### Gallery PR #1219 — Client Access regression
+- The first CI run exposed an outdated watermark confirmation and save-bar test. Cover cancel, accept, unchanged permissions, explicit save and discard without a POST. Native reset must restore inputs before recalculating the preview and unsaved changes.
+- Passed the focused isolated Chromium reproduction, Client Access layout checks, eight isolated template tests and script syntax validation. Full PR checks must run on the corrected revision.

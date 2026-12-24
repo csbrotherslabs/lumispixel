@@ -535,14 +535,14 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
         from .models import GalleryPermission
         context = gallery_context()
         context['gallery'].photographer = SimpleNamespace(business_name='Golden Studio', display_name='Samuel')
-        context.update(gallery_permissions=GalleryPermission(), watermark_options=GalleryPermission.Watermark.choices,
+        context.update(gallery_permissions=GalleryPermission(watermark_density=4), watermark_options=GalleryPermission.Watermark.choices,
                        stable_gallery_url='https://gallery.example.test/', permission_groups=[])
-        # Use the same seven persisted permission names; no save occurs until submit.
+        # Start from a non-default density so reset leaves a real unsaved change.
         context['permission_groups'] = [{'title': 'Access & sharing', 'items': [
             (name, label, 'eye', default) for name, label, default in [
                 ('view_gallery', 'View gallery', True), ('share_gallery', 'Share gallery', True),
                 ('download_images', 'Download photos', True), ('download_originals', 'Original files', False),
-                ('favorite_photos', 'Favorite photos', True), ('comment', 'Comments', False), ('purchase_prints', 'Purchase prints', False)]]}]
+                ('favorite_photos', 'Favorite photos', True), ('comment', 'Comments', False)]]}]
         html = render_to_string('photographer_workspace/galleries/client_access.html', context)
         self.html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' + html
         posts = []
@@ -563,11 +563,40 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             expect(overlay).not_to_have_attribute('style', re.compile(re.escape('background-size: ' + light)))
             form.get_by_text('None', exact=True).click()
             expect(slider).to_be_disabled(); expect(overlay).to_be_hidden()
-            form.locator('[data-permissions-reset]').click()
+            reset = form.locator('[data-permissions-reset]')
+            prompts = []
+            def respond(dialog):
+                prompts.append((dialog.type, dialog.message))
+                if len(prompts) == 1:
+                    dialog.dismiss()
+                else:
+                    dialog.accept()
+            self.page.on('dialog', respond)
+            try:
+                reset.click()
+                expect(slider).to_be_disabled()
+                expect(slider).to_have_value('5')
+                expect(overlay).to_be_hidden()
+                reset.click()
+            finally:
+                self.page.remove_listener('dialog', respond)
+            self.assertEqual(len(prompts), 2)
+            for kind, message in prompts:
+                self.assertEqual(kind, 'confirm')
+                self.assertIn('Save changes', message)
             expect(slider).to_have_value('3'); expect(slider).to_be_enabled()
             expect(form.locator('[name=view_gallery]')).to_be_checked()
             expect(form.locator('[name=comment]')).not_to_be_checked()
-            expect(form.locator('[data-permissions-status]')).to_contain_text('Save changes')
+            save_bar = self.page.locator('.ca-save')
+            expect(save_bar.locator('[data-permissions-status]')).to_have_text('Unsaved changes')
+            save = save_bar.get_by_role('button', name='Save changes', exact=True)
+            expect(save).to_be_visible()
+            expect(save).to_have_attribute('form', 'client-access-settings')
+            expect(overlay).to_have_attribute('data-watermark-density', '3')
+            save_bar.get_by_role('button', name='Discard').click()
+            expect(slider).to_have_value('4')
+            expect(overlay).to_have_attribute('data-watermark-density', '4')
+            expect(save_bar).to_be_hidden()
         self.assertEqual(posts, [])
 
     def test_dynamic_search_watermarks_are_initialized_and_brand_is_svg_text(self):

@@ -51,7 +51,8 @@
   }
   root.addEventListener('input', update);
   root.addEventListener('change', update);
-  form.addEventListener('reset', () => queueMicrotask(() => {
+  // Wait for the browser to restore default values before comparing the form.
+  form.addEventListener('reset', () => requestAnimationFrame(() => {
     refresh();
     update();
     form.querySelector('summary').focus({preventScroll:true});
