@@ -388,3 +388,12 @@ Updated the gallery-only template, CSS and JavaScript to show the product choose
 ### Gallery photo merchandising — 2026-12-24
 
 Store preset empty state now links to the separate owner library and keeps the disabled Apply preset label legible. Save catalog-only, all client-ready photos including future uploads, or selected IDs in existing catalog JSON. Store no signed URLs. Recheck visibility, status and studio/gallery scope at read time. Print previews are illustrative and do not grant file or checkout access. Isolated Django and Chromium checks covered photo eligibility, watermarked catalog rendering, selection and form payload at five widths. Full database, live storage and authenticated tests remain pending.
+
+
+### Gallery feature acceptance candidate — 2026-12-24
+
+Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `70f6a463ddc362680c6941e6d533d51710c25cc9`, 21 ahead and zero behind. This evidence-only update starts final PR qualification. Verify the resulting PR head and current base before merge.
+
+- Python compilation and changed JavaScript syntax passed. All ten gallery activation tests passed.
+- Isolated Chromium checks passed for the 20-client boundary, responsive ownership and retention controls, navigation with and without Store, individual and batch preview, keyboard cancellation, mobile product picker, preset payload, empty state and the Studio library. SQLite checks used substitute account and gallery fixtures for the new migration, publication, stale state, cross-studio filtering, photo eligibility and watermark rendering.
+- Full repository PostgreSQL, browser, migration, reliability and CI gates require green results on the PR. No production activation or external commerce calls. Migration 0056 is required before serving. Preserve existing order history and pause affected catalogs before rolling readers back. Merge remains subject to owner approval.
