@@ -1,5 +1,5 @@
 .gallery-library { background:var(--lp-color-page); font-family:var(--lp-font-sans) }
-.gallery-library .client-hub__container { max-width:1280px; padding-inline:clamp(12px,3vw,32px); gap:20px; grid-template-columns:minmax(0,1fr) }
+.gallery-library .client-hub__container { gap:20px; grid-template-columns:minmax(0,1fr) }
 .library-heading,.library-back,.library-toolbar,.library-toolbar nav,.library-search,.library-search div { display:flex; align-items:center }
 .gallery-library .library-card {
   display:grid; grid-template-columns:minmax(0,1fr); gap:18px; overflow:visible;
@@ -41,8 +41,9 @@
 }
 @media(max-width:760px) {
   .gallery-library .client-hub__container,.gallery-library .library-card { gap:12px }
+  .gallery-library .library-card { padding:12px }
   .library-toolbar { display:grid; grid-template-columns:minmax(0,1fr); border:0; padding:0; gap:12px }
-  .library-toolbar nav { border-bottom:1px solid var(--lp-color-border); gap:5vw }
+  .library-toolbar nav { border-bottom:1px solid var(--lp-color-border); gap:clamp(10px,4vw,24px); flex-wrap:wrap }
   .library-toolbar [aria-current]::after { bottom:-1px }
   .library-search { width:100%; gap:8px }
   .library-search select { font-size:13px; padding-inline:6px }
@@ -55,6 +56,9 @@
 }
 @media(max-width:359px) {
   .library-search div button { width:34px }
+  .library-toolbar nav { gap:10px; flex-wrap:wrap }
+  .library-search { gap:5px }
+  .library-search select { padding-inline:3px; font-size:12px }
   .gallery-library .client-hub__gallery-body dl>div { padding-left:28px }
   .gallery-library dt i { left:4px; font-size:16px }
   .gallery-library .client-hub__gallery-body :is(dd,strong) { font-size:12px }

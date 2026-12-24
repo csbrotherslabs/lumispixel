@@ -451,10 +451,19 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         library = reverse("clients:gallery-library")
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
+            dashboard = self.visit(browser, self.owner, reverse("clients:dashboard"))
             page = self.visit(browser, self.owner, library)
-            for width in (320, 390, 768, 1024, 1440):
+            for width in (320, 390, 699, 700, 768, 1023, 1024, 1440, 1680):
                 with self.subTest(width=width):
                     page.set_viewport_size({"width": width, "height": 900})
+                    dashboard.set_viewport_size({"width": width, "height": 900})
+                    reference = dashboard.locator(".client-hub__galleries").first.bounding_box()
+                    actual = page.locator(".library-card").bounding_box()
+                    for key in ("x", "width"):
+                        self.assertAlmostEqual(actual[key], reference[key], delta=1)
+                    columns = page.locator(".client-hub__gallery-grid").evaluate(
+                        "el => getComputedStyle(el).gridTemplateColumns.split(' ').length")
+                    self.assertEqual(columns, 3 if width >= 1024 else 2 if width >= 700 else 1)
                     self.assertTrue(page.locator(".gallery-library").evaluate("""el => {
                         const rect = s => el.querySelector(s).getBoundingClientRect();
                         const back = rect('.library-back'), title = rect('.library-card h1');

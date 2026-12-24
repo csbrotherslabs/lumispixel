@@ -495,3 +495,7 @@ The checkbox uses a 15 px control with a 40 px photo label target. The separate 
 ### All galleries card
 
 Back to Dashboard sits above one workspace card containing the title, filters, grid and pagination. Status labels use 12–14 px type with 44 px targets. Card overflow stays visible for action popovers.
+
+### Shared client library width
+
+The library inherits the dashboard container width and gutters. Library rows fit three cards at 1024 px and above, two from 700 to 1023 px, and one below 700 px. The library browser test compares the actual dashboard gallery section and library card edges.

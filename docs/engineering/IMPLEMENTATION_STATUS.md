@@ -272,3 +272,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### All galleries card layout
 
 [Library grouping](GALLERY_OWNERSHIP.md) passed isolated Chromium checks at five widths with 0, 1, 2 and 13 galleries. Browser module compiled. Windows integration pending. No CI dispatch or deployment.
+
+### Client library responsive width
+
+[Shared dashboard width](GALLERY_OWNERSHIP.md) verified with isolated Chromium layout comparisons at ten widths from 320 to 1680 px. Python browser tests compiled. Integrated Windows validation pending. No activation or CI dispatch.
