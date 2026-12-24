@@ -329,3 +329,7 @@ Client Access visual correction — Scope typography and table sizing to the gal
 Client Access sizing and Store print permission — Removed the independent width cap and reduced heading weights. Store now owns the gallery print purchase permission with gallery and financial update checks. Access saves only its own permission fields. Existing values carry over without migration. Isolated browser measurements matched both navbar edges at eight widths. Isolated SQLite handler checks covered stale access saves, enable, disable and malformed requests. Integrated role and PostgreSQL tests remain pending.
 
 Client invitations follow-up — Inline email entry and the header dialog share one form. Show a neutral placeholder between review signals and explain disabled nomination states. Maintain the existing owner acceptance, authorization and confirmation paths. Verify active and pending client nomination, registered owner review, disabled ownership and unsent invitations under UAT before release.
+
+## Ordinary gallery activation — 2026-12-24
+
+[Deployment and rollback](GALLERY_ACTIVATION.md) supersedes the ordinary local off default for the verified local PostgreSQL profile only. Production ceiling remains off. Six isolated policy tests passed. Separate synthetic settings imports verified local ownership only, off rollback, locked production, UAT review and test defaults. Integrated PostgreSQL preflight, browser acceptance and CI remain pending. No deployment.

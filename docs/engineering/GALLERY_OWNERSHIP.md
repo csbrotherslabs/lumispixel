@@ -1,5 +1,7 @@
 # Gallery ownership and personal access management
 
+Current ordinary development and production policy is in [Gallery activation and rollback](GALLERY_ACTIVATION.md). Earlier all-off local checkpoints below are historical. Production stays disabled.
+
 C.4.1 foundation, 2026-12-23. Feature branch feature/gallery-hover-regression, draft PR 1218.
 
 Existing Gallery.photographer, CRM client, email invitations and access tokens remain unchanged. GalleryClientOwner is an explicit account-bound decision-rights record, unique per gallery/account. No automatic backfill or guest promotion. Ownership alone never grants media access. The read-only quorum includes all recorded owners, including unavailable accounts. Account deletion is protected while ownership exists; a compliant account erasure/relinquishment workflow must be implemented before enabling ownership mutations in production. No assignment UI, endpoint, approval or deletion execution is introduced in C.4.1.
