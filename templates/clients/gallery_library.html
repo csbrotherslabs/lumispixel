@@ -2,12 +2,13 @@
 {% load static %}
 {% block title %}All galleries | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}?v=left-grid-1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}?v=library-card-1">{% endblock %}
 {% block content %}
 <section class="client-hub gallery-library" aria-labelledby="library-title">
   <div class="container client-hub__container">
+    <a class="library-back" href="{% url 'clients:dashboard' %}">Back to Dashboard</a>
+    <div class="lp-card library-card">
     <header class="library-heading">
-      <a href="{% url 'clients:dashboard' %}" aria-label="Back to dashboard" title="Back to dashboard"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
       <h1 id="library-title">All galleries</h1>
     </header>
     <div class="library-toolbar">
@@ -48,6 +49,8 @@
         {% endif %}
       </nav>
     {% endif %}
-</div></section>
+    </div>
+  </div>
+</section>
 {% endblock %}
 {% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-library-1" defer></script>{% endblock %}

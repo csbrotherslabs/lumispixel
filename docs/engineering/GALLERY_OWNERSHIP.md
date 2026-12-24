@@ -491,3 +491,7 @@ Read the photo fixture before entering sync_playwright. Fragment navigation wait
 ### Content removal photo previews
 
 The checkbox uses a 15 px control with a 40 px photo label target. The separate preview link opens a native dialog or follows the signed display URL in a new tab without JavaScript. The bounded picker and resolved review selection use the same tenant and viewing checks for thumbnail and preview variants. No original variant is requested. Closing or opening a preview does not submit a form or change the selection.
+
+### All galleries card
+
+Back to Dashboard sits above one workspace card containing the title, filters, grid and pagination. Status labels use 12–14 px type with 44 px targets. Card overflow stays visible for action popovers.

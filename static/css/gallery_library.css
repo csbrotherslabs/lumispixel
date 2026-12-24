@@ -1,19 +1,22 @@
 .gallery-library { background:var(--lp-color-page); font-family:var(--lp-font-sans) }
 .gallery-library .client-hub__container { max-width:1280px; padding-inline:clamp(12px,3vw,32px); gap:20px; grid-template-columns:minmax(0,1fr) }
-.library-heading,.library-heading a,.library-toolbar,.library-toolbar nav,.library-search,.library-search div { display:flex; align-items:center }
-.library-heading { gap:12px }
-.library-heading a,.library-search div,.library-search select {
+.library-heading,.library-back,.library-toolbar,.library-toolbar nav,.library-search,.library-search div { display:flex; align-items:center }
+.gallery-library .library-card {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:18px; overflow:visible;
+  padding:clamp(12px,2vw,28px); border-radius:var(--lp-radius-lg)
+}
+.library-back,.library-search div,.library-search select {
   border:1px solid var(--lp-color-border-strong); background:var(--lp-color-surface); color:var(--lp-text-primary)
 }
-.library-heading a { width:44px; height:44px; border-radius:50%; justify-content:center; font-size:20px }
+.library-back { justify-self:start; min-height:44px; padding:0 16px; border-radius:10px; font:600 14px/1.4 var(--lp-font-sans); text-decoration:none }
 .library-heading h1 { margin:0; font:700 clamp(22px,3vw,30px)/1.2 var(--lp-font-sans); letter-spacing:-.03em }
 .library-toolbar { justify-content:space-between; gap:16px; padding-bottom:12px; border-bottom:1px solid var(--lp-color-border) }
 .library-toolbar nav { gap:clamp(14px,3vw,32px) }
 .library-toolbar nav a {
   position:relative; display:flex; align-items:center; min-height:44px; color:var(--lp-text-secondary);
-  font:600 clamp(13px,1.7vw,16px)/1.3 var(--lp-font-sans); text-decoration:none
+  font:600 clamp(12px,1.5vw,14px)/1.3 var(--lp-font-sans); text-decoration:none
 }
-.library-toolbar nav :is([aria-current],a:hover),.library-heading a:hover { color:var(--ch-red) }
+.library-toolbar nav :is([aria-current],a:hover),.library-back:hover { color:var(--ch-red) }
 .library-toolbar [aria-current]::after { content:""; position:absolute; inset:auto 0 -13px; height:3px; background:currentColor; border-radius:3px }
 .library-search { gap:10px; width:min(48%,490px); flex-wrap:wrap }
 .library-search div,.library-search select { border-radius:10px; min-height:44px; min-width:0 }
@@ -37,7 +40,7 @@
   .gallery-library .client-hub__gallery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
 }
 @media(max-width:760px) {
-  .gallery-library .client-hub__container { gap:12px }
+  .gallery-library .client-hub__container,.gallery-library .library-card { gap:12px }
   .library-toolbar { display:grid; grid-template-columns:minmax(0,1fr); border:0; padding:0; gap:12px }
   .library-toolbar nav { border-bottom:1px solid var(--lp-color-border); gap:5vw }
   .library-toolbar [aria-current]::after { bottom:-1px }

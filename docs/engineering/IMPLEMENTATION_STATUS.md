@@ -268,3 +268,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### Removal preview dialog
 
 [Preview and selection separation](GALLERY_OWNERSHIP.md) verified with isolated Chromium at 320, 390, 768, 1024 and 1440 px using synthetic previews. Node syntax and Python compilation passed. Integrated database and real media acceptance pending. No CI dispatch, merge or deployment.
+
+### All galleries card layout
+
+[Library grouping](GALLERY_OWNERSHIP.md) passed isolated Chromium checks at five widths with 0, 1, 2 and 13 galleries. Browser module compiled. Windows integration pending. No CI dispatch or deployment.

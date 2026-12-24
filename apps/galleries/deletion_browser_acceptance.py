@@ -314,7 +314,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             browser = playwright.chromium.launch(headless=True)
             owner = self.visit(browser, self.owner, dashboard)
             guest = self.visit(browser, self.other, library, javascript=False)
-            self.assertTrue(guest.get_by_role("link", name="Back to dashboard").is_visible())
+            self.assertTrue(guest.get_by_role("link", name="Back to Dashboard", exact=True).is_visible())
             for page, role in ((owner, "Owner"), (guest, "Guest")):
                 card = page.locator(".client-hub__gallery-card").first
                 self.assertEqual(card.locator(".gallery-role").inner_text().strip(), role)
@@ -457,11 +457,13 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     page.set_viewport_size({"width": width, "height": 900})
                     self.assertTrue(page.locator(".gallery-library").evaluate("""el => {
                         const rect = s => el.querySelector(s).getBoundingClientRect();
-                        const back = rect('.library-heading a'), title = rect('h1');
+                        const back = rect('.library-back'), title = rect('.library-card h1');
+                        const card = rect('.library-card'), footer = rect('.library-card .client-hub__pagination');
                         const cover = rect('.client-hub__gallery-cover'), body = rect('.client-hub__gallery-body');
                         const search = rect('input[type=search]'), sort = rect('select');
                         return el.scrollWidth <= el.clientWidth + 1 && body.top >= cover.bottom - 1 &&
-                            Math.abs(back.top + back.height/2 - title.top - title.height/2) <= 1 &&
+                            back.bottom <= card.top && title.top > card.top && footer.bottom < card.bottom &&
+                            parseFloat(getComputedStyle(el.querySelector(".library-toolbar nav a")).fontSize) <= 14 &&
                             Math.abs(search.top - sort.top) <= 2 && search.right <= sort.left &&
                             Math.abs(cover.left - rect('.library-heading').left) <= 2;
                     }"""))
