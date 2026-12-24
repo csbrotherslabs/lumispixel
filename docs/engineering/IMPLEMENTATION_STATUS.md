@@ -366,3 +366,8 @@ The Client Access light sits outside the upper right corner with extra space for
 ### Gallery workspace navigation — 2026-12-24
 
 Visible tabs share spare width with centered labels and retain their intrinsic minimum width for horizontal scrolling. Isolated Chromium checks passed for five widths with Store visible or hidden and Client Access active or inactive, including review light placement and keyboard access to Settings on narrow screens.
+
+
+### Photos workspace — 2026-12-24
+
+Photos now has a responsive grid, selection toolbar and temporary individual and batch previews. No image writes, new endpoints or activation changes. The existing controller still handles search-scoped selection and mutations. Isolated Django rendering and Chromium checks covered five widths, keyboard access, selection, cancellation, previews, guide expansion and empty results. Live authenticated gallery tests, PostgreSQL regression and CI remain pending.

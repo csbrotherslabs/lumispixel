@@ -171,3 +171,8 @@ The page hero owns the single h1; the topbar provides a compact navigation label
 ### Actionable summary card rows
 
 CRM, leads, clients, bookings, growth, team overview, and team members use the shared `kpi_card.html` with `variant="summary"` inside `.lp-summary-grid`. The compact white cards keep icons at the top right, display existing metrics, and place supporting copy and a real destination link beneath a quiet divider. They omit decorative stripes and curves. Use three columns for three metrics and four for four metrics, two columns on tablet, and an 86% width horizontal snap row below 768px. Keyboard focus remains visible and mobile links have 44px targets. Loading, unavailable data, comparisons, and definition controls remain supported. Other KPI card variants retain their existing presentation.
+
+
+### Gallery Photos
+
+Keep the gallery navigation intact. Group the collapsed editing guide with search. Offer Edit on hover, keyboard focus and touch. Use the existing selection controller for Batch edit and keep action confirmations independent. Adjustments preview the current page's authorized thumbnails only and are discarded on close. The selection count includes other pages. Album cards retain their own controls.

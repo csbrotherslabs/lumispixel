@@ -4,6 +4,9 @@
     <span class="lp-thumbnail-status" data-thumbnail-status hidden role="status">Preparing photo…</span>
     {% if not album_mode or can_manage_album %}<input class="lp-photo-card__check" type="checkbox" {% if album_mode %}name="photo_ids" data-album-photo-check{% else %}data-photo-check{% endif %} value="{{ photo.pk }}" aria-label="Select {{ photo.original_name }}">{% endif %}
     {% if album_mode and album.cover_photo_id == photo.pk or not album_mode and photo.is_cover %}<span class="lp-photo-card__cover"><i class="bi bi-star-fill" aria-hidden="true"></i>Cover</span>{% endif %}
+    {% if studio_grid %}
+    <button type="button" class="lp-edit-photo" aria-label="Edit {{ photo.original_name }}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</button>
+    {% endif %}
     <div class="lp-photo-hover lp-photo-card__tools" id="photo-tools-{{ photo.pk }}" role="group" aria-label="Photo actions">
       <button type="button" data-photo-preview data-comment-create-url="{% url 'photographer_workspace:gallery_photo_comment_create' photo.pk %}" data-comments-url="{% url 'photographer_workspace:gallery_photo_comments' photo.pk %}" data-comment-count="{{ photo.client_comment_count }}" data-preview-photo-id="{{ photo.pk }}" data-preview-url="{% if album_mode and not thumbnail_url %}{% url 'photographer_workspace:gallery_photo_media' photo.pk %}{% else %}{{ photo.delivery_url }}{% endif %}" data-preview-name="{{ photo.original_name }}" aria-label="Preview {{ photo.original_name }}" title="Preview"><i class="bi bi-eye" aria-hidden="true"></i></button>
       {% if album_mode and can_manage_album %}
@@ -18,7 +21,8 @@
     </div>
   </div>
   <footer>
-    <div class="lp-photo-card__meta"><strong title="{{ photo.original_name }}">{{ photo.original_name }}</strong><span>{{ photo.file_size|filesizeformat }}</span></div>
+    <div class="lp-photo-card__meta"><strong title="{{ photo.original_name }}">{{ photo.original_name }}</strong><span>{{ photo.file_size|filesizeformat }}</span>
+      {% if studio_grid %}<button type="button" data-photo-tools-toggle aria-label="Actions for {{ photo.original_name }}" aria-expanded="false" aria-controls="photo-tools-{{ photo.pk }}"><i class="bi bi-three-dots"></i></button>{% endif %}</div>
     <div class="lp-photo-client-metrics" aria-label="Client interactions">
       <span title="Favorites" aria-label="{{ photo.client_favorite_count }} favorites"><i class="bi bi-heart" aria-hidden="true"></i>{{ photo.client_favorite_count }}</span>
       <span data-photo-comment-metric title="Comments" aria-label="{{ photo.client_comment_count }} comments"><i class="bi bi-chat" aria-hidden="true"></i>{{ photo.client_comment_count }}</span>
