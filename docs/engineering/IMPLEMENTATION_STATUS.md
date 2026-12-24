@@ -276,3 +276,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### Client library responsive width
 
 [Shared dashboard width](GALLERY_OWNERSHIP.md) verified with isolated Chromium layout comparisons at ten widths from 320 to 1680 px. Python browser tests compiled. Integrated Windows validation pending. No activation or CI dispatch.
+
+### Client dashboard refresh (C.8)
+
+Compact responsive activity links and two native search dialogs. Saved photos counts distinct account-linked favorite events for eligible photos, downloads counts recorded download events, both scoped to accessible galleries. Anonymous activity is excluded. No change to gallery cards or feature defaults. Isolated template and Chromium smoke checks at 320, 390, 768, 1024 and 1440 px passed. Pending local PostgreSQL integration gate: python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2

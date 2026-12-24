@@ -521,3 +521,34 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertEqual(cards.count(), 12)
             browser.close()
         self.assertEqual(self.errors, [])
+
+    @override_settings(VISUAL_SEARCH_SELFIE_API_ENABLED=False)
+    def test_client_dashboard_activity_and_search_dialogs(self):
+        from playwright.sync_api import sync_playwright
+
+        dashboard = reverse("clients:dashboard")
+        self.client.force_login(self.owner)
+        result = self.client.post(dashboard, {"event_code": str(self.gallery.public_id)})
+        self.assertRedirects(result, reverse("galleries:client_account_gallery_access",
+                                             args=[self.invite.pk]), fetch_redirect_response=False)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = self.visit(browser, self.owner, dashboard)
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 850})
+                self.assertEqual(page.locator(".home-stats a").count(), 4)
+                page.locator('[href="#selfie-search"]').click()
+                self.assertTrue(page.locator("dialog[open]").is_visible())
+                self.assertEqual(page.locator("#selfie-search input").count(), 0)
+                page.keyboard.press("Escape")
+                page.locator('[href="#event-search"]').click()
+                page.locator("#event-code").fill("unmatched-code")
+                page.locator("#event-search button").click()
+                page.locator("dialog[open] [role=alert]").wait_for()
+                page.locator("dialog[open] .home-close").click()
+            for action in ("saved", "downloads"):
+                page.locator('.home-stats a[href*="activity=' + action + '"]').click()
+                page.wait_for_url("**?activity=" + action + "#activity")
+                self.assertTrue(page.locator("#activity").is_visible())
+            browser.close()
+        self.assertEqual(self.errors, [])

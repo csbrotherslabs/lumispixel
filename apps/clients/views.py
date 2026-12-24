@@ -1,3 +1,8 @@
+from uuid import UUID
+
+from django.conf import settings
+from django.db.models import F, Subquery
+from django.views.decorators.cache import never_cache
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q, Exists, OuterRef
@@ -90,7 +95,8 @@ def skip_onboarding(request):
     _client_profile(request.user);return redirect("clients:setup-dashboard")
 
 @login_required
-@require_GET
+@never_cache
+@require_http_methods(["GET", "POST"])
 def dashboard(request):
     user=request.user
     if not user.has_client_profile:return redirect("accounts:post-login-redirect")
@@ -100,6 +106,56 @@ def dashboard(request):
     display_name=profile.display_name or user.first_name or user.display_name
     notifications=Notification.objects.filter(recipient=user)
     available = _client_gallery_queryset(user)
+    code_error = False
+    if request.method == "POST":
+        # An identifier locates an existing invitation. It never grants access.
+        code = request.POST.get("event_code", "").strip()
+        if 0 < len(code) <= 220 and "\x00" not in code:
+            lookup = Q(gallery__slug__iexact=code)
+            try:
+                lookup |= Q(gallery__public_id=UUID(code))
+            except ValueError:
+                pass
+            matches = list(available.filter(lookup).values_list("pk", flat=True)[:2])
+            if len(matches) == 1:
+                return redirect("galleries:client_account_gallery_access", invitation_id=matches[0])
+        code_error = True
+
+    from apps.dashboard.tenant_integrity import consistent
+    from apps.galleries.models import GalleryAnalyticsEvent, GalleryPhoto
+    kinds = GalleryAnalyticsEvent.EventType
+    events = consistent(GalleryAnalyticsEvent.objects.filter(
+        authenticated_user=user, gallery_id__in=available.order_by().values("gallery_id"),
+        photographer_id=F("gallery__photographer_id"),
+    ))
+    saved = Q(event_type=kinds.FAVORITE, related_photo__is_visible=True,
+              related_photo__status=GalleryPhoto.Status.COMPLETED,
+              related_photo__gallery_id=F("gallery_id"),
+              related_photo__photographer_id=F("photographer_id")) & ~Q(gallery__permissions__favorite_photos=False)
+    downloads = Q(event_type__in=[kinds.DOWNLOAD, kinds.GALLERY_DOWNLOAD])
+    activity_counts = events.filter(saved | downloads).aggregate(
+        saved=Count("related_photo_id", distinct=True, filter=saved),
+        downloads=Count("pk", filter=downloads))
+    activity = request.GET.get("activity") if request.method == "GET" else None
+    activity_page = None
+    if activity in ("saved", "downloads"):
+        selected = events.filter(saved if activity == "saved" else downloads)
+        if activity == "saved":
+            rows = consistent(GalleryPhoto.objects.filter(pk__in=selected.order_by().values("related_photo_id"))
+                              ).select_related("gallery").order_by("-pk")
+        else:
+            rows = selected.select_related("gallery").order_by("-occurred_at", "-pk")
+        rows = rows.annotate(invitation_pk=Subquery(
+            available.filter(gallery_id=OuterRef("gallery_id")).values("pk")[:1]))
+        activity_page = Paginator(rows, 12).get_page(request.GET.get("page"))
+
+    selfie_enabled = all(getattr(settings, key, False) for key in (
+        "VISUAL_SEARCH_FACE_INDEXING_ENABLED", "VISUAL_SEARCH_SELFIE_API_ENABLED",
+        "VISUAL_SEARCH_SELFIE_RATE_LIMIT_SHARED_CACHE"))
+    selfie_permitted = False
+    if selfie_enabled:
+        from apps.visual_search.client_permissions import active_client_permission
+        selfie_permitted = active_client_permission(user)
     invited_galleries = _prepare_gallery_cards(available.filter(is_archived=False)[:6])
     counts = notifications.aggregate(total=Count("pk"), unread=Count("pk", filter=Q(is_read=False)))
     request._notification_unread = (user.pk, counts["unread"])
@@ -108,7 +164,9 @@ def dashboard(request):
         "client_profile":profile,
         "display_name":display_name,
         "find_photos_url":reverse("accounts:find-photos-placeholder"),
-        "saved_photos_url":"#saved-photos",
+        "saved_photos_url":"?activity=saved#activity",
+        "activity_counts":activity_counts, "activity":activity, "activity_page":activity_page,
+        "code_error":code_error, "selfie_enabled":selfie_enabled, "selfie_permitted":selfie_permitted,
         "notification_count":counts["total"],
         "unread_notification_count":counts["unread"],
         "ownership_enabled": management_enabled(), "deletion_enabled": deletion_review_enabled(user),

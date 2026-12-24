@@ -3,63 +3,71 @@
 
 {% block title %}Client Dashboard | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/client_home.css' %}">{% endblock %}
 
 {% block content %}
 <section class="client-hub" aria-labelledby="client-dashboard-title">
   <div class="container client-hub__container">
-    <section class="client-hub__welcome" aria-labelledby="client-dashboard-title">
-    <header class="client-hub__header">
-      <span class="client-hub__eyebrow client-hub__welcome-label">Your photo space</span>
-      <div class="client-hub__identity">
-        <span class="client-hub__avatar" aria-hidden="true">
-          {% if client_profile.profile_photo %}<img src="{{ client_profile.profile_photo.url }}" alt="">{% else %}<i class="bi bi-person"></i>{% endif %}
-        </span>
-        <div>
-          <h1 id="client-dashboard-title">Welcome back, {{ display_name }}</h1>
-          <p>Find your galleries, return to saved moments, and keep everything close.</p>
-        </div>
+    <section class="lp-card client-home" aria-labelledby="client-dashboard-title">
+      <header class="client-hub__identity">
+        <span class="client-hub__avatar" aria-hidden="true">{% if client_profile.profile_photo %}<img src="{{ client_profile.profile_photo.url }}" alt="">{% else %}<i class="bi bi-person"></i>{% endif %}</span>
+        <div><h1 id="client-dashboard-title">Welcome back, {{ display_name }}</h1><p>Your photos, galleries and saved moments.</p></div>
+      </header>
+      <nav class="home-stats" aria-label="Your photo activity">
+        <a href="{% url 'clients:gallery-library' %}"><i class="bi bi-images" aria-hidden="true"></i><span>Galleries<strong>{{ invited_gallery_count }}</strong></span></a>
+        <a href="{{ saved_photos_url }}"><i class="bi bi-heart" aria-hidden="true"></i><span>Saved photos<strong>{{ activity_counts.saved }}</strong></span></a>
+        <a href="?activity=downloads#activity"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Downloads<strong>{{ activity_counts.downloads }}</strong></span></a>
+        <a href="{% url 'notifications:index' %}"><i class="bi bi-bell" aria-hidden="true"></i><span>Notifications<strong><span class="visually-hidden">Unread </span>{{ unread_notification_count }}</strong></span></a>
+      </nav>
+      <div class="home-discovery">
+        <h2 id="find-my-photos-title">Find my photos</h2>
+        <a class="lp-button lp-button--primary lp-button--md" href="#selfie-search" data-home-popup><i class="bi bi-camera" aria-hidden="true"></i>Search with a selfie <small>Early access</small></a>
+        <a class="lp-button lp-button--outline lp-button--md" href="#event-search" data-home-popup><i class="bi bi-key" aria-hidden="true"></i>Enter event code</a>
       </div>
-    </header>
-
-    <section class="client-hub__search" aria-labelledby="find-my-photos-title">
-      <div class="client-hub__section-heading">
-        <div><h2 id="find-my-photos-title">Find my photos</h2></div>
-        <p>Use the option shared by your photographer.</p>
-      </div>
-      <div class="client-hub__search-grid">
-        <article class="client-hub__search-card client-hub__search-card--selfie">
-          <span class="client-hub__card-icon" aria-hidden="true"><i class="bi bi-person-bounding-box"></i></span>
-          <div class="client-hub__card-copy"><span class="client-hub__availability">Early access</span><h3>Search with a selfie</h3><p>Upload a clear photo of yourself to surface matching moments.</p></div>
-          <a class="client-hub__primary-action" href="{{ find_photos_url }}" aria-label="Upload a selfie to find matching photos">Upload selfie <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-        </article>
-        <article class="client-hub__search-card">
-          <span class="client-hub__card-icon client-hub__card-icon--code" aria-hidden="true"><i class="bi bi-upc-scan"></i></span>
-          <div class="client-hub__card-copy"><span class="client-hub__availability">Have a code?</span><h3>Open an event gallery</h3><p>Enter the private event code supplied by your photographer.</p></div>
-          <form class="client-hub__event-form" action="{{ find_photos_url }}" method="get">
-            <label class="visually-hidden" for="event-code">Event code</label>
-            <input id="event-code" name="event_code" type="text" autocomplete="off" inputmode="text" placeholder="Enter event code" aria-describedby="event-code-help">
-            <button type="submit">Find photos <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      <section class="home-popup" id="selfie-search" aria-labelledby="selfie-title">
+        <h2 id="selfie-title">Search with a selfie</h2>
+        {% if selfie_enabled and selfie_permitted %}
+          <form method="post" enctype="multipart/form-data" action="{% url 'visual_search:selfie' %}" data-selfie>
+            {% csrf_token %}
+            <label>Choose a clear photo showing only your face. JPEG, PNG or WebP, up to 5 MB.
+              <input type="file" name="selfie" required accept="image/jpeg,image/png,image/webp">
+            </label>
+            <label><input type="checkbox" required name="biometric_search_consent" value="yes"> I consent to using my face for this search of participating public galleries.</label>
+            <button class="lp-button lp-button--primary" type="submit">Find photos</button>
+            <output aria-live="polite"></output>
           </form>
-          <small id="event-code-help">Codes are not case-sensitive.</small>
-        </article>
-      </div>
+        {% elif selfie_enabled %}<p>Review your biometric search permission before choosing a selfie.</p>
+        {% else %}<p>Selfie search is currently unavailable. You can still open your invited galleries.</p>{% endif %}
+        <a href="{% url 'visual_search:selfie-privacy' %}">Manage selfie privacy</a>
+      </section>
+      <section class="home-popup" id="event-search" aria-labelledby="event-title"{% if code_error %} data-error{% endif %}>
+        <h2 id="event-title">Enter event code</h2>
+        <form method="post" action="{% url 'clients:dashboard' %}">
+          {% csrf_token %}
+          <label for="event-code">Event code</label>
+          <input id="event-code" name="event_code" type="text" maxlength="220" required autocomplete="off" placeholder="Enter event code" aria-describedby="event-code-help">
+          <small id="event-code-help">Use the gallery ID or short name from your invitation. You must already have access.</small>
+          {% if code_error %}<p role="alert">No unique gallery matched. Check the code or use your invitation link.</p>{% endif %}
+          <button class="lp-button lp-button--primary" type="submit">Open gallery</button>
+        </form>
+        <a href="{{ find_photos_url }}">Help finding your photos</a>
+      </section>
     </section>
-
+    {% if activity_page != None %}
+    <section class="lp-card home-history" id="activity">
+      <a href="{% url 'clients:dashboard' %}">Close activity</a>
+      <h2>{% if activity == "saved" %}Saved photos{% else %}Downloads{% endif %}</h2>
+      <p>Account activity from galleries you can still access.</p>
+      <div>{% for row in activity_page %}
+        <a href="{% url 'galleries:client_account_gallery_access' row.invitation_pk %}">
+          {% if activity == "saved" %}{% with thumb=row.thumbnail_url %}{% if thumb %}<img loading="lazy" src="{{ thumb }}" alt="Photo #{{ row.pk }}">{% endif %}{% endwith %}
+          {% else %}{{ row.occurred_at|date:"M j, Y" }} · {{ row.get_event_type_display }} · {% endif %}{{ row.gallery.name }}
+        </a>
+      {% empty %}<p>No {% if activity == "saved" %}saved photos{% else %}downloads{% endif %} yet.</p>{% endfor %}</div>
+      {% if activity_page.has_previous %}<a href="?activity={{ activity }}&amp;page={{ activity_page.previous_page_number }}#activity">Previous</a>{% endif %}
+      {% if activity_page.has_next %}<a href="?activity={{ activity }}&amp;page={{ activity_page.next_page_number }}#activity">Next</a>{% endif %}
     </section>
-
-    <section class="client-hub__activity" aria-labelledby="dashboard-summary-title">
-      <div class="client-hub__section-heading">
-        <div><h2 id="dashboard-summary-title" class="client-hub__eyebrow">At a glance</h2></div>
-        <a href="#find-my-photos-title">Find more photos <i class="bi bi-arrow-up" aria-hidden="true"></i></a>
-      </div>
-      <div class="client-hub__activity-grid">
-        <article class="client-hub__activity-card"><span class="client-hub__activity-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><span>Available galleries</span><strong>{{ invited_gallery_count }}</strong><p>Private galleries tied to your verified email.</p></div></article>
-        <article class="client-hub__activity-card" id="saved-photos"><span class="client-hub__activity-icon client-hub__activity-icon--saved"><i class="bi bi-heart" aria-hidden="true"></i></span><div><span>Saved photos</span><strong>0</strong><p>Favorite moments stay easy to revisit.</p></div></article>
-        <article class="client-hub__activity-card"><span class="client-hub__activity-icon client-hub__activity-icon--download"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i></span><div><span>Downloads</span><strong>0</strong><p>Completed downloads will be tracked here.</p></div></article>
-        <article class="client-hub__activity-card client-hub__activity-card--clear"><span class="client-hub__activity-icon client-hub__activity-icon--clear"><i class="bi bi-bell" aria-hidden="true"></i></span><div><span>Notifications</span><strong>{% if unread_notification_count %}{{ unread_notification_count }} new{% else %}All clear{% endif %}</strong><p>{% if unread_notification_count %}You have unread updates waiting.{% else %}You are completely caught up.{% endif %}</p></div></article>
-      </div>
-    </section>
+    {% endif %}
 
     <section class="client-hub__galleries" aria-labelledby="my-galleries-title">
       <div class="client-hub__section-heading">
@@ -85,4 +93,4 @@
 </section>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-popover-1" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-popover-1" defer></script><script src="{% static 'js/client_home.js' %}" defer></script>{% endblock %}
