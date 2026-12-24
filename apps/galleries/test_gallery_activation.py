@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config.gallery_activation import gallery_flags
+from config.gallery_activation import gallery_flags, local_blockers
 
 
 class GalleryActivationTests(TestCase):
@@ -76,3 +76,13 @@ class GalleryActivationTests(TestCase):
                              ("review", (True, True, True)), ("off", ())):
             self.env["LUMISPIXEL_GALLERY_STAGE"] = stage
             self.check_flags(self.prod, *flags)
+
+    def test_diagnostics_return_only_failed_checks(self):
+        self.assertEqual(local_blockers(env=self.env, **self.local), ())
+        db = dict(self.database, HOST="example.invalid", NAME="private", PASSWORD="private")
+        profile = dict(self.local, database=db, storage="b2")
+        self.assertEqual(local_blockers(env=self.env, **profile), (
+            "gallery_storage_not_local", "database_host_not_loopback",
+            "database_name_not_lumispixel_local",
+        ))
+        self.check_flags(profile)

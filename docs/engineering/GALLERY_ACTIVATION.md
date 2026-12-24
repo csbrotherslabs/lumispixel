@@ -45,3 +45,7 @@ python manage.py check_gallery_governance --strict --settings=config.settings
 ## Rollback
 
 Drain affected traffic if a mixed deployment could accept mutations. Set LUMISPIXEL_GALLERY_STAGE=off in the service environment, restart all process types and repeat the checks on every instance before returning traffic. If code rollback is necessary use the previously verified disabled release and its compatible configuration. Preserve owners, invitations, audit entries and queued work. Disabling does not cancel committed jobs or reverse deletion. Reconcile outstanding requests and cleanup with operations. Never delete ledger rows or restore data as part of a flag change.
+
+## Diagnose unavailable ownership
+
+Run `python manage.py diagnose_gallery_access` in the server's environment using the same settings argument, if any. This reports effective flags and failed local criteria without reading database records. A separate profile uses its own gates. An explicit off override can come from the process environment or .env. If all checks pass but the page still says ownership is disabled, verify the process serving the browser port, restart it from the same checkout and check the settings module. Do not rename a database, redirect media or remove routing protection to force activation. The diagnostic does not replace the strict ledger preflight.
