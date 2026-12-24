@@ -592,7 +592,11 @@ class GalleryDeletionRequestTests(DeletionFixtures, TestCase):
         with patch("apps.galleries.deletion_review.enqueue_gallery_storage_cleanup"):
             response = self.review(presentation="ownership")
         url = reverse("galleries:deletion_receipt", args=[row.pk])
-        self.assertRedirects(response, url)
+        self.assertRedirects(response, reverse("photographer_workspace:all_galleries"),
+                             fetch_redirect_response=False)
+        from django.contrib.messages import get_messages
+        self.assertIn("Gallery deleted. Media cleanup is queued.",
+                      [str(message) for message in get_messages(response.wsgi_request)])
         receipt = self.client.get(url)
         self.assertContains(receipt, "media cleanup is queued")
         self.assertIn("no-store", receipt["Cache-Control"])

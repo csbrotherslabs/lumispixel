@@ -292,3 +292,8 @@ Client Invitations alignment — fixed action and signal tracks, first-line chec
 ### C.8 — gallery and content review in Client Invitations
 
 Integrated studio review for photos, albums and galleries, with combined counts, status indicators and review notifications. Isolated template/Chromium checks covered pending, retained and executable layouts at five widths and photo preview dismissal. Added integrated coverage to apps.galleries.deletion_browser_acceptance. Local Django/PostgreSQL regression and manual acceptance remain pending. No migration or flag change.
+
+
+### C.8 — final acceptance candidate, 2026-12-24
+
+Manual synthetic acceptance passed through 6H per owner. Reviewed a936293e on PR #1218. Updated the redirect regression while retaining private receipt and denial coverage. See GALLERY_OWNERSHIP.md for scope. Required CI and integrated acceptance remain unverified until green on the candidate. No merge or deployment.

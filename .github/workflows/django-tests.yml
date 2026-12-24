@@ -375,6 +375,15 @@ jobs:
           python manage.py build_public_responsive_assets --apply
           python manage.py build_public_responsive_assets --check
           python manage.py collectstatic --noinput --clear
+      - name: Run Personal gallery consent, storage and browser regressions
+        run: |
+          set -eo pipefail
+          for pattern in 'test_gallery_ownership*.py' test_gallery_deletion_requests.py test_asset_removal.py test_multipart_upload_api.py; do
+            python manage.py test apps/galleries/tests --pattern="$pattern" --noinput --verbosity 2 2>&1 | tee personal-suite.log
+            python scripts/report_test_skips.py personal-suite.log --no-skips
+          done
+          python manage.py test apps.galleries.activation_acceptance apps.galleries.governance_acceptance apps.galleries.deletion_browser_acceptance apps.galleries.upload_uat_acceptance --noinput --verbosity 2 2>&1 | tee personal-acceptance.log
+          python scripts/report_test_skips.py personal-acceptance.log --no-skips
       - name: Run IW10 resource workspace browser acceptance
         run: |
           set -o pipefail

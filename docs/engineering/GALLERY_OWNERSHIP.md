@@ -515,4 +515,11 @@ The gallery photographer sees pending relinquishments and transfers under the re
 
 Owner consent, photographer review, and the private execution receipt remain distinct. The existing studio deletion panel is included once, after the requester's ownership controls. Only the authorized studio reviewer sees selected assets. Invitation email groups the display only. A missing invitation falls back to review below the table. The roster remains available for compatibility and no-script access. The combined count includes an open removal once. Actionable requests take precedence over amber consent and retention waits and brief completion feedback. The workspace tab signals actionable reviews on page load. The final affirmative vote creates one in-app notification pointing to the request, without asset identifiers or media URLs.
 
-The invitations presentation returns non-execution commands to a fixed workspace URL. Execution still uses the actor-bound receipt. Reuse the asset fingerprint, scoped preview URLs, owner revision and locked decision, retention, cleanup and audit paths. No removal is automatic.
+The invitations presentation returns non-execution commands to a fixed workspace URL. Successful gallery deletion returns to All Galleries with a temporary confirmation. Selection removal from Client Invitations returns to the expanded row. The private receipt remains restricted to the executing reviewer. Reuse the asset fingerprint, scoped preview URLs, owner revision and locked decision, retention, cleanup and audit paths. No removal is automatic.
+
+
+### C.8 acceptance review — 2026-12-24
+
+Owner-reported isolated UAT passed scenarios 1–5 and 6A–6H, including unanimous consent, rejection, withdrawal, ownership revision invalidation, retention, selection removal and full deletion. Two fresh uploads displayed automatically after the isolated worker routing fix. Invitation acceptance refreshed for both owners. These observations do not establish physical media cleanup or production readiness.
+
+Use the explicit Personal PostgreSQL and Chromium suites in Django CI. Keep the ordinary profile disabled. The opt-in deletion profile is restricted to local rehearsal. No production data or flags are part of acceptance.
