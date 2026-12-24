@@ -16,14 +16,14 @@
               <input type="hidden" name="source" value="invitations">
               <input type="hidden" name="transfer_id" value="{% if item.transfer %}{{ item.transfer.pk }}{% endif %}">
               <label><input type="checkbox" name="confirm" value="yes" required><span>Close without changing ownership.</span></label>
-              <button type="submit" class="lpw-btn lpw-btn-outline" name="action" value="reject">Reject request</button>
+              <button type="submit" class="lpw-btn lpw-btn-outline" name="action" value="reject" aria-label="Reject request">Reject request</button>
             </form>
             <form method="post" action="{% url 'galleries:review_ownership_relinquishment' gallery.pk item.pk %}">
               {% csrf_token %}
               <input type="hidden" name="source" value="invitations">
               <input type="hidden" name="transfer_id" value="{% if item.transfer %}{{ item.transfer.pk }}{% endif %}">
               <label><input type="checkbox" name="confirm" value="yes" required {% if item.reason %}disabled{% endif %}><span>Confirm the ownership change. Viewing access stays the same.</span></label>
-              <button type="submit" class="lpw-btn lpw-btn-primary" name="action" value="approve" {% if item.reason %}disabled{% endif %}>Approve and execute</button>
+              <button type="submit" class="lpw-btn lpw-btn-primary" name="action" value="approve" aria-label="Approve and execute" {% if item.reason %}disabled{% endif %}>Approve and execute</button>
             </form>
           </div>
         {% endif %}

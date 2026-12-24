@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import Client, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.billing.models import Plan
@@ -113,6 +113,9 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             other.reload()
             self.submit_form(other, "Approve deletion")
             studio.goto(self.live_server_url + self.studio_url)
+            action = studio.locator('#gallery-deletion form:has(input[name="gallery_name"])').get_attribute("action")
+            review = resolve(action)
+            self.assertEqual(review.url_name, "review_gallery_deletion")
             self.submit_form(studio, "Delete gallery permanently", name=self.gallery.name)
             self.assertEqual(studio.url, self.live_server_url + reverse("photographer_workspace:all_galleries"))
             notice = studio.locator("[data-app-alert]").filter(has_text="Gallery deleted. Media cleanup is queued.")
@@ -120,8 +123,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             notice.wait_for(state="detached", timeout=15000)
             studio.reload()
             self.assertEqual(notice.count(), 0)
-            completed = GalleryDeletionRequest.objects.get(gallery_public_id=self.gallery.public_id, status="executed")
-            receipt = self.live_server_url + reverse("galleries:deletion_receipt", args=[completed.pk])
+            receipt = self.live_server_url + reverse("galleries:deletion_receipt", args=[review.kwargs["request_id"]])
             self.assertTrue(studio.goto(receipt).ok)
             self.assertTrue(studio.get_by_role("heading", name="Gallery removed").is_visible())
             self.assertEqual(owner.goto(receipt).status, 404)
