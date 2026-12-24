@@ -333,3 +333,7 @@ Client invitations follow-up — Inline email entry and the header dialog share 
 ## Ordinary gallery activation — 2026-12-24
 
 [Deployment and rollback](GALLERY_ACTIVATION.md) supersedes the ordinary local off default for the verified local PostgreSQL profile only. Production ceiling remains off. Six isolated policy tests passed. Separate synthetic settings imports verified local ownership only, off rollback, locked production, UAT review and test defaults. Integrated PostgreSQL preflight, browser acceptance and CI remain pending. No deployment.
+
+### Normal local gallery workflows — 2026-12-24
+
+Supersedes the ownership-only local default above. The verified local profile without an explicit stage enables ownership, transfer, gallery deletion requests, selected asset requests and both execution paths. Production remains locked off. Seven policy tests and eight synthetic settings imports passed. No actual deletion was performed. Run the strict preflight and integrated PostgreSQL acceptance locally. See [activation and rollback](GALLERY_ACTIVATION.md).

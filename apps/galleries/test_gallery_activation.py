@@ -14,33 +14,40 @@ class GalleryActivationTests(TestCase):
         self.local = dict(debug=True, database=self.database, environment="dev", storage="local", uploads="local")
         self.prod = dict(self.local, debug=False, environment="prod", storage="b2", uploads="b2")
 
-    def check_flags(self, profile, ownership=False, requests=False, assets=False):
+    def check_flags(self, profile, ownership=False, requests=False, assets=False, execution=False):
         result = gallery_flags(env=self.env, **profile)
         self.assertEqual(result, {
             "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED": ownership,
             "GALLERY_DELETION_REQUESTS_ENABLED": requests,
             "GALLERY_ASSET_REMOVAL_ENABLED": assets,
-            "GALLERY_DELETION_EXECUTION_ENABLED": False,
+            "GALLERY_DELETION_EXECUTION_ENABLED": execution,
         })
         self.assertTrue(all(type(value) is bool for value in result.values()))
 
     def test_local_default_and_rollback(self):
-        self.check_flags(self.local, True)
+        self.check_flags(self.local, True, True, True, True)
         self.env["LUMISPIXEL_GALLERY_STAGE"] = "off"
         self.check_flags(self.local)
         self.env["LUMISPIXEL_GALLERY_STAGE"] = "ownership"
         self.check_flags(self.local, True)
 
-    def test_environment_cannot_unlock_production_or_execution(self):
+    def test_environment_cannot_unlock_production_or_override_lower_stages(self):
         self.env.update(LUMISPIXEL_GALLERY_UAT_STAGE="review", LUMISPIXEL_GALLERY_UAT_ISOLATED="1",
                         GALLERY_DELETION_EXECUTION_ENABLED="1", GALLERY_ASSET_REMOVAL_ENABLED="1",
                         GALLERY_OWNERSHIP_MANAGEMENT_ENABLED="1", GALLERY_DELETION_REQUESTS_ENABLED="1")
         self.check_flags(self.prod)
-        self.check_flags(self.local, True)
+        self.check_flags(self.local, True, True, True, True)
         for stage in ("off", "ownership", "requests", "review"):
             self.env["LUMISPIXEL_GALLERY_STAGE"] = stage
             self.check_flags(self.prod)
-            self.check_flags(self.local, stage == "ownership")
+            self.check_flags(self.local, stage != "off", stage in ("requests", "review"), stage == "review")
+
+    def test_execution_requires_every_local_boundary(self):
+        for host in ("localhost", "127.0.0.1", "::1"):
+            self.check_flags(dict(self.local, database=dict(self.database, HOST=host)), True, True, True, True)
+        with patch.dict(self.env, {"LUMISPIXEL_GALLERY_STAGE": "review"}):
+            self.check_flags(self.local, True, True, True)
+        self.check_flags(self.local, True, True, True, True)
 
     def test_unknown_stage_blocks_startup(self):
         self.env["LUMISPIXEL_GALLERY_STAGE"] = "execute"

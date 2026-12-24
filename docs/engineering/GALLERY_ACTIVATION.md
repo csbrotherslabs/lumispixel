@@ -4,16 +4,16 @@ This supersedes the earlier all-off ordinary **local** default. Production remai
 
 ## Normal Windows development
 
-Use the existing local environment with the ordinary settings module. No UAT variables are needed. For a previously explicit off override remove it from the process and local .env if appropriate. Check the effective flags before using the workspace.
+Use the existing local environment with the ordinary settings module. No UAT variables are needed. For full local access leave LUMISPIXEL_GALLERY_STAGE unset in both the process and local .env. An explicit stage limits access. Check the effective flags before using the workspace.
 
 ```cmd
 python manage.py check_gallery_governance --strict --settings=config.settings
 python manage.py runserver 127.0.0.1:8000 --settings=config.settings
 ```
 
-Expect only GALLERY_OWNERSHIP_MANAGEMENT_ENABLED true. The automatic default requires DEBUG, dev media, local gallery and user upload storage, PostgreSQL on localhost, 127.0.0.1 or ::1, database lumispixel_local, and no libpq routing overrides or unexpected connection options. Keep the server bound to loopback. A database name or host alone does not prove isolation. Verify the configured local service and avoid tunnels to shared databases. Do not relax checks for a mismatched profile.
+Expect all four flags true and no preflight blockers. Permanent operations affect this local database and its media. Only exercise them on disposable test galleries. The automatic default requires DEBUG, dev media, local gallery and user upload storage, PostgreSQL on localhost, 127.0.0.1 or ::1, database lumispixel_local, and no libpq routing overrides or unexpected connection options. Keep the server bound to loopback. A database name or host alone does not prove isolation. Verify the configured local service and avoid tunnels to shared databases. Do not relax checks for a mismatched profile.
 
-Open Client Access on a local test gallery as its photographer. Expand Manage for an eligible sent or accepted invitation. Verify nomination requires the client's acceptance, an existing owner has Review ownership, and unsent or disabled invitations cannot be nominated. Confirm deletion requests, removal and execution remain unavailable. Use synthetic accounts only. For an off rehearsal set `LUMISPIXEL_GALLERY_STAGE=off` and restart. Verify a stale nomination POST is refused, reload the page and check that existing owners remain. Restore the local default by removing the override and restarting.
+Open Client Access on a local test gallery as its photographer. Expand Manage for an eligible sent or accepted invitation. Verify nomination requires the client's acceptance, an existing owner has Review ownership, and unsent or disabled invitations cannot be nominated. Verify transfer acceptance, all-owner consent, stale approval rejection and independent photographer review for both photo removal and gallery deletion. Check that indefinite or unexpired retention blocks execution and required name and acknowledgment checks cannot be skipped. Confirm audit and cleanup on disposable media only. Use synthetic accounts only. For an off rehearsal set `LUMISPIXEL_GALLERY_STAGE=off` and restart. Verify a stale nomination POST is refused, reload the page and check that existing owners remain. Restore the local default by removing the override and restarting.
 
 ## Release policy
 
@@ -21,12 +21,13 @@ LUMISPIXEL_GALLERY_STAGE is the only ordinary rollout input. Valid values are ca
 
 | Stage | Ownership | Deletion requests | Asset removal review | Permanent execution |
 | --- | --- | --- | --- | --- |
+| Unset on verified local development | On | On | On | On |
 | off | Off | Off | Off | Off |
 | ownership | On | Off | Off | Off |
 | requests | On | On | Off | Off |
 | review | On | On | On | Off |
 
-Normal local ceiling is ownership. Nonmatching profiles stay off. Production defaults to off and PRODUCTION_CEILING is off. A future rollout requires separately reviewed code raising that ceiling, an approved environment stage and a restart. No stage authorizes permanent execution. Keep the existing purpose-built isolated test and UAT profiles separate.
+Only the verified local default permits execution. Setting review explicitly disables execution while keeping both request paths active. Nonmatching profiles stay off. Production defaults to off and PRODUCTION_CEILING is off. A future rollout requires separately reviewed code raising that ceiling, an approved environment stage and a restart. No explicit stage authorizes permanent execution. Keep the existing purpose-built isolated test and UAT profiles separate.
 
 ## Deploy with production disabled
 

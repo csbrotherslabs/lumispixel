@@ -9,6 +9,7 @@ _STAGES = ("off", "ownership", "requests", "review")
 
 def gallery_flags(*, env, debug, database, environment, storage, uploads):
     stage = "off"
+    execution = False
     if env.get("DJANGO_SETTINGS_MODULE") == "config.settings":
         local = (
             debug is True and environment == "dev" and storage == uploads == "local"
@@ -19,8 +20,10 @@ def gallery_flags(*, env, debug, database, environment, storage, uploads):
             and not any(env.get(k) for k in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"))
         )
         production = debug is False and environment == "prod" and storage == "b2"
-        ceiling = "ownership" if local else PRODUCTION_CEILING if production else "off"
-        requested = env.get("LUMISPIXEL_GALLERY_STAGE", "ownership" if local else "off")
+        ceiling = "review" if local else PRODUCTION_CEILING if production else "off"
+        # Explicit rollout stages never enable execution, even in development.
+        execution = local and "LUMISPIXEL_GALLERY_STAGE" not in env
+        requested = env.get("LUMISPIXEL_GALLERY_STAGE", "review" if local else "off")
         if requested not in _STAGES:
             raise ImproperlyConfigured("Invalid LUMISPIXEL_GALLERY_STAGE.")
         # Never silently substitute a lesser set of privileges for an invalid rollout.
@@ -31,6 +34,5 @@ def gallery_flags(*, env, debug, database, environment, storage, uploads):
         "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED": stage != "off",
         "GALLERY_DELETION_REQUESTS_ENABLED": stage in ("requests", "review"),
         "GALLERY_ASSET_REMOVAL_ENABLED": stage == "review",
-        # Execution is outside the rollout mechanism, even at the highest stage.
-        "GALLERY_DELETION_EXECUTION_ENABLED": False,
+        "GALLERY_DELETION_EXECUTION_ENABLED": execution and stage == "review",
     }

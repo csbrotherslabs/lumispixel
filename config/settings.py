@@ -474,7 +474,7 @@ IW13_SECURITY_OBSERVATIONS_ENABLED = env_bool("IW13_SECURITY_OBSERVATIONS_ENABLE
 IW14_EVENT_CAPTURE_ENABLED = False
 IW14_EVENT_PROCESSING_ENABLED = False
 
-# Local ownership only. Never import the gallery UAT profile here.
+# Full governance only on the verified local development profile. Never import the gallery UAT profile here.
 globals().update(gallery_flags(
     env=os.environ, debug=DEBUG, database=DATABASES["default"],
     environment=GALLERY_STORAGE_ENVIRONMENT, storage=GALLERY_STORAGE_BACKEND,
