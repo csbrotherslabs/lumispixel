@@ -97,7 +97,7 @@
 .oa-leave { --accent:var(--lp-text-warning); --tint:var(--lp-color-warning-subtle) }
 .oa-pending { --accent:#6941ad; --tint:#f3edff }
 .oa-danger,.oa-page .oa-delete { --accent:var(--lp-text-danger); --tint:var(--lp-color-danger-subtle) }
-.oa-page .oa-delete>summary { color:var(--accent); background:var(--tint); border-radius:var(--lp-radius-sm) }
+
 .oa-panel summary { display:grid; grid-template-columns:auto minmax(0,1fr) 12px; gap:16px; align-items:center; padding:22px; cursor:pointer; list-style:none; border-radius:inherit }
 .oa-panel summary::-webkit-details-marker { display:none }
 .oa-panel summary::after { content:""; width:9px; height:9px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg) }
@@ -143,4 +143,47 @@
   }
   .oa-page :is(.oa-transfer,.oa-leave)>form .lp-button { min-width:0; padding:8px; font-size:13px }
   .oa-page :is(.oa-transfer,.oa-leave)>form label { gap:6px; font-size:13px }
+}
+
+/* Client deletion actions and private selection review */
+.oa-page .gd-panel { background:var(--lp-color-surface); border-radius:var(--lp-radius-lg); box-shadow:var(--lp-shadow-subtle); padding:clamp(14px,2.5vw,28px); gap:12px }
+.oa-page .gd-heading h2 { font-size:clamp(20px,2.4vw,25px) }
+.oa-page .gd-panel .oa-note { margin:0 0 6px }
+.oa-page .gd-action { border-radius:var(--lp-radius-md) }
+.oa-page .gd-action:not(.oa-delete) { --accent:var(--lp-text-warning); --tint:var(--lp-color-warning-subtle) }
+.oa-page .gd-action>summary {
+  display:grid; grid-template-columns:auto minmax(0,1fr) 12px; gap:16px;
+  padding:22px; border-radius:inherit; color:var(--lp-text-primary)
+}
+.oa-page .gd-action summary:hover { background:var(--lp-color-page) }
+.oa-page .gd-action strong { display:block; font:700 17px/1.4 var(--lp-font-sans) }
+.oa-page .oa-delete summary strong { color:var(--lp-text-danger) }
+.oa-page .gd-action small { display:block; margin-top:4px; color:var(--lp-text-secondary); font:400 14px/1.45 var(--lp-font-sans) }
+.oa-page .gd-panel .gd-form {
+  grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  margin:0 12px 12px; padding:14px; background:var(--lp-color-page); border-radius:var(--lp-radius-md)
+}
+.oa-page .gd-form :is(fieldset,nav,p,.gd-busy) { grid-column:1/-1 }
+.oa-page .gd-form .gd-check { font:500 14px/1.5 var(--lp-font-sans); text-transform:none; letter-spacing:normal }
+.oa-page .gd-form fieldset { max-height:26rem; padding:8px; border:0 }
+.gd-panel :is(.gd-photos,.gd-albums) { display:grid; gap:10px; list-style:none; padding:0; margin:0; min-width:0 }
+.gd-panel .gd-photos { grid-template-columns:repeat(auto-fill,minmax(min(100%,134px),1fr)) }
+.gd-panel .gd-item { display:flex; position:relative; align-items:center; cursor:pointer; margin:0; gap:8px; min-width:0; overflow-wrap:anywhere }
+.gd-panel .gd-item input { appearance:auto; width:20px; height:20px; flex:none; margin:0; accent-color:var(--lp-text-brand) }
+.gd-photos .gd-item input { position:absolute; top:8px; left:8px; z-index:1; box-shadow:0 0 0 2px white }
+.gd-preview { display:grid; position:relative; width:100%; aspect-ratio:1; background:var(--lp-color-border); border-radius:10px; overflow:hidden }
+.gd-preview img { position:absolute; width:100%; height:100%; object-fit:contain; inset:0 }
+.gd-preview img[hidden] { display:none }
+.gd-preview span { position:absolute; bottom:5px; left:5px; padding:2px 6px; border-radius:5px; background:#181615dc; color:white; font:600 12px/1.4 var(--lp-font-sans); text-transform:none; letter-spacing:0 }
+.gd-item input:checked + .gd-preview { outline:3px solid var(--lp-text-brand); outline-offset:1px }
+.gd-albums .gd-item { padding:10px; background:var(--lp-color-surface); min-height:44px; border-radius:8px }
+.gd-panel .gd-status { display:grid; gap:10px; min-width:0; padding:16px; background:#f5f1ff; color:#573595; border-radius:var(--lp-radius-md) }
+.gd-status .gd-progress { min-width:0 }
+@media(max-width:720px) {
+  .oa-page .gd-action>summary { padding:16px 12px; gap:10px; align-items:start }
+  .oa-page .gd-action>summary::after { margin-top:10px }
+  .oa-page .gd-action strong { font-size:16px }
+  .oa-page .gd-panel .gd-form { grid-template-columns:minmax(0,1fr); margin:0 6px 8px; padding:10px }
+  .oa-page .gd-form .lp-button { width:100% }
+  .gd-panel .gd-photos { grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)) }
 }

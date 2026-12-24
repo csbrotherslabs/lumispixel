@@ -256,3 +256,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### Ownership page card grouping
 
 [Ownership card layout](GALLERY_OWNERSHIP.md) verified in isolated Django/Chromium checks at five widths and pending action checks. Browser module compiled. Full Windows acceptance pending. No CI dispatch, merge or production change.
+
+### Client gallery and content deletion
+
+[Thumbnail picker and pending review](GALLERY_OWNERSHIP.md) implemented. Isolated Django/Chromium rendering passed at 320, 390, 768, 1024 and 1440 px using synthetic preview data. Python compilation and JavaScript syntax passed. Integrated PostgreSQL, real thumbnail delivery and Windows acceptance remain pending. No activation, CI dispatch, merge or deployment.

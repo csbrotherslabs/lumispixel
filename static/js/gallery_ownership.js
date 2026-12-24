@@ -25,12 +25,17 @@
 })();
 
 (() => {
+  document.querySelectorAll('.gd-preview img').forEach(image => {
+    const fallback = () => image.hidden = true;
+    image.addEventListener('error', fallback);
+    if (image.complete && !image.naturalWidth) fallback();
+  });
   const page = document.querySelector('.oa-page');
   if (!page) return;
   function reveal() {
     const target = document.getElementById(location.hash.slice(1));
     if (!target || !page.contains(target)) return;
-    const panel = target.matches('details.oa-panel') ? target :
+    const panel = target.matches('details.oa-panel, details.gd-action') ? target :
       target.id === 'gallery-deletion' ? target.querySelector('.oa-delete') : null;
     if (!panel) return;
     panel.open = true;

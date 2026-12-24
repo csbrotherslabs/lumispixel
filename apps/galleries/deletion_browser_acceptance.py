@@ -59,7 +59,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
 
     def submit_form(self, page, label, *, name=None, date=None, expected=200):
         section = page.locator("#gallery-deletion details").filter(
-            has=page.get_by_text(label, exact=True).and_(page.locator("summary")))
+            has=page.get_by_text(label, exact=True).and_(page.locator("summary, summary strong")))
         summary = section.locator("summary")
         summary.focus()
         summary.press("Enter")
@@ -169,10 +169,16 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         with patch("apps.galleries.tasks.cleanup_gallery_storage_objects.apply_async") as dispatch, \
                 patch("apps.galleries.card_derivatives.queue_card_refresh"), sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
-            for kind, label in (("albums", "Portraits"), ("photos", "owned.jpg")):
+            photo_id = self.gallery.photos.get().pk
+            for kind, label in (("albums", "Portraits"), ("photos", f"Photo #{photo_id}")):
                 owner = self.visit(browser, self.owner, self.owner_url)
-                self.submit_form(owner, "Request removal of selected " + kind)
+                if kind == "photos":
+                    tile = owner.locator("#remove-photos .gd-item")
+                    self.assertEqual(tile.locator("input").get_attribute("value"), str(photo_id))
+                    self.assertNotIn("owned.jpg", tile.text_content())
+                self.submit_form(owner, "Remove an album" if kind == "albums" else "Remove selected photos")
                 self.assertIn(label, owner.locator("#gallery-deletion").inner_text())
+                self.assertTrue(owner.locator(".gd-status").is_visible())
                 self.submit_form(owner, "Approve deletion")
                 studio = self.visit(browser, self.studio, self.studio_url)
                 self.assertIn(label, studio.locator("#gallery-deletion").inner_text())

@@ -1,8 +1,9 @@
-<details{% if page.number > 1 %} open{% endif %}>
-  <summary>Request removal of selected {{ kind }}</summary>
-  <p>Select items on this page. Every owner must approve separately before photographer review.
-    {% if kind == "albums" %}Photos stay in the gallery.{% else %}Approved removal permanently deletes the selected originals.{% endif %}
-  </p>
+<details id="remove-{{ kind }}" class="gd-action"{% if page.number > 1 %} open{% endif %}>
+  <summary>
+    <span class="oa-mark"><i class="bi {% if kind == 'albums' %}bi-collection{% else %}bi-images{% endif %}" aria-hidden="true"></i></span>
+    <span>{% if kind == "albums" %}<strong>Remove an album</strong><small>Remove selected albums. All photos stay in the gallery.</small>
+    {% else %}<strong>Remove selected photos</strong><small>Request permanent removal of selected originals without deleting the gallery.</small>{% endif %}</span>
+  </summary>
   <form class="gd-form" method="post" action="{% url 'galleries:request_asset_removal' invitation.pk %}">
     {% csrf_token %}
     <input type="hidden" name="presentation" value="ownership">
@@ -11,15 +12,20 @@
     <input type="hidden" name="asset_kind" value="{{ kind }}">
     <fieldset>
       <legend>Choose {{ kind }}</legend>
+      <div class="gd-{{ kind }}">
       {% for item in page %}
-        <label class="gd-check"><input type="checkbox" name="asset_id" value="{{ item.pk|stringformat:'d' }}">#{{ item.pk }} · {% if kind == "albums" %}{{ item.name }}{% else %}{{ item.original_name }}{% endif %}</label>
+        <label class="gd-item"><input type="checkbox" name="asset_id" value="{{ item.pk|stringformat:'d' }}">
+          {% if kind == "albums" %}<span>{{ item.name }} · #{{ item.pk }}</span>{% else %}{% include "galleries/_removal_thumbnail.html" %}{% endif %}
+        </label>
       {% endfor %}
+      </div>
     </fieldset>
     {% if page.has_other_pages %}
+      <p>Changing pages clears this selection. Submit items from one page at a time.</p>
       <nav aria-label="Select {{ kind }}">
-        {% if page.has_previous %}<a href="?{{ kind }}={{ page.previous_page_number }}#gallery-deletion">Previous</a>{% endif %}
+        {% if page.has_previous %}<a href="?{{ kind }}={{ page.previous_page_number }}#remove-{{ kind }}">Previous</a>{% endif %}
         Page {{ page.number }} of {{ page.paginator.num_pages }}
-        {% if page.has_next %}<a href="?{{ kind }}={{ page.next_page_number }}#gallery-deletion">Next</a>{% endif %}
+        {% if page.has_next %}<a href="?{{ kind }}={{ page.next_page_number }}#remove-{{ kind }}">Next</a>{% endif %}
       </nav>
     {% endif %}
     <label class="gd-check"><input type="checkbox" name="confirm" value="yes" required>Request removal of checked items only. I will vote separately.</label>

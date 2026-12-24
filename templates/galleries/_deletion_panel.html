@@ -1,7 +1,7 @@
 {% if deletion %}
 <section class="lp-card gd-panel" id="gallery-deletion" aria-labelledby="gd-title" tabindex="-1">
   <header class="gd-heading">
-    <h3 id="gd-title">{% if deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>
+    {% if not deletion.studio %}<h2 id="gd-title">Gallery &amp; content deletion</h2>{% else %}<h3 id="gd-title">{% if deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>{% endif %}
     {% if deletion.stale %}
       {% include "photographer_workspace/components/badge.html" with label="Ownership changed" variant="warning" only %}
     {% elif deletion.review %}
@@ -15,13 +15,16 @@
     <p>This request no longer matches the registered owners. Contact support before proceeding.</p>
   {% elif not deletion.pk %}
     {% if deletion.last %}<p>Last request · {{ deletion.last }} · {{ deletion.closed|date:"M j, Y" }}</p>{% endif %}
+    {% if not deletion.studio %}<p class="oa-note"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Every owner must approve separately, including you. The photographer reviews the request after all owners approve.</span></p>{% endif %}
     {% if deletion.photos %}{% include "galleries/_asset_picker.html" with page=deletion.photos kind="photos" %}{% endif %}
     {% if deletion.albums %}{% include "galleries/_asset_picker.html" with page=deletion.albums kind="albums" %}{% endif %}
     {% if deletion.studio %}
       <p>No open request. All registered owners must approve before you can review deletion.</p>
     {% else %}
-      <p>Deletion removes this gallery for everyone. {% if deletion.total == 1 %}You must approve separately after opening a request.{% else %}All {{ deletion.total }} registered owners must vote, including you.{% endif %} The photographer makes the final decision.</p>
-      <details class="oa-delete"><summary>Request gallery deletion</summary>
+      <details class="gd-action oa-delete">
+        <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="delete" only %}</span>
+          <span><strong>Request gallery deletion</strong><small>Permanent deletion removes this gallery for everyone. The photographer makes the final decision.</small></span>
+        </summary>
         {% url 'galleries:request_gallery_deletion' invitation.pk as start_url %}
         {% include "galleries/_deletion_form.html" with endpoint=start_url confirmation="I want to start a request. I will vote separately." button="Start request" variant="secondary" %}
       </details>
@@ -33,12 +36,16 @@
         <p>This selection is unavailable. Approval and execution are blocked. The requester can withdraw the request.</p>
       {% else %}
         <p>The gallery stays available. {% if deletion.asset_kind == "albums" %}Deleting albums preserves all photos.{% else %}Removing these originals also removes their album memberships and queues file cleanup.{% endif %}</p>
-        <ul>{% for item in deletion.selection %}<li>#{{ item.pk }} · {% if deletion.asset_kind == "albums" %}{{ item.name }}{% else %}{{ item.original_name }}{% endif %}</li>{% endfor %}</ul>
+        <ul class="gd-{{ deletion.asset_kind }}">{% for item in deletion.selection %}<li>{% if deletion.asset_kind == "albums" %}{{ item.name }} · #{{ item.pk }}{% else %}{% include "galleries/_removal_thumbnail.html" %}{% endif %}</li>{% endfor %}</ul>
       {% endif %}
     {% endif %}
+    <div class="gd-status">
+    <strong>{% if deletion.asset_kind %}Selected {{ deletion.asset_kind }}{% else %}Entire gallery{% endif %} · {% if deletion.unavailable %}Review blocked{% elif deletion.review %}Photographer review{% else %}Pending approvals{% endif %}</strong>
     <div class="gd-progress">
       {% include "photographer_workspace/components/progress.html" with label="Owner approvals" value=deletion.count max=deletion.total value_text=deletion.progress only %}
       <span>Requested {{ deletion.opened|date:"M j, Y" }}</span>
+    </div>
+    {% if not deletion.unavailable %}<p>{% if deletion.review %}Awaiting photographer review.{% else %}{{ deletion.remaining }} owner approval{{ deletion.remaining|pluralize }} remaining.{% endif %}</p>{% endif %}
     </div>
     {% if deletion.studio %}
       {% if deletion.unavailable %}

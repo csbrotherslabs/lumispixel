@@ -475,3 +475,11 @@ Isolated Django template and Chromium checks covered five widths (320–1440), d
 ### Ownership card layout
 
 The back link sits above two separate workspace cards. The first groups the title with the gallery summary. The second groups the management heading, role notice and expandable controls. The conditional deletion panel stays separate. Existing fragment IDs remain unchanged.
+
+### Gallery & content deletion presentation
+
+The client card groups eligible photos, albums and whole-gallery requests. The first two use amber action rows. The red row explains the scope of permanent gallery deletion. Selection is page-local and pagination reopens the chosen picker. Native checkboxes, consent, revision, request token and separate votes remain required. Pending requests show aggregate approvals, outstanding count and eligible withdrawal controls.
+
+Owner and studio review render the resolved selection. Photo tiles use GalleryPhoto.thumbnail_url after visibility, tenant and gallery checks, never the original variant. If signing or display fails, the photo number remains available. No filenames appear as tile labels. Only album names and IDs are displayed for album removal. Removing an album preserves its photos.
+
+Run the asset removal and deletion browser suites on Windows. Verify real private thumbnail delivery with isolated local UAT in review mode, including failure fallback and guest isolation. Do not enable execution.

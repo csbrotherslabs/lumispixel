@@ -62,6 +62,29 @@ class AssetFixtures(DeletionFixtures):
 
 @override_settings(**FLAGS)
 class AssetRemovalTests(AssetFixtures, TestCase):
+    def test_removal_thumbnails_are_scoped_to_owner_and_selection(self):
+        url = reverse("galleries:ownership_review", args=[self.invite.pk])
+
+        def preview(key, *, variant):
+            if key not in (self.key, self.keep.file.name):
+                return "/private/cover"
+            self.assertEqual(variant, "thumbnail")
+            return "/private/tile-a" if key == self.key else "/private/tile-b"
+
+        with patch("apps.galleries.models.signed_media_url", side_effect=preview):
+            page = self.client.get(url)
+            self.assertContains(page, 'src="/private/tile-a"')
+            self.assertContains(page, 'src="/private/tile-b"')
+            self.assertNotContains(page, "owned.jpg")
+            self.assertNotContains(page, "keep.jpg")
+            self.open_selection()
+            review = self.client.get(url)
+            self.assertContains(review, 'src="/private/tile-a"')
+            self.assertNotContains(review, 'src="/private/tile-b"')
+            self.client.force_login(self.other)
+            guest = self.client.get(reverse("galleries:ownership_review", args=[self.second.pk]))
+            self.assertNotContains(guest, 'class="gd-preview"')
+
     def test_always_on_interlocks_and_mixed_selection(self):
         plain = Gallery.objects.create(photographer=self.gallery.photographer, name="Plain", slug="plain")
         empty = Album.objects.create(gallery=plain, name="Other")

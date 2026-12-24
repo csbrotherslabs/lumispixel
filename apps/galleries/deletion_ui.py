@@ -23,6 +23,26 @@ def deletion_review_enabled(user):
             and user.can_login and user.email_verified and user.account_status == user.AccountStatus.ACTIVE)
 
 
+def _removal_previews(gallery, photos, *, studio):
+    """Only issue short-lived display variants for an authorized, bounded selection."""
+    from django.core.exceptions import ImproperlyConfigured
+    from apps.dashboard.tenant_integrity import consistent
+    from .asset_removal import eligible
+    from .models import GalleryPermission
+
+    if not photos or (not studio and GalleryPermission.objects.filter(gallery=gallery, view_gallery=False).exists()):
+        return
+    allowed = set(consistent(eligible(gallery, "photos")).filter(
+        pk__in=[photo.pk for photo in photos]).values_list("pk", flat=True))
+    for photo in photos:
+        if photo.pk in allowed:
+            photo.gallery = gallery
+            try:
+                photo.removal_thumbnail = photo.thumbnail_url
+            except ImproperlyConfigured:
+                photo.removal_thumbnail = ""
+
+
 def deletion_panel(gallery, user, *, studio=False, params=None):
     from django.core.paginator import Paginator
     from .asset_removal import LIMIT, eligible, enabled, fingerprint, resolve
@@ -46,7 +66,7 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
         approvals = set(row.decisions.filter(choice="approve").values_list("owner_id", flat=True))
         panel.update(pk=row.pk, review=row.status == GalleryDeletionRequest.Status.REVIEW,
                      approved=user.pk in approvals, requester=user.pk == row.requester_id,
-                     count=len(owners & approvals), progress=f"{len(owners & approvals)} of {len(owners)}",
+                     remaining=len(owners - approvals), count=len(owners & approvals), progress=f"{len(owners & approvals)} of {len(owners)}",
                      opened=row.created_at)
         if row.asset_scope is not None:
             panel["asset_kind"] = row.asset_scope["kind"]
@@ -82,6 +102,10 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
                 for kind in ("photos", "albums"):
                     rows = eligible(gallery, kind).order_by("pk")
                     panel[kind] = Paginator(rows, LIMIT).get_page((params or {}).get(kind))
+    if panel.get("photos"):
+        _removal_previews(gallery, panel["photos"], studio=studio)
+    elif panel.get("asset_kind") == "photos" and panel.get("selection"):
+        _removal_previews(gallery, panel["selection"], studio=studio)
     return panel
 
 
