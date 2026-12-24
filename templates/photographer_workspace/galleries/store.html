@@ -1,6 +1,6 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'css/gallery_commerce.css' %}">
-<script defer src="{% static 'js/gallery_commerce.js' %}"></script>
+<link rel="stylesheet" href="{% static 'css/gallery_commerce.css' %}?v=3">
+<script defer src="{% static 'js/gallery_commerce.js' %}?v=3"></script>
 <section class="gc" id="gallery-commerce" aria-labelledby="catalog-heading">
   <header>
     <div class="gc-line"><h2 id="catalog-heading">Gallery Store</h2>
@@ -14,12 +14,13 @@
     </div>
     {% endif %}
   </header>
-  <div class="gc-notice"><i class="bi bi-exclamation-circle"></i><div><strong>Checkout unavailable.</strong> Preview and share a print catalog only. Payments and fulfillment are disconnected.</div></div>
+  <div class="gc-notice"><i class="bi bi-exclamation-circle"></i><div><strong>Checkout unavailable.</strong> You can still preview this catalog.</div></div>
   {% if catalog_locked %}<p>Ask the studio owner to manage this studio price list.</p>{% else %}
   <form id="gc-config" method="post">
     {% csrf_token %}<input type="hidden" name="action" value="configure_catalog"><input type="hidden" name="version" value="{{ version }}">
     <fieldset {% if not can_edit_print_access %}disabled{% endif %}>
-      <div class="gc-columns">
+      <div class="gc-layout">
+        <div class="gc-stack">
         <section class="gc-card">
           <header><h3>Store preset</h3>{% if owner %}<a href="{% url 'photographer_workspace:commerce_library' %}" target="_blank" rel="noopener">Studio library ↗</a>{% endif %}</header>
           <p>Apply saved settings to this gallery only.</p>
@@ -31,10 +32,10 @@
             </select>
             <button type="button" class="gc-primary" id="gc-apply" {% if not catalog_data.presets %}disabled{% endif %}>Apply preset</button>
           </div>
-          {% if not catalog_data.presets %}<p>No matching presets. Choose products manually or ask the owner to create a preset.</p>{% endif %}
-          <label>Price list<select name="price_list"><option value="">Gallery products · {{ store.currency }}</option>
+          {% if not catalog_data.presets %}<p>Choose a price list below or use gallery products.</p>{% endif %}
+          <div class="gc-terms"><label>Price list<select name="price_list"><option value="">Gallery products · {{ store.currency }}</option>
             {% for list in price_lists %}<option value="{{ list.pk }}" {% if plan.list == list.pk|stringformat:"s" %}selected{% endif %}>{{ list }}</option>{% endfor %}
-          </select></label>
+          </select></label><div>Selling period<strong id="gc-period"></strong></div></div>
           {% if catalog_data.copies %}<details><summary>Copy from another gallery</summary>
             <p>Copy the published studio selection and promotion. Access, dates, messages and orders stay separate.</p>
             <div class="gc-pair"><select aria-label="Source gallery" id="gc-source">{% for source in catalog_data.copies %}<option value="{{ forloop.counter0 }}">{{ source.name }}</option>{% endfor %}</select>
@@ -42,17 +43,28 @@
         </section>
         <section class="gc-card" id="store-catalog">
           <header><h3>Products for this gallery</h3><button type="button" class="gc-link" id="gc-open">Select products</button></header>
-          <div id="gc-summary"></div><p id="gc-count" aria-live="polite"></p>
-          <p id="gc-period"></p>
+          <div class="gc-products"><div id="gc-summary"></div><strong id="gc-count" aria-live="polite"></strong></div>
           <div id="gc-keys"></div>
           <noscript>Enable JavaScript to select products and save your draft.</noscript>
         </section>
-      </div>
-      <section class="gc-card">
+      <section class="gc-card gc-permissions">
         <h3>Purchasing permissions</h3>
-        <label class="gc-between">Include print offers in this catalog<input type="checkbox" name="allow" role="switch" {% if plan.permission %}checked{% endif %}></label>
-        <p>Digital purchases are unavailable. Free downloads are managed separately.</p>
+        <label class="gc-between">Print products<input type="checkbox" name="allow" role="switch" {% if plan.permission %}checked{% endif %}></label>
+        <label class="gc-between">Digital purchases <input type="checkbox" role="switch" disabled aria-label="Digital purchases unavailable"></label>
       </section>
+      </div>
+      {% if can_edit_print_access %}
+  <dialog id="gc-picker" aria-labelledby="gc-title">
+    <header><h3 id="gc-title">Select products</h3><button type="button" aria-label="Cancel selection" id="gc-close">✕</button></header>
+    <p>Changes apply only to {{ gallery.name }}.</p>
+    <div class="gc-pair"><input type="search" id="gc-search" aria-label="Search products" placeholder="Search products"><select id="gc-kind" aria-label="Category"><option value="">All categories</option></select></div>
+    <div class="gc-line"><button type="button" class="gc-link" id="gc-all">Select all shown</button><button type="button" class="gc-link" id="gc-clear">Clear selection</button></div>
+    <div id="gc-items"></div>
+    {% if not catalog_data.products and owner %}<a class="gc-btn" href="{% url 'photographer_workspace:commerce_library' %}" target="_blank" rel="noopener">Open studio library ↗</a>{% endif %}
+    <footer><strong id="gc-total" aria-live="polite"></strong><button type="button" class="gc-primary" id="gc-done">Done</button></footer>
+  </dialog>
+      {% endif %}
+      </div>
       <details class="gc-card"><summary>Promotions</summary>
         <label>Studio promotion<select name="promotion"><option value="">None</option>
           {% for key, promo in promotions.items %}<option value="{{ key }}" {% if plan.promotion == key %}selected{% endif %}>{{ promo }}</option>{% endfor %}
@@ -99,16 +111,10 @@
     {% for preset in catalog_data.presets %}
       <label class="gc-between"><span>{{ preset.name }}<small>{{ preset.products|length }} products · {% if preset.days %}{{ preset.days }} days{% else %}No closing date{% endif %}</small></span><input type="radio" name="template" value="{{ preset.id }}"></label>
     {% endfor %}
+    <p class="gc-sheet-note">Only this gallery will change.</p>
     <button type="button" class="gc-primary" id="gc-use">Apply preset</button>
   </dialog>
-  <dialog id="gc-picker" aria-labelledby="gc-title">
-    <header><h3 id="gc-title">Select products</h3><button type="button" aria-label="Cancel selection" id="gc-close">✕</button></header>
-    <p>Only {{ gallery.name }} will change.</p>
-    <div class="gc-pair"><input type="search" id="gc-search" aria-label="Search products" placeholder="Search products" autofocus><select id="gc-kind" aria-label="Category"><option value="">All categories</option></select></div>
-    <div class="gc-line"><button class="gc-link" id="gc-all">Select all shown</button><button class="gc-link" id="gc-clear">Clear selection</button></div>
-    <div id="gc-items"></div>
-    <footer><strong id="gc-total" aria-live="polite"></strong><button class="gc-primary" id="gc-done">Done</button></footer>
-  </dialog>
+
   {% endif %}
   {% if not catalog_locked %}{{ catalog_data|json_script:"gc-data" }}{% endif %}
 </section>

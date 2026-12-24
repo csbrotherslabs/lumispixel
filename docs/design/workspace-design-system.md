@@ -180,3 +180,5 @@ Keep the gallery navigation intact. Group the collapsed editing guide with searc
 ### Gallery Store
 
 The gallery Store assigns a studio price list, preset, promotion and the products to show. Studio owners create reusable records in the separate Commerce library. Keep the workspace navigation unchanged. Use the desktop product drawer, a full-screen mobile picker and a mobile preset sheet. Done updates the form, Save draft persists it, Preview Store reads the saved version, and Publish catalog controls publication. Client print access and pausing have immediate effects. Never label a catalog as accepting payments while checkout is unavailable.
+
+Gallery Store layout refinement — Use a persistent adjacent product chooser when the setup region is at least 890 px wide. Stack preset, selected product thumbnails and purchase controls on the left. Narrow layouts use a modal picker and mobile places Preview and Save at the bottom. Do not supply fictional products to fill empty stores.
