@@ -264,3 +264,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### Ownership browser fixture and fragment navigation
 
 [Regression notes](GALLERY_OWNERSHIP.md). Isolated Chromium checks passed at five widths with delayed script loading and open and closed deletion states. Python compilation passed. Full Windows PostgreSQL browser suite pending. No activation, merge, CI dispatch or deployment.
+
+### Removal preview dialog
+
+[Preview and selection separation](GALLERY_OWNERSHIP.md) verified with isolated Chromium at 320, 390, 768, 1024 and 1440 px using synthetic previews. Node syntax and Python compilation passed. Integrated database and real media acceptance pending. No CI dispatch, merge or deployment.

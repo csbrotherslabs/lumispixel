@@ -45,3 +45,38 @@
   window.addEventListener('hashchange', reveal);
   reveal();
 })();
+
+(() => {
+  const links = document.querySelectorAll('.gd-zoom');
+  if (!links.length || !window.HTMLDialogElement?.prototype.showModal) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'gd-lightbox';
+  dialog.setAttribute('aria-labelledby', 'gd-preview-title');
+  dialog.innerHTML = '<header><span id="gd-preview-title"></span><button type="button" aria-label="Close preview" autofocus>×</button></header>';
+  const title = dialog.querySelector('span');
+  document.body.append(dialog);
+  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => dialog.querySelector('img')?.remove());
+  for (const link of links) {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const image = new Image();
+      image.referrerPolicy = 'no-referrer';
+      image.alt = link.getAttribute('aria-label');
+      title.textContent = image.alt;
+      image.onerror = () => {
+        if (!image.isConnected) return;
+        image.hidden = true;
+        title.textContent = 'Preview unavailable. Close and refresh the page to retry.';
+      };
+      dialog.append(image);
+      dialog.showModal();
+      image.src = link.href;
+    });
+  }
+})();

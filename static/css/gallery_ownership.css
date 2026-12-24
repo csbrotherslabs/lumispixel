@@ -169,13 +169,15 @@
 .gd-panel :is(.gd-photos,.gd-albums) { display:grid; gap:10px; list-style:none; padding:0; margin:0; min-width:0 }
 .gd-panel .gd-photos { grid-template-columns:repeat(auto-fill,minmax(min(100%,134px),1fr)) }
 .gd-panel .gd-item { display:flex; position:relative; align-items:center; cursor:pointer; margin:0; gap:8px; min-width:0; overflow-wrap:anywhere }
-.gd-panel .gd-item input { appearance:auto; width:20px; height:20px; flex:none; margin:0; accent-color:var(--lp-text-brand) }
-.gd-photos .gd-item input { position:absolute; top:8px; left:8px; z-index:1; box-shadow:0 0 0 2px white }
+.gd-panel .gd-item input { appearance:auto; width:15px; height:15px; flex:none; margin:0; accent-color:var(--lp-text-brand) }
+.gd-photos .gd-item .gd-select { position:absolute; display:grid; place-items:center; inset:0 auto auto 0; width:40px; height:40px; padding:0; margin:0; cursor:pointer; z-index:1 }
+.gd-select input { box-shadow:0 0 0 2px white; border-radius:2px }
+.gd-panel .gd-check input { width:15px; height:15px; flex-basis:15px; margin-top:3px }
 .gd-preview { display:grid; position:relative; width:100%; aspect-ratio:1; background:var(--lp-color-border); border-radius:10px; overflow:hidden }
 .gd-preview img { position:absolute; width:100%; height:100%; object-fit:contain; inset:0 }
 .gd-preview img[hidden] { display:none }
 .gd-preview span { position:absolute; bottom:5px; left:5px; padding:2px 6px; border-radius:5px; background:#181615dc; color:white; font:600 12px/1.4 var(--lp-font-sans); text-transform:none; letter-spacing:0 }
-.gd-item input:checked + .gd-preview { outline:3px solid var(--lp-text-brand); outline-offset:1px }
+.gd-item:has(input:checked) .gd-preview { outline:3px solid var(--lp-text-brand); outline-offset:1px }
 .gd-albums .gd-item { padding:10px; background:var(--lp-color-surface); min-height:44px; border-radius:8px }
 .gd-panel .gd-status { display:grid; gap:10px; min-width:0; padding:16px; background:#f5f1ff; color:#573595; border-radius:var(--lp-radius-md) }
 .gd-status .gd-progress { min-width:0 }
@@ -187,3 +189,13 @@
   .oa-page .gd-form .lp-button { width:100% }
   .gd-panel .gd-photos { grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)) }
 }
+
+.gd-panel .gd-zoom { display:block; min-width:0; width:100%; cursor:zoom-in; border-radius:10px }
+.gd-zoom .gd-preview::after { content:"⤢"; position:absolute; top:6px; right:6px; padding:2px 6px; color:white; background:#181615b3; border-radius:6px; font:18px/1.2 sans-serif }
+.gd-lightbox { position:fixed; margin:auto; inset:0; border:none; border-radius:14px; padding:0; max-width:94vw; max-height:94dvh; background:#191817; color:white }
+.gd-lightbox::backdrop { background:rgb(12 10 10 / 76%) }
+.gd-lightbox img { display:block; width:auto; height:auto; max-width:94vw; max-height:calc(94dvh - 58px); object-fit:contain }
+.gd-lightbox img[hidden] { display:none }
+.gd-lightbox header { position:static; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 10px 6px 16px; font:600 14px/1.4 var(--lp-font-sans) }
+.gd-lightbox button { background:#ffffff21; color:white; border:0; border-radius:50%; width:44px; height:44px; padding:0; cursor:pointer; font:24px/1 sans-serif }
+html:has(.gd-lightbox[open]) { overflow:hidden }

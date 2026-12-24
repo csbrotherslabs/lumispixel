@@ -68,19 +68,25 @@ class AssetRemovalTests(AssetFixtures, TestCase):
         def preview(key, *, variant):
             if key not in (self.key, self.keep.file.name):
                 return "/private/cover"
-            self.assertEqual(variant, "thumbnail")
+            self.assertIn(variant, ("thumbnail", "preview"))
+            if variant == "preview":
+                return "/private/preview-a" if key == self.key else "/private/preview-b"
             return "/private/tile-a" if key == self.key else "/private/tile-b"
 
         with patch("apps.galleries.models.signed_media_url", side_effect=preview):
             page = self.client.get(url)
             self.assertContains(page, 'src="/private/tile-a"')
             self.assertContains(page, 'src="/private/tile-b"')
+            self.assertContains(page, 'href="/private/preview-a"')
+            self.assertContains(page, 'href="/private/preview-b"')
             self.assertNotContains(page, "owned.jpg")
             self.assertNotContains(page, "keep.jpg")
             self.open_selection()
             review = self.client.get(url)
             self.assertContains(review, 'src="/private/tile-a"')
             self.assertNotContains(review, 'src="/private/tile-b"')
+            self.assertContains(review, 'href="/private/preview-a"')
+            self.assertNotContains(review, 'href="/private/preview-b"')
             self.client.force_login(self.other)
             guest = self.client.get(reverse("galleries:ownership_review", args=[self.second.pk]))
             self.assertNotContains(guest, 'class="gd-preview"')

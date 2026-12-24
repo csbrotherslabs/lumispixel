@@ -14,9 +14,14 @@
       <legend>Choose {{ kind }}</legend>
       <div class="gd-{{ kind }}">
       {% for item in page %}
-        <label class="gd-item"><input type="checkbox" name="asset_id" value="{{ item.pk|stringformat:'d' }}">
-          {% if kind == "albums" %}<span>{{ item.name }} · #{{ item.pk }}</span>{% else %}{% include "galleries/_removal_thumbnail.html" %}{% endif %}
-        </label>
+        {% if kind == "albums" %}
+          <label class="gd-item"><input type="checkbox" name="asset_id" value="{{ item.pk|stringformat:'d' }}"><span>{{ item.name }} · #{{ item.pk }}</span></label>
+        {% else %}
+          <div class="gd-item">
+            <label class="gd-select"><input type="checkbox" name="asset_id" value="{{ item.pk|stringformat:'d' }}" aria-label="Select photo #{{ item.pk }}"></label>
+            {% include "galleries/_removal_thumbnail.html" %}
+          </div>
+        {% endif %}
       {% endfor %}
       </div>
     </fieldset>

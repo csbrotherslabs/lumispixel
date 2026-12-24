@@ -487,3 +487,7 @@ Run the asset removal and deletion browser suites on Windows. Verify real privat
 ### Ownership browser regression
 
 Read the photo fixture before entering sync_playwright. Fragment navigation waits for the target disclosure to open and its form to become visible. The keyboard helper checks closing and reopening when a reload has already expanded the deletion action. No async safety override or workflow changes.
+
+### Content removal photo previews
+
+The checkbox uses a 15 px control with a 40 px photo label target. The separate preview link opens a native dialog or follows the signed display URL in a new tab without JavaScript. The bounded picker and resolved review selection use the same tenant and viewing checks for thumbnail and preview variants. No original variant is requested. Closing or opening a preview does not submit a form or change the selection.

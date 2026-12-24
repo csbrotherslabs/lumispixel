@@ -39,8 +39,9 @@ def _removal_previews(gallery, photos, *, studio):
             photo.gallery = gallery
             try:
                 photo.removal_thumbnail = photo.thumbnail_url
+                photo.removal_preview = photo.delivery_url
             except ImproperlyConfigured:
-                photo.removal_thumbnail = ""
+                photo.removal_thumbnail = photo.removal_preview = ""
 
 
 def deletion_panel(gallery, user, *, studio=False, params=None):
