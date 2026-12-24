@@ -176,3 +176,5 @@ CRM, leads, clients, bookings, growth, team overview, and team members use the s
 ### Gallery Photos
 
 Keep the gallery navigation intact. Group the collapsed editing guide with search. Offer Edit on hover, keyboard focus and touch. Use the existing selection controller for Batch edit and keep action confirmations independent. Adjustments preview the current page's authorized thumbnails only and are discarded on close. The selection count includes other pages. Album cards retain their own controls.
+
+The Photos toolbar groups search, sort, Apply and thumbnail size. Keep selection shortcuts contextual. Place the edit pencil after Preview in the photo action strip. Touch users open actions with the filename ellipsis.

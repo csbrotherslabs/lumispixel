@@ -371,3 +371,7 @@ Visible tabs share spare width with centered labels and retain their intrinsic m
 ### Photos workspace — 2026-12-24
 
 Photos now has a responsive grid, selection toolbar and temporary individual and batch previews. No image writes, new endpoints or activation changes. The existing controller still handles search-scoped selection and mutations. Isolated Django rendering and Chromium checks covered five widths, keyboard access, selection, cancellation, previews, guide expansion and empty results. Live authenticated gallery tests, PostgreSQL regression and CI remain pending.
+
+### Photos controls — 2026-12-24
+
+Compacted the header and moved the purple edit pencil into photo actions. Select reveals the page and matching selection controls. Isolated Chromium checks passed at 320, 390, 768, 1024 and 1440 pixels, including edit previews and cancellation. Live regression pending.

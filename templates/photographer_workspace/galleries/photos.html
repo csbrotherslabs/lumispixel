@@ -1,7 +1,7 @@
 {% load static %}
 <section id="photo-studio" class="lp-photos" aria-labelledby="gallery-photos-heading">
   <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
-  <link rel="stylesheet" href="{% static 'css/gallery_photos.css' %}">
+  <link rel="stylesheet" href="{% static 'css/gallery_photos.css' %}?v=2">
   <script defer src="{% static 'js/gallery_photos.js' %}"></script>
   <div class="lp-photo-controlbar">
     <header class="lp-studio-heading">
@@ -13,9 +13,9 @@
       {% include "photographer_workspace/galleries/components/photo_filter.html" with filter_q=request.GET.q|default:"" filter_sort=request.GET.sort|default:"" %}{% include "photographer_workspace/galleries/components/photo_size.html" %}
     </div>
     <details class="gw-guide">
-  <summary><i class="bi bi-sliders" aria-hidden="true"></i> Where to edit after upload</summary>
+  <summary><i class="bi bi-sliders" aria-hidden="true"></i> Where to edit after upload<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
   <div>
-    <p><strong>Photos</strong> Use Edit to preview adjustments or select photos and choose Batch edit. Previews are temporary. Click a photo to review comments. Use the photo actions to set a cover or add photos to an album.</p>
+    <p><strong>Photos</strong> Choose the purple pencil in photo actions to preview adjustments or select photos and choose Batch edit. Previews are temporary. Click a photo to review comments. Use the three dots beside a filename to open photo actions.</p>
     <p><a href="?tab=albums">Albums</a> Organize collections and set album covers.</p>
     <p><a href="?tab=client-access#client-protection">Client Access</a> Set watermarks and access limits.</p>
     <p><a href="?tab=settings">Settings</a> Edit gallery details. For retouching or color adjustments, edit a copy externally and upload it as a new photo.</p>
