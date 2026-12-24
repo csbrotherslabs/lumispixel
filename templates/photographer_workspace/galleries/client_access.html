@@ -4,7 +4,6 @@
 {% gallery_qr_svg stable_gallery_url as stable_qr_svg %}
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_client_access_refresh.css' %}">
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_client_access_actions.css' %}?v=review2">
-<link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}">
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_permissions.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
@@ -27,6 +26,7 @@
     <a href="#client-access-settings"><i class="bi bi-eye"></i>{{ gallery.get_visibility_display }}</a>
     <a href="#client-permissions">Permissions</a><a href="#client-protection">Protection</a>
     <a href="#client-share">Link &amp; QR code</a><a href="#invite-client">Invitations ({{ invitations|length }})</a>
+    <a href="?tab=ai-tools#ai-photo-discovery"><i class="bi bi-stars" aria-hidden="true"></i>Manage photo discovery in AI Tools <span aria-hidden="true">→</span></a>
   </nav>
   <form method="post" id="client-access-settings" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access">
     <section class="lp-access-panel">
@@ -58,11 +58,6 @@
     </section>
     <div class="lp-permissions-save"><button type="button" class="lp-button lp-button--secondary lp-button--sm" data-permissions-reset>Reset to defaults</button><span role="status" data-permissions-status>Changes apply when saved.</span><button type="submit" class="lp-button lp-button--primary lp-button--sm">Save changes</button></div>
   </form>
-
-
-
-  {% include "photographer_workspace/galleries/components/ai_photo_discovery.html" %}
-  <script src="{% static 'js/photographer_gallery_ai_discovery.js' %}" defer></script>
 
   <section class="lp-access-panel lp-gallery-qr-card" id="client-share">
     <div class="lp-gallery-qr-card__preview"><img src="{{ stable_qr_png }}" alt="QR code for {{ gallery.name }}" width="220" height="220"></div>

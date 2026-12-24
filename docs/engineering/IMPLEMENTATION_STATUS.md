@@ -311,3 +311,7 @@ Feature branch `feature/gallery-client-access-store-and-photographer-links` from
 - Store previews the saved active physical catalog under financial view permissions. Verify draft, empty, expired and enabled states and cross-studio isolation. Client access still requires gallery access, purchase permission and an enabled, unexpired store with eligible products. Preview creates no order and provides no checkout.
 - Verify published website buttons in all four designs, client cards and ownership details. Unpublished names remain text.
 - Isolated template and Chromium checks covered 320, 390, 768, 1024 and 1440 px. Run the Django gallery, dashboard and client suites in the complete checkout before acceptance.
+
+### AI Photo Discovery placement
+
+Gallery AI Tools now owns the existing discovery component and script. Client Access links directly to it. The standalone panel supplies its own CSRF token. Gallery creation, discovery endpoints, account permissions, consent and indexing rules are unchanged. Exercise desktop and mobile navigation, unavailable settings, semantic opt-in and opt-out, and the disabled facial control before release.
