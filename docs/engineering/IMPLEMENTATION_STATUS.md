@@ -407,3 +407,8 @@ Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `7
 ### Gallery PR #1219 — photographer delivery journey
 - Update the browser journey to select private visibility through the associated radio label, enable permissions, save via the sticky bar and invite using the named email form. Verify persisted private access and all four permissions before checking encrypted outbox delivery.
 - Isolated Chromium passed the control interactions against the current template and workspace styles. The full PostgreSQL journey and remaining CI gates require confirmation on this revision.
+
+
+### Gallery PR #1219 — database regression assertions
+- The first PostgreSQL suite reported two stale markup expectations in 2,611 tests. Preserve contextual count checks and album screen-reader headings. Verify the gallery's visible heading with its accessible association and require both download controls without a print toggle in Client Access.
+- Checked the new assertions against the failing HTML and compiled the test modules. Revalidate both databases and browser flows on the new head.
