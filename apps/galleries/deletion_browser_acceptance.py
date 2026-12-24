@@ -679,6 +679,13 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             for width in (320, 390, 768, 1280):
                 page.set_viewport_size({"width": width, "height": 900})
                 self.assertTrue(panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
+                self.assertTrue(panel.locator(".review-disabled").is_disabled())
+                self.assertTrue(panel.locator(".review-lock").is_visible())
+                retention = panel.locator("details").filter(has_text="Set retention date")
+                retention.locator("summary").click()
+                self.assertTrue(retention.locator("input[type=date]").is_visible())
+                self.assertTrue(panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
+                retention.locator("summary").click()
             decline = panel.locator("details").filter(has_text="Decline request")
             decline.locator("summary").click()
             decline.get_by_role("checkbox").check()

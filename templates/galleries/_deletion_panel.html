@@ -1,9 +1,10 @@
 {% if deletion %}
 <section class="lp-card gd-panel" id="gallery-deletion"{% if inline_review and deletion.review and not deletion.retained %} data-priority{% endif %} aria-labelledby="gd-title" tabindex="-1">
   <header class="gd-heading">
-    {% if not deletion.studio %}<h2 id="gd-title">Gallery &amp; content deletion</h2>{% else %}<h3 id="gd-title">{% if inline_review %}Gallery &amp; content removal{% elif deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>{% endif %}
+    {% if not deletion.studio %}<h2 id="gd-title">Gallery &amp; content deletion</h2>{% else %}<h3 id="gd-title">{% if inline_review %}{% if deletion.asset_kind %}Content removal{% else %}Gallery deletion{% endif %}{% elif deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>{% endif %}
     {% if deletion.stale %}
       {% include "photographer_workspace/components/badge.html" with label="Ownership changed" variant="warning" only %}
+    {% elif inline_review and deletion.unavailable %}<span>Review blocked</span>
     {% elif deletion.review %}
       {% include "photographer_workspace/components/badge.html" with label="Photographer review" variant="info" only %}
     {% elif deletion.pk %}
@@ -30,8 +31,16 @@
       </details>
     {% endif %}
   {% else %}
+    {% if inline_review %}
+    <dl class="review-facts">
+      {% if invitation.client_name %}<div><dt>Requested by</dt><dd>{{ invitation.client_name }}</dd></div>{% endif %}
+      <div><dt>Submitted</dt><dd>{{ deletion.opened|date:"M j, Y · g:i A" }}</dd></div>
+      <div><dt>Scope</dt><dd>{% if deletion.asset_kind %}Selected {{ deletion.asset_kind }}{% if deletion.selection %} ({{ deletion.selection|length }}){% endif %}{% else %}Entire gallery{% endif %}</dd></div>
+      <div><dt>Owner approvals</dt><dd>{{ deletion.count }} of {{ deletion.total }}</dd></div>
+    </dl>
+    {% endif %}
     {% if deletion.asset_kind %}
-      <strong>Selected {{ deletion.asset_kind }} only{% if inline_review and deletion.selection %} ({{ deletion.selection|length }}){% endif %}</strong>
+      {% if not inline_review %}<strong>Selected {{ deletion.asset_kind }} only</strong>{% endif %}
       {% if deletion.unavailable %}
         <p>This selection is unavailable. Approval and execution are blocked. The requester can withdraw the request.</p>
       {% else %}
@@ -39,14 +48,14 @@
         <ul class="gd-{{ deletion.asset_kind }}">{% for item in deletion.selection %}<li>{% if deletion.asset_kind == "albums" %}{{ item.name }} · #{{ item.pk }}{% else %}{% include "galleries/_removal_thumbnail.html" %}{% endif %}</li>{% endfor %}</ul>
       {% endif %}
     {% endif %}
-    <div class="gd-status">
+    {% if not inline_review %}<div class="gd-status">
     <strong>{% if deletion.asset_kind %}Selected {{ deletion.asset_kind }}{% else %}Entire gallery{% endif %} · {% if deletion.unavailable %}Review blocked{% elif deletion.review %}Photographer review{% else %}Pending approvals{% endif %}</strong>
     <div class="gd-progress">
       {% include "photographer_workspace/components/progress.html" with label="Owner approvals" value=deletion.count max=deletion.total value_text=deletion.progress only %}
       <span>Requested {{ deletion.opened|date:"M j, Y" }}</span>
     </div>
     {% if not deletion.unavailable %}<p>{% if deletion.review %}Awaiting photographer review.{% else %}{{ deletion.remaining }} owner approval{{ deletion.remaining|pluralize }} remaining.{% endif %}</p>{% endif %}
-    </div>
+    </div>{% endif %}
     {% if deletion.studio %}
       {% if deletion.unavailable %}
       {% elif deletion.review %}
@@ -57,17 +66,32 @@
           {% elif gallery.retention_until and gallery.retention_type == "until_date" %}
             <p>Retained through {{ gallery.retention_until|date:"F j, Y" }}. {% if deletion.retained %}Deletion is blocked through this date.{% else %}The retention date has passed.{% endif %}</p>
           {% else %}<p>Retained indefinitely. Set a date before considering deletion.</p>{% endif %}
+          {% if inline_review %}
+        </div>
+        {% if deletion.orders or deletion.blocked or not deletion.execution or deletion.retained %}
+        <aside class="review-lock">
+          <i class="bi bi-lock" aria-hidden="true"></i>
+          <div><strong>{% if deletion.asset_kind %}Content removal{% else %}Gallery deletion{% endif %} is unavailable</strong>
+          {% if deletion.orders %}<p>Order history must be preserved.</p>{% endif %}
+          {% if deletion.blocked %}<p>This request requires further review.</p>{% endif %}
+          {% if not deletion.execution %}<p>Permanent deletion is currently disabled. Changing retention will not enable it.</p>{% endif %}
+          {% if deletion.retained and deletion.execution and not deletion.orders and not deletion.blocked %}<p>The gallery’s retention policy protects it and its contents.</p>{% endif %}
+          </div>
+        </aside>
+        {% endif %}
+        <div class="review-actions">
+          {% endif %}
           {% if deletion.can_date %}
             <details><summary>{% if gallery.retention_until %}Extend retention{% else %}Set retention date{% endif %}</summary>
               {% include "galleries/_deletion_form.html" with endpoint=review_url command="set_retention" confirmation="I confirm this date. The gallery will not be deleted automatically." button="Save retention date" variant="secondary" %}
             </details>
           {% endif %}
-        </div>
+        {% if not inline_review %}</div>
         {% if deletion.orders %}<p class="gd-notice">Order history must be preserved. Deletion is blocked.</p>
         {% elif deletion.blocked %}<p class="gd-notice">Removal is blocked pending review. You can still decline this request.</p>
-        {% elif not deletion.execution %}<p class="gd-notice">Permanent deletion is currently disabled.</p>{% endif %}
+        {% elif not deletion.execution %}<p class="gd-notice">Permanent deletion is currently disabled.</p>{% endif %}{% endif %}
         <details><summary>Decline request</summary>
-          {% include "galleries/_deletion_form.html" with endpoint=review_url command="decline" confirmation="Close this request and keep the gallery." button="Decline request" variant="secondary" %}
+          {% include "galleries/_deletion_form.html" with endpoint=review_url command="decline" confirmation="Close this request without deleting anything." button="Decline request" variant="secondary" %}
         </details>
         {% if deletion.execution and not deletion.retained and not deletion.orders and not deletion.blocked %}
           {% if deletion.asset_kind %}
@@ -82,8 +106,9 @@
           </details>
           {% endif %}
         {% elif inline_review %}
-          <button class="lp-button lp-button--secondary" type="button" disabled>Execution blocked</button>
+          <button class="review-disabled" type="button" disabled>{% if deletion.asset_kind %}Remove selected {{ deletion.asset_kind }}{% else %}Delete gallery permanently{% endif %}</button>
         {% endif %}
+        {% if inline_review %}</div>{% endif %}
       {% else %}{% if inline_review %}<p>Retention · {% if gallery.retention_type == "until_date" and gallery.retention_until %}Retained through {{ gallery.retention_until|date:"F j, Y" }}{% else %}{{ gallery.get_retention_type_display }}{% endif %}</p>{% endif %}<p>Review becomes available when every registered owner approves.</p>{% endif %}
     {% else %}
       {% if deletion.approved %}

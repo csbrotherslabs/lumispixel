@@ -30,3 +30,50 @@
   .lp-invitations .lp-removal-review .gd-photos {grid-template-columns:repeat(2,minmax(0,1fr))}
   .lp-invitations .lp-removal-review .gd-form button {width:100%}
 }
+
+.lp-invitations .lp-removal-review {
+  container-type:inline-size;
+  color:#242335;
+  & .gd-panel {display:grid;background:#fff;border:1px solid #dedee8;border-radius:14px;padding:18px;gap:16px}
+  & .gd-panel > * {min-width:0;white-space:normal}
+  & .gd-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  & .review-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:14px;background:#f6f6fb;padding:14px;border-radius:10px;margin:0}
+  & dt {font-size:12px;color:#605e72}
+  & dd {font-size:14px;font-weight:600;margin:4px 0 0}
+  & .gd-panel p {margin:0;line-height:1.55}
+  & .gd-retention {display:grid;gap:4px}
+  & .review-lock {display:flex;gap:10px;background:#fff8e8;border:1px solid #f3dfaf;color:#70470d;padding:12px;border-radius:10px}
+  & .review-lock i {font-size:17px}
+  & .review-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;padding-top:14px;border-top:1px solid #e5e4ed}
+  & .review-actions details {padding:0;border:0;min-width:0;background:transparent;margin:0}
+  & .review-actions details[open] {flex:1 0 100%;order:1;display:grid;gap:12px}
+  & .review-actions :is(summary,button) {
+    box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;
+    min-height:44px;height:auto;border:1px solid #cccbd8;background:white;color:#343148;
+    padding:10px 15px;border-radius:9px;font-family:inherit;line-height:1.4;font-size:13px;font-weight:600;
+    cursor:pointer;white-space:normal;text-align:center
+  }
+  & .review-actions summary::after {content:"+";transform:none;border:0;width:auto;height:auto;font-size:16px}
+  & .review-actions details[open] summary::after {content:"−"}
+  & .review-actions summary:hover, & details[open] summary {background:#f5f3ff;border-color:#9986d7}
+  & .review-actions .gd-danger summary {color:#a12738;border-color:#e7aeb6}
+  & .review-actions .review-disabled {color:#84404a;background:#faf0f2;border-color:#edd4d9;cursor:not-allowed;opacity:1}
+  & .review-actions .gd-form {display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:14px;background:#f8f8fc;border-radius:10px;margin:0}
+  & .gd-form :is(.gd-field,.gd-check) {margin:0;letter-spacing:normal;text-transform:none;font-size:14px;line-height:1.45;font-weight:500;color:#37354b;display:flex;gap:8px;min-width:0}
+  & .gd-form .gd-check {align-items:center;flex:1 1 230px}
+  & .gd-form .gd-field {flex-direction:column;align-items:stretch}
+  & .gd-form input:not([type=hidden],[type=checkbox]) {box-sizing:border-box;background:white;border:1px solid #c6c4d2;border-radius:8px;padding:9px;font-size:16px;min-height:44px}
+  & .gd-form input[type=checkbox] {margin:0;width:18px;height:18px;accent-color:#5842ac}
+  & .gd-form button {background:#5641aa;color:white;border-color:transparent}
+  & .gd-danger .gd-form button {background:#ae2439}
+  & .gd-form button:disabled {opacity:.65;cursor:not-allowed}
+  & .review-actions :focus-visible {outline:3px solid #7560d4;outline-offset:2px}
+}
+@container (max-width:680px) {
+  .lp-invitations .lp-removal-review {
+    & .gd-panel {padding:12px;gap:12px}
+    & .review-actions, & .review-actions .gd-form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+    & .review-actions details[open] {order:0}
+    & .review-actions :is(button,summary,input:not([type=checkbox])) {width:100%}
+  }
+}
