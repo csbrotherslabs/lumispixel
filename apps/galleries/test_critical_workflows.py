@@ -47,6 +47,8 @@ class CriticalGalleryWorkflowTests(TestCase):
         )
 
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         self.gallery = Gallery.objects.create(
             photographer=self.owner,
             name="Critical Wedding",
@@ -87,10 +89,6 @@ class CriticalGalleryWorkflowTests(TestCase):
             is_visible=True,
         )
 
-    def tearDown(self):
-        for photo in GalleryPhoto.objects.filter(gallery=self.gallery):
-            if photo.file:
-                photo.file.delete(save=False)
 
     def test_logged_out_invitation_cannot_view_or_interact_with_private_gallery(self):
         self.client.logout()
@@ -241,41 +239,37 @@ class CriticalGalleryWorkflowTests(TestCase):
             status=GalleryPhoto.Status.COMPLETED,
             is_visible=True,
         )
-        try:
-            favorite = self.client.post(
-                reverse(
-                    "galleries:client_gallery_favorite",
-                    args=[self.token, other_photo.pk],
-                )
+        favorite = self.client.post(
+            reverse(
+                "galleries:client_gallery_favorite",
+                args=[self.token, other_photo.pk],
             )
-            comment = self.client.post(
-                reverse(
-                    "galleries:client_gallery_comment",
-                    args=[self.token, other_photo.pk],
-                ),
-                {"comment": "cross-tenant write"},
+        )
+        comment = self.client.post(
+            reverse(
+                "galleries:client_gallery_comment",
+                args=[self.token, other_photo.pk],
+            ),
+            {"comment": "cross-tenant write"},
+        )
+        download = self.client.get(
+            reverse(
+                "galleries:client_gallery_download",
+                args=[self.token, other_photo.pk],
             )
-            download = self.client.get(
-                reverse(
-                    "galleries:client_gallery_download",
-                    args=[self.token, other_photo.pk],
-                )
-            )
+        )
 
-            self.assertIn(favorite.status_code, (403, 404))
-            self.assertIn(comment.status_code, (403, 404))
-            self.assertIn(download.status_code, (403, 404))
-            self.assertFalse(
-                GalleryPhotoComment.objects.filter(
-                    photo=other_photo, body="cross-tenant write"
-                ).exists()
-            )
-            self.assertFalse(
-                GalleryAnalyticsEvent.objects.filter(
-                    gallery=other_gallery,
-                    visitor_identifier=AccessToken.digest(self.token),
-                ).exists()
-            )
-        finally:
-            if other_photo.file:
-                other_photo.file.delete(save=False)
+        self.assertIn(favorite.status_code, (403, 404))
+        self.assertIn(comment.status_code, (403, 404))
+        self.assertIn(download.status_code, (403, 404))
+        self.assertFalse(
+            GalleryPhotoComment.objects.filter(
+                photo=other_photo, body="cross-tenant write"
+            ).exists()
+        )
+        self.assertFalse(
+            GalleryAnalyticsEvent.objects.filter(
+                gallery=other_gallery,
+                visitor_identifier=AccessToken.digest(self.token),
+            ).exists()
+        )

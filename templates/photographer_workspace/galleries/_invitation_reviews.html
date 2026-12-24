@@ -1,0 +1,34 @@
+{% if reviews %}
+<section class="lp-owner-review" aria-label="Ownership requests">
+  <h4>Relinquishment requests</h4>
+  {% for item in reviews %}
+    <article id="ownership-request-{{ item.pk }}" tabindex="-1">
+      <strong>{% if item.transfer %}Ownership transfer{% else %}Give up ownership{% endif %} · {{ item.user.display_name }}</strong>
+      <span class="lp-review-state">{{ item.get_status_display }}</span>
+      <p>Requested {{ item.created_at|date:"M j, Y" }} · {{ review_summary.owners }} registered owner{{ review_summary.owners|pluralize }} · Revision {{ item.ownership_revision }}</p>
+      {% if item.transfer %}<p>Replacement: <b>{{ item.transfer.replacement.display_name }}</b> · {{ item.transfer.get_status_display }}</p>{% endif %}
+      {% if item.status == 'pending' %}
+        {% if item.reason %}<p class="lp-review-note">{{ item.reason }}</p>{% endif %}
+        {% if item.can_review %}
+          <div class="lp-review-decisions">
+            <form method="post" action="{% url 'galleries:review_ownership_relinquishment' gallery.pk item.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="source" value="invitations">
+              <input type="hidden" name="transfer_id" value="{% if item.transfer %}{{ item.transfer.pk }}{% endif %}">
+              <label><input type="checkbox" name="confirm" value="yes" required><span>Close without changing ownership.</span></label>
+              <button type="submit" class="lpw-btn lpw-btn-outline" name="action" value="reject" aria-label="Reject request">Reject request</button>
+            </form>
+            <form method="post" action="{% url 'galleries:review_ownership_relinquishment' gallery.pk item.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="source" value="invitations">
+              <input type="hidden" name="transfer_id" value="{% if item.transfer %}{{ item.transfer.pk }}{% endif %}">
+              <label><input type="checkbox" name="confirm" value="yes" required {% if item.reason %}disabled{% endif %}><span>Confirm the ownership change. Viewing access stays the same.</span></label>
+              <button type="submit" class="lpw-btn lpw-btn-primary" name="action" value="approve" aria-label="Approve and execute" {% if item.reason %}disabled{% endif %}>Approve and execute</button>
+            </form>
+          </div>
+        {% endif %}
+      {% else %}<p role="status">Review closed {{ item.closed_at|date:"M j, Y" }}.</p>{% endif %}
+    </article>
+  {% endfor %}
+</section>
+{% endif %}

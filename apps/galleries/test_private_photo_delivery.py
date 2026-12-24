@@ -19,6 +19,8 @@ from apps.galleries.models import AccessToken, Gallery, GalleryInvitation, Galle
 )
 class PrivatePhotoDeliveryTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         owner = User.objects.create_user(
             email="private-media-owner@example.com", password="test-pass",
             primary_role=User.PrimaryRole.PHOTOGRAPHER,
@@ -46,10 +48,6 @@ class PrivatePhotoDeliveryTests(TestCase):
         self.token_record, self.token = AccessToken.issue(self.invitation)
         self.recipient = User.objects.create_user(email=self.invitation.email, email_verified=True)
         self.client.force_login(self.recipient)
-
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def media_url(self):
         return reverse("galleries:client_gallery_photo_media", args=[self.token, self.photo.pk])

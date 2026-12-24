@@ -1,8 +1,9 @@
-{% load static gallery_qr %}
+{% load static gallery_qr gallery_governance %}
+{% management_enabled as ownership_enabled %}
 {% gallery_qr_png stable_gallery_url as stable_qr_png %}
 {% gallery_qr_svg stable_gallery_url as stable_qr_svg %}
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_client_access_refresh.css' %}">
-<link rel="stylesheet" href="{% static 'css/photographer_gallery_client_access_actions.css' %}">
+<link rel="stylesheet" href="{% static 'css/photographer_gallery_client_access_actions.css' %}?v=review2">
 <link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}">
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_permissions.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
@@ -61,8 +62,14 @@
     <div class="lp-gallery-qr-card__preview"><img src="{{ stable_qr_png }}" alt="QR code for {{ gallery.name }}" width="220" height="220"></div>
     <div class="lp-gallery-qr-card__body"><span class="lp-contract-eyebrow">Gallery Link &amp; QR Code</span><h3>Share this gallery anywhere</h3><p>This QR code points to the gallery’s permanent LumisPixel address. Storage links and temporary image URLs are never embedded in the code.</p><div class="lp-gallery-qr-card__url"><input id="stable-gallery-url" value="{{ stable_gallery_url }}" readonly onclick="this.select()"><button type="button" data-copy-stable-gallery><i class="bi bi-copy"></i>Copy Link</button></div><div class="lp-gallery-qr-card__actions"><a href="{{ stable_qr_png }}" download="{{ gallery.slug }}-qr.png"><i class="bi bi-download"></i>Download PNG</a><a href="{{ stable_qr_svg }}" download="{{ gallery.slug }}-qr.svg"><i class="bi bi-filetype-svg"></i>Download SVG</a><button type="button" data-print-stable-qr><i class="bi bi-printer"></i>Print QR</button></div><small>Clients can see this QR inside their gallery only while <strong>Share Gallery</strong> is enabled.</small></div>
   </section>
-  <section class="lp-access-panel lp-invitations" id="invite-client">
-    <header class="lp-invitations__head"><div><span class="lp-access-panel__icon"><i class="bi bi-envelope"></i></span><div><h3>Client Invitations</h3><p>Add clients now. Send their invitations when the gallery is published.</p></div></div></header>
+  {% if review_summary.has_removal %}
+    <link rel="stylesheet" href="{% static 'css/gallery_ownership.css' %}?v=preview-1">
+    <script src="{% static 'js/gallery_ownership.js' %}?v=preview-1" defer></script>
+  {% endif %}
+  <section class="lp-access-panel lp-invitations" id="invite-client" data-activity-url="{% url 'galleries:invitation_activity' gallery.pk %}">
+    <header class="lp-invitations__head"><div><span class="lp-access-panel__icon"><i class="bi bi-envelope"></i></span><div><h3>Client Invitations{% if review_summary.count %} <span class="lp-review-count">{{ review_summary.count }} pending</span>{% endif %}</h3><p>Add clients now. Send their invitations when the gallery is published.</p></div></div></header>
+    {% if review_summary.count %}<noscript><a href="{% url 'galleries:ownership_roster' gallery.pk %}">Review pending requests without JavaScript</a></noscript>{% endif %}
+    {% if review_summary.closed_link %}<p role="status">This removal request is no longer available for review.</p>{% endif %}
     <form method="post" action="{% url 'galleries:prepare_client_gallery_invitation' gallery.pk %}" class="lp-invite-form">{% csrf_token %}<label>Client name<input name="client_name" placeholder="e.g. Avery Stone" required></label><label>Email address<input type="email" name="email" placeholder="avery@example.com" required></label><button class="lpw-btn lpw-btn-primary" type="submit"><i class="bi bi-person-plus" aria-hidden="true"></i>{% if can_send_invitations %}Send invitation{% else %}Add client{% endif %}</button><small>{% if can_send_invitations %}This sends a secure gallery invitation by email.{% else %}Clients are saved without email or access. Publish first, then send invitations.{% endif %}</small></form>
     {% if unsent_invitation_count %}
     <div class="lp-permissions-save" role="status">
@@ -75,11 +82,18 @@
         <thead><tr><th>Email</th><th>Last Access</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           {% for invitation in invitations %}
-            <tr>
-              <td>{{ invitation.email }}</td>
-              <td>{{ invitation.last_access_at|timesince|default:"Never" }}{% if invitation.last_access_at %} ago{% endif %}</td>
+            <tr data-invite-row="{{ invitation.pk }}">
+              <td>{{ invitation.email }}{% if invitation.registered_owner %} <span class="lp-owner-tag">Owner</span>{% endif %}</td>
+              <td data-invite-access>{{ invitation.last_access_at|timesince|default:"Never" }}{% if invitation.last_access_at %} ago{% endif %}</td>
               <td><span class="lp-invite-status is-{{ invitation.status }}"><i></i>{{ invitation.get_status_display }}</span></td>
-              <td class="lp-invite-actions-cell"><button class="lpw-btn lpw-btn-outline lp-invite-actions-toggle" type="button" aria-expanded="false" aria-controls="invite-actions-{{ invitation.pk }}" data-invite-actions-toggle="invite-actions-{{ invitation.pk }}">Actions <i class="bi bi-chevron-down" aria-hidden="true"></i></button></td>
+              <td class="lp-invite-actions-cell"><div class="lp-invite-controls"><button class="lpw-btn lpw-btn-outline lp-invite-actions-toggle" type="button" aria-expanded="false" aria-controls="invite-actions-{{ invitation.pk }}" data-invite-actions-toggle="invite-actions-{{ invitation.pk }}" {% if invitation.focused %}data-review-focus{% endif %}>Actions <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                {% if invitation.signal %}
+                  <button type="button" class="lp-review-light is-{{ invitation.signal }}" aria-controls="invite-actions-{{ invitation.pk }}" aria-expanded="false"
+                          title="{% if invitation.signal == 'attention' %}Request requires your attention{% elif invitation.signal == 'waiting' %}Awaiting consent or clearance{% else %}Review completed{% endif %}">
+                    <span class="visually-hidden">{% if invitation.signal == 'attention' %}Review client request{% elif invitation.signal == 'waiting' %}Awaiting consent or clearance{% else %}Review completed{% endif %} for {{ invitation.email }}</span>
+                  </button>
+                {% endif %}
+              </div></td>
             </tr>
             <tr class="lp-invite-actions-row" id="invite-actions-{{ invitation.pk }}" hidden>
               <td colspan="4">
@@ -87,11 +101,14 @@
                   <div class="lp-invite-client-name"><span>Client</span><strong>{{ invitation.client_name }}</strong></div>
                   <div class="lp-invite-client-name"><span>Added</span><strong>{{ invitation.invited_at|date:"M j, Y" }}</strong></div>
                   <div class="lp-invite-action-buttons">
+                    {% if ownership_enabled %}{% if invitation.status == 'pending' or invitation.status == 'active' %}<form method="post" action="{% url 'galleries:nominate_owner' gallery.pk invitation.pk %}">{% csrf_token %}<button class="lpw-btn lpw-btn-outline" type="submit">Nominate as owner</button></form>{% endif %}{% endif %}
                     {% if invitation.status != 'disabled' %}<button class="lpw-btn lpw-btn-outline" type="button" data-invite-confirm data-action="resend" data-action-label="{% if invitation.status == 'not_sent' %}Send invitation{% else %}Resend invitation{% endif %}" data-submit-label="{% if invitation.status == 'not_sent' %}Send{% else %}Resend{% endif %}" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}" data-resend-url="{% url 'galleries:resend_client_gallery_invitation' gallery.pk invitation.pk %}"{% if not can_send_invitations %} disabled{% endif %}>{% if invitation.status == 'not_sent' %}Send{% else %}Resend{% endif %}</button>{% endif %}
                     {% if invitation.status != 'not_sent' %}<button class="lpw-btn lpw-btn-outline" type="button" data-invite-confirm data-action="disable" data-action-label="Disable access" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}">Disable</button>{% endif %}
                     <button class="lpw-btn lpw-btn-outline is-danger" type="button" data-invite-confirm data-action="remove" data-action-label="Remove invitation" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}">Remove</button>
                   </div>
                 </div>
+                {% include "photographer_workspace/galleries/_invitation_reviews.html" with reviews=invitation.reviews %}
+                {% if invitation.removal %}{% include "photographer_workspace/galleries/_invitation_removal.html" with deletion=invitation.removal %}{% endif %}
               </td>
             </tr>
           {% empty %}
@@ -100,6 +117,8 @@
         </tbody>
       </table>
     </div>
+    {% include "photographer_workspace/galleries/_invitation_reviews.html" with reviews=review_summary.unmatched %}
+    {% if review_summary.unmatched_removal %}{% include "photographer_workspace/galleries/_invitation_removal.html" with deletion=review_summary.unmatched_removal %}{% endif %}
   </section>
 </section>
 
@@ -113,4 +132,4 @@
     <form method="post" id="lp-invite-confirm-form">{% csrf_token %}<input type="hidden" name="invitation_id" id="lp-invite-confirm-id"><input type="hidden" name="action" id="lp-invite-confirm-action"><div class="lp-invite-confirm-modal__actions"><button class="lpw-btn lpw-btn-outline" type="button" data-invite-modal-close>Cancel</button><button class="lpw-btn lpw-btn-primary" type="submit" id="lp-invite-confirm-submit">Confirm</button></div></form>
   </section>
 </div>
-<script src="{% static 'js/photographer_gallery_client_access.js' %}" defer></script>
+<script src="{% static 'js/photographer_gallery_client_access.js' %}?v=review3" defer></script>

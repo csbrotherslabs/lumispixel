@@ -20,6 +20,18 @@
       </dl>
       {% if plan %}<section class="i13-subsection"><h3>Retention policy proposal</h3><dl class="i13-facts"><div><dt>Version</dt><dd>{{ plan.policy_version }}</dd></div><div><dt>Data class</dt><dd>{{ case.get_data_class_display }}</dd></div><div><dt>Proposed period</dt><dd>{{ case.retention_days }} days</dd></div><div><dt>Advisory cutoff</dt><dd>{{ plan.cutoff|date:"M j, Y" }}</dd></div><div><dt>Review hold</dt><dd>{{ plan.hold_active|yesno:"Active,Not active" }}</dd></div><div><dt>Disposal authorized</dt><dd>No</dd></div></dl></section>{% endif %}
     </section>
+    {% if erasure_available %}<section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>Account erasure dependencies</h2></header>
+      {% if erasure_counts %}<dl class="i13-facts">
+        <div><dt>Client ownerships</dt><dd>{{ erasure_counts.client_ownerships }}</dd></div>
+        <div><dt>Final-owner galleries</dt><dd>{{ erasure_counts.final_client_ownerships }}</dd></div>
+        <div><dt>Studio galleries</dt><dd>{{ erasure_counts.studio_galleries }}</dd></div>
+        <div><dt>Pending ownership requests</dt><dd>{{ erasure_counts.pending_ownership_requests }}</dd></div>
+        <div><dt>Historical ownership requests</dt><dd>{{ erasure_counts.ownership_history }}</dd></div>
+        <div><dt>Enabled invitations</dt><dd>{{ erasure_counts.active_invitations }}</dd></div>
+        <div><dt>Unrevoked invitation tokens</dt><dd>{{ erasure_counts.unrevoked_tokens }}</dd></div>
+      </dl><p class="i13-note">Current gallery dependencies only. Independent referral and retention assessment are required; no account deletion or asset disposal is authorized.</p>
+      {% else %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="?erasure=1">Inspect gallery dependencies</a>{% endif %}
+    </section>{% endif %}
     {% if source_available %}<section class="lp-internal-panel i13-panel"><header class="i13-panel-head"><h2>{% if domain == 'privacy' %}Biometric deletion source{% else %}Support referral source{% endif %}</h2></header>
       {% if source %}<dl class="i13-facts">{% if domain == 'privacy' %}<div><dt>Native status</dt><dd>{{ source.status|capfirst }}</dd></div><div><dt>Unwithdrawn consent record</dt><dd>{{ source.unwithdrawn_consent_record|yesno:"Yes,No" }}</dd></div><div><dt>Current-policy permission</dt><dd>{{ source.selfie_permission_active|yesno:"Active,Not active" }}</dd></div><div><dt>Scope attested</dt><dd>{{ source.scope_verified|yesno:"Yes,No" }}</dd></div><div><dt>Native completion</dt><dd>{{ source.completed_at|date:"M j, Y"|default:"Not completed" }}</dd></div>{% else %}<div><dt>Source available</dt><dd>{{ source.source_available|yesno:"Yes,No" }}</dd></div><div><dt>Received</dt><dd>{{ source.received_at|date:"M j, Y" }}</dd></div>{% if source.ticket_reference %}<div><dt>Authorized support record</dt><dd><a href="{% url 'internal_ops:ticket_detail' source.ticket_reference %}">{{ source.ticket_reference }}</a></dd></div>{% endif %}{% endif %}</dl>
       {% else %}<a class="lp-button lp-button--outline lp-button--md lp-internal-control" href="?source=1">View minimized source status</a>{% endif %}

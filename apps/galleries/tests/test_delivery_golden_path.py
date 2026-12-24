@@ -279,10 +279,14 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
         client_page.goto(client_url)
         client_page.wait_for_load_state("networkidle")
         self.assertIn("Golden Delivery", client_page.content())
-        client_page.locator(f'form[action*="/photos/{photo_id}/favorite/"] button').first.click()
-        expect(client_page.locator(f"#photo-{photo_id} [data-favorite-count]")).to_have_text("1")
-
         photo = client_page.locator(f"#photo-{photo_id}")
+        photo.hover(position={"x": 5, "y": 5})
+        expect(photo.locator(".lp-photo-actions")).to_have_css("opacity", "1")
+        photo.locator(f'form[action*="/photos/{photo_id}/favorite/"] button').first.click()
+        expect(photo.locator("[data-favorite-count]")).to_have_text("1")
+
+        photo.hover(position={"x": 5, "y": 5})
+        expect(photo.locator(".lp-photo-actions")).to_have_css("opacity", "1")
         comment_toggle = photo.locator("[data-comment-toggle]")
         comment_panel = photo.locator("[data-comment-panel]")
         expect(comment_panel).to_be_hidden()

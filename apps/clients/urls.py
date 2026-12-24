@@ -6,6 +6,8 @@ app_name = "clients"
 
 urlpatterns = [
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("galleries/", views.gallery_library, name="gallery-library"),
+    path("galleries/<int:invitation_id>/archive/", views.gallery_archive, name="gallery-archive"),
     path("settings/", views.account_settings, name="account-settings"),
     path("setup-dashboard/", views.setup_dashboard, name="setup-dashboard"),
     path("setup-dashboard/", views.setup_dashboard, name="client_setup_dashboard"),

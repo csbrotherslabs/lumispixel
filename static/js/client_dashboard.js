@@ -22,3 +22,28 @@
     if (image.complete && !image.naturalWidth) unavailable();
   });
 })();
+
+(() => {
+  const menus = document.querySelectorAll('details.gallery-options');
+  if (!menus.length) return;
+  function dismissOutside(event) {
+    for (const menu of menus) {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    }
+  }
+  document.addEventListener('click', dismissOutside, true);
+  document.addEventListener('focusin', dismissOutside);
+  for (const menu of menus) {
+    menu.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector('summary').focus({preventScroll: true});
+    });
+  }
+})();
+
+document.querySelector('.library-search select')?.addEventListener('change', event => {
+  event.currentTarget.form.requestSubmit();
+});

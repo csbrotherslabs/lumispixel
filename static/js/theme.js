@@ -131,7 +131,7 @@ Description: Kimono - Photography Agency
 
         $(document).on('keydown', function(e) {
             if (e.key === 'Escape') {
-                $('.nav-user-menu').removeClass('is-open').find('.nav-user-trigger').attr('aria-expanded', 'false').trigger('focus');
+                $('.nav-user-menu.is-open').removeClass('is-open').find('.nav-user-trigger').attr('aria-expanded', 'false').trigger('focus');
                 if ($('body').hasClass('mr_menu_active')) {
                     $('body').removeClass('mr_menu_active');
                     $('.mr_menu_toggle').trigger('focus');

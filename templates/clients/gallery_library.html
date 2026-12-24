@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}All galleries | LumisPixel{% endblock %}
+{% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=gallery-popover-2"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}?v=library-grid-2">{% endblock %}
+{% block content %}
+<section class="client-hub gallery-library" aria-labelledby="library-title">
+  <div class="container client-hub__container">
+    <a class="library-back" href="{% url 'clients:dashboard' %}">Back to Dashboard</a>
+    <div class="lp-card library-card">
+    <header class="library-heading">
+      <h1 id="library-title">All galleries</h1>
+    </header>
+    <div class="library-toolbar">
+      <nav aria-label="Gallery status">
+        <a href="?scope=all&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'all' %} aria-current="page"{% endif %}>All ({{ total_count }})</a>
+        <a href="?scope=active&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'active' %} aria-current="page"{% endif %}>Active ({{ active_count }})</a>
+        <a href="?scope=archived&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'archived' %} aria-current="page"{% endif %}>Archived ({{ archived_count }})</a>
+      </nav>
+      <form method="get" role="search" aria-label="Filter galleries" class="library-search">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <div>
+          <button type="submit" aria-label="Search galleries"><i class="bi bi-search" aria-hidden="true"></i></button>
+          <input type="search" aria-label="Search galleries" placeholder="Search galleries" name="q" value="{{ query }}" maxlength="200">
+        </div>
+        <select aria-label="Sort galleries" name="sort"><option value="recent"{% if sort == 'recent' %} selected{% endif %}>Most recent</option><option value="oldest"{% if sort == 'oldest' %} selected{% endif %}>Oldest</option><option value="name"{% if sort == 'name' %} selected{% endif %}>Name</option></select>
+        <noscript><button type="submit">Apply</button></noscript>
+      </form>
+    </div>
+    <div class="client-hub__gallery-grid">
+      {% for invitation in invited_galleries %}
+        {% include "clients/components/gallery_card.html" %}
+      {% empty %}
+        <p class="client-hub__empty">No matching galleries.{% if query or scope != 'all' %} <a href="{% url 'clients:gallery-library' %}">Show all galleries</a>{% endif %}</p>
+      {% endfor %}
+    </div>
+    {% if page_obj.paginator.count %}
+      <nav class="client-hub__pagination" aria-label="Gallery pages">
+        {% if page_obj.has_previous %}
+          <a class="library-step" rel="prev" href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>
+        {% else %}
+          <span class="library-step" aria-disabled="true">Previous</span>
+        {% endif %}
+        <span aria-current="page">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="library-step" rel="next" href="?scope={{ scope }}&amp;q={{ query|urlencode }}&amp;sort={{ sort }}&amp;page={{ page_obj.next_page_number }}">Next</a>
+        {% else %}
+          <span class="library-step" aria-disabled="true">Next</span>
+        {% endif %}
+      </nav>
+    {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/client_dashboard.js' %}?v=gallery-library-1" defer></script>{% endblock %}

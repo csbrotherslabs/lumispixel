@@ -30,6 +30,8 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
     serialized_rollback = True
 
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(
             email="browser-matrix-owner@example.com",
             password="BrowserMatrix!123",
@@ -106,8 +108,6 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
         self.context.close()
         self.browser.close()
         self._playwright.stop()
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def _db(self, operation):
         """Run synchronous Django ORM work outside Playwright's asyncio context."""
@@ -138,6 +138,8 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
 
     def _open_photo_viewer(self):
         photo = self.page.locator(f"#photo-{self.photo.pk}")
+        photo.hover(position={"x": 5, "y": 5})
+        expect(photo.locator(".lp-photo-actions")).to_have_css("opacity", "1")
         photo.get_by_role("button", name="View photo full screen", exact=True).click()
         viewer = self.page.get_by_role("dialog", name="Photo viewer", exact=True)
         expect(viewer).to_be_visible()

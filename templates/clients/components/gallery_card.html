@@ -1,0 +1,48 @@
+{% url 'galleries:ownership_review' invitation.pk as review_url %}
+<article class="client-hub__gallery-card">
+          <div class="client-hub__gallery-cover">
+            {% with cover_url=invitation.gallery.cover_delivery_url %}
+              {% if cover_url %}
+              <img src="{{ cover_url }}" alt="" loading="lazy" decoding="async"
+                   data-client-gallery-image
+                   data-cover-x="{{ invitation.gallery.cover_position_x|default_if_none:50 }}"
+                   data-cover-y="{{ invitation.gallery.cover_position_y|default_if_none:50 }}"
+                   data-cover-zoom="{{ invitation.gallery.cover_zoom|default:100 }}">
+              {% endif %}
+              <span class="client-hub__gallery-placeholder"{% if cover_url %} hidden{% endif %}><i class="bi bi-images" aria-hidden="true"></i><span>Cover unavailable</span></span>
+            {% endwith %}
+            <div class="gallery-labels"><span class="client-hub__gallery-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i> Private{% if invitation.is_archived %} · Archived{% endif %}</span>
+              <span class="gallery-role{% if invitation.is_gallery_owner %} gallery-role--owner{% endif %}">{% if invitation.is_gallery_owner %}Owner{% else %}Guest{% endif %}</span>
+            </div>
+          </div>
+          <div class="client-hub__gallery-body">
+            <div>
+              <div class="gallery-title-row">
+                <h3>{{ invitation.gallery.name }}</h3>
+                <details class="gallery-options" name="gallery-actions">
+                  <summary aria-label="Gallery actions for {{ invitation.gallery.name }}"><span aria-hidden="true">•••</span></summary>
+                  <div class="gallery-options__list">
+                    <a href="{{ review_url }}#gallery-details"><i class="bi bi-info-circle" aria-hidden="true"></i>View gallery details</a>
+                    <a href="{{ review_url }}#manage-ownership"><i class="bi bi-person-circle" aria-hidden="true"></i>{% if invitation.is_gallery_owner %}Manage ownership{% else %}Manage access{% endif %}</a>
+                    {% if ownership_enabled and invitation.is_gallery_owner %}
+                      <a href="{{ review_url }}#transfer-ownership">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}Transfer ownership</a>
+                      <a href="{{ review_url }}#relinquish-ownership">{% include "clients/components/ownership_icon.html" with icon="leave" only %}Request ownership relinquishment</a>
+                    {% endif %}
+                    <form method="post" action="{% url 'clients:gallery-archive' invitation.pk %}">{% csrf_token %}<input type="hidden" name="source" value="{% if library %}library{% else %}dashboard{% endif %}"><button class="gallery-options__archive" type="submit" name="action" value="{% if invitation.is_archived %}restore{% else %}archive{% endif %}" aria-label="{% if invitation.is_archived %}Restore{% else %}Archive{% endif %} {{ invitation.gallery.name }}">{% include "clients/components/ownership_icon.html" with icon="archive" only %} {% if invitation.is_archived %}Restore gallery{% else %}Archive gallery{% endif %}</button></form>
+                    {% if invitation.is_gallery_owner %}
+                      {% if deletion_enabled %}<a class="gallery-options__danger" href="{{ review_url }}#gallery-deletion">{% include "clients/components/ownership_icon.html" with icon="delete" only %}{% if invitation.has_open_removal %}Review removal request{% else %}Request gallery deletion{% endif %}</a>{% endif %}
+                    {% elif ownership_enabled %}
+                      <a class="gallery-options__danger" href="{{ review_url }}#remove-access"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Remove from my account</a>
+                    {% endif %}
+                  </div>
+                </details>
+              </div>
+              <div class="client-hub__gallery-facts"><div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ invitation.gallery.image_count }}</strong><small>Photos</small></span></div><div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ invitation.gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div></div>
+            </div>
+            <dl>
+              <div><dt>{% if library %}<i class="bi bi-people" aria-hidden="true"></i>{% endif %}Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y" }}</dd></div>
+              <div><dt>{% if library %}<i class="bi bi-lock" aria-hidden="true"></i>{% endif %}Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
+            </dl>
+            <div class="client-hub__gallery-footer"><a class="lp-button lp-button--md gallery-manage" href="{{ review_url }}"><i class="bi bi-sliders" aria-hidden="true"></i>Ownership &amp; access</a><a class="client-hub__gallery-open" href="{{ invitation.account_access_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open gallery: {{ invitation.gallery.name }} (opens in a new tab)">Open gallery <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+          </div>
+        </article>

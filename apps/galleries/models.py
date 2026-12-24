@@ -9,6 +9,7 @@ import secrets
 import uuid
 from pathlib import PurePosixPath
 
+from .asset_integrity import AssetIdentityMixin, AssetQuerySet, OriginalFile
 from .storage import gallery_photo_storage
 from .media_delivery import signed_media_url
 
@@ -77,9 +78,10 @@ class Gallery(models.Model):
         SCHEDULED = "scheduled", "Scheduled for Deletion"
         DELETION_PENDING = "deletion_pending", "Deletion Pending"
 
+    ownership_revision = models.PositiveBigIntegerField(default=0, editable=False)
     public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     photographer = models.ForeignKey(
-        "accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="galleries"
+        "accounts.PhotographerProfile", on_delete=models.PROTECT, related_name="galleries"
     )
     client = models.ForeignKey(
         "clients.Client", on_delete=models.SET_NULL, related_name="galleries", blank=True, null=True
@@ -135,6 +137,33 @@ class Gallery(models.Model):
             models.Index(fields=["photographer", "status", "-created_at"], name="gallery_owner_status_created"),
             models.Index(fields=["photographer", "deleted_at", "archived_at", "-created_at"], name="gallery_owner_active_date"),
         ]
+
+    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+        # Roster transactions advance this counter with an atomic F() update.
+        # A stale workspace form must never write its earlier revision back.
+        if self.pk is not None and not self._state.adding and not force_insert:
+            if update_fields is None:
+                deferred = self.get_deferred_fields()
+                update_fields = {field.name for field in self._meta.concrete_fields
+                                 if not field.primary_key and not field.generated
+                                 and field.attname not in deferred and field.name != "ownership_revision"}
+                # A general workspace save must not overwrite a concurrent review
+                # or asset removal. Dedicated commands name their fields explicitly.
+                from django.db import router, transaction
+                from .deletion_guard import requires_review
+                using = using or router.db_for_write(type(self), instance=self)
+                with transaction.atomic(using=using):
+                    type(self).objects.using(using).select_for_update().only("pk").get(pk=self.pk)
+                    if requires_review([self.pk], using):
+                        update_fields.difference_update({
+                            "retention_until", "retention_type", "scheduled_deletion_at",
+                            "image_count", "storage_used", "photographer", "deleted_at",
+                        })
+                    return super().save(force_update=force_update, using=using, update_fields=update_fields)
+            elif "ownership_revision" in update_fields:
+                raise ValueError("Only roster transactions may update ownership_revision.")
+        return super().save(force_insert=force_insert, force_update=force_update,
+                            using=using, update_fields=update_fields)
 
     def clean(self):
         errors = {}
@@ -320,19 +349,21 @@ GALLERY_PHOTO_EXTENSIONS = {
 def gallery_photo_path(instance, filename):
     """Return an immutable object name; preserve the user-facing name separately."""
     suffix = GALLERY_PHOTO_EXTENSIONS.get(PurePosixPath(filename).suffix.lower(), "")
+    if getattr(settings, "GALLERY_UAT_ISOLATED", False) is True and settings.GALLERY_STORAGE_BACKEND == "local":
+        return f"galleries/{instance.photographer_id}/{instance.gallery_id}/originals/{uuid.uuid4().hex}{suffix}"
     return (
         f"galleries/{instance.photographer_id}/{instance.gallery_id}/"
         f"{uuid.uuid4().hex}{suffix}"
     )
 
 
-class GalleryPhotoQuerySet(models.QuerySet):
+class GalleryPhotoQuerySet(AssetQuerySet):
     def for_photographer(self, photographer):
         from apps.dashboard.tenant_integrity import consistent
         return consistent(self.filter(photographer=photographer))
 
 
-class GalleryPhoto(models.Model):
+class GalleryPhoto(AssetIdentityMixin, models.Model):
     """Private original stored in DigitalOcean Spaces when USE_SPACES is enabled."""
 
     class Status(models.TextChoices):
@@ -346,6 +377,7 @@ class GalleryPhoto(models.Model):
     gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="photos")
     photographer = models.ForeignKey("accounts.PhotographerProfile", on_delete=models.CASCADE, related_name="gallery_photos")
     file = models.ImageField(storage=gallery_photo_storage, upload_to=gallery_photo_path, validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])])
+    file.attr_class = OriginalFile
     original_name = models.CharField(max_length=255)
     file_size = models.PositiveBigIntegerField(default=0)
     multipart_upload = models.OneToOneField("GalleryMultipartUpload", on_delete=models.SET_NULL, blank=True, null=True, related_name="photo")
@@ -474,13 +506,13 @@ class GalleryStorageDeletion(models.Model):
         ]
 
 
-class AlbumQuerySet(models.QuerySet):
+class AlbumQuerySet(AssetQuerySet):
     def for_photographer(self, photographer):
         from apps.dashboard.tenant_integrity import consistent
         return consistent(self.filter(gallery__photographer=photographer))
 
 
-class Album(models.Model):
+class Album(AssetIdentityMixin, models.Model):
     """A curated, ordered collection of photos within a gallery."""
 
     class Visibility(models.TextChoices):
@@ -823,3 +855,177 @@ class AccessToken(models.Model):
     @classmethod
     def digest(cls, raw_token):
         return hashlib.sha256(raw_token.encode()).hexdigest()
+
+class GalleryClientOwner(models.Model):
+    """Explicit client decision rights, separate from delivery credentials.
+
+    Ownership records are retained on account removal; an unavailable owner
+    must never silently disappear from a future unanimous approval quorum.
+    """
+    gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="client_owners")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="gallery_ownerships")
+    designated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                      null=True, related_name="+")
+    designated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["gallery", "user"], name="gallery_client_owner_unique"),
+        ]
+
+
+class GalleryOwnershipNomination(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="ownership_nominations")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="gallery_owner_nominations")
+    nominated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["gallery", "user"], name="gallery_owner_nomination_unique")]
+
+
+class GalleryOwnershipRelinquishment(models.Model):
+    """Durable request; no automatic authority to remove an owner."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        REJECTED = "rejected", "Rejected"
+        EXECUTED = "executed", "Executed"
+    gallery = models.ForeignKey(Gallery, on_delete=models.CASCADE, related_name="ownership_relinquishments")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    ownership_revision = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                  on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["gallery", "user", "ownership_revision"],
+            condition=Q(status="pending"), name="gallery_relinquishment_pending_unique")]
+
+
+class GalleryOwnershipTransfer(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    request = models.OneToOneField(GalleryOwnershipRelinquishment, on_delete=models.CASCADE, related_name="transfer")
+    replacement = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="gallery_transfer_offers")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+
+class RemovalRequestQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        if "asset_scope" in kwargs:
+            raise ValueError("Removal scope is immutable.")
+        return super().update(**kwargs)
+
+
+class GalleryDeletionRequest(models.Model):
+    """A proposal only. Keep evidence independently of gallery and account cascades."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending owner decisions"
+        REVIEW = "review", "Awaiting photographer review"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        REVOKED = "revoked", "Consent withdrawn"
+        STALE = "stale", "Ownership changed"
+        DECLINED = "declined", "Photographer declined"
+        EXECUTED = "executed", "Gallery removed, cleanup queued"
+
+    OPEN_STATES = (Status.PENDING, Status.REVIEW)
+
+    submission_id = models.UUIDField(editable=False)
+    gallery = models.ForeignKey(Gallery, null=True, on_delete=models.SET_NULL, related_name="deletion_requests")
+    gallery_public_id = models.UUIDField(editable=False)
+    cleared_retention_until = models.DateField(null=True, editable=False)
+    studio_id = models.PositiveBigIntegerField()
+    requester_id = models.UUIDField()
+    ownership_revision = models.PositiveBigIntegerField()
+    owner_snapshot = models.JSONField(editable=False)
+    asset_scope = models.JSONField(null=True, editable=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    closed_at = models.DateTimeField(null=True)
+
+    objects = RemovalRequestQuerySet.as_manager()
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not kwargs.get("force_insert"):
+            if self._state.adding or "asset_scope" in (kwargs.get("update_fields") or ()):
+                raise ValueError("Removal scope is immutable.")
+            if kwargs.get("update_fields") is None:
+                persisted = type(self).objects.values_list("asset_scope", flat=True).get(pk=self.pk)
+                if self.asset_scope != persisted:
+                    raise ValueError("Removal scope is immutable.")
+        return super().save(*args, **kwargs)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["requester_id", "submission_id"], name="gallery_deletion_submission"),
+            models.UniqueConstraint(fields=["gallery"], condition=Q(status__in=["pending", "review"]),
+                                    name="gallery_deletion_one_open"),
+            models.CheckConstraint(condition=(
+                Q(status__in=["pending", "review"], closed_at__isnull=True) |
+                Q(status__in=["withdrawn", "stale", "rejected", "revoked", "declined", "executed"], closed_at__isnull=False)
+            ), name="gallery_deletion_valid_state"),
+        ]
+
+
+class GalleryDeletionEvent(models.Model):
+    """Append one event per transition. No media keys, email addresses or free text."""
+
+    class Kind(models.TextChoices):
+        OPENED = "opened", "Opened"
+        REVIEW = "review", "Awaiting photographer review"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        REVOKED = "revoked", "Consent withdrawn"
+        STALE = "stale", "Ownership changed"
+        DECLINED = "declined", "Photographer declined"
+        EXECUTED = "executed", "Gallery removed, cleanup queued"
+
+    request = models.ForeignKey(GalleryDeletionRequest, on_delete=models.PROTECT, related_name="events")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    actor_id = models.UUIDField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["request", "kind"], name="gallery_deletion_event_once"),
+        ]
+
+
+
+class GalleryDeletionDecision(models.Model):
+    """One explicit, account-bound response per proposal, retained with the request."""
+
+    class Choice(models.TextChoices):
+        APPROVE = "approve", "Approve"
+        REJECT = "reject", "Reject"
+
+    request = models.ForeignKey(GalleryDeletionRequest, on_delete=models.PROTECT, related_name="decisions")
+    owner_id = models.UUIDField(editable=False)
+    choice = models.CharField(max_length=7, choices=Choice.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["request", "owner_id"], name="gallery_deletion_owner_vote"),
+            models.CheckConstraint(condition=Q(choice__in=["approve", "reject"]), name="gallery_deletion_choice"),
+        ]

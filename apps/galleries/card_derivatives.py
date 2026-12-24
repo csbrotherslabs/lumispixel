@@ -1,5 +1,4 @@
 """One deterministic photo-card selection shared by rendering and background jobs."""
-from django.db import transaction
 from django.db.models import F
 
 from .models import GalleryPhoto
@@ -23,6 +22,5 @@ def selected_card_photo(gallery):
 
 def queue_card_refresh(gallery_id):
     from .tasks import generate_gallery_cover_derivatives
-    transaction.on_commit(
-        lambda: generate_gallery_cover_derivatives.delay(gallery_id), robust=True
-    )
+    from .derivative_dispatch import enqueue_after_commit
+    enqueue_after_commit(generate_gallery_cover_derivatives, gallery_id)

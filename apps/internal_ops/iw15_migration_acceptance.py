@@ -22,7 +22,14 @@ class ReportingMigrationAcceptance(TransactionTestCase):
         after=("internal_ops","0041_iw15_report_execution")
         owner=get_user_model().objects.create_superuser(email="iw15-migration@example.test")
         executor=MigrationExecutor(connection)
-        self.assertIn(after,executor.loader.graph.leaf_nodes("internal_ops"))
+        graph = executor.loader.graph
+        leaves = graph.leaf_nodes("internal_ops")
+        self.assertEqual(len(leaves), 1)
+        plan = graph.forwards_plan(leaves[0])
+        self.assertIn(("internal_ops", "0042_account_erasure_kind"), plan)
+        self.assertIn(after, graph.forwards_plan(("internal_ops", "0042_account_erasure_kind")))
+        self.assertIn(before, graph.forwards_plan(after))
+        restore_targets = graph.leaf_nodes()
         try:
             executor.migrate([before])
             old=executor.loader.project_state([before]).apps
@@ -56,4 +63,4 @@ class ReportingMigrationAcceptance(TransactionTestCase):
                     self.assertIn(expected.name,constraints)
         finally:
             # Leave the runner schema current even if a comparison fails.
-            MigrationExecutor(connection).migrate([after])
+            MigrationExecutor(connection).migrate(restore_targets)

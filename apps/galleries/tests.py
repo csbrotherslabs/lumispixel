@@ -183,6 +183,8 @@ class GalleryModelTests(TestCase):
 @override_settings(GALLERY_STORAGE_BACKEND="local", **TEST_MEDIA_DELIVERY_SETTINGS)
 class ClientDownloadPermissionTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(email="download-owner@example.com", password="testpass")
         self.owner = PhotographerProfile.objects.create(user=user, slug="download-owner")
         self.gallery = Gallery.objects.create(
@@ -211,9 +213,6 @@ class ClientDownloadPermissionTests(TestCase):
             is_visible=True,
         )
 
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def test_download_permission_controls_client_ui_without_gallery_settings_duplicate(self):
         response = self.client.get(reverse("galleries:client_gallery_access", args=[self.raw_token]))
@@ -269,6 +268,8 @@ class ClientDownloadPermissionTests(TestCase):
 @override_settings(GALLERY_STORAGE_BACKEND="local", **TEST_MEDIA_DELIVERY_SETTINGS)
 class ClientOriginalDownloadPermissionTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(email="original-owner@example.com", password="testpass")
         self.owner = PhotographerProfile.objects.create(user=user, slug="original-owner")
         self.gallery = Gallery.objects.create(
@@ -305,9 +306,6 @@ class ClientOriginalDownloadPermissionTests(TestCase):
             args=[self.raw_token, self.photo.pk],
         )
 
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def test_original_download_is_hidden_and_forbidden_when_permission_is_off(self):
         page = self.client.get(reverse("galleries:client_gallery_access", args=[self.raw_token]))
@@ -366,6 +364,8 @@ class ClientOriginalDownloadPermissionTests(TestCase):
 @override_settings(GALLERY_STORAGE_BACKEND="local", **TEST_MEDIA_DELIVERY_SETTINGS)
 class ClientFavoritePermissionTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(email="favorite-owner@example.com", password="testpass")
         self.owner = PhotographerProfile.objects.create(user=user, slug="favorite-owner")
         self.gallery = Gallery.objects.create(
@@ -397,9 +397,6 @@ class ClientFavoritePermissionTests(TestCase):
         self.gallery_url = reverse("galleries:client_gallery_access", args=[self.raw_token])
         self.favorite_url = reverse("galleries:client_gallery_favorite", args=[self.raw_token, self.photo.pk])
 
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def test_client_permission_controls_favorite_ui_without_duplicate_gallery_setting(self):
         page = self.client.get(self.gallery_url)
@@ -464,6 +461,8 @@ class ClientFavoritePermissionTests(TestCase):
 @override_settings(GALLERY_STORAGE_BACKEND="local", **TEST_MEDIA_DELIVERY_SETTINGS)
 class ClientCommentPermissionTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(email="comment-owner@example.com", password="testpass")
         self.owner = PhotographerProfile.objects.create(user=user, slug="comment-owner")
         self.gallery = Gallery.objects.create(
@@ -488,9 +487,6 @@ class ClientCommentPermissionTests(TestCase):
         self.gallery_url = reverse("galleries:client_gallery_access", args=[self.raw_token])
         self.comment_url = reverse("galleries:client_gallery_comment", args=[self.raw_token, self.photo.pk])
 
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def test_comment_permission_controls_ui_without_duplicate_gallery_setting(self):
         self.assertContains(self.client.get(self.gallery_url), self.comment_url)
@@ -706,6 +702,8 @@ class GallerySettingsPermissionSeparationTests(TestCase):
 @override_settings(GALLERY_STORAGE_BACKEND="local", **TEST_MEDIA_DELIVERY_SETTINGS)
 class ClientAdvancedAccessRuleTests(TestCase):
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(email="advanced-owner@example.com", password="testpass")
         self.owner = PhotographerProfile.objects.create(user=user, slug="advanced-owner")
         self.gallery = Gallery.objects.create(
@@ -737,16 +735,19 @@ class ClientAdvancedAccessRuleTests(TestCase):
         )
         self.download_url = reverse("galleries:client_gallery_download", args=[self.raw_token, self.photo.pk])
 
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def test_sized_downloads_are_bounded_and_do_not_require_original_permission(self):
         from io import BytesIO
         from PIL import Image
         content = BytesIO()
         Image.new("RGB", (4000, 2000), "navy").save(content, format="JPEG")
-        self.photo.file.save("sizes.jpg", SimpleUploadedFile("sizes.jpg", content.getvalue()))
+        self.photo = GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.gallery.photographer,
+            file=SimpleUploadedFile("sizes.jpg", content.getvalue(), content_type="image/jpeg"),
+            original_name="sizes.jpg", file_size=content.tell(),
+            status=GalleryPhoto.Status.COMPLETED, is_visible=True,
+        )
+        self.download_url = reverse("galleries:client_gallery_download", args=[self.raw_token, self.photo.pk])
         for size, edge in [("small", 1280), ("medium", 2048), ("large", 3840)]:
             response = self.client.get(self.download_url, {"size": size})
             self.assertEqual(response.status_code, 200)
@@ -804,6 +805,8 @@ class ClientPermissionMatrixTests(TestCase):
     """Cross-permission regression tests: UI hiding must match endpoint authorization."""
 
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(email="matrix-owner@example.com", password="testpass")
         self.owner = PhotographerProfile.objects.create(user=user, slug="matrix-owner")
         self.gallery = Gallery.objects.create(
@@ -846,9 +849,6 @@ class ClientPermissionMatrixTests(TestCase):
         self.share_url = reverse("galleries:client_gallery_share", args=[self.raw_token])
         self.print_url = reverse("galleries:client_gallery_print_store", args=[self.raw_token])
 
-    def tearDown(self):
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def test_view_gallery_off_blocks_every_token_protected_capability(self):
         self.permissions.view_gallery = False

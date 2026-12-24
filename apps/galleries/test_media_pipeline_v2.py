@@ -120,7 +120,7 @@ class SchedulingTests(SimpleTestCase):
     def test_completed_upload_queues_after_commit(self):
         photo = SimpleNamespace(pk=42, file=ORIGINAL,
                                 status=GalleryPhoto.Status.COMPLETED)
-        with patch("apps.galleries.signals.transaction.on_commit") as commit, \
+        with patch("apps.galleries.derivative_dispatch.transaction.on_commit") as commit, \
                 patch("apps.galleries.tasks.generate_gallery_photo_derivatives.delay") as delay:
             queue_gallery_derivatives(GalleryPhoto, photo, created=True)
             delay.assert_not_called()
@@ -132,7 +132,7 @@ class SchedulingTests(SimpleTestCase):
     def test_raw_and_unrelated_updates_do_not_queue(self):
         photo = SimpleNamespace(pk=42, file=ORIGINAL,
                                 status=GalleryPhoto.Status.COMPLETED)
-        with patch("apps.galleries.signals.transaction.on_commit") as commit:
+        with patch("apps.galleries.derivative_dispatch.transaction.on_commit") as commit:
             queue_gallery_derivatives(GalleryPhoto, photo, raw=True)
             queue_gallery_derivatives(GalleryPhoto, photo, created=False,
                                       update_fields={"caption"})
