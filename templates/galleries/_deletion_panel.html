@@ -95,7 +95,7 @@
         </details>
         {% if deletion.execution and not deletion.retained and not deletion.orders and not deletion.blocked %}
           {% if deletion.asset_kind %}
-          <details class="gd-danger{% if inline_review and deletion.asset_kind == 'photos' %} review-photo-removal{% endif %}"><summary><span>Remove selected {{ deletion.asset_kind }}</span>{% if inline_review and deletion.asset_kind == "photos" %}<span class="photo-impact">Only the {{ deletion.selection|length }} selected photo{{ deletion.selection|length|pluralize }} will be deleted. This cannot be undone.</span>{% endif %}</summary>
+          <details class="gd-danger{% if inline_review and deletion.asset_kind == 'photos' %} review-photo-removal review-permanent-action{% endif %}"><summary><span>Remove selected {{ deletion.asset_kind }}</span>{% if inline_review and deletion.asset_kind == "photos" %}<span class="removal-impact">Only the {{ deletion.selection|length }} selected photo{{ deletion.selection|length|pluralize }} will be deleted. This cannot be undone.</span>{% endif %}</summary>
             {% if inline_review and deletion.asset_kind == "photos" %}
               {% with count=deletion.selection|length %}
                 {% with amount=count|stringformat:"d" suffix=count|pluralize %}
@@ -108,8 +108,9 @@
             {% endif %}
           </details>
           {% else %}
-          <details class="gd-danger"><summary>Delete gallery permanently</summary>
-            <p>This removes access for everyone and queues media cleanup. This action cannot be undone.</p>
+          <details class="gd-danger{% if inline_review %} review-permanent-action{% endif %}">
+            <summary><span>Delete gallery permanently</span>{% if inline_review %}<span class="removal-impact">Everyone will lose access to the entire gallery. Media cleanup will be queued. This cannot be undone.</span>{% endif %}</summary>
+            {% if not inline_review %}<p>This removes access for everyone and queues media cleanup. This action cannot be undone.</p>{% endif %}
             {% include "galleries/_deletion_form.html" with endpoint=review_url command="execute" confirmation="I authorize permanent deletion for all owners and guests." button="Delete gallery permanently" variant="destructive" %}
           </details>
           {% endif %}
