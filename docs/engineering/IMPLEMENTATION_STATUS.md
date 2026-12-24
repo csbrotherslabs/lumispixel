@@ -402,3 +402,8 @@ Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `7
 ### Gallery PR #1219 — Client Access regression
 - The first CI run exposed an outdated watermark confirmation and save-bar test. Cover cancel, accept, unchanged permissions, explicit save and discard without a POST. Native reset must restore inputs before recalculating the preview and unsaved changes.
 - Passed the focused isolated Chromium reproduction, Client Access layout checks, eight isolated template tests and script syntax validation. Full PR checks must run on the corrected revision.
+
+
+### Gallery PR #1219 — photographer delivery journey
+- Update the browser journey to select private visibility through the associated radio label, enable permissions, save via the sticky bar and invite using the named email form. Verify persisted private access and all four permissions before checking encrypted outbox delivery.
+- Isolated Chromium passed the control interactions against the current template and workspace styles. The full PostgreSQL journey and remaining CI gates require confirmation on this revision.

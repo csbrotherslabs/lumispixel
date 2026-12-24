@@ -214,20 +214,29 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
 
         self.page.goto(workspace_url + "?tab=client-access")
         access_form = self.page.locator("#client-access-settings")
-        access_form.locator('input[name="visibility"][value="private"]').check()
-        for permission in ("view_gallery", "download_images", "favorite_photos", "comment"):
+        private = self.page.locator('input[form="client-access-settings"][name="visibility"][value="private"]')
+        private.locator("..").click()
+        expect(private).to_be_checked()
+        permissions = ("view_gallery", "download_images", "favorite_photos", "comment")
+        for permission in permissions:
             checkbox = access_form.locator(f'input[name="{permission}"]')
             if not checkbox.is_checked():
-                checkbox.check()
-        self.page.get_by_role("button", name="Save Access").click()
+                checkbox.locator("..").click()
+            expect(checkbox).to_be_checked()
+        self.page.locator(".ca-save").get_by_role("button", name="Save changes").click()
         self.page.wait_for_load_state("networkidle")
+        self.assertTrue(self._db(lambda: Gallery.objects.filter(
+            pk=gallery_id, visibility="private",
+            **{f"permissions__{name}": True for name in permissions},
+        ).exists()))
 
-        self.page.locator('#invite-client input[name="client_name"]').fill("Golden Client")
-        self.page.locator('#invite-client input[name="email"]').fill("golden-client@example.com")
+        invite = self.page.get_by_role("form", name="Invite by email")
+        invite.get_by_label("Client name").fill("Golden Client")
+        invite.get_by_label("Email address").fill("golden-client@example.com")
         # Exercise the browser request and durable outbox, then execute the
         # real delivery service deterministically without a running Celery broker.
         with patch("apps.notifications.tasks.deliver_transactional_email.delay") as enqueue:
-            self.page.locator('#invite-client button[type="submit"]').click()
+            invite.get_by_role("button", name="Invite by email").click()
             self.page.wait_for_load_state("networkidle")
         self.assertFalse(mail.outbox)
         invitation_id = self._db(
