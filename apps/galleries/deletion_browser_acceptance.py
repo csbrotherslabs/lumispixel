@@ -543,6 +543,15 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 page.locator('[aria-controls="event-search"]').click()
                 self.assertFalse(page.locator("#selfie-search").is_visible())
                 self.assertTrue(page.locator(".home-discovery #event-search").is_visible())
+                self.assertEqual(page.locator('[aria-controls="event-search"]').get_attribute("aria-expanded"), "true")
+                field = page.locator("#event-code").bounding_box()
+                submit = page.locator("#event-search button").bounding_box()
+                if width < 800:
+                    self.assertGreaterEqual(submit["y"], field["y"] + field["height"])
+                    self.assertAlmostEqual(field["width"], submit["width"], delta=1)
+                else:
+                    self.assertAlmostEqual(field["y"], submit["y"], delta=1)
+                    self.assertGreater(submit["x"], field["x"] + field["width"])
                 page.locator("#event-code").fill("unmatched-code")
                 page.locator("#event-search button").click()
                 page.locator("#event-search [role=alert]").wait_for()

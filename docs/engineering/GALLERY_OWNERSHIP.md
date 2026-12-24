@@ -504,3 +504,5 @@ The library inherits the dashboard container width and gutters. Library rows fit
 
 The dashboard keeps the existing gallery card and ownership controls. Its event form resolves a gallery slug or public UUID only within the verified client's available invitations and redirects to the existing invitation access check. Missing and ambiguous matches share an error. No new access credential is issued by the dashboard.
 Selfie upload requires existing feature gates, shared throttling configuration, active permission and explicit per-search consent. The API retains authority and the inline panel reports a match count only.
+
+Both discovery panels use the same responsive layout. Search controls and their actions align horizontally on desktop and stack on mobile. Disabled or unapproved selfie search exposes no file input.
