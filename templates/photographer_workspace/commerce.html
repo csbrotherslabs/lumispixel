@@ -1,0 +1,124 @@
+{% extends "photographer_workspace/base.html" %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/gallery_commerce.css' %}">
+<link rel="stylesheet" href="{% static 'css/commerce.css' %}">
+{% endblock %}
+{% block workspace_content %}
+<section class="gc cw" aria-label="Commerce">
+  <header>
+    <h1>Commerce</h1>
+    <div class="gc-line">
+      {% if tab == 'catalog' %}<a class="gc-btn gc-primary" href="?edit=product">+ Add product</a>
+      {% elif tab == 'pricing' %}
+      <a class="gc-btn {% if not lists %}gc-primary{% endif %}" href="?tab=pricing&edit=list">+ New price list</a>
+      {% if lists %}<a class="gc-btn gc-primary" href="?tab=pricing&edit=price">Set prices</a>{% endif %}
+      {% else %}<a class="gc-btn" href="?tab=presets&edit=promotion">Add promotion</a>
+      <a class="gc-btn gc-primary" href="?tab=presets&edit=preset">+ New preset</a>{% endif %}
+    </div>
+  </header>
+  <nav class="gc-line" aria-label="Commerce sections">
+    {% for key,label in tabs %}<a class="gc-btn" href="?tab={{ key }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  {% if request.GET.saved %}<p role="status" data-saved>Changes saved.</p>{% endif %}
+  {% if problem and not form %}<p role="alert">{{ problem }}</p>{% endif %}
+  {% if tab == 'pricing' %}
+    <p>Gross profit excludes fees, shipping and taxes. Existing publications keep their reviewed prices.</p>
+    {% if lists %}<details><summary>Manage price lists</summary>{% for list in lists %}<p>{{ list }} · <a href="?tab=pricing&edit=list&id={{ list.pk }}">Rename</a></p>{% endfor %}</details>{% endif %}
+  {% elif tab == 'presets' %}
+    <p>Apply presets in a gallery’s Store tab. Changes here never republish a gallery.</p>
+    {% if promos %}<details><summary>Promotions</summary>{% for promo in promos %}<p>{{ promo }}</p>{% endfor %}</details>{% endif %}
+  {% endif %}
+  <details class="cw-filters" open><summary>Search and filters · {{ page.paginator.count }} results</summary>
+  <form class="gc-line cw-filter" method="get">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input name="q" type="search" aria-label="Search {{ title }}" placeholder="Search {{ title|lower }}" value="{{ query }}">
+    {% if tab == 'catalog' %}
+    <select name="category" aria-label="Category"><option value="">All categories</option>{% for k,v in categories %}<option value="{{ k }}" {% if request.GET.category == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <select name="state" aria-label="Status"><option value="">All statuses</option>{% for k,v in states %}<option value="{{ k }}" {% if request.GET.state == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    {% elif tab == 'pricing' %}
+    <select name="list" aria-label="Price list"><option value="">All lists</option>{% for list in lists %}<option value="{{ list.pk }}" {% if request.GET.list == list.pk|stringformat:'s' %}selected{% endif %}>{{ list }}</option>{% endfor %}</select>
+    {% endif %}
+    <select name="sort" aria-label="Sort"><option value="recent">Newest first</option><option value="az" {% if request.GET.sort == 'az' %}selected{% endif %}>Name A–Z</option><option value="za" {% if request.GET.sort == 'za' %}selected{% endif %}>Name Z–A</option></select>
+    <button>Filter</button><a href="?tab={{ tab }}">Reset</a>
+  </form></details>
+  {% if page.object_list %}
+  {% if tab == 'pricing' %}
+    <div class="gc-card cw-prices">
+    {% for item in page %}
+      <article><div><strong>{{ item.name }}</strong><small>{{ item.price_list }}{% if not item.active %} · Inactive{% endif %}</small></div>
+      <div><small>Cost</small>{{ item.cost|default_if_none:"—" }}</div>
+      <div><small>Price</small><strong>{{ item.price }}</strong></div>
+      <div><small>Profit</small>{{ item.profit|default_if_none:"—" }}</div>
+      <div><small>Margin</small>{% if item.margin != None %}{{ item.margin }}%{% else %}—{% endif %}</div>
+      {% if item.variant_id %}<a href="?tab=pricing&edit=price&list={{ item.price_list_id }}&variant={{ item.variant_id }}">Update price</a>{% endif %}</article>
+    {% endfor %}
+    </div>
+  {% else %}
+    <form method="post" class="cw-grid-form">{% csrf_token %}
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <div class="gc-line cw-bulk"><label><input type="checkbox" data-all> Select page</label>
+        <div class="gc-line" data-bulk>
+        <button name="action" value="duplicate">Duplicate</button>
+        {% if tab == 'catalog' %}<button name="action" value="active">Activate</button><button name="action" value="draft">Move to draft</button>
+        {% else %}<button name="action" value="restore">Restore</button>{% endif %}
+        <button name="action" value="archived">Archive</button></div>
+      </div>
+      <div class="cw-grid">
+      {% for item in page %}
+        <article class="gc-card">
+          <header><label><input type="checkbox" name="selected" value="{{ item.pk }}" aria-label="Select {{ item.name }}"></label>
+          <span class="gc-pill">{% if tab == 'catalog' %}{{ item.get_state_display }}{% elif item.archived %}Archived{% elif item.is_default %}Default{% else %}Available{% endif %}</span></header>
+          {% if tab == 'catalog' %}
+          <div class="cw-image">{% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.name }}" loading="lazy">{% else %}<div class="cw-placeholder"><i class="bi bi-images" aria-hidden="true"></i><span>{{ item.get_product_type_display }}</span></div>{% endif %}</div>
+          <div><h2>{{ item.name }}</h2><small>{{ item.get_product_type_display }} · {{ item.variants.all|length }} variant{{ item.variants.all|length|pluralize }}</small></div>
+          <div>{% for currency,limits in item.ranges %}<strong>{{ currency }} {{ limits.0 }}{% if limits.1 != limits.0 %} – {{ limits.1 }}{% endif %}</strong> {% empty %}<small>Pricing not set</small>{% endfor %}</div>
+          <details><summary>Variants</summary>
+            {% for v in item.variants.all %}<p><a href="?edit=variant&product={{ item.pk }}&id={{ v.pk }}">{{ v.label }}</a> {{ v.material }} {{ v.finish }}{% if not v.active %} · Inactive{% endif %}</p>{% endfor %}
+            <a href="?edit=variant&product={{ item.pk }}">+ Add variant</a>
+          </details>
+          <footer><a class="gc-btn" href="?edit=product&id={{ item.pk }}">Edit product</a>
+          {% if item.state != 'archived' %}<a href="?tab=pricing&edit=price{% for v in item.variants.all %}{% if v.active %}&variant={{ v.pk }}{% endif %}{% endfor %}">Set prices</a>{% endif %}</footer>
+          {% else %}
+          <div><h2>{{ item.name }}</h2><small>{{ item.price_list }} · {{ item.items|length }} offers</small></div>
+          <details><summary>Preview preset</summary>
+            <p>{{ item.get_fulfillment_display }} · {% if item.days %}{{ item.days }} days{% else %}No closing date{% endif %}</p>
+            <p>Prints {{ item.purchase_prints|yesno:"on,off" }} · Digital planning {{ item.digital|yesno:"on,off" }}</p>
+            {% for offer in item.items %}{% if offer.price_list_id == item.price_list_id %}<p>{{ offer.name }} · {{ item.price_list.currency }} {{ offer.price }}</p>{% endif %}{% endfor %}
+            <p>{{ item.message }}</p>
+          </details>
+          {% if not item.archived %}<footer><a class="gc-btn" href="?tab=presets&edit=preset&id={{ item.pk }}">Edit preset</a></footer>{% endif %}
+          {% endif %}
+        </article>
+      {% endfor %}
+      </div>
+    </form>
+  {% endif %}
+  <footer>{% if page.has_previous %}<a href="?{{ params }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<p>Page {{ page.number }} of {{ page.paginator.num_pages }}</p>{% if page.has_next %}<a href="?{{ params }}&page={{ page.next_page_number }}">Next</a>{% endif %}</footer>
+  {% else %}
+  <section class="gc-card"><h2>No matching {{ title|lower }} entries</h2>
+    {% if tab == 'catalog' %}<p>Add a product, then set a price for its standard variant or create additional sizes.</p>
+    {% elif tab == 'pricing' %}<p>Create a price list and choose variants from your product catalog.</p>
+    {% else %}<p>Set prices for active products before creating your first preset.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if form %}
+  <dialog aria-labelledby="cw-heading" data-editor>
+    <form method="post" enctype="multipart/form-data" class="cw-editor">{% csrf_token %}
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <header><h2 id="cw-heading">{% if kind == 'price' %}Set prices{% else %}{% if form.instance.pk %}Edit{% else %}New{% endif %} {% if kind == 'list' %}price list{% else %}{{ kind }}{% endif %}{% endif %}</h2><a href="?tab={{ tab }}" data-close>Cancel</a></header>
+      {% if parent %}<strong>{{ parent }}</strong>{% endif %}
+      {% if problem %}<p role="alert">{{ problem }}</p>{% endif %}
+      {% if kind == 'price' %}<p>Choose one or more variants. The same rule will apply to each selection.</p>{% endif %}
+      {% if kind == 'preset' %}<p>Only print offers can appear in a gallery. Lab and digital preferences are for planning.</p>{% endif %}
+      {{ form.as_div }}
+      {% if preview %}<section data-preview><h3>Review changes</h3>
+        {% for variant,old,cost,price,profit,margin in preview %}<p>{{ variant }} · {{ form.cleaned_data.price_list.currency }} {{ old.price|default:"New" }} → <strong>{{ price }}</strong> · Cost {{ cost|default_if_none:"—" }}{% if profit != None %}<small>Gross profit {{ profit }} · {{ margin }}% margin</small>{% endif %}</p>{% endfor %}
+      </section>{% endif %}
+      <footer><button class="gc-primary" {% if preview %}name="confirm" value="{{ token }}"{% endif %}>{% if preview %}Confirm prices{% elif kind == 'price' %}Preview prices{% else %}Save {{ kind }}{% endif %}</button></footer>
+    </form>
+  </dialog>
+  {% endif %}
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/commerce.js' %}" defer></script>{% endblock %}

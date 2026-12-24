@@ -1,5 +1,9 @@
 # Current engineering status and handover
 
+## CW1.B–I • 2026-12-24
+
+[Commerce implementation and acceptance](CW1_COMMERCE.md). Owner approved the seven discovery decisions. Focused isolated database and browser checks passed. Full project CI, visual comparison and owner walkthrough pending. Migration 0057 required. No merge or activation.
+
 ## CW1.A — Commerce discovery and proposed foundation · 2026-12-24
 
 Base dev 44946dad7b5c0e3bca4d73a4391859e5938c471d (PR #1219). All batches on feature/commerce-workspace-catalog-pricing-and-presets. Planning only, awaiting owner decisions. No application changes, test execution, CI dispatch or activation.
