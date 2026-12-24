@@ -73,7 +73,10 @@
 .oa-page .lp-card:is(.oa-overview,.oa-management) { min-width:0; border-radius:var(--lp-radius-lg); padding:clamp(14px,2.5vw,28px) }
 .oa-page .oa-overview h1 { margin:0 0 18px; letter-spacing:-.035em; font-size:clamp(24px,3vw,34px) }
 .oa-panel { border:1px solid var(--lp-color-border); border-radius:var(--lp-radius-md); min-width:0 }
-.oa-summary { display:grid; grid-template-columns:32% minmax(0,1fr); gap:clamp(16px,3vw,32px); align-items:stretch }
+.oa-summary {
+  background:var(--lp-color-page); border-radius:var(--lp-radius-md);
+  box-shadow:0 0 0 var(--lp-space-2) var(--lp-color-page);
+  display:grid; grid-template-columns:32% minmax(0,1fr); gap:clamp(16px,3vw,32px); align-items:stretch }
 .oa-cover { border-radius:var(--lp-radius-md); display:grid; place-items:center; position:relative; min-height:208px; background:var(--lp-gallery-panel); font-size:28px; color:var(--lp-text-muted) }
 .oa-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
 .oa-cover img[hidden] { display:none }
