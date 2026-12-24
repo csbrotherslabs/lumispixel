@@ -7,12 +7,13 @@
   {% if command %}<input type="hidden" name="action" value="{{ command }}">{% endif %}
   {% if deletion.submission_id %}<input type="hidden" name="submission_id" value="{{ deletion.submission_id }}">{% endif %}
   {% if command == "set_retention" %}
+    {% if inline_review %}<p class="retention-help">The gallery and its contents stay protected through the selected date. Nothing is deleted automatically.</p>{% endif %}
     <label class="gd-field">Retain through<input type="date" required name="retention_until" min="{{ deletion.minimum }}"></label>
   {% elif command == "execute" %}
     <label class="gd-field">Type the gallery name to confirm<strong>{{ gallery.name }}</strong><input type="text" autocomplete="off" required maxlength="200" name="gallery_name"></label>
     <label class="gd-check"><input type="checkbox" required name="retention_confirmed" value="yes">I verified that all retention requirements have been met.</label>
   {% endif %}
-  <label class="gd-check"><input type="checkbox" name="confirm" value="yes" required>{{ confirmation }}</label>
+  <label class="gd-check"><input type="checkbox" name="confirm" value="yes" required>{% if inline_review and command == "set_retention" %}I confirm the retention date.{% else %}{{ confirmation }}{% endif %}</label>
   {% include "photographer_workspace/components/button.html" with type="submit" label=button variant=variant only %}
   <span role="status" class="gd-busy" hidden>Saving…</span>
 </form>

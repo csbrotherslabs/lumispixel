@@ -82,7 +82,7 @@
         <div class="review-actions">
           {% endif %}
           {% if deletion.can_date %}
-            <details><summary>{% if gallery.retention_until %}Extend retention{% else %}Set retention date{% endif %}</summary>
+            <details{% if inline_review %} class="review-retention"{% endif %}><summary>{% if gallery.retention_until %}Extend retention{% else %}Set retention date{% endif %}</summary>
               {% include "galleries/_deletion_form.html" with endpoint=review_url command="set_retention" confirmation="I confirm this date. The gallery will not be deleted automatically." button="Save retention date" variant="secondary" %}
             </details>
           {% endif %}

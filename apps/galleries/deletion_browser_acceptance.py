@@ -684,6 +684,17 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 retention = panel.locator("details").filter(has_text="Set retention date")
                 retention.locator("summary").click()
                 self.assertTrue(retention.locator("input[type=date]").is_visible())
+                self.assertTrue(retention.locator(".retention-help").is_visible())
+                self.assertTrue(retention.locator("input[type=date][required][min]").is_visible())
+                self.assertTrue(retention.locator("input[type=checkbox][required]").is_visible())
+                self.assertTrue(retention.evaluate("""el => {
+                    const [date, confirm, save] = ["input[type=date]", ".gd-check", "button"]
+                        .map(selector => el.querySelector(selector).getBoundingClientRect());
+                    return el.scrollWidth <= el.clientWidth + 1 && (date.bottom <= confirm.top
+                        ? confirm.bottom <= save.top
+                        : Math.abs(date.bottom - save.bottom) <= 1 && date.right <= confirm.left
+                            && confirm.right <= save.left);
+                }"""))
                 self.assertTrue(panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
                 retention.locator("summary").click()
             decline = panel.locator("details").filter(has_text="Decline request")

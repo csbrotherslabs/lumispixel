@@ -77,3 +77,56 @@
     & .review-actions :is(button,summary,input:not([type=checkbox])) {width:100%}
   }
 }
+
+/* Keep the open retention disclosure and its controls in a single card. */
+.lp-invitations .lp-removal-review .review-actions details.review-retention[open] {
+  box-sizing:border-box;
+  border:1px solid #dedbea;
+  border-radius:12px;
+  background:#faf9fe;
+  gap:0;
+  & summary {
+    justify-content:space-between;
+    padding:12px 16px;
+    background:transparent;
+    color:#34285e;
+    border:0;
+    font-size:15px;
+  }
+  & summary::after {content:"−";font-size:20px;color:#5641aa}
+  & summary:hover {background:#f1eefb}
+  & .gd-form {
+    display:grid;
+    grid-template-columns: minmax(180px,220px) minmax(0,1fr) auto;
+    align-items:end;
+    gap:16px 20px;
+    padding:0 16px 16px;
+    background:transparent;
+  }
+  & .retention-help {
+    grid-column:1/-1;
+    color:#58546d;
+    font-size:13px;
+    padding-bottom:14px;
+    border-bottom:1px solid #e5e2ee;
+  }
+  & .gd-field {font-weight:600;gap:6px}
+  & .gd-field input[type=date], & .gd-check, & button {
+    box-sizing:border-box;
+    width:100%;
+    min-height:46px;
+    margin:0;
+  }
+  & .gd-field input[type=date] {height:46px;color:#292538;font-weight:400}
+  & .gd-check {cursor:pointer;gap:10px}
+  & button:hover:not(:disabled) {background:#443190}
+  & .gd-busy {grid-column:1/-1}
+}
+@container (max-width:760px) {
+  .lp-invitations .lp-removal-review .review-actions details.review-retention[open] {
+    & summary {padding:10px 12px;text-align:left}
+    & .gd-form {grid-template-columns:minmax(0,1fr);padding:0 12px 12px;gap:10px}
+    & .retention-help {padding-bottom:10px}
+    & .gd-check {justify-content:flex-start}
+  }
+}
