@@ -9,7 +9,7 @@
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/photographer_gallery_permissions.js' %}?v=access6" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
-<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=5">
+<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=6">
 <section class="lp-access lp-access-modern ca" id="gallery-access">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
@@ -193,4 +193,4 @@
     <form method="post" id="lp-invite-confirm-form">{% csrf_token %}<input type="hidden" name="invitation_id" id="lp-invite-confirm-id"><input type="hidden" name="action" id="lp-invite-confirm-action"><div class="lp-invite-confirm-modal__actions"><button class="lpw-btn lpw-btn-outline" type="button" data-invite-modal-close>Cancel</button><button class="lpw-btn lpw-btn-primary" type="submit" id="lp-invite-confirm-submit">Confirm</button></div></form>
   </section>
 </div>
-<script src="{% static 'js/photographer_gallery_client_access.js' %}?v=review5" defer></script>
+<script src="{% static 'js/photographer_gallery_client_access.js' %}?v=review6" defer></script>

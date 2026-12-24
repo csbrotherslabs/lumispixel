@@ -7,6 +7,28 @@
   const invitations=root.querySelector('[data-activity-url]');
   const finder=root.querySelector('.gw-find');
   const rowsByClient=Array.from(root.querySelectorAll('[data-invite-row]'));
+  // Detail rows belong to their client. Measure the next client boundary so
+  // wrapped names, expanded reviews and the sticky header all fit.
+  const list=root.querySelector('.lp-access-table');
+  const table=list?.querySelector('table');
+  const desktop=window.matchMedia('(min-width:901px)');
+  const pageSize=20;
+  function sizeClientList(){
+    if(!table)return;
+    const next=desktop.matches && table.querySelectorAll('[data-invite-row]:not([hidden])')[pageSize];
+    if(!next){
+      list.style.removeProperty('--client-list-height');
+      return;
+    }
+    const height=next.getBoundingClientRect().top-table.getBoundingClientRect().top;
+    list.style.setProperty('--client-list-height',Math.ceil(height+2*list.clientTop)+'px');
+  }
+  if(table && rowsByClient.length>pageSize){
+    if(window.ResizeObserver)new ResizeObserver(sizeClientList).observe(table);
+    else window.addEventListener('resize',sizeClientList);
+    desktop.addEventListener('change',sizeClientList);
+    sizeClientList();
+  }
   function filterInvitations(){
     if(!finder)return;
     const query=finder.querySelector('[data-find-client]').value.trim().toLowerCase();
@@ -22,6 +44,7 @@
       if(detail)detail.hidden=!show || row.querySelector('[data-invite-actions-toggle]').getAttribute('aria-expanded')!=='true';
       if(show)visible++;
     }
+    if(rowsByClient.length>pageSize)sizeClientList();
     finder.querySelector('output').textContent=visible ? visible+' of '+rowsByClient.length : 'No matching clients';
   }
   if(finder){

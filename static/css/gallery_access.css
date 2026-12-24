@@ -116,7 +116,7 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 
 @media (min-width:901px) {
   .ca .lp-invitations .lp-access-table {
-    max-height:min(45vh,370px);
+    max-height:var(--client-list-height,none);
     overflow:auto;
     scroll-padding-block:52px 12px;
   }

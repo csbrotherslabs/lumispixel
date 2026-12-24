@@ -353,3 +353,7 @@ Ten activation tests, isolated Django template checks and Chromium nomination ch
 ### Development request review and retention
 
 Ordinary settings now disable permanent execution unconditionally. The existing development pool supports ownership, gallery and selected-content requests and retention review with no storage changes. See [activation and rollback](GALLERY_ACTIVATION.md). Ten policy tests passed. Isolated template and browser checks covered review controls and retention dates at five widths. Four isolated execution attempts were rejected before mutation. Integrated PostgreSQL and end-to-end checks remain pending.
+
+### Client Access review indicators and invitation sizing — 2026-12-24
+
+Photographer review triggers the tab and invitation indicators even during retention. Pending consent remains a waiting state. Execution and storage policy are unchanged. Desktop measures the first 20 matching clients including expanded details. Mobile retains page scrolling. Isolated Chromium checks covered 1, 19, 20 and 21 matches, responsive layouts and animations. Integrated database browser tests remain pending.
