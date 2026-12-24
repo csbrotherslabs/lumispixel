@@ -129,3 +129,18 @@
   .oa-mark { width:34px; height:34px }
   .oa-panel .lp-button { width:100% }
 }
+
+.oa-page :is(.oa-transfer,.oa-leave)>form {
+  background:var(--lp-color-page); border-radius:var(--lp-radius-md);
+  margin:0 16px 16px; padding:16px;
+  grid-template-columns:minmax(0,1fr) auto; align-items:center
+}
+.oa-page :is(.oa-transfer,.oa-leave)>form .oa-field { grid-column:1/-1 }
+@media(max-width:540px) {
+  .oa-page :is(.oa-transfer,.oa-leave)>form {
+    margin:0 8px 8px; padding:12px 8px; gap:12px 8px;
+    grid-template-columns:minmax(0,1fr) minmax(0,40%)
+  }
+  .oa-page :is(.oa-transfer,.oa-leave)>form .lp-button { min-width:0; padding:8px; font-size:13px }
+  .oa-page :is(.oa-transfer,.oa-leave)>form label { gap:6px; font-size:13px }
+}
