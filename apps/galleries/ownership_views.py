@@ -23,6 +23,11 @@ from .invitation_views import _owned_gallery, _client_access_url
 from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryInvitation, GalleryOwnershipNomination, AccessToken, GalleryOwnershipTransfer, GalleryOwnershipRelinquishment
 
 
+def _review_url(gallery, pk):
+    base = _client_access_url(gallery).split("#", 1)[0]
+    return f"{base}&review={pk}#ownership-request-{pk}"
+
+
 def _single_value(request, key):
     values = request.POST.getlist(key)
     if len(values) > 1:
@@ -127,7 +132,7 @@ def respond_ownership(request, invitation_id):
             actor_type=GalleryActivity.ActorType.CLIENT, related_object=nomination)
         notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
             title="Gallery ownership response", message="A client has responded to an ownership nomination.",
-            action_url=reverse("galleries:ownership_roster", args=[gallery.pk]), action_label="View ownership")
+            action_url=_client_access_url(gallery), action_label="View client invitations")
     return redirect("galleries:ownership_review", invitation_id=invitation.pk)
 
 
@@ -217,7 +222,7 @@ def request_ownership_relinquishment(request, invitation_id):
         notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
             title="Ownership relinquishment requested",
             message="An owner requested relinquishment. Ownership remains unchanged pending governed review.",
-            action_url=reverse("galleries:ownership_roster", args=[gallery.pk]), action_label="View ownership")
+            action_url=_review_url(gallery, record.pk), action_label="View client invitations")
     messages.info(request, "Your request is recorded. You remain an owner until governed review is completed.")
     return redirect("galleries:ownership_review", invitation_id=invitation.pk)
 
@@ -304,7 +309,7 @@ def respond_ownership_transfer(request, invitation_id, transfer_id):
             title="Ownership transfer " + transfer.status, actor=user, actor_type=GalleryActivity.ActorType.CLIENT, related_object=transfer)
         notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
             title="Ownership transfer response", message="A proposed replacement has responded. Governed review is still required.",
-            action_url=reverse("galleries:ownership_roster", args=[gallery.pk]), action_label="View ownership")
+            action_url=_review_url(gallery, transfer.request_id), action_label="View client invitations")
     return redirect("galleries:ownership_review", invitation_id=invitation.pk)
 
 
@@ -366,7 +371,7 @@ def withdraw_ownership_relinquishment(request, invitation_id, request_id):
     _notice_review_outcome(gallery, record, transfer)
     notify_user(recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
         title="Gallery ownership request withdrawn", message="A participant withdrew an ownership request. No ownership changed.",
-        action_url=reverse("galleries:ownership_roster", args=[gallery.pk]), action_label="View ownership")
+        action_url=_review_url(gallery, record.pk), action_label="View client invitations")
     messages.info(request, "Request withdrawn. Ownership has not changed.")
     return redirect("galleries:ownership_review", invitation_id=invitation.pk)
 
@@ -402,8 +407,10 @@ def review_ownership_relinquishment(request, gallery_id, request_id):
         raise Http404
     status = GalleryOwnershipRelinquishment.Status
     desired = status.EXECUTED if action == "approve" else status.REJECTED
+    destination = (_review_url(gallery, record.pk) if request.POST.get("source") == "invitations"
+                   else reverse("galleries:ownership_roster", args=[gallery.pk]))
     if record.status == desired:
-        return redirect("galleries:ownership_roster", gallery_id=gallery.pk)
+        return redirect(destination)
     if record.status != status.PENDING:
         raise Http404
     if action == "approve":
@@ -432,4 +439,4 @@ def review_ownership_relinquishment(request, gallery_id, request_id):
     _close_relinquishment(record, reviewer, desired)
     _notice_review_outcome(gallery, record, transfer)
     messages.success(request, "Ownership review recorded.")
-    return redirect("galleries:ownership_roster", gallery_id=gallery.pk)
+    return redirect(destination)

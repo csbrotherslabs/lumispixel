@@ -506,3 +506,7 @@ The dashboard keeps the existing gallery card and ownership controls. Its event 
 Selfie upload requires existing feature gates, shared throttling configuration, active permission and explicit per-search consent. The API retains authority and the inline panel reports a match count only.
 
 Both discovery panels use the same responsive layout. Search controls and their actions align horizontally on desktop and stack on mobile. Disabled or unapproved selfie search exposes no file input.
+
+### Client Access — invitation review
+
+The gallery photographer sees pending relinquishments and transfers under the requesting client's Actions. The light also opens this row. Red flashes for review (steady with reduced motion), amber waits for consent and green briefly confirms a recorded review. A request without a matching invitation remains reviewable below the table. Email matches group the UI only. Authorization and execution use the existing locked gallery, user, request and transfer records. The source parameter selects a fixed return route only. The roster remains available for history, deletion and fallback. New request and response notifications target the gallery-scoped review in Client Access. No change to client consent, erasure, quorum, audit or deletion invalidation rules.

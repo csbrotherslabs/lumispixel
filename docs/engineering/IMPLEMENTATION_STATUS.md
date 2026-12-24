@@ -282,3 +282,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 Compact responsive activity links and two mutually exclusive inline search panels with Escape dismissal. Saved photos counts distinct account-linked favorite events for eligible photos, downloads counts recorded download events, both scoped to accessible galleries. Anonymous activity is excluded. No change to gallery cards or feature defaults. Isolated template and Chromium smoke checks at 320, 390, 768, 1024 and 1440 px passed. Pending local PostgreSQL integration gate: python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2
 
 C.8 discovery styling — selected controls use a blush highlight, with instructions and actions in a shaded panel. Isolated Chromium tested both availability states and event input alignment at five widths. Full Django browser run pending.
+
+### Photographer invitation ownership review
+
+Client Access now handles review in expanded Client Invitations rows with pending counts, motion-aware signals and targeted notification links. Isolated Django template / Chromium checks passed at 320, 390, 768, 1024 and 1440 pixels for all three states. Run apps.galleries.deletion_browser_acceptance against local PostgreSQL for the integrated gate. No feature activation or migrations.

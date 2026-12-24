@@ -563,3 +563,64 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 self.assertTrue(page.locator("#activity").is_visible())
             browser.close()
         self.assertEqual(self.errors, [])
+
+    def test_invitation_ownership_review(self):
+        from playwright.sync_api import sync_playwright
+
+        self.gallery.photographer.onboarding_completed = True
+        self.gallery.photographer.save(update_fields=["onboarding_completed"])
+        workspace = reverse("photographer_workspace:gallery_workspace", args=[self.gallery.pk]) + "?tab=client-access"
+        self.client.force_login(self.owner)
+        self.client.post(reverse("galleries:request_ownership_relinquishment", args=[self.invite.pk]),
+                         {"confirm": "yes"})
+        record = self.gallery.ownership_relinquishments.get()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = self.visit(browser, self.studio, workspace)
+            light = page.locator(".lp-review-light.is-attention")
+            self.assertEqual(light.count(), 1)
+            self.assertEqual(light.evaluate("el => getComputedStyle(el,'::before').animationName"), "none")
+            page.emulate_media(reduced_motion="no-preference")
+            self.assertEqual(light.evaluate("el => getComputedStyle(el,'::before').animationName"), "lp-review-flash")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                light.click()
+                self.assertTrue(page.locator(".lp-review-decisions button[value=approve]").is_disabled())
+                self.assertTrue(page.locator(".lp-access-table").evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
+                light.click()
+            page.goto(self.live_server_url + workspace + f"&review={record.pk}#ownership-request-{record.pk}")
+            self.assertTrue(page.locator(".lp-review-decisions").is_visible())
+            self.ownership_action(page, "Reject request")
+            self.assertIn("tab=client-access", page.url)
+            self.assertEqual(page.locator(".lp-review-light.is-attention").count(), 0)
+            browser.close()
+        record.refresh_from_db()
+        self.assertEqual(record.status, "rejected")
+        self.assertTrue(self.gallery.client_owners.filter(user=self.owner).exists())
+
+    def test_invitation_transfer_consent_and_execution(self):
+        self.gallery.photographer.onboarding_completed = True
+        self.gallery.photographer.save(update_fields=["onboarding_completed"])
+        workspace = reverse("photographer_workspace:gallery_workspace", args=[self.gallery.pk]) + "?tab=client-access"
+        self.client.post(reverse("galleries:propose_ownership_transfer", args=[self.invite.pk]),
+                         {"confirm": "yes", "replacement_email": self.other.email})
+        record = self.gallery.ownership_relinquishments.get()
+        review = reverse("galleries:review_ownership_relinquishment", args=[self.gallery.pk, record.pk])
+        data = {"source": "invitations", "transfer_id": str(record.transfer.pk), "confirm": "yes", "action": "approve"}
+        self.client.force_login(self.studio)
+        self.assertContains(self.client.get(workspace), "lp-review-light is-waiting")
+        self.assertEqual(self.client.post(review, data).status_code, 404)
+        self.client.force_login(self.other)
+        self.client.post(reverse("galleries:respond_ownership_transfer", args=[self.second.pk, record.transfer.pk]),
+                         {"confirm": "yes", "action": "accept"})
+        self.client.force_login(self.studio)
+        with self.settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=False):
+            self.assertNotContains(self.client.get(workspace), "lp-review-decisions")
+            self.assertEqual(self.client.post(review, data).status_code, 404)
+        self.assertContains(self.client.get(workspace), "lp-review-light is-attention")
+        self.assertEqual(self.client.post(review, dict(data, transfer_id="")).status_code, 404)
+        result = self.client.post(review, data)
+        self.assertEqual(result.url, workspace + f"&review={record.pk}#ownership-request-{record.pk}")
+        self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [self.other.pk])
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.ownership_revision, 1)

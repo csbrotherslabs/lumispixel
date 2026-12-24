@@ -43,19 +43,22 @@
       if(rowId===exceptId)return;
       const row=document.getElementById(rowId);
       toggle.setAttribute('aria-expanded','false');
+      toggle.parentElement.querySelector('.lp-review-light')?.setAttribute('aria-expanded','false');
       if(row)row.hidden=true;
     });
   };
 
   root.addEventListener('click',(event)=>{
-    const toggle=event.target.closest('[data-invite-actions-toggle]');
+    const toggle=event.target.closest('.lp-invite-controls')?.querySelector('[data-invite-actions-toggle]');
     if(toggle){
       const rowId=toggle.dataset.inviteActionsToggle;
       const row=document.getElementById(rowId);
       const willOpen=toggle.getAttribute('aria-expanded')!=='true';
       closeExpandedRows(willOpen?rowId:null);
       toggle.setAttribute('aria-expanded',String(willOpen));
+      toggle.parentElement.querySelector('.lp-review-light')?.setAttribute('aria-expanded',String(willOpen));
       if(row)row.hidden=!willOpen;
+      if(willOpen && event.target.closest('.lp-review-light')) row?.querySelector('article')?.focus();
       return;
     }
 
@@ -86,6 +89,16 @@
     document.body.classList.remove('lp-invite-modal-open');
     lastTrigger?.focus();
   };
+
+  root.querySelector('[data-review-focus]')?.click();
+  const target=document.getElementById(location.hash.slice(1));
+  if(target && root.contains(target) && target.matches('.lp-owner-review article')){
+    target.focus();
+    target.scrollIntoView({block:'center'});
+  }
+  root.querySelectorAll('.lp-review-light.is-complete').forEach(light=>{
+    setTimeout(()=>light.remove(),4500);
+  });
 
   modal?.addEventListener('click',(event)=>{
     if(event.target.closest('[data-invite-modal-close]'))closeModal();
