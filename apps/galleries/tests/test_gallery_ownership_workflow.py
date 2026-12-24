@@ -35,7 +35,7 @@ class OwnershipWorkflowTests(TestCase):
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.ownership_revision, 1)
         self.assertEqual(GalleryClientOwner.objects.count(), 1)
-        self.assertEqual(Notification.objects.filter(recipient=self.studio, category=Notification.Category.GALLERY, title="Gallery ownership response", action_url=reverse("galleries:ownership_roster", args=[self.gallery.pk])).count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.studio, category=Notification.Category.GALLERY, title="Gallery ownership response", action_url=reverse("photographer_workspace:gallery_workspace", args=[self.gallery.pk]) + "?tab=client-access#invite-client").count(), 1)
 
     def test_decline_preserves_invitation(self):
         self.nominate_client()

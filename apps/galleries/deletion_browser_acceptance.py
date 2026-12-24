@@ -59,7 +59,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
 
     def submit_form(self, page, label, *, name=None, date=None, expected=200):
         section = page.locator("#gallery-deletion details").filter(
-            has=page.get_by_text(label, exact=True).and_(page.locator("summary, summary strong")))
+            has=page.get_by_text(label, exact=True).and_(page.locator("summary, summary strong, summary > span")))
         summary = section.locator("summary")
         # Reloading a #gallery-deletion receipt can already expand the request.
         summary.focus()

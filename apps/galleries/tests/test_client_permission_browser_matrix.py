@@ -30,6 +30,8 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
     serialized_rollback = True
 
     def setUp(self):
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         user = User.objects.create_user(
             email="browser-matrix-owner@example.com",
             password="BrowserMatrix!123",
@@ -106,8 +108,6 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
         self.context.close()
         self.browser.close()
         self._playwright.stop()
-        if self.photo.file:
-            self.photo.file.delete(save=False)
 
     def _db(self, operation):
         """Run synchronous Django ORM work outside Playwright's asyncio context."""
