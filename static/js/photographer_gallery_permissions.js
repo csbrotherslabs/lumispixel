@@ -73,9 +73,10 @@
   const dialog = root.querySelector('#ca-dialog');
   const invite = root.querySelector('#ca-invite');
   if (dialog.showModal) {
-    dialog.append(invite);
+    dialog.addEventListener('close', () => dialog.after(invite));
     root.querySelector('[data-open-invite]').addEventListener('click', event => {
       event.preventDefault();
+      dialog.append(invite);
       dialog.showModal();
       invite.elements.client_name.focus();
     });

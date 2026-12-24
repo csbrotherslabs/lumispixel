@@ -55,6 +55,23 @@ class GalleryWorkspaceRefreshTests(SimpleTestCase):
         self.assertNotIn('data-ai-discovery-url=', html)
         self.assertNotIn('name="purchase_prints"', html)
 
+    def test_invite_and_governed_actions(self):
+        with self.settings(GALLERY_OWNERSHIP_MANAGEMENT_ENABLED=True):
+            html = render_to_string("photographer_workspace/galleries/client_access.html", {
+                "gallery": {"pk": 3}, "can_send_invitations": True,
+                "stable_gallery_url": "https://example.test/gallery/", "csrf_token": "test-token",
+                "invitations": [
+                    {"pk": 7, "client_name": "A", "email": "a@example.test", "status": "active", "signal": "attention"},
+                    {"pk": 8, "client_name": "B", "email": "b@example.test", "status": "active", "registered_owner": True},
+                ],
+            })
+        self.assertIn('type="email" name="email"', html)
+        self.assertIn("Invite by email", html)
+        self.assertIn("lp-review-light is-attention", html)
+        self.assertIn('class="ca-idle"', html)
+        self.assertEqual(html.count("Nominate as owner"), 1)
+        self.assertIn("Review ownership", html)
+
     def test_store_print_permission_requires_edit_access(self):
         context = {"gallery": {"pk": 3}, "store": {"currency": "USD"}, "csrf_token": "test-token"}
         template = "photographer_workspace/galleries/store.html"

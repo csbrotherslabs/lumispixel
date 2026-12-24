@@ -121,7 +121,7 @@
   };
 
   root.addEventListener('click',(event)=>{
-    const toggle=event.target.closest('.lp-invite-controls')?.querySelector('[data-invite-actions-toggle]');
+    const toggle=event.target.closest('[data-invite-actions-toggle],.lp-review-light')?.closest('.lp-invite-controls')?.querySelector('[data-invite-actions-toggle]');
     if(toggle){
       const rowId=toggle.dataset.inviteActionsToggle;
       const row=document.getElementById(rowId);
@@ -186,7 +186,12 @@
     setTimeout(()=>{
       const panel=document.getElementById(light.getAttribute('aria-controls'));
       panel?.querySelector('[data-removal-complete]')?.remove();
-      light.remove();
+      const idle = document.createElement('span');
+      idle.className = 'ca-idle';
+      idle.setAttribute('role', 'img');
+      idle.title = 'No request alert';
+      idle.setAttribute('aria-label', idle.title);
+      light.replaceWith(idle);
     },4500);
   });
 

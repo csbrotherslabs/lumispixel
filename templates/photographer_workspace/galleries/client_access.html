@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_permissions.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
-<script src="{% static 'js/photographer_gallery_permissions.js?v=access4' %}" defer></script>
+<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=access6" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
-<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=5">
 <section class="lp-access lp-access-modern ca" id="gallery-access">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
@@ -38,7 +38,7 @@
     <dialog id="ca-dialog" aria-labelledby="ca-dialog-title">
       <header><h3 id="ca-dialog-title">{% if can_send_invitations %}Invite client{% else %}Add client{% endif %}</h3><button type="button" aria-label="Close" data-close>×</button></header>
     </dialog>
-    <form method="post" action="{% url 'galleries:prepare_client_gallery_invitation' gallery.pk %}" class="lp-invite-form" id="ca-invite">{% csrf_token %}<label>Client name<input name="client_name" placeholder="e.g. Avery Stone" required></label><label>Email address<input type="email" name="email" placeholder="avery@example.com" required></label><button class="lpw-btn lpw-btn-primary" type="submit"><i class="bi bi-person-plus" aria-hidden="true"></i>{% if can_send_invitations %}Send invitation{% else %}Add client{% endif %}</button><small>{% if can_send_invitations %}This sends a secure gallery invitation by email.{% else %}Clients are saved without email or access. Publish first, then send invitations.{% endif %}</small></form>
+    <form method="post" action="{% url 'galleries:prepare_client_gallery_invitation' gallery.pk %}" class="lp-invite-form" id="ca-invite" aria-label="Invite by email">{% csrf_token %}<label>Client name<input name="client_name" placeholder="e.g. Avery Stone" required></label><label>Email address<input type="email" name="email" placeholder="avery@example.com" required></label><button class="lpw-btn lpw-btn-primary" type="submit"><i class="bi bi-person-plus" aria-hidden="true"></i>{% if can_send_invitations %}Invite by email{% else %}Add client{% endif %}</button><small>{% if can_send_invitations %}This sends a secure gallery invitation by email.{% else %}Save the client now. Publish this gallery before sending an email invitation.{% endif %}</small></form>
     {% if unsent_invitation_count %}
     <div class="lp-permissions-save" role="status">
       <span>{{ unsent_invitation_count }} invitation{{ unsent_invitation_count|pluralize }} not sent.{% if not can_send_invitations %} Publish the gallery to send them.{% endif %}</span>
@@ -51,6 +51,11 @@
       <label><select aria-label="Invitation status" data-find-status><option value="">All statuses</option><option value="active">Accepted</option><option value="pending">Sent</option><option value="not_sent">Not sent</option><option value="disabled">Disabled</option></select></label>
       <button type="button" class="lpw-btn lpw-btn-outline" data-find-reset>Clear</button>
       <output aria-live="polite"></output>
+    </div>
+    {% endif %}
+    {% if invitations and ownership_enabled %}
+    <div class="ca-key" aria-label="Request indicators">
+      <span>Request status</span><span class="attention">Needs review</span><span class="waiting">Waiting</span><span class="complete">Completed</span><span class="idle">No alert</span>
     </div>
     {% endif %}
     <div class="lp-access-table" tabindex="0" role="region" aria-label="Client invitation list">
@@ -69,6 +74,8 @@
                           title="{% if invitation.signal == 'attention' %}Request requires your attention{% elif invitation.signal == 'waiting' %}Awaiting consent or clearance{% else %}Review completed{% endif %}">
                     <span class="visually-hidden">{% if invitation.signal == 'attention' %}Review client request{% elif invitation.signal == 'waiting' %}Awaiting consent or clearance{% else %}Review completed{% endif %} for {{ invitation.email }}</span>
                   </button>
+                {% elif ownership_enabled %}
+                  <span class="ca-idle" role="img" aria-label="No request alert" title="No request alert"></span>
                 {% endif %}
               </div></td>
             </tr>
@@ -77,12 +84,29 @@
                 <div class="lp-invite-actions-panel">
                   <div class="lp-invite-client-name"><span>Added</span><strong>{{ invitation.invited_at|date:"M j, Y" }}</strong></div>
                   <div class="lp-invite-action-buttons">
-                    {% if ownership_enabled %}{% if invitation.registered_owner %}<a class="lpw-btn lpw-btn-outline" href="{% url 'galleries:ownership_roster' gallery.pk %}">Review ownership</a>{% elif invitation.status == 'pending' or invitation.status == 'active' %}<form method="post" action="{% url 'galleries:nominate_owner' gallery.pk invitation.pk %}">{% csrf_token %}<button class="lpw-btn lpw-btn-outline" type="submit">Nominate as owner</button></form>{% endif %}{% endif %}
+                    {% if ownership_enabled %}
+                      {% if invitation.registered_owner %}
+                        <a class="lpw-btn lpw-btn-outline" href="{% url 'galleries:ownership_roster' gallery.pk %}">Review ownership</a>
+                      {% elif invitation.status == 'pending' or invitation.status == 'active' %}
+                        <form method="post" action="{% url 'galleries:nominate_owner' gallery.pk invitation.pk %}">{% csrf_token %}
+                          <button class="lpw-btn lpw-btn-outline ca-nominate" type="submit">Nominate as owner</button>
+                        </form>
+                      {% endif %}
+                    {% endif %}
                     {% if invitation.status != 'disabled' %}<button class="lpw-btn lpw-btn-outline" type="button" data-invite-confirm data-action="resend" data-action-label="{% if invitation.status == 'not_sent' %}Send invitation{% else %}Resend invitation{% endif %}" data-submit-label="{% if invitation.status == 'not_sent' %}Send{% else %}Resend{% endif %}" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}" data-resend-url="{% url 'galleries:resend_client_gallery_invitation' gallery.pk invitation.pk %}"{% if not can_send_invitations %} disabled{% endif %}>{% if invitation.status == 'not_sent' %}Send{% else %}Resend{% endif %}</button>{% endif %}
                     {% if invitation.status != 'not_sent' %}<button class="lpw-btn lpw-btn-outline" type="button" data-invite-confirm data-action="disable" data-action-label="Disable access" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}">Disable access</button>{% endif %}
                     <button class="lpw-btn lpw-btn-outline is-danger" type="button" data-invite-confirm data-action="remove" data-action-label="Remove invitation" data-client-name="{{ invitation.client_name|escape }}" data-invitation-id="{{ invitation.pk }}">Remove</button>
                   </div>
                 </div>
+                {% if not ownership_enabled %}
+                  <p class="ca-owner-note">Owner nomination is unavailable because ownership management is turned off.</p>
+                {% elif not invitation.registered_owner %}
+                  {% if invitation.status == 'not_sent' %}
+                    <p class="ca-owner-note">Send the invitation before nominating this client as an owner.</p>
+                  {% elif invitation.status == 'disabled' %}
+                    <p class="ca-owner-note">Owner nomination is unavailable while client access is disabled.</p>
+                  {% endif %}
+                {% endif %}
                 {% include "photographer_workspace/galleries/_invitation_reviews.html" with reviews=invitation.reviews %}
                 {% if invitation.removal %}{% include "photographer_workspace/galleries/_invitation_removal.html" with deletion=invitation.removal %}{% endif %}
               </td>
@@ -159,4 +183,4 @@
     <form method="post" id="lp-invite-confirm-form">{% csrf_token %}<input type="hidden" name="invitation_id" id="lp-invite-confirm-id"><input type="hidden" name="action" id="lp-invite-confirm-action"><div class="lp-invite-confirm-modal__actions"><button class="lpw-btn lpw-btn-outline" type="button" data-invite-modal-close>Cancel</button><button class="lpw-btn lpw-btn-primary" type="submit" id="lp-invite-confirm-submit">Confirm</button></div></form>
   </section>
 </div>
-<script src="{% static 'js/photographer_gallery_client_access.js' %}?v=review4" defer></script>
+<script src="{% static 'js/photographer_gallery_client_access.js' %}?v=review5" defer></script>

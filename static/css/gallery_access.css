@@ -136,7 +136,7 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 /* Scope type and table geometry to this panel, including the workspace shell. */
 #gallery-access {
   --ink:#16151a;--hint:#514f57;--line:#dad9dd;
-  width:100%;max-width:none;margin-inline:0;gap:14px;
+  width:100%;max-width:none;margin-inline:0;gap:clamp(18px,1.6vw,24px);
   background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(14px,1.5vw,24px);
 }
 #gallery-access :is(h2,h3,p){margin:0;line-height:1.32}
@@ -237,3 +237,47 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 }
 
 #gallery-access .ca-box :is(h4,.lp-permissions-protection h3){font-size:16px;font-weight:600;letter-spacing:normal}
+
+#gallery-access #invite-client > #ca-invite {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto;
+  align-items:end;gap:8px 14px;padding:16px;margin:16px 0;
+  background:#faf9fa;border:1px solid var(--line);border-radius:12px;
+}
+#gallery-access #ca-invite label{grid-template-rows:auto 44px;min-width:0;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--ink);margin:0}
+#gallery-access #ca-invite input{width:100%;min-width:0;height:44px;margin-top:0;background:white;color:var(--ink);font-size:16px}
+#gallery-access #ca-invite small{grid-column:1/-1;color:var(--hint);font-size:13px}
+#gallery-access .ca-key{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:16px 0 12px;color:var(--hint);font-size:13px}
+#gallery-access .ca-key span:first-child{font-weight:600;color:var(--ink)}
+#gallery-access .ca-key span[class]:before,#gallery-access .ca-idle:before{content:"";display:inline-block;border-radius:50%;width:9px;height:9px;margin-right:7px;background:#98a0ac}
+#gallery-access .ca-key span.attention:before{background:#e20c22}
+#gallery-access .ca-key span.waiting:before{background:#d48609}
+#gallery-access .ca-key span.complete:before{background:#10845c}
+#gallery-access .lp-invite-controls :is(.lp-review-light,.ca-idle){display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px}
+#gallery-access .ca-idle:before{margin:0}
+#gallery-access .lp-invite-controls .lp-invite-actions-toggle{flex:1 1 auto;min-width:98px}
+#gallery-access .ca-owner-note{font-size:14px;padding:10px 12px;color:var(--hint)}
+#gallery-access .lp-invite-actions-panel .lpw-btn,
+#gallery-access .lp-owner-review .lpw-btn,
+#gallery-access #ca-invite .lpw-btn{
+  background:#fff!important;color:#241e2c!important;border:1px solid #cbc7cf;
+  -webkit-text-fill-color:currentColor;min-height:44px;opacity:1;
+}
+#gallery-access .lp-invite-actions-panel :is(.is-danger,[data-action=disable]){color:#aa1128!important}
+#gallery-access .lp-invite-actions-panel .ca-nominate{border-color:#c49da4;color:#941126!important}
+#gallery-access :is(.lp-invite-actions-panel,.lp-owner-review,#ca-invite) .lpw-btn-primary{background:#b50921!important;color:white!important;border-color:#b50921}
+#gallery-access :is(.lp-invite-actions-panel,.lp-owner-review,#ca-invite) .lpw-btn:not(:disabled):hover{background:#f7edf0!important;color:#77091b!important}
+#gallery-access :is(.lp-invite-actions-panel,.lp-owner-review,#ca-invite) .lpw-btn:disabled{background:#edecef!important;color:#57525e!important;cursor:not-allowed}
+@media(max-width:900px){
+  #gallery-access #invite-client > #ca-invite{grid-template-columns:minmax(0,1fr);gap:12px}
+  #gallery-access #ca-invite>*{grid-column:1}
+  #gallery-access .ca-key{gap:8px 12px}
+  #gallery-access .ca-key span:first-child{width:100%}
+}
+
+#gallery-access .lp-review-light{position:relative;padding:0;border:0;background:transparent;overflow:visible}
+#gallery-access .lp-review-light .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+#gallery-access .lp-review-light:before{display:block;content:"";position:static;width:12px;height:12px;border-radius:50%}
+#gallery-access .lp-review-light.is-attention:before{background:#e20c22}
+#gallery-access .lp-review-light.is-waiting:before{background:#d48609}
+#gallery-access .lp-review-light.is-complete:before{background:#10845c}
+#gallery-access .lp-review-light:after{content:none}
