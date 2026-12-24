@@ -85,8 +85,10 @@ def invitation_reviews(request, gallery, invitations):
 
 def _attach_removal(request, gallery, by_email, owners, summary):
     from django.utils import timezone
-    from apps.galleries.deletion_ui import deletion_panel
+    from apps.galleries.deletion_ui import deletion_panel, deletion_review_enabled
 
+    if deletion_review_enabled(request.user) and request.user.pk not in owners:
+        summary["show_retention"] = True
     panel = deletion_panel(gallery, request.user, studio=True)
     if not panel:
         return

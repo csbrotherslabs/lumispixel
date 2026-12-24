@@ -97,3 +97,19 @@ class GalleryWorkspaceRefreshTests(SimpleTestCase):
         self.assertEqual(html.count("Nominate as owner"), 2)
         self.assertNotIn("ownership management is turned off", html)
         self.assertNotIn('id="gallery-deletion"', html)
+
+    def test_review_allows_retention_and_decline_without_execution(self):
+        from uuid import uuid4
+
+        for kind in ("", "photos", "albums"):
+            for approved in (False, True):
+                html = render_to_string("galleries/_deletion_panel.html", {
+                    "gallery": {"public_id": uuid4(), "retention_type": "indefinite"},
+                    "csrf_token": "test-token", "inline_review": True,
+                    "deletion": {"pk": 1, "studio": True, "asset_kind": kind, "selection": [],
+                                 "review": approved, "can_date": approved, "execution": False,
+                                 "revision": 1, "retained": False, "total": 2, "count": 2 if approved else 1},
+                })
+                self.assertEqual('value="set_retention"' in html, approved)
+                self.assertEqual('value="decline"' in html, approved)
+                self.assertNotIn('value="execute"', html)

@@ -349,3 +349,7 @@ Optional per-user registration supports the normal dev workspace using dedicated
 The named TLS development pool can enable ownership even when gallery media safety checks block deletion. No storage configuration, deletion criteria or nomination handlers changed. The diagnostic distinguishes deletion-only blockers. See [activation and rollback](GALLERY_ACTIVATION.md). Test with the real development server and an eligible verified client before acceptance.
 
 Ten activation tests, isolated Django template checks and Chromium nomination checks at 320, 390, 768, 900, 901, 1024, 1440 and 1920px passed. No nomination was sent. Integrated database validation remains pending.
+
+### Development request review and retention
+
+Ordinary settings now disable permanent execution unconditionally. The existing development pool supports ownership, gallery and selected-content requests and retention review with no storage changes. See [activation and rollback](GALLERY_ACTIVATION.md). Ten policy tests passed. Isolated template and browser checks covered review controls and retention dates at five widths. Four isolated execution attempts were rejected before mutation. Integrated PostgreSQL and end-to-end checks remain pending.

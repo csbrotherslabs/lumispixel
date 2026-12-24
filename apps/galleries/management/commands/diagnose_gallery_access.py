@@ -44,7 +44,9 @@ class Command(BaseCommand):
         self.stdout.write(json.dumps({
             "normal_settings": ordinary,
             "local_blockers": reasons,
-            "blockers_apply_to": "deletion_only" if management_enabled() and reasons and ordinary else "profile",
+            "blockers_apply_to": "permanent_execution" if (
+                ordinary and reasons and settings.GALLERY_ASSET_REMOVAL_ENABLED is True
+            ) else "profile",
             "stage_override": stage if ordinary else "separate_profile",
             "ownership": management_enabled(),
             "deletion_requests": settings.GALLERY_DELETION_REQUESTS_ENABLED is True,

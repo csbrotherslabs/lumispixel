@@ -27,7 +27,7 @@ class GalleryActivationTests(TestCase):
         self.assertTrue(all(type(value) is bool for value in result.values()))
 
     def test_local_default_and_rollback(self):
-        self.check_flags(self.local, True, True, True, True)
+        self.check_flags(self.local, True, True, True, False)
         self.env["LUMISPIXEL_GALLERY_STAGE"] = "off"
         self.check_flags(self.local)
         self.env["LUMISPIXEL_GALLERY_STAGE"] = "ownership"
@@ -38,18 +38,18 @@ class GalleryActivationTests(TestCase):
                         GALLERY_DELETION_EXECUTION_ENABLED="1", GALLERY_ASSET_REMOVAL_ENABLED="1",
                         GALLERY_OWNERSHIP_MANAGEMENT_ENABLED="1", GALLERY_DELETION_REQUESTS_ENABLED="1")
         self.check_flags(self.prod)
-        self.check_flags(self.local, True, True, True, True)
+        self.check_flags(self.local, True, True, True, False)
         for stage in ("off", "ownership", "requests", "review"):
             self.env["LUMISPIXEL_GALLERY_STAGE"] = stage
             self.check_flags(self.prod)
             self.check_flags(self.local, stage != "off", stage in ("requests", "review"), stage == "review")
 
-    def test_execution_requires_every_local_boundary(self):
+    def test_ordinary_development_never_enables_execution(self):
         for host in ("localhost", "127.0.0.1", "::1"):
-            self.check_flags(dict(self.local, database=dict(self.database, HOST=host)), True, True, True, True)
+            self.check_flags(dict(self.local, database=dict(self.database, HOST=host)), True, True, True, False)
         with patch.dict(self.env, {"LUMISPIXEL_GALLERY_STAGE": "review"}):
             self.check_flags(self.local, True, True, True)
-        self.check_flags(self.local, True, True, True, True)
+        self.check_flags(self.local, True, True, True, False)
 
     def test_unknown_stage_blocks_startup(self):
         self.env["LUMISPIXEL_GALLERY_STAGE"] = "execute"
@@ -102,7 +102,7 @@ class GalleryActivationTests(TestCase):
             identity, problems = development_identity(self.env, db)
             self.assertEqual(problems, [])
             path.return_value.write_text(identity, encoding="ascii")
-            self.check_flags(profile, True, True, True, True)
+            self.check_flags(profile, True, True, True, False)
             for change in (dict(HOST="other.invalid"), dict(NAME="other"), dict(USER="other"),
                            dict(OPTIONS={"sslmode": "disable"}), dict(OPTIONS={"sslmode":"require", "hostaddr":"other"})):
                 self.check_flags(dict(profile, database=dict(db, **change)))
@@ -118,7 +118,7 @@ class GalleryActivationTests(TestCase):
             self.check_flags(dict(profile, debug=False))
             self.check_flags(dict(profile, uploads="local"))
 
-    def test_development_pool_ownership_is_independent_of_storage(self):
+    def test_development_pool_review_is_independent_of_storage(self):
         self.env.update(DATABASE_URL="postgresql://client@direct.invalid/lumispixel-dev",
                         B2_BUCKET_NAME="lumispixel-production-media",
                         B2_SITE_BUCKET_NAME="lumispixel-dev-site-media",
@@ -128,11 +128,11 @@ class GalleryActivationTests(TestCase):
                   OPTIONS={"sslmode": "require", "application_name": "lumispixel-dev", "prepare_threshold": None})
         profile = dict(self.local, database=db, storage="b2", uploads="b2")
         self.assertIn("production_target_label", local_blockers(env=self.env, **profile))
-        self.check_flags(profile, True)
-        self.check_flags(dict(profile, storage="local", uploads="local"), True)
+        self.check_flags(profile, True, True, True, False)
+        self.check_flags(dict(profile, storage="local", uploads="local"), True, True, True, False)
         for stage in ("ownership", "requests", "review", "off"):
             with patch.dict(self.env, {"LUMISPIXEL_GALLERY_STAGE": stage}):
-                self.check_flags(profile, stage != "off")
+                self.check_flags(profile, stage != "off", stage in ("requests", "review"), stage == "review")
         for change in (dict(debug=False), dict(environment="prod"), dict(debug=False, environment="prod")):
             self.check_flags(dict(profile, **change))
         for overrides in (dict(PGSERVICE="other"), dict(DJANGO_SETTINGS_MODULE="config.settings_test"),

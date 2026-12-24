@@ -24,7 +24,7 @@ def _database_identity(env, database):
     return direct, active
 
 
-def _development_ownership(env, debug, database, environment):
+def _development_review(env, debug, database, environment):
     """Database-only permission for the named development pool, never media mutations."""
     if (debug is not True or environment != "dev"
             or database.get("ENGINE") != "django.db.backends.postgresql"
@@ -116,19 +116,14 @@ def local_blockers(*, env, debug, database, environment, storage, uploads):
 
 def gallery_flags(*, env, debug, database, environment, storage, uploads):
     stage = "off"
-    execution = False
-    ownership_only = False
     if env.get("DJANGO_SETTINGS_MODULE") == "config.settings":
         local = not local_blockers(env=env, debug=debug, database=database,
                                    environment=environment, storage=storage, uploads=uploads)
-        # This additional path never changes the deletion ceiling, pin or execution flag.
-        ownership_only = (not local and env.get("LUMISPIXEL_GALLERY_STAGE") != "off"
-                          and _development_ownership(env, debug, database, environment))
+        # Review is database-only. It grants no authority to remove files.
+        review_allowed = local or _development_review(env, debug, database, environment)
         production = debug is False and environment == "prod" and storage == "b2"
-        ceiling = "review" if local else PRODUCTION_CEILING if production else "off"
-        # Explicit rollout stages never enable execution, even in development.
-        execution = local and "LUMISPIXEL_GALLERY_STAGE" not in env
-        requested = env.get("LUMISPIXEL_GALLERY_STAGE", "review" if local else "off")
+        ceiling = "review" if review_allowed else PRODUCTION_CEILING if production else "off"
+        requested = env.get("LUMISPIXEL_GALLERY_STAGE", "review" if review_allowed else "off")
         if requested not in _STAGES:
             raise ImproperlyConfigured("Invalid LUMISPIXEL_GALLERY_STAGE.")
         # Never silently substitute a lesser set of privileges for an invalid rollout.
@@ -136,8 +131,8 @@ def gallery_flags(*, env, debug, database, environment, storage, uploads):
             stage = requested
 
     return {
-        "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED": stage != "off" or ownership_only,
+        "GALLERY_OWNERSHIP_MANAGEMENT_ENABLED": stage != "off",
         "GALLERY_DELETION_REQUESTS_ENABLED": stage in ("requests", "review"),
         "GALLERY_ASSET_REMOVAL_ENABLED": stage == "review",
-        "GALLERY_DELETION_EXECUTION_ENABLED": execution and stage == "review",
+        "GALLERY_DELETION_EXECUTION_ENABLED": False,
     }

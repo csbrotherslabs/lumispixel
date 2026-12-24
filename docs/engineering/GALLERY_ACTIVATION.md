@@ -2,11 +2,13 @@
 
 This supersedes the earlier all-off ordinary **local** default. Production remains locked off. The runtime reads the configuration at process startup. No data migration, owner backfill or administrative override is introduced.
 
-## Ownership on the existing development pool
+## Ownership and request review on the existing development pool
 
-With config.settings, DEBUG true and the dev environment, the named lumispixel-dev-pool PostgreSQL database can enable ownership independently of media storage. Existing database checks still apply, including TLS, approved options, no production database labels and no routing overrides. This assumes the configured development pool is dedicated to development. No B2 changes or storage registration are required for nomination. An explicit off override disables it.
+With config.settings, DEBUG true and the dev environment, the named lumispixel-dev-pool PostgreSQL database can enable ownership, deletion requests and content removal review independently of media storage. Existing database checks still apply, including TLS, approved options, no production database labels and no routing overrides. This assumes the configured development pool is dedicated to development. No B2 changes or storage registration are required for nomination or review. An explicit off override disables it.
 
-After restart, run `python manage.py diagnose_gallery_access`. When ownership is true and blockers_apply_to is deletion_only, storage blockers still prevent all three deletion-related flags. Check Client Access → Client invitations → Manage with a sent or accepted non-owner invitation. Confirm that Nominate as owner requires client acceptance. The existing owner review, transfer, withdrawal and stale consent invalidation controls remain in force. Do not use this profile to test permanent removal.
+After restart, run `python manage.py diagnose_gallery_access`. With no explicit stage expect ownership, deletion_requests and asset_removal true and execution false. Storage issues labeled permanent_execution do not prevent review. Permanent execution remains off even if storage checks pass.
+
+Registered owners start requests. The independent photographer sees retention in Client Access. After unanimous approval, open Manage for the requesting owner to set or extend the date or decline. A retention change cannot authorize execution. Existing restrictions for invalid selections, dates, schedules, eligibility and stale consent still apply.
 
 ## Windows development with separate remote PostgreSQL and B2
 
@@ -23,7 +25,7 @@ python manage.py check_gallery_governance --strict
 
 Require normal settings, debug on, dev storage, PostgreSQL with TLS, no routing overrides, separate development B2 gallery, site and private buckets with a dev or development name segment, and HTTPS storage. The supported pooled configuration includes prepare_threshold=None. Registration writes one SHA-256 fingerprint under the current user's .lumispixel/gallery-development.sha256. The input includes the direct and effective database identities, endpoint, region and bucket names. Passwords and keys are excluded. No live services are contacted by the fingerprint calculation. Registration refuses an existing file. A different Windows user must register separately. The ordinary local filesystem profile below needs no registration.
 
-On the next startup with no explicit stage all four flags should be true. Check the strict preflight before running the server on 127.0.0.1. Verify ownership and deletion only with disposable media. The off override takes precedence. To revoke registration stop affected processes, remove the fingerprint and restart. Verify deletion flags are off. Ownership may remain available on the named development pool unless the off override is set. Independently verify any changed targets before registering again. Never register production.
+On the next startup with no explicit stage only the first three capabilities should be on. Execution stays off. Check the strict preflight before running the server on 127.0.0.1. Verify ownership and deletion only with disposable media. The off override takes precedence. To revoke registration stop affected processes, remove the fingerprint and restart. Use the off override to disable all governance features on the named development pool. Independently verify any changed targets before registering again. Never register production.
 
 ## Normal Windows development with local storage
 
@@ -34,9 +36,9 @@ python manage.py check_gallery_governance --strict --settings=config.settings
 python manage.py runserver 127.0.0.1:8000 --settings=config.settings
 ```
 
-Expect all four flags true and no preflight blockers. Permanent operations affect this local database and its media. Only exercise them on disposable test galleries. The unregistered local filesystem default requires DEBUG, dev media, local gallery and user upload storage, PostgreSQL on localhost, 127.0.0.1 or ::1, database lumispixel_local, and no libpq routing overrides or unexpected connection options. Keep the server bound to loopback. A database name or host alone does not prove isolation. Verify the configured local service and avoid tunnels to shared databases. Do not relax checks for a mismatched profile.
+Expect ownership and both request flags true, execution false and no preflight blockers. The unregistered local filesystem default requires DEBUG, dev media, local gallery and user upload storage, PostgreSQL on localhost, 127.0.0.1 or ::1, database lumispixel_local, and no libpq routing overrides or unexpected connection options. Keep the server bound to loopback. A database name or host alone does not prove isolation. Verify the configured local service and avoid tunnels to shared databases. Do not relax checks for a mismatched profile.
 
-Open Client Access on a local test gallery as its photographer. Expand Manage for an eligible sent or accepted invitation. Verify nomination requires the client's acceptance, an existing owner has Review ownership, and unsent or disabled invitations cannot be nominated. Verify transfer acceptance, all-owner consent, stale approval rejection and independent photographer review for both photo removal and gallery deletion. Check that indefinite or unexpired retention blocks execution and required name and acknowledgment checks cannot be skipped. Confirm audit and cleanup on disposable media only. Use synthetic accounts only. For an off rehearsal set `LUMISPIXEL_GALLERY_STAGE=off` and restart. Verify a stale nomination POST is refused, reload the page and check that existing owners remain. Restore the local default by removing the override and restarting.
+Open Client Access on a local test gallery as its photographer. Expand Manage for an eligible sent or accepted invitation. Verify nomination requires the client's acceptance, an existing owner has Review ownership, and unsent or disabled invitations cannot be nominated. Verify transfer acceptance, all-owner consent, stale approval rejection and independent photographer review for both photo removal and gallery deletion. Check that indefinite or unexpired retention blocks execution and required name and acknowledgment checks cannot be skipped. Verify audit history and confirm no media cleanup was started by review. Use synthetic accounts only. For an off rehearsal set `LUMISPIXEL_GALLERY_STAGE=off` and restart. Verify a stale nomination POST is refused, reload the page and check that existing owners remain. Restore the local default by removing the override and restarting.
 
 ## Release policy
 
@@ -44,13 +46,13 @@ LUMISPIXEL_GALLERY_STAGE is the only ordinary rollout input. Valid values are ca
 
 | Stage | Ownership | Deletion requests | Asset removal review | Permanent execution |
 | --- | --- | --- | --- | --- |
-| Unset on verified local development | On | On | On | On |
+| Unset on verified local development | On | On | On | Off |
 | off | Off | Off | Off | Off |
 | ownership | On | Off | Off | Off |
 | requests | On | On | Off | Off |
 | review | On | On | On | Off |
 
-Only the verified local default permits execution. Setting review explicitly disables execution while keeping both request paths active. Nonmatching profiles stay off. Production defaults to off and PRODUCTION_CEILING is off. A future rollout requires separately reviewed code raising that ceiling, an approved environment stage and a restart. No explicit stage authorizes permanent execution. Keep the existing purpose-built isolated test and UAT profiles separate.
+Ordinary settings always disable execution, including on previously registered targets. The isolated UAT deletion rehearsal is separate. Nonmatching profiles stay off. Production defaults to off and PRODUCTION_CEILING is off. A future rollout requires separately reviewed code raising that ceiling, an approved environment stage and a restart. No explicit stage authorizes permanent execution. Keep the existing purpose-built isolated test and UAT profiles separate.
 
 ## Deploy with production disabled
 

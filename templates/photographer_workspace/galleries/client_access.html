@@ -33,6 +33,16 @@
   {% endif %}
   <section class="lp-access-panel lp-invitations" id="invite-client" data-activity-url="{% url 'galleries:invitation_activity' gallery.pk %}">
     <header class="ca-invitation-heading"><div><span class="lp-access-panel__icon"><i class="bi bi-envelope"></i></span><div><h3>Client invitations{% if review_summary.count %} <span class="lp-review-count">{{ review_summary.count }} pending</span>{% endif %}</h3><p>Manage invited clients, their roles and access to this gallery.</p></div></div></header>
+    {% if review_summary.show_retention and not review_summary.has_removal %}
+      <p class="ca-owner-note" role="note">
+        <strong>Gallery retention</strong> ·
+        {% if gallery.scheduled_deletion_at %}Review the scheduled deletion settings.
+        {% elif gallery.retention_type == "until_date" and gallery.retention_until %}Retained through {{ gallery.retention_until|date:"F j, Y" }}.
+        {% elif gallery.retention_type == "indefinite" %}Retained indefinitely.
+        {% else %}Review the gallery retention policy.{% endif %}
+        You can set or extend the date during photographer review after all registered owners approve a request.
+      </p>
+    {% endif %}
     {% if review_summary.count %}<noscript><a href="{% url 'galleries:ownership_roster' gallery.pk %}">Review pending requests without JavaScript</a></noscript>{% endif %}
     {% if review_summary.closed_link %}<p role="status">This removal request is no longer available for review.</p>{% endif %}
     <dialog id="ca-dialog" aria-labelledby="ca-dialog-title">
