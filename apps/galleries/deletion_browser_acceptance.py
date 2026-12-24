@@ -85,6 +85,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
 
     def test_two_owners_stale_studio_form_and_private_execution_receipt(self):
         from playwright.sync_api import sync_playwright
+        self.gallery.photographer.onboarding_completed = True
+        self.gallery.photographer.save(update_fields=["onboarding_completed"])
         GalleryClientOwner.objects.create(gallery=self.gallery, user=self.other)
         self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
         self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
@@ -112,8 +114,17 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.submit_form(other, "Approve deletion")
             studio.goto(self.live_server_url + self.studio_url)
             self.submit_form(studio, "Delete gallery permanently", name=self.gallery.name)
+            self.assertEqual(studio.url, self.live_server_url + reverse("photographer_workspace:all_galleries"))
+            notice = studio.locator("[data-app-alert]").filter(has_text="Gallery deleted. Media cleanup is queued.")
+            notice.wait_for(state="visible")
+            notice.wait_for(state="detached", timeout=15000)
+            studio.reload()
+            self.assertEqual(notice.count(), 0)
+            completed = GalleryDeletionRequest.objects.get(gallery_public_id=self.gallery.public_id, status="executed")
+            receipt = self.live_server_url + reverse("galleries:deletion_receipt", args=[completed.pk])
+            self.assertTrue(studio.goto(receipt).ok)
             self.assertTrue(studio.get_by_role("heading", name="Gallery removed").is_visible())
-            self.assertEqual(owner.goto(studio.url).status, 404)
+            self.assertEqual(owner.goto(receipt).status, 404)
             dispatch.assert_called_once_with(retry=False)
             browser.close()
         self.assertEqual(self.errors, [])

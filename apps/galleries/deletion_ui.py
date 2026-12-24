@@ -136,6 +136,9 @@ def browser_result(view):
             return render(request, "galleries/deletion_result.html", {"unavailable": True}, status=response.status_code)
         data = json.loads(response.content)
         executed = data.get("status") == "executed"
+        if executed and "public_id" in kwargs and "asset_kind" not in data:
+            messages.success(request, "Gallery deleted. Media cleanup is queued.")
+            return redirect("photographer_workspace:all_galleries")
         if executed and not (inline and data.get("asset_kind") in ("photos", "albums")):
             return redirect("galleries:deletion_receipt", request_id=data["request_id"])
         if "invitation_id" in kwargs:
