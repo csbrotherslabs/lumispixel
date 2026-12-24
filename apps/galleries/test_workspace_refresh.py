@@ -39,6 +39,9 @@ class GalleryWorkspaceRefreshTests(SimpleTestCase):
             "review_summary": {"owners": 1},
             "csrf_token": "test-token",
         })
+        for section in ("ca-permissions", "client-share"):
+            self.assertIn(f'<details open class="ca-box" id="{section}">', html)
+        self.assertIn('aria-label="Client invitation list"', html)
         self.assertNotIn('role="tablist"', html)
         self.assertNotIn('class="gw-jump"', html)
         self.assertLess(html.index('id="invite-client"'), html.index('id="ca-permissions"'))

@@ -113,3 +113,22 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
   .ca .lp-invite-actions-panel{align-items:stretch;flex-direction:column}
   .ca .lp-invite-controls{grid-template-columns:minmax(0,1fr) auto}
 }
+
+@media (min-width:901px) {
+  .ca .lp-invitations .lp-access-table {
+    max-height:min(45vh,370px);
+    overflow:auto;
+    scroll-padding-block:52px 12px;
+  }
+  .ca .lp-invitations .lp-access-table:focus-visible {
+    outline:2px solid var(--red);
+    outline-offset:3px;
+  }
+  .ca .lp-invitations .lp-access-table thead th {
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:#f8f7f8;
+    box-shadow:0 1px var(--line);
+  }
+}

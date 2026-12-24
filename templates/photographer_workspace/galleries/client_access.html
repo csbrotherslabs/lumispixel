@@ -9,7 +9,7 @@
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/photographer_gallery_permissions.js?v=access4' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
-<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}">
+<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=2">
 <section class="lp-access lp-access-modern ca">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
@@ -53,7 +53,7 @@
       <output aria-live="polite"></output>
     </div>
     {% endif %}
-    <div class="lp-access-table">
+    <div class="lp-access-table" tabindex="0" role="region" aria-label="Client invitation list">
       <table>
         <thead><tr><th>Client</th><th>Role</th><th>Last Access</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
@@ -97,7 +97,7 @@
     {% if review_summary.unmatched_removal %}{% include "photographer_workspace/galleries/_invitation_removal.html" with deletion=review_summary.unmatched_removal %}{% endif %}
   </section>
   <form method="post" id="client-access-settings" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access">
-    <details class="ca-box" id="ca-permissions">
+    <details open class="ca-box" id="ca-permissions">
       <summary><i class="bi bi-lock"></i> Permissions &amp; protection <small>Downloads, expiration and watermarks</small></summary>
       <div class="lp-access-panel__section">
         <header><div><span class="lp-access-panel__icon"><i class="bi bi-sliders"></i></span><div><h3 id="client-permissions">Client permissions</h3><p>Choose what clients can do in this gallery.</p></div></div></header>
@@ -118,7 +118,7 @@
       <button type="button" class="ca-text" data-permissions-reset>Reset to defaults</button>
     </details>
   </form>
-  <details class="ca-box" id="client-share">
+  <details open class="ca-box" id="client-share">
     <summary><i class="bi bi-qr-code"></i> Sharing &amp; QR code <small>Copy the gallery link or download a QR code</small></summary>
     <div class="lp-gallery-qr-card">
     <div class="lp-gallery-qr-card__preview"><img src="{{ stable_qr_png }}" alt="QR code for {{ gallery.name }}" width="220" height="220"></div>
