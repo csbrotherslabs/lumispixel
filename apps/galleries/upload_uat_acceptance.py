@@ -34,9 +34,17 @@ class DispatchTests(SimpleTestCase):
                 enqueue_after_commit(task, 2)
                 with self.settings(GALLERY_STORAGE_BACKEND="b2"):
                     enqueue_after_commit(task, 3)
-        self.assertEqual(submit.call_count, 1)
-        self.assertEqual(submit.call_args.args[1:], (task, 2))
-        task.delay.assert_called_with(3)
+            with self.settings(SETTINGS_MODULE="config.settings_gallery_uat_delete"):
+                enqueue_after_commit(task, 4)
+                with self.settings(GALLERY_UAT_ISOLATED=False):
+                    enqueue_after_commit(task, 5)
+                with self.settings(DEBUG=False):
+                    enqueue_after_commit(task, 6)
+                with self.settings(GALLERY_STORAGE_BACKEND="b2"):
+                    enqueue_after_commit(task, 7)
+        self.assertEqual(submit.call_count, 2)
+        self.assertEqual([c.args[1:] for c in submit.call_args_list], [(task, 2), (task, 4)])
+        self.assertEqual([c.args for c in task.delay.call_args_list], [(1,), (3,), (5,), (6,), (7,)])
         self.assertTrue(all(call.kwargs["robust"] for call in commit.call_args_list))
 
 

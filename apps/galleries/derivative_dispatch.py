@@ -20,7 +20,7 @@ def _generate(task, pk):
 def enqueue_after_commit(task, pk):
     if (getattr(settings, "GALLERY_UAT_ISOLATED", False) is True
             and settings.DEBUG and settings.GALLERY_STORAGE_BACKEND == "local"
-            and settings.SETTINGS_MODULE == "config.settings_gallery_uat"):
+            and settings.SETTINGS_MODULE in ("config.settings_gallery_uat", "config.settings_gallery_uat_delete")):
         transaction.on_commit(lambda: _worker.submit(_generate, task, pk), robust=True)
     else:
         transaction.on_commit(lambda: task.delay(pk), robust=True)
