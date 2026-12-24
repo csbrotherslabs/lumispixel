@@ -357,3 +357,8 @@ Ordinary settings now disable permanent execution unconditionally. The existing 
 ### Client Access review indicators and invitation sizing — 2026-12-24
 
 Photographer review triggers the tab and invitation indicators even during retention. Pending consent remains a waiting state. Execution and storage policy are unchanged. Desktop measures the first 20 matching clients including expanded details. Mobile retains page scrolling. Isolated Chromium checks covered 1, 19, 20 and 21 matches, responsive layouts and animations. Integrated database browser tests remain pending.
+
+
+### Gallery navigation alert — 2026-12-24
+
+The Client Access light sits outside the upper right corner with extra space for the pulse. Isolated Chromium checks covered active and inactive tabs from 320 to 1536 pixels. Review rules and navigation spacing between tabs are unchanged.
