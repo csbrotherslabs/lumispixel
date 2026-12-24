@@ -301,3 +301,13 @@ Manual synthetic acceptance passed through 6H per owner. Reviewed a936293e on PR
 ### C.8 integrated regression corrections
 
 The 135 focused tests passed on cb007aed. Both previously failing browser cases passed. The IW15 rehearsal now verifies the 0042 successor and restores current migration leaves. One client card position comparison sampled across a scroll and now compares the same edges synchronously. Isolate the remaining private media fixtures and target the current commit dispatcher in scheduling tests following the full SQLite run. Final qualification requires a clean rerun on the new head.
+
+## Gallery workspace refresh — 2026-12-24
+
+Feature branch `feature/gallery-client-access-store-and-photographer-links` from dev `70f6a463`. Pending integrated validation and owner review.
+
+- Client Access includes section navigation and local invitation filters. Verify search, reset, live status changes and the existing consent and retention controls with an expanded invitation.
+- Use Photos after upload for review, cover selection and organization. Retouch externally and upload a separate copy today. Reserve Photos → Preview → Edit for future non-destructive adjustments. Keep original replacement protections intact.
+- Store previews the saved active physical catalog under financial view permissions. Verify draft, empty, expired and enabled states and cross-studio isolation. Client access still requires gallery access, purchase permission and an enabled, unexpired store with eligible products. Preview creates no order and provides no checkout.
+- Verify published website buttons in all four designs, client cards and ownership details. Unpublished names remain text.
+- Isolated template and Chromium checks covered 320, 390, 768, 1024 and 1440 px. Run the Django gallery, dashboard and client suites in the complete checkout before acceptance.

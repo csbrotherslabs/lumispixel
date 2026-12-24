@@ -196,10 +196,19 @@ def _client_gallery_queryset(user):
 
 
 def _prepare_gallery_cards(queryset):
-    invitations = list(queryset)
+    from django.db.models import F
+    from apps.photographers.publishing import THEME_DEFINITIONS, publication_account_allowed
+
+    invitations = list(queryset.annotate(
+        published_theme=F("gallery__photographer__website_profile__theme_content___published_website__theme")
+    ))
     for invitation in invitations:
         invitation.account_access_url = reverse("galleries:client_account_gallery_access", args=[invitation.pk])
         photographer = invitation.gallery.photographer
+        invitation.studio_url = ""
+        if (isinstance(invitation.published_theme, str) and invitation.published_theme in THEME_DEFINITIONS
+                and publication_account_allowed(photographer.user)):
+            invitation.studio_url = reverse("public-photographer-website", kwargs={"slug": photographer.slug})
         invitation.studio_name = photographer.business_name or photographer.display_name or photographer.user.display_name
     return invitations
 

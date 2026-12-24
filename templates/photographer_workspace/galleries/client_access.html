@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/photographer_gallery_permissions.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
 <section class="lp-access lp-access-modern">
   <header class="lp-access-head">
     <div>
@@ -22,6 +23,11 @@
     </div>
   </header>
 
+  <nav class="gw-jump" aria-label="Client access sections">
+    <a href="#client-access-settings"><i class="bi bi-eye"></i>{{ gallery.get_visibility_display }}</a>
+    <a href="#client-permissions">Permissions</a><a href="#client-protection">Protection</a>
+    <a href="#client-share">Link &amp; QR code</a><a href="#invite-client">Invitations ({{ invitations|length }})</a>
+  </nav>
   <form method="post" id="client-access-settings" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access">
     <section class="lp-access-panel">
       <div class="lp-access-panel__section">
@@ -34,11 +40,11 @@
       </div>
 
       <div class="lp-access-panel__section">
-        <header><div><span class="lp-access-panel__icon"><i class="bi bi-sliders"></i></span><div><h3>Client permissions</h3><p>Choose what clients can do in this gallery.</p></div></div></header>
+        <header><div><span class="lp-access-panel__icon"><i class="bi bi-sliders"></i></span><div><h3 id="client-permissions">Client permissions</h3><p>Choose what clients can do in this gallery.</p></div></div></header>
         <div class="lp-permission-groups">{% for group in permission_groups %}<section class="lp-permission-group"><h4>{{ group.title }}</h4><div class="lp-toggle-grid">{% for name,label,icon,checked in group.items %}<label><span><span class="lp-permission-icon"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span><span>{{ label }}{% if name == 'download_originals' %}<small>Full-resolution originals</small>{% endif %}</span></span><input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}><i aria-hidden="true"></i></label>{% endfor %}</div></section>{% endfor %}</div>
       </div>
 
-      <section class="lp-permissions-protection">
+      <section class="lp-permissions-protection" id="client-protection">
         <h3>Protection &amp; availability</h3>
         <div class="lp-access-advanced__body">
           <section class="lp-protection-expiration"><h4>Expiration</h4><div class="lp-access-fields"><label>Gallery access ends<input type="date" name="expiration_date" value="{{ gallery.expires_at|date:'Y-m-d' }}"></label><label>Downloads end<input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"></label><label class="lp-inline-toggle"><span>Lock gallery at expiration<small>Automatically close access on that date.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
@@ -58,7 +64,7 @@
   {% include "photographer_workspace/galleries/components/ai_photo_discovery.html" %}
   <script src="{% static 'js/photographer_gallery_ai_discovery.js' %}" defer></script>
 
-  <section class="lp-access-panel lp-gallery-qr-card">
+  <section class="lp-access-panel lp-gallery-qr-card" id="client-share">
     <div class="lp-gallery-qr-card__preview"><img src="{{ stable_qr_png }}" alt="QR code for {{ gallery.name }}" width="220" height="220"></div>
     <div class="lp-gallery-qr-card__body"><span class="lp-contract-eyebrow">Gallery Link &amp; QR Code</span><h3>Share this gallery anywhere</h3><p>This QR code points to the gallery’s permanent LumisPixel address. Storage links and temporary image URLs are never embedded in the code.</p><div class="lp-gallery-qr-card__url"><input id="stable-gallery-url" value="{{ stable_gallery_url }}" readonly onclick="this.select()"><button type="button" data-copy-stable-gallery><i class="bi bi-copy"></i>Copy Link</button></div><div class="lp-gallery-qr-card__actions"><a href="{{ stable_qr_png }}" download="{{ gallery.slug }}-qr.png"><i class="bi bi-download"></i>Download PNG</a><a href="{{ stable_qr_svg }}" download="{{ gallery.slug }}-qr.svg"><i class="bi bi-filetype-svg"></i>Download SVG</a><button type="button" data-print-stable-qr><i class="bi bi-printer"></i>Print QR</button></div><small>Clients can see this QR inside their gallery only while <strong>Share Gallery</strong> is enabled.</small></div>
   </section>
@@ -77,12 +83,20 @@
       {% if can_send_invitations %}<form method="post" action="{% url 'galleries:send_saved_gallery_invitations' gallery.pk %}">{% csrf_token %}<button type="submit" class="lp-button lp-button--primary lp-button--sm">Send invitations ({{ unsent_invitation_count }})</button></form>{% endif %}
     </div>
     {% endif %}
+    {% if invitations %}
+    <div class="gw-find" hidden>
+      <label>Find a client<input type="search" placeholder="Name or email" autocomplete="off" data-find-client></label>
+      <label>Invitation status<select data-find-status><option value="">All statuses</option><option value="active">Accepted</option><option value="pending">Sent</option><option value="not_sent">Not sent</option><option value="disabled">Disabled</option></select></label>
+      <button type="button" class="lpw-btn lpw-btn-outline" data-find-reset>Clear</button>
+      <output aria-live="polite"></output>
+    </div>
+    {% endif %}
     <div class="lp-access-table">
       <table>
         <thead><tr><th>Email</th><th>Last Access</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           {% for invitation in invitations %}
-            <tr data-invite-row="{{ invitation.pk }}">
+            <tr data-client-name="{{ invitation.client_name }}" data-invite-row="{{ invitation.pk }}">
               <td>{{ invitation.email }}{% if invitation.registered_owner %} <span class="lp-owner-tag">Owner</span>{% endif %}</td>
               <td data-invite-access>{{ invitation.last_access_at|timesince|default:"Never" }}{% if invitation.last_access_at %} ago{% endif %}</td>
               <td><span class="lp-invite-status is-{{ invitation.status }}"><i></i>{{ invitation.get_status_display }}</span></td>

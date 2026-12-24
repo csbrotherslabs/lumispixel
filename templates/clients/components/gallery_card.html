@@ -37,6 +37,7 @@
                   </div>
                 </details>
               </div>
+              <div class="gw-credit">{% include "galleries/components/studio_home.html" with name=invitation.studio_name url=invitation.studio_url only %}</div>
               <div class="client-hub__gallery-facts"><div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ invitation.gallery.image_count }}</strong><small>Photos</small></span></div><div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ invitation.gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div></div>
             </div>
             <dl>

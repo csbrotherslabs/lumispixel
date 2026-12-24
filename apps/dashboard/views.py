@@ -2069,8 +2069,10 @@ def gallery_workspace(request, pk):
         store = consistent(GalleryStore.objects.filter(gallery=gallery, photographer=request.studio)).first() if can_view_commerce else None
         if store is None:
             store = GalleryStore(gallery=gallery, photographer=request.studio, name=f"{gallery.name} Store")
-        store_form = StoreSettingsForm(request.POST or None, instance=store, prefix="store")
-        discount_form = DiscountCodeForm(request.POST or None, prefix="discount")
+        store_form = StoreSettingsForm(request.POST if is_post and request.POST.get("action") == "save_store" else None,
+                                      instance=store, prefix="store")
+        discount_form = DiscountCodeForm(request.POST if is_post and request.POST.get("action") == "add_discount" else None,
+                                         prefix="discount")
     if is_post or tab == "settings":
         settings_form = GallerySettingsForm(request.POST or None, request.FILES or None, instance=settings,
                                             photographer=request.studio, prefix="settings")
@@ -2309,6 +2311,18 @@ def gallery_workspace(request, pk):
     elif tab == "store":
         safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
         safe_products = consistent(StoreProduct.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else StoreProduct.objects.none()
+        from apps.galleries.print_catalog import print_catalog
+        catalog = print_catalog(safe_products)
+        if not is_post and request.GET.get("preview") == "prints":
+            return render(request, "galleries/client_print_store.html", {
+                "gallery": gallery, "store": store, "products": catalog, "studio_preview": True,
+            })
+        context.update(
+            print_count=catalog.count(),
+            print_permission=GalleryPermission.objects.filter(gallery=gallery, purchase_prints=True).exists(),
+            store_expired=bool(store.expires_at and store.expires_at <= timezone.now()),
+            gallery_published=gallery.status in (Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED),
+        )
         paid = Q(payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED])
         totals = safe_orders.aggregate(
             revenue=Coalesce(Sum("total", filter=paid), Value(Decimal("0.00")), output_field=DecimalField(max_digits=10, decimal_places=2)),
