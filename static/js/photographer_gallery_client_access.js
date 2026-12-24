@@ -58,7 +58,7 @@
       toggle.setAttribute('aria-expanded',String(willOpen));
       toggle.parentElement.querySelector('.lp-review-light')?.setAttribute('aria-expanded',String(willOpen));
       if(row)row.hidden=!willOpen;
-      if(willOpen && event.target.closest('.lp-review-light')) row?.querySelector('article')?.focus();
+      if(willOpen && event.target.closest('.lp-review-light')) (row?.querySelector('.gd-panel[data-priority]') || row?.querySelector('article, .gd-panel'))?.focus();
       return;
     }
 
@@ -92,12 +92,16 @@
 
   root.querySelector('[data-review-focus]')?.click();
   const target=document.getElementById(location.hash.slice(1));
-  if(target && root.contains(target) && target.matches('.lp-owner-review article')){
+  if(target && root.contains(target) && target.matches('.lp-owner-review article, .lp-removal-review .gd-panel') && !target.closest('[hidden]')){
     target.focus();
     target.scrollIntoView({block:'center'});
   }
   root.querySelectorAll('.lp-review-light.is-complete').forEach(light=>{
-    setTimeout(()=>light.remove(),4500);
+    setTimeout(()=>{
+      const panel=document.getElementById(light.getAttribute('aria-controls'));
+      panel?.querySelector('[data-removal-complete]')?.remove();
+      light.remove();
+    },4500);
   });
 
   modal?.addEventListener('click',(event)=>{

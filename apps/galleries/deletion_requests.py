@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from .account_views import available_invitations_for_user
 from .activity import log_gallery_activity
-from .deletion_ui import browser_result
+from .deletion_ui import browser_result, invitation_review_url
 from .models import Gallery, GalleryActivity, GalleryClientOwner, GalleryDeletionDecision, GalleryDeletionEvent, GalleryDeletionRequest
 from .ownership import ownership_access_available
 
@@ -224,6 +224,15 @@ def decide_gallery_deletion(request, invitation_id, request_id):
             proposal.status = status.REVIEW
             proposal.save(update_fields=["status"])
             _record(gallery, proposal, GalleryDeletionEvent.Kind.REVIEW)
+            from apps.notifications.models import Notification
+            from apps.notifications.services import notify_user
+            if gallery.photographer.user_id not in roster:
+                notify_user(
+                    recipient=gallery.photographer.user, category=Notification.Category.GALLERY,
+                    title="Content removal review" if proposal.asset_scope is not None else "Gallery deletion review",
+                    message="All registered owners have approved. Review the request in Client Invitations.",
+                    action_url=invitation_review_url(gallery.pk, proposal.pk), action_label="Review request",
+                )
     return _receipt(proposal)
 
 

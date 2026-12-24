@@ -161,6 +161,9 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
     def test_asset_consent_preserves_gallery_and_album_originals(self):
         from playwright.sync_api import sync_playwright
         from .models import Album, AlbumPhoto
+        self.gallery.photographer.onboarding_completed = True
+        self.gallery.photographer.save(update_fields=["onboarding_completed"])
+        workspace = reverse("photographer_workspace:gallery_workspace", args=[self.gallery.pk]) + "?tab=client-access"
         self.gallery.retention_type = Gallery.RetentionType.UNTIL_DATE
         self.gallery.retention_until = timezone.localdate() - timedelta(days=1)
         self.gallery.image_count = 1
@@ -188,6 +191,16 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 studio = self.visit(browser, self.studio, self.studio_url)
                 self.assertIn(label, studio.locator("#gallery-deletion").inner_text())
                 self.assertEqual(studio.get_by_text("Delete gallery permanently", exact=True).count(), 0)
+                inline = self.visit(browser, self.studio, workspace)
+                self.assertTrue(inline.locator(".lp-tab-attention").is_visible())
+                inline.locator(".lp-review-light.is-attention").click()
+                scope = inline.locator(f"#invite-actions-{self.invite.pk} #gallery-deletion")
+                self.assertTrue(scope.is_visible())
+                self.assertIn(label, scope.inner_text())
+                self.assertEqual(scope.locator('[name="asset_token"]').first.get_attribute("value"),
+                                 studio.locator('[name="asset_token"]').first.get_attribute("value"))
+                self.assertEqual(scope.get_by_text("Delete gallery permanently", exact=True).count(), 0)
+                inline.close()
                 self.submit_form(studio, "Remove selected " + kind, name=self.gallery.name)
                 self.assertTrue(studio.get_by_role("heading", name="Selection removed").is_visible())
                 if kind == "albums":
@@ -635,3 +648,45 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.assertEqual(list(self.gallery.client_owners.values_list("user_id", flat=True)), [self.other.pk])
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.ownership_revision, 1)
+
+    def test_inline_gallery_removal_retention_and_decline(self):
+        from playwright.sync_api import sync_playwright
+        from apps.notifications.models import Notification
+
+        self.gallery.photographer.onboarding_completed = True
+        self.gallery.photographer.save(update_fields=["onboarding_completed"])
+        workspace = reverse("photographer_workspace:gallery_workspace", args=[self.gallery.pk]) + "?tab=client-access"
+        proposal = self.submit()
+        studio = Client()
+        studio.force_login(self.studio)
+        response = studio.get(workspace)
+        self.assertContains(response, "lp-review-light is-waiting")
+        self.assertNotContains(response, 'name="gallery_name"')
+        self.assertNotContains(response, 'value="decline"')
+        with self.settings(GALLERY_DELETION_REQUESTS_ENABLED=False):
+            self.assertNotContains(studio.get(workspace), 'id="gallery-deletion"')
+        self.client.post(reverse("galleries:decide_gallery_deletion", args=[self.invite.pk, proposal.pk]),
+                         {"decision": "approve", "confirm": "yes", "ownership_revision": "0"})
+        url = workspace + f"&removal={proposal.pk}#gallery-deletion"
+        self.assertTrue(Notification.objects.filter(recipient=self.studio, action_url=url).exists())
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = self.visit(browser, self.studio, url)
+            panel = page.locator(f"#invite-actions-{self.invite.pk} #gallery-deletion")
+            self.assertTrue(panel.is_visible())
+            self.assertEqual(page.locator(f"#invite-actions-{self.second.pk} #gallery-deletion").count(), 0)
+            self.assertEqual(panel.locator('[name="gallery_name"]').count(), 0)
+            for width in (320, 390, 768, 1280):
+                page.set_viewport_size({"width": width, "height": 900})
+                self.assertTrue(panel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
+            decline = panel.locator("details").filter(has_text="Decline request")
+            decline.locator("summary").click()
+            decline.get_by_role("checkbox").check()
+            with page.expect_navigation():
+                decline.get_by_role("button").click()
+            self.assertIn("tab=client-access", page.url)
+            self.assertEqual(page.locator(".lp-review-count").count(), 0)
+            browser.close()
+        self.assertEqual(self.errors, [])
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, "declined")

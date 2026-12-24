@@ -1,6 +1,6 @@
 <form method="post" action="{{ endpoint }}" class="gd-form">
   {% csrf_token %}
-  <input type="hidden" name="presentation" value="ownership">
+  <input type="hidden" name="presentation" value="{% if inline_review %}invitations{% else %}ownership{% endif %}">
   <input type="hidden" name="ownership_revision" value="{{ deletion.revision|stringformat:'d' }}">
   {% if deletion.asset_token %}<input type="hidden" name="asset_token" value="{{ deletion.asset_token }}">{% endif %}
   {% if decision %}<input type="hidden" name="decision" value="{{ decision }}">{% endif %}

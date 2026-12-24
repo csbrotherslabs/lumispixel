@@ -77,4 +77,67 @@ def invitation_reviews(request, gallery, invitations):
                 invite.focused = True
         else:
             unmatched.append(item)
-    return {"count": len(pending), "owners": len(owners), "unmatched": unmatched}
+    summary = {"count": len(pending), "owners": len(owners), "unmatched": unmatched,
+               "attention": any(not getattr(item, "waiting", False) for item in pending)}
+    _attach_removal(request, gallery, by_email, owners, summary)
+    return summary
+
+
+def _attach_removal(request, gallery, by_email, owners, summary):
+    from django.utils import timezone
+    from apps.galleries.deletion_ui import deletion_panel
+
+    panel = deletion_panel(gallery, request.user, studio=True)
+    if not panel:
+        return
+    focused = request.GET.get("removal")
+    current = panel.get("pk")
+    recent = (panel.get("outcome") in ("declined", "executed") and panel.get("closed")
+              and (timezone.now() - panel["closed"]).total_seconds() < 30)
+    if not current and not panel.get("stale") and not recent:
+        if focused:
+            summary["closed_link"] = True
+        return
+    summary["has_removal"] = True
+    owner = owners.get(panel.get("requested_by"))
+    invite = by_email.get(owner.email.lower()) if owner else None
+    if current or panel.get("stale"):
+        summary["count"] += 1
+        attention = bool(panel.get("review") and not panel.get("retained") and not panel.get("unavailable"))
+        summary["attention"] |= attention
+        if invite:
+            if attention or getattr(invite, "signal", None) != "attention":
+                invite.signal = "attention" if attention else "waiting"
+            invite.removal = panel
+        else:
+            summary["unmatched_removal"] = panel
+    elif invite:
+        if not getattr(invite, "signal", None):
+            invite.signal = "complete"
+        invite.removal = panel
+    if focused and focused == str(current or panel.get("last_id")) and invite:
+        invite.focused = True
+    elif focused:
+        summary["closed_link"] = True
+
+
+@register.simple_tag
+def gallery_attention(request, gallery):
+    """Other tabs only need an indicator. Never generate media URLs here."""
+    from apps.galleries.deletion_ui import deletion_review_enabled
+    from apps.galleries.deletion_review import _retained
+    from apps.galleries.models import GalleryDeletionRequest
+
+    user = getattr(request, "user", None)
+    if (not management_enabled() or not user or not user.is_authenticated
+            or gallery.photographer.user_id != user.pk or not user.can_login):
+        return False
+    for item in gallery.ownership_relinquishments.filter(status="pending").select_related("transfer"):
+        transfer = getattr(item, "transfer", None)
+        if not transfer or transfer.status != "pending" or item.ownership_revision != gallery.ownership_revision:
+            return True
+    return (deletion_review_enabled(user) and not _retained(gallery)
+            and gallery.deletion_requests.filter(status=GalleryDeletionRequest.Status.REVIEW,
+                studio_id=gallery.photographer_id, gallery_public_id=gallery.public_id,
+                ownership_revision=gallery.ownership_revision).exists()
+            and not gallery.client_owners.filter(user=user).exists())

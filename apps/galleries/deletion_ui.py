@@ -64,6 +64,8 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
                 or row.gallery_public_id != gallery.public_id or row.studio_id != gallery.photographer_id
                 or row.ownership_revision != gallery.ownership_revision or row.requester_id not in owners):
             return {**panel, "stale": True}
+        if studio:
+            panel["requested_by"] = row.requester_id
         approvals = set(row.decisions.filter(choice="approve").values_list("owner_id", flat=True))
         panel.update(pk=row.pk, review=row.status == GalleryDeletionRequest.Status.REVIEW,
                      approved=user.pk in approvals, requester=user.pk == row.requester_id,
@@ -97,6 +99,8 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
             if row.asset_scope is not None:
                 label = "Selection removed" if row.status == "executed" else "Asset removal · " + label
             panel.update(last=label, closed=row.closed_at)
+            if studio and row.studio_id == gallery.photographer_id and row.gallery_public_id == gallery.public_id:
+                panel.update(last_id=row.pk, requested_by=row.requester_id, outcome=row.status)
         if not studio:
             panel["submission_id"] = str(uuid4())
             if enabled():
@@ -110,11 +114,17 @@ def deletion_panel(gallery, user, *, studio=False, params=None):
     return panel
 
 
+def invitation_review_url(gallery_id, request_id):
+    path = reverse("photographer_workspace:gallery_workspace", args=[gallery_id])
+    return f"{path}?tab=client-access&removal={request_id}#gallery-deletion"
+
+
 def browser_result(view):
     """Opt in via a native form. Preserve API receipts and authorization errors."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if request.POST.getlist("presentation") != ["ownership"]:
+        inline = "public_id" in kwargs and request.POST.getlist("presentation") == ["invitations"]
+        if not inline and request.POST.getlist("presentation") != ["ownership"]:
             return view(request, *args, **kwargs)
         try:
             response = view(request, *args, **kwargs)
@@ -145,6 +155,8 @@ def browser_result(view):
             if request.POST.get("action") == "set_retention":
                 feedback = "Retention date saved."
             messages.success(request, feedback, extra_tags="gallery-deletion")
+        if inline:
+            return redirect(invitation_review_url(gallery_id, kwargs["request_id"]))
         return redirect(target + "#gallery-deletion")
     return wrapped
 

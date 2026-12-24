@@ -1,7 +1,7 @@
 {% if deletion %}
-<section class="lp-card gd-panel" id="gallery-deletion" aria-labelledby="gd-title" tabindex="-1">
+<section class="lp-card gd-panel" id="gallery-deletion"{% if inline_review and deletion.review and not deletion.retained %} data-priority{% endif %} aria-labelledby="gd-title" tabindex="-1">
   <header class="gd-heading">
-    {% if not deletion.studio %}<h2 id="gd-title">Gallery &amp; content deletion</h2>{% else %}<h3 id="gd-title">{% if deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>{% endif %}
+    {% if not deletion.studio %}<h2 id="gd-title">Gallery &amp; content deletion</h2>{% else %}<h3 id="gd-title">{% if inline_review %}Gallery &amp; content removal{% elif deletion.asset_kind %}Asset removal{% else %}Gallery deletion{% endif %}</h3>{% endif %}
     {% if deletion.stale %}
       {% include "photographer_workspace/components/badge.html" with label="Ownership changed" variant="warning" only %}
     {% elif deletion.review %}
@@ -19,7 +19,7 @@
     {% if deletion.photos %}{% include "galleries/_asset_picker.html" with page=deletion.photos kind="photos" %}{% endif %}
     {% if deletion.albums %}{% include "galleries/_asset_picker.html" with page=deletion.albums kind="albums" %}{% endif %}
     {% if deletion.studio %}
-      <p>No open request. All registered owners must approve before you can review deletion.</p>
+      {% if not inline_review %}<p>No open request. All registered owners must approve before you can review deletion.</p>{% endif %}
     {% else %}
       <details class="gd-action oa-delete">
         <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="delete" only %}</span>
@@ -31,7 +31,7 @@
     {% endif %}
   {% else %}
     {% if deletion.asset_kind %}
-      <strong>Selected {{ deletion.asset_kind }} only</strong>
+      <strong>Selected {{ deletion.asset_kind }} only{% if inline_review and deletion.selection %} ({{ deletion.selection|length }}){% endif %}</strong>
       {% if deletion.unavailable %}
         <p>This selection is unavailable. Approval and execution are blocked. The requester can withdraw the request.</p>
       {% else %}
@@ -81,8 +81,10 @@
             {% include "galleries/_deletion_form.html" with endpoint=review_url command="execute" confirmation="I authorize permanent deletion for all owners and guests." button="Delete gallery permanently" variant="destructive" %}
           </details>
           {% endif %}
+        {% elif inline_review %}
+          <button class="lp-button lp-button--secondary" type="button" disabled>Execution blocked</button>
         {% endif %}
-      {% else %}<p>Review becomes available when every registered owner approves.</p>{% endif %}
+      {% else %}{% if inline_review %}<p>Retention · {% if gallery.retention_type == "until_date" and gallery.retention_until %}Retained through {{ gallery.retention_until|date:"F j, Y" }}{% else %}{{ gallery.get_retention_type_display }}{% endif %}</p>{% endif %}<p>Review becomes available when every registered owner approves.</p>{% endif %}
     {% else %}
       {% if deletion.approved %}
         <p>You approved deletion. {% if deletion.review %}Your photographer must now review the request.{% else %}Waiting for the remaining owners.{% endif %}</p>
