@@ -455,3 +455,9 @@ Supersedes the centered dialog. The native disclosure floats 4 px below the titl
 ### C.8 gallery action icons (2026-12-23)
 
 The popover uses shared color tokens for blue details and transfer, green ownership and restore, amber relinquishment, slate archive and red destructive icons. Labels remain explicit. Dashboard and library request the refreshed stylesheet.
+
+### C.8 responsive All galleries (2026-12-23)
+
+The library keeps gallery details below the cover and the action popover anchored to the title. Status links use existing invitation counts and preserve submitted search and sort. Submit search with Enter or the magnifier. Sort changes submit the GET form, with Apply available without scripts. Pagination and invitation scoping remain server-side. A single result is centered. The grid allows two columns from 700 px and three from 1024 px. The dashboard keeps its existing layout.
+
+Reduced PostgreSQL and Chromium passed nine tests in 74.094s. The new test covers single-card geometry at 320, 390, 768, 1024 and 1440 px, archive filtering, empty results, search and sorting. Run python manage.py test apps.galleries.deletion_browser_acceptance --settings=config.settings_test --noinput -v 2 on Windows. Review populated covers and multiple cards in UAT.

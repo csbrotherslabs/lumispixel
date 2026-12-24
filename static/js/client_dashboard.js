@@ -43,3 +43,7 @@
     });
   }
 })();
+
+document.querySelector('.library-search select')?.addEventListener('change', event => {
+  event.currentTarget.form.requestSubmit();
+});

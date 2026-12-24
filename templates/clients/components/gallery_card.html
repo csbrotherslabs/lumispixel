@@ -40,8 +40,8 @@
               <div class="client-hub__gallery-facts"><div><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ invitation.gallery.image_count }}</strong><small>Photos</small></span></div><div><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>{{ invitation.gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong><small>Event date</small></span></div></div>
             </div>
             <dl>
-              <div><dt>Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y" }}</dd></div>
-              <div><dt>Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
+              <div><dt>{% if library %}<i class="bi bi-people" aria-hidden="true"></i>{% endif %}Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y" }}</dd></div>
+              <div><dt>{% if library %}<i class="bi bi-lock" aria-hidden="true"></i>{% endif %}Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
             </dl>
             <div class="client-hub__gallery-footer"><a class="lp-button lp-button--md gallery-manage" href="{{ review_url }}"><i class="bi bi-sliders" aria-hidden="true"></i>Ownership &amp; access</a><a class="client-hub__gallery-open" href="{{ invitation.account_access_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open gallery: {{ invitation.gallery.name }} (opens in a new tab)">Open gallery <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
           </div>

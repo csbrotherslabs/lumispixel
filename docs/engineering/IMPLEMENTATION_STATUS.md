@@ -240,3 +240,7 @@ Reproduced and fixed the [768 px footer mismatch](GALLERY_OWNERSHIP.md), added l
 ### C.8 gallery icon colors (2026-12-23)
 
 [Popover icon styles](GALLERY_OWNERSHIP.md) verified with computed colors for owner and guest. Reduced Chromium test_client_card_actions_and_ownership_layout passed in 8.114s. No permission, activation, CI or deployment changes.
+
+### C.8 client gallery library (2026-12-23)
+
+[All galleries](GALLERY_OWNERSHIP.md) now has a compact header, status links, responsive toolbar and vertical cards. Reduced Chromium suite passed 9/9. JS syntax and Python compilation passed. Windows and real-cover review pending. No migrations, activation, discretionary CI, merge or deployment.

@@ -298,6 +298,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             browser = playwright.chromium.launch(headless=True)
             owner = self.visit(browser, self.owner, dashboard)
             guest = self.visit(browser, self.other, library, javascript=False)
+            self.assertTrue(guest.get_by_role("link", name="Back to dashboard").is_visible())
             for page, role in ((owner, "Owner"), (guest, "Guest")):
                 card = page.locator(".client-hub__gallery-card").first
                 self.assertEqual(card.locator(".gallery-role").inner_text().strip(), role)
@@ -416,3 +417,37 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.assertNotContains(response, "Request gallery deletion")
         self.client.force_login(self.other)
         self.assertNotContains(self.client.get(library), "Review removal request")
+
+    def test_client_card_library_toolbar(self):
+        from playwright.sync_api import sync_playwright
+
+        library = reverse("clients:gallery-library")
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = self.visit(browser, self.owner, library)
+            for width in (320, 390, 768, 1024, 1440):
+                with self.subTest(width=width):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    self.assertTrue(page.locator(".gallery-library").evaluate("""el => {
+                        const rect = s => el.querySelector(s).getBoundingClientRect();
+                        const back = rect('.library-heading a'), title = rect('h1');
+                        const cover = rect('.client-hub__gallery-cover'), body = rect('.client-hub__gallery-body');
+                        const search = rect('input[type=search]'), sort = rect('select');
+                        return el.scrollWidth <= el.clientWidth + 1 && body.top >= cover.bottom - 1 &&
+                            Math.abs(back.top + back.height/2 - title.top - title.height/2) <= 1 &&
+                            Math.abs(search.top - sort.top) <= 2 && search.right <= sort.left &&
+                            Math.abs(cover.left + cover.right - innerWidth) <= 2;
+                    }"""))
+            page.get_by_role("link", name="Archived (0)").click()
+            self.assertTrue(page.get_by_text("No matching galleries.", exact=False).is_visible())
+            with page.expect_navigation(wait_until="domcontentloaded"):
+                page.get_by_role("link", name="Active (1)").click()
+            page.get_by_role("searchbox").fill("Shared")
+            with page.expect_navigation():
+                page.get_by_role("combobox", name="Sort galleries").select_option("name")
+            self.assertIn("scope=active", page.url)
+            self.assertIn("sort=name", page.url)
+            self.assertIn("q=Shared", page.url)
+            self.assertTrue(page.locator(".gallery-title-row").is_visible())
+            browser.close()
+        self.assertEqual(self.errors, [])
