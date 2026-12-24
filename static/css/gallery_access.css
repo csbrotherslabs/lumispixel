@@ -1,0 +1,115 @@
+.lp-gallery-workspace-v2 .ca {
+  --line:#e4e2e4;--ink:#211e25;--hint:#655f69;--red:#b30922;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;color:var(--ink);font-size:14px;
+}
+.ca [hidden],.ca .ca-save[hidden]{display:none!important}
+.ca .ca-header,.ca dialog header,.ca .ca-save{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ca .ca-header h2{margin:0;font-size:clamp(23px,3vw,30px);letter-spacing:-.04em}
+.ca .ca-header p,.ca .ca-box>p,.ca .lp-invitations__head p{font-size:14px;color:var(--hint);margin:5px 0 0}
+.ca .ca-box,.lp-gallery-workspace-v2 .ca .lp-invitations,.ca .ca-save {
+  padding:20px;border:1px solid var(--line);border-radius:16px;background:#fff;min-width:0;
+}
+.ca .ca-box h3,.ca .lp-invitations .lp-invitations__head h3,.ca dialog h3{font-size:19px;letter-spacing:-.025em;margin:0}
+.ca .lp-invitations__head .lp-access-panel__icon{display:none}
+.ca .ca-box .lp-choice-grid{margin-top:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ca .ca-box .lp-choice-grid label>span {
+  grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-content:center;justify-items:start;
+  text-align:left;min-height:82px;height:100%;text-transform:none;letter-spacing:normal;padding:14px;
+}
+.ca .lp-choice-grid span>i{grid-row:1/3;align-self:center}
+.ca .ca-box .lp-choice-grid small{grid-column:2;font-size:13px;color:var(--hint)}
+.ca .ca-box .lp-choice-grid b{font-size:15px}
+.ca .lp-choice-grid label>span:after{content:"";grid-area:1/3;box-sizing:border-box;width:17px;height:17px;border:1px solid #999;border-radius:50%}
+.ca .lp-choice-grid input:checked+span:after{background:var(--red);border-color:var(--red);box-shadow:inset 0 0 0 3px white}
+.ca .ca-box .ca-warning{color:#914606;margin-top:14px}
+.ca:not(:has([value=public]:checked)) .ca-warning{display:none}
+.ca .ca-box>summary{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:650;cursor:pointer;min-height:44px}
+.ca details.ca-box{padding-block:9px}
+.ca .ca-box>summary:after{content:"›";margin-left:auto;font-size:22px}
+.ca .ca-box[open]>summary:after{transform:rotate(90deg)}
+.ca summary small{font-weight:400;color:var(--hint);font-size:13px}
+.ca .ca-text,.ca dialog [data-close],.ca .ca-presets button{background:none;border:0;color:var(--red);font:inherit;cursor:pointer;justify-self:start;padding:4px;min-height:44px}
+.ca .ca-save{position:sticky;bottom:env(safe-area-inset-bottom,0);padding:12px;z-index:10;box-shadow:0 -5px 25px #2417210d;flex-wrap:wrap}
+.ca .ca-save span{margin-right:auto}
+.ca #client-access-settings{margin:0;min-width:0;display:block}
+.ca .ca-presets{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.ca .ca-presets label{flex:0 0 100%;min-width:0}
+.ca .ca-presets button{font-size:13px;min-width:36px}
+.ca .lp-access-advanced__body .lp-protection-expiration .lp-access-fields{grid-template-columns:1fr}
+.ca .ca-box .lp-gallery-qr-card{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:12px;padding:12px 0}
+.ca .lp-gallery-qr-card__preview img{width:100%;height:auto}
+.ca .lp-gallery-qr-card__body{grid-column:2;grid-row:1/3;min-width:0}
+.ca .ca-box .ca-large{grid-column:1/-1;width:100%;height:auto;max-width:680px}
+.ca .lp-gallery-qr-card:has(.ca-large) .lp-gallery-qr-card__body{grid-area:auto;grid-column:1/-1}
+.ca .ca-box .lp-gallery-qr-card__preview.ca-large{max-width:360px}
+.ca .lp-gallery-qr-card__actions summary{cursor:pointer;padding:12px}
+.ca .lp-invitations .lp-access-table :is(th,td){font-size:14px;text-transform:none;letter-spacing:normal;color:var(--ink)}
+.ca .lp-invitations .lp-access-table th{font-size:13px;background:#f8f7f8}
+.ca-id{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.ca-id>span{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#ffe4e9;color:#92122b;font-weight:650}
+tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
+.ca-id strong,.ca-id small{display:block;font-size:15px}
+.ca-id small{color:var(--hint);font-size:13px}
+.ca .lp-invite-actions-panel{flex-wrap:wrap}
+.ca .lp-invite-action-buttons{flex-wrap:wrap;gap:9px}
+.ca .lp-invite-action-buttons [data-action=disable]{color:var(--red)}
+.ca dialog{border:1px solid var(--line);border-radius:18px;padding:22px;width:min(430px,94vw);color:var(--ink);margin:auto}
+.ca dialog::backdrop{background:#19152273}
+.ca dialog [data-close]{font-size:24px;width:44px}
+.ca #ca-dialog .lp-invite-form{display:grid;grid-template-columns:minmax(0,1fr);padding:0;background:none;border:0;margin:16px 0 0}
+.ca #ca-dialog .lp-invite-form>*{grid-column:1}
+.ca :is(button,a,input,summary):focus-visible{outline:2px solid #854167;outline-offset:3px}
+@media(max-width:900px){
+  .ca .ca-box .lp-choice-grid,.ca .ca-box .lp-gallery-qr-card{grid-template-columns:minmax(0,1fr)}
+  .ca .ca-box .lp-choice-grid label>span{min-height:68px}
+  .ca .lp-gallery-qr-card__body{grid-area:auto}
+  .ca .lp-gallery-qr-card__preview{max-width:132px}
+  .ca .ca-box>summary small{display:none}
+  .ca .ca-box,.lp-gallery-workspace-v2 .ca .lp-invitations{padding-inline:14px}
+  .ca .lp-invitations .lp-access-table{border:none;overflow:visible}
+  .ca .lp-invitations .lp-access-table :is(table,tbody,tr:not([hidden]),td){display:block;width:100%;min-width:0}
+  .ca .lp-invitations .lp-access-table thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .ca .lp-invitations .lp-access-table tr[data-invite-row]:not([hidden]){
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;
+    padding:14px;border:1px solid var(--line);border-radius:14px;margin-top:10px;
+  }
+  .ca .lp-invitations .lp-access-table tr[data-invite-row] td{border:0;padding:0}
+  .ca [data-invite-row] :is(td:first-child,td:last-child,[data-invite-access]){grid-column:1/-1}
+  .ca [data-invite-row] td:nth-child(4){grid-area:2/2}
+  .ca [data-invite-access]:before{content:"Last access · "}
+  .ca .lp-invite-actions-panel .lp-invite-action-buttons{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+  .ca .lp-invite-action-buttons :is(button,form){width:100%;min-height:44px}
+  .ca .lp-invitations .lp-access-table .lp-invite-actions-row>td{padding:5px}
+  .ca .ca-presets button{min-width:44px}
+}
+@media(max-width:600px){
+  .ca .ca-header{align-items:stretch;flex-direction:column}
+  .ca .ca-save span{width:100%}
+  .ca .ca-save button{flex:1;min-height:44px}
+  .ca .ca-save{gap:6px}
+  .ca .ca-box>summary{font-size:15px;gap:7px}
+  .ca .lp-gallery-qr-card__url{flex-wrap:wrap}
+  .ca input:not([type=checkbox],[type=radio]){font-size:16px;min-width:0}
+}
+.ca .lp-invitations tr[data-invite-row] td:nth-child(2)::before{content:none}
+.ca .ca-header [data-open-invite],.ca .ca-save [type=submit]{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;min-height:44px;background:#c20019;color:white;padding:10px 18px;text-decoration:none;font-weight:600}
+.ca .lp-invite-status{display:inline-flex;gap:5px;align-items:center;padding:5px 10px;border-radius:20px;background:#f3f3f4;font-size:13px}
+.ca .lp-invite-status.is-active{background:#def6e9;color:#14623d}
+.ca .lp-invite-status.is-pending{background:#fff3d7;color:#7c5004}
+.ca .lp-invite-status.is-active:before{content:'✓'}
+.ca .lp-invite-status i{display:none}
+.ca .lp-invite-actions-panel .lpw-btn,.ca .lp-invite-controls .lp-invite-actions-toggle{
+  border:1px solid #dedbe0;border-radius:9px;padding:9px 13px;min-height:42px;
+  background:white;color:#302936;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-size:14px;
+}
+.ca .lp-invite-actions-panel :is(.is-danger,[data-action=disable]),.ca .lp-invite-controls .lp-invite-actions-toggle[aria-expanded=true]{color:var(--red)}
+.ca .lp-invite-actions-panel .lpw-btn:hover,.ca .lp-invite-controls .lp-invite-actions-toggle:hover{background:#fff6f6;border-color:#cc9fa4}
+.ca .lp-protection-watermarks .lp-permission-watermark-preview.ca-large>img{height:clamp(260px,40vw,440px);object-fit:contain}
+.ca .lp-gallery-qr-card__preview.ca-large img{width:100%;height:auto}
+.ca .ca-box .lp-permission-group h4{font-size:15px}
+.ca .lp-toggle-grid label>span{font-size:14px}
+@media(max-width:900px){
+  .ca .lp-invite-actions-panel .lpw-btn,.ca .lp-invite-controls .lp-invite-actions-toggle{min-height:44px;width:100%}
+  .ca .lp-invite-actions-panel{align-items:stretch;flex-direction:column}
+  .ca .lp-invite-controls{grid-template-columns:minmax(0,1fr) auto}
+}

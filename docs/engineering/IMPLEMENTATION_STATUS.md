@@ -315,3 +315,9 @@ Feature branch `feature/gallery-client-access-store-and-photographer-links` from
 ### AI Photo Discovery placement
 
 Gallery AI Tools now owns the existing discovery component and script. Client Access links directly to it. The standalone panel supplies its own CSRF token. Gallery creation, discovery endpoints, account permissions, consent and indexing rules are unchanged. Exercise desktop and mobile navigation, unavailable settings, semantic opt-in and opt-out, and the disabled facial control before release.
+
+### Client Access A–F — desktop and mobile
+
+Single page without local tabs. Gallery visibility radios use native form association with the later permissions form. Keep invitation, confirmation and review forms independent. The invitation form stays inline without JavaScript. Permissions and sharing use native disclosure elements. The existing Photos shortcut opens protection. Access expiration does not modify retention. No new password configuration or changes to authorization, consent, storage or production flags.
+
+Isolated Chromium checks with fixture data at 320/390/768/1024/1440 covered invitation dialog, filter, row expansion, removal cancellation, visibility submission data, expiration shortcuts, discard and disclosure layout. Before acceptance run the Django workspace and gallery suites including apps.galleries.test_workspace_refresh. Verify real signed previews, live invitation refresh, QR sharing, ownership and removal reviews with isolated UAT accounts. CI deferred.

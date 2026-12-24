@@ -13,7 +13,7 @@
     const status=finder.querySelector('[data-find-status]').value;
     let visible=0;
     for(const row of rowsByClient){
-      const identity=(row.dataset.clientName+' '+row.cells[0].firstChild.textContent).toLowerCase();
+      const identity=(row.dataset.clientName+' '+row.cells[0].textContent).toLowerCase();
       const badge=row.querySelector('.lp-invite-status');
       const show=identity.includes(query) && (!status || badge.classList.contains('is-'+status));
       const detail=document.getElementById('invite-actions-'+row.dataset.inviteRow);

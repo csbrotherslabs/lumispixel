@@ -29,3 +29,24 @@ class GalleryWorkspaceRefreshTests(SimpleTestCase):
             "name": "A <B>", "url": "",
         })
         self.assertEqual(html.strip(), "A &lt;B&gt;")
+
+    def test_access_is_one_page_with_independent_invitation_actions(self):
+        html = render_to_string("photographer_workspace/galleries/client_access.html", {
+            "gallery": {"pk": 3, "name": "Example", "visibility": "private"},
+            "invitations": [{"pk": 7, "client_name": "A & B", "email": "client@example.test",
+                             "status": "active", "registered_owner": True}],
+            "stable_gallery_url": "https://example.test/gallery/",
+            "review_summary": {"owners": 1},
+            "csrf_token": "test-token",
+        })
+        self.assertNotIn('role="tablist"', html)
+        self.assertNotIn('class="gw-jump"', html)
+        self.assertLess(html.index('id="invite-client"'), html.index('id="ca-permissions"'))
+        self.assertLess(html.index('id="ca-permissions"'), html.index('id="client-share"'))
+        self.assertEqual(html.count('name="visibility" form="client-access-settings"'), 3)
+        self.assertEqual(html.count('value="save_access"'), 1)
+        self.assertIn('data-invite-confirm', html)
+        self.assertIn('id="invite-actions-7"', html)
+        self.assertIn('A &amp; B', html)
+        self.assertIn('?tab=ai-tools#ai-photo-discovery', html)
+        self.assertNotIn('data-ai-discovery-url=', html)
