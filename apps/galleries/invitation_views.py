@@ -3,11 +3,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from django.utils.timesince import timesince
+from django.views.decorators.cache import never_cache
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import PhotographerProfile
 
@@ -176,3 +178,31 @@ def send_saved_gallery_invitations(request, gallery_id):
     if not sent and not failed:
         messages.info(request, "No unsent invitations remain.")
     return redirect(_client_access_url(gallery))
+
+
+@never_cache
+@login_required
+@require_GET
+def invitation_activity(request, gallery_id):
+    """Read only the displayed invitation activity for the gallery's photographer."""
+    from apps.dashboard.tenant_integrity import consistent
+
+    ids = request.GET.getlist("id")
+    if not 1 <= len(ids) <= 100 or any(
+        not value.isascii() or not value.isdigit() or len(value) > 19 or not 0 < int(value) < 2**63
+        for value in ids
+    ):
+        raise Http404
+    gallery = get_object_or_404(
+        consistent(Gallery.objects.all()).only("pk"), pk=gallery_id,
+        photographer__user=request.user, deleted_at__isnull=True, archived_at__isnull=True,
+    )
+    invitations = GalleryInvitation.objects.filter(
+        gallery=gallery, pk__in=ids, status__in=(GalleryInvitation.Status.PENDING, GalleryInvitation.Status.ACTIVE),
+    ).only("pk", "status", "last_access_at")
+    now = timezone.now()
+    return JsonResponse({"rows": [
+        {"id": str(row.pk), "status": row.status, "label": row.get_status_display(),
+         "access": f"{timesince(row.last_access_at, now)} ago" if row.last_access_at else "Never"}
+        for row in invitations
+    ]})

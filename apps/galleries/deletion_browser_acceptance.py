@@ -675,6 +675,25 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.ownership_revision, 1)
 
+    def test_invitation_activity_after_account_gallery_open(self):
+        self.gallery.photographer.onboarding_completed = True
+        self.gallery.photographer.save(update_fields=["onboarding_completed"])
+        url = reverse("galleries:invitation_activity", args=[self.gallery.pk])
+        params = {"id": [self.invite.pk, self.second.pk]}
+        studio = Client()
+        studio.force_login(self.studio)
+        self.assertEqual(self.client.get(url, params).status_code, 404)
+        opened = self.client.get(reverse("galleries:client_account_gallery_access",
+                                         args=[self.invite.pk]), follow=True)
+        self.assertEqual(opened.status_code, 200)
+        response = studio.get(url, params)
+        self.assertIn("no-store", response["Cache-Control"])
+        rows = {row["id"]: row for row in response.json()["rows"]}
+        self.assertEqual(rows[str(self.invite.pk)]["label"], "Accepted")
+        self.assertNotEqual(rows[str(self.invite.pk)]["access"], "Never")
+        self.assertEqual(rows[str(self.second.pk)]["label"], "Sent")
+        self.assertEqual(rows[str(self.second.pk)]["access"], "Never")
+
     def test_inline_gallery_removal_retention_and_decline(self):
         from playwright.sync_api import sync_playwright
         from apps.notifications.models import Notification

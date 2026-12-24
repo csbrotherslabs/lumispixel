@@ -3,6 +3,47 @@
   if(!root||root.dataset.inviteActionsReady==='true')return;
   root.dataset.inviteActionsReady='true';
 
+  // Refresh only activity cells. Leave any in-progress review or confirmation intact.
+  const invitations=root.querySelector('[data-activity-url]');
+  const activityRows=new Map(Array.from(root.querySelectorAll('[data-invite-row]'))
+    .filter(row=>row.querySelector('.lp-invite-status.is-pending, .lp-invite-status.is-active'))
+    .map(row=>[row.dataset.inviteRow,row]));
+  if(invitations && activityRows.size){
+    let busy=false, last=0;
+    const refresh=async()=>{
+      if(document.hidden || busy || Date.now()-last<2000)return;
+      busy=true;
+      last=Date.now();
+      try{
+        const ids=Array.from(activityRows.keys());
+        for(let i=0;i<ids.length && !document.hidden;i+=100){
+          const url=new URL(invitations.dataset.activityUrl,location.origin);
+          ids.slice(i,i+100).forEach(id=>url.searchParams.append('id',id));
+          const response=await fetch(url,{mode:'same-origin',cache:'no-store',redirect:'error'});
+          if(!response.ok)return;
+          const {rows}=await response.json();
+          for(const item of rows){
+            const row=activityRows.get(item.id);
+            if(!row || !['pending','active'].includes(item.status))continue;
+            const badge=row.querySelector('.lp-invite-status');
+            const access=row.querySelector('[data-invite-access]');
+            if(access.textContent!==item.access)access.textContent=item.access;
+            if(!badge.classList.contains('is-'+item.status)){
+              badge.classList.remove('is-pending','is-active');
+              badge.classList.add('is-'+item.status);
+              badge.replaceChildren(document.createElement('i'),item.label);
+            }
+          }
+        }
+      }catch{ /* Keep the last known values during network interruptions. */ }
+      finally{busy=false;}
+    };
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('focus',refresh);
+    window.addEventListener('pageshow',event=>{if(event.persisted)refresh();});
+    window.setInterval(refresh,15000);
+  }
+
   const modal=document.getElementById('lp-invite-confirm-modal');
   const modalDialog=modal?.querySelector('.lp-invite-confirm-modal__dialog');
   const confirmForm=document.getElementById('lp-invite-confirm-form');
