@@ -53,3 +53,13 @@ class GalleryWorkspaceRefreshTests(SimpleTestCase):
         self.assertIn('A &amp; B', html)
         self.assertIn('?tab=ai-tools#ai-photo-discovery', html)
         self.assertNotIn('data-ai-discovery-url=', html)
+        self.assertNotIn('name="purchase_prints"', html)
+
+    def test_store_print_permission_requires_edit_access(self):
+        context = {"gallery": {"pk": 3}, "store": {"currency": "USD"}, "csrf_token": "test-token"}
+        template = "photographer_workspace/galleries/store.html"
+        self.assertNotIn('name="purchase_prints"', render_to_string(template, context))
+        for enabled, next_value in [(True, "0"), (False, "1")]:
+            html = render_to_string(template, dict(context, can_edit_print_access=True, print_permission=enabled))
+            self.assertIn('value="save_print_access"', html)
+            self.assertIn(f'name="purchase_prints" value="{next_value}"', html)

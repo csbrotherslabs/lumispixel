@@ -51,3 +51,11 @@
   .gw-ready {padding:14px}
   .gw-jump a {flex:1 1 130px;justify-content:center}
 }
+
+#store-print-access{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:20px;background:white;border:1px solid #dedde1;border-radius:14px;scroll-margin-top:160px}
+#store-print-access>div{flex:1 1 320px;min-width:0}
+#store-print-access h3{font-size:17px;font-weight:600;margin:0}
+#store-print-access p{margin:5px 0 0;color:#56515d;font-size:14px}
+#store-print-access strong{font-size:14px}
+#store-print-access :is(form,button){margin:0}
+@media(max-width:600px){#store-print-access :is(form,button){width:100%;min-height:44px}}

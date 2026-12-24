@@ -136,17 +136,17 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 /* Scope type and table geometry to this panel, including the workspace shell. */
 #gallery-access {
   --ink:#16151a;--hint:#514f57;--line:#dad9dd;
-  width:100%;max-width:1240px;margin-inline:auto;gap:14px;
+  width:100%;max-width:none;margin-inline:0;gap:14px;
   background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(14px,1.5vw,24px);
 }
 #gallery-access :is(h2,h3,p){margin:0;line-height:1.32}
-#gallery-access h2#client-access-title{font-size:clamp(28px,2.3vw,36px);color:#101014;font-weight:800;letter-spacing:-.045em}
-#gallery-access .ca-header p{font-size:17px;margin-top:3px;color:var(--hint)}
+#gallery-access h2#client-access-title{font-size:clamp(21px,1.6vw,24px);color:#101014;font-weight:600;letter-spacing:-.02em}
+#gallery-access .ca-header p{font-size:15px;margin-top:3px;color:var(--hint)}
 #gallery-access .ca-header a{font-size:16px;min-height:48px;padding-inline:24px}
 #gallery-access :is(.ca-header,.lp-invite-controls,.gw-find,.lp-invite-action-buttons) .lpw-btn:after{content:none}
 #gallery-access :is(.ca-box,.lp-invitations){border:1px solid var(--line);box-shadow:0 2px 6px #19132505;border-radius:15px;padding:18px 20px}
 #gallery-access .ca-invitation-heading .lp-access-panel__icon{display:none}
-#gallery-access :is(.ca-invitation-heading,.ca-box) h3{font-weight:750;font-size:22px;color:var(--ink);letter-spacing:-.035em}
+#gallery-access :is(.ca-invitation-heading,.ca-box) h3{font-weight:600;font-size:18px;color:var(--ink);letter-spacing:-.035em}
 #gallery-access :is(.ca-box>p,.ca-invitation-heading p){font-size:15px;margin-top:4px;line-height:1.4}
 #gallery-access .lp-choice-grid{gap:12px;margin-top:15px}
 #gallery-access .lp-choice-grid label>span{background:white;border:1px solid #ceccd1;border-radius:12px;box-shadow:none;padding:15px;gap:5px 13px;min-height:86px}
@@ -154,7 +154,7 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 #gallery-access .lp-choice-grid label:hover>span{border-color:var(--red)}
 #gallery-access .lp-choice-grid span i{font-size:25px;color:#232228}
 #gallery-access .lp-choice-grid input:checked+span i{color:#c00920}
-#gallery-access .lp-choice-grid b{font-size:16px;font-weight:700}
+#gallery-access .lp-choice-grid b{font-size:15px;font-weight:600}
 #gallery-access .lp-choice-grid small{font-size:14px;line-height:1.35}
 #gallery-access .gw-find:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,24%);padding:0;margin:16px 0;gap:12px;border:0;background:none;align-items:center}
 #gallery-access .gw-find label{position:relative;display:block;min-width:0}
@@ -168,7 +168,7 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 #gallery-access .lp-access-table{padding:0;margin:0}
 #gallery-access .lp-access-table table{border-spacing:0;margin:0;border-radius:0;box-shadow:none}
 #gallery-access .lp-access-table :is(td,th){height:auto;line-height:1.35;transform:none}
-#gallery-access .lp-access-table th{font-size:14px;font-weight:700;background:#f6f5f7;padding:12px 16px}
+#gallery-access .lp-access-table th{font-size:14px;font-weight:600;background:#f6f5f7;padding:12px 16px}
 #gallery-access .lp-access-table td{font-size:15px;padding:13px 16px}
 #gallery-access .ca-id strong{font-size:16px;font-weight:700}
 #gallery-access .ca-id small{font-size:14px;color:var(--hint)}
@@ -183,7 +183,7 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
 #gallery-access .lp-invite-action-buttons .lpw-btn{font-size:14px;min-height:42px}
 #gallery-access .lp-invite-status{font-size:14px;font-weight:600}
 #gallery-access details.ca-box{padding-block:11px}
-#gallery-access .ca-box>summary{font-size:20px;font-weight:750;letter-spacing:-.025em}
+#gallery-access .ca-box>summary{font-size:18px;font-weight:600;letter-spacing:-.025em}
 #gallery-access .ca-box>summary small{font-size:14px;margin-left:20px;letter-spacing:normal}
 #gallery-access .ca-box[open]>summary{padding-bottom:12px;border-bottom:1px solid #ecebef}
 #gallery-access .lp-access-panel__section{padding:18px 0}
@@ -235,3 +235,5 @@ tr:nth-child(4n+3) .ca-id>span{background:#eee7ff;color:#543896}
   #gallery-access .lp-access-table tr[data-invite-row] td:nth-child(2){align-self:center}
   #gallery-access .gw-find input::placeholder{font-size:14px}
 }
+
+#gallery-access .ca-box :is(h4,.lp-permissions-protection h3){font-size:16px;font-weight:600;letter-spacing:normal}

@@ -9,7 +9,7 @@
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/photographer_gallery_permissions.js?v=access4' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
-<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=4">
 <section class="lp-access lp-access-modern ca" id="gallery-access">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
@@ -101,7 +101,7 @@
       <summary><i class="bi bi-lock"></i> Permissions &amp; protection <small>Downloads, expiration and watermarks</small></summary>
       <div class="lp-access-panel__section">
         <header><div><span class="lp-access-panel__icon"><i class="bi bi-sliders"></i></span><div><h3 id="client-permissions">Client permissions</h3><p>Choose what clients can do in this gallery.</p></div></div></header>
-        <div class="lp-permission-groups">{% for group in permission_groups %}<section class="lp-permission-group"><h4>{{ group.title }}</h4><div class="lp-toggle-grid">{% for name,label,icon,checked in group.items %}<label><span><span class="lp-permission-icon"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span><span>{{ label }}{% if name == 'purchase_prints' %}<small>Requires an available print store</small>{% endif %}{% if name == 'download_originals' %}<small>Requires photo downloads</small>{% endif %}</span></span><input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}><i aria-hidden="true"></i></label>{% endfor %}</div></section>{% endfor %}</div>
+        <div class="lp-permission-groups">{% for group in permission_groups %}<section class="lp-permission-group"><h4>{{ group.title }}</h4><div class="lp-toggle-grid">{% for name,label,icon,checked in group.items %}<label><span><span class="lp-permission-icon"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span><span>{{ label }}{% if name == 'download_originals' %}<small>Requires photo downloads</small>{% endif %}</span></span><input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}><i aria-hidden="true"></i></label>{% endfor %}</div></section>{% endfor %}</div>
       </div>
 
       <section class="lp-permissions-protection" id="client-protection">

@@ -2012,7 +2012,7 @@ def gallery_workspace(request, pk):
         from .route_permissions import require_dispatch_action
         require_dispatch_action(request.studio_access, "galleries", request.POST.get("action"), {
             "save_team_assignments": "update", "publish_gallery": "update", "save_store": "update",
-            "add_discount": "create", "toggle_store": "update", "save_settings": "update",
+            "save_print_access": "update", "add_discount": "create", "toggle_store": "update", "save_settings": "update",
             "archive_gallery": "update", "duplicate_gallery": "create", "delete_gallery": "delete",
             "save_access": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
     if request.method == "POST" and request.POST.get("action") == "save_team_assignments":
@@ -2038,7 +2038,7 @@ def gallery_workspace(request, pk):
         return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
     context = _dashboard_context(request, "all_galleries", gallery.name)
     can_view_commerce = request.studio_access.allows_view("financials")
-    commerce_actions = {"save_store": "update", "add_discount": "create", "toggle_store": "update"}
+    commerce_actions = {"save_store": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update"}
     if request.method == "POST" and request.POST.get("action") in commerce_actions:
         if not can_view_commerce or not request.studio_access.allows_action("financials." + commerce_actions[request.POST["action"]]):
             raise PermissionDenied
@@ -2101,6 +2101,22 @@ def gallery_workspace(request, pk):
                     )
                 messages.success(request, "Gallery published and ready for client access. Saved invitations are not sent automatically; send them from Client Access.")
             return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
+        if action == "save_print_access":
+            values = request.POST.getlist("purchase_prints")
+            if values not in (["0"], ["1"]):
+                return HttpResponseBadRequest("Choose a print purchase permission.")
+            enabled = values == ["1"]
+            with transaction.atomic():
+                policy, _ = GalleryPermission.objects.update_or_create(
+                    gallery=gallery, defaults={"purchase_prints": enabled},
+                )
+                log_gallery_activity(
+                    gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
+                    description="Print purchase permission updated.", actor=request.user,
+                    related_object=policy, metadata={"new_value": {"purchase_prints": enabled}},
+                )
+            messages.success(request, "Print purchase permission saved.")
+            return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=store#store-print-access")
         if action == "save_store":
             if store_form.is_valid():
                 configured = store_form.save(commit=False); configured.photographer = request.studio; configured.gallery = gallery
@@ -2184,7 +2200,7 @@ def gallery_workspace(request, pk):
             expiration = request.POST.get("expiration_date")
             gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
             gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
-            boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "purchase_prints", "automatic_gallery_lock")
+            boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
             for field in boolean_fields:
                 setattr(permissions, field, field in request.POST)
             watermark = request.POST.get("watermark")
@@ -2192,7 +2208,11 @@ def gallery_workspace(request, pk):
                 permissions.watermark = watermark
             download_expiration = request.POST.get("download_expiration")
             permissions.download_expires_at = timezone.make_aware(timezone.datetime.fromisoformat(download_expiration)) if download_expiration else None
-            permissions.save()
+            # Store owns purchase_prints. Never overwrite it from a stale Access page.
+            access_fields = (*boolean_fields, "watermark", "watermark_density", "download_expires_at")
+            permissions, _ = GalleryPermission.objects.update_or_create(
+                gallery=gallery, defaults={key: getattr(permissions, key) for key in access_fields},
+            )
             log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
                                  description="Client access permissions were updated.", actor=request.user,
                                  related_object=permissions, metadata={"new_value": {"visibility": gallery.visibility, "watermark": permissions.watermark, "watermark_density": permissions.watermark_density}})
@@ -2319,6 +2339,7 @@ def gallery_workspace(request, pk):
             })
         context.update(
             print_count=catalog.count(),
+            can_edit_print_access=request.studio_access.allows_action("financials.update") and request.studio_access.allows_action("galleries.update"),
             print_permission=GalleryPermission.objects.filter(gallery=gallery, purchase_prints=True).exists(),
             store_expired=bool(store.expires_at and store.expires_at <= timezone.now()),
             gallery_published=gallery.status in (Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED),
@@ -2349,7 +2370,7 @@ def gallery_workspace(request, pk):
                         {"title": title, "items": [(field, label, icon, getattr(permissions, field)) for field, label, icon in items]}
                         for title, items in [
                             ("Access & sharing", [("view_gallery", "View gallery", "eye"), ("share_gallery", "Share gallery", "share")]),
-                            ("Downloads & prints", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark"), ("purchase_prints", "Purchase prints", "printer")]),
+                            ("Downloads", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark")]),
                             ("Client feedback", [("favorite_photos", "Favorite photos", "heart"), ("comment", "Comments", "chat")]),
                         ]
                     ],
@@ -2357,7 +2378,6 @@ def gallery_workspace(request, pk):
                         ("view_gallery", "View Gallery"), ("download_images", "Download Images"),
                         ("download_originals", "Download Originals"), ("favorite_photos", "Favorite Photos"),
                         ("comment", "Comment"), ("share_gallery", "Share Gallery"),
-                        ("purchase_prints", "Purchase Prints"),
                     )], "watermark_options": GalleryPermission.Watermark.choices,
         })
     elif tab == "settings":
