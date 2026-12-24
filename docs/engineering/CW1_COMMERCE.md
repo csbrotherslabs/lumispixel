@@ -34,3 +34,9 @@ Run python manage.py makemigrations --check --dry-run, python manage.py migrate 
 4. Open a published gallery. Review and apply the preset, select photos, save draft, preview, then check independent print access and publication. Checkout must remain unavailable.
 5. Change the studio price to 120. Verify existing client publication still shows 100. Reapply and explicitly confirm the reviewed price to republish.
 6. Hide a photo, withdraw a product, revoke access and pause the store. Confirm each restriction is enforced. Check order history and original media remain intact.
+
+### Acceptance follow-up · PR #1220
+
+First candidate 2dab705f6 passed clean migration, drift, database contracts and Personal gallery browser checks. PostgreSQL ran 2,617 tests with three new Commerce rendering errors. A hand-built access object omitted the studio needed by the shared navigation processor. The revised tests use the production StudioAccess class and owner/manager roles. No application authorization or test assertions were relaxed. Require fresh exact-head results.
+
+Additional isolated evidence with CSRF middleware and simulated owner: 390 and 1440 px HTTP journeys created a product, variant and list, reviewed and confirmed pricing, then previewed a default preset. Chromium layout checks with all 22 shell stylesheets passed at the five widths. Adding 100 products and matching offers held configuration view query counts at 5 catalog, 4 pricing and 5 preset queries, excluding shell processors. These measurements do not bound editor or gallery chooser payloads.

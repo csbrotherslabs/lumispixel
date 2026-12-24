@@ -2,7 +2,6 @@
 import html
 import re
 from decimal import Decimal
-from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -10,6 +9,8 @@ from django.http import QueryDict
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
 from apps.accounts.models import PhotographerProfile
+from apps.dashboard.access import StudioAccess
+from apps.dashboard.models import StudioMembership
 
 from .commerce_policy import revision
 from .commerce_pricing import estimate, selling_price
@@ -38,10 +39,10 @@ class CommercePricingTests(SimpleTestCase):
 class CommerceWorkspaceTests(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
-        self.access = SimpleNamespace(membership=None, allows_view=lambda key: True)
         self.studio, self.other = [
             PhotographerProfile.objects.create(user=get_user_model().objects.create_user(
                 email=f"cw-{n}@example.test", password=None)) for n in range(2)]
+        self.access = StudioAccess(self.studio, StudioMembership.Role.OWNER)
         self.product = StudioProduct.objects.create(photographer=self.studio, name="Canvas", state="active",
                                                    product_type="canvas", personalized=False)
         self.variant = self.product.variants.create(label="16 x 20")
@@ -60,10 +61,12 @@ class CommerceWorkspaceTests(TestCase):
 
     def test_member_denied_and_replayed_duplicate_does_not_mutate(self):
         data = dict(action="duplicate", selected=[str(self.product.pk)], revision="0")
-        self.access.membership = True
+        owner = self.access
+        member = StudioMembership(studio=self.studio, role=StudioMembership.Role.MANAGER)
+        self.access = StudioAccess(self.studio, member.role, member)
         with self.assertRaises(PermissionDenied):
             self.command("", data)
-        self.access.membership = None
+        self.access = owner
         self.assertEqual(self.command("", data).status_code, 302)
         self.assertContains(self.command("", data), "Commerce changed")
         self.assertEqual(StudioProduct.objects.count(), 2)
