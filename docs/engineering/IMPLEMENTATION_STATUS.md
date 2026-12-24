@@ -339,3 +339,7 @@ Client invitations follow-up — Inline email entry and the header dialog share 
 Supersedes the ownership-only local default above. The verified local profile without an explicit stage enables ownership, transfer, gallery deletion requests, selected asset requests and both execution paths. Production remains locked off. Seven policy tests and eight synthetic settings imports passed. No actual deletion was performed. Run the strict preflight and integrated PostgreSQL acceptance locally. See [activation and rollback](GALLERY_ACTIVATION.md).
 
 Read-only access diagnostic — see GALLERY_ACTIVATION.md. The local eligibility predicate is shared with startup. No changes to activation policy or execution gates.
+
+### Development PostgreSQL pool and B2
+
+Optional per-user registration supports the normal dev workspace using dedicated remote resources. See [setup and rollback](GALLERY_ACTIVATION.md). Nine policy tests passed, plus synthetic settings and registration checks including changed pool and production bucket rejection. Live registration and strict ledger preflight must run in the target development environment. No production activation, migration or external deletion.

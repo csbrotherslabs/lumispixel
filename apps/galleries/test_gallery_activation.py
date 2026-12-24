@@ -1,9 +1,11 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config.gallery_activation import gallery_flags, local_blockers
+from config.gallery_activation import development_identity, gallery_flags, local_blockers
 
 
 class GalleryActivationTests(TestCase):
@@ -86,3 +88,32 @@ class GalleryActivationTests(TestCase):
             "database_name_not_lumispixel_local",
         ))
         self.check_flags(profile)
+
+    def test_pooled_development_requires_exact_registration(self):
+        self.env.update(DATABASE_URL="postgresql://dev:secret@direct.invalid/gallery",
+                        B2_BUCKET_NAME="lumispixel-dev-media", B2_REGION="example",
+                        B2_SITE_BUCKET_NAME="lumispixel-dev-site", B2_PRIVATE_UPLOAD_BUCKET_NAME="lumispixel-dev-private",
+                        B2_ENDPOINT_URL="https://storage.invalid")
+        db = dict(self.database, HOST="pool.invalid", PORT=5432, NAME="gallery", USER="dev",
+                  OPTIONS={"sslmode": "require", "application_name": "lumispixel-dev", "prepare_threshold": None})
+        profile = dict(self.local, database=db, storage="b2", uploads="b2")
+        with TemporaryDirectory() as directory, patch("config.gallery_activation.pin_path", return_value=Path(directory)/"pin") as path:
+            self.check_flags(profile)
+            identity, problems = development_identity(self.env, db)
+            self.assertEqual(problems, [])
+            path.return_value.write_text(identity, encoding="ascii")
+            self.check_flags(profile, True, True, True, True)
+            for change in (dict(HOST="other.invalid"), dict(NAME="other"), dict(USER="other"),
+                           dict(OPTIONS={"sslmode": "disable"}), dict(OPTIONS={"sslmode":"require", "hostaddr":"other"})):
+                self.check_flags(dict(profile, database=dict(db, **change)))
+            for overrides in (dict(B2_BUCKET_NAME="lumispixel-prod-gallery"), dict(B2_BUCKET_NAME="lumispixel-dev-other"),
+                              dict(B2_SITE_BUCKET_NAME="lumispixel-dev-private"), dict(PGHOSTADDR="example"),
+                              dict(DATABASE_URL="postgresql://dev@other.invalid/gallery"), dict(LUMISPIXEL_GALLERY_STAGE="off")):
+                with patch.dict(self.env, overrides):
+                    self.check_flags(profile)
+            with patch.dict(self.env, {"LUMISPIXEL_GALLERY_STAGE":"review"}):
+                self.check_flags(profile, True, True, True)
+            self.check_flags(dict(profile, debug=False, environment="prod"))
+            self.check_flags(dict(profile, environment="prod"))
+            self.check_flags(dict(profile, debug=False))
+            self.check_flags(dict(profile, uploads="local"))
