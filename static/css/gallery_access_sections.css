@@ -305,3 +305,16 @@
 #ca-permissions .lp-toggle-grid input:disabled+i {opacity:.55;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){#ca-permissions .lp-toggle-grid label>i:after {transition:none}}
 #gallery-access .lp-invite-actions-row .gd-heading {padding-top:14px}
+
+/* Size invitation rows to the space left by the workspace sidebar. */
+#gallery-access .lp-access-table table {min-width:0;width:100%}
+#gallery-access .lp-access-table :is(th,td) {white-space:normal}
+#gallery-access .lp-access-table :is(.lp-owner-tag,.lp-invite-status) {white-space:nowrap}
+#gallery-access .lp-access-table :is(.ca-id>div,.lp-invite-action-buttons,.lp-review-decisions form,.lp-review-decisions label) {min-width:0}
+#gallery-access .lp-invite-actions-row .lp-review-decisions .lpw-btn {max-width:100%;white-space:normal}
+#gallery-access .lp-invite-actions-row .lp-owner-review {grid-template-columns:minmax(0,1fr)}
+#gallery-access .lp-invitations .lp-access-table {container-type:inline-size}
+@container (min-width: 500px) and (max-width: 820px) {
+  #gallery-access .lp-access-table :is(th,td) {padding-inline:6px}
+  #gallery-access .lp-access-table .lp-invite-action-buttons {flex-wrap:wrap;max-width:100%}
+}
