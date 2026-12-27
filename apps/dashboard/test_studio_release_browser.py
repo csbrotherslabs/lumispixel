@@ -220,8 +220,14 @@ class StudioReleaseBrowserTests(StaticLiveServerTestCase):
         self.assertTrue(self._db(lambda: StudioMembership.objects.filter(studio=self.studio,
             invitation_email="browser-invite@example.test", status=StudioMembership.Status.INVITED).exists()))
         self.open("gallery_workspace", self.hidden.pk)
-        self.page.locator(f'input[name="assigned_members"][value="{self.member.pk}"]').check()
-        self.page.get_by_role("button", name="Save assignments").click()
+        self.page.locator("[data-team-open]").click()
+        drawer = self.page.get_by_role("dialog", name="Assigned team", exact=True)
+        expect(drawer).to_be_visible()
+        member = drawer.locator(f'input[name="assigned_members"][value="{self.member.pk}"]')
+        expect(member).not_to_be_checked()
+        member.check()
+        expect(member).to_be_checked()
+        drawer.get_by_role("button", name="Save assignments").click()
         self.assertTrue(self._db(lambda: Gallery.objects.get(pk=self.hidden.pk).assigned_members.filter(pk=self.member.pk).exists()))
         self.open("team_roles", status=403)
 
