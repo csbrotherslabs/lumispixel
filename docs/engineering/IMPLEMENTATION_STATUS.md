@@ -438,3 +438,9 @@ Nine isolated Django checks passed. Chromium fixture checks covered five Overvie
 Five Overview sections use a neutral tint, medium radius and 16px spacing within the shared shell. Badges and secondary actions use the workspace surface. Dark mode uses the existing page token. No behavior or permission changes.
 
 Nine isolated Django tests and Chromium fixture checks at 320, 390, 768, 1024 and 1440px passed, including computed section styles and overflow. Full CI deferred to consolidated acceptance.
+
+### Gallery Photos — borderless toolbar and thumbnail styling
+
+Scoped the changes to #photo-studio in the gallery shell. Retained the parent border, dark hero, selected outlines and focus styles. The grid accounts for the new inset and gutters while continuing to use the thumbnail size variable. No album, upload, access or action logic changes.
+
+Isolated Chromium rendering with Photos and photo card templates, stub URLs and sample data checked alignment, overflow and styles at 320/390/768/1024/1440/1625px. Checked focus, selection and CSS size variable changes. Live slider interaction and integrated acceptance remain pending. Full CI deferred.
