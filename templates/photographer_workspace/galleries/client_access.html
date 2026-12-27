@@ -7,9 +7,10 @@
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_permissions.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
-<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=access7" defer></script>
+<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=access8" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
 <link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=6">
+<link rel="stylesheet" href="{% static 'css/gallery_access_sections.css' %}">
 <section class="lp-access lp-access-modern ca" id="gallery-access">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
@@ -17,22 +18,28 @@
     </div>
     <a class="lpw-btn lpw-btn-primary" href="#ca-invite" data-open-invite>＋ {% if can_send_invitations %}Invite client{% else %}Add client{% endif %}</a>
   </header>
-  <section class="ca-box">
-    <h3 id="ca-visibility">Gallery access</h3>
-    <p>Choose how clients can access this gallery.</p>
+  {% if review_summary.attention %}
+    <div class="ca-notice">
+      <span>Client requests need review</span>
+      <a href="#invite-client" data-review-requests>Review requests →</a>
+    </div>
+  {% endif %}
+  <details open class="ca-box">
+    <summary><i class="bi bi-lock" aria-hidden="true"></i><span id="ca-visibility">Gallery access<small>Choose how clients can access this gallery.</small></span></summary>
+
     <div class="lp-choice-grid" role="radiogroup" aria-labelledby="ca-visibility">
           <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Only invited clients can access.</small></span></label>
           <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with a password can access.</small></span></label>
           <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link can view.</small></span></label>
     </div>
     <p class="ca-warning" role="status">Anyone with the link can view a public gallery. Check your selection before saving.</p>
-  </section>
+  </details>
   {% if review_summary.has_removal %}
     <link rel="stylesheet" href="{% static 'css/gallery_ownership.css' %}?v=preview-1">
     <script src="{% static 'js/gallery_ownership.js' %}?v=preview-1" defer></script>
   {% endif %}
-  <section class="lp-access-panel lp-invitations" id="invite-client" data-activity-url="{% url 'galleries:invitation_activity' gallery.pk %}">
-    <header class="ca-invitation-heading"><div><span class="lp-access-panel__icon"><i class="bi bi-envelope"></i></span><div><h3>Client invitations{% if review_summary.count %} <span class="lp-review-count">{{ review_summary.count }} pending</span>{% endif %}</h3><p>Manage invited clients, their roles and access to this gallery.</p></div></div></header>
+  <details open class="ca-box lp-access-panel lp-invitations" id="invite-client" data-activity-url="{% url 'galleries:invitation_activity' gallery.pk %}">
+    <summary><i class="bi bi-people" aria-hidden="true"></i><span>Client invitations{% if review_summary.count %} <span class="lp-review-count">{{ review_summary.count }} pending</span>{% endif %}<small>Manage invited clients and their access.</small></span></summary>
     {% if review_summary.show_retention and not review_summary.has_removal %}
       <p class="ca-owner-note" role="note">
         <strong>Gallery retention</strong> ·
@@ -63,14 +70,14 @@
       <output aria-live="polite"></output>
     </div>
     {% endif %}
-    {% if invitations and ownership_enabled %}
-    <div class="ca-key" aria-label="Request indicators">
-      <span>Request status</span><span class="attention">Needs review</span><span class="waiting">Waiting</span><span class="complete">Completed</span><span class="idle">No alert</span>
-    </div>
-    {% endif %}
+
+
+
+
+
     <div class="lp-access-table" tabindex="0" role="region" aria-label="Client invitation list">
       <table>
-        <thead><tr><th>Client</th><th>Role</th><th>Last Access</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Client</th><th>Role</th><th>Last Access</th><th>Invitation</th><th>Requests</th><th>Actions</th></tr></thead>
         <tbody>
           {% for invitation in invitations %}
             <tr data-client-name="{{ invitation.client_name }}" data-invite-row="{{ invitation.pk }}">
@@ -78,6 +85,12 @@
               <td>{% if invitation.registered_owner %}<span class="lp-owner-tag">Owner</span>{% else %}Client{% endif %}</td>
               <td data-invite-access>{{ invitation.last_access_at|timesince|default:"Never" }}{% if invitation.last_access_at %} ago{% endif %}</td>
               <td><span class="lp-invite-status is-{{ invitation.status }}"><i></i>{{ invitation.get_status_display }}</span></td>
+              <td class="ca-request-state">
+                {% if invitation.signal == 'attention' %}<strong>Needs review</strong>
+                {% elif invitation.signal == 'waiting' %}Waiting
+                {% elif invitation.signal == 'complete' %}<span>Completed</span>
+                {% else %}—{% endif %}
+              </td>
               <td class="lp-invite-actions-cell"><div class="lp-invite-controls"><button class="lpw-btn lpw-btn-outline lp-invite-actions-toggle" type="button" aria-expanded="false" aria-controls="invite-actions-{{ invitation.pk }}" data-invite-actions-toggle="invite-actions-{{ invitation.pk }}" {% if invitation.focused %}data-review-focus{% endif %} aria-label="Manage {{ invitation.client_name|default:invitation.email }}">Manage <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                 {% if invitation.signal %}
                   <button type="button" class="lp-review-light is-{{ invitation.signal }}" aria-controls="invite-actions-{{ invitation.pk }}" aria-expanded="false"
@@ -90,7 +103,7 @@
               </div></td>
             </tr>
             <tr class="lp-invite-actions-row" id="invite-actions-{{ invitation.pk }}" hidden>
-              <td colspan="5">
+              <td colspan="6">
                 <div class="lp-invite-actions-panel">
                   <div class="lp-invite-client-name"><span>Added</span><strong>{{ invitation.invited_at|date:"M j, Y" }}</strong></div>
                   <div class="lp-invite-action-buttons">
@@ -122,24 +135,26 @@
               </td>
             </tr>
           {% empty %}
-            <tr><td colspan="5"><div class="lp-table-empty"><i class="bi bi-person-plus"></i><b>No clients added yet</b><span>Use the button at the top to add your first client.</span></div></td></tr>
+            <tr><td colspan="6"><div class="lp-table-empty"><i class="bi bi-person-plus"></i><b>No clients added yet</b><span>Use the button at the top to add your first client.</span></div></td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     {% include "photographer_workspace/galleries/_invitation_reviews.html" with reviews=review_summary.unmatched %}
     {% if review_summary.unmatched_removal %}{% include "photographer_workspace/galleries/_invitation_removal.html" with deletion=review_summary.unmatched_removal %}{% endif %}
-  </section>
+  </details>
   <form method="post" id="client-access-settings" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access">
     <details open class="ca-box" id="ca-permissions">
-      <summary><i class="bi bi-lock"></i> Permissions &amp; protection <small>Downloads, expiration and watermarks</small></summary>
+      <summary><i class="bi bi-sliders" aria-hidden="true"></i><span id="client-permissions">Client permissions<small>Choose what clients can do in this gallery.</small></span></summary>
       <div class="lp-access-panel__section">
-        <header><div><span class="lp-access-panel__icon"><i class="bi bi-sliders"></i></span><div><h3 id="client-permissions">Client permissions</h3><p>Choose what clients can do in this gallery.</p></div></div></header>
+
         <div class="lp-permission-groups">{% for group in permission_groups %}<section class="lp-permission-group"><h4>{{ group.title }}</h4><div class="lp-toggle-grid">{% for name,label,icon,checked in group.items %}<label><span><span class="lp-permission-icon"><i class="bi bi-{{ icon }}" aria-hidden="true"></i></span><span>{{ label }}{% if name == 'download_originals' %}<small>Requires photo downloads</small>{% endif %}</span></span><input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}><i aria-hidden="true"></i></label>{% endfor %}</div></section>{% endfor %}</div>
       </div>
-
+    </details>
+    <details open class="ca-box" id="ca-protection">
+      <summary><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Protection &amp; expiration<small>Set expiration dates and watermark options.</small></span></summary>
       <section class="lp-permissions-protection" id="client-protection">
-        <h3>Protection &amp; availability</h3>
+
         <div class="lp-access-advanced__body">
           <section class="lp-protection-expiration"><h4>Expiration</h4><p data-access-dates aria-live="polite"></p><div class="lp-access-fields"><label>Gallery access ends<input type="date" name="expiration_date" value="{{ gallery.expires_at|date:'Y-m-d' }}"></label><label>Downloads end<input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"></label><label class="lp-inline-toggle"><span>Lock gallery at expiration<small>Automatically close access on that date.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
           <section class="lp-protection-watermarks"><div class="lp-watermark-controls"><h4>Watermarks</h4><p class="lp-watermark-description">Preview how your studio name appears on photos.</p><div class="lp-watermark">{% for value,label in watermark_options %}<label><input type="radio" name="watermark" value="{{ value }}" {% if gallery_permissions.watermark == value %}checked{% endif %}><span><i class="bi bi-{% if value == 'none' %}slash-circle{% elif value == 'preview' %}image{% else %}images{% endif %}" aria-hidden="true"></i><b>{{ label }}</b></span></label>{% endfor %}</div>
@@ -149,11 +164,11 @@
           </section>
         </div>
       </section>
-      <button type="button" class="ca-text" data-permissions-reset>Reset to defaults</button>
+      <button type="button" class="ca-text" data-permissions-reset>Reset permissions and protection to defaults</button>
     </details>
   </form>
   <details open class="ca-box" id="client-share">
-    <summary><i class="bi bi-qr-code"></i> Sharing &amp; QR code <small>Copy the gallery link or download a QR code</small></summary>
+    <summary><i class="bi bi-qr-code" aria-hidden="true"></i><span>Sharing &amp; QR code<small>Copy the gallery link or download a QR code.</small></span></summary>
     <div class="lp-gallery-qr-card">
     <div class="lp-gallery-qr-card__preview"><img src="{{ stable_qr_png }}" alt="QR code for {{ gallery.name }}" width="220" height="220"></div>
       <div class="lp-gallery-qr-card__body">

@@ -59,30 +59,60 @@
   }));
   form.addEventListener('submit', () => window.removeEventListener('beforeunload', guard));
   window.addEventListener('pageshow', update);
-  form.addEventListener('invalid', () => { panel.open = true; }, true);
-  const panel = root.querySelector('#ca-permissions');
+  function revealSection(target) {
+    const panel = target?.closest('details.ca-box');
+    if (panel) panel.open = true;
+  }
+  root.addEventListener('invalid', event => revealSection(event.target), true);
   function reveal() {
-    if (['#client-permissions', '#client-protection', '#client-access-settings'].includes(location.hash)) {
-      panel.open = true;
-      document.getElementById(location.hash.slice(1)).scrollIntoView();
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target || !root.contains(target)) return;
+    revealSection(target === form ? form.querySelector('summary') : target);
+    if (target.id === 'ca-invite' && dialog.showModal) {
+      openInvite();
+    } else {
+      target.scrollIntoView();
     }
+  }
+  const dialog = root.querySelector('#ca-dialog');
+  const invite = root.querySelector('#ca-invite');
+  function openInvite() {
+    revealSection(dialog);
+    if (!dialog.open) dialog.showModal();
+    invite.elements.client_name.focus();
+  }
+  if (dialog.showModal) {
+    // Without native dialog support the original inline form remains usable.
+    dialog.append(invite);
+    root.querySelector('[data-open-invite]').addEventListener('click', event => {
+      event.preventDefault();
+      openInvite();
+    });
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
   }
   window.addEventListener('hashchange', reveal);
   reveal();
   update();
 
-  const dialog = root.querySelector('#ca-dialog');
-  const invite = root.querySelector('#ca-invite');
-  if (dialog.showModal) {
-    dialog.addEventListener('close', () => dialog.after(invite));
-    root.querySelector('[data-open-invite]').addEventListener('click', event => {
-      event.preventDefault();
-      dialog.append(invite);
-      dialog.showModal();
-      invite.elements.client_name.focus();
-    });
-    dialog.querySelector('[data-close]').onclick = () => dialog.close();
-  }
+  root.querySelector('[data-review-requests]')?.addEventListener('click', event => {
+    const clients = root.querySelector('#invite-client');
+    clients.open = true;
+    const light = clients.querySelector('.lp-review-light.is-attention');
+    if (!light) {
+      const unmatched = clients.querySelector('.lp-owner-review article, .lp-removal-review .gd-panel');
+      if (unmatched) {
+        event.preventDefault();
+        unmatched.focus();
+        unmatched.scrollIntoView({block:'center'});
+      }
+      return;
+    }
+    event.preventDefault();
+    clients.querySelector('[data-find-reset]')?.click();
+    light.focus();
+    if (light.getAttribute('aria-expanded') !== 'true') light.click();
+    if (document.activeElement === light) light.scrollIntoView({block:'center'});
+  });
 
   for (const field of form.querySelectorAll('input[type=date]')) {
     const shortcuts = document.createElement('div');

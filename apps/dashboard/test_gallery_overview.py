@@ -124,3 +124,26 @@ class GalleryAlbumLibraryTests(SimpleTestCase):
         for marker in ("is-single", "No cover available", "data-album-delete", "data-album-cancel",
                        'type="button" data-album-delete', 'method="post"', 'data-layout="grid"'):
             self.assertIn(marker, markup)
+
+
+class GalleryAccessSectionTests(SimpleTestCase):
+    def render_access(self, attention=False):
+        return render_to_string("photographer_workspace/galleries/client_access.html", {
+            "gallery": SimpleNamespace(pk=1, name="Test", visibility="private"),
+            "stable_gallery_url": "https://example.com/gallery/",
+            "review_summary": {"attention": attention, "count": 1},
+            "invitations": [], "permission_groups": [], "watermark_options": [],
+        })
+
+    def test_expanded_sections_and_external_settings_controls(self):
+        markup = self.render_access()
+        self.assertEqual(markup.count("<details open "), 5)
+        self.assertIn('id="ca-protection"', markup)
+        self.assertIn('form="client-access-settings" value="private" checked', markup)
+        self.assertIn('type="reset" form="client-access-settings"', markup)
+        self.assertIn('type="submit" form="client-access-settings"', markup)
+        self.assertIn('id="ca-invite"', markup)
+
+    def test_pending_without_attention_has_no_review_banner(self):
+        self.assertNotIn("data-review-requests", self.render_access())
+        self.assertIn("data-review-requests", self.render_access(attention=True))
