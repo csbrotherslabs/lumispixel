@@ -2258,6 +2258,13 @@ def gallery_workspace(request, pk):
                     "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
+    if tab == "overview":
+        from .gallery_overview import overview
+        context["overview"] = overview(request, gallery, context.get("gallery_team_choices", ()))
+        events = _accessible_gallery_activity(request).filter(gallery=gallery)
+        if not can_view_commerce:
+            events = events.exclude(event_type__in=("store_order_created", "payment_changed"))
+        context["overview_activity"] = events.only("event_type", "created_at").order_by("-created_at", "-pk")[:3]
     if tab == "photos":
         all_photos = consistent(gallery.photos.all())
         photos = all_photos
