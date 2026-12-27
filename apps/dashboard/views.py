@@ -2220,6 +2220,8 @@ def gallery_workspace(request, pk):
             boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
             for field in boolean_fields:
                 setattr(permissions, field, field in request.POST)
+            if not permissions.download_images:
+                permissions.download_originals = False
             watermark = request.POST.get("watermark")
             if watermark in GalleryPermission.Watermark.values:
                 permissions.watermark = watermark

@@ -6,6 +6,12 @@
   const output = form.querySelector('[data-density-value]');
   const labels = ['Light', 'Light–balanced', 'Balanced', 'Balanced–dense', 'Dense'];
   function refresh() {
+    const downloads = form.elements.download_images;
+    const originals = form.elements.download_originals;
+    if (downloads && originals) {
+      originals.disabled = !downloads.checked;
+      if (originals.disabled) originals.checked = false;
+    }
     const none = form.querySelector('[name=watermark]:checked')?.value === 'none';
     density.disabled = none;
     density.style.setProperty('--fill', ((density.valueAsNumber - 1) * 25) + '%');

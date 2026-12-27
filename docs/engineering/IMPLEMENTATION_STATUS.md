@@ -4,6 +4,8 @@ Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before wor
 
 ## Gallery overview modernization · 2026-12-27
 
+Client Access now uses a single tinted invitation expansion with inline reviews and icons for each permission. Disabling downloads clears original-file access in both the UI and save handler. Approval, retention and deletion paths remain unchanged. Isolated browser checks passed. Authenticated acceptance and consolidated CI remain pending.
+
 Gallery Settings keeps all six panels open. Branding and metadata previews are local. Copy link uses the saved stable gallery address. Settings carries through booking, design and Story fields. The three management confirmation forms and server authorization are unchanged. Two template tests and seven isolated browser widths passed. Authenticated acceptance and consolidated CI are pending.
 
 Activity uses an expandable local-date timeline. Only consecutive identified client views on a single filtered page are grouped. All individual timestamps remain available. CSV export and permission scope are unchanged. Seven fixture widths and grouping tests passed. Authenticated acceptance and consolidated CI are pending.
