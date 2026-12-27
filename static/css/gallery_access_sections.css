@@ -1,8 +1,10 @@
 /* Expanded Client Access sections in the shared gallery shell. */
 .lp-go-shell #gallery-access {
-  --ca-surface:#f7f8fa;
+  --ca-surface:#f1f4f8;
+  --ca-line:var(--lp-color-border,#dce1e8);
+  --ca-pad:clamp(12px,1.6vw,22px);
   padding:var(--go-inset);
-  gap:var(--lp-space-4);
+  gap:20px;
 }
 .lp-gallery-workspace-v2 .lp-go-shell .lp-gw-content:has(#gallery-access) {margin:0;width:100%}
 #gallery-access .ca-header {flex-wrap:wrap}
@@ -14,17 +16,26 @@
 }
 #gallery-access .ca-notice a {color:var(--lp-text-brand)}
 #gallery-access #client-access-settings {
-  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--lp-space-4);
+  display:grid;grid-template-columns:minmax(0,1fr);gap:20px;
   border:0;box-shadow:none;background:none;padding:0;margin:0;min-width:0;
 }
 #gallery-access details.ca-box {
-  display:block;border:0;border-radius:var(--lp-radius-md);box-shadow:none;
-  padding:var(--lp-space-4);margin:0;background:var(--ca-surface);
+  display:block;min-width:0;border:1px solid var(--ca-line);border-radius:12px;box-shadow:none;
+  padding:0 var(--ca-pad);margin:0;background:white;
   scroll-margin-top:160px;
 }
 #gallery-access details.ca-box>summary {
   display:flex;align-items:center;gap:12px;list-style:none;
-  min-height:42px;border:0;padding:0;scroll-margin-top:160px;
+  min-height:52px;padding:10px var(--ca-pad);scroll-margin-top:160px;
+  margin-inline:calc(-1 * var(--ca-pad));background:var(--ca-surface);
+  border-radius:11px;font-weight:700;
+}
+#gallery-access details.ca-box[open] {padding-bottom:var(--ca-pad)}
+#gallery-access details.ca-box[open]>summary {
+  border-radius:11px 11px 0 0;border-bottom:1px solid var(--ca-line);padding-bottom:10px;
+}
+#gallery-access details.ca-box>summary:focus-visible {
+  outline:2px solid var(--lp-color-brand);outline-offset:2px;
 }
 #gallery-access .ca-box>summary::-webkit-details-marker {display:none}
 #gallery-access .ca-box>summary>i {
@@ -66,7 +77,7 @@
   #gallery-access .lp-permissions-protection>.lp-access-advanced__body {grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:700px) {
-  .lp-go-shell #gallery-access,#gallery-access details.ca-box {padding:12px}
+  .lp-go-shell #gallery-access {padding:12px}
   #gallery-access .ca-header h2 {font-size:20px}
   #gallery-access details.ca-box>summary small {display:none}
   #gallery-access .ca-request-state {grid-column:1/-1}
@@ -78,10 +89,10 @@
 
 /* Compact expiration and watermark cards. */
 #ca-protection .lp-access-advanced__body>section {
-  min-width:0;border:1px solid var(--line);padding:16px;
+  min-width:0;border:0;border-radius:0;padding:0;
 }
 #gallery-access #ca-protection .lp-access-advanced__body {
-  grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
   gap:12px;
 }
 #ca-protection .lp-protection-expiration {display:block}
@@ -104,11 +115,7 @@
 #ca-protection .ca-presets:not(:focus-within) button {display:none}
 #ca-protection .lp-inline-toggle {padding-top:16px;border-top:1px solid var(--line)}
 #ca-protection .lp-watermark-controls h4 {margin:0 0 8px}
-#ca-protection .lp-watermark {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-#ca-protection .lp-watermark label>span {min-height:36px;padding:5px;background:var(--ca-surface)}
 #ca-protection .lp-watermark label>span i {display:none}
-#ca-protection .lp-watermark input:checked+span {background:var(--lp-color-brand);border-color:var(--lp-color-brand);border-radius:6px}
-#ca-protection .lp-watermark input:checked+span b {color:white}
 #ca-protection .lp-watermark input:focus-visible+span {outline:2px solid var(--ink);outline-offset:2px}
 #ca-protection .lp-density-label {display:flex;gap:12px;margin:4px 0 0}
 #ca-protection .lp-density-label :is(label,output) {
@@ -121,17 +128,19 @@
 }
 #ca-protection #watermark-density::-moz-range-progress {background:var(--lp-color-brand)}
 #gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) {
-  width:min(100%,380px);justify-self:center;
+  width:100%;max-width:460px;justify-self:center;align-self:center;
 }
 #gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) img {
-  height:auto;aspect-ratio:2.35;object-fit:cover;object-position:center top;
+  height:auto;aspect-ratio:1.65;object-fit:cover;object-position:center top;
 }
 #ca-protection .ca-preview-zoom {
   position:absolute;inset:0;z-index:2;width:100%;height:100%;opacity:0;cursor:zoom-in;
 }
 #ca-protection .ca-large .ca-preview-zoom {cursor:zoom-out}
 #ca-protection .lp-permission-watermark-preview:focus-within {outline:2px solid var(--ink);outline-offset:2px}
-#gallery-access #ca-protection [data-permissions-reset] {font-size:13px;color:var(--hint);margin:4px 0 0}
+#gallery-access #ca-protection [data-permissions-reset] {display:block;width:100%;text-align:start;justify-content:flex-start;
+  border-top:1px solid var(--ca-line);margin:16px 0 0;padding:15px 0 0;
+  font-size:14px;color:var(--lp-text-brand)}
 @media(max-width:960px) {
   #gallery-access #ca-protection .lp-access-advanced__body {grid-template-columns:minmax(0,1fr)}
 }
@@ -146,3 +155,57 @@
 #ca-protection .lp-density-label output {white-space:nowrap}
 #ca-protection .ca-date-control.is-empty:not(:focus-within) input {color:transparent}
 #ca-protection .ca-date-control input::-webkit-calendar-picker-indicator {cursor:pointer}
+
+/* Group related controls without nesting additional cards. */
+#gallery-access .lp-permission-group {
+  min-width:0;border:0;border-radius:0;padding:0;
+}
+#gallery-access .lp-permission-groups {gap:20px}
+#gallery-access .lp-permission-group .lp-toggle-grid>label {min-height:44px;border:0}
+#gallery-access .lp-gallery-qr-card__actions {display:flex;gap:12px;flex-wrap:wrap}
+#gallery-access .lp-gallery-qr-card__actions> :is(details,button) {flex:1 1 125px}
+#gallery-access .lp-gallery-qr-card__actions summary {
+  text-align:center;border:1px solid var(--ca-line);border-radius:var(--lp-radius-sm);
+  padding:10px;font-weight:600;
+}
+#gallery-access .lp-gallery-qr-card__actions>button {text-align:center;justify-content:center;align-self:flex-start;min-height:44px}
+#gallery-access .lp-gallery-qr-card__url input {min-width:0}
+#gallery-access .ca-save:not([hidden]) {
+  border-top:1px solid var(--ca-line);box-shadow:0 -5px 16px rgb(20 32 51 / 5%);
+}
+#ca-protection .lp-watermark {display:grid;grid-template-columns:1fr;gap:6px}
+#ca-protection .lp-watermark label>span {
+  display:flex;justify-content:flex-start;align-items:center;gap:9px;
+  padding:8px 12px;min-height:44px;background:white;border:1px solid var(--ca-line);
+}
+#ca-protection .lp-watermark label>span::before {
+  content:"";width:16px;height:16px;box-sizing:border-box;
+  border:1px solid #868e99;border-radius:50%;background:white;
+}
+#ca-protection .lp-watermark input:checked+span {
+  border-color:var(--lp-color-brand);border-radius:6px;background:var(--lp-color-brand-subtle,#fff3f5);padding:8px 12px;
+}
+#ca-protection .lp-watermark input:checked+span b {color:var(--lp-text-brand)}
+#ca-protection .lp-watermark input:checked+span::before {
+  background:var(--lp-color-brand);border-color:var(--lp-color-brand);box-shadow:inset 0 0 0 3px white;
+}
+@media(min-width:1001px) {
+  #gallery-access .lp-permission-group+.lp-permission-group,
+  #gallery-access #ca-protection .lp-protection-watermarks {
+    border-inline-start:1px solid var(--ca-line);padding-inline-start:20px;
+  }
+}
+@media(min-width:620px) {
+  #gallery-access #ca-protection .lp-protection-watermarks {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;
+  }
+  #ca-protection .lp-watermark-controls {display:contents}
+  #ca-protection .lp-watermark-controls h4,
+  #ca-protection .lp-density-label {grid-column:1/-1;margin:0}
+  #ca-protection .lp-permission-watermark-preview:not(.ca-large) {grid-area:2/2}
+}
+@media(max-width:1000px) {
+  #gallery-access .lp-permission-group h4 {background:var(--ca-surface);padding:9px 12px;border-radius:6px}
+  #gallery-access #ca-protection .lp-access-advanced__body {grid-template-columns:minmax(0,1fr)}
+  #gallery-access #ca-protection .lp-protection-watermarks {border-top:1px solid var(--ca-line);padding-top:16px}
+}
