@@ -48,7 +48,7 @@ from apps.galleries.forms import AlbumForm, DiscountCodeForm, GalleryForm, Galle
 from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
-from apps.galleries.analytics import gallery_analytics_report
+from apps.galleries.analytics import gallery_analytics_report, gallery_metrics
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
     complete as complete_multipart, delete_object as delete_multipart_object,
@@ -2558,8 +2558,16 @@ def gallery_analytics(request, pk):
             return timezone.datetime.fromisoformat(request.GET.get(name, "")).date()
         except ValueError:
             return None
+    period = request.GET.get("period", "custom" if "start" in request.GET or "end" in request.GET else "30")
+    start, end = parsed_date("start"), parsed_date("end")
+    if period in {"7", "30", "90"}:
+        end = timezone.localdate()
+        start = end - timedelta(days=int(period) - 1)
+    else:
+        period = "custom"
     report = gallery_analytics_report(
-        gallery=gallery, start=parsed_date("start"), end=parsed_date("end"),
+        gallery=gallery, start=start, end=end,
+        compare=request.GET.get("compare") == "1" and request.GET.get("export") != "csv",
         album_id=request.GET.get("album") if request.GET.get("album", "").isdigit() else None,
         device=request.GET.get("device", ""), visitor_type=request.GET.get("visitor_type", "all"),
     )
@@ -2576,6 +2584,7 @@ def gallery_analytics(request, pk):
     context.update({"active_tab": "analytics", "overview": hero_context(request, gallery),
                     "storage_display": _format_storage(gallery.storage_used),
                     "can_view_commerce": request.studio_access.allows_view("financials")})
+    context.update({"period": period, "metrics": list(gallery_metrics(report))})
     context.update({"gallery": gallery, "report": report, "albums": gallery.albums.only("id", "name"),
                     "device_choices": GalleryAnalyticsEvent.Device.choices})
     return render(request, "photographer_workspace/galleries/analytics.html", context)

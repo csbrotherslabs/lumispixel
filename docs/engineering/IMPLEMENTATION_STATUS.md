@@ -4,6 +4,8 @@ Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before wor
 
 ## Gallery overview modernization · 2026-12-27
 
+Gallery Analytics now supports 7, 30 and 90 day presets and bounded custom dates. Compare uses the immediately preceding equal-length window with the same gallery, album, device and visitor filters. New indicates a positive count after zero. The four metrics show favorites in place of revenue. Photo sorting applies to the returned top ten. The chart has a daily table fallback. CSV keeps the five daily columns. Isolated browser and reporting fixtures passed. Authenticated acceptance and full CI remain pending.
+
 Branch feature/gallery-overview-modernization from dev 44946dad. The Overview hero uses existing cover delivery and links to Edit Gallery for framing. Quick Actions retains upload, photos and sharing. Manage team opens a keyboard-accessible drawer with the original assignment form and server authorization. Without JavaScript it remains an inline form. Sticky navigation uses a compact section selector on narrow screens. Other gallery sections retain their existing header and actions.
 
 Upload progress is completed photo records divided by total photo records, rounded down. No records display a dash. Undismissed failed uploads link to the queue. Expiration notices use the active time zone and a seven-calendar-day window. Private request and current revision transfer indicators require owner access and existing feature gates. The download setting describes the gallery configuration only. Activity uses the three latest scoped event labels with timestamp fallback. No schema, publishing, ownership, delivery permission, Commerce or live integration changes.

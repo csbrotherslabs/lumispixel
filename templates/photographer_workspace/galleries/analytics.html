@@ -1,15 +1,66 @@
 {% extends "photographer_workspace/galleries/workspace.html" %}
-{% load static %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/photographer_gallery_analytics_refresh.css' %}">{% endblock %}
+{% load static l10n %}
+{% block extra_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/photographer_gallery_analytics_refresh.css' %}?v=3">
+<script defer src="{% static 'js/gallery_insights.js' %}"></script>
+{% endblock %}
 {% block gallery_content %}
-<section class="lp-analytics lp-analytics-modern lp-analytics-tab-modern">
-    <header class="lp-gw-section-head lp-analytics-head"><div><span class="lp-contract-eyebrow">Gallery intelligence</span><h2>Analytics</h2><p>See how clients discover, view, and engage with this gallery.</p></div><a class="lp-button lp-button--secondary lp-button--md" href="?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}export=csv"><i class="bi bi-download"></i>Export CSV</a></header>
-    <form class="lp-analytics-compact-filters" method="get"><label><span>Start date</span><input type="date" name="start" value="{{ report.start|date:'Y-m-d' }}"></label><label><span>End date</span><input type="date" name="end" value="{{ report.end|date:'Y-m-d' }}"></label><label><span>Album</span><select name="album"><option value="">All albums</option>{% for album in albums %}<option value="{{ album.pk }}" {% if request.GET.album == album.pk|stringformat:'s' %}selected{% endif %}>{{ album.name }}</option>{% endfor %}</select></label><details class="lp-analytics-more"><summary class="lp-button lp-button--secondary lp-button--md"><i class="bi bi-sliders"></i>More filters</summary><div><label><span>Device</span><select name="device"><option value="">All devices</option>{% for value,label in device_choices %}<option value="{{ value }}" {% if request.GET.device == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><label><span>Visitor type</span><select name="visitor_type"><option value="all">All visitors</option><option value="client" {% if request.GET.visitor_type == 'client' %}selected{% endif %}>Clients</option><option value="guest" {% if request.GET.visitor_type == 'guest' %}selected{% endif %}>Guests</option></select></label><label class="lp-analytics-compare"><input type="checkbox" name="compare" value="1" {% if request.GET.compare %}checked{% endif %}>Compare with previous period</label></div></details><button class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel"></i>Apply</button>{% if request.GET %}<a class="lp-button lp-button--tertiary lp-button--md" href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}">Reset</a>{% endif %}</form>
-    <section class="lp-analytics-summary lp-analytics-summary--focused" aria-label="Gallery analytics summary"><article><i class="bi bi-eye"></i><small>Total views</small><strong>{{ report.counts.views }}</strong></article><article><i class="bi bi-people"></i><small>Unique visitors</small><strong>{{ report.counts.visitors }}</strong></article><article><i class="bi bi-cloud-arrow-down"></i><small>Downloads</small><strong>{{ report.counts.downloads }}</strong></article><article><i class="bi bi-currency-dollar"></i><small>Revenue</small><strong>${{ report.counts.revenue|floatformat:2 }}</strong></article></section>
-    {% if not report.has_data %}<section class="lp-analytics-empty lp-analytics-empty--focused"><span><i class="bi bi-bar-chart-line"></i></span><h2>Analytics begin with your first client visit</h2><p>Share or publish this gallery to start tracking privacy-safe views, downloads, favorites, and purchases.</p><div><a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=client-access"><i class="bi bi-share"></i>Review Client Access</a><a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos">Manage Photos</a></div></section>{% else %}
-    <div class="lp-analytics-grid lp-analytics-grid--focused"><section class="lp-an-card lp-an-full"><header><div><span>Engagement</span><h2>Client activity over time</h2></div><select data-analytics-metric aria-label="Displayed metric"><option value="views">Gallery views</option><option value="visitors">Unique visitors</option><option value="downloads">Downloads</option><option value="favorites">Favorites</option></select></header><div class="lp-line-chart" data-analytics-chart>{% for day in report.days %}<i data-views="{{ day.views }}" data-visitors="{{ day.visitors }}" data-downloads="{{ day.downloads }}" data-favorites="{{ day.favorites }}" title="{{ day.label }}: {{ day.views }} views"><b></b><small>{{ day.label }}</small></i>{% endfor %}</div></section>
-      <section class="lp-an-card lp-an-full"><header><div><span>Popular photos</span><h2>Images clients return to</h2></div></header><div class="lp-popular-table"><table><thead><tr><th>Photo</th><th>Album</th><th>Views</th><th>Favorites</th><th>Downloads</th><th></th></tr></thead><tbody>{% for photo in report.popular %}<tr><td><img src="{% url 'photographer_workspace:gallery_photo_media' photo.related_photo_id %}" alt=""><strong>{{ photo.related_photo__original_name }}</strong></td><td>{{ photo.related_album__name|default:"Unassigned" }}</td><td>{{ photo.views }}</td><td>{{ photo.favorites }}</td><td>{{ photo.downloads }}</td><td><a class="lp-button lp-button--tertiary lp-button--sm" href="{% url 'photographer_workspace:gallery_photo_media' photo.related_photo_id %}" target="_blank">Open</a></td></tr>{% empty %}<tr><td colspan="6" class="lp-an-table-empty">Photo rankings will appear after clients interact with this gallery.</td></tr>{% endfor %}</tbody></table></div></section>
-      <section class="lp-an-card lp-an-full"><header><div><span>Recent activity</span><h2>Latest client actions</h2></div><a class="lp-button lp-button--tertiary lp-button--sm" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=activity">View all</a></header><div class="lp-client-actions">{% for event in report.recent %}<article><i class="bi {% if event.event_type == 'favorite' %}bi-heart{% elif event.event_type == 'download' %}bi-cloud-arrow-down{% elif event.event_type == 'purchase' %}bi-bag-check{% elif event.event_type == 'share' %}bi-share{% else %}bi-chat-left-text{% endif %}"></i><div><strong>{{ event.get_event_type_display }}</strong><span>{{ event.related_photo.original_name|default:'Gallery' }}</span></div><time>{{ event.occurred_at|timesince }} ago</time></article>{% empty %}<div class="lp-an-table-empty">Client activity will appear here.</div>{% endfor %}</div></section></div>
-    {% endif %}
-  </section>
+<section class="lp-analytics lp-analytics-modern lp-analytics-tab-modern" id="gallery-insights">
+  <header class="gi-head">
+    <h2>Analytics</h2>
+    <a class="lp-button lp-button--secondary lp-button--md" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}export=csv"><i class="bi bi-download"></i>Export CSV</a>
+  </header>
+  <form class="gi-filters" method="get">
+    <label>Period<select name="period">
+      <option value="7" {% if period == "7" %}selected{% endif %}>Last 7 days</option>
+      <option value="30" {% if period == "30" %}selected{% endif %}>Last 30 days</option>
+      <option value="90" {% if period == "90" %}selected{% endif %}>Last 90 days</option>
+      <option value="custom" {% if period == "custom" %}selected{% endif %}>Custom dates</option>
+    </select></label>
+    <label data-custom><span>Start date</span><input type="date" name="start" value="{{ report.start|date:'Y-m-d' }}"></label><label data-custom><span>End date</span><input type="date" name="end" value="{{ report.end|date:'Y-m-d' }}"></label>
+    <label><span>Album</span><select name="album"><option value="">All albums</option>{% for album in albums %}<option value="{{ album.pk }}" {% if request.GET.album == album.pk|stringformat:'s' %}selected{% endif %}>{{ album.name }}</option>{% endfor %}</select></label>
+    <details class="lp-analytics-more" {% if request.GET.device or request.GET.visitor_type == "guest" or request.GET.visitor_type == "client" or request.GET.compare == "1" %}open{% endif %}><summary class="lp-button lp-button--secondary lp-button--md"><i class="bi bi-sliders"></i>More filters</summary><div><label><span>Device</span><select name="device"><option value="">All devices</option>{% for value,label in device_choices %}<option value="{{ value }}" {% if request.GET.device == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>Visitor type</span><select name="visitor_type"><option value="all">All visitors</option><option value="client" {% if request.GET.visitor_type == 'client' %}selected{% endif %}>Clients</option><option value="guest" {% if request.GET.visitor_type == 'guest' %}selected{% endif %}>Guests</option></select></label><label class="lp-analytics-compare"><input type="checkbox" name="compare" value="1" {% if request.GET.compare == '1' %}checked{% endif %}>Compare with previous period</label></div></details>
+    <button class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel"></i>Apply</button>{% if request.GET %}<a class="lp-button lp-button--tertiary lp-button--md" href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}">Reset</a>{% endif %}
+  </form>
+  <div>
+    <p>{{ report.start|date:"M j, Y" }} – {{ report.end|date:"M j, Y" }}{% if report.previous %} · Compared with {{ report.previous.start|date:"M j, Y" }} – {{ report.previous.end|date:"M j, Y" }}{% endif %}</p>
+    <section class="gi-strip" aria-label="Gallery analytics summary">
+      {% for title,icon,value,change in metrics %}
+      <article><i class="bi bi-{{ icon }}" aria-hidden="true"></i><div>{{ title }}<strong>{{ value }}</strong>{% if change %}<small>{{ change }} vs previous</small>{% endif %}</div></article>
+      {% endfor %}
+    </section>
+  </div>
+  {% if not report.has_data %}
+    <section class="gi-card"><header><h3>No activity for this selection</h3></header>
+      <p>Try a wider date range or clear the filters. Activity will appear after clients interact with the gallery.</p>
+      <p><a href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}">Clear filters</a> · <a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=client-access">Review Client Access</a> · <a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=photos">Manage Photos</a></p>
+    </section>
+  {% else %}
+    <section class="gi-card">
+      <header><h3>Engagement over time</h3>
+        <select data-gi-metric aria-label="Displayed metric" hidden><option value="views">Gallery views</option><option value="visitors">Unique visitors</option><option value="favorites">Favorites</option><option value="downloads">Downloads</option></select>
+      </header>
+      <div class="gi-plot" hidden><svg role="img"></svg><output aria-live="polite"></output></div>
+      <details class="gi-days" open><summary>Daily figures</summary>
+        <div tabindex="0"><table><thead><tr><th>Date</th><th>Views</th><th>Visitors</th><th>Favorites</th><th>Downloads</th></tr></thead>
+        <tbody>{% for day in report.days %}<tr><th>{{ day.date }}</th><td>{{ day.views|unlocalize }}</td><td>{{ day.visitors|unlocalize }}</td><td>{{ day.favorites|unlocalize }}</td><td>{{ day.downloads|unlocalize }}</td></tr>{% endfor %}</tbody></table></div>
+      </details>
+    </section>
+    <div class="gi-columns">
+      <section class="gi-card"><header><h3>Top photos</h3></header>
+        <div class="gi-ranking"><table><thead><tr><th>Photo</th><th>Views</th><th>Favorites</th><th>Downloads</th></tr></thead>
+        <tbody>{% for photo in report.popular %}
+          <tr><td><a href="{% url 'photographer_workspace:gallery_photo_media' photo.related_photo_id %}" target="_blank" rel="noopener">
+            <img loading="lazy" src="{% url 'photographer_workspace:gallery_photo_media' photo.related_photo_id %}" alt="">
+            <span>{{ photo.related_photo__original_name }}<small>{{ photo.related_album__name|default:"Unassigned" }}</small></span></a></td>
+            <td data-label="Views">{{ photo.views }}</td><td data-label="Favorites">{{ photo.favorites }}</td><td data-label="Downloads">{{ photo.downloads }}</td></tr>
+        {% empty %}<tr><td colspan="4">No photo interactions in this period.</td></tr>{% endfor %}</tbody></table></div>
+      </section>
+      <section class="gi-card"><header><h3>Recent activity</h3><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=activity">View all</a></header>
+        <div class="lp-client-actions">{% for event in report.recent %}<article><i class="bi {% if event.event_type == 'favorite' %}bi-heart{% elif event.event_type == 'download' %}bi-cloud-arrow-down{% elif event.event_type == 'purchase' %}bi-bag-check{% elif event.event_type == 'share' %}bi-share{% else %}bi-chat-left-text{% endif %}"></i><div><strong>{{ event.get_event_type_display }}</strong><span>{{ event.related_photo.original_name|default:'Gallery' }}</span></div><time>{{ event.occurred_at|timesince }} ago</time></article>{% empty %}<div class="lp-an-table-empty">Client activity will appear here.</div>{% endfor %}</div>
+      </section>
+    </div>
+  {% endif %}
+</section>
 {% endblock %}

@@ -29,14 +29,16 @@ def track_gallery_event(*, gallery, event_type, visitor_identifier="", session_i
     return event
 
 
-def gallery_analytics_report(*, gallery, start=None, end=None, album_id=None, device="", visitor_type="all"):
+def gallery_analytics_report(*, gallery, compare=False, start=None, end=None, album_id=None, device="", visitor_type="all"):
     """Build a report using a bounded date window and owner-scoped querysets."""
     today = timezone.localdate()
     end = min(end or today, today)
-    start = max(start or end - timedelta(days=29), end - timedelta(days=365))
+    # Keep date arithmetic safe for extreme or reversed custom ranges.
+    start = min(end, start or end - timedelta(days=min(29, end.toordinal() - 1)))
+    start = max(start, end - timedelta(days=min(365, end.toordinal() - 1)))
     end_exclusive = end + timedelta(days=1)
     events = GalleryAnalyticsEvent.objects.for_photographer(gallery.photographer).filter(
-        gallery=gallery, occurred_at__date__gte=start, occurred_at__date__lt=end_exclusive
+        gallery=gallery
     )
     if album_id:
         events = events.filter(related_album_id=album_id)
@@ -46,6 +48,9 @@ def gallery_analytics_report(*, gallery, start=None, end=None, album_id=None, de
         events = events.filter(authenticated_user__isnull=False)
     elif visitor_type == "guest":
         events = events.filter(authenticated_user__isnull=True)
+
+    scoped_events = events
+    events = scoped_events.filter(occurred_at__date__gte=start, occurred_at__date__lt=end_exclusive)
 
     event_counts = dict(events.values_list("event_type").annotate(total=Count("id")))
     unique_visitors = events.exclude(visitor_identifier="").values("visitor_identifier").distinct().count()
@@ -57,7 +62,7 @@ def gallery_analytics_report(*, gallery, start=None, end=None, album_id=None, de
     revenue = events.filter(event_type=GalleryAnalyticsEvent.EventType.PURCHASE).aggregate(total=Sum(revenue_value))["total"] or Decimal("0")
     daily_rows = {row["day"]: row for row in events.annotate(day=TruncDate("occurred_at")).values("day").annotate(
         views=Count("id", filter=Q(event_type=GalleryAnalyticsEvent.EventType.VIEW)),
-        visitors=Count("visitor_identifier", distinct=True),
+        visitors=Count("visitor_identifier", distinct=True, filter=~Q(visitor_identifier="")),
         downloads=Count("id", filter=Q(event_type__in=[GalleryAnalyticsEvent.EventType.DOWNLOAD, GalleryAnalyticsEvent.EventType.GALLERY_DOWNLOAD])),
         favorites=Count("id", filter=Q(event_type=GalleryAnalyticsEvent.EventType.FAVORITE)),
     ).order_by("day")}
@@ -82,7 +87,19 @@ def gallery_analytics_report(*, gallery, start=None, end=None, album_id=None, de
     paid_orders = GalleryOrder.objects.filter(gallery=gallery, payment_status__in=[GalleryOrder.Status.PAID, GalleryOrder.Status.COMPLETED], created_at__date__range=(start, end))
     order_revenue = paid_orders.aggregate(total=Sum("total"))["total"] or revenue
     order_count = paid_orders.count()
-    return {"start": start, "end": end, "events": events, "days": days, "popular": popular, "recent": recent,
+    previous = None
+    length = (end - start).days + 1
+    if compare and start.toordinal() > length:
+        first = start - timedelta(days=length)
+        kind = GalleryAnalyticsEvent.EventType
+        previous = scoped_events.filter(occurred_at__date__gte=first, occurred_at__date__lt=start).aggregate(
+            views=Count("id", filter=Q(event_type=kind.VIEW)),
+            visitors=Count("visitor_identifier", distinct=True, filter=~Q(visitor_identifier="")),
+            downloads=Count("id", filter=Q(event_type__in=[kind.DOWNLOAD, kind.GALLERY_DOWNLOAD])),
+            favorites=Count("id", filter=Q(event_type=kind.FAVORITE)),
+        )
+        previous.update(start=first, end=start - timedelta(days=1))
+    return {"start": start, "end": end, "previous": previous, "events": events, "days": days, "popular": popular, "recent": recent,
             "counts": {"views": event_counts.get("view", 0), "visitors": unique_visitors, "downloads": total_downloads,
                        "favorites": event_counts.get("favorite", 0), "shares": event_counts.get("share", 0), "revenue": order_revenue},
             "visitor": {"new": max(unique_visitors-returning, 0), "returning": returning, "client": client_count,
@@ -91,3 +108,21 @@ def gallery_analytics_report(*, gallery, start=None, end=None, album_id=None, de
             "store": {"revenue": order_revenue, "orders": order_count, "average": order_revenue/order_count if order_count else Decimal("0"),
                       "conversion": (order_count/unique_visitors*100) if unique_visitors else 0},
             "devices": device_counts, "sources": source_counts, "has_data": events.exists()}
+
+def gallery_metrics(report):
+    previous = report.get("previous")
+    for key, title, icon in (
+        ("views", "Total views", "eye"), ("visitors", "Unique visitors", "people"),
+        ("favorites", "Favorites", "heart"), ("downloads", "Downloads", "cloud-arrow-down"),
+    ):
+        current = report["counts"][key]
+        change = ""
+        if previous:
+            base = previous[key]
+            if current == base:
+                change = "0%"
+            elif not base:
+                change = "New"
+            else:
+                change = f"{(current - base) * 100 / base:+.1f}%"
+        yield title, icon, current, change
