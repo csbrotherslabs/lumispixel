@@ -1,20 +1,108 @@
-<section class="lp-gallery-settings lp-gallery-settings-modern">
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/gallery_preferences.css' %}">
+<script defer src="{% static 'js/gallery_preferences.js' %}"></script>
+<section id="gallery-preferences" class="lp-gallery-settings lp-gallery-settings-modern">
+  <header class="gs-heading"><h2>Settings</h2>
+    <a class="gs-btn" href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Edit gallery</a>
+  </header>
   <form method="post" enctype="multipart/form-data" novalidate id="gallery-settings-form">
     {% csrf_token %}<input type="hidden" name="action" value="save_settings">
-    <header class="lp-settings-head"><div><span class="lp-contract-eyebrow">Gallery configuration</span><h2>Settings</h2><p>Control how this gallery looks, works, and reaches your client.</p></div><div class="lp-settings-actions"><a class="lp-button lp-button--outline lp-button--md" href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}"><i class="bi bi-pencil"></i>Edit Gallery</a><button class="lp-button lp-button--primary lp-button--md" type="submit" data-settings-save><i class="bi bi-check2"></i><span>Save Changes</span></button></div></header>
-    {% if general_form.non_field_errors or settings_form.non_field_errors %}<div class="lp-settings-alert">{{ general_form.non_field_errors }}{{ settings_form.non_field_errors }}</div>{% endif %}
     {{ general_form.name.as_hidden }}{{ general_form.client.as_hidden }}{{ general_form.description.as_hidden }}{{ general_form.event_date.as_hidden }}
-    <div class="lp-settings-surface">
-      <section class="lp-settings-section"><header><div><span class="lp-settings-section__icon"><i class="bi bi-eye"></i></span><div><h3>Availability</h3><p>Choose when this gallery is visible and when access ends.</p></div></div></header><div class="lp-status-options">{% for value,label in general_form.status.field.choices %}<label><input type="radio" name="{{ general_form.status.html_name }}" value="{{ value }}" {% if general_form.status.value == value %}checked{% endif %}><span><i class="bi {% if value == 'draft' %}bi-pencil{% elif value == 'published' %}bi-globe2{% else %}bi-archive{% endif %}"></i>{{ label }}</span></label>{% endfor %}</div>{{ general_form.status.errors }}{% include "photographer_workspace/components/form_field.html" with field=general_form.expiration_date %}<div hidden>{{ general_form.visibility }}</div></section>
-      <section class="lp-settings-section"><header><div><span class="lp-settings-section__icon"><i class="bi bi-download"></i></span><div><h3>Download Preferences</h3><p>Configure how permitted downloads behave. Client download access is controlled from Client Access.</p></div></div></header><div class="lp-toggle-list">{% include "photographer_workspace/components/form_field.html" with field=settings_form.zip_downloads %}</div>{% include "photographer_workspace/components/form_field.html" with field=settings_form.download_limit %}<p class="lp-settings-help">Use <a href="?tab=client-access">Client Access</a> to allow Download Images or Download Originals.</p></section>
-      <section class="lp-settings-section"><header><div><span class="lp-settings-section__icon"><i class="bi bi-sliders"></i></span><div><h3>Client Experience</h3><p>Configure presentation preferences. Favorites and comments permissions are controlled from Client Access.</p></div></div></header><p class="lp-settings-help">Cover display: {% if gallery.design_template == "cinematic" %}Full screen (Cinematic){% else %}{{ gallery.get_cover_height_display }} · {{ gallery.get_cover_fit_display }}{% endif %}. <a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}#gallery-edit-cover-title">Edit cover display and framing</a>.</p><div class="lp-toggle-list lp-toggle-list--two-column">{% include "photographer_workspace/components/form_field.html" with field=settings_form.enable_slideshow %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.show_exif_data %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.show_file_names %}</div></section>
-      <details class="lp-settings-row"><summary><span><i class="bi bi-palette"></i><span><strong>Branding</strong><small>Logo, theme, accent color, and watermark</small></span></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="lp-settings-fields two-col">{% include "photographer_workspace/components/form_field.html" with field=settings_form.studio_logo %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.accent_color %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.watermark_position %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.theme %}</div></details>
-      <details class="lp-settings-row"><summary><span><i class="bi bi-link-45deg"></i><span><strong>Gallery URL &amp; SEO</strong><small>Client-facing address and search metadata</small></span></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="lp-settings-fields">{% include "photographer_workspace/components/form_field.html" with field=settings_form.gallery_url %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.meta_title %}{% include "photographer_workspace/components/form_field.html" with field=settings_form.meta_description %}</div></details>
+    {{ general_form.booking.as_hidden }}{{ general_form.design_template.as_hidden }}
+    {{ general_form.story_title.as_hidden }}{{ general_form.story_description.as_hidden }}{{ general_form.story_quote.as_hidden }}
+    <div hidden>{{ general_form.visibility }}</div>
+    {% if general_form.errors or settings_form.errors %}
+      <div role="alert" class="gs-errors">{{ general_form.errors }}{{ settings_form.non_field_errors }}</div>
+    {% endif %}
+    <div class="gs-pair">
+      <section class="gs-panel"><h3><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12Q12-3 22 12Q12 27 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg></i>Availability</h3>
+        <fieldset><legend>Gallery status</legend><div class="gs-status">
+          {% for value,label in general_form.status.field.choices %}
+            <label><input type="radio" name="{{ general_form.status.html_name }}" value="{{ value }}" {% if general_form.status.value == value %}checked{% endif %}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div></fieldset>
+        <div class="gs-field"><label for="{{ general_form.expiration_date.id_for_label }}">Expiration date</label>
+          <div class="gs-date">{{ general_form.expiration_date }}<span hidden aria-hidden="true">No expiration</span></div>
+        </div>
+      </section>
+      <section class="gs-panel"><h3><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></i>Download preferences</h3>
+        <label class="gs-toggle">ZIP downloads{{ settings_form.zip_downloads }}</label>{{ settings_form.zip_downloads.errors }}
+        <div class="gs-field"><label for="{{ settings_form.download_limit.id_for_label }}">Download limit</label>{{ settings_form.download_limit }}{{ settings_form.download_limit.errors }}</div>
+        <a href="?tab=client-access#client-permissions">Manage download access ↗</a>
+      </section>
     </div>
+    <section class="gs-panel"><h3><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5m4 0h9M3 17h10m4 0h4M8 4h4v4H8zM13 15h4v4h-4z"/></svg></i>Client experience</h3>
+      <label class="gs-toggle">Enable slideshow{{ settings_form.enable_slideshow }}</label>{{ settings_form.enable_slideshow.errors }}
+      <label class="gs-toggle">Show file names{{ settings_form.show_file_names }}</label>{{ settings_form.show_file_names.errors }}
+      <label class="gs-toggle">Show EXIF data{{ settings_form.show_exif_data }}</label>{{ settings_form.show_exif_data.errors }}
+      <div class="gs-between"><span>Cover display · {% if gallery.design_template == "cinematic" %}Full screen (Cinematic){% else %}{{ gallery.get_cover_height_display }} · {{ gallery.get_cover_fit_display }}{% endif %}
+        <a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}#gallery-edit-cover-title">Edit cover display and framing</a></span>
+        <a href="?tab=client-access">Client Access ↗</a>
+      </div>
+    </section>
+    <section class="gs-panel"><h3><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M17 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg></i>Branding</h3>
+      <div class="gs-pair">
+        <div class="gs-fields">
+          <div class="gs-field"><label for="{{ settings_form.studio_logo.id_for_label }}">Studio logo</label>{{ settings_form.studio_logo }}{{ settings_form.studio_logo.errors }}</div>
+          <div class="gs-pair">
+            <div class="gs-field"><label for="{{ settings_form.accent_color.id_for_label }}">Accent color</label>
+              <div class="gs-color">{{ settings_form.accent_color }}<output id="gs-hex">{{ settings_form.accent_color.value }}</output></div>{{ settings_form.accent_color.errors }}
+            </div>
+            <div class="gs-field"><label for="{{ settings_form.theme.id_for_label }}">Theme</label>{{ settings_form.theme }}{{ settings_form.theme.errors }}</div>
+          </div>
+          <div class="gs-field"><label for="{{ settings_form.watermark_position.id_for_label }}">Watermark position</label>{{ settings_form.watermark_position }}{{ settings_form.watermark_position.errors }}</div>
+        </div>
+        <div class="gs-preview">
+          <strong>Brand preview</strong>
+          <div class="gs-image">
+            {% if gallery.cover_delivery_url %}<img src="{{ gallery.cover_delivery_url }}" alt="Gallery cover" loading="lazy">{% else %}No cover image{% endif %}
+            <div class="gs-mark"><img alt="Studio logo" {% if settings_form.initial.studio_logo %}src="{{ settings_form.initial.studio_logo.url }}"{% else %}hidden{% endif %}><span {% if settings_form.initial.studio_logo %}hidden{% endif %}>Logo preview</span></div>
+          </div>
+          <small>Preview only · <a href="?tab=client-access#ca-protection">Manage watermarks</a></small>
+        </div>
+      </div>
+    </section>
+    <section class="gs-panel"><h3><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3"/></svg></i>Gallery URL &amp; SEO</h3>
+      <div class="gs-pair">
+        <div class="gs-fields">
+          <div class="gs-field"><label for="{{ settings_form.gallery_url.id_for_label }}">Gallery URL slug</label>{{ settings_form.gallery_url }}{{ settings_form.gallery_url.errors }}</div>
+          <div class="gs-field"><label for="gs-url">Stable gallery link</label><div class="gs-link">
+            <input id="gs-url" readonly value="{{ stable_gallery_url }}"><button class="gs-btn" type="button" data-copy hidden>Copy link</button>
+          </div><small role="status"></small></div>
+          <div class="gs-field"><label for="{{ settings_form.meta_title.id_for_label }}">Meta title</label>{{ settings_form.meta_title }}{{ settings_form.meta_title.errors }}</div>
+          <div class="gs-field"><label for="{{ settings_form.meta_description.id_for_label }}">Meta description</label>{{ settings_form.meta_description }}{{ settings_form.meta_description.errors }}</div>
+        </div>
+        <div><strong>Metadata preview</strong>
+          <div class="gs-meta">
+            <span>{{ gallery.get_visibility_display }} gallery</span>
+            <h4 data-default="{{ gallery.name }}">{{ settings_form.meta_title.value|default:gallery.name }}</h4>
+            <p>{{ settings_form.meta_description.value|default:"" }}</p>
+            {% if gallery.visibility == 'private' %}<small>Only invited clients can access this gallery.</small>{% elif gallery.visibility == 'password' %}<small>A password is required for access.</small>{% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
   </form>
-  <details class="lp-settings-management"><summary><span><i class="bi bi-three-dots"></i><span><strong>Gallery Management</strong><small>Duplicate, archive, or permanently delete this gallery</small></span></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div><div class="lp-danger-action"><div><strong>Duplicate Gallery</strong><p>Create a new draft with the same configuration.</p></div><button class="lp-button lp-button--outline lp-button--md" type="button" data-confirm="duplicate-dialog" aria-controls="duplicate-dialog"><i class="bi bi-copy"></i>Duplicate</button></div><div class="lp-danger-action"><div><strong>Archive Gallery</strong><p>Hide this gallery while preserving its content.</p></div><button class="lp-button lp-button--outline lp-button--md" type="button" data-confirm="archive-dialog" aria-controls="archive-dialog"><i class="bi bi-archive"></i>Archive</button></div><div class="lp-danger-action is-destructive"><div><strong>Delete Gallery</strong><p>Permanently remove the gallery and all related content.</p></div><button class="lp-button lp-button--destructive lp-button--md" type="button" data-confirm="delete-dialog" aria-controls="delete-dialog"><i class="bi bi-trash3"></i>Delete Gallery</button></div></div></details>
+  <section class="gs-panel"><h3><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></i>Gallery management</h3>
+    <div class="gs-manage gs-duplicate">
+      <div><strong>Duplicate gallery</strong><p>Create a separate draft with the same settings.</p></div>
+      <button type="button" class="gs-btn" data-confirm="duplicate-dialog" aria-controls="duplicate-dialog">Duplicate</button>
+    </div>
+    <div class="gs-manage gs-archive">
+      <div><strong>Archive gallery</strong><p>Hide this gallery while preserving its content.</p></div>
+      <button type="button" class="gs-btn" data-confirm="archive-dialog" aria-controls="archive-dialog">Archive</button>
+    </div>
+    <div class="gs-manage gs-delete">
+      <div><strong>Delete gallery</strong><p>Review ownership and retention requirements before permanent deletion.</p></div>
+      <button type="button" class="gs-btn" data-confirm="delete-dialog" aria-controls="delete-dialog">Review deletion</button>
+    </div>
+  </section>
+  <div class="gs-save">
+    <span role="status" hidden>Unsaved changes</span>
+    <button class="gs-btn" type="reset" form="gallery-settings-form" hidden>Discard</button>
+    <button class="gs-btn gs-primary" form="gallery-settings-form" type="submit" data-settings-save><span>Save changes</span></button>
+  </div>
   <dialog class="lpw-confirm-modal" id="archive-dialog"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="archive_gallery"><h2>Archive “{{ gallery.name }}”?</h2><p>Clients will no longer see this gallery. You can keep its content for later.</p><div><button class="lp-button lp-button--outline lp-button--md" type="button" data-dialog-cancel>Cancel</button><button class="lp-button lp-button--destructive lp-button--md" type="submit">Archive Gallery</button></div></form></dialog>
   <dialog class="lpw-confirm-modal" id="duplicate-dialog"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="duplicate_gallery"><h2>Duplicate “{{ gallery.name }}”?</h2><p>A separate draft gallery will be created with these settings.</p><div><button class="lp-button lp-button--outline lp-button--md" type="button" data-dialog-cancel>Cancel</button><button class="lp-button lp-button--primary lp-button--md" type="submit">Duplicate Gallery</button></div></form></dialog>
   <dialog class="lpw-confirm-modal" id="delete-dialog"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_gallery"><h2>Permanently delete “{{ gallery.name }}”?</h2><p>This cannot be undone. Every photo, album, invitation, and setting will be removed.</p><div><button class="lp-button lp-button--outline lp-button--md" type="button" data-dialog-cancel>Cancel</button><button class="lp-button lp-button--destructive lp-button--md" type="submit">Delete Forever</button></div></form></dialog>
 </section>
-<script>(()=>{const page=document.querySelector('.lp-gallery-settings-modern');if(!page)return;page.querySelectorAll('.lp-settings-row').forEach(row=>{if(row.querySelector('.field-error,.errorlist'))row.open=true});page.querySelectorAll('[data-confirm]').forEach(button=>button.addEventListener('click',()=>{const dialog=document.getElementById(button.dataset.confirm);if(dialog)dialog.showModal()}));page.querySelectorAll('[data-dialog-cancel]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog')?.close()));page.querySelector('#gallery-settings-form')?.addEventListener('submit',()=>{const button=page.querySelector('[data-settings-save]');if(button){button.setAttribute('aria-busy','true');button.querySelector('span').textContent='Saving…'}})})();</script>
