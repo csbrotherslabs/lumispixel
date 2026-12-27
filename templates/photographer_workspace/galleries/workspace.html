@@ -41,7 +41,16 @@
   <script src="{% static 'js/photographer_gallery_ai_discovery.js' %}" defer></script>
 {% elif active_tab == 'client-access' %}{% include "photographer_workspace/galleries/client_access.html" %}
 {% elif active_tab == 'albums' %}{% include "photographer_workspace/galleries/components/album_listing.html" %}
-{% elif active_tab == 'store' %}{% include "photographer_workspace/galleries/store.html" %}
+{% elif active_tab == 'store' %}
+  {% if can_view_commerce %}
+    <section class="lp-phase-state lp-gw-reserved" aria-labelledby="gallery-store-title">
+      <i class="bi bi-shop" aria-hidden="true"></i>
+      <span>Gallery Store</span>
+      <h2 id="gallery-store-title">Coming soon</h2>
+      <p>Soon you’ll be able to offer prints directly from this gallery.</p>
+      <a class="lp-button lp-button--secondary lp-button--md" href="?tab=overview">Back to overview</a>
+    </section>
+  {% endif %}
 {% elif active_tab == 'activity' %}{% include "photographer_workspace/galleries/activity.html" %}
 {% elif active_tab == 'settings' %}{% include "photographer_workspace/galleries/settings.html" %}
 {% else %}<section class="lp-phase-state lp-gw-reserved"><i class="bi {% if active_tab == 'downloads' %}bi-cloud-arrow-down{% else %}bi-stars{% endif %}"></i><span>{% if active_tab == 'downloads' %}Delivery controls{% else %}Intelligent workflow{% endif %}</span><h2>{% if active_tab == 'downloads' %}Download management is coming next{% else %}AI tools are coming next{% endif %}</h2><p>{% if active_tab == 'downloads' %}Download packages, expiration rules, and delivery history will live here.{% else %}Culling, grouping, tagging, and editing assistance will live here without disrupting your current workflow.{% endif %}</p><a class="lp-button lp-button--secondary lp-button--md" href="?tab=overview">Back to overview</a></section>{% endif %}
