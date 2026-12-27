@@ -18,7 +18,7 @@
 </i>
 <span>Preview</span>
 </a>
-<a role="menuitem" href="?tab=client-access#invite-client">
+<a role="menuitem" href="{{ workspace_path }}?tab=client-access#invite-client">
 <i class="bi bi-share" aria-hidden="true">
 </i>
 <span>Share</span>
@@ -26,7 +26,7 @@
 <i class="bi bi-check2-circle" aria-hidden="true">
 </i>
 <span>Published</span>
-</span>{% else %}<form method="post" class="lp-gw-publish-form">{% csrf_token %}<input type="hidden" name="action" value="publish_gallery">
+</span>{% else %}<form method="post"{% if workspace_path %} action="{{ workspace_path }}"{% endif %} class="lp-gw-publish-form">{% csrf_token %}<input type="hidden" name="action" value="publish_gallery">
 <button role="menuitem" type="submit">
 <i class="bi bi-send" aria-hidden="true">
 </i>
@@ -39,7 +39,7 @@
 </i>
 <span>Edit gallery</span>
 </a>
-<form method="post">{% csrf_token %}<button role="menuitem" type="submit" name="action" value="archive_gallery">
+<form method="post"{% if workspace_path %} action="{{ workspace_path }}"{% endif %}>{% csrf_token %}<button role="menuitem" type="submit" name="action" value="archive_gallery">
 <i class="bi bi-archive" aria-hidden="true">
 </i>
 <span>Archive</span>

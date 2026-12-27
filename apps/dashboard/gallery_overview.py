@@ -18,9 +18,8 @@ def expiry_notice(expires_at, now):
     return "Gallery expires tomorrow" if days == 1 else f"Gallery expires in {days} days"
 
 
-def overview(request, gallery, members):
-    from apps.galleries.models import GalleryPhoto, GallerySettings
-    from apps.galleries.ownership_flags import management_enabled
+def hero_context(request, gallery):
+    from apps.galleries.models import GalleryPhoto
 
     access = request.studio_access
     if gallery.photographer_id != request.studio.pk or access.studio.pk != request.studio.pk:
@@ -30,6 +29,20 @@ def overview(request, gallery, members):
     totals = GalleryPhoto.objects.for_photographer(request.studio).filter(gallery=gallery).aggregate(
         total=Count("pk"), complete=Count("pk", filter=Q(status="completed")),
         failed=Count("pk", filter=Q(status="failed", upload_queue_dismissed=False)))
+    return {
+        "can_edit": owner or access.allows_action("galleries.update"),
+        "progress": totals["complete"] * 100 // totals["total"] if totals["total"] else None,
+        "failed": totals["failed"],
+        "owner": owner,
+    }
+
+
+def overview(request, gallery, members):
+    from apps.galleries.models import GallerySettings
+    from apps.galleries.ownership_flags import management_enabled
+
+    hero = hero_context(request, gallery)
+    owner = hero["owner"]
     pending = 0
     if owner and getattr(settings, "VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED", False):
         from apps.visual_search.access_requests import PrivateGalleryAccessRequest
@@ -38,10 +51,8 @@ def overview(request, gallery, members):
     transfer = owner and management_enabled() and gallery.ownership_relinquishments.filter(
         status="pending", ownership_revision=gallery.ownership_revision, transfer__status="pending").exists()
     return {
-        "can_edit": owner or access.allows_action("galleries.update"),
+        **hero,
         "team": [m["name"] for m in members if m["selected"]],
-        "failed": totals["failed"],
-        "progress": totals["complete"] * 100 // totals["total"] if totals["total"] else None,
         "requests": pending,
         "transfer": transfer,
         "expiry": expiry_notice(gallery.expires_at, timezone.now()),

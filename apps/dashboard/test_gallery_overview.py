@@ -84,3 +84,21 @@ class GalleryOverviewTests(SimpleTestCase):
             self.assertIn(label, markup)
         for private in ("assigned_members", "Manage team", "lp-go-alerts"):
             self.assertNotIn(private, markup)
+
+    def test_shared_hero_skips_overview_only_queries(self):
+        from .gallery_overview import hero_context
+
+        hero = hero_context(self.request, self.gallery)
+        self.assertEqual(hero["progress"], 75)
+        self.assertTrue(hero["can_edit"])
+        self.settings.filter.assert_not_called()
+        self.pending.filter.assert_not_called()
+        self.gallery.ownership_relinquishments.filter.assert_not_called()
+
+    def test_original_quick_actions(self):
+        markup = render_to_string("photographer_workspace/galleries/components/overview.html",
+                                  {"gallery": self.gallery})
+        self.assertIn("lp-gw-quick-actions", markup)
+        self.assertIn('class="is-emphasis"', markup)
+        for label in ("Upload photos", "Manage photos", "Manage sharing"):
+            self.assertIn(label, markup)

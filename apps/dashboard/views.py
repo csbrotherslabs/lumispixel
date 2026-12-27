@@ -2258,13 +2258,15 @@ def gallery_workspace(request, pk):
                     "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
+    from .gallery_overview import hero_context, overview
     if tab == "overview":
-        from .gallery_overview import overview
         context["overview"] = overview(request, gallery, context.get("gallery_team_choices", ()))
         events = _accessible_gallery_activity(request).filter(gallery=gallery)
         if not can_view_commerce:
             events = events.exclude(event_type__in=("store_order_created", "payment_changed"))
         context["overview_activity"] = events.only("event_type", "created_at").order_by("-created_at", "-pk")[:3]
+    else:
+        context["overview"] = hero_context(request, gallery)
     if tab == "photos":
         all_photos = consistent(gallery.photos.all())
         photos = all_photos
@@ -2570,6 +2572,10 @@ def gallery_analytics(request, pk):
             writer.writerow([day["date"], day["views"], day["visitors"], day["downloads"], day["favorites"]])
         return response
     context = _dashboard_context(request, "all_galleries", "Gallery Analytics")
+    from .gallery_overview import hero_context
+    context.update({"active_tab": "analytics", "overview": hero_context(request, gallery),
+                    "storage_display": _format_storage(gallery.storage_used),
+                    "can_view_commerce": request.studio_access.allows_view("financials")})
     context.update({"gallery": gallery, "report": report, "albums": gallery.albums.only("id", "name"),
                     "device_choices": GalleryAnalyticsEvent.Device.choices})
     return render(request, "photographer_workspace/galleries/analytics.html", context)

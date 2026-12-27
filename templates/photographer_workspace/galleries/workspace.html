@@ -1,15 +1,13 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static gallery_governance %}
-{% block extra_css %}{% if active_tab == 'ai-tools' %}<link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}">{% endif %}<link rel="stylesheet" href="{% static 'css/invitation_removal.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_thumbnail_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_albums_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_v2.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_actions.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/gallery_overview.css' %}">
+{% block extra_css %}{% if active_tab == 'ai-tools' %}<link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}">{% endif %}<link rel="stylesheet" href="{% static 'css/invitation_removal.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_thumbnail_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_albums_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_v2.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_actions.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/gallery_overview.css' %}?v=2">
 <script defer src="{% static 'js/gallery_overview.js' %}"></script>{% endblock %}
 {% block workspace_content %}
 {% if active_tab == "photos" %}<script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>{% endif %}
 <div class="lp-workspace-page lp-gallery-workspace lp-gallery-workspace-modern lp-gallery-workspace-v2">
-{% if active_tab == 'overview' %}
-  {% include "photographer_workspace/galleries/components/overview_hero.html" %}
-{% else %}
-<header class="lp-workspace-hero lp-gw-head"><div class="lp-gw-heading"><nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:dashboard' %}">Photographer Workspace</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{% url 'photographer_workspace:all_galleries' %}">Galleries</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">{{ gallery.name }}</strong></nav><div class="lp-gw-title"><div><span class="lp-contract-eyebrow">Gallery workspace</span><div><h1 id="workspace-page-title">{{ gallery.name }}</h1><span class="lp-client-status lpw-gallery-status--{{ gallery.status }}"><i></i>{{ gallery.get_status_display }}</span></div><p>{{ gallery.description|default:"Manage photos, delivery, client access, commerce, and gallery settings."|truncatechars:120 }}</p></div></div></div>{% include "photographer_workspace/galleries/components/workspace_actions.html" %}</header>
-{% endif %}
+{% if active_tab == 'analytics' %}{% url 'photographer_workspace:gallery_workspace' gallery.pk as workspace_path %}{% endif %}
+{% include "photographer_workspace/galleries/components/overview_hero.html" %}
+<div class="lp-go-shell">
 {% if active_tab == 'client-access' %}
   {% invitation_reviews request gallery invitations as review_summary %}
 {% else %}
@@ -17,18 +15,19 @@
 {% endif %}
 <nav class="lp-gw-tabs lp-go-nav" aria-label="Gallery workspace">
   <button type="button" hidden aria-expanded="false" data-gallery-sections>All sections <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
-  <a class="{% if active_tab == 'overview' %}is-active{% endif %}" href="?tab=overview"{% if active_tab == 'overview' %} aria-current="page"{% endif %}><i class="bi bi-grid-1x2"></i><span><strong>Overview</strong></span></a>
-  <a class="{% if active_tab == 'photos' %}is-active{% endif %}" href="?tab=photos"{% if active_tab == 'photos' %} aria-current="page"{% endif %}><i class="bi bi-images"></i><span><strong>Photos</strong></span></a>
-  <a class="{% if active_tab == 'albums' %}is-active{% endif %}" href="?tab=albums"{% if active_tab == 'albums' %} aria-current="page"{% endif %}><i class="bi bi-folder2"></i><span><strong>Albums</strong></span></a>
-  <a class="{% if active_tab == 'ai-tools' %}is-active{% endif %}" href="?tab=ai-tools"{% if active_tab == 'ai-tools' %} aria-current="page"{% endif %}><i class="bi bi-stars"></i><span><strong>AI Tools</strong></span></a>
-  <a class="{% if active_tab == 'client-access' %}is-active{% endif %}" href="?tab=client-access"{% if active_tab == 'client-access' %} aria-current="page"{% endif %}><i class="bi bi-people"></i><span><strong>Client Access{% if needs_review or review_summary.attention %}<span class="lp-tab-attention" role="img" aria-label="Review required"></span>{% endif %}</strong></span></a>
-{% if can_view_commerce %}  <a class="{% if active_tab == 'store' %}is-active{% endif %}" href="?tab=store"{% if active_tab == 'store' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i><span><strong>Store</strong></span></a>{% endif %}
-  <a class="{% if active_tab == 'downloads' %}is-active{% endif %}" href="?tab=downloads"{% if active_tab == 'downloads' %} aria-current="page"{% endif %}><i class="bi bi-cloud-arrow-down"></i><span><strong>Downloads</strong></span></a>
-  <a href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}"><i class="bi bi-bar-chart"></i><span><strong>Analytics</strong></span></a>
-  <a class="{% if active_tab == 'activity' %}is-active{% endif %}" href="?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}><i class="bi bi-activity"></i><span><strong>Activity</strong></span></a>
-  <a class="{% if active_tab == 'settings' %}is-active{% endif %}" href="?tab=settings"{% if active_tab == 'settings' %} aria-current="page"{% endif %}><i class="bi bi-gear"></i><span><strong>Settings</strong></span></a>
+  <a class="{% if active_tab == 'overview' %}is-active{% endif %}" href="{{ workspace_path }}?tab=overview"{% if active_tab == 'overview' %} aria-current="page"{% endif %}><i class="bi bi-grid-1x2"></i><span><strong>Overview</strong></span></a>
+  <a class="{% if active_tab == 'photos' %}is-active{% endif %}" href="{{ workspace_path }}?tab=photos"{% if active_tab == 'photos' %} aria-current="page"{% endif %}><i class="bi bi-images"></i><span><strong>Photos</strong></span></a>
+  <a class="{% if active_tab == 'albums' %}is-active{% endif %}" href="{{ workspace_path }}?tab=albums"{% if active_tab == 'albums' %} aria-current="page"{% endif %}><i class="bi bi-folder2"></i><span><strong>Albums</strong></span></a>
+  <a class="{% if active_tab == 'ai-tools' %}is-active{% endif %}" href="{{ workspace_path }}?tab=ai-tools"{% if active_tab == 'ai-tools' %} aria-current="page"{% endif %}><i class="bi bi-stars"></i><span><strong>AI Tools</strong></span></a>
+  <a class="{% if active_tab == 'client-access' %}is-active{% endif %}" href="{{ workspace_path }}?tab=client-access"{% if active_tab == 'client-access' %} aria-current="page"{% endif %}><i class="bi bi-people"></i><span><strong>Client Access{% if needs_review or review_summary.attention %}<span class="lp-tab-attention" role="img" aria-label="Review required"></span>{% endif %}</strong></span></a>
+{% if can_view_commerce %}  <a class="{% if active_tab == 'store' %}is-active{% endif %}" href="{{ workspace_path }}?tab=store"{% if active_tab == 'store' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i><span><strong>Store</strong></span></a>{% endif %}
+  <a class="{% if active_tab == 'downloads' %}is-active{% endif %}" href="{{ workspace_path }}?tab=downloads"{% if active_tab == 'downloads' %} aria-current="page"{% endif %}><i class="bi bi-cloud-arrow-down"></i><span><strong>Downloads</strong></span></a>
+  <a {% if active_tab == 'analytics' %}class="is-active" aria-current="page" {% endif %}href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}"><i class="bi bi-bar-chart"></i><span><strong>Analytics</strong></span></a>
+  <a class="{% if active_tab == 'activity' %}is-active{% endif %}" href="{{ workspace_path }}?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}><i class="bi bi-activity"></i><span><strong>Activity</strong></span></a>
+  <a class="{% if active_tab == 'settings' %}is-active{% endif %}" href="{{ workspace_path }}?tab=settings"{% if active_tab == 'settings' %} aria-current="page"{% endif %}><i class="bi bi-gear"></i><span><strong>Settings</strong></span></a>
 </nav>
 <div class="lp-gw-content">
+{% block gallery_content %}
 {% if active_tab == 'overview' %}
   {% include "photographer_workspace/galleries/components/overview.html" %}
 {% elif active_tab == 'photos' %}{% include "photographer_workspace/galleries/photos.html" %}
@@ -42,6 +41,8 @@
 {% elif active_tab == 'activity' %}{% include "photographer_workspace/galleries/activity.html" %}
 {% elif active_tab == 'settings' %}{% include "photographer_workspace/galleries/settings.html" %}
 {% else %}<section class="lp-phase-state lp-gw-reserved"><i class="bi {% if active_tab == 'downloads' %}bi-cloud-arrow-down{% else %}bi-stars{% endif %}"></i><span>{% if active_tab == 'downloads' %}Delivery controls{% else %}Intelligent workflow{% endif %}</span><h2>{% if active_tab == 'downloads' %}Download management is coming next{% else %}AI tools are coming next{% endif %}</h2><p>{% if active_tab == 'downloads' %}Download packages, expiration rules, and delivery history will live here.{% else %}Culling, grouping, tagging, and editing assistance will live here without disrupting your current workflow.{% endif %}</p><a class="lp-button lp-button--secondary lp-button--md" href="?tab=overview">Back to overview</a></section>{% endif %}
+{% endblock gallery_content %}
+</div>
 </div>
 </div>
 {% endblock %}

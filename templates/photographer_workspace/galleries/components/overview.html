@@ -9,13 +9,13 @@
 {% endif %}
 <div class="lp-go-grid">
   <section class="lp-go">
-    <header><h2>Access &amp; delivery</h2><a href="?tab=client-access">Client Access ›</a></header>
+    <header><h2><i class="bi bi-shield-check" aria-hidden="true"></i>Access &amp; delivery</h2><a href="?tab=client-access">Client Access ›</a></header>
     <div>Visibility <strong>{{ gallery.get_visibility_display }}</strong></div>
     <div>Expiration <strong>{{ gallery.expires_at|date:"M j, Y"|default:"No expiration" }}</strong></div>
     <div>Download setting <strong>{{ overview.downloads|yesno:"Enabled,Disabled,Not configured" }}</strong></div>
   </section>
   <section class="lp-go">
-    <header><h2>People</h2></header>
+    <header><h2><i class="bi bi-people" aria-hidden="true"></i>People</h2></header>
     <div><span><small>Client</small>{{ gallery.client|default:"No client assigned" }}{% if gallery.client.email %}<small>{{ gallery.client.email }}</small>{% endif %}</span>
       {% if overview.can_edit %}<a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Manage client ›</a>{% endif %}</div>
     {% if can_assign_gallery %}
@@ -24,7 +24,7 @@
     {% endif %}
   </section>
   <section class="lp-go">
-    <header><h2>Recent activity</h2><a href="?tab=activity">View all ›</a></header>
+    <header><h2><i class="bi bi-clock-history" aria-hidden="true"></i>Recent activity</h2><a href="?tab=activity">View all ›</a></header>
     <ol>
       {% for event in overview_activity %}
       <li>{{ event.get_event_type_display }} <small>{{ event.created_at|date:"M j, Y · g:i A" }}</small></li>
@@ -35,13 +35,15 @@
     </ol>
   </section>
   <section class="lp-go lp-go-quick">
-    <header><h2>Quick Actions</h2></header>
-    <a href="{% url 'photographer_workspace:gallery_upload_queue' %}?gallery={{ gallery.pk }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Upload photos</a>
-    <a href="?tab=photos"><i class="bi bi-images" aria-hidden="true"></i> Manage photos</a>
-    <a href="?tab=client-access#invite-client"><i class="bi bi-share" aria-hidden="true"></i> Manage sharing</a>
+    <header><h2><i class="bi bi-lightning-charge" aria-hidden="true"></i>Quick Actions</h2></header>
+    <div class="lpw-quick-actions lp-gw-quick-actions">
+      <a class="is-emphasis" href="{% url 'photographer_workspace:gallery_upload_queue' %}?gallery={{ gallery.pk }}"><span class="lpw-widget-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>Upload photos<i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      <a href="?tab=photos"><span class="lpw-widget-icon"><i class="bi bi-images" aria-hidden="true"></i></span>Manage photos<i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      <a href="?tab=client-access#invite-client"><span class="lpw-widget-icon"><i class="bi bi-share" aria-hidden="true"></i></span>Manage sharing<i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </div>
   </section>
   <section class="lp-go lp-go-meta">
-    <header><h2>Gallery details</h2>{% if overview.can_edit %}<a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Edit details ›</a>{% endif %}</header>
+    <header><h2><i class="bi bi-info-circle" aria-hidden="true"></i>Gallery details</h2>{% if overview.can_edit %}<a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Edit details ›</a>{% endif %}</header>
     <div>Event date <strong>{{ gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong></div>
     <div>Description <span>{{ gallery.description|default:"Not set" }}</span></div>
     <div>Gallery settings <a href="?tab=settings">View settings ›</a></div>

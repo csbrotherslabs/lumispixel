@@ -420,3 +420,9 @@ Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `7
 ### Gallery PR #1219 — database regression assertions
 - The first PostgreSQL suite reported two stale markup expectations in 2,611 tests. Preserve contextual count checks and album screen-reader headings. Verify the gallery's visible heading with its accessible association and require both download controls without a print toggle in Client Access.
 - Checked the new assertions against the failing HTML and compiled the test modules. Revalidate both databases and browser flows on the new head.
+
+### Gallery workspace — shared cover and Overview layout
+
+All ten sections share the cover hero, navigation and content shell. Analytics retains its GET report and CSV route and directs gallery actions to the workspace. Overview restores the original Quick Actions rows and separates sections with dividers. The hero uses one scoped upload aggregate per HTML render. Team, transfer and request details stay on Overview.
+
+Focused verification used nine isolated Django tests, Chromium Overview fixtures at 320/390/768/1024/1440px and shared navigation checks for ten tabs with stubbed dependencies and tab bodies. Integrated application acceptance and full CI remain pending.

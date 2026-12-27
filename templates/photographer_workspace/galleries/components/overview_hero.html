@@ -2,7 +2,7 @@
   <a href="{% url 'photographer_workspace:dashboard' %}">Photographer Workspace</a>
   <i class="bi bi-chevron-right" aria-hidden="true"></i>
   <a href="{% url 'photographer_workspace:all_galleries' %}">Galleries</a>
-  <i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Overview</strong>
+  <i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">{% if active_tab == 'ai-tools' %}AI Tools{% elif active_tab == 'client-access' %}Client Access{% else %}{{ active_tab|capfirst }}{% endif %}</strong>
 </nav>
 <header class="lp-go lp-go-hero">
   <div class="lp-go-cover">
