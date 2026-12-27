@@ -456,3 +456,7 @@ Isolated checks passed for 11 Django tests, JavaScript syntax, Chromium fixtures
 Five independent sections start open. The invitation dialog uses the existing form and falls back to inline entry without JavaScript. The invitation list separates request signals from invitation state. Review navigation uses the existing authorized review controls. The split permissions and protection sections retain a single settings form, dirty tracking, discard, validation reveal and the public-access warning. No POST handler, gallery scope, ownership, removal, invitation delivery or sharing policy changes.
 
 Focused verification used 13 isolated Django tests, JavaScript syntax checking, and Chromium fixtures at 1440, 1024, 768, 390 and 320px. Checked drawer, review navigation, public warning, discard, collapsed date validation and serialization, watermark control state, and no-script fallback. Fixtures substituted routes, QR output and review data. Real delivery, persisted mutations, governance workflows, QR scanning and full CI await consolidated acceptance.
+
+### Client Access — compact protection controls
+
+Restored the two-card reference layout, with inline date rows, shortcuts on focus, one-line watermark density controls and a clickable preview. Existing date fields, defaults confirmation, locking and save contracts remain. Checked 13 isolated tests and five Chromium fixture widths, including shortcut selection, clear, zoom, validation and fallback. Full CI deferred.

@@ -75,3 +75,74 @@
   #gallery-access .lp-watermark label>span {padding:5px;font-size:12px;overflow-wrap:anywhere}
   #gallery-access .lp-watermark label>span i {display:none}
 }
+
+/* Compact expiration and watermark cards. */
+#ca-protection .lp-access-advanced__body>section {
+  min-width:0;border:1px solid var(--line);padding:16px;
+}
+#gallery-access #ca-protection .lp-access-advanced__body {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  gap:12px;
+}
+#ca-protection .lp-protection-expiration {display:block}
+#ca-protection .lp-protection-expiration .lp-access-fields {margin-top:12px;gap:12px}
+#ca-protection .lp-access-fields .ca-date-row {
+  display:grid;grid-template-columns:40% minmax(0,1fr);align-items:center;
+  margin:0;gap:8px;font-size:14px;text-transform:none;letter-spacing:normal;color:var(--ink);font-weight:500;
+}
+#ca-protection .ca-date-control {display:grid;min-width:0}
+#ca-protection .ca-date-control>* {grid-area:1/1}
+#ca-protection .ca-date-control input {
+  box-sizing:border-box;min-width:0;width:100%;height:42px;margin:0;padding:0 10px;
+  font:inherit;color:var(--ink);background:white;border:1px solid #cccbd1;border-radius:8px;
+}
+#ca-protection .ca-date-control>span {display:none}
+#ca-protection .ca-date-control.is-empty:not(:focus-within)>span {
+  display:flex;align-items:center;margin:2px 36px 2px 4px;background:white;
+  padding-left:6px;z-index:1;pointer-events:none;
+}
+#ca-protection .ca-presets:not(:focus-within) button {display:none}
+#ca-protection .lp-inline-toggle {padding-top:16px;border-top:1px solid var(--line)}
+#ca-protection .lp-watermark-controls h4 {margin:0 0 8px}
+#ca-protection .lp-watermark {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#ca-protection .lp-watermark label>span {min-height:36px;padding:5px;background:var(--ca-surface)}
+#ca-protection .lp-watermark label>span i {display:none}
+#ca-protection .lp-watermark input:checked+span {background:var(--lp-color-brand);border-color:var(--lp-color-brand);border-radius:6px}
+#ca-protection .lp-watermark input:checked+span b {color:white}
+#ca-protection .lp-watermark input:focus-visible+span {outline:2px solid var(--ink);outline-offset:2px}
+#ca-protection .lp-density-label {display:flex;gap:12px;margin:4px 0 0}
+#ca-protection .lp-density-label :is(label,output) {
+  text-transform:none;letter-spacing:normal;font-size:14px;color:var(--ink);padding:0;background:none;margin:0;
+}
+#ca-protection .lp-density-label output {order:1}
+#ca-protection #watermark-density {min-width:50px;flex:1}
+#ca-protection #watermark-density::-webkit-slider-runnable-track {
+  background:linear-gradient(to right,var(--lp-color-brand) var(--fill,50%),var(--line) var(--fill,50%));
+}
+#ca-protection #watermark-density::-moz-range-progress {background:var(--lp-color-brand)}
+#gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) {
+  width:min(100%,380px);justify-self:center;
+}
+#gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) img {
+  height:auto;aspect-ratio:2.35;object-fit:cover;object-position:center top;
+}
+#ca-protection .ca-preview-zoom {
+  position:absolute;inset:0;z-index:2;width:100%;height:100%;opacity:0;cursor:zoom-in;
+}
+#ca-protection .ca-large .ca-preview-zoom {cursor:zoom-out}
+#ca-protection .lp-permission-watermark-preview:focus-within {outline:2px solid var(--ink);outline-offset:2px}
+#gallery-access #ca-protection [data-permissions-reset] {font-size:13px;color:var(--hint);margin:4px 0 0}
+@media(max-width:960px) {
+  #gallery-access #ca-protection .lp-access-advanced__body {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px) {
+  #ca-protection .lp-access-fields .ca-date-row {grid-template-columns:minmax(0,1fr)}
+  #ca-protection .ca-date-control input {font-size:16px}
+  #ca-protection .lp-density-label {flex-wrap:wrap}
+}
+#ca-protection :is([data-access-dates],#density-labels) {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+#ca-protection .lp-density-label output {white-space:nowrap}
+#ca-protection .ca-date-control.is-empty:not(:focus-within) input {color:transparent}
+#ca-protection .ca-date-control input::-webkit-calendar-picker-indicator {cursor:pointer}

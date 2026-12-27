@@ -7,10 +7,10 @@
 <link rel="stylesheet" href="{% static 'css/photographer_gallery_permissions.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
-<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=access8" defer></script>
+<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=access9" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
 <link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=6">
-<link rel="stylesheet" href="{% static 'css/gallery_access_sections.css' %}">
+<link rel="stylesheet" href="{% static 'css/gallery_access_sections.css' %}?v=2">
 <section class="lp-access lp-access-modern ca" id="gallery-access">
   <header class="ca-header">
     <div><h2 id="client-access-title">Client Access</h2>
@@ -156,11 +156,17 @@
       <section class="lp-permissions-protection" id="client-protection">
 
         <div class="lp-access-advanced__body">
-          <section class="lp-protection-expiration"><h4>Expiration</h4><p data-access-dates aria-live="polite"></p><div class="lp-access-fields"><label>Gallery access ends<input type="date" name="expiration_date" value="{{ gallery.expires_at|date:'Y-m-d' }}"></label><label>Downloads end<input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"></label><label class="lp-inline-toggle"><span>Lock gallery at expiration<small>Automatically close access on that date.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
-          <section class="lp-protection-watermarks"><div class="lp-watermark-controls"><h4>Watermarks</h4><p class="lp-watermark-description">Preview how your studio name appears on photos.</p><div class="lp-watermark">{% for value,label in watermark_options %}<label><input type="radio" name="watermark" value="{{ value }}" {% if gallery_permissions.watermark == value %}checked{% endif %}><span><i class="bi bi-{% if value == 'none' %}slash-circle{% elif value == 'preview' %}image{% else %}images{% endif %}" aria-hidden="true"></i><b>{{ label }}</b></span></label>{% endfor %}</div>
-            <div class="lp-density-label"><label for="watermark-density">Watermark density</label><output id="watermark-density-value" for="watermark-density" data-density-value></output></div><input type="range" id="watermark-density" name="watermark_density" min="1" max="5" step="1" value="{{ gallery_permissions.watermark_density }}" aria-describedby="density-labels"><div id="density-labels" class="lp-density-labels"><span>Light</span><span>Balanced</span><span>Dense</span></div>
+          <section class="lp-protection-expiration"><h4>Expiration</h4><p class="visually-hidden" data-access-dates aria-live="polite"></p><div class="lp-access-fields">
+            <label class="ca-date-row">Gallery access ends
+              <span class="ca-date-control"><input type="date" name="expiration_date" value="{{ gallery.expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
+            </label>
+            <label class="ca-date-row">Downloads end
+              <span class="ca-date-control"><input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
+            </label><label class="lp-inline-toggle"><span>Lock at expiration<small>Prevent further access when the gallery expires.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
+          <section class="lp-protection-watermarks"><div class="lp-watermark-controls"><h4>Watermark</h4><div class="lp-watermark">{% for value,label in watermark_options %}<label><input type="radio" name="watermark" value="{{ value }}" {% if gallery_permissions.watermark == value %}checked{% endif %}><span><i class="bi bi-{% if value == 'none' %}slash-circle{% elif value == 'preview' %}image{% else %}images{% endif %}" aria-hidden="true"></i><b>{{ label|lower|capfirst }}</b></span></label>{% endfor %}</div>
+            <div class="lp-density-label"><label for="watermark-density">Density</label><output id="watermark-density-value" for="watermark-density" data-density-value></output><input type="range" id="watermark-density" name="watermark_density" min="1" max="5" step="1" value="{{ gallery_permissions.watermark_density }}" aria-describedby="density-labels"></div><div id="density-labels" class="visually-hidden"><span>Light</span><span>Balanced</span><span>Dense</span></div>
             </div>
-            <div class="lp-permission-watermark-preview" aria-label="Watermark appearance preview"><img {% static 'img/watermark-preview.svg' as fallback_image %}src="{{ gallery.cover_mobile_url|default:fallback_image }}" data-fallback="{{ fallback_image }}" loading="lazy" alt="Watermark preview">{% firstof gallery.photographer.business_name gallery.photographer.display_name gallery.photographer.user.full_name gallery.photographer.user.display_name as preview_brand %}<span class="lp-gallery-watermark" data-gallery-watermark data-watermark-label="{{ preview_brand }}" data-watermark-density="{{ gallery_permissions.watermark_density }}" data-permission-watermark aria-hidden="true"></span><span class="lp-watermark-preview-badge"><i class="bi bi-eye" aria-hidden="true"></i> Live preview</span></div>
+            <div class="lp-permission-watermark-preview" aria-label="Watermark appearance preview"><img {% static 'img/watermark-preview.svg' as fallback_image %}src="{{ gallery.cover_mobile_url|default:fallback_image }}" data-fallback="{{ fallback_image }}" loading="lazy" alt="Watermark preview">{% firstof gallery.photographer.business_name gallery.photographer.display_name gallery.photographer.user.full_name gallery.photographer.user.display_name as preview_brand %}<span class="lp-gallery-watermark" data-gallery-watermark data-watermark-label="{{ preview_brand }}" data-watermark-density="{{ gallery_permissions.watermark_density }}" data-permission-watermark aria-hidden="true"></span></div>
           </section>
         </div>
       </section>

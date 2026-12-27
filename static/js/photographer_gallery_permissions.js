@@ -8,6 +8,7 @@
   function refresh() {
     const none = form.querySelector('[name=watermark]:checked')?.value === 'none';
     density.disabled = none;
+    density.style.setProperty('--fill', ((density.valueAsNumber - 1) * 25) + '%');
     overlay.hidden = none;
     overlay.dataset.watermarkDensity = density.value;
     output.textContent = none ? 'Off' : labels[Number(density.value) - 1];
@@ -42,6 +43,9 @@
       dateStyle:'medium', timeZone:'UTC'
     }) || 'No expiration';
     dates.textContent = 'Gallery · ' + ends('expiration_date') + '   /   Downloads · ' + ends('download_expiration');
+    for (const input of form.querySelectorAll('.ca-date-control input')) {
+      input.parentElement.classList.toggle('is-empty', !input.value && !input.validity.badInput);
+    }
     const dirty = initial !== state();
     bar.hidden = !dirty;
     bar.querySelector('[data-permissions-status]').textContent = dirty ? 'Unsaved changes' : '';
@@ -154,6 +158,11 @@
       zoom.textContent = expanded ? 'Reduce preview' : 'Enlarge preview';
       zoom.setAttribute('aria-expanded', String(expanded));
     };
-    image.parentElement.append(zoom);
+    if (image.matches('.lp-permission-watermark-preview')) {
+      zoom.classList.add('ca-preview-zoom');
+      image.append(zoom);
+    } else {
+      image.parentElement.append(zoom);
+    }
   }
 })();
