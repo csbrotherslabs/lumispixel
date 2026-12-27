@@ -2349,10 +2349,10 @@ def gallery_workspace(request, pk):
         context.update(albums=albums, album_page=album_page, album_query=album_query,
                        album_q=album_q, album_visibility=album_visibility, album_sort=album_sort,
                        album_summary=[
-            {"label": "Total Albums", "value": totals["total"], "icon": "bi-collection", "kind": "total"},
-            {"label": "Public Albums", "value": totals["public"], "icon": "bi-globe2", "kind": "public"},
-            {"label": "Client Only", "value": totals["private"], "icon": "bi-people", "kind": "client"},
-            {"label": "Hidden Albums", "value": totals["hidden"], "icon": "bi-eye-slash", "kind": "hidden"},
+            {"label": "Total Albums", "value": totals["total"], "icon": "bi-collection", "kind": "total", "filter": ""},
+            {"label": "Public Albums", "value": totals["public"], "icon": "bi-globe2", "kind": "public", "filter": "public"},
+            {"label": "Client Only", "value": totals["private"], "icon": "bi-people", "kind": "client", "filter": "client_only"},
+            {"label": "Hidden Albums", "value": totals["hidden"], "icon": "bi-eye-slash", "kind": "hidden", "filter": "hidden"},
         ], album_total=totals["total"])
     elif tab == "store":
         safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()

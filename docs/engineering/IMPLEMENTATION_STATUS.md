@@ -444,3 +444,9 @@ Nine isolated Django tests and Chromium fixture checks at 320, 390, 768, 1024 an
 Scoped the changes to #photo-studio in the gallery shell. Retained the parent border, dark hero, selected outlines and focus styles. The grid accounts for the new inset and gutters while continuing to use the thumbnail size variable. No album, upload, access or action logic changes.
 
 Isolated Chromium rendering with Photos and photo card templates, stub URLs and sample data checked alignment, overflow and styles at 320/390/768/1024/1440/1625px. Checked focus, selection and CSS size variable changes. Live slider interaction and integrated acceptance remain pending. Full CI deferred.
+
+### Gallery Albums — responsive library
+
+The Albums tab uses gallery-wide visibility totals as filter links, keeps the server-side search, sort, pagination and authorized covers, and retains the existing action menu and confirmation form. A single result uses a wide row on desktop. Multiple results default to a 3/2/1-column grid. The optional grid/list choice is stored per user in this browser, with a grid fallback if storage is unavailable.
+
+Isolated checks passed for 11 Django tests, JavaScript syntax, Chromium fixtures at 1440, 1024, 768, 390 and 320px, empty/single/multiple states, layout persistence and isolation, and action menu visibility. End-to-end data, mutations and consolidated CI remain pending.

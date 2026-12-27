@@ -102,3 +102,25 @@ class GalleryOverviewTests(SimpleTestCase):
         self.assertIn('class="is-emphasis"', markup)
         for label in ("Upload photos", "Manage photos", "Manage sharing"):
             self.assertIn(label, markup)
+
+
+class GalleryAlbumLibraryTests(SimpleTestCase):
+    def test_visibility_scope_and_escaped_search(self):
+        markup = render_to_string("photographer_workspace/galleries/components/album_listing.html", {
+            "gallery": {"pk": 4}, "album_q": "A&B", "album_visibility": "client_only",
+            "album_sort": "name", "album_total": 2, "album_page": {"paginator": {"count": 0}},
+            "album_summary": [{"kind": "client", "filter": "client_only", "value": 2}],
+        })
+        self.assertIn("q=A%26B&amp;sort=name&amp;visibility=client_only", markup)
+        self.assertIn('aria-current="true"', markup)
+        self.assertIn('name="visibility" value="client_only"', markup)
+        self.assertIn("No albums found", markup)
+
+    def test_single_album_fallback_and_delete_confirmation(self):
+        markup = render_to_string("photographer_workspace/galleries/components/album_listing.html", {
+            "gallery": {"pk": 4}, "album_total": 1, "album_page": {"paginator": {"count": 1}},
+            "albums": [{"pk": 5, "name": "Family", "visibility": "hidden", "photo_count": 0}],
+        })
+        for marker in ("is-single", "No cover available", "data-album-delete", "data-album-cancel",
+                       'type="button" data-album-delete', 'method="post"', 'data-layout="grid"'):
+            self.assertIn(marker, markup)

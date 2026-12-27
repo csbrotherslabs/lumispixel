@@ -1,6 +1,10 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static gallery_governance %}
 {% block extra_css %}{% if active_tab == 'ai-tools' %}<link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}">{% endif %}<link rel="stylesheet" href="{% static 'css/invitation_removal.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_thumbnail_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_albums_refresh.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_v2.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_workspace_actions.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/gallery_overview.css' %}?v=5">
+{% if active_tab == 'albums' %}
+<link rel="stylesheet" href="{% static 'css/gallery_album_library.css' %}">
+<script defer src="{% static 'js/gallery_album_library.js' %}"></script>
+{% endif %}
 <script defer src="{% static 'js/gallery_overview.js' %}"></script>{% endblock %}
 {% block workspace_content %}
 {% if active_tab == "photos" %}<script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>{% endif %}
