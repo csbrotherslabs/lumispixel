@@ -2442,12 +2442,8 @@ def gallery_workspace(request, pk):
             for event in activity.iterator(): writer.writerow([event.created_at.isoformat(), event.title, event.description, event.actor.full_name if event.actor else "System", event.actor_type, f"{event.related_object_type} {event.related_object_id}"])
             return response
         activity_page = Paginator(activity, 12).get_page(request.GET.get("activity_page"))
-        today, grouped_activity = timezone.localdate(), []
-        for event in activity_page:
-            event_date = timezone.localtime(event.created_at).date()
-            label = "Today" if event_date == today else "Yesterday" if event_date == today - timezone.timedelta(days=1) else "Earlier this week" if (today - event_date).days < 7 else event_date.strftime("%B %d, %Y").replace(" 0", " ")
-            if not grouped_activity or grouped_activity[-1][0] != label: grouped_activity.append([label, []])
-            grouped_activity[-1][1].append(event)
+        from .gallery_timeline import activity_timeline
+        grouped_activity = activity_timeline(activity_page)
         activity_summary = all_activity.aggregate(
             total=Count("pk"),
             clients=Count("pk", filter=Q(actor_type=GalleryActivity.ActorType.CLIENT)),
