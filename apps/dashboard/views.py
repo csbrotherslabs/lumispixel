@@ -2036,7 +2036,6 @@ def gallery_workspace(request, pk):
             gallery.assigned_members.set(ids)
         messages.success(request, "Gallery assignments updated.")
         return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
-    context = _dashboard_context(request, "all_galleries", gallery.name)
     can_view_commerce = request.studio_access.allows_view("financials")
     commerce_actions = {"save_store": "update", "configure_catalog": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update"}
     if request.method == "POST" and request.POST.get("action") in commerce_actions:
@@ -2048,6 +2047,24 @@ def gallery_workspace(request, pk):
     tabs = ("overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings")
     if tab not in tabs:
         tab = "overview"
+    if request.method == "GET" and tab == "overview" and request.GET.get("detail") == "delivery-activity":
+        from django.utils.formats import date_format
+
+        events = _accessible_gallery_activity(request).filter(gallery=gallery)
+        if not can_view_commerce:
+            events = events.exclude(event_type__in=("store_order_created", "payment_changed"))
+        recent = events.only("event_type", "created_at").order_by("-created_at", "-pk")[:3]
+        response = JsonResponse({
+            "downloads": GallerySettings.objects.filter(gallery=gallery).values_list("allow_downloads", flat=True).first(),
+            "activity": [
+                {"label": event.get_event_type_display(),
+                 "date": date_format(timezone.localtime(event.created_at), "M j, Y · g:i A")}
+                for event in recent
+            ],
+        })
+        response["Cache-Control"] = "private, no-store"
+        return response
+    context = _dashboard_context(request, "all_galleries", gallery.name)
     if can_assign_gallery and tab == "overview":
         members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
             user__isnull=False).select_related("user", "studio")
@@ -2263,10 +2280,7 @@ def gallery_workspace(request, pk):
     from .gallery_overview import hero_context, overview
     if tab == "overview":
         context["overview"] = overview(request, gallery, context.get("gallery_team_choices", ()))
-        events = _accessible_gallery_activity(request).filter(gallery=gallery)
-        if not can_view_commerce:
-            events = events.exclude(event_type__in=("store_order_created", "payment_changed"))
-        context["overview_activity"] = events.only("event_type", "created_at").order_by("-created_at", "-pk")[:3]
+        context["defer_overview_details"] = True
     else:
         context["overview"] = hero_context(request, gallery)
     if tab == "photos":

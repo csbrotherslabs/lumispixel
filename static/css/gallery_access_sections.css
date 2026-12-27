@@ -205,7 +205,7 @@
   #ca-protection .lp-permission-watermark-preview:not(.ca-large) {grid-area:2/2}
 }
 @media(max-width:1000px) {
-  #gallery-access .lp-permission-group h4 {background:var(--ca-surface);padding:9px 12px;border-radius:6px}
+  #gallery-access .lp-permission-group .ca-permission-title {background:var(--ca-surface);padding:9px 12px;border-radius:6px}
   #gallery-access #ca-protection .lp-access-advanced__body {grid-template-columns:minmax(0,1fr)}
   #gallery-access #ca-protection .lp-protection-watermarks {border-top:1px solid var(--ca-line);padding-top:16px}
 }
@@ -284,7 +284,8 @@
 }
 
 /* Keep the switch aligned with the label even when a hint wraps. */
-#ca-permissions .lp-permission-group h4 {display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px}
+#ca-permissions .ca-permission-title {display:flex;align-items:center;gap:9px;margin-bottom:var(--lp-space-3,12px)}
+#ca-permissions .ca-permission-title h4 {margin:0;font-weight:700;font-size:17px}
 #ca-permissions h4 svg {color:var(--lp-color-brand);flex:none}
 #ca-permissions .lp-permission-icon {background:#f6f5f4;color:#262628}
 #gallery-access #ca-permissions .lp-toggle-grid>label {

@@ -81,6 +81,27 @@ class GalleryTabReadsTests(TestCase):
             with self.subTest(table=table):
                 self.assertNotIn('"' + table + '"', sql)
 
+    def test_overview_details_are_private_and_bounded(self):
+        for index in range(4):
+            GalleryActivity.objects.create(
+                gallery=self.gallery, photographer=self.studio, title=f"Private title {index}",
+                actor_type=GalleryActivity.ActorType.CLIENT,
+                event_type=GalleryActivity.EventType.PHOTO_DOWNLOADED,
+            )
+        with CaptureQueriesContext(connection) as captured:
+            response = self.client.get(self.url, {"tab": "overview", "detail": "delivery-activity"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        data = response.json()
+        self.assertEqual(set(data), {"downloads", "activity"})
+        self.assertEqual(len(data["activity"]), 3)
+        for row in data["activity"]:
+            self.assertEqual(set(row), {"label", "date"})
+            self.assertNotIn("Private title", row["label"])
+        for model in (GallerySettings, GalleryActivity):
+            table = connection.ops.quote_name(model._meta.db_table)
+            self.assertEqual(sum(table in q["sql"] for q in captured), 1)
+
     def test_photo_counts_and_loaded_owner(self):
         response = self.client.get(self.url, {"tab": "photos"})
         self.assertEqual(response.status_code, 200)

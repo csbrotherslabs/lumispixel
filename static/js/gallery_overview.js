@@ -59,3 +59,38 @@
   });
   if (location.hash === opener.hash) drawer.showModal();
 })();
+
+// Keep the initial gallery request independent of settings and activity reads.
+(() => {
+  const downloads = document.querySelector('[data-overview-downloads]');
+  const activity = document.querySelector('[data-overview-activity]');
+  if (!downloads || !activity) return;
+  async function loadDetails() {
+    try {
+      const response = await fetch('?tab=overview&detail=delivery-activity', {
+        mode: 'same-origin', redirect: 'error', cache: 'no-store'
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      const rows = data.activity.map(event => {
+        const row = document.createElement('li');
+        const date = document.createElement('small');
+        date.textContent = event.date;
+        row.append(event.label, ' ', date);
+        return row;
+      });
+      downloads.textContent = data.downloads == null ? 'Not configured' : data.downloads ? 'Enabled' : 'Disabled';
+      if (rows.length) activity.replaceChildren(...rows);
+    } catch {
+      // Keep the settings link and gallery timestamps available offline.
+    }
+  }
+  if (!('IntersectionObserver' in window)) return void loadDetails();
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    loadDetails();
+  });
+  observer.observe(downloads);
+  observer.observe(activity);
+})();

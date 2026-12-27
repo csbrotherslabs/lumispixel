@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'css/gallery_album_library.css' %}">
 <script defer src="{% static 'js/gallery_album_library.js' %}"></script>
 {% endif %}
-<script defer src="{% static 'js/gallery_overview.js' %}"></script>{% endblock %}
+<script defer src="{% static 'js/gallery_overview.js' %}?v=2"></script>{% endblock %}
 {% block workspace_content %}
 {% if active_tab == "photos" %}<script defer src="{% static 'js/gallery_thumbnail_refresh.js' %}"></script>{% endif %}
 <div class="lp-workspace-page lp-gallery-workspace lp-gallery-workspace-modern lp-gallery-workspace-v2">

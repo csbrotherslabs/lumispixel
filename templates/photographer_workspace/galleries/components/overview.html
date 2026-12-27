@@ -12,7 +12,7 @@
     <header><h2><i class="bi bi-shield-check" aria-hidden="true"></i>Access &amp; delivery</h2><a href="?tab=client-access">Client Access ›</a></header>
     <div>Visibility <strong>{{ gallery.get_visibility_display }}</strong></div>
     <div>Expiration <strong>{{ gallery.expires_at|date:"M j, Y"|default:"No expiration" }}</strong></div>
-    <div>Download setting <strong>{{ overview.downloads|yesno:"Enabled,Disabled,Not configured" }}</strong></div>
+    <div>Download setting {% if defer_overview_details %}<strong data-overview-downloads><a href="?tab=settings">View settings ›</a></strong>{% else %}<strong>{{ overview.downloads|yesno:"Enabled,Disabled,Not configured" }}</strong>{% endif %}</div>
   </section>
   <section class="lp-go">
     <header><h2><i class="bi bi-people" aria-hidden="true"></i>People</h2></header>
@@ -25,7 +25,7 @@
   </section>
   <section class="lp-go">
     <header><h2><i class="bi bi-clock-history" aria-hidden="true"></i>Recent activity</h2><a href="?tab=activity">View all ›</a></header>
-    <ol>
+    <ol data-overview-activity>
       {% for event in overview_activity %}
       <li>{{ event.get_event_type_display }} <small>{{ event.created_at|date:"M j, Y · g:i A" }}</small></li>
       {% empty %}

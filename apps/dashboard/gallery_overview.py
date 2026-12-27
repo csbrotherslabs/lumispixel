@@ -38,7 +38,6 @@ def hero_context(request, gallery):
 
 
 def overview(request, gallery, members):
-    from apps.galleries.models import GallerySettings
     from apps.galleries.ownership_flags import management_enabled
 
     hero = hero_context(request, gallery)
@@ -56,5 +55,4 @@ def overview(request, gallery, members):
         "requests": pending,
         "transfer": transfer,
         "expiry": expiry_notice(gallery.expires_at, timezone.now()),
-        "downloads": GallerySettings.objects.filter(gallery=gallery).values_list("allow_downloads", flat=True).first(),
     }
