@@ -174,7 +174,7 @@
               <span class="ca-date-control"><input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
             </label><label class="lp-inline-toggle"><span>Lock at expiration<small>Prevent further access when the gallery expires.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
           <section class="lp-protection-watermarks"><div class="lp-watermark-controls"><h4>Watermark</h4><div class="lp-watermark">{% for value,label in watermark_options %}<label><input type="radio" name="watermark" value="{{ value }}" {% if gallery_permissions.watermark == value %}checked{% endif %}><span><i class="bi bi-{% if value == 'none' %}slash-circle{% elif value == 'preview' %}image{% else %}images{% endif %}" aria-hidden="true"></i><b>{{ label|lower|capfirst }}</b></span></label>{% endfor %}</div>
-            <div class="lp-density-label"><label for="watermark-density">Density</label><output id="watermark-density-value" for="watermark-density" data-density-value></output><input type="range" id="watermark-density" name="watermark_density" min="1" max="5" step="1" value="{{ gallery_permissions.watermark_density }}" aria-describedby="density-labels"></div><div id="density-labels" class="visually-hidden"><span>Light</span><span>Balanced</span><span>Dense</span></div>
+            <div class="lp-density-label"><label for="watermark-density">Density</label><output id="watermark-density-value" for="watermark-density" data-density-value></output><input type="range" id="watermark-density" aria-label="Watermark density" name="watermark_density" min="1" max="5" step="1" value="{{ gallery_permissions.watermark_density }}" aria-describedby="density-labels"></div><div id="density-labels" class="visually-hidden"><span>Light</span><span>Balanced</span><span>Dense</span></div>
             </div>
             <div class="lp-permission-watermark-preview" aria-label="Watermark appearance preview"><img {% static 'img/watermark-preview.svg' as fallback_image %}src="{{ gallery.cover_mobile_url|default:fallback_image }}" data-fallback="{{ fallback_image }}" loading="lazy" alt="Watermark preview">{% firstof gallery.photographer.business_name gallery.photographer.display_name gallery.photographer.user.full_name gallery.photographer.user.display_name as preview_brand %}<span class="lp-gallery-watermark" data-gallery-watermark data-watermark-label="{{ preview_brand }}" data-watermark-density="{{ gallery_permissions.watermark_density }}" data-permission-watermark aria-hidden="true"></span></div>
           </section>
@@ -209,8 +209,8 @@
   <a class="ca-text" href="?tab=ai-tools#ai-photo-discovery">Manage photo discovery in AI Tools →</a>
   <div class="ca-save">
     <span role="status" data-permissions-status>Changes apply when saved.</span>
-    <button type="reset" form="client-access-settings" class="lpw-btn lpw-btn-outline">Discard</button>
-    <button type="submit" form="client-access-settings" class="lpw-btn lpw-btn-primary">Save changes</button>
+    <button type="reset" form="client-access-settings" aria-label="Discard" class="lpw-btn lpw-btn-outline">Discard</button>
+    <button type="submit" form="client-access-settings" aria-label="Save changes" class="lpw-btn lpw-btn-primary">Save changes</button>
   </div>
 </section>
 
