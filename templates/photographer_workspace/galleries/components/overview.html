@@ -1,0 +1,64 @@
+{% if overview.failed or overview.requests or overview.expiry or overview.transfer or needs_review %}
+<section class="lp-go lp-go-alerts" aria-label="Gallery notifications">
+  {% if overview.failed %}<div>{{ overview.failed }} failed upload{{ overview.failed|pluralize }} <a href="{% url 'photographer_workspace:gallery_upload_queue' %}?gallery={{ gallery.pk }}">Review uploads</a></div>{% endif %}
+  {% if overview.requests %}<div>{{ overview.requests }} pending access request{{ overview.requests|pluralize }} <a href="{% url 'photographer_workspace:private_gallery_requests' %}?status=pending">Review requests</a></div>{% endif %}
+  {% if overview.expiry %}<div>{{ overview.expiry }} {% if overview.can_edit %}<a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}#gallery-edit-access-title">View expiration</a>{% endif %}</div>{% endif %}
+  {% if overview.transfer %}<div>Ownership transfer pending <a href="?tab=client-access">View transfer</a></div>{% endif %}
+  {% if needs_review %}<div>Gallery access requires review <a href="?tab=client-access">Review access</a></div>{% endif %}
+</section>
+{% endif %}
+<div class="lp-go-grid">
+  <section class="lp-go">
+    <header><h2><i class="bi bi-shield-check" aria-hidden="true"></i>Access &amp; delivery</h2><a href="?tab=client-access">Client Access ›</a></header>
+    <div>Visibility <strong>{{ gallery.get_visibility_display }}</strong></div>
+    <div>Expiration <strong>{{ gallery.expires_at|date:"M j, Y"|default:"No expiration" }}</strong></div>
+    <div>Download setting {% if defer_overview_details %}<strong data-overview-downloads><a href="?tab=settings">View settings ›</a></strong>{% else %}<strong>{{ overview.downloads|yesno:"Enabled,Disabled,Not configured" }}</strong>{% endif %}</div>
+  </section>
+  <section class="lp-go">
+    <header><h2><i class="bi bi-people" aria-hidden="true"></i>People</h2></header>
+    <div><span><small>Client</small>{{ gallery.client|default:"No client assigned" }}{% if gallery.client.email %}<small>{{ gallery.client.email }}</small>{% endif %}</span>
+      {% if overview.can_edit %}<a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Manage client ›</a>{% endif %}</div>
+    {% if can_assign_gallery %}
+    <div><span><small>Assigned team · {{ overview.team|length }}</small>{{ overview.team|slice:":2"|join:", "|default:"No team assigned" }}{% if overview.team|length > 2 %} …{% endif %}</span>
+      <a href="#gallery-team-assignments" data-team-open>Manage team ›</a></div>
+    {% endif %}
+  </section>
+  <section class="lp-go">
+    <header><h2><i class="bi bi-clock-history" aria-hidden="true"></i>Recent activity</h2><a href="?tab=activity">View all ›</a></header>
+    <ol data-overview-activity>
+      {% for event in overview_activity %}
+      <li>{{ event.get_event_type_display }} <small>{{ event.created_at|date:"M j, Y · g:i A" }}</small></li>
+      {% empty %}
+      <li>Gallery updated <small>{{ gallery.updated_at|timesince }} ago</small></li>
+      <li>Gallery created <small>{{ gallery.created_at|date:"M j, Y" }}</small></li>
+      {% endfor %}
+    </ol>
+  </section>
+  <section class="lp-go lp-go-quick">
+    <header><h2><i class="bi bi-lightning-charge" aria-hidden="true"></i>Quick Actions</h2></header>
+    <div class="lpw-quick-actions lp-gw-quick-actions">
+      <a class="is-emphasis" href="{% url 'photographer_workspace:gallery_upload_queue' %}?gallery={{ gallery.pk }}"><span class="lpw-widget-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>Upload photos<i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      <a href="?tab=photos"><span class="lpw-widget-icon"><i class="bi bi-images" aria-hidden="true"></i></span>Manage photos<i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      <a href="?tab=client-access#invite-client"><span class="lpw-widget-icon"><i class="bi bi-share" aria-hidden="true"></i></span>Manage sharing<i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </div>
+  </section>
+  <section class="lp-go lp-go-meta">
+    <header><h2><i class="bi bi-info-circle" aria-hidden="true"></i>Gallery details</h2>{% if overview.can_edit %}<a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}">Edit details ›</a>{% endif %}</header>
+    <div>Event date <strong>{{ gallery.event_date|date:"M j, Y"|default:"Not set" }}</strong></div>
+    <div>Description <span>{{ gallery.description|default:"Not set" }}</span></div>
+    <div>Gallery settings <a href="?tab=settings">View settings ›</a></div>
+  </section>
+</div>
+{% if can_assign_gallery %}
+<section id="gallery-team-assignments" class="lp-go lp-go-team">
+  <h2 id="gallery-team-title">Assigned team</h2>
+  <p>Assign active studio members who have gallery access.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="save_team_assignments">
+    {% for member in gallery_team_choices %}
+      <label><input type="checkbox" name="assigned_members" value="{{ member.id }}"{% if member.selected %} checked{% endif %}> {{ member.name }}</label>
+    {% empty %}<p>No eligible team members.</p>{% endfor %}
+    <footer><button type="button" hidden data-team-close class="lp-button lp-button--md">Cancel</button>
+      <button type="submit" class="lp-button lp-button--primary lp-button--md">Save assignments</button></footer>
+  </form>
+</section>
+{% endif %}

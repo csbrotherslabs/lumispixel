@@ -176,6 +176,38 @@
         }
       }
     }
+    // Local uploads use the authenticated queue endpoint, one file per job.
+    // Never retry a failed provider upload through a second transport.
+    function localUpload(job, updateProgress, signal) {
+      return new Promise(function (resolve, reject) {
+        const url = new URL(page.dataset.uploadUrl, location.href);
+        if (url.origin !== location.origin) throw new Error('Invalid upload destination.');
+        const form = new FormData();
+        form.append('gallery', job.galleryId);
+        form.append('files', job.file);
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url.href);
+        xhr.setRequestHeader('X-CSRFToken', csrf());
+        xhr.responseType = 'json';
+        xhr.upload.onprogress = function (event) {
+          if (event.lengthComputable && event.total) updateProgress(event.loaded, event.total);
+        };
+        xhr.onload = function () {
+          const body = xhr.response || {};
+          if (xhr.status === 201 && body.uploads?.length === 1 && body.uploads[0]?.id) {
+            resolve({photo: body.uploads[0]});
+          } else {
+            reject(new Error(body.errors?.[0]?.error || body.error || 'The upload request failed.'));
+          }
+        };
+        xhr.onerror = function () { reject(new Error('Network interrupted.')); };
+        xhr.onabort = function () { reject(new DOMException('Upload cancelled.', 'AbortError')); };
+        if (signal.aborted) return xhr.onabort();
+        signal.addEventListener('abort', function () { xhr.abort(); }, {once: true});
+        xhr.send(form);
+      });
+    }
+
     async function directMultipartUpload(job, updateProgress, signal) {
       const file = job.file;
       if (!file) throw new Error('The original file is no longer available. Please add it again.');
@@ -244,9 +276,10 @@
         setStatus(row, 'failed'); state.querySelector('strong').textContent = 'Upload failed'; state.querySelector('span').textContent = reason || 'Network interrupted'; slot.replaceChildren();
         actions.innerHTML = '<button type="button" data-retry aria-label="Retry ' + file.name.replace(/["<>]/g, '') + '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button><button type="button" data-remove aria-label="Remove ' + file.name.replace(/["<>]/g, '') + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>';
       }
-      directMultipartUpload(job, paint, controller.signal).then(function (result) {
+      const upload = page.dataset.uploadTransport === 'local' ? localUpload : directMultipartUpload;
+      upload(job, paint, controller.signal).then(function (result) {
         setStatus(row, 'completed'); state.querySelector('strong').textContent = 'Uploaded'; state.querySelector('span').textContent = 'Upload complete'; progress.value = 100; progress.textContent = '100%'; slot.querySelector('[data-percent]').textContent = '100%'; slot.querySelector('[data-transfer]').textContent = 'Complete';
-        actions.innerHTML = '<button type="button" data-remove aria-label="Remove ' + file.name.replace(/["<>]/g, '') + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'; row.dataset.uploadId = result.photo || '';
+        actions.innerHTML = '<button type="button" data-remove aria-label="Remove ' + file.name.replace(/["<>]/g, '') + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'; row.dataset.uploadId = result.photo?.id || result.photo || '';
       }).catch(function (err) { if (err.name === 'AbortError') { removeRow(row); return; } failed(err.message); }).finally(function () { active -= 1; pump(); });
       actions.querySelector('[data-cancel]').addEventListener('click', function () { controller.abort(); if (job.multipartId) apiJson(multipartUrl(job.multipartId, 'abort'), {}).catch(function () {}); });
     }

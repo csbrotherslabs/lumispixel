@@ -1,0 +1,38 @@
+<nav class="lpw-breadcrumb" aria-label="Breadcrumb">
+  <a href="{% url 'photographer_workspace:dashboard' %}">Photographer Workspace</a>
+  <i class="bi bi-chevron-right" aria-hidden="true"></i>
+  <a href="{% url 'photographer_workspace:all_galleries' %}">Galleries</a>
+  <i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">{% if active_tab == 'ai-tools' %}AI Tools{% elif active_tab == 'client-access' %}Client Access{% else %}{{ active_tab|capfirst }}{% endif %}</strong>
+</nav>
+<header class="lp-go lp-go-hero">
+  <div class="lp-go-cover">
+    <span data-cover-placeholder>No cover image</span>
+    {% with url=gallery.cover_delivery_url %}
+      {% if url %}<img src="{{ url }}" alt="Cover for {{ gallery.name }}" fetchpriority="high"
+        data-gallery-cover data-x="{{ gallery.cover_position_x }}" data-y="{{ gallery.cover_position_y }}"
+        data-zoom="{{ gallery.cover_zoom }}" data-fit="{% if gallery.design_template == 'cinematic' %}cover{% else %}{{ gallery.cover_fit }}{% endif %}">{% endif %}
+      {% if overview.can_edit %}
+        <a href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}#gallery-edit-cover-title">
+          <i class="bi bi-arrows-move" aria-hidden="true"></i> {% if url %}Reposition cover{% else %}Add cover{% endif %}
+        </a>
+      {% endif %}
+    {% endwith %}
+  </div>
+  <div class="lp-go-body">
+    <div class="lp-go-status">
+      <b class="lpw-gallery-status--{{ gallery.status }}">{{ gallery.get_status_display }}</b>
+      <span><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ gallery.get_visibility_display }} access</span>
+    </div>
+    <h1 id="workspace-page-title">{{ gallery.name }}</h1>
+    <div class="lp-go-tools">
+      <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:gallery_preview' gallery.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i> Preview gallery</a>
+      <a class="lp-button lp-button--md" href="{% url 'photographer_workspace:gallery_upload_queue' %}?gallery={{ gallery.pk }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Upload</a>
+      {% include "photographer_workspace/galleries/components/workspace_actions.html" %}
+    </div>
+    <dl>
+      <div><dt>Photos</dt><dd>{{ gallery.image_count }}</dd></div>
+      <div><dt>Storage</dt><dd>{{ storage_display }}</dd></div>
+      <div><dt>Upload progress</dt><dd>{% if overview.progress != None %}{{ overview.progress }}%{% if overview.progress == 100 %} <i class="bi bi-check-circle" aria-hidden="true"></i>{% endif %}{% else %}—{% endif %}</dd></div>
+    </dl>
+  </div>
+</header>

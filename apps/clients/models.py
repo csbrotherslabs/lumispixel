@@ -1104,3 +1104,15 @@ class CreditApplication(models.Model):
             models.UniqueConstraint(fields=["credit", "submission_key"], condition=~Q(submission_key=""),
                                     name="credit_application_submission"),
         ]
+
+
+class ClientGalleryArchive(models.Model):
+    """Personal organization only; never grants gallery access."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    gallery = models.ForeignKey("galleries.Gallery", on_delete=models.CASCADE)
+    archived_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "gallery"], name="client_gallery_archive_unique"),
+        ]

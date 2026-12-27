@@ -8,6 +8,7 @@ from django.views.decorators.http import require_http_methods
 from apps.clients.forms import ClientOnboardingProfileForm
 
 from .models import ClientProfile
+from .erasure import assess_account_erasure
 
 
 class AccountSettingsForm(ClientOnboardingProfileForm):
@@ -59,4 +60,5 @@ def account_settings(request):
         "saved": request.GET.get("saved") == "1",
         "back_url": reverse("accounts:post-login-redirect"),
         "workspace_settings_url": workspace_settings_destination(user),
+        "erasure_dependencies": assess_account_erasure(user),
     })

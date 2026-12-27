@@ -214,20 +214,34 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
 
         self.page.goto(workspace_url + "?tab=client-access")
         access_form = self.page.locator("#client-access-settings")
-        access_form.locator('input[name="visibility"][value="private"]').check()
-        for permission in ("view_gallery", "download_images", "favorite_photos", "comment"):
+        private = self.page.locator('input[form="client-access-settings"][name="visibility"][value="private"]')
+        private.locator("..").click()
+        expect(private).to_be_checked()
+        permissions = ("view_gallery", "download_images", "favorite_photos", "comment")
+        for permission in permissions:
             checkbox = access_form.locator(f'input[name="{permission}"]')
             if not checkbox.is_checked():
-                checkbox.check()
-        self.page.get_by_role("button", name="Save Access").click()
+                checkbox.locator("..").click()
+            expect(checkbox).to_be_checked()
+        self.page.locator(".ca-save").get_by_role("button", name="Save changes").click()
         self.page.wait_for_load_state("networkidle")
+        self.assertTrue(self._db(lambda: Gallery.objects.filter(
+            pk=gallery_id, visibility="private",
+            **{f"permissions__{name}": True for name in permissions},
+        ).exists()))
 
-        self.page.locator('#invite-client input[name="client_name"]').fill("Golden Client")
-        self.page.locator('#invite-client input[name="email"]').fill("golden-client@example.com")
+        dialog = self.page.get_by_role("dialog", name="Invite client", exact=True)
+        expect(dialog).to_be_hidden()
+        self.page.get_by_role("link", name="Invite client").click()
+        expect(dialog).to_be_visible()
+        invite = dialog.get_by_role("form", name="Invite by email")
+        expect(invite).to_be_visible()
+        invite.get_by_label("Client name").fill("Golden Client")
+        invite.get_by_label("Email address").fill("golden-client@example.com")
         # Exercise the browser request and durable outbox, then execute the
         # real delivery service deterministically without a running Celery broker.
         with patch("apps.notifications.tasks.deliver_transactional_email.delay") as enqueue:
-            self.page.locator('#invite-client button[type="submit"]').click()
+            invite.get_by_role("button", name="Invite by email").click()
             self.page.wait_for_load_state("networkidle")
         self.assertFalse(mail.outbox)
         invitation_id = self._db(
@@ -279,10 +293,14 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
         client_page.goto(client_url)
         client_page.wait_for_load_state("networkidle")
         self.assertIn("Golden Delivery", client_page.content())
-        client_page.locator(f'form[action*="/photos/{photo_id}/favorite/"] button').first.click()
-        expect(client_page.locator(f"#photo-{photo_id} [data-favorite-count]")).to_have_text("1")
-
         photo = client_page.locator(f"#photo-{photo_id}")
+        photo.hover(position={"x": 5, "y": 5})
+        expect(photo.locator(".lp-photo-actions")).to_have_css("opacity", "1")
+        photo.locator(f'form[action*="/photos/{photo_id}/favorite/"] button').first.click()
+        expect(photo.locator("[data-favorite-count]")).to_have_text("1")
+
+        photo.hover(position={"x": 5, "y": 5})
+        expect(photo.locator(".lp-photo-actions")).to_have_css("opacity", "1")
         comment_toggle = photo.locator("[data-comment-toggle]")
         comment_panel = photo.locator("[data-comment-panel]")
         expect(comment_panel).to_be_hidden()

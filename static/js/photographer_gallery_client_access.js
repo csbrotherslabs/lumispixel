@@ -3,6 +3,101 @@
   if(!root||root.dataset.inviteActionsReady==='true')return;
   root.dataset.inviteActionsReady='true';
 
+  // Refresh only activity cells. Leave any in-progress review or confirmation intact.
+  const invitations=root.querySelector('[data-activity-url]');
+  const finder=root.querySelector('.gw-find');
+  const rowsByClient=Array.from(root.querySelectorAll('[data-invite-row]'));
+  // Detail rows belong to their client. Measure the next client boundary so
+  // wrapped names, expanded reviews and the sticky header all fit.
+  const list=root.querySelector('.lp-access-table');
+  const table=list?.querySelector('table');
+  const desktop=window.matchMedia('(min-width:901px)');
+  const pageSize=20;
+  function sizeClientList(){
+    if(!table)return;
+    const next=desktop.matches && table.querySelectorAll('[data-invite-row]:not([hidden])')[pageSize];
+    if(!next){
+      list.style.removeProperty('--client-list-height');
+      return;
+    }
+    const height=next.getBoundingClientRect().top-table.getBoundingClientRect().top;
+    list.style.setProperty('--client-list-height',Math.ceil(height+2*list.clientTop)+'px');
+  }
+  if(table && rowsByClient.length>pageSize){
+    if(window.ResizeObserver)new ResizeObserver(sizeClientList).observe(table);
+    else window.addEventListener('resize',sizeClientList);
+    desktop.addEventListener('change',sizeClientList);
+    sizeClientList();
+  }
+  function filterInvitations(){
+    if(!finder)return;
+    const query=finder.querySelector('[data-find-client]').value.trim().toLowerCase();
+    const status=finder.querySelector('[data-find-status]').value;
+    let visible=0;
+    for(const row of rowsByClient){
+      const identity=(row.dataset.clientName+' '+row.cells[0].textContent).toLowerCase();
+      const badge=row.querySelector('.lp-invite-status');
+      const show=identity.includes(query) && (!status || badge.classList.contains('is-'+status));
+      const detail=document.getElementById('invite-actions-'+row.dataset.inviteRow);
+      if(!show && detail?.contains(document.activeElement))continue;
+      row.hidden=!show;
+      if(detail)detail.hidden=!show || row.querySelector('[data-invite-actions-toggle]').getAttribute('aria-expanded')!=='true';
+      if(show)visible++;
+    }
+    if(rowsByClient.length>pageSize)sizeClientList();
+    finder.querySelector('output').textContent=visible ? visible+' of '+rowsByClient.length : 'No matching clients';
+  }
+  if(finder){
+    finder.hidden=false;
+    finder.addEventListener('input',filterInvitations);
+    finder.querySelector('[data-find-reset]').addEventListener('click',()=>{
+      finder.querySelector('[data-find-client]').value='';
+      finder.querySelector('[data-find-status]').value='';
+      filterInvitations();
+      finder.querySelector('[data-find-client]').focus();
+    });
+    filterInvitations();
+  }
+  const activityRows=new Map(Array.from(root.querySelectorAll('[data-invite-row]'))
+    .filter(row=>row.querySelector('.lp-invite-status.is-pending, .lp-invite-status.is-active'))
+    .map(row=>[row.dataset.inviteRow,row]));
+  if(invitations && activityRows.size){
+    let busy=false, last=0;
+    const refresh=async()=>{
+      if(document.hidden || busy || Date.now()-last<2000)return;
+      busy=true;
+      last=Date.now();
+      try{
+        const ids=Array.from(activityRows.keys());
+        for(let i=0;i<ids.length && !document.hidden;i+=100){
+          const url=new URL(invitations.dataset.activityUrl,location.origin);
+          ids.slice(i,i+100).forEach(id=>url.searchParams.append('id',id));
+          const response=await fetch(url,{mode:'same-origin',cache:'no-store',redirect:'error'});
+          if(!response.ok)return;
+          const {rows}=await response.json();
+          for(const item of rows){
+            const row=activityRows.get(item.id);
+            if(!row || !['pending','active'].includes(item.status))continue;
+            const badge=row.querySelector('.lp-invite-status');
+            const access=row.querySelector('[data-invite-access]');
+            if(access.textContent!==item.access)access.textContent=item.access;
+            if(!badge.classList.contains('is-'+item.status)){
+              badge.classList.remove('is-pending','is-active');
+              badge.classList.add('is-'+item.status);
+              badge.replaceChildren(document.createElement('i'),item.label);
+              if(finder?.querySelector('[data-find-status]').value)filterInvitations();
+            }
+          }
+        }
+      }catch{ /* Keep the last known values during network interruptions. */ }
+      finally{busy=false;}
+    };
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('focus',refresh);
+    window.addEventListener('pageshow',event=>{if(event.persisted)refresh();});
+    window.setInterval(refresh,15000);
+  }
+
   const modal=document.getElementById('lp-invite-confirm-modal');
   const modalDialog=modal?.querySelector('.lp-invite-confirm-modal__dialog');
   const confirmForm=document.getElementById('lp-invite-confirm-form');
@@ -43,19 +138,22 @@
       if(rowId===exceptId)return;
       const row=document.getElementById(rowId);
       toggle.setAttribute('aria-expanded','false');
+      toggle.parentElement.querySelector('.lp-review-light')?.setAttribute('aria-expanded','false');
       if(row)row.hidden=true;
     });
   };
 
   root.addEventListener('click',(event)=>{
-    const toggle=event.target.closest('[data-invite-actions-toggle]');
+    const toggle=event.target.closest('[data-invite-actions-toggle],.lp-review-light')?.closest('.lp-invite-controls')?.querySelector('[data-invite-actions-toggle]');
     if(toggle){
       const rowId=toggle.dataset.inviteActionsToggle;
       const row=document.getElementById(rowId);
       const willOpen=toggle.getAttribute('aria-expanded')!=='true';
       closeExpandedRows(willOpen?rowId:null);
       toggle.setAttribute('aria-expanded',String(willOpen));
+      toggle.parentElement.querySelector('.lp-review-light')?.setAttribute('aria-expanded',String(willOpen));
       if(row)row.hidden=!willOpen;
+      if(willOpen && event.target.closest('.lp-review-light')) (row?.querySelector('.gd-panel[data-priority]') || row?.querySelector('article, .gd-panel'))?.focus();
       return;
     }
 
@@ -86,6 +184,39 @@
     document.body.classList.remove('lp-invite-modal-open');
     lastTrigger?.focus();
   };
+
+  root.querySelector('[data-review-focus]')?.click();
+  const target=document.getElementById(location.hash.slice(1));
+  if(target && root.contains(target) && target.matches('.lp-owner-review article, .lp-removal-review .gd-panel') && !target.closest('[hidden]')){
+    target.focus();
+    target.scrollIntoView({block:'center'});
+  }
+  const success=root.querySelector('[data-selection-removed]');
+  if(success){
+    const url=new URL(location.href);
+    url.searchParams.delete('removal');
+    if(url.hash==='#gallery-deletion') url.hash='';
+    history.replaceState(history.state,'',url);
+    setTimeout(()=>{
+      const row=success.closest('.lp-invite-actions-row');
+      if(row && document.activeElement===success){
+        root.querySelector('[data-invite-actions-toggle="'+row.id+'"]')?.focus({preventScroll:true});
+      }
+      success.closest('[data-removal-complete]')?.remove();
+    },4500);
+  }
+  root.querySelectorAll('.lp-review-light.is-complete').forEach(light=>{
+    setTimeout(()=>{
+      const panel=document.getElementById(light.getAttribute('aria-controls'));
+      panel?.querySelector('[data-removal-complete]')?.remove();
+      const idle = document.createElement('span');
+      idle.className = 'ca-idle';
+      idle.setAttribute('role', 'img');
+      idle.title = 'No request alert';
+      idle.setAttribute('aria-label', idle.title);
+      light.replaceWith(idle);
+    },4500);
+  });
 
   modal?.addEventListener('click',(event)=>{
     if(event.target.closest('[data-invite-modal-close]'))closeModal();

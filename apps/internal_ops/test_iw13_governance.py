@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.visual_search.models import ClientBiometricDeletionRequest, ClientSelfieSearchPermission
 from .governance import decide_approval
 from .iw13_access import visible_cases
-from .iw13_governance import (biometric_status, close_review, configure_review, resolve_review,
+from .iw13_governance import (account_erasure_status, biometric_status, close_review, configure_review, resolve_review,
                               retention_review_plan, set_retention_hold, submit_privacy_request, reconcile_biometric_intake, governance_queue)
 from .iw13_models import PrivacyRequest
 from .iw13_services import assign_case, link_evidence, open_case, request_remediation
@@ -98,6 +98,36 @@ class GovernanceTests(TestCase):
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, "open")
         self.assertTrue(User.objects.filter(pk=self.customer.pk).exists())
+
+
+    def test_account_erasure_referral_preserves_ownership_and_access(self):
+        from apps.accounts.models import PhotographerProfile
+        from apps.galleries.models import Gallery, GalleryClientOwner, GalleryInvitation
+        from apps.notifications.models import Notification
+        studio = PhotographerProfile.objects.create(user=self.peer, slug="erasure-iw13")
+        gallery = Gallery.objects.create(photographer=studio, name="Retained", slug="retained")
+        GalleryClientOwner.objects.create(gallery=gallery, user=self.customer)
+        GalleryInvitation.objects.create(gallery=gallery, email=self.customer.email, client_name="Owner")
+        pk = submit_privacy_request(self.customer, kind="account_erasure", ticket_id=self.ticket.pk)
+        self.assertEqual(pk, submit_privacy_request(self.customer, kind="account_erasure", ticket_id=self.ticket.pk))
+        with self.assertRaises(PermissionDenied):
+            submit_privacy_request(self.peer, kind="account_erasure", ticket_id=self.ticket.pk)
+        row = assign_case(self.admin, "privacy", pk, assignee_id=self.owner.employee_profile.pk, expected_revision=0)
+        self.assertEqual(account_erasure_status(self.owner, row.pk)["final_client_ownerships"], 1)
+        with self.assertRaises(PermissionDenied):
+            account_erasure_status(self.peer, row.pk)
+        row = configure_review(self.owner, "privacy", row.pk, expected_revision=row.revision, deadline_days=30)
+        self.approve(row, "privacy")
+        row = resolve_review(self.owner, "privacy", row.pk, expected_revision=row.revision)
+        self.assertEqual(row.disposition, "referred")
+        self.assertTrue(User.objects.filter(pk=self.customer.pk).exists())
+        self.assertTrue(GalleryClientOwner.objects.filter(gallery=gallery, user=self.customer).exists())
+        self.assertEqual(gallery.invitations.count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.customer, title="Privacy request update").count(), 1)
+
+    def test_account_erasure_cannot_use_biometric_source(self):
+        with self.assertRaises(PermissionDenied):
+            submit_privacy_request(self.customer, kind="account_erasure", biometric_request_id=self.bio.pk)
 
     def test_biometric_requires_existing_verified_completion(self):
         row = self.intake(biometric=True)

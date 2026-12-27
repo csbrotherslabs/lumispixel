@@ -1,0 +1,29 @@
+{% extends "photographer_workspace/base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_commerce.css' %}">{% endblock %}
+{% block workspace_content %}
+<section class="gc gc-library">
+  <header><div><h1>Studio commerce library</h1><p>Create reusable print offers here. Assign them in a gallery’s Store tab.</p></div>
+    <a href="{% url 'photographer_workspace:all_galleries' %}">All galleries</a></header>
+  <div class="gc-columns">
+    <div>
+      <section class="gc-card"><h2>Price lists</h2>
+        {% for list in lists %}<details><summary>{{ list }}</summary>
+        {% for product in list.prints.all %}<p>{{ product.name }} · {{ list.currency }} {{ product.price }}</p>{% empty %}<p>Add a print product to this list.</p>{% endfor %}</details>
+        {% empty %}<p>Start with a price list, then add print products and create a preset. Existing stores use lists in their own currency.</p>{% endfor %}
+      </section>
+      <section class="gc-card"><h2>Store presets</h2>{% for item in presets %}<p>{{ item.name }}</p>{% empty %}<p>No presets yet.</p>{% endfor %}</section>
+      <section class="gc-card"><h2>Promotions</h2>{% for promo in promotions %}<p>{{ promo }}</p>{% empty %}<p>No promotions yet.</p>{% endfor %}</section>
+    </div>
+    <div>
+      {% for title, fields in library_forms.items %}
+        <details class="gc-card" {% if fields.is_bound %}open{% endif %}><summary>Add {{ title|lower }}</summary>
+          <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ fields.as_div }}
+            <button class="gc-primary" name="kind" value="{{ title }}">Add {{ title|lower }}</button>
+          </form>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

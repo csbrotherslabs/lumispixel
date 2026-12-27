@@ -1,0 +1,110 @@
+#photo-studio {display:block;container-type:inline-size;min-width:0;--accent:var(--lp-color-brand,#c60019)}
+#photo-studio [hidden]{display:none}
+#photo-studio .lp-photo-controlbar{padding:16px 18px 10px;gap:12px;margin-bottom:18px}
+#photo-studio .lp-studio-heading,#photo-studio .lp-studio-search{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#photo-studio .lp-studio-heading>div{margin-right:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#photo-studio h2{font-size:20px;letter-spacing:-.02em;margin:0}
+#photo-studio .lp-button{width:auto;min-height:42px;padding:8px 14px;font-size:13px;gap:5px}
+#photo-studio .lp-photo-controlbar__filters{flex:1 1 450px;display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:0}
+#photo-studio .lp-photo-controlbar__field{font-size:12px;text-transform:none;letter-spacing:0;font-weight:600;gap:5px}
+#photo-studio .lp-photo-controlbar__search{flex:1 1 180px}
+#photo-studio .lp-photo-controlbar__size{width:auto;max-width:100%;flex-wrap:wrap}
+#photo-studio .gw-guide{margin:0;border:0;border-radius:0;border-top:1px solid var(--lp-color-border);padding:6px 0 0}
+#photo-studio .gw-guide summary{font-size:13px;cursor:pointer}
+#photo-studio.is-selecting .lp-photo-controlbar__selection-group{display:flex;gap:12px;flex-wrap:wrap}
+#photo-studio .lp-photo-cards{--photo-size:320px;gap:14px}
+#photo-studio .lp-photo-card__media{aspect-ratio:1.6;cursor:pointer}
+#photo-studio .lp-photo-card:has(:checked){outline:2px solid var(--accent);outline-offset:-1px}
+#photo-studio .lp-photo-card footer{padding:4px 9px 9px;display:grid;gap:4px}
+#photo-studio .lp-photo-card__meta{min-width:0;gap:5px}
+#photo-studio [data-photo-tools-toggle],#photo-studio .lp-adjust button{border:0;border-radius:8px;padding:8px 10px;background:var(--lp-color-surface-elevated,#f5f5f5);color:inherit;cursor:pointer}
+#photo-studio .lp-photo-card__media:is(:hover,:focus-within)>img{filter:brightness(.68)}
+#photo-studio .lp-photo-bulkbar{position:fixed;z-index:50;inset:auto auto max(16px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);width:max-content;max-width:96vw;margin:0;flex-direction:row;align-items:center;min-height:0;gap:12px;padding:9px 14px}
+#photo-studio:has([data-photo-bulk]:not([hidden])){padding-bottom:100px}
+#photo-studio .lp-photo-bulkbar__actions,#photo-studio #photo-more{display:flex;align-items:center;width:auto;gap:6px;flex-wrap:nowrap}
+#photo-studio [data-edit-batch]{background:var(--accent);color:white;white-space:nowrap}
+#photo-studio [data-photo-more]{display:none}
+#photo-studio .lp-adjust{width:min(720px,94vw);max-height:90dvh;overflow:auto;padding:20px;border:0;border-radius:16px;color:var(--lp-text-primary);background:var(--lp-color-surface);font-size:14px;overflow-wrap:anywhere}
+#photo-studio .lp-adjust::backdrop{background:#10131ac9}
+#photo-studio .lp-adjust header,#photo-studio .lp-adjust label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+#photo-studio .lp-adjust :is(input,select){width:60%;min-width:0;accent-color:var(--accent)}
+#photo-studio .lp-adjust-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:6px;max-height:40dvh;overflow:auto}
+#photo-studio .lp-adjust-images img{width:100%;max-height:38dvh;object-fit:contain}
+#photo-studio :focus-visible{outline:2px solid #538aff;outline-offset:2px}
+@container (max-width:700px){
+  #photo-studio .lp-photo-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #photo-studio .lp-photo-controlbar{padding:10px;gap:10px}
+  #photo-studio .lp-studio-heading{gap:5px}
+  #photo-studio .lp-button{font-size:12px;padding:7px 9px}
+  #photo-studio .lp-photo-controlbar__upload span,#photo-studio .lp-photo-controlbar__size,#photo-studio .lp-photo-card__meta>span{display:none}
+  #photo-studio .lp-photo-controlbar__search{flex-basis:100%}
+  #photo-studio .lp-photo-card__media{aspect-ratio:1.08}
+  #photo-studio .lp-photo-client-metrics{gap:5px;justify-content:space-between;flex-wrap:wrap}
+  #photo-studio .lp-photo-client-metrics i{font-size:12px}
+  #photo-studio .lp-photo-card footer{padding:4px}
+  #photo-studio .lp-photo-card .lp-photo-card__tools{width:96%;flex-wrap:wrap;justify-content:center;bottom:3px}
+  #photo-studio .lp-photo-card .lp-photo-card__tools button{width:42px;height:42px;min-width:0}
+  #photo-studio .lp-photo-card__cover{top:6px;right:5px;font-size:10px;padding:3px}
+}
+@media(max-width:900px),(hover:none){
+  #photo-studio .lp-photo-card:not(.is-tools-open) .lp-photo-card__tools{display:none}
+  #photo-studio .lp-photo-card.is-tools-open .lp-photo-card__tools{z-index:5;opacity:1;pointer-events:auto}
+  #photo-studio:not(.is-selecting) [data-photo-check]{display:none}
+}
+@media(max-width:900px){
+  #photo-studio .lp-photo-bulkbar{width:96vw;gap:4px;padding:8px;bottom:max(8px,env(safe-area-inset-bottom))}
+  #photo-studio .lp-photo-bulkbar__check,#photo-studio .lp-photo-bulkbar__selection-divider,#photo-studio .lp-photo-bulkbar__divider{display:none}
+  #photo-studio .lp-photo-bulkbar__selection{gap:5px}
+  #photo-studio .lp-photo-bulkbar__count{min-width:0;gap:4px}
+  #photo-studio .lp-photo-bulkbar__count span{font-size:15px}
+  #photo-studio [data-photo-more]{display:flex;flex:none;padding:8px;min-width:40px}
+  #photo-studio #photo-more{display:none;position:absolute;bottom:calc(100% + 6px);right:0;padding:10px;background:#202126;border-radius:12px;flex-direction:column;align-items:stretch;max-height:65dvh;overflow:auto}
+  #photo-studio [aria-expanded=true]+#photo-more{display:flex}
+}
+.lp-gallery-workspace-v2 .lp-gw-content:has(>#photo-studio){margin-inline:0}
+#photo-studio [data-select-mode]{background:var(--lp-color-surface);border:1px solid var(--lp-color-border-strong);color:var(--lp-text-primary)}
+#photo-studio .lp-photo-controlbar__selection-group:empty{display:none}
+#photo-studio .lp-photo-controlbar__size{min-height:42px}
+#photo-studio .lp-photo-card__meta strong{font-size:12px}
+#photo-studio .lp-photo-card__check{width:20px;height:20px}
+#photo-studio .lp-photo-empty{grid-column:1/-1}
+
+#photo-studio .lp-photo-controlbar__result-count{
+  margin:0;padding:4px 9px;border-radius:20px;font-size:12px;
+  background:var(--lp-color-brand-subtle,#fff1f2);color:var(--accent)
+}
+#photo-studio .lp-photo-controlbar__field>span:first-child{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+}
+#photo-studio .lp-photo-controlbar__filters{align-items:center}
+#photo-studio .lp-photo-controlbar__filters :is(select,.lp-photo-controlbar__input,button){
+  height:44px;min-height:44px;border-radius:10px
+}
+#photo-studio .lp-photo-controlbar__filters select{min-width:145px}
+#photo-studio .lp-photo-controlbar__filters button{
+  background:var(--lp-color-surface);color:var(--lp-text-primary,#231f20)!important;border:1px solid var(--lp-color-border-strong)
+}
+#photo-studio :is([data-select-mode],.lp-photo-controlbar__filters button):hover{
+  background:var(--lp-color-brand-subtle);color:var(--accent)
+}
+#photo-studio .lp-photo-controlbar__size{
+  border-left:1px solid var(--lp-color-border);padding-left:16px;gap:10px
+}
+#photo-studio .lp-photo-controlbar__size span,#photo-studio .lp-photo-controlbar__select{
+  font-size:12px;font-weight:600;text-transform:none;letter-spacing:0
+}
+#photo-studio .gw-guide summary{display:flex;align-items:center;gap:8px;min-height:34px;color:var(--lp-text-secondary)}
+#photo-studio .gw-guide summary::-webkit-details-marker{display:none}
+#photo-studio .gw-guide summary i:last-child{margin-left:auto}
+#photo-studio .gw-guide[open] summary i:last-child{transform:rotate(180deg)}
+#photo-studio:not(.is-selecting) .lp-photo-controlbar__selection-group,
+#photo-studio.is-selecting .lp-edit-photo{display:none}
+#photo-studio .lp-photo-card__tools .lp-edit-photo{background:#f1ebff;color:#6635c6}
+#photo-studio .lp-photo-card__tools .lp-edit-photo:is(:hover,:focus-visible){color:white;background:#6635c6}
+@container (max-width:700px){
+  #photo-studio .lp-studio-heading>div{flex-direction:column;align-items:start;gap:2px}
+  #photo-studio .lp-photo-controlbar__result-count{padding:0;background:none;color:var(--lp-text-secondary);font-size:11px}
+  #photo-studio .lp-photo-controlbar__filters .lp-photo-controlbar__field:not(.lp-photo-controlbar__search){flex:1}
+  #photo-studio .lp-photo-controlbar__filters select{min-width:0}
+  #photo-studio .lp-photo-card .lp-photo-card__tools button{width:min(42px,30%);height:40px}
+}

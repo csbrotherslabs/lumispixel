@@ -1,0 +1,6 @@
+{% if item.removal_preview %}<a class="gd-zoom" href="{{ item.removal_preview }}" target="_blank" rel="noopener noreferrer" aria-label="Preview photo #{{ item.pk }}">{% endif %}
+<span class="gd-preview">
+  {% if item.removal_thumbnail %}<img src="{{ item.removal_thumbnail }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}
+  <span>Photo #{{ item.pk }}</span>
+</span>
+{% if item.removal_preview %}</a>{% endif %}

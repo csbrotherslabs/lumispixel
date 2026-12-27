@@ -49,6 +49,7 @@ urlpatterns = [
     path("albums/<int:pk>/edit/", views.edit_album, name="edit_album"),
     path("albums/<int:pk>/action/", views.album_action, name="album_action"),
     path("albums/<int:pk>/photos/action/", views.album_photo_action, name="album_photo_action"),
+    path("commerce/library/", views.commerce_library, name="commerce_library"),
     path("galleries/<int:pk>/", views.gallery_workspace, name="gallery_workspace"),
     path("galleries/<int:pk>/analytics/", views.gallery_analytics, name="gallery_analytics"),
     path("galleries/<int:gallery_pk>/store/products/add/", views.store_product_form, name="store_product_add"),

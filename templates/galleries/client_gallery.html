@@ -12,12 +12,13 @@
 {% include "partials/gallery_social_preview.html" %}<link rel="stylesheet" href="{% static 'css/client_comment_delete.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
-<link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"></head>
+<link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"></head>
 <body class="lp-client-gallery" style="--gallery-accent: {{ gallery_settings.accent_color }};">
   <header class="lp-client-gallery__hero">
     <div>
       <span class="lp-client-gallery__eyebrow">Private gallery</span>
       <h1>{{ gallery.name }}</h1>
+      {% include "galleries/components/studio_home.html" with name=gallery_brand url=gallery.photographer.gallery_website_url only %}
       {% if gallery.description %}<p>{{ gallery.description }}</p>{% endif %}
       {% if invitation %}<small>Shared with {{ invitation.client_name }}</small>{% endif %}
     </div>

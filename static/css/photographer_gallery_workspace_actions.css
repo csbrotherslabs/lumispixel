@@ -457,6 +457,8 @@ dialog.lpw-confirm-modal.lp-photo-delete-modal .lp-photo-delete-modal__actions .
   scroll-snap-type:x proximity;
 }
 .lp-gallery-workspace-v2 .lp-gw-tabs--upgraded>a{
+  flex:1 0 0;
+  justify-content:center;
   position:relative;
   display:flex;
   align-items:center;

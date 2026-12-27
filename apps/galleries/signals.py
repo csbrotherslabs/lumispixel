@@ -1,5 +1,4 @@
 """Queue derivative generation when photo upload becomes complete."""
-from django.db import transaction
 from django.db.models.signals import post_save, m2m_changed
 from django.core.exceptions import ValidationError
 from django.dispatch import receiver
@@ -20,9 +19,8 @@ def queue_gallery_derivatives(sender, instance, **kwargs):
     photo_id = instance.pk
     # A broker outage must not turn an already committed upload into a failed
     # HTTP response. Missing derivatives can be recovered by the backfill command.
-    transaction.on_commit(
-        lambda: generate_gallery_photo_derivatives.delay(photo_id), robust=True
-    )
+    from .derivative_dispatch import enqueue_after_commit
+    enqueue_after_commit(generate_gallery_photo_derivatives, photo_id)
 
 from .models import Gallery
 
@@ -56,3 +54,6 @@ def validate_order_photo_links(sender, instance, action, reverse, pk_set, using,
             gallery_id=identity[0], photographer_id=identity[1]) if identity else GalleryPhoto.objects.none()
     if not identity or valid.count() != len(pk_set):
         raise ValidationError("Selected photos must belong to the order's own gallery and studio.")
+
+# Register the always-on shared gallery ORM interlock.
+from . import deletion_guard  # noqa: F401, E402

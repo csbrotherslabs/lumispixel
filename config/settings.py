@@ -4,6 +4,8 @@ from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
 
+from .gallery_activation import gallery_flags, local_blockers
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
@@ -471,3 +473,13 @@ IW13_SECURITY_OBSERVATIONS_ENABLED = env_bool("IW13_SECURITY_OBSERVATIONS_ENABLE
 # IW14 Batch A: isolated tests only; no production override, producer or schedule.
 IW14_EVENT_CAPTURE_ENABLED = False
 IW14_EVENT_PROCESSING_ENABLED = False
+
+# Full governance only on the verified local development profile. Never import the gallery UAT profile here.
+_gallery_profile = dict(
+    env=os.environ, debug=DEBUG, database=DATABASES["default"],
+    environment=GALLERY_STORAGE_ENVIRONMENT, storage=GALLERY_STORAGE_BACKEND,
+    uploads=USER_UPLOAD_STORAGE_BACKEND,
+)
+GALLERY_LOCAL_BLOCKERS = local_blockers(**_gallery_profile)
+globals().update(gallery_flags(**_gallery_profile))
+del _gallery_profile

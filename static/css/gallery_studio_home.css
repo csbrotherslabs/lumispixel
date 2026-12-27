@@ -1,0 +1,13 @@
+.gw-credit {margin:6px 0 10px;font-size:13px;overflow-wrap:anywhere}
+.gw-credit:empty {display:none}
+.gw-credit a.lp-studio-home,.oa-details a.lp-studio-home,.lp-client-gallery a.lp-studio-home,
+body a.lp-photographer-link {
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  max-width:100%;min-height:36px;padding:6px 12px;border-radius:24px;
+  border:1px solid currentColor;text-decoration:none;overflow-wrap:anywhere;
+  color:inherit;background:transparent;line-height:1.35;
+}
+body a.lp-photographer-link::after {content:"↗";font:14px/1 sans-serif}
+body a.lp-photographer-link:hover,body a.lp-studio-home:hover {background:color-mix(in srgb,currentColor 10%,transparent)}
+body a.lp-photographer-link:focus-visible,body a.lp-studio-home:focus-visible {outline:3px solid currentColor;outline-offset:3px}
+@media(max-width:680px){body a.lp-photographer-link,.gw-credit a.lp-studio-home,.oa-details a.lp-studio-home{min-height:44px}}

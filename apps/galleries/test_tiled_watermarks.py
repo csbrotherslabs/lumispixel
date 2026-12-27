@@ -156,6 +156,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     parent = media.bounding_box()
                     self.assertAlmostEqual(bounds['width'], parent['width'], delta=1)
                     self.assertAlmostEqual(bounds['height'], parent['height'], delta=1)
+                    media.hover(position={'x': 5, 'y': 5})
                     self.page.get_by_role('button', name='View photo full screen', exact=True).click()
                     dialog = self.page.locator('[data-photo-lightbox]')
                     expect(dialog).to_be_visible()
@@ -189,12 +190,24 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                             dense.first.click()
                     card.scroll_into_view_if_needed()
                     if width == 1440:
+                        self.page.mouse.move(0, 0)
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
+                        expect(card.locator('.lp-photo-actions')).to_have_css('pointer-events', 'none')
+                        card.hover(position={'x': 5, 'y': 5})
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
+                        self.page.mouse.move(0, 0)
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
+                        card.locator('[data-full-view]').focus()
+                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
                         card.hover(position={'x': 5, 'y': 5})
                     else:
                         self.page.mouse.move(0, 0)
                     dock = card.locator('.lp-photo-actions')
                     expect(dock).to_have_css('opacity', '1')
-                    expect(dock).to_have_css('background-color', 'rgba(25, 25, 25, 0.9)')
+                    expect(dock).to_have_css('background-color', 'rgba(0, 0, 0, 0)' if width == 390 else 'rgba(25, 25, 25, 0.9)')
+                    if width == 390:
+                        expect(dock).to_have_css('border-top-color', 'rgb(255, 255, 255)')
+                        expect(dock).to_have_css('width', '40px')
                     expect(dock).to_have_css('flex-direction', 'column')
                     controls = dock.locator('.lp-photo-control')
                     expect(controls).to_have_count(4)
@@ -202,7 +215,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dock.locator('[data-download-count]')).to_have_text('8')
                     expect(dock.locator('[data-comment-count]')).to_have_text('0')
                     expect(dock.locator('[data-view-count]')).to_have_text('17')
-                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(251, 139, 156)')
+                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(255, 82, 122)' if width == 390 else 'rgb(251, 139, 156)')
                     expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
                     # Responsive sizing must track the actual tile, not just the viewport.
                     geometry = dock.evaluate("""el => {
@@ -220,17 +233,20 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         };
                     }""")
                     compact = geometry['width'] <= 180
-                    inset = 5 if compact else 12
+                    inset = 5 if compact or width == 390 else 12
                     expect(dock).to_have_css('right', f'{inset}px')
                     expect(dock).to_have_css('bottom', f'{inset}px')
-                    expect(dock).to_have_css('border-radius', '12px' if compact else '18px')
+                    expect(dock).to_have_css('border-radius', '10px' if width == 390 else ('12px' if compact else '18px'))
                     for control in controls.all():
                         expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                         expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
-                        expect(control).to_have_css('height', '36px' if compact else '66px')
-                        expect(control).to_have_css('row-gap', '3px' if compact else '6px')
-                        expect(control.locator('svg')).to_have_css('width', '18px' if compact else '26px')
+                        expect(control).to_have_css('height', '40px' if width == 390 else ('36px' if compact else '66px'))
+                        expect(control).to_have_css('row-gap', '1px' if width == 390 else ('3px' if compact else '6px'))
+                        expect(control.locator('svg')).to_have_css('width', '16px' if width == 390 else ('18px' if compact else '26px'))
                         self.assertGreaterEqual(control.bounding_box()['height'], 36)
+                        if width == 390:
+                            expect(control.locator('.lp-photo-control__circle')).to_have_css('background-color', 'rgba(25, 25, 25, 0.8)')
+                            expect(control.locator('.lp-photo-control__count')).to_have_css('font-size', '12px')
                         for part in (control.locator('svg'), control.locator('.lp-photo-control__count')):
                             part_box = part.bounding_box()
                             panel_box = dock.bounding_box()
@@ -347,8 +363,12 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             self.assertEqual(self.page.locator('[data-result-rank]').evaluate_all('cards => cards.map(card => card.dataset.resultRank)'), ['1', '2'])
             self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
             card = self.page.locator('[data-result-rank]').first
-            card.hover()
             actions = card.locator('.sf-photo__actions')
+            if width == 1440:
+                self.page.mouse.move(0, 0)
+                expect(actions).to_have_css('opacity', '0')
+            card.hover()
+            expect(actions).to_have_css('opacity', '1')
             expect(actions).to_be_visible()
             for control in ['[data-favorite-form] button', '[data-comment-toggle]', 'a[data-photo-download]', '[data-full-view]']:
                 button = actions.locator(control).first
@@ -515,14 +535,14 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
         from .models import GalleryPermission
         context = gallery_context()
         context['gallery'].photographer = SimpleNamespace(business_name='Golden Studio', display_name='Samuel')
-        context.update(gallery_permissions=GalleryPermission(), watermark_options=GalleryPermission.Watermark.choices,
+        context.update(gallery_permissions=GalleryPermission(watermark_density=4), watermark_options=GalleryPermission.Watermark.choices,
                        stable_gallery_url='https://gallery.example.test/', permission_groups=[])
-        # Use the same seven persisted permission names; no save occurs until submit.
+        # Start from a non-default density so reset leaves a real unsaved change.
         context['permission_groups'] = [{'title': 'Access & sharing', 'items': [
             (name, label, 'eye', default) for name, label, default in [
                 ('view_gallery', 'View gallery', True), ('share_gallery', 'Share gallery', True),
                 ('download_images', 'Download photos', True), ('download_originals', 'Original files', False),
-                ('favorite_photos', 'Favorite photos', True), ('comment', 'Comments', False), ('purchase_prints', 'Purchase prints', False)]]}]
+                ('favorite_photos', 'Favorite photos', True), ('comment', 'Comments', False)]]}]
         html = render_to_string('photographer_workspace/galleries/client_access.html', context)
         self.html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' + html
         posts = []
@@ -543,11 +563,40 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             expect(overlay).not_to_have_attribute('style', re.compile(re.escape('background-size: ' + light)))
             form.get_by_text('None', exact=True).click()
             expect(slider).to_be_disabled(); expect(overlay).to_be_hidden()
-            form.locator('[data-permissions-reset]').click()
+            reset = form.locator('[data-permissions-reset]')
+            prompts = []
+            def respond(dialog):
+                prompts.append((dialog.type, dialog.message))
+                if len(prompts) == 1:
+                    dialog.dismiss()
+                else:
+                    dialog.accept()
+            self.page.on('dialog', respond)
+            try:
+                reset.click()
+                expect(slider).to_be_disabled()
+                expect(slider).to_have_value('5')
+                expect(overlay).to_be_hidden()
+                reset.click()
+            finally:
+                self.page.remove_listener('dialog', respond)
+            self.assertEqual(len(prompts), 2)
+            for kind, message in prompts:
+                self.assertEqual(kind, 'confirm')
+                self.assertIn('Save changes', message)
             expect(slider).to_have_value('3'); expect(slider).to_be_enabled()
             expect(form.locator('[name=view_gallery]')).to_be_checked()
             expect(form.locator('[name=comment]')).not_to_be_checked()
-            expect(form.locator('[data-permissions-status]')).to_contain_text('Save changes')
+            save_bar = self.page.locator('.ca-save')
+            expect(save_bar.locator('[data-permissions-status]')).to_have_text('Unsaved changes')
+            save = save_bar.get_by_role('button', name='Save changes', exact=True)
+            expect(save).to_be_visible()
+            expect(save).to_have_attribute('form', 'client-access-settings')
+            expect(overlay).to_have_attribute('data-watermark-density', '3')
+            save_bar.get_by_role('button', name='Discard').click()
+            expect(slider).to_have_value('4')
+            expect(overlay).to_have_attribute('data-watermark-density', '4')
+            expect(save_bar).to_be_hidden()
         self.assertEqual(posts, [])
 
     def test_dynamic_search_watermarks_are_initialized_and_brand_is_svg_text(self):

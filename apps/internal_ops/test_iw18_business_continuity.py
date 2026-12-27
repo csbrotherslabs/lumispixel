@@ -60,11 +60,12 @@ class CrossProductContinuityTests(TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         self.enterContext(override_settings(MEDIA_ROOT=root/"media",PRIVATE_MEDIA_ROOT=root/"private"))
+        from apps.galleries.photo_test_storage import isolate_photo_storage
+        isolate_photo_storage(self)
         _, self.token = AccessToken.issue(self.invite)
         self.photo = GalleryPhoto.objects.create(gallery=self.gallery,photographer=self.studio,
             file=SimpleUploadedFile("synthetic.jpg",b"synthetic-image",content_type="image/jpeg"),
             original_name="synthetic.jpg",file_size=15,status=GalleryPhoto.Status.COMPLETED,is_visible=True)
-        self.addCleanup(self.photo.file.delete, save=False)
         self.recipient_session = Client()
         self.recipient_session.force_login(self.recipient)
         self.admin_session = Client()

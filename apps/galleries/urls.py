@@ -1,10 +1,33 @@
 from django.urls import path
 
-from . import access_views, account_views, download_views, invitation_views, views
+from . import deletion_requests, deletion_review, deletion_ui
+from . import access_views, account_views, download_views, invitation_views, ownership_views, views
 
 app_name = "galleries"
 
 urlpatterns = [
+    path("invite/<int:gallery_id>/activity/", invitation_views.invitation_activity, name="invitation_activity"),
+    path("my/invitations/<int:invitation_id>/asset-removal/", deletion_requests.request_gallery_deletion,
+         {"assets": True}, name="request_asset_removal"),
+    path("deletion/<int:request_id>/receipt/", deletion_ui.deletion_receipt, name="deletion_receipt"),
+    path("invite/<uuid:public_id>/deletion/<int:request_id>/review/",
+         deletion_review.review_gallery_deletion, name="review_gallery_deletion"),
+    path("my/invitations/<int:invitation_id>/deletion/<int:request_id>/withdraw-consent/",
+         deletion_requests.withdraw_deletion_consent, name="withdraw_deletion_consent"),
+    path("my/invitations/<int:invitation_id>/deletion/<int:request_id>/decision/",
+         deletion_requests.decide_gallery_deletion, name="decide_gallery_deletion"),
+    path("my/invitations/<int:invitation_id>/deletion/", deletion_requests.request_gallery_deletion, name="request_gallery_deletion"),
+    path("my/invitations/<int:invitation_id>/deletion/<int:request_id>/withdraw/", deletion_requests.withdraw_gallery_deletion, name="withdraw_gallery_deletion"),
+    path("my/invitations/<int:invitation_id>/relinquishment/<int:request_id>/withdraw/", ownership_views.withdraw_ownership_relinquishment, name="withdraw_ownership_relinquishment"),
+    path("invite/<int:gallery_id>/ownership/<int:request_id>/review/", ownership_views.review_ownership_relinquishment, name="review_ownership_relinquishment"),
+    path("my/invitations/<int:invitation_id>/propose-transfer/", ownership_views.propose_ownership_transfer, name="propose_ownership_transfer"),
+    path("my/invitations/<int:invitation_id>/transfer/<int:transfer_id>/respond/", ownership_views.respond_ownership_transfer, name="respond_ownership_transfer"),
+    path("my/invitations/<int:invitation_id>/relinquish-ownership/", ownership_views.request_ownership_relinquishment, name="request_ownership_relinquishment"),
+    path("my/invitations/<int:invitation_id>/remove-access/", ownership_views.remove_personal_access, name="remove_personal_access"),
+    path("invite/<int:gallery_id>/ownership/", ownership_views.ownership_roster, name="ownership_roster"),
+    path("invite/<int:gallery_id>/<int:invitation_id>/nominate-owner/", ownership_views.nominate_owner, name="nominate_owner"),
+    path("my/invitations/<int:invitation_id>/ownership/", ownership_views.ownership_review, name="ownership_review"),
+    path("my/invitations/<int:invitation_id>/ownership/respond/", ownership_views.respond_ownership, name="respond_ownership"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/favorite/", views.owner_gallery_favorite, name="owner_gallery_favorite"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comment/", views.owner_gallery_comment, name="owner_gallery_comment"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comment-like/", views.owner_gallery_comment_like, name="owner_gallery_comment_like"),

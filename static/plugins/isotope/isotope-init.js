@@ -13,6 +13,9 @@ Description:
 	jQuery(document).ready(function () {
 
 
+        // Non-portfolio pages share this script but have no Isotope instance.
+        if (!$grid.length) return;
+
         // Isotope Portfolio
         var iso = $grid.data('isotope');
         var $filterCount = $('.filter-count');
@@ -88,11 +91,11 @@ Description:
 
 			loadMore(initShow);
 		});
-    
+	});
 
-		$(function() {
-			$('.effect-fly .grid-item ').each( function() { $(this).hoverdir(); } );
-		});
+	// Slider effects also run on pages without a portfolio grid.
+	jQuery(document).ready(function () {
+		$('.effect-fly .grid-item ').each( function() { $(this).hoverdir(); } );
 
 		$(".effect-tilt .grid-item").tilt({
 			maxTilt: 15,

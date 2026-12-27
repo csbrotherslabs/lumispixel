@@ -2,7 +2,7 @@ import logging
 import re
 
 from django.conf import settings
-from django.core.exceptions import SuspiciousFileOperation
+from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
 from django.db import transaction
 from django.utils import timezone
 
@@ -97,6 +97,30 @@ def _cover_deletion_rows(gallery):
     return rows
 
 
+class CleanupConflict(PermissionDenied):
+    """A destructive action cannot safely commit its storage intent."""
+
+
+def require_pending_cleanup(rows):
+    """A duplicate key must still have an actionable, matching cleanup record."""
+    if not transaction.get_connection().in_atomic_block:
+        raise RuntimeError("Verify storage intent inside the removal transaction.")
+    by_backend = {}
+    for row in rows:
+        by_backend.setdefault(row.storage_backend, {})[row.object_key] = (row.photographer_id, row.gallery_id)
+    for backend, expected in by_backend.items():
+        keys = sorted(expected)
+        for offset in range(0, len(keys), 500):
+            batch = keys[offset:offset + 500]
+            pending = GalleryStorageDeletion.objects.select_for_update().filter(
+                storage_backend=backend, object_key__in=batch, completed_at__isnull=True,
+                attempts__lt=settings.GALLERY_STORAGE_DELETION_MAX_ATTEMPTS,
+            ).order_by("pk").values_list("object_key", "photographer_id", "gallery_id")
+            actual = {key: (studio, gallery) for key, studio, gallery in pending}
+            if any(actual.get(key) != expected[key] for key in batch):
+                raise CleanupConflict("Storage cleanup requires reconciliation.")
+
+
 def enqueue_gallery_storage_cleanup(galleries):
     """Called with authorized galleries in the same transaction as hard deletion."""
     if not transaction.get_connection().in_atomic_block:
@@ -112,9 +136,10 @@ def enqueue_gallery_storage_cleanup(galleries):
                 items.append({"storage_backend": backend, "object_key": photo.file.name,
                               "photographer_id": gallery.photographer_id, "gallery_id": gallery.pk})
         covers.extend(_cover_deletion_rows(gallery))
-    enqueue_storage_deletions(items)
+    rows = enqueue_storage_deletions(items)
     if covers:
         GalleryStorageDeletion.objects.bulk_create(covers, ignore_conflicts=True)
+    require_pending_cleanup(rows + covers)
     dispatch_storage_cleanup_after_commit()
 
 
@@ -178,6 +203,17 @@ def _validate_deletion(deletion):
     else:
         validate_gallery_record_name(name, photographer_id=deletion.photographer_id,
                                      gallery_id=deletion.gallery_id)
+        # A stale or forged ledger row cannot authorize removal of a live original
+        # or a derivative still shared by another original with the same stem.
+        photos = GalleryPhoto.objects.filter(gallery_id=deletion.gallery_id)
+        if "/variants/" in name:
+            prefix, tail = name.split("/variants/", 1)
+            stem = tail.rsplit("/", 1)[-1].removesuffix(".webp")
+            if photos.filter(file__startswith=f"{prefix}/originals/{stem}.").exists():
+                raise SuspiciousFileOperation("Derivative still belongs to a live photo.")
+        if photos.filter(file=name).exists() or Gallery.objects.filter(
+                pk=deletion.gallery_id, cover_image=name).exists():
+            raise SuspiciousFileOperation("Cannot delete a referenced gallery object.")
 
 
 def process_storage_deletions(*, limit=200, max_attempts=None):

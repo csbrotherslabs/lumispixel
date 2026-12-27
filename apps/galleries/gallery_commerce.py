@@ -1,0 +1,175 @@
+"""Catalog configuration only. No payments, fulfillment or digital entitlements."""
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from .models import (Gallery, GalleryPermission, GalleryStore, StoreProduct, StudioPriceList,
+                     StudioPrint, StudioPromotion, StudioStorePreset)
+from .print_catalog import print_catalog
+
+
+def local_prints(store):
+    if not store.pk:
+        return StoreProduct.objects.none()
+    return print_catalog(StoreProduct.objects.filter(
+        photographer_id=store.photographer_id, gallery_id=store.gallery_id, store=store))
+
+
+def lists(store):
+    rows = StudioPriceList.objects.filter(photographer_id=store.photographer_id)
+    return rows.filter(currency=store.currency) if store.pk else rows
+
+
+def offered(store):
+    return StudioPrint.objects.filter(price_list__in=lists(store), active=True,
+                                      product_type__in=dict(StudioPrint.KINDS)).select_related("price_list").order_by("name", "pk")
+
+
+def resolve(store, plan, *, preview=False):
+    """Legacy stores keep their original catalog until an explicit publication."""
+    if plan is None:
+        return list(local_prints(store))
+    if not preview and not plan.get("permission"):
+        return []
+    if not preview:
+        start = parse_datetime(plan["start"]) if plan.get("start") else None
+        if start and start > timezone.now():
+            return []
+    keys = set(plan["products"])
+    if not plan["list"]:
+        return [p for p in local_prints(store) if f"g{p.pk}" in keys]
+    return [p for p in offered(store).filter(price_list_id=plan["list"]) if f"s{p.pk}" in keys]
+
+
+def stamp(store):
+    return store.updated_at.isoformat() if store.pk else "new"
+
+
+def local_time(value):
+    return timezone.localtime(value).strftime("%Y-%m-%dT%H:%M:%S") if value else ""
+
+
+def editor_data(store, access, sources, permission):
+    shared = access.membership is None or access.scope("financials") == "all"
+    products = []
+    for item in [*local_prints(store), *(offered(store) if shared else [])]:
+        local = isinstance(item, StoreProduct)
+        products.append(dict(
+            key=("g" if local else "s") + str(item.pk), name=item.name,
+            group="" if local else str(item.price_list_id), kind=item.get_product_type_display(),
+            type=item.product_type, image=item.image.url if item.image else "",
+            currency=store.currency if local else item.price_list.currency,
+            price=str(item.sale_price if local and item.sale_price is not None else item.price)))
+    available = {p["key"]: p["group"] for p in products}
+    promos = {str(p.pk): str(p) for p in StudioPromotion.objects.filter(photographer_id=store.photographer_id)} if shared else {}
+    presets = []
+    if shared:
+        for preset in StudioStorePreset.objects.filter(price_list__in=lists(store)).prefetch_related("products"):
+            group = str(preset.price_list_id)
+            keys = [f"s{p.pk}" for p in preset.products.all() if available.get(f"s{p.pk}") == group]
+            if keys:
+                presets.append(dict(id=str(preset.pk), name=preset.name, group=group, products=keys, days=preset.days,
+                                    promotion=str(preset.promotion_id) if str(preset.promotion_id) in promos else "",
+                                    message=preset.message, permission=preset.purchase_prints))
+    copies = []
+    if access.membership is None:
+        other = GalleryStore.objects.filter(photographer_id=store.photographer_id, gallery__in=sources,
+            gallery__photographer_id=store.photographer_id, currency=store.currency,
+            gallery__archived_at=None, gallery__deleted_at=None, published_catalog__isnull=False
+        ).exclude(gallery_id=store.gallery_id).values_list("gallery__name", "published_catalog")
+        for name, plan in other:
+            group = plan["list"]
+            keys = [k for k in plan["products"] if group and available.get(k) == group]
+            if keys:
+                copies.append(dict(name=name, group=group, products=keys,
+                                   promotion=plan["promotion"] if plan["promotion"] in promos else ""))
+    plan = store.draft_catalog or store.published_catalog or dict(
+        products=[p["key"] for p in products if not p["group"]], list="", message=store.message,
+        start="", end=store.expires_at.isoformat() if store.expires_at else "", promotion="", permission=permission)
+    locked = not shared and bool(plan["list"] or plan["promotion"])
+    starts_at = (store.published_catalog or {}).get("start")
+    scheduled = bool(starts_at and parse_datetime(starts_at) > timezone.now())
+    scope = plan.get("photos") or {}
+    return dict(catalog_timezone=timezone.get_current_timezone_name(),
+                catalog_data=dict(photoMode=scope.get("mode", "none"), photoIds=scope.get("ids", []),
+                                  today=timezone.localdate().isoformat(), products=products, presets=presets, copies=copies,
+                                  selected=[] if locked else plan["products"]),
+                price_lists=lists(store) if shared else [], promotions=promos, plan=plan if not locked else {},
+                scheduled=scheduled, catalog_locked=locked, version=stamp(store), owner=access.membership is None,
+                starts=local_time(parse_datetime(plan["start"])) if plan["start"] else "",
+                ends=local_time(parse_datetime(plan["end"])) if plan["end"] else "")
+
+
+class CatalogForm(forms.Form):
+    price_list = forms.CharField(required=False, max_length=19)
+    preset = forms.CharField(required=False, max_length=19)
+    promotion = forms.CharField(required=False, max_length=19)
+    start = forms.DateTimeField(required=False)
+    end = forms.DateTimeField(required=False)
+    message = forms.CharField(required=False, max_length=2000)
+    allow = forms.BooleanField(required=False)
+    operation = forms.ChoiceField(choices=[(v, v) for v in ("draft", "publish", "pause")])
+
+
+@transaction.atomic
+def save_catalog(gallery, studio, access, post):
+    gallery = Gallery.objects.select_for_update().get(pk=gallery.pk, photographer=studio)
+    store = GalleryStore.objects.select_for_update().filter(gallery=gallery).first()
+    if store and store.photographer_id != studio.pk:
+        raise ValidationError("Store unavailable.")
+    store = store or GalleryStore(gallery=gallery, photographer=studio, name=f"{gallery.name} Store"[:160])
+    if stamp(store) != post.get("version"):
+        raise ValidationError("Store settings changed. Refresh and review before saving.")
+    if post.get("operation") == "pause" and store.pk:
+        store.enabled = False
+        store.save(update_fields=["enabled", "updated_at"])
+        return "pause"
+    if post.get("operation") == "pause":
+        raise ValidationError("There is no catalog to pause.")
+    form = CatalogForm(post)
+    if not form.is_valid():
+        raise ValidationError([e for errors in form.errors.values() for e in errors])
+    data = form.cleaned_data
+    group, promo = data["price_list"], data["promotion"]
+    if access.membership is not None and access.scope("financials") != "all":
+        if group or promo or any(p and (p["list"] or p["promotion"]) for p in (store.draft_catalog, store.published_catalog)):
+            raise ValidationError("Studio catalog access required.")
+    if group and group not in {str(pk) for pk in lists(store).values_list("pk", flat=True)}:
+        raise ValidationError("Choose an available studio price list.")
+    if group and not store.pk:
+        store.currency = lists(store).get(pk=group).currency
+    preset = data["preset"]
+    if preset and (not group or preset not in {str(pk) for pk in StudioStorePreset.objects.filter(
+            price_list_id=group, price_list__photographer=studio).values_list("pk", flat=True)}):
+        raise ValidationError("Apply a preset from this price list or choose custom settings.")
+    if promo and promo not in {str(pk) for pk in StudioPromotion.objects.filter(photographer=studio).values_list("pk", flat=True)}:
+        raise ValidationError("Choose an available promotion.")
+    start, end = data["start"], data["end"]
+    if start and end and start >= end:
+        raise ValidationError("Choose a closing date after the opening date.")
+    keys = list(dict.fromkeys(post.getlist("products")))
+    plan = dict(preset=preset, list=group, promotion=promo, products=keys, message=data["message"],
+                permission=data["allow"], start=start.isoformat() if start else "", end=end.isoformat() if end else "")
+    from .print_photos import photo_scope
+    previous = store.draft_catalog or store.published_catalog or {}
+    plan["photos"] = photo_scope(gallery, post, previous.get("photos"))
+    if len(resolve(store, plan, preview=True)) != len(keys):
+        raise ValidationError("Product availability changed. Review your selection.")
+    if data["operation"] == "publish":
+        if (gallery.archived_at or gallery.deleted_at or (gallery.expires_at and gallery.expires_at <= timezone.now())
+                or gallery.status not in (Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED)
+                or not keys or not data["allow"] or (end and end <= timezone.now())):
+            raise ValidationError("Check gallery publication, products, print permission and closing date.")
+        if not GalleryPermission.objects.select_for_update().filter(gallery=gallery, purchase_prints=True).exists():
+            raise ValidationError("Enable print access separately before publishing.")
+        store.published_catalog = plan
+        store.enabled = True
+        store.message, store.expires_at = data["message"], end
+        store.draft_catalog = None
+    else:
+        store.draft_catalog = plan
+    store.full_clean()
+    store.save()
+    return data["operation"]
