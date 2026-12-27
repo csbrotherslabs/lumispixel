@@ -8,7 +8,27 @@
 .lp-go a:hover{text-decoration:underline}
 .lp-go :is(a,button,input,summary):focus-visible,.lp-go-nav :focus-visible{outline:3px solid var(--lp-text-brand);outline-offset:2px}
 .lp-go :is(a,button,input,summary){scroll-margin-block:150px}
-.lp-go-hero{display:grid;grid-template-columns:31% minmax(0,1fr);padding:0}
+.lp-go-hero{
+  --lp-go-line:rgb(255 255 255 / 24%);
+  display:grid;grid-template-columns:31% minmax(0,1fr);padding:0;
+  background:linear-gradient(112deg,#181e29 34%,#191c28 54%,#481629 100%);
+}
+.lp-go-hero .lp-go-body{color:var(--lp-text-inverse)}
+.lp-go-hero .lp-go-body :is(a,summary):focus-visible{outline-color:currentColor}
+.lp-go-hero .lp-go-body dt,.lp-go-hero .lp-go-status{color:rgb(255 255 255 / 87%)}
+.lp-go-hero .lp-go-status b:not(.lpw-gallery-status--published){color:var(--lp-text-primary)}
+.lp-go-hero .lp-go-body dl,.lp-go-hero dl>div+div{border-color:var(--lp-go-line)}
+.lp-go-hero dd i{color:#92e6c2}
+.lp-go-hero .lp-go-tools>a.lp-button--primary{border-color:transparent}
+.lp-go-hero .lp-go-tools>a:not(.lp-button--primary),
+.lp-go-hero .lp-go-tools .lp-gw-actions-menu>summary{
+  min-height:44px;background:rgb(255 255 255 / 4%);
+  border:1px solid rgb(255 255 255 / 60%);color:var(--lp-text-inverse);
+}
+.lp-go-hero .lp-go-tools>a:not(.lp-button--primary):hover,
+.lp-go-hero .lp-go-tools .lp-gw-actions-menu>summary:hover,
+.lp-go-hero .lp-go-tools .lp-gw-actions-menu[open]>summary{background:rgb(255 255 255 / 15%)}
+.lp-go-tools .lp-gw-actions-menu>div{color:var(--lp-text-primary)}
 .lp-go-cover{position:relative;overflow:hidden;display:grid;place-items:center;min-height:260px;background:var(--lp-color-page);border-radius:var(--lp-radius-lg) 0 0 var(--lp-radius-lg)}
 .lp-go-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .lp-go-cover a{position:absolute;bottom:14px;right:14px;display:flex;align-items:center;gap:7px;padding:10px 15px;min-height:44px;background:var(--lp-color-surface);color:var(--lp-text-primary);border:1px solid var(--lp-color-border);border-radius:var(--lp-radius-pill);box-shadow:var(--lp-shadow-subtle)}
@@ -22,7 +42,6 @@
 .lp-go .lp-button--primary{background:var(--lp-color-brand);color:var(--lp-text-inverse)}
 .lp-go-team button[hidden]{display:none}
 .lp-go-tools .lp-gw-actions{width:auto;margin-left:auto}
-.lp-go-tools .lp-gw-actions-menu>summary{background:var(--lp-color-surface);color:var(--lp-text-primary);border:1px solid var(--lp-color-border);min-height:44px}
 .lp-go-tools .lp-gw-actions-menu>div{left:auto;right:0;width:min(250px,80vw);max-width:none}
 .lp-go dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--lp-color-border);margin-top:22px;padding-top:17px}
 .lp-go dl>div+div{border-left:1px solid var(--lp-color-border);padding-left:clamp(10px,2vw,26px)}
@@ -102,7 +121,6 @@
  .lp-go-meta span{max-width:100%}
 }
 .lp-gallery-workspace-v2 .lp-gw-content:has(.lp-go-grid){margin:0;width:100%;max-width:100%}
-.lp-go-tools .lp-gw-actions-menu>summary,.lp-go-tools .lp-gw-actions-menu>summary span{color:var(--lp-text-primary)!important}
 @media(max-width:800px){
  .lp-gallery-workspace-v2 .lp-go-tools .lp-gw-actions-menu>summary{min-width:0;padding:9px}
  .lp-go-tools .lp-gw-actions-menu{width:auto}
@@ -110,4 +128,20 @@
 }
 @media(max-width:370px){
  .lp-go-tools>a:first-child{width:100%;justify-content:center}
+}
+
+/* Keep the signal inside the scrolling tab strip, including its pulse. */
+.lp-gallery-workspace-v2 .lp-gw-tabs.lp-go-nav .lp-go-signal{
+  display:inline-block;position:static;inset:auto;transform:none;
+  width:9px;height:9px;flex:none;margin:0 5px 1px 8px;vertical-align:middle;
+  border:0;border-radius:50%;background:var(--lp-color-brand);opacity:1;
+  animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--lp-color-brand) 16%,transparent);
+}
+.lp-gallery-workspace-v2 .lp-go-nav button[aria-expanded="true"] .lp-go-signal{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .lp-gallery-workspace-v2 .lp-gw-tabs.lp-go-nav .lp-go-signal{animation:lp-go-pulse 1.8s ease-out infinite}
+}
+@keyframes lp-go-pulse{
+  from{box-shadow:0 0 0 1px color-mix(in srgb,var(--lp-color-brand) 40%,transparent)}
+  to{box-shadow:0 0 0 6px transparent}
 }

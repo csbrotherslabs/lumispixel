@@ -426,3 +426,9 @@ Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `7
 All ten sections share the cover hero, navigation and content shell. Analytics retains its GET report and CSV route and directs gallery actions to the workspace. Overview restores the original Quick Actions rows and separates sections with dividers. The hero uses one scoped upload aggregate per HTML render. Team, transfer and request details stay on Overview.
 
 Focused verification used nine isolated Django tests, Chromium Overview fixtures at 320/390/768/1024/1440px and shared navigation checks for ten tabs with stubbed dependencies and tab bodies. Integrated application acceptance and full CI remain pending.
+
+### Gallery workspace — dark hero and Client Access signal
+
+Shared navy/burgundy hero, outlined secondary controls and light metrics. Keep the review signal inside the tab strip and mirror it on the collapsed mobile selector when Client Access is hidden. Reduced motion keeps a steady dot. Existing review conditions and permissions remain unchanged.
+
+Nine isolated Django checks passed. Chromium fixture checks covered five Overview widths and all ten tabs at 1440/390/320px with the invitation stylesheet, simulated attention, expanded/collapsed navigation and reduced motion. Integrated acceptance and full CI pending.
