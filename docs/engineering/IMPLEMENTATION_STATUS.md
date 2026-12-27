@@ -432,3 +432,9 @@ Focused verification used nine isolated Django tests, Chromium Overview fixtures
 Shared navy/burgundy hero, outlined secondary controls and light metrics. Keep the review signal inside the tab strip and mirror it on the collapsed mobile selector when Client Access is hidden. Reduced motion keeps a steady dot. Existing review conditions and permissions remain unchanged.
 
 Nine isolated Django checks passed. Chromium fixture checks covered five Overview widths and all ten tabs at 1440/390/320px with the invitation stylesheet, simulated attention, expanded/collapsed navigation and reduced motion. Integrated acceptance and full CI pending.
+
+### Gallery Overview — section styling
+
+Five Overview sections use a neutral tint, medium radius and 16px spacing within the shared shell. Badges and secondary actions use the workspace surface. Dark mode uses the existing page token. No behavior or permission changes.
+
+Nine isolated Django tests and Chromium fixture checks at 320, 390, 768, 1024 and 1440px passed, including computed section styles and overflow. Full CI deferred to consolidated acceptance.
