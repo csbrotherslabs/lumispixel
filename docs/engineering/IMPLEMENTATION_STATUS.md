@@ -2,6 +2,22 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## Gallery overview modernization · 2026-12-27
+
+Client Access now uses a single tinted invitation expansion with inline reviews and icons for each permission. Disabling downloads clears original-file access in both the UI and save handler. Approval, retention and deletion paths remain unchanged. Isolated browser checks passed. Authenticated acceptance and consolidated CI remain pending.
+
+Gallery Settings keeps all six panels open. Branding and metadata previews are local. Copy link uses the saved stable gallery address. Settings carries through booking, design and Story fields. The three management confirmation forms and server authorization are unchanged. Two template tests and seven isolated browser widths passed. Authenticated acceptance and consolidated CI are pending.
+
+Activity uses an expandable local-date timeline. Only consecutive identified client views on a single filtered page are grouped. All individual timestamps remain available. CSV export and permission scope are unchanged. Seven fixture widths and grouping tests passed. Authenticated acceptance and consolidated CI are pending.
+
+Gallery Analytics now supports 7, 30 and 90 day presets and bounded custom dates. Compare uses the immediately preceding equal-length window with the same gallery, album, device and visitor filters. New indicates a positive count after zero. The four metrics show favorites in place of revenue. Photo sorting applies to the returned top ten. The chart has a daily table fallback. CSV keeps the five daily columns. Isolated browser and reporting fixtures passed. Authenticated acceptance and full CI remain pending.
+
+Branch feature/gallery-overview-modernization from dev 44946dad. The Overview hero uses existing cover delivery and links to Edit Gallery for framing. Quick Actions retains upload, photos and sharing. Manage team opens a keyboard-accessible drawer with the original assignment form and server authorization. Without JavaScript it remains an inline form. Sticky navigation uses a compact section selector on narrow screens. Other gallery sections retain their existing header and actions.
+
+Upload progress is completed photo records divided by total photo records, rounded down. No records display a dash. Undismissed failed uploads link to the queue. Expiration notices use the active time zone and a seven-calendar-day window. Private request and current revision transfer indicators require owner access and existing feature gates. The download setting describes the gallery configuration only. Activity uses the three latest scoped event labels with timestamp fallback. No schema, publishing, ownership, delivery permission, Commerce or live integration changes.
+
+Focused checks used seven isolated Django tests with stub model managers and a Chromium template harness at 320, 390, 768, 1024 and 1440 pixels. Check the real dashboard, permissions, upload counts, saved cover position and assignment POST in the full application before acceptance. Full CI deferred. No merge or deployment.
+
 ## Active release checkpoint — IW18 Batch H
 
 IW18 A–G merged via [PR #1204](https://github.com/csbrotherslabs/lumispixel/pull/1204) into dev `28a79a0f587bc94564c77d5a84d935b48a1be0f0`; nine applicable final workflows and twelve jobs passed, expected historical rehearsal skip. Owner approved production release preparation. [Batch H](../operations/iw18-batch-h.md) supersedes the historical pre-merge decision below: `main` `e77e22eedbf9a89bd77abe7d4ab8358222778ff1`, diverged 1966 dev-only / 25 main-only commits; comparison capped, main remote semantic inference contracts and CI target mismatch require reconciliation. Branch `feature/iw18-production-release`; owner merge-tree reported three conflicts (semantic workflow, .gitignore, semantic API), prepared explicit combined resolutions with scratch syntax/static checks; also detected clean-merge CELERY_TASK_ROUTES overwrite hazard, prepared fourth reviewed settings resolution and production routing regression, clarified production environment example and full dev promotion/essential continuity checklist. Integrated merge verified `67fc01f507875ecb7a89f9e276c774def4eb9aa3` (ahead of dev and main, behind 0); owner reported 52+46 targeted SQLite tests and CI definition guard pass, no required acceptance CI launched. Owner verified both production host checkouts on `e77e22e...`, PostgreSQL 18.7 and 122 migrations. H.4/H.5 initiated with actual-source recovery plan; provider isolation, backup/PITR, verified restore and upgrade/rollback, exact candidate CI and all other A/G mandatory gates remain pending. No main merge, production activation, deployment, workflow dispatch or new PR. Production NO-GO.
@@ -412,3 +428,43 @@ Application head `2ebbcdd058d1adf2bbc22c7a6abee12c9e1d5443` compared with dev `7
 ### Gallery PR #1219 — database regression assertions
 - The first PostgreSQL suite reported two stale markup expectations in 2,611 tests. Preserve contextual count checks and album screen-reader headings. Verify the gallery's visible heading with its accessible association and require both download controls without a print toggle in Client Access.
 - Checked the new assertions against the failing HTML and compiled the test modules. Revalidate both databases and browser flows on the new head.
+
+### Gallery workspace — shared cover and Overview layout
+
+All ten sections share the cover hero, navigation and content shell. Analytics retains its GET report and CSV route and directs gallery actions to the workspace. Overview restores the original Quick Actions rows and separates sections with dividers. The hero uses one scoped upload aggregate per HTML render. Team, transfer and request details stay on Overview.
+
+Focused verification used nine isolated Django tests, Chromium Overview fixtures at 320/390/768/1024/1440px and shared navigation checks for ten tabs with stubbed dependencies and tab bodies. Integrated application acceptance and full CI remain pending.
+
+### Gallery workspace — dark hero and Client Access signal
+
+Shared navy/burgundy hero, outlined secondary controls and light metrics. Keep the review signal inside the tab strip and mirror it on the collapsed mobile selector when Client Access is hidden. Reduced motion keeps a steady dot. Existing review conditions and permissions remain unchanged.
+
+Nine isolated Django checks passed. Chromium fixture checks covered five Overview widths and all ten tabs at 1440/390/320px with the invitation stylesheet, simulated attention, expanded/collapsed navigation and reduced motion. Integrated acceptance and full CI pending.
+
+### Gallery Overview — section styling
+
+Five Overview sections use a neutral tint, medium radius and 16px spacing within the shared shell. Badges and secondary actions use the workspace surface. Dark mode uses the existing page token. No behavior or permission changes.
+
+Nine isolated Django tests and Chromium fixture checks at 320, 390, 768, 1024 and 1440px passed, including computed section styles and overflow. Full CI deferred to consolidated acceptance.
+
+### Gallery Photos — borderless toolbar and thumbnail styling
+
+Scoped the changes to #photo-studio in the gallery shell. Retained the parent border, dark hero, selected outlines and focus styles. The grid accounts for the new inset and gutters while continuing to use the thumbnail size variable. No album, upload, access or action logic changes.
+
+Isolated Chromium rendering with Photos and photo card templates, stub URLs and sample data checked alignment, overflow and styles at 320/390/768/1024/1440/1625px. Checked focus, selection and CSS size variable changes. Live slider interaction and integrated acceptance remain pending. Full CI deferred.
+
+### Gallery Albums — responsive library
+
+The Albums tab uses gallery-wide visibility totals as filter links, keeps the server-side search, sort, pagination and authorized covers, and retains the existing action menu and confirmation form. A single result uses a wide row on desktop. Multiple results default to a 3/2/1-column grid. The optional grid/list choice is stored per user in this browser, with a grid fallback if storage is unavailable.
+
+Isolated checks passed for 11 Django tests, JavaScript syntax, Chromium fixtures at 1440, 1024, 768, 390 and 320px, empty/single/multiple states, layout persistence and isolation, and action menu visibility. End-to-end data, mutations and consolidated CI remain pending.
+
+### Client Access — expanded gallery sections
+
+Five independent sections start open. The invitation dialog uses the existing form and falls back to inline entry without JavaScript. The invitation list separates request signals from invitation state. Review navigation uses the existing authorized review controls. The split permissions and protection sections retain a single settings form, dirty tracking, discard, validation reveal and the public-access warning. No POST handler, gallery scope, ownership, removal, invitation delivery or sharing policy changes.
+
+Focused verification used 13 isolated Django tests, JavaScript syntax checking, and Chromium fixtures at 1440, 1024, 768, 390 and 320px. Checked drawer, review navigation, public warning, discard, collapsed date validation and serialization, watermark control state, and no-script fallback. Fixtures substituted routes, QR output and review data. Real delivery, persisted mutations, governance workflows, QR scanning and full CI await consolidated acceptance.
+
+### Client Access — compact protection controls
+
+Restored the two-card reference layout, with inline date rows, shortcuts on focus, one-line watermark density controls and a clickable preview. Existing date fields, defaults confirmation, locking and save contracts remain. Checked 13 isolated tests and five Chromium fixture widths, including shortcut selection, clear, zoom, validation and fallback. Full CI deferred.

@@ -48,7 +48,7 @@ from apps.galleries.forms import AlbumForm, DiscountCodeForm, GalleryForm, Galle
 from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
-from apps.galleries.analytics import gallery_analytics_report
+from apps.galleries.analytics import gallery_analytics_report, gallery_metrics
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
     complete as complete_multipart, delete_object as delete_multipart_object,
@@ -2036,7 +2036,6 @@ def gallery_workspace(request, pk):
             gallery.assigned_members.set(ids)
         messages.success(request, "Gallery assignments updated.")
         return redirect("photographer_workspace:gallery_workspace", pk=gallery.pk)
-    context = _dashboard_context(request, "all_galleries", gallery.name)
     can_view_commerce = request.studio_access.allows_view("financials")
     commerce_actions = {"save_store": "update", "configure_catalog": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update"}
     if request.method == "POST" and request.POST.get("action") in commerce_actions:
@@ -2048,6 +2047,24 @@ def gallery_workspace(request, pk):
     tabs = ("overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings")
     if tab not in tabs:
         tab = "overview"
+    if request.method == "GET" and tab == "overview" and request.GET.get("detail") == "delivery-activity":
+        from django.utils.formats import date_format
+
+        events = _accessible_gallery_activity(request).filter(gallery=gallery)
+        if not can_view_commerce:
+            events = events.exclude(event_type__in=("store_order_created", "payment_changed"))
+        recent = events.only("event_type", "created_at").order_by("-created_at", "-pk")[:3]
+        response = JsonResponse({
+            "downloads": GallerySettings.objects.filter(gallery=gallery).values_list("allow_downloads", flat=True).first(),
+            "activity": [
+                {"label": event.get_event_type_display(),
+                 "date": date_format(timezone.localtime(event.created_at), "M j, Y · g:i A")}
+                for event in recent
+            ],
+        })
+        response["Cache-Control"] = "private, no-store"
+        return response
+    context = _dashboard_context(request, "all_galleries", gallery.name)
     if can_assign_gallery and tab == "overview":
         members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
             user__isnull=False).select_related("user", "studio")
@@ -2220,6 +2237,8 @@ def gallery_workspace(request, pk):
             boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
             for field in boolean_fields:
                 setattr(permissions, field, field in request.POST)
+            if not permissions.download_images:
+                permissions.download_originals = False
             watermark = request.POST.get("watermark")
             if watermark in GalleryPermission.Watermark.values:
                 permissions.watermark = watermark
@@ -2258,6 +2277,12 @@ def gallery_workspace(request, pk):
                     "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
+    from .gallery_overview import hero_context, overview
+    if tab == "overview":
+        context["overview"] = overview(request, gallery, context.get("gallery_team_choices", ()))
+        context["defer_overview_details"] = True
+    else:
+        context["overview"] = hero_context(request, gallery)
     if tab == "photos":
         all_photos = consistent(gallery.photos.all())
         photos = all_photos
@@ -2340,10 +2365,10 @@ def gallery_workspace(request, pk):
         context.update(albums=albums, album_page=album_page, album_query=album_query,
                        album_q=album_q, album_visibility=album_visibility, album_sort=album_sort,
                        album_summary=[
-            {"label": "Total Albums", "value": totals["total"], "icon": "bi-collection", "kind": "total"},
-            {"label": "Public Albums", "value": totals["public"], "icon": "bi-globe2", "kind": "public"},
-            {"label": "Client Only", "value": totals["private"], "icon": "bi-people", "kind": "client"},
-            {"label": "Hidden Albums", "value": totals["hidden"], "icon": "bi-eye-slash", "kind": "hidden"},
+            {"label": "Total Albums", "value": totals["total"], "icon": "bi-collection", "kind": "total", "filter": ""},
+            {"label": "Public Albums", "value": totals["public"], "icon": "bi-globe2", "kind": "public", "filter": "public"},
+            {"label": "Client Only", "value": totals["private"], "icon": "bi-people", "kind": "client", "filter": "client_only"},
+            {"label": "Hidden Albums", "value": totals["hidden"], "icon": "bi-eye-slash", "kind": "hidden", "filter": "hidden"},
         ], album_total=totals["total"])
     elif tab == "store":
         safe_orders = consistent(GalleryOrder.objects.filter(store_id=store.pk, gallery=gallery, photographer=request.studio)) if can_view_commerce and store.pk else GalleryOrder.objects.none()
@@ -2433,12 +2458,8 @@ def gallery_workspace(request, pk):
             for event in activity.iterator(): writer.writerow([event.created_at.isoformat(), event.title, event.description, event.actor.full_name if event.actor else "System", event.actor_type, f"{event.related_object_type} {event.related_object_id}"])
             return response
         activity_page = Paginator(activity, 12).get_page(request.GET.get("activity_page"))
-        today, grouped_activity = timezone.localdate(), []
-        for event in activity_page:
-            event_date = timezone.localtime(event.created_at).date()
-            label = "Today" if event_date == today else "Yesterday" if event_date == today - timezone.timedelta(days=1) else "Earlier this week" if (today - event_date).days < 7 else event_date.strftime("%B %d, %Y").replace(" 0", " ")
-            if not grouped_activity or grouped_activity[-1][0] != label: grouped_activity.append([label, []])
-            grouped_activity[-1][1].append(event)
+        from .gallery_timeline import activity_timeline
+        grouped_activity = activity_timeline(activity_page)
         activity_summary = all_activity.aggregate(
             total=Count("pk"),
             clients=Count("pk", filter=Q(actor_type=GalleryActivity.ActorType.CLIENT)),
@@ -2549,8 +2570,16 @@ def gallery_analytics(request, pk):
             return timezone.datetime.fromisoformat(request.GET.get(name, "")).date()
         except ValueError:
             return None
+    period = request.GET.get("period", "custom" if "start" in request.GET or "end" in request.GET else "30")
+    start, end = parsed_date("start"), parsed_date("end")
+    if period in {"7", "30", "90"}:
+        end = timezone.localdate()
+        start = end - timedelta(days=int(period) - 1)
+    else:
+        period = "custom"
     report = gallery_analytics_report(
-        gallery=gallery, start=parsed_date("start"), end=parsed_date("end"),
+        gallery=gallery, start=start, end=end,
+        compare=request.GET.get("compare") == "1" and request.GET.get("export") != "csv",
         album_id=request.GET.get("album") if request.GET.get("album", "").isdigit() else None,
         device=request.GET.get("device", ""), visitor_type=request.GET.get("visitor_type", "all"),
     )
@@ -2563,6 +2592,11 @@ def gallery_analytics(request, pk):
             writer.writerow([day["date"], day["views"], day["visitors"], day["downloads"], day["favorites"]])
         return response
     context = _dashboard_context(request, "all_galleries", "Gallery Analytics")
+    from .gallery_overview import hero_context
+    context.update({"active_tab": "analytics", "overview": hero_context(request, gallery),
+                    "storage_display": _format_storage(gallery.storage_used),
+                    "can_view_commerce": request.studio_access.allows_view("financials")})
+    context.update({"period": period, "metrics": list(gallery_metrics(report))})
     context.update({"gallery": gallery, "report": report, "albums": gallery.albums.only("id", "name"),
                     "device_choices": GalleryAnalyticsEvent.Device.choices})
     return render(request, "photographer_workspace/galleries/analytics.html", context)

@@ -1,23 +1,34 @@
-<section class="lp-albums-page lp-albums-page--al1" aria-labelledby="album-list-heading">
-  <header class="lp-gw-section-head lp-albums-head">
-    <div><span class="lp-contract-eyebrow">Curated collections</span><h2 id="album-list-heading">Albums</h2><p>Organize gallery photos into focused collections for your clients.</p></div>
+<section class="lp-albums-page lp-albums-page--al1 lp-album-library" aria-labelledby="album-list-heading"
+         data-album-user="{{ request.user.pk|default:'' }}" data-layout="grid">
+  <header class="lp-library-heading">
+    <h2 id="album-list-heading">Albums</h2>
     <a class="lp-button lp-button--primary lp-button--md" href="{% url 'photographer_workspace:create_album' gallery.pk %}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Create Album</a>
   </header>
-  <div class="lp-album-summary" aria-label="Gallery album totals">
-    {% for item in album_summary %}<article class="lp-al1-metric is-{{ item.kind }}"><span aria-hidden="true"><i class="bi {{ item.icon }}"></i></span><div><small>{{ item.label }}</small><strong>{{ item.value }}</strong></div></article>{% endfor %}
-  </div>
-  <div class="lp-photo-controlbar lp-al1-controlbar">
-    <form method="get" class="lp-photo-controlbar__filters lp-al1-filters" aria-label="Search and filter albums">
-      <input type="hidden" name="tab" value="albums">
-      <label class="lp-photo-controlbar__field"><span>Search albums</span><span class="lp-photo-controlbar__input"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ album_q }}" maxlength="200" placeholder="Search by name or description"></span></label>
-      <label class="lp-photo-controlbar__field"><span>Visibility</span><select name="visibility"><option value="">All visibility</option><option value="public"{% if album_visibility == 'public' %} selected{% endif %}>Public</option><option value="client_only"{% if album_visibility == 'client_only' %} selected{% endif %}>Client Only</option><option value="hidden"{% if album_visibility == 'hidden' %} selected{% endif %}>Hidden</option></select></label>
-      <label class="lp-photo-controlbar__field"><span>Sort by</span><select name="sort"><option value="newest"{% if album_sort == 'newest' %} selected{% endif %}>Recently updated</option><option value="oldest"{% if album_sort == 'oldest' %} selected{% endif %}>Least recently updated</option><option value="name"{% if album_sort == 'name' %} selected{% endif %}>Name A–Z</option><option value="order"{% if album_sort == 'order' %} selected{% endif %}>Display order</option></select></label>
-      <button type="submit" class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel" aria-hidden="true"></i>Apply</button>
-      {% if album_q or album_visibility or album_sort != 'newest' %}<a class="lp-photo-controlbar__clear" href="?tab=albums">Clear filters</a>{% endif %}
-    </form>
-  </div>
-  <div class="lp-al1-results"><h3>Your albums <span>({{ album_page.paginator.count }})</span></h3><span>{% if album_page.paginator.count %}Showing {{ album_page.start_index }}–{{ album_page.end_index }} of {{ album_page.paginator.count }}{% else %}0 results{% endif %}</span></div>
-  <div class="lp-album-grid lp-al1-grid">
+  <nav class="lp-library-filters" aria-label="Album visibility">
+    {% for item in album_summary %}
+    <a href="?tab=albums&amp;q={{ album_q|urlencode }}&amp;sort={{ album_sort|urlencode }}&amp;visibility={{ item.filter }}"
+       {% if album_visibility == item.filter %}aria-current="true"{% endif %}>
+      {% if item.kind != 'total' %}<i class="bi {% if item.kind == 'client' %}bi-lock{% else %}{{ item.icon }}{% endif %}" aria-hidden="true"></i>{% endif %}
+      {% if item.kind == 'total' %}All{% elif item.kind == 'client' %}Client only{% else %}{{ item.kind|capfirst }}{% endif %}
+      <strong>{{ item.value }}</strong>
+    </a>
+    {% endfor %}
+  </nav>
+  <form method="get" class="lp-library-toolbar" aria-label="Search and filter albums">
+    <input type="hidden" name="tab" value="albums">
+    <input type="hidden" name="visibility" value="{{ album_visibility }}">
+    <input type="search" name="q" value="{{ album_q }}" maxlength="200" aria-label="Search albums" placeholder="Search albums by name or description">
+    <select aria-label="Sort by" name="sort"><option value="newest"{% if album_sort == 'newest' %} selected{% endif %}>Recently updated</option><option value="oldest"{% if album_sort == 'oldest' %} selected{% endif %}>Least recently updated</option><option value="name"{% if album_sort == 'name' %} selected{% endif %}>Name A–Z</option><option value="order"{% if album_sort == 'order' %} selected{% endif %}>Display order</option></select>
+    <div class="lp-library-switch" role="group" aria-label="Album layout" hidden>
+      <button type="button" data-layout-choice="grid" aria-label="Grid view" aria-pressed="true"><i class="bi bi-grid" aria-hidden="true"></i></button>
+      <button type="button" data-layout-choice="list" aria-label="List view" aria-pressed="false"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+    </div>
+    <button class="lp-button lp-button--secondary lp-button--md" type="submit">Apply</button>
+  </form>
+  {% if album_q or album_visibility or album_sort != 'newest' %}
+    <div class="lp-library-results">{{ album_page.paginator.count }} matching album{{ album_page.paginator.count|pluralize }} <a href="?tab=albums">Clear filters</a></div>
+  {% endif %}
+  <div class="lp-album-grid lp-al1-grid{% if album_page.paginator.count == 1 %} is-single{% endif %}">
     {% for album in albums %}
     <article class="lp-album-card lp-al1-card">
       <a class="lp-album-cover" href="{% url 'photographer_workspace:album_workspace' album.pk %}" aria-label="Open album {{ album.name }}">

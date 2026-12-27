@@ -230,7 +230,12 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
             **{f"permissions__{name}": True for name in permissions},
         ).exists()))
 
-        invite = self.page.get_by_role("form", name="Invite by email")
+        dialog = self.page.get_by_role("dialog", name="Invite client", exact=True)
+        expect(dialog).to_be_hidden()
+        self.page.get_by_role("link", name="Invite client").click()
+        expect(dialog).to_be_visible()
+        invite = dialog.get_by_role("form", name="Invite by email")
+        expect(invite).to_be_visible()
         invite.get_by_label("Client name").fill("Golden Client")
         invite.get_by_label("Email address").fill("golden-client@example.com")
         # Exercise the browser request and durable outbox, then execute the

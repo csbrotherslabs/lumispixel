@@ -1,0 +1,57 @@
+dialog.lp-teaser {
+  box-sizing:border-box; width:min(520px,92vw); max-height:92vh; max-height:92dvh; overflow:auto; overscroll-behavior:contain; padding:0; margin:auto; border:0;
+  border-radius:24px; background:#171525; color:white; text-align:center;
+  font:16px/1.5 system-ui,sans-serif; box-shadow:0 26px 90px #09082066;
+}
+.lp-teaser::backdrop {background:#100e24ad; backdrop-filter:blur(5px)}
+.lp-reveal {position:relative; overflow:hidden; --split:50%; height:clamp(120px,35vh,min(58vw,312px)); background:#312c46}
+.lp-reveal img,.lp-reveal div {position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.lp-reveal div {filter:grayscale(1); clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.lp-reveal::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(transparent 72%,#171525),
+    linear-gradient(90deg,transparent calc(var(--split) - 1px),white var(--split),transparent calc(var(--split) + 1px));
+}
+.lp-reveal input[type=range] {
+  appearance:none; position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0;
+  opacity:0; cursor:ew-resize; touch-action:pan-y; direction:ltr;
+}
+.lp-reveal input::-webkit-slider-thumb {appearance:none; width:1px; height:44px}
+.lp-reveal input::-moz-range-thumb {width:1px; height:44px; border:0}
+.lp-reveal span {
+  position:absolute; z-index:1; pointer-events:none; top:74%; left:clamp(24px,var(--split),calc(100% - 24px));
+  transform:translate(-50%,-50%); display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
+  background:#fff; color:#29233d; box-shadow:0 2px 14px #0c092d55;
+}
+.lp-reveal input:focus-visible + span {outline:3px solid #d5c4ff; outline-offset:2px}
+.lp-teaser button {cursor:pointer; border:none; font:inherit}
+.lp-teaser .lp-dismiss {position:absolute; z-index:2; right:12px; top:12px; border-radius:50%; width:44px; height:44px; background:#161329aa; color:white; font-size:26px}
+#photo-studio .lp-teaser .lp-copy {
+  padding:22px 6% 36px;
+  background:radial-gradient(ellipse at 50% 135%,#312449,transparent 76%);
+}
+.lp-teaser .lp-copy strong {
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  font:650 clamp(10px,2.6vw,11px)/1.5 system-ui,sans-serif; letter-spacing:.16em; color:#ccbbf7;
+}
+.lp-teaser .lp-copy strong::before,.lp-teaser .lp-copy strong::after {
+  content:""; width:8%; height:1px; background:#b499ea70;
+}
+#photo-studio .lp-teaser #lp-coming {
+  font:normal clamp(30px,9vw,48px)/1.12 Georgia,serif;
+  color:white; letter-spacing:-.04em; margin:14px 0;
+}
+#lp-coming em {font:inherit; font-style:italic; color:#d2bcff}
+#photo-studio .lp-teaser .lp-copy p {
+  font:400 clamp(14px,3.7vw,16px)/1.55 system-ui,sans-serif; color:#dbd7e7;
+  margin:0 auto; max-width:38ch; text-wrap:balance;
+}
+@media(max-height:500px) and (min-width:650px) {
+  dialog.lp-teaser[open] {display:grid; grid-template-columns:1fr 1fr; width:min(760px,94vw)}
+  .lp-teaser .lp-reveal {height:100%}
+  #photo-studio .lp-teaser .lp-copy {padding:54px 18px 22px}
+  #photo-studio .lp-teaser #lp-coming {font-size:32px}
+  #photo-studio .lp-teaser .lp-copy p {font-size:14px}
+}
+.lp-teaser button:hover {filter:brightness(1.12)}
+.lp-teaser button:focus-visible {outline:2px solid white; outline-offset:3px}
