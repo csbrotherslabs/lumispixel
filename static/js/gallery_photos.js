@@ -65,10 +65,29 @@
     dialog.showModal();
   }
   dialog.addEventListener('close', () => images.replaceChildren());
+  const teaser = find('.lp-teaser');
+  let pendingCard;
+  teaser.querySelector('.lp-dismiss').addEventListener('click', () => teaser.close());
+  teaser.addEventListener('close', () => {
+    if (teaser.open) return;
+    pendingCard = null;
+    teaser.querySelectorAll('img').forEach(img => img.removeAttribute('src'));
+  });
+  teaser.querySelector('.lp-try').addEventListener('click', () => {
+    const card = pendingCard;
+    teaser.close();
+    preview([card], false);
+  });
   grid.addEventListener('click', event => {
     const card = event.target.closest('.lp-photo-card');
     if (!card) return;
-    if (event.target.closest('.lp-edit-photo')) preview([card], false);
+    if (event.target.closest('.lp-edit-photo')) {
+      pendingCard = card;
+      const source = card.querySelector('img');
+      teaser.querySelectorAll('img').forEach(img => { img.src = source.currentSrc || source.src; });
+      teaser.showModal();
+      return;
+    }
     if (event.target.matches('.lp-photo-card__media > img')) {
       card.querySelector(root.classList.contains('is-selecting') ?
         '[data-photo-check]' : '[data-photo-preview]').click();

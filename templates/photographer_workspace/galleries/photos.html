@@ -2,7 +2,19 @@
 <section id="photo-studio" class="lp-photos" aria-labelledby="gallery-photos-heading">
   <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
   <link rel="stylesheet" href="{% static 'css/gallery_photos.css' %}?v=2">
-  <script defer src="{% static 'js/gallery_photos.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/gallery_editor_teaser.css' %}">
+  <dialog class="lp-teaser" aria-labelledby="lp-coming">
+    <div class="lp-reveal" aria-hidden="true"><img alt=""><div><img alt=""></div></div>
+    <button class="lp-dismiss" type="button" aria-label="Close" autofocus>×</button>
+    <div class="lp-copy">
+      <strong>✦ &nbsp; LUMISPIXEL PHOTO EDITOR</strong>
+      <h2 id="lp-coming">Still <em>developing.</em></h2>
+      <p>We’re building a full photo editor right here in your gallery. Coming very soon.</p>
+      <button type="button" class="lp-try">Preview adjustments &nbsp; →</button>
+      <small>Try a look today. Your original stays untouched.</small>
+    </div>
+  </dialog>
+  <script defer src="{% static 'js/gallery_photos.js' %}?v=3"></script>
   <div class="lp-photo-controlbar">
     <header class="lp-studio-heading">
       <div><h2 id="gallery-photos-heading">Photos</h2><span class="lp-photo-controlbar__result-count" data-photo-result-count>{% if photo_filter_q %}{{ photo_page.paginator.count }} of {{ photo_total }} photos{% else %}{{ photo_page.paginator.count }} photo{{ photo_page.paginator.count|pluralize }}{% endif %}</span></div>
@@ -15,7 +27,7 @@
     <details class="gw-guide">
   <summary><i class="bi bi-sliders" aria-hidden="true"></i> Where to edit after upload<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
   <div>
-    <p><strong>Photos</strong> Choose the purple pencil in photo actions to preview adjustments or select photos and choose Batch edit. Previews are temporary. Click a photo to review comments. Use the three dots beside a filename to open photo actions.</p>
+    <p><strong>Photos</strong> Choose the purple pencil, then Preview adjustments or select photos and choose Batch edit. Previews are temporary. Click a photo to review comments. Use the three dots beside a filename to open photo actions.</p>
     <p><a href="?tab=albums">Albums</a> Organize collections and set album covers.</p>
     <p><a href="?tab=client-access#client-protection">Client Access</a> Set watermarks and access limits.</p>
     <p><a href="?tab=settings">Settings</a> Edit gallery details. For retouching or color adjustments, edit a copy externally and upload it as a new photo.</p>
