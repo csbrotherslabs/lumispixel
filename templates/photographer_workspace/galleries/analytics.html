@@ -1,8 +1,8 @@
 {% extends "photographer_workspace/galleries/workspace.html" %}
 {% load static l10n %}
 {% block extra_css %}{{ block.super }}
-<link rel="stylesheet" href="{% static 'css/photographer_gallery_analytics_refresh.css' %}?v=3">
-<script defer src="{% static 'js/gallery_insights.js' %}"></script>
+<link rel="stylesheet" href="{% static 'css/photographer_gallery_analytics_refresh.css' %}?v=4">
+<script defer src="{% static 'js/gallery_insights.js' %}?v=4"></script>
 {% endblock %}
 {% block gallery_content %}
 <section class="lp-analytics lp-analytics-modern lp-analytics-tab-modern" id="gallery-insights">
@@ -11,20 +11,20 @@
     <a class="lp-button lp-button--secondary lp-button--md" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}export=csv"><i class="bi bi-download"></i>Export CSV</a>
   </header>
   <form class="gi-filters" method="get">
-    <label>Period<select name="period">
+    <label><span class="visually-hidden">Period</span><select name="period">
       <option value="7" {% if period == "7" %}selected{% endif %}>Last 7 days</option>
       <option value="30" {% if period == "30" %}selected{% endif %}>Last 30 days</option>
       <option value="90" {% if period == "90" %}selected{% endif %}>Last 90 days</option>
       <option value="custom" {% if period == "custom" %}selected{% endif %}>Custom dates</option>
     </select></label>
     <label data-custom><span>Start date</span><input type="date" name="start" value="{{ report.start|date:'Y-m-d' }}"></label><label data-custom><span>End date</span><input type="date" name="end" value="{{ report.end|date:'Y-m-d' }}"></label>
-    <label><span>Album</span><select name="album"><option value="">All albums</option>{% for album in albums %}<option value="{{ album.pk }}" {% if request.GET.album == album.pk|stringformat:'s' %}selected{% endif %}>{{ album.name }}</option>{% endfor %}</select></label>
+    <label><span class="visually-hidden">Album</span><select name="album"><option value="">All albums</option>{% for album in albums %}<option value="{{ album.pk }}" {% if request.GET.album == album.pk|stringformat:'s' %}selected{% endif %}>{{ album.name }}</option>{% endfor %}</select></label>
     <details class="lp-analytics-more" {% if request.GET.device or request.GET.visitor_type == "guest" or request.GET.visitor_type == "client" or request.GET.compare == "1" %}open{% endif %}><summary class="lp-button lp-button--secondary lp-button--md"><i class="bi bi-sliders"></i>More filters</summary><div><label><span>Device</span><select name="device"><option value="">All devices</option>{% for value,label in device_choices %}<option value="{{ value }}" {% if request.GET.device == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>Visitor type</span><select name="visitor_type"><option value="all">All visitors</option><option value="client" {% if request.GET.visitor_type == 'client' %}selected{% endif %}>Clients</option><option value="guest" {% if request.GET.visitor_type == 'guest' %}selected{% endif %}>Guests</option></select></label><label class="lp-analytics-compare"><input type="checkbox" name="compare" value="1" {% if request.GET.compare == '1' %}checked{% endif %}>Compare with previous period</label></div></details>
     <button class="lp-button lp-button--primary lp-button--md"><i class="bi bi-funnel"></i>Apply</button>{% if request.GET %}<a class="lp-button lp-button--tertiary lp-button--md" href="{% url 'photographer_workspace:gallery_analytics' gallery.pk %}">Reset</a>{% endif %}
   </form>
   <div>
-    <p>{{ report.start|date:"M j, Y" }} – {{ report.end|date:"M j, Y" }}{% if report.previous %} · Compared with {{ report.previous.start|date:"M j, Y" }} – {{ report.previous.end|date:"M j, Y" }}{% endif %}</p>
+    <p class="gi-period">{{ report.start|date:"M j, Y" }} – {{ report.end|date:"M j, Y" }}{% if report.previous %} · Compared with {{ report.previous.start|date:"M j, Y" }} – {{ report.previous.end|date:"M j, Y" }}{% endif %}</p>
     <section class="gi-strip" aria-label="Gallery analytics summary">
       {% for title,icon,value,change in metrics %}
       <article><i class="bi bi-{{ icon }}" aria-hidden="true"></i><div>{{ title }}<strong>{{ value }}</strong>{% if change %}<small>{{ change }} vs previous</small>{% endif %}</div></article>
@@ -58,7 +58,22 @@
         {% empty %}<tr><td colspan="4">No photo interactions in this period.</td></tr>{% endfor %}</tbody></table></div>
       </section>
       <section class="gi-card"><header><h3>Recent activity</h3><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}?tab=activity">View all</a></header>
-        <div class="lp-client-actions">{% for event in report.recent %}<article><i class="bi {% if event.event_type == 'favorite' %}bi-heart{% elif event.event_type == 'download' %}bi-cloud-arrow-down{% elif event.event_type == 'purchase' %}bi-bag-check{% elif event.event_type == 'share' %}bi-share{% else %}bi-chat-left-text{% endif %}"></i><div><strong>{{ event.get_event_type_display }}</strong><span>{{ event.related_photo.original_name|default:'Gallery' }}</span></div><time>{{ event.occurred_at|timesince }} ago</time></article>{% empty %}<div class="lp-an-table-empty">Client activity will appear here.</div>{% endfor %}</div>
+        <div class="gi-feed">
+          {% for event in report.recent %}
+          <article>
+            {% if event.related_photo_id %}
+            <img loading="lazy" alt="" src="{% url 'photographer_workspace:gallery_photo_media' event.related_photo_id %}">
+            {% endif %}
+            <div>
+              <strong><i aria-hidden="true" class="bi {% if event.event_type == 'favorite' %}bi-heart{% elif event.event_type == 'download' %}bi-cloud-arrow-down{% elif event.event_type == 'purchase' %}bi-bag-check{% elif event.event_type == 'share' %}bi-share{% else %}bi-chat-left-text{% endif %}"></i>
+                {% if event.event_type == 'favorite' and event.related_photo_id %}Photo favorited{% else %}{{ event.get_event_type_display }}{% endif %}
+              </strong>
+              <span>{{ event.related_photo.original_name|default:'Gallery' }}</span>
+              <time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|timesince }} ago</time>
+            </div>
+          </article>
+          {% empty %}<div class="lp-an-table-empty">Client activity will appear here.</div>{% endfor %}
+        </div>
       </section>
     </div>
   {% endif %}

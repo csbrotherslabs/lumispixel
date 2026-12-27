@@ -80,3 +80,71 @@
   .gi-filters label,.gi-filters label:has(select){flex-basis:100%}
   .gi-filters .lp-analytics-compare{white-space:normal}
 }
+
+/* Keep Analytics controls independent of the workspace's general form and table styles. */
+#gallery-insights {gap:16px;color:#191b21}
+#gallery-insights .gi-head h2 {font-size:clamp(26px,3vw,34px);font-weight:750;letter-spacing:-.035em}
+#gallery-insights .gi-card>header {margin:0;min-height:60px;padding:10px 18px;background:#edf0f4}
+#gallery-insights .gi-card>header h3 {font-size:20px;font-weight:700;line-height:1.3;color:#17191d}
+#gallery-insights .gi-card>header a {color:#b50320!important;font-size:15px;font-weight:650;text-decoration:none}
+#gallery-insights .gi-card>header a:hover {text-decoration:underline}
+#gallery-insights .gi-card>header select {width:176px!important;flex:0 1 176px;margin:0 0 0 auto}
+#gallery-insights .gi-filters {align-items:center;gap:10px}
+#gallery-insights .gi-filters>label {margin:0;max-width:210px;display:block}
+#gallery-insights .gi-filters :is(select,input[type=date],summary,button),#gallery-insights .gi-head a,
+#gallery-insights .gi-card>header select {
+  height:42px!important;min-height:42px;box-sizing:border-box;margin-block:0;
+  padding:0 14px;font-size:15px;line-height:1.25;font-weight:550;letter-spacing:normal;text-transform:none;
+}
+#gallery-insights .gi-filters :is(select,input[type=date]) {width:100%;display:block}
+#gallery-insights .gi-head a,#gallery-insights .gi-filters details>summary {
+  display:inline-flex;align-items:center;gap:8px;border:1px solid #bec4ce;
+  background:#fff!important;color:#20232a!important;box-shadow:none;border-radius:8px;
+}
+#gallery-insights :is(.gi-head a,.gi-filters summary) i {color:inherit!important}
+#gallery-insights :is(.gi-head a,.gi-filters summary):hover {border-color:#59616e;background:#f5f7fa!important}
+#gallery-insights .gi-period {margin:0;font-size:13px;color:#505764}
+#gallery-insights .gi-strip {padding:20px 0;background:#eef1f5}
+#gallery-insights .gi-strip article {font-size:16px;font-weight:550}
+#gallery-insights .gi-strip article strong {font-size:32px;font-weight:750;color:#101217}
+#gallery-insights .gi-strip article i {width:50px;height:50px;font-size:23px}
+#gallery-insights .gi-strip article+article {border-color:#c8ced6}
+#gallery-insights .gi-columns {align-items:stretch;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+#gallery-insights .gi-ranking :is(table,tr,td,th) {
+  background:white;box-shadow:none;border:0!important;margin:0;text-align:start;vertical-align:middle;
+}
+#gallery-insights .gi-ranking :is(th,td) {padding:12px;font-size:15px;border-bottom:1px solid #e5e7eb!important}
+#gallery-insights .gi-ranking :is(td,th):not(:first-child) {text-align:center}
+#gallery-insights .gi-ranking th button {font-size:14px;font-weight:650;white-space:nowrap}
+#gallery-insights .gi-ranking th:not([aria-sort]) button:after {color:#677181}
+#gallery-insights .gi-ranking a {font-size:15px;text-decoration:none;gap:12px}
+#gallery-insights .gi-ranking a:hover {text-decoration:underline}
+#gallery-insights .gi-ranking img {width:84px;height:62px;border-radius:8px;flex:none}
+#gallery-insights .gi-feed article {display:flex;align-items:flex-start;gap:12px;padding:18px;border-bottom:1px solid #e5e7eb}
+#gallery-insights .gi-feed article div {flex:1;min-width:0;font-size:16px}
+#gallery-insights .gi-feed article span,#gallery-insights .gi-feed time {font-size:14px;line-height:1.5;margin:3px 0 0;color:#515862}
+#gallery-insights .gi-feed img {width:82px;height:74px;border-radius:8px;object-fit:cover}
+#gallery-insights .gi-feed strong {display:flex;align-items:center;gap:6px;font-weight:700}
+#gallery-insights .gi-feed strong i {width:auto;height:auto;background:none;font-size:17px}
+#gallery-insights .gi-days summary {font-size:14px;color:#424952}
+@container(max-width:1080px) {
+  #gallery-insights .gi-columns {grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:760px) {
+  #gallery-insights .gi-filters>label {max-width:100%}
+  #gallery-insights .gi-strip article {font-size:14px}
+  #gallery-insights .gi-strip article strong {font-size:25px}
+  #gallery-insights .gi-strip article i {width:34px;height:34px;font-size:17px}
+}
+@container(max-width:600px) {
+  #gallery-insights .gi-ranking :is(td,th) {padding:8px 4px;font-size:13px}
+  #gallery-insights .gi-ranking th button {font-size:12px;white-space:normal}
+  #gallery-insights .gi-ranking img {width:62px;height:52px}
+  #gallery-insights .gi-card>header select {margin-left:0}
+  #gallery-insights .gi-card>header h3 {font-size:17px}
+  #gallery-insights .gi-head a {padding-inline:10px;font-size:13px}
+}
+#gallery-insights .gi-filters>label[hidden] {display:none}
+#gallery-insights .gi-filters .visually-hidden {
+  position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}

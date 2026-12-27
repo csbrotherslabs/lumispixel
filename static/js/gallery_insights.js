@@ -67,14 +67,17 @@
       add('line',{x1:left,x2:width-20,y1:level,y2:level,stroke:'#e3e6eb'});
       add('text',{...style,x:left-8,y:level+4,'text-anchor':'end'},String(n*step));
     }
-    const ticks = Math.min(last,Math.max(1,Math.floor(span/80)));
+    const ticks = Math.min(last,Math.max(1,Math.min(9,Math.floor(span/78))));
     for (let n=0; n<=ticks; n++) {
       const i = ticks ? Math.round(n*last/ticks) : 0;
-      add('text',{...style,x:x(i),y:215,'text-anchor':'middle'},rows[i][0].slice(5));
+      add('text',{...style,x:x(i),y:215,'text-anchor':'middle'},new Date(rows[i][0]+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}));
     }
     const line = values.map((v,i) => x(i)+','+y(v)).join(' ');
     add('polygon',{points:x(0)+',192 '+line+' '+x(last)+',192',fill:'currentColor',opacity:0.09});
     add('polyline',{points:line,stroke:'currentColor','stroke-width':2.5,fill:'none'});
+    if (rows.length <= 45) {
+      values.forEach((v,i) => add('circle',{cx:x(i),cy:y(v),r:3.5,fill:'white',stroke:'currentColor','stroke-width':2}));
+    }
     const dot = add('circle',{r:5,fill:'currentColor'});
     function show(i) {
       selected = Math.max(0,Math.min(last,i));
