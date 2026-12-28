@@ -70,7 +70,10 @@ class SharingInterfaceTests(SimpleTestCase):
           window.shared=[];window.copied=[];
           Object.defineProperty(navigator, 'clipboard', {value:{writeText:async value=>copied.push(value)}});
           navigator.canShare=()=>true;
-          navigator.share=async payload=>shared.push(payload.files ? Object.keys(payload) : payload.url);
+          navigator.share=async payload=>{
+            window.handoff = payload;
+            shared.push(payload.files ? Object.keys(payload) : payload.url);
+          };
         """ if native else "navigator.share=undefined; navigator.canShare=undefined;")
         p.goto(stable)
         return p, stable
@@ -98,6 +101,7 @@ class SharingInterfaceTests(SimpleTestCase):
                     self.assertEqual(p.evaluate("copied"), [stable])
                     p.click("[data-send-gallery]")
                     self.assertEqual(p.evaluate("shared"), [stable])
+                    self.assertEqual(p.evaluate("handoff"), {"url": stable})
                     p.click("[data-toggle-qr]")
                     self.fits(p, "#lp-share-qr")
                     p.keyboard.press("Escape")
@@ -116,6 +120,9 @@ class SharingInterfaceTests(SimpleTestCase):
                     self.assertEqual(p.inner_text("[data-left-label]"), "2 downloads left")
                     p.click('[data-photo-share-action="send"]')
                     self.assertEqual(p.evaluate("shared.at(-1)"), ["files"])
+                    self.assertEqual(p.evaluate(
+                        "handoff.files.map(file => [file instanceof File, file.name, file.type, file.size])"
+                    ), [[True, "photo.jpg", "image/jpeg", len(self.jpeg)]])
                     p.keyboard.press("Escape")
                     self.assertTrue(p.locator(".lp-viewer").is_visible())
                     self.assertFalse(p.locator("[data-photo-panel]").is_visible())

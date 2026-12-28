@@ -498,3 +498,51 @@ class PreviewTests(TestCase):
             self.assertEqual(self.client.get(url).status_code, 404)
             self.assertNotIn(url, self.card())
         self.assertEqual(preview_path(self.key), url)
+
+    @override_settings(PUBLIC_BASE_URL="https://lumispixel.example")
+    def test_preflight_with_real_metadata_and_rendition(self):
+        from .ss1_preflight import check
+
+        self.gallery.name = "Alex & Sam – Sunset"
+        self.gallery.save(update_fields=["name"])
+        refresh(self.key)
+        url = gallery_url(RequestFactory().get("/"), self.key)
+        path = preview_path(self.key)
+        self.assertTrue(path)
+        head = self.card()
+
+        def read(target, mime, limit):
+            if mime == "text/html":
+                self.assertEqual(target, url)
+                return f"<html><head>{head}</head></html>".encode()
+            self.assertEqual(target, "https://lumispixel.example" + path)
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], mime)
+            self.assertLess(len(response.content), limit)
+            return response.content
+
+        report = check(url, self.gallery.name, read=read)
+        self.assertEqual(report["device_acceptance"], "pending")
+        self.assertNotIn(self.gallery.name, str(report))
+        self.assertNotIn(str(self.key), str(report))
+        for extra in ('<meta property="og:title" content="Duplicate">',
+                      '<meta property="og:description" content="Unwanted">'):
+            head = self.card() + extra
+            with self.assertRaises(ValueError):
+                check(url, self.gallery.name, read=read)
+        head = self.card().replace(path, "/galleries/access/secret/")
+        with self.assertRaises(ValueError):
+            check(url, self.gallery.name, read=read)
+
+    def test_preflight_rejects_invitation_links_before_fetch(self):
+        from .ss1_preflight import check
+
+        def unexpected(*args):
+            self.fail("Invalid input triggered a request")
+
+        base = f"https://lumispixel.example/galleries/g/{self.key}/"
+        for url in (base + "?token=test", base + "#photo", base.replace("https:", "http:"),
+                    base.replace("/g/", "/access/"), base.replace("https://", "https://user@")):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                check(url, "Example", read=unexpected)

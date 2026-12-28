@@ -2,6 +2,14 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I · Cross-platform acceptance in progress · 2026-12-28
+
+Owner confirmed 131 + 10 + 8 SS1.H tests passing. Base c1020baca0cb on feature/ss1-smart-social-sharing. CI frozen. No Commerce edits, deployment, migration, flag change or external sharing.
+
+- [Device run and evidence matrix](SS1-I-acceptance.md) covers six destinations. Added a read-only public origin preflight with fixture tests using rendered metadata and JPEG delivery. Chromium checks the exact gallery and file payload across four designs at two widths.
+- Isolated harness passed 67 Django checks, 10 browser checks and 8 simulated device-controller cases. Row-lock test skipped locally on SQLite. Repeat SS1.H commands, now expecting 133 + 10 + 8 on PostgreSQL.
+- Pending an approved reachable SS1 gallery and recipient-side evidence. No real app or public origin is marked passed.
+
 ## SS1.H · Automated sharing, privacy and performance qualification · 2026-12-28
 
 Owner confirmed SS1.G passing with 120 regression tests shown. Base cd5094f69cf3 on feature/ss1-smart-social-sharing. SS1.H covers the automated portion of the combined H–I plan. No migrations, CI dispatch, deployment or Commerce changes.
