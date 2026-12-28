@@ -16,6 +16,9 @@ from apps.core.views import add
 from apps.dashboard.tenant_integrity import consistent
 from apps.internal_ops.iw13_security import observe
 
+from django.views.decorators.cache import never_cache
+from .sharing_policy import active, allow_download, allow_link, export_mark
+from .photo_downloads import DOWNLOAD_EDGES, resized_download
 from .activity import log_gallery_activity
 from .analytics import track_gallery_event
 from .gallery_commerce import resolve as resolve_catalog
@@ -33,7 +36,6 @@ from .models import (
     GalleryPhotoCommentReaction,
     GallerySettings,
     GalleryStore,
-    StoreProduct,
 )
 
 add("client_galleries", "Client Galleries", "Products", description="Present polished online galleries for delivering, sharing, favoriting, and selling photography.")
@@ -265,7 +267,7 @@ def stable_gallery_access(request, public_id, search_results=False):
     gallery_photo_total = _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count
     if not search_results:
         request._standalone_presentation = True
-    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "gallery_photo_total": gallery_photo_total, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner and permissions.favorite_photos, "can_download": owner and permissions.download_images and (not permissions.download_expires_at or permissions.download_expires_at > now), "can_download_gallery": False, "can_download_originals": owner and permissions.download_images and permissions.download_originals and (not permissions.download_expires_at or permissions.download_expires_at > now), "can_comment": owner and permissions.comment, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": permissions.share_gallery, "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
+    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "gallery_photo_total": gallery_photo_total, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner and permissions.favorite_photos, "can_download": owner and allow_download(gallery, permissions), "can_download_gallery": False, "can_download_originals": owner and allow_download(gallery, permissions, original=True) and (not permissions.download_expires_at or permissions.download_expires_at > now), "can_comment": owner and permissions.comment, "can_purchase_prints": False, "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])), "can_share_gallery": allow_link(gallery, permissions), "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
 
 def _private_gallery_login(request, gallery):
     from django.contrib.auth.views import redirect_to_login
@@ -450,9 +452,7 @@ def client_gallery_access(request, token, search_results=False):
         if permissions.purchase_prints and store:
             print_products = resolve_catalog(store, store.published_catalog)
 
-    downloads_active = permissions.download_images and (
-        not permissions.download_expires_at or permissions.download_expires_at > timezone.now()
-    )
+    downloads_active = allow_download(gallery, permissions)
     remaining_downloads = None
     if settings.download_limit is not None:
         used_downloads = GalleryAnalyticsEvent.objects.filter(
@@ -492,13 +492,13 @@ def client_gallery_access(request, token, search_results=False):
             "can_download": can_download,
             "can_download_gallery": can_download_gallery,
             "remaining_downloads": remaining_downloads,
-            "can_download_originals": can_download and permissions.download_originals,
+            "can_download_originals": can_download and allow_download(gallery, permissions, original=True),
             "can_comment": permissions.comment,
             "can_purchase_prints": permissions.purchase_prints and bool(store) and bool(print_products),
             "store": store,
             "print_products": print_products,
             "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
-            "can_share_gallery": permissions.share_gallery,
+            "can_share_gallery": allow_link(gallery, permissions),
             "gallery_brand": _client_gallery_brand(gallery),
         },
     )
@@ -533,9 +533,12 @@ def record_photo_view(request, photo_id, token=None, public_id=None):
         return response
 
 
+@never_cache
 @require_GET
 def client_gallery_photo_media(request, token, photo_id):
-    _, _, gallery, _, _ = _client_gallery_access(token, request)
+    _, _, gallery, permissions, _ = _client_gallery_access(token, request)
+    if not active(gallery, permissions, timezone.now()):
+        raise Http404
     photo = get_object_or_404(
         consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
@@ -543,7 +546,14 @@ def client_gallery_photo_media(request, token, photo_id):
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
-    return FileResponse(photo.open_owned_file("rb"), as_attachment=False, filename=photo.original_name)
+    mark = export_mark(gallery, permissions, preview=True)
+    preview = resized_download(photo, "small", mark=mark)
+    _, _, current, policy, _ = _client_gallery_access(token, request)
+    if (current.pk != gallery.pk or not active(current, policy, timezone.now())
+            or export_mark(current, policy, preview=True) != mark):
+        raise Http404
+    _check_export_photo(current, photo)
+    return FileResponse(preview, content_type="image/jpeg")
 
 
 @require_POST
@@ -703,15 +713,12 @@ def client_gallery_favorite(request, token, photo_id):
     )
 
 
+@never_cache
 @require_GET
 def client_gallery_download(request, token, photo_id):
     token_record, _, gallery, permissions, settings = _client_gallery_access(token, request)
-    now = timezone.now()
-    if not permissions.download_images:
+    if not allow_download(gallery, permissions):
         return HttpResponseForbidden()
-    if permissions.download_expires_at and permissions.download_expires_at <= now:
-        return HttpResponseForbidden()
-
     photo = get_object_or_404(
         consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
@@ -719,17 +726,20 @@ def client_gallery_download(request, token, photo_id):
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
     )
-    requested_size = request.GET.get("size")
-    if requested_size and requested_size not in {"small", "medium", "large"}:
+    requested_size = request.GET.get("size", "large")
+    if requested_size not in DOWNLOAD_EDGES:
         return HttpResponseBadRequest("Choose small, medium, or large.")
-    resized = None
-    if requested_size:
-        from .photo_downloads import resized_download
-        resized = resized_download(photo, requested_size)
+    mark = export_mark(gallery, permissions)
+    resized = resized_download(photo, requested_size, mark=mark)
     with transaction.atomic():
         # Lock the gallery while enforcing the per-client quota. Without this,
         # simultaneous requests can both observe the same remaining slot.
         Gallery.objects.select_for_update().get(pk=gallery.pk)
+        _, _, current, policy, settings = _client_gallery_access(token, request)
+        if (current.pk != gallery.pk or not allow_download(current, policy)
+                or export_mark(current, policy) != mark):
+            return HttpResponseForbidden()
+        _check_export_photo(current, photo)
         if settings.download_limit is not None:
             used = GalleryAnalyticsEvent.objects.filter(
                 gallery=gallery,
@@ -756,22 +766,23 @@ def client_gallery_download(request, token, photo_id):
         actor_type=GalleryActivity.ActorType.CLIENT,
         related_object=photo,
     )
-    if resized is not None:
-        return FileResponse(resized, as_attachment=True, filename=f"photo-{photo.pk}-{requested_size}.jpg", content_type="image/jpeg")
-    return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)
+    return FileResponse(resized, as_attachment=True, filename=f"photo-{photo.pk}-{requested_size}.jpg", content_type="image/jpeg")
 
 
+def _check_export_photo(gallery, photo):
+    if not consistent(GalleryPhoto.objects.all()).filter(
+        gallery=gallery, pk=photo.pk, file=photo.file.name, is_visible=True,
+        status=GalleryPhoto.Status.COMPLETED,
+    ).exists():
+        raise Http404
+
+
+@never_cache
 @require_GET
 def client_gallery_download_original(request, token, photo_id):
     token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
-    now = timezone.now()
-    # Originals are an elevated download capability: the photographer must
-    # allow downloads generally and explicitly allow original files.
-    if not (permissions.download_images and permissions.download_originals):
+    if not allow_download(gallery, permissions, original=True):
         return HttpResponseForbidden()
-    if permissions.download_expires_at and permissions.download_expires_at <= now:
-        return HttpResponseForbidden()
-
     photo = get_object_or_404(
         consistent(GalleryPhoto.objects.all()),
         pk=photo_id,
@@ -781,7 +792,10 @@ def client_gallery_download_original(request, token, photo_id):
     )
     with transaction.atomic():
         Gallery.objects.select_for_update().get(pk=gallery.pk)
-        settings = GallerySettings.objects.filter(gallery=gallery).first()
+        _, _, current, policy, settings = _client_gallery_access(token, request)
+        if current.pk != gallery.pk or not allow_download(current, policy, original=True):
+            return HttpResponseForbidden()
+        _check_export_photo(current, photo)
         if settings and settings.download_limit is not None:
             used = GalleryAnalyticsEvent.objects.filter(
                 gallery=gallery,
@@ -851,7 +865,7 @@ def client_gallery_print_store(request, token):
 @require_POST
 def client_gallery_share(request, token):
     token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
-    if not permissions.share_gallery:
+    if not allow_link(gallery, permissions):
         return HttpResponseForbidden()
     stable_url = request.build_absolute_uri(
         reverse("galleries:stable_gallery_access", args=[gallery.public_id])
@@ -1002,13 +1016,23 @@ def owner_gallery_comment_delete(request, public_id, photo_id, comment_id):
     return JsonResponse({"deleted_ids": ids, "comment_count": photo.client_comments.count()})
 
 
+@never_cache
 @require_GET
 def owner_gallery_download(request, public_id, photo_id, original=False):
     gallery, photo = _owner_photo(request, public_id, photo_id)
-    size = request.GET.get("size")
-    if not original and size:
-        if size not in {"small", "medium", "large"}:
+    permissions, _ = _delivery_configuration(gallery)
+    if not allow_download(gallery, permissions, original=original):
+        return HttpResponseForbidden()
+    if not original:
+        size = request.GET.get("size", "large")
+        if size not in DOWNLOAD_EDGES:
             return HttpResponseBadRequest("Choose small, medium, or large.")
-        from .photo_downloads import resized_download
-        return FileResponse(resized_download(photo, size), as_attachment=True, filename=f"photo-{photo.pk}-{size}.jpg", content_type="image/jpeg")
+        mark = export_mark(gallery, permissions)
+        data = resized_download(photo, size, mark=mark)
+        current, current_photo = _owner_photo(request, public_id, photo_id)
+        policy, _ = _delivery_configuration(current)
+        if (not allow_download(current, policy) or export_mark(current, policy) != mark
+                or current_photo.file.name != photo.file.name):
+            return HttpResponseForbidden()
+        return FileResponse(data, as_attachment=True, filename=f"photo-{photo.pk}-{size}.jpg", content_type="image/jpeg")
     return FileResponse(photo.open_owned_file("rb"), as_attachment=True, filename=photo.original_name)

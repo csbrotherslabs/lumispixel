@@ -2,11 +2,11 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LumisPixel">
 <meta property="og:title" content="{{ social.title }}">
-<meta property="og:description" content="{{ social.description }}">
+{% if social.description %}<meta property="og:description" content="{{ social.description }}">{% endif %}
 <meta property="og:url" content="{{ social.url }}">
 <meta property="og:image" content="{{ social.image }}">
 <meta property="og:image:alt" content="{{ social.image_alt }}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ social.title }}">
-<meta name="twitter:description" content="{{ social.description }}">
+{% if social.description %}<meta name="twitter:description" content="{{ social.description }}">{% endif %}
 <meta name="twitter:image" content="{{ social.image }}">

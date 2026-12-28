@@ -1,13 +1,14 @@
 import tempfile
 import zipfile
-from contextlib import closing
+from django.views.decorators.cache import never_cache
 from pathlib import PurePosixPath
 
 from django.db import transaction
 from django.db.models import F
 from apps.dashboard.tenant_integrity import consistent
 from django.http import FileResponse, Http404, HttpResponseForbidden
-from django.utils import timezone
+from .sharing_policy import allow_download, export_mark
+from .photo_downloads import resized_download
 from django.views.decorators.http import require_GET
 
 from .activity import log_gallery_activity
@@ -22,39 +23,24 @@ def _safe_archive_name(original_name, photo_id):
     return name or f"photo-{photo_id}.jpg"
 
 
-def _copy_photo_to_zip(photo, bundle, archive_name):
-    """Copy a storage-backed photo into a ZIP without assuming a local file.
-
-    django-storages/B2 file objects are explicitly opened and closed here rather
-    than relying on local-file context-manager behavior.
-    """
-    photo.open_owned_file("rb")
-    source = photo.file.file
-    try:
-        with bundle.open(archive_name, "w", force_zip64=True) as destination:
-            while True:
-                chunk = source.read(1024 * 1024)
-                if not chunk:
-                    break
-                destination.write(chunk)
-    finally:
-        photo.file.close()
+def _copy_photo_to_zip(photo, bundle, archive_name, *, mark):
+    with resized_download(photo, "large", mark=mark) as export:
+        bundle.writestr(archive_name, export.getbuffer(), compress_type=zipfile.ZIP_STORED)
 
 
+@never_cache
 @require_GET
 def client_gallery_download_all(request, token):
     token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
-    now = timezone.now()
-    if not permissions.download_images:
+    if not allow_download(gallery, permissions):
         return HttpResponseForbidden()
-    if permissions.download_expires_at and permissions.download_expires_at <= now:
-        return HttpResponseForbidden()
+    mark = export_mark(gallery, permissions)
 
     photos = consistent(GalleryPhoto.objects.all()).filter(
         gallery=gallery,
         is_visible=True,
         status=GalleryPhoto.Status.COMPLETED,
-    ).order_by("created_at", "pk")
+    ).select_related("gallery").order_by("created_at", "pk")
     photo_count = photos.count()
     if not photo_count:
         raise Http404
@@ -76,6 +62,7 @@ def client_gallery_download_all(request, token):
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
             for photo in photos.iterator():
                 base_name = _safe_archive_name(photo.original_name, photo.pk)
+                base_name = PurePosixPath(base_name).stem + ".jpg"
                 name = base_name
                 suffix = 1
                 while name in used_names:
@@ -85,7 +72,7 @@ def client_gallery_download_all(request, token):
                     name = f"{stem}-{suffix}{extension}"
                     suffix += 1
                 used_names.add(name)
-                _copy_photo_to_zip(photo, bundle, name)
+                _copy_photo_to_zip(photo, bundle, name, mark=mark)
                 downloaded_photos.append(photo)
         archive.seek(0)
     except Exception:
@@ -98,8 +85,8 @@ def client_gallery_download_all(request, token):
             # Reauthorize after the potentially long archive build. A revoked
             # invitation or changed visibility/permission must not release a ZIP.
             _, _, current_gallery, current_permissions, settings = _client_gallery_access(token, request)
-            if (current_gallery.pk != gallery.pk or not current_permissions.download_images
-                    or (current_permissions.download_expires_at and current_permissions.download_expires_at <= timezone.now())):
+            if (current_gallery.pk != gallery.pk or not allow_download(current_gallery, current_permissions)
+                    or export_mark(current_gallery, current_permissions) != mark):
                 archive.close()
                 return HttpResponseForbidden()
             ids = [photo.pk for photo in downloaded_photos]

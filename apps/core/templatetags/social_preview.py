@@ -1,5 +1,7 @@
 import random
 
+from apps.galleries.sharing_policy import public_preview
+
 from django import template
 from django.templatetags.static import static
 from django.urls import reverse
@@ -41,12 +43,12 @@ def social_preview(context, gallery=None):
     description = "Galleries, clients, bookings—one workspace."
     image_alt = "LumisPixel photography platform"
     if gallery is not None:
-        title = f"{gallery.name} | LumisPixel"
-        description = "View your photography gallery on LumisPixel."
+        # Only a dedicated, approved rendition may replace the static card.
+        # Never dereference a private or expiring storage URL here.
+        visible = public_preview(gallery)
+        title = gallery.name if visible else "LumisPixel Gallery"
+        description = ""
         url = request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id]))
-        if gallery.cover_image:
-            image = gallery.cover_image.url
-            image_alt = f"Cover of {gallery.name}"
     elif request.path == reverse("core:index") and request.GET.get("preview") in ("1", "2", "3", "4"):
         url += "?preview=" + request.GET["preview"]
     return {

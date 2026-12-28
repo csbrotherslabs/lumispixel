@@ -2,6 +2,15 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.B · Sharing policy and privacy foundation · 2026-12-28
+
+Approved after SS1.A at 0b5d4802e3c4. Only feature/ss1-smart-social-sharing. No migration or CI dispatch.
+
+- apps/galleries/sharing_policy.py separates link permission, public disclosure, standard exports and original eligibility. Protected gates and metadata are generic. Public titles require an active shareable gallery. All gallery cards temporarily use static artwork. SS1.C must add a stable, policy-checked social rendition before exposing any cover. No raw or expiring cover URLs in the metadata tag.
+- Standard, owner and ZIP downloads render bounded JPEGs (default long edge 3840). Inline media renders a preview (1280). Preview marks apply to previews, All Images marks are embedded in exports and take priority over explicit original access. Expiry suppresses sharing and exports even when automatic viewing lock is disabled. Ordinary files do not require link sharing permission. Existing recipient and tenant checks remain mandatory.
+- SS1.E must authorize and scope the photo first, then call sharing_copy (2048), recheck permissions and debit quota atomically before releasing bytes. This renderer is internal and does not grant access or charge quota. No new HTTP endpoint yet. Profile ZIP CPU and temporary storage costs with production-sized albums before release.
+- Local isolated Django/Pillow harness passed eight policy and rendering tests plus one rendered gate check. ZIP helper, four JavaScript URL cases, node syntax, compileall and pyflakes passed. No complete repository checkout, PostgreSQL integration or real-device validation here. Run apps.galleries.test_ss1_policy and apps.galleries.tests with config.settings_test before acceptance. Cover owner and invitation paths, revoked access during rendering, malformed images, quotas, legacy ZIP callers and all templates. No merge or deployment.
+
 ## SS1.A · Smart Social Sharing discovery · 2026-12-28
 
 Branch `feature/ss1-smart-social-sharing` started from verified dev `44570c9e5b56a7e6bacf0e292f6945556220be6b`. The Commerce branch was separate at 024ec5c54920. No open SS1 head PR at discovery. Static review only. Await owner approval before SS1.B. No functional changes, migration, remote CI dispatch or deployment.

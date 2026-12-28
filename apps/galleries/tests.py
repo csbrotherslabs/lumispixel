@@ -203,16 +203,60 @@ class ClientDownloadPermissionTests(TestCase):
         _, self.raw_token = AccessToken.issue(self.invitation)
         recipient, _ = User.objects.get_or_create(email=self.invitation.email, defaults={"email_verified": True})
         self.client.force_login(recipient)
+        from io import BytesIO
+        from PIL import Image
+        content = BytesIO()
+        Image.new("RGB", (160, 90), "navy").save(content, "JPEG", comment=b"private-source")
+        self.source_bytes = content.getvalue()
         self.photo = GalleryPhoto.objects.create(
             gallery=self.gallery,
             photographer=self.owner,
-            file=SimpleUploadedFile("photo.jpg", b"client-download-test", content_type="image/jpeg"),
+            file=SimpleUploadedFile("photo.jpg", self.source_bytes, content_type="image/jpeg"),
             original_name="photo.jpg",
-            file_size=20,
+            file_size=len(self.source_bytes),
             status=GalleryPhoto.Status.COMPLETED,
             is_visible=True,
         )
 
+
+    def test_no_implicit_original_even_with_original_permission(self):
+        self.permissions.download_originals = True
+        self.permissions.save()
+        for route in ("client_gallery_download", "client_gallery_photo_media"):
+            response = self.client.get(reverse("galleries:" + route, args=[self.raw_token, self.photo.pk]))
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+            data = b"".join(response.streaming_content)
+            self.assertTrue(data.startswith(b"\xff\xd8"))
+            self.assertNotEqual(data, self.source_bytes)
+            self.assertNotIn(b"private-source", data)
+
+    def test_all_images_mark_overrides_original_and_is_embedded_in_zip(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+        from PIL import Image
+        self.permissions.download_originals = True
+        self.permissions.watermark = "all"
+        self.permissions.save()
+        args = [self.raw_token, self.photo.pk]
+        original = reverse("galleries:client_gallery_download_original", args=args)
+        self.assertEqual(self.client.get(original).status_code, 403)
+        response = self.client.get(reverse("galleries:client_gallery_download_all", args=args[:1]))
+        self.assertEqual(response.status_code, 200)
+        with ZipFile(BytesIO(b"".join(response.streaming_content))) as archive:
+            data = archive.read("photo.jpg")
+        self.assertNotIn(b"private-source", data)
+        with Image.open(BytesIO(data)) as image:
+            self.assertGreater(image.getextrema()[0][1], 80)
+
+    def test_owner_route_enforces_permissions(self):
+        self.client.force_login(self.owner.user)
+        self.permissions.download_images = False
+        self.permissions.download_originals = True
+        self.permissions.save()
+        for route in ("owner_gallery_download", "owner_gallery_download_original"):
+            url = reverse("galleries:" + route, args=[self.gallery.public_id, self.photo.pk])
+            self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_download_permission_controls_client_ui_without_gallery_settings_duplicate(self):
         response = self.client.get(reverse("galleries:client_gallery_access", args=[self.raw_token]))
