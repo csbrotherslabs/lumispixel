@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from apps.core.templatetags.social_preview import _approved_path
 from apps.galleries.activity import log_gallery_activity
 from apps.galleries.models import Gallery, GalleryActivity, GalleryPermission
-from apps.galleries.sharing_policy import active
+from apps.galleries.sharing_policy import active, pending_access
 
 from .links import gallery_url
 from .models import SharingPreference
@@ -43,7 +43,7 @@ def save(request, gallery, scoped):
         pk=gallery.pk, photographer=request.studio,
     )
     policy = (GalleryPermission.objects.select_for_update().filter(gallery=current).first()
-              or GalleryPermission(gallery=current))
+              or pending_access(current))
     prefs = (SharingPreference.objects.select_for_update().filter(gallery=current).first()
              or SharingPreference(gallery=current))
     if data.get("revision") != revision(policy, prefs):
@@ -80,7 +80,7 @@ def sharing_settings(request, gallery, context, scoped):
         if response is not None:
             return response
         gallery = get_object_or_404(scoped, pk=gallery.pk)
-    policy = getattr(gallery, "permissions", None) or GalleryPermission(gallery=gallery)
+    policy = getattr(gallery, "permissions", None) or pending_access(gallery)
     context.update(sharing_context(request, gallery, policy), conflict=conflict)
     return render(request, "photographer_workspace/galleries/sharing_form.html",
                   context, status=409 if conflict else 200)
@@ -90,7 +90,8 @@ def sharing_context(request, gallery, policy):
     access = request.studio_access
     editable = access.membership is None or access.allows_action("galleries.update")
     prefs = getattr(gallery, "sharing_preferences", None) or SharingPreference(gallery=gallery)
-    eligible = gallery.visibility == "public" and active(gallery, policy, timezone.now())
+    pending = policy._state.adding
+    eligible = not pending and gallery.visibility == "public" and active(gallery, policy, timezone.now())
     cover = _approved_path(gallery.public_id) if eligible else ""
     example = getattr(gallery, "cover_desktop_url", "") if eligible and not cover else ""
     if eligible and not cover and settings.DEBUG and getattr(gallery, "cover_image", None):
@@ -101,7 +102,7 @@ def sharing_context(request, gallery, policy):
 
             example = reverse("photographer_workspace:gallery_card_thumbnail", args=[gallery.pk])
     return dict(
-        gallery=gallery, policy=policy, prefs=prefs, editable=editable,
+        gallery=gallery, policy=policy, prefs=prefs, editable=editable, permissions_pending=pending,
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
         cover=cover or example, previews_enabled=getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False),
@@ -119,7 +120,7 @@ def save_access(request, gallery, scoped):
         pk=gallery.pk, photographer=request.studio,
     )
     permissions = (GalleryPermission.objects.select_for_update().filter(gallery=gallery).first()
-                   or GalleryPermission(gallery=gallery))
+                   or pending_access(gallery))
     integrated = "sharing_revision" in request.POST
     if integrated:
         prefs = (SharingPreference.objects.select_for_update().filter(gallery=gallery).first()

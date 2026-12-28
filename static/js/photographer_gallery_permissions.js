@@ -24,7 +24,7 @@
   form.addEventListener('change', refresh);
   form.querySelector('[data-permissions-reset]').addEventListener('click', () => {
     if (!confirm('Reset permissions, expiration dates and watermark settings? Save changes to apply.')) return;
-    const defaults = {download_images:true, download_originals:false, favorite_photos:true, comment:false, share_gallery:true, automatic_gallery_lock:false};
+    const defaults = {download_images:!form.querySelector('.ss-first-save'), download_originals:false, favorite_photos:true, comment:false, share_gallery:form.elements.share_gallery.defaultChecked, automatic_gallery_lock:false};
     Object.entries(defaults).forEach(([name, value]) => { form.elements[name].checked = value; });
     form.elements.expiration_date.value = '';
     form.elements.download_expiration.value = '';

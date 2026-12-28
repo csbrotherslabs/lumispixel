@@ -2,6 +2,24 @@
 from django.utils import timezone
 
 
+# Writing a new policy must not turn on links, downloads or photo exports.
+INITIAL_ACCESS = {"share_gallery": False, "download_images": False}
+
+
+def initialize_access(gallery):
+    """Called inside workspace create/duplicate transactions, never on reads."""
+    from .models import GalleryPermission
+
+    return GalleryPermission.objects.get_or_create(gallery_id=gallery.pk, defaults=INITIAL_ACCESS)[0]
+
+
+def pending_access(gallery):
+    """Do not cache an unsaved policy on gallery.permissions via reverse assignment."""
+    from .models import GalleryPermission
+
+    return GalleryPermission(gallery_id=gallery.pk, **INITIAL_ACCESS)
+
+
 def active(gallery, permissions, now):
     return bool(
         permissions and permissions.view_gallery

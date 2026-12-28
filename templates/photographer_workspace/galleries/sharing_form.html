@@ -1,5 +1,12 @@
 {% load static %}
   <form method="post" id="client-access-settings" data-sharing-settings data-today="{{ sharing_today }}" data-public="{{ eligible|yesno:'yes,no' }}" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access"><input type="hidden" name="original_share_gallery" value="{{ gallery_permissions.share_gallery|yesno:'1,0' }}">
+    {% if permissions_pending %}
+      <div class="ss-first-save" role="status">
+        <span><strong>Client permissions haven’t been saved.</strong>
+          The controls below show proposed settings. Sharing and downloads are off until enabled and saved.</span>
+        {% if editable %}<button type="submit" class="lpw-btn lpw-btn-primary">Save client permissions</button>{% endif %}
+      </div>
+    {% endif %}
     <details open class="ca-box" id="ca-permissions">
       <summary><i class="bi bi-sliders" aria-hidden="true"></i><span id="client-permissions">Client permissions</span></summary>
       <div class="lp-access-panel__section">

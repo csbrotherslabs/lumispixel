@@ -16,7 +16,7 @@ class SettingsBrowserTests(SimpleTestCase):
         cls.browser = driver.chromium.launch(executable_path=os.getenv("SS1_BROWSER_PATH"))
         cls.addClassCleanup(cls.browser.close)
 
-    def display(self, width, eligible=True):
+    def display(self, width, eligible=True, pending=False):
         page = self.browser.new_page(viewport={"width": width, "height": 740})
         self.addCleanup(page.close)
         errors = []
@@ -24,7 +24,8 @@ class SettingsBrowserTests(SimpleTestCase):
         self.addCleanup(self.assertEqual, errors, [])
         html = render_to_string("photographer_workspace/galleries/sharing_form.html", {
             "gallery": {"name": "Ana & Alex <Wedding>"},
-            "policy": {"share_gallery": True, "get_watermark_display": "Preview Only"},
+            "permissions_pending": pending,
+            "policy": {"share_gallery": not pending, "get_watermark_display": "Preview Only"},
             "prefs": {"show_title": True, "show_cover": True, "allow_photo_sharing": True},
             "gallery_permissions": {"watermark": "preview", "watermark_density": 3},
             "watermark_options": [("none", "None"), ("preview", "Preview only"), ("all", "All images")],
@@ -171,3 +172,23 @@ class SettingsBrowserTests(SimpleTestCase):
                     self.assertAlmostEqual(heading["y"], legend["y"], delta=1)
                     art = page.locator(".ss-art").bounding_box()
                     self.assertAlmostEqual(art["height"], art["width"] * 630 / 1200, delta=1)
+
+    def test_first_save_without_toggle_workaround(self):
+        for width in (390, 1440):
+            page = self.display(width, eligible=False, pending=True)
+            self.assertTrue(page.locator(".ca-save").is_hidden())
+            button = page.get_by_role("button", name="Save client permissions")
+            self.assertTrue(button.is_visible())
+            page.evaluate("""document.querySelector('#client-access-settings').addEventListener('submit', e => {
+                e.preventDefault();
+                window.firstSave = Object.fromEntries(new FormData(e.target));
+            })""")
+            button.click()
+            data = page.evaluate("window.firstSave")
+            self.assertEqual(data["action"], "save_access")
+            self.assertNotIn("share_gallery", data)
+            self.assertNotIn("download_images", data)
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.locator("[data-permissions-reset]").click()
+            self.assertFalse(page.locator("[name=share_gallery]").is_checked())
+            self.assertFalse(page.locator("[name=download_images]").is_checked())

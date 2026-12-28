@@ -19,7 +19,7 @@ from apps.dashboard.tenant_integrity import consistent
 from apps.internal_ops.iw13_security import observe
 
 from django.views.decorators.cache import never_cache
-from .sharing_policy import active, allow_download, allow_link, export_mark
+from .sharing_policy import active, allow_download, allow_link, export_mark, pending_access
 from .photo_downloads import DOWNLOAD_EDGES, resized_download
 from .activity import log_gallery_activity
 from .analytics import track_gallery_event
@@ -234,7 +234,7 @@ def _client_thumbnail_refresh(request, gallery):
 
 def _delivery_configuration(gallery):
     """Use joined one-to-one rows; absent configuration keeps unsaved defaults."""
-    return (getattr(gallery, "permissions", None) or GalleryPermission(gallery=gallery),
+    return (getattr(gallery, "permissions", None) or pending_access(gallery),
             getattr(gallery, "settings", None) or GallerySettings(gallery=gallery, gallery_url=gallery.slug))
 
 
@@ -527,7 +527,7 @@ def record_photo_view(request, photo_id, token=None, public_id=None):
         gallery = get_object_or_404(Gallery, public_id=public_id, visibility=Gallery.Visibility.PUBLIC,
                                     deleted_at__isnull=True, archived_at__isnull=True,
                                     status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
-        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
         if not permissions.view_gallery or (gallery.expires_at and gallery.expires_at <= timezone.now() and permissions.automatic_gallery_lock):
             raise Http404
         visitor = ""

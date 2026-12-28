@@ -2,6 +2,14 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.6 · Gallery permission initialization and consistency
+
+Workspace creation and both duplicate actions initialize permissions in their existing transactions. Fresh policies disable sharing and downloads. The settings duplicate receives its own public UUID. Creating a policy through the existing print permission action uses the same conservative defaults without modifying other fields on update.
+
+No bulk backfill or writes on read. Galleries without a policy show proposed settings and an explicit save button for editors. First save uses the existing scoped, revision-checked, audited Client Access transaction. Only explicit sharing choices can activate previews. Existing policies, including view restrictions, remain in place. No migration, CI dispatch, deployment or Commerce branch operation.
+
+Full-project acceptance should exercise new gallery creation, both duplicate flows and a legacy first save. SS1 Sunset Test already has saved permissions and was listed as cover-ready before this change. Actual B2 generation and real-device acceptance remain pending.
+
 ## SS1.I.3.5.1 · Client Access alignment correction
 
 Reproduced the nested two-column permission layout at 1442px and 1519px with the workspace wrapper present. Each permission group now places one action on each row. Desktop link previews preserve the social aspect ratio at a maximum width of 520px. The browser fixture includes the workspace selector and checks row positions, heading alignment and cover proportions. No backend changes.

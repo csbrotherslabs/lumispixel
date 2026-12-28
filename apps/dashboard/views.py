@@ -49,6 +49,7 @@ from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report, gallery_metrics
+from apps.galleries.sharing_policy import INITIAL_ACCESS, initialize_access, pending_access
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
     complete as complete_multipart, delete_object as delete_multipart_object,
@@ -1467,6 +1468,7 @@ def create_gallery(request):
         gallery.full_clean()
         with transaction.atomic():
             gallery.save()
+            initialize_access(gallery)
             from apps.internal_ops.iw14_events import capture_creation
             capture_creation("gallery.created", source_id=gallery.pk, workspace_id=profile.pk)
         # Semantic authorization is separate and gated; facial search remains off.
@@ -1613,6 +1615,7 @@ def gallery_actions(request):
                 cover_fit=original.cover_fit, story_title=original.story_title,
                 story_description=original.story_description, story_quote=original.story_quote,
             )
+            initialize_access(duplicate)
             if request.studio_access.scope("galleries") == "assigned":
                 duplicate.assigned_members.add(request.studio_access.membership)
         messages.success(request, "Gallery duplicated as an empty private draft.")
@@ -2084,7 +2087,7 @@ def gallery_workspace(request, pk):
     # the forms/configuration consumed by the active tab.
     is_post = request.method == "POST"
     if is_post or tab == "client-access":
-        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
     if is_post or tab == "settings":
         settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
     if is_post or tab == "store":
@@ -2146,6 +2149,7 @@ def gallery_workspace(request, pk):
             with transaction.atomic():
                 policy, _ = GalleryPermission.objects.update_or_create(
                     gallery=gallery, defaults={"purchase_prints": enabled},
+                    create_defaults={**INITIAL_ACCESS, "purchase_prints": enabled},
                 )
                 log_gallery_activity(
                     gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
@@ -2211,11 +2215,13 @@ def gallery_workspace(request, pk):
                 with transaction.atomic():
                     duplicate = Gallery.objects.get(pk=gallery.pk)
                     duplicate.pk = None
+                    duplicate.public_id = Gallery._meta.get_field("public_id").get_default()
                     duplicate.name = f"{gallery.name} Copy"
                     duplicate.slug = _unique_gallery_slug(request.studio, duplicate.name)
                     duplicate.status = Gallery.Status.DRAFT
                     duplicate.published_at = None
                     duplicate.save()
+                    initialize_access(duplicate)
                     from copy import copy
                     copied_settings = copy(settings)
                     copied_settings.pk = None
@@ -2364,7 +2370,7 @@ def gallery_workspace(request, pk):
                 store.message = plan["message"]
             response = render(request, "galleries/client_print_store.html", {
                 "gallery": gallery, "store": store, "products": resolve(store, plan, preview=True), "studio_preview": True,
-                "permissions": GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery),
+                "permissions": GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery),
                 **catalog_photos(request, gallery, plan),
             })
             response["Cache-Control"] = "private, no-store"
@@ -2503,7 +2509,7 @@ def gallery_preview(request, pk):
         .order_by("display_order", "pk")
     )
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
-    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
     gallery_settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(
         gallery=gallery, gallery_url=gallery.slug
     )

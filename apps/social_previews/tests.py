@@ -718,3 +718,60 @@ class PreviewTests(TestCase):
             self.assertEqual(self.policy.view_gallery, allowed)
             self.assertFalse(self.policy.share_gallery)
             self.assertTrue(prefs.show_cover and prefs.show_title)
+
+    def test_workspace_initialization_is_conservative_and_idempotent(self):
+        from apps.galleries.sharing_policy import initialize_access, public_preview
+
+        gallery = Gallery.objects.create(photographer=self.gallery.photographer, name="New",
+                                         slug="new-access", status="published", visibility="public",
+                                         published_at=timezone.now())
+        policy = initialize_access(gallery)
+        self.assertFalse(policy.download_images)
+        self.assertFalse(policy.share_gallery)
+        self.assertFalse(public_preview(Gallery.objects.get(pk=gallery.pk)))
+        policy.view_gallery = False
+        policy.save(update_fields=["view_gallery", "updated_at"])
+        same = initialize_access(gallery)
+        self.assertEqual(same.pk, policy.pk)
+        self.assertEqual(same.updated_at, policy.updated_at)
+        self.assertFalse(same.view_gallery)
+        self.assertTrue(initialize_access(self.gallery).share_gallery)
+
+    def test_missing_policy_read_is_pending_until_explicit_first_save(self):
+        from apps.galleries.sharing_policy import public_preview
+        from .models import SharingPreference
+
+        self.policy.delete()
+        response, state = self.settings_request()
+        self.assertContains(response, "Save client permissions")
+        self.assertFalse(state["policy"].share_gallery)
+        self.assertFalse(state["downloads_enabled"])
+        self.assertFalse(state["eligible"])
+        self.assertFalse(state["cover"])
+        self.assertFalse(public_preview(state["gallery"]))
+        self.assertNotContains(self.settings_request(editable=False)[0], "Save client permissions")
+        self.assertFalse(GalleryPermission.objects.filter(gallery=self.gallery).exists())
+        self.assertFalse(SharingPreference.objects.filter(gallery=self.gallery).exists())
+        data = {"action": "save_access", "sharing_revision": state["revision"], "visibility": "public"}
+        self.assertEqual(self.submit_access(data).status_code, 302)
+        self.assertEqual(self.submit_access(dict(data, share_gallery="on")).status_code, 409)
+        response, saved = self.settings_request()
+        self.assertNotContains(response, "Save client permissions")
+        self.assertFalse(saved["policy"].share_gallery)
+        self.assertFalse(saved["policy"].download_images)
+
+    def test_first_save_can_explicitly_enable_preview_and_rolls_back_on_error(self):
+        from apps.galleries.sharing_policy import public_preview
+        from .models import SharingPreference
+
+        self.policy.delete()
+        _, state = self.settings_request()
+        data = {"action": "save_access", "sharing_revision": state["revision"], "visibility": "public",
+                "share_gallery": "on", "show_title": "on", "show_cover": "on"}
+        with patch("apps.social_previews.preferences.log_gallery_activity", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.submit_access(data)
+        self.assertFalse(GalleryPermission.objects.filter(gallery=self.gallery).exists())
+        self.assertFalse(SharingPreference.objects.filter(gallery=self.gallery).exists())
+        self.assertEqual(self.submit_access(data).status_code, 302)
+        self.assertTrue(public_preview(Gallery.objects.get(pk=self.gallery.pk)))

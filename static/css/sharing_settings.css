@@ -265,3 +265,11 @@
 }
 #gallery-access #ca-protection .lp-watermark label > span { display: flex; align-items: center; }
 #gallery-access #ca-protection .lp-watermark label b { font-size: 15px; font-weight: 500; }
+
+#gallery-access .ss-first-save {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px;
+  border: var(--rule); border-radius: 12px; background: var(--ca-surface,#f1f4f8);
+}
+#gallery-access .ss-first-save span { flex: 1 1 320px; line-height: 1.5; }
+#gallery-access .ss-first-save strong { display: block; }
+#gallery-access .ss-first-save button { min-height: 44px; }
