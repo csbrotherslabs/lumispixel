@@ -1,0 +1,97 @@
+/* Native dialogs own focus, Escape, and background inertness. */
+body:has(.lp-share[open]) {overflow:hidden}
+dialog.lp-share {
+  --share-accent:var(--gallery-accent,#b42328);
+  --share-ink:#fff;
+  --line:#d5d7db;
+  --muted:#575d65;
+  --surface:white;
+  position:fixed;inset:0;margin:auto;padding:0;border:0;overflow:auto;
+  width:min(552px,94vw);max-width:none;max-height:92dvh;
+  background:var(--surface);color:#19191c;border-radius:22px;
+  font:400 15px/1.45 Inter,system-ui,sans-serif;text-align:left;letter-spacing:normal;
+  box-shadow:0 24px 90px #0004;overscroll-behavior:contain;color-scheme:light
+}
+.lp-share::backdrop {background:#1214198f}
+.lp-share, .lp-share * {box-sizing:border-box}
+.lp-share [hidden],.lp-share:not([open]),.lp-share p:empty {display:none!important}
+.lp-share .lp-share-content {padding:26px 30px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.lp-share .lp-share-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lp-share h2,.lp-share h3 {margin:0;font:700 25px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.035em;text-transform:none;color:inherit;overflow-wrap:anywhere}
+.lp-share h3 {font-size:21px;margin-top:12px}
+.lp-share .lp-share-cover {display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;border-radius:13px}
+.lp-share :is(button,a,input) {font:600 15px/1.3 Inter,system-ui,sans-serif;letter-spacing:normal;text-transform:none;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:none;color:inherit;box-shadow:none}
+.lp-share :is(button,a) {display:inline-flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;text-decoration:none}
+.lp-share :is(button,a):hover {background:#82838c1c}
+.lp-share :is(button,a,input):focus-visible {outline:3px solid #4586ed;outline-offset:2px}
+.lp-share button:disabled {opacity:.65;cursor:wait}
+.lp-share button.lp-share-x {font:300 30px/1 system-ui;width:44px;min-height:44px;padding:0;margin:-6px -8px -6px 0;border:none}
+.lp-share .lp-share-url {font-weight:400;text-overflow:ellipsis;width:100%;cursor:text}
+.lp-share svg {width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lp-share .lp-share-actions {display:grid;gap:11px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.lp-share .lp-share-actions .lp-share-url {grid-column:1}
+.lp-share .lp-share-actions .lp-native[hidden]+.lp-qr {grid-column:1/-1}
+.lp-share-gallery button.lp-copy {background:var(--share-accent);color:var(--share-ink);border-color:transparent}
+.lp-share #lp-share-qr {text-align:center}
+.lp-share #lp-share-qr img {display:block;margin:0 auto 12px;width:min(240px,100%);height:auto}
+.lp-share #lp-share-qr div {display:flex;gap:10px;justify-content:center}
+.lp-share p {margin:0;font:400 14px/1.5 Inter,system-ui,sans-serif;color:var(--muted)}
+.lp-share .lp-share-note,.lp-share .lp-share-result {display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px}
+.lp-share-note svg {width:16px;height:16px}
+.lp-share .lp-share-result {color:inherit;font-weight:600}
+dialog.lp-share-photo {
+  --line:#ffffff40;--muted:#c5c7ce;--surface:#23252a;
+  inset:0 max(4vw,calc((100vw - 1540px)/2)) 0 auto;width:min(360px,40vw);
+  color:#fff;color-scheme:dark;box-shadow:0 16px 60px #0005;border:1px solid #ffffff18
+}
+.lp-share-photo::backdrop {background:#0002}
+.lp-viewer:has(.lp-share-photo[open]) .lp-viewer__body {padding-right:min(420px,46vw)}
+.lp-viewer:has(.lp-share-photo[open]) .lp-viewer__comments {display:none!important}
+.lp-share-photo .lp-share-content {padding:24px;gap:16px}
+.lp-share-photo .lp-share-row {display:flex;gap:13px;align-items:center;padding:4px 0}
+.lp-share-photo .lp-share-row svg {width:27px;height:27px}
+.lp-share-photo .lp-share-quota {border:1px solid #ffffff24;border-radius:13px;padding:15px}
+.lp-share-photo .lp-share-row p {margin-top:4px}
+.lp-share-photo button.lp-primary {background:white;color:#17181b;border-color:white;font-weight:700}
+.lp-share-photo button.lp-link {border:0;justify-content:flex-start;padding-left:2px;font-weight:500}
+.lp-viewer .lp-viewer__footer button[data-viewer-share] {color:white;min-height:44px}
+@media (max-width:740px) {
+  dialog.lp-share {inset:auto 0 0;width:100%;max-height:90dvh;border-radius:22px 22px 0 0}
+  .lp-share .lp-share-content {padding:11px 20px calc(22px + env(safe-area-inset-bottom));gap:14px}
+  .lp-share-content::before {content:"";width:42px;height:5px;border-radius:9px;background:#85889077;justify-self:center}
+  .lp-share h2 {font-size:22px}
+  .lp-share h3 {font-size:18px}
+  .lp-share .lp-share-cover {max-height:26dvh}
+  .lp-share .lp-share-actions {grid-template-columns:1fr 1fr;gap:10px}
+  .lp-share .lp-share-actions :is(button,a) {padding:10px 6px;font-size:14px;gap:6px}
+  .lp-share .lp-share-actions .lp-native {grid-column:1/-1;grid-row:1;background:var(--share-accent);color:var(--share-ink);border-color:transparent}
+  .lp-share .lp-share-actions .lp-copy {grid-column:1}
+  .lp-share .lp-share-actions:has(.lp-native:not([hidden])) .lp-copy {color:inherit;background:transparent;border-color:var(--line)}
+  .lp-share .lp-share-actions .lp-native[hidden]+.lp-qr {grid-column:2}
+  .lp-share-gallery:not(.lp-manual) .lp-share-actions .lp-share-url {display:none}
+  .lp-share.lp-manual .lp-share-actions .lp-share-url {grid-column:1/-1}
+  .lp-viewer:has(.lp-share-photo[open]) .lp-viewer__body {padding-right:0;padding-bottom:clamp(0px,calc(var(--sheet-height,360px) - 65px),60dvh)}
+  .lp-share-photo .lp-share-quota {padding:12px}
+  .lp-viewer .lp-viewer__footer {gap:6px;justify-content:center;flex-wrap:wrap}
+  .lp-viewer .lp-viewer__footer button {font-size:12px;min-height:44px;padding:5px 7px}
+  .lp-viewer .lp-viewer__footer [data-viewer-status]:empty {display:none}
+}
+@media(max-height:500px) {
+  .lp-share .lp-share-cover {max-height:25dvh}
+  .lp-share .lp-share-content {gap:10px}
+}
+.lp-share-photo h2 {display:flex;align-items:center;gap:10px}
+.lp-share-photo [data-ready-icon] {width:24px;height:24px;color:#84df9c}
+.lp-share-photo.lp-prepared [data-photo-info] p {display:none}
+.lp-share-photo.lp-prepared .lp-share-quota {padding:0;border:0}
+.lp-share-photo.lp-prepared .lp-share-quota svg {display:none}
+@media(max-width:740px) {
+  .lp-viewer:has(.lp-share-photo[open]) .lp-viewer__stage {padding:0}
+  .lp-viewer:has(.lp-share-photo[open]) .lp-viewer__stage>button {visibility:hidden}
+  .lp-share-photo.lp-prepared .lp-share-content {gap:11px}
+  .lp-share-photo.lp-prepared .lp-share-row {padding:0}
+}
+@media(max-width:360px) {
+  .lp-share-photo .lp-share-content {gap:10px;padding-inline:16px}
+  .lp-share-photo .lp-share-row>svg {display:none}
+}

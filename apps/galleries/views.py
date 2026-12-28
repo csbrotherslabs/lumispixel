@@ -95,7 +95,19 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
     if request.GET.get("favorites") == "1":
         queryset = queryset.none() if favorite_events is None else queryset.filter(
             pk__in=favorite_events.order_by().values("related_photo_id"))
-    page = Paginator(queryset.order_by("created_at", "pk"), CLIENT_GALLERY_PAGE_SIZE).get_page(request.GET.get("page"))
+    page_number = request.GET.get("page")
+    linked = request.GET.get("photo", "")
+    if linked:
+        permissions, _ = _delivery_configuration(gallery)
+        if (not allow_link(gallery, permissions) or not linked.isascii() or not linked.isdigit()
+                or len(linked) > 19 or not 0 < int(linked) < 2**63):
+            raise Http404
+        target = get_object_or_404(queryset.only("pk", "created_at"), pk=int(linked))
+        before = queryset.filter(Q(created_at__lt=target.created_at) |
+                                 Q(created_at=target.created_at, pk__lt=target.pk)).count()
+        page_number = before // CLIENT_GALLERY_PAGE_SIZE + 1
+    page = Paginator(queryset.order_by("created_at", "pk"), CLIENT_GALLERY_PAGE_SIZE).get_page(page_number)
+    page.linked_photo = str(target.pk) if linked else ""
     photos = list(page.object_list)
     for photo in photos:
         photo.gallery = gallery

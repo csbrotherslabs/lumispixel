@@ -1,0 +1,38 @@
+<dialog class="lp-share lp-share-photo" data-photo-panel aria-labelledby="lp-photo-heading"
+  {% if not is_gallery_owner and remaining_downloads != None %}data-left="{{ remaining_downloads }}"{% endif %}>
+  <div class="lp-share-content">
+    <div class="lp-share-head">
+      <h2 id="lp-photo-heading" aria-live="polite">
+        <svg data-ready-icon hidden aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7 12 3 3 7-7"/></svg>
+        <span>Share photo</span>
+      </h2>
+      <button type="button" class="lp-share-x" data-dismiss aria-label="Close photo sharing">×</button>
+    </div>
+    {% if can_download %}
+    <div data-photo-info class="lp-share-row">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-4 4 3 4-5 5 5"/></svg>
+      <div><strong>JPEG · Up to 2048 px</strong><p>Photo only, without a link or caption.</p></div>
+    </div>
+    {% if not is_gallery_owner and remaining_downloads != None %}
+    <div class="lp-share-row lp-share-quota">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>
+      <div><strong data-left-label></strong><p data-cost></p></div>
+    </div>
+    {% endif %}
+    <p role="status" data-export-status></p>
+    <button type="button" class="lp-share-btn lp-primary" data-photo-share-action="prepare">Prepare photo</button>
+    <button type="button" class="lp-share-btn lp-primary" data-photo-share-action="send" hidden>{% include "galleries/components/share_icon.html" %}Share photo</button>
+    <button type="button" class="lp-share-btn" data-photo-share-action="save" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>Save photo
+    </button>
+    <button type="button" class="lp-share-btn" data-dismiss data-save-close hidden>Close</button>
+    {% else %}<p>Share a link to this photo. Gallery access stays the same.</p>{% endif %}
+    {% if can_share_gallery %}
+    <button type="button" class="lp-share-btn lp-link" data-copy-photo>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6M7 12l-2 2a4 4 0 0 0 6 6l3-3m-4-10 3-3a4 4 0 0 1 6 6l-2 2"/></svg>Copy photo link
+    </button>
+    <input readonly hidden aria-label="Photo link" class="lp-share-url">
+    <p class="lp-share-result" role="status"></p>
+    {% endif %}
+  </div>
+</dialog>

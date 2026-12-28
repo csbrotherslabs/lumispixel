@@ -11,6 +11,7 @@
   function navigate(nextAlbum, nextFavorites) {
     const url = new URL(location.href);
     url.searchParams.delete('page');
+    url.searchParams.delete('photo');
     url.searchParams.delete('thumbnail_refresh');
     url.searchParams.delete('id');
     url.searchParams.delete('variant');

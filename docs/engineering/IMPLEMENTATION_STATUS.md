@@ -2,6 +2,16 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.F · Desktop and mobile gallery sharing · 2026-12-28
+
+Owner confirmed SS1.E 12 + 97 + 8 distinct passing tests and approved five mockup boards plus both refinements. Base 2bd121e02072, feature/ss1-smart-social-sharing. No migration, flag activation, merge, Commerce changes or CI dispatch.
+
+- Replaced four separate dialog implementations with gallery_share.html, gallery_sharing.js and gallery_sharing.css. The shared gallery surface reads approved server metadata, prioritizes copying on desktop and the system share sheet on supported phones, and preserves QR download, existing access checks and invitation share tracking. Inherit the studio accent with contrast-aware text. Protected cards stay generic. A real cover still requires SS1.C active and current.
+- photo_share.html uses the SS1.E controller in the shared viewer, including semantic results. A separate gesture prepares a quota-controlled file, then users can share or save without another debit. Hide allowance messaging for photographers and unlimited downloads. Preserve the prepared file when dismissing the panel and clear on photo change or viewer close. No substituted link on file sharing failure. Copy photo link is a distinct permission-controlled action.
+- Photo links use the canonical gallery address with a numeric photo query, never the invitation or media URL. Resolve page after standard access checks, validate visibility and stable ordering, then open the requested photo. Album and favorites navigation clears the target. Removed or unauthorized targets fail closed.
+- Local isolated harness passed 47 Django cases with substitute gallery models and 15 Chromium cases (7 interface, 8 device-controller). Actual templates, styles and scripts, placeholder media and simulated browser targets. Tested Standard, Story, Masonry and Cinematic desktop/mobile, fallback viewer, 320px, owner and unlimited cases, cancellation, manual clipboard fallback, keyboard dismissal and QR. Node syntax, compileall and pyflakes passed. Full project PostgreSQL, live B2 and external app acceptance remain pending.
+- Run python manage.py test apps.galleries.test_ss1_links apps.galleries.test_ss1_exports apps.galleries.test_ss1_policy apps.social_previews.tests apps.galleries.tests --settings=config.settings_test --noinput, then python manage.py test apps.galleries.ss1_ui_browser --settings=config.settings_test --noinput and python -m unittest apps.galleries.ss1_share_browser. SS1.G owns the approved photographer settings. Third-party preview examples remain illustrative.
+
 ## SS1.E · Native individual photo export · 2026-12-28
 
 Owner confirmed 24 + 73 SS1.D tests passed. Base e307de0ab147 on feature/ss1-smart-social-sharing. No migration, CI dispatch, merge, production or Commerce change.
