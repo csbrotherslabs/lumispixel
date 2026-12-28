@@ -2,6 +2,15 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.E · Native individual photo export · 2026-12-28
+
+Owner confirmed 24 + 73 SS1.D tests passed. Base e307de0ab147 on feature/ss1-smart-social-sharing. No migration, CI dispatch, merge, production or Commerce change.
+
+- apps/galleries/photo_sharing.py exposes CSRF-protected owner and invitation POST routes. The client generates an X-Photo-Export UUID per explicit preparation. Render a bounded 2048px JPEG with stripped metadata and required watermarks. Reauthorize under the existing gallery quota lock before releasing bytes. Duplicate successful operations return 409 with no file. Charge the existing per-token download allowance once when issuing a copy. Owner activity stays separate. Sharing a gallery link and exporting a photo are independent. No delivery success is claimed. A dropped response or canceled share cannot undo issuance.
+- Shared photo actions supply data-photo-export only for authorized downloads. The viewer emits lp:photo-selection and resets on navigation and close. static/js/client_photo_share.js accepts trusted clicks on data-photo-share-action values prepare, send, and save. Observe lp:photo-share-state (detail.phase and detail.message) and lp:downloads-remaining. No automatic file fetch, link substitution, clipboard action or forced save. Keep an already prepared copy for retry or explicit save while the same photo remains open.
+- SS1.F requires desktop and mobile mockup review before adding visible controls. Explain the download cost before prepare. Use a fresh click to open the system sheet. Keep cancellation distinct from success. In save state offer Save Photo. Do not repurpose the existing gallery link button. Include keyboard access, accessible state messages and a quota refresh when changing photographs.
+- Isolated SQLite harness with substitute repository models, event persistence and tenant plumbing passed 12 export tests plus 32 prior tests. Eight real Chromium tests used a control fixture, simulated fetch and simulated share targets. Compileall, pyflakes and Node syntax checks passed. Full project regression: python manage.py test apps.galleries.test_ss1_exports apps.galleries.test_ss1_policy apps.social_previews.tests apps.galleries.tests --settings=config.settings_test --noinput. Browser fixture: python -m unittest apps.galleries.ss1_share_browser with Playwright Chromium installed. PostgreSQL concurrent requests, live B2, actual mobile share targets and final UI are unverified.
+
 ## SS1.D · Dynamic gallery metadata and canonical links · 2026-12-28
 
 Owner confirmed SS1.C 15/15 and regression 73/73 passed. Base f6a4270f6f11 on feature/ss1-smart-social-sharing. No Commerce changes, migrations, feature activation or manual CI dispatch.

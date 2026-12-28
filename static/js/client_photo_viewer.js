@@ -266,6 +266,7 @@
     commentButton.hidden = !panel;
     favoriteButton.hidden = !photo.querySelector('[data-favorite-form]');
     const link = photo.querySelector('[data-photo-download]');
+    viewer.dispatchEvent(new CustomEvent('lp:photo-selection', {detail: link?.dataset.photoExport || ''}));
     download.hidden = !link; viewer.querySelector('[data-viewer-download-group]').hidden = !link;
     const originalLink = photo.querySelector('[data-photo-download][href*="original"]');
     original.hidden = !originalLink; if (originalLink) original.href = originalLink.href;

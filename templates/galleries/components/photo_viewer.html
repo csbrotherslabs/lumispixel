@@ -22,3 +22,5 @@
     <button type="button" data-viewer-comments hidden aria-expanded="false" aria-controls="viewer-comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.4 9.4 0 0 1-4-.9L3 21l1.7-4.6A8.5 8.5 0 1 1 21 11.5Z"/></svg> Comments <span data-viewer-comment-count>0</span></button>
 <span role="status" data-viewer-status></span></footer>
 </dialog>
+{% load static %}
+{% if can_download %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>{% endif %}

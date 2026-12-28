@@ -1,0 +1,149 @@
+from io import BytesIO
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
+
+from apps.accounts.models import PhotographerProfile, User
+from .models import (AccessToken, Gallery, GalleryActivity, GalleryAnalyticsEvent,
+                     GalleryInvitation, GalleryPermission, GalleryPhoto, GallerySettings)
+from .photo_downloads import sharing_copy
+from .photo_test_storage import isolate_photo_storage
+
+
+@override_settings(GALLERY_STORAGE_BACKEND="local")
+class PhotoSharingTests(TestCase):
+    def setUp(self):
+        isolate_photo_storage(self)
+        self.owner = User.objects.create_user(email="studio@example.com", password="testpass")
+        studio = PhotographerProfile.objects.create(user=self.owner, slug="export-studio")
+        self.gallery = Gallery.objects.create(photographer=studio, name="Private", slug="export",
+                                              status="published", visibility="private", published_at=timezone.now())
+        self.policy = GalleryPermission.objects.create(gallery=self.gallery, download_images=True,
+                                                       share_gallery=False, watermark="none")
+        self.config = GallerySettings.objects.create(gallery=self.gallery, gallery_url="export", download_limit=1)
+        invitation = GalleryInvitation.objects.create(gallery=self.gallery, email="recipient@example.com",
+                                                      client_name="Recipient")
+        self.record, raw = AccessToken.issue(invitation)
+        recipient, _ = User.objects.get_or_create(email=invitation.email, defaults={"email_verified": True})
+        self.recipient = recipient
+        self.client.force_login(recipient)
+        data = BytesIO()
+        exif = Image.Exif()
+        exif[270] = "private-source"
+        Image.new("RGB", (3000, 1500), "navy").save(data, "JPEG", exif=exif)
+        self.photo = GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=studio, is_visible=True, status="completed",
+            original_name="private.jpg", file_size=data.tell(),
+            file=SimpleUploadedFile("private.jpg", data.getvalue(), content_type="image/jpeg"),
+        )
+        self.endpoint = reverse("galleries:client_gallery_share_photo", args=[raw, self.photo.pk])
+        self.owner_endpoint = reverse("galleries:owner_gallery_share_photo", args=[self.gallery.public_id, self.photo.pk])
+        self.events = GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="download")
+
+    def export(self, url=None, operation=None):
+        return self.client.post(url or self.endpoint, HTTP_X_PHOTO_EXPORT=str(operation or uuid4()))
+
+    def test_file_only_no_original_even_if_requested(self):
+        response = self.export(self.endpoint + "?size=original")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/jpeg")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["X-Downloads-Remaining"], "0")
+        self.assertNotIn("private", response["Content-Disposition"])
+        with Image.open(BytesIO(b"".join(response.streaming_content))) as photo:
+            self.assertEqual(photo.size, (2048, 1024))
+            self.assertFalse(photo.getexif())
+        self.assertEqual(self.events.get().source, "photo_export")
+        self.assertFalse(GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share").exists())
+
+    def test_duplicate_and_quota(self):
+        operation = uuid4()
+        self.assertEqual(self.export(operation=operation).status_code, 200)
+        self.assertEqual(self.export(operation=operation).status_code, 409)
+        self.assertEqual(self.export().status_code, 403)
+        self.assertEqual(self.events.count(), 1)
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.download_count, 1)
+
+    def test_owner_access_separate_from_client_quota(self):
+        self.assertEqual(self.export(self.owner_endpoint).status_code, 404)
+        self.client.force_login(self.owner)
+        operation = uuid4()
+        self.assertEqual(self.export(self.owner_endpoint, operation).status_code, 200)
+        self.assertEqual(self.export(self.owner_endpoint, operation).status_code, 409)
+        self.assertFalse(self.events.exists())
+        self.assertTrue(GalleryActivity.objects.filter(gallery=self.gallery, metadata__export_id=str(operation)).exists())
+
+    def test_no_get_or_missing_operation_or_csrf(self):
+        self.assertEqual(self.client.get(self.endpoint).status_code, 405)
+        self.assertEqual(self.client.post(self.endpoint).status_code, 400)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.recipient)
+        self.assertEqual(strict.post(self.endpoint, HTTP_X_PHOTO_EXPORT=str(uuid4())).status_code, 403)
+        self.assertFalse(self.events.exists())
+
+    def test_revocation_during_render(self):
+        def revoke(*args, **kwargs):
+            result = sharing_copy(*args, **kwargs)
+            AccessToken.objects.filter(pk=self.record.pk).update(revoked_at=timezone.now())
+            return result
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=revoke):
+            self.assertEqual(self.export().status_code, 404)
+        self.assertFalse(self.events.exists())
+
+    def test_watermark_change_during_render(self):
+        def change(*args, **kwargs):
+            result = sharing_copy(*args, **kwargs)
+            GalleryPermission.objects.filter(pk=self.policy.pk).update(watermark="all")
+            return result
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=change):
+            self.assertEqual(self.export().status_code, 403)
+        self.assertFalse(self.events.exists())
+
+    def test_no_render_without_permissions(self):
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=AssertionError):
+            GalleryPermission.objects.filter(pk=self.policy.pk).update(download_images=False)
+            self.assertEqual(self.export().status_code, 403)
+            self.client.force_login(self.owner)
+            self.assertEqual(self.export(self.owner_endpoint).status_code, 403)
+        self.assertFalse(self.events.exists())
+
+    def test_hidden_photo_denied(self):
+        self.photo.is_visible = False
+        self.photo.save(update_fields=["is_visible"])
+        self.assertEqual(self.export().status_code, 404)
+        self.assertFalse(self.events.exists())
+
+    def test_watermarked_export(self):
+        GalleryPermission.objects.filter(pk=self.policy.pk).update(watermark="all")
+        response = self.export()
+        with Image.open(BytesIO(b"".join(response.streaming_content))) as photo:
+            self.assertGreater(photo.getextrema()[0][1], 80)
+
+    def test_rollback_when_activity_write_fails(self):
+        with patch("apps.galleries.photo_sharing.log_gallery_activity", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.export()
+        self.assertFalse(self.events.exists())
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.download_count, 0)
+
+    def test_limit_consumed_during_render(self):
+        def consume(*args, **kwargs):
+            result = sharing_copy(*args, **kwargs)
+            GallerySettings.objects.filter(pk=self.config.pk).update(download_limit=0)
+            return result
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=consume):
+            self.assertEqual(self.export().status_code, 403)
+        self.assertFalse(self.events.exists())
+
+    def test_anonymous_private_access_denied(self):
+        self.client.logout()
+        self.assertEqual(self.export().status_code, 403)
+        self.assertEqual(self.export(self.owner_endpoint).status_code, 404)
+        self.assertFalse(self.events.exists())

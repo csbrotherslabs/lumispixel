@@ -1,6 +1,7 @@
 from django.urls import path
 from apps.social_previews.views import image as social_image
 
+from .photo_sharing import export_photo
 from . import deletion_requests, deletion_review, deletion_ui
 from . import access_views, account_views, download_views, invitation_views, ownership_views, views
 
@@ -34,6 +35,7 @@ urlpatterns = [
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comment/", views.owner_gallery_comment, name="owner_gallery_comment"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comment-like/", views.owner_gallery_comment_like, name="owner_gallery_comment_like"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/comments/<int:comment_id>/delete/", views.owner_gallery_comment_delete, name="owner_gallery_comment_delete"),
+    path("g/<uuid:public_id>/photos/<int:photo_id>/owner/share-photo/", export_photo, name="owner_gallery_share_photo"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/download/", views.owner_gallery_download, name="owner_gallery_download"),
     path("g/<uuid:public_id>/photos/<int:photo_id>/owner/download-original/", views.owner_gallery_download, {"original": True}, name="owner_gallery_download_original"),
     path("g/<uuid:public_id>/search/", access_views.public_semantic_results, name="public_semantic_results"),
@@ -48,6 +50,7 @@ urlpatterns = [
     path("access/<str:token>/photos/<int:photo_id>/comments/<int:comment_id>/delete/", views.client_gallery_comment_delete, name="client_gallery_comment_delete"),
     path("access/<str:token>/photos/<int:photo_id>/comment-like/", views.client_comment_like, name="client_comment_like"),
     path("access/<str:token>/photos/<int:photo_id>/comment/", views.client_gallery_comment, name="client_gallery_comment"),
+    path("access/<str:token>/photos/<int:photo_id>/share-photo/", export_photo, name="client_gallery_share_photo"),
     path("access/<str:token>/photos/<int:photo_id>/download/", views.client_gallery_download, name="client_gallery_download"),
     path("access/<str:token>/photos/<int:photo_id>/download-original/", views.client_gallery_download_original, name="client_gallery_download_original"),
     path("access/<str:token>/download/", download_views.client_gallery_download_all, name="client_gallery_download_all"),
