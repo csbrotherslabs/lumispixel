@@ -49,6 +49,7 @@ from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report, gallery_metrics
+from apps.social_previews.links import gallery_url as canonical_gallery_url, share_url as gallery_share_url
 from apps.galleries.sharing_policy import INITIAL_ACCESS, initialize_access, pending_access
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
@@ -2255,7 +2256,7 @@ def gallery_workspace(request, pk):
     # Rendering is server-side and only one tab is visible. Keep the common
     # context small; do not evaluate unrelated paginators or aggregates.
     context.update({"gallery": gallery, "active_tab": tab, "can_view_commerce": can_view_commerce,
-                    "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
+                    "stable_gallery_url": gallery_share_url(request, gallery.public_id),
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
     from .gallery_overview import hero_context, overview
@@ -2532,9 +2533,8 @@ def gallery_preview(request, pk):
         "can_download_originals": False,
         "can_comment": permissions.comment,
         "can_purchase_prints": bool(permissions.purchase_prints and store),
-        "stable_gallery_url": request.build_absolute_uri(
-            reverse("galleries:stable_gallery_access", args=[gallery.public_id])
-        ),
+        "canonical_gallery_url": canonical_gallery_url(request, gallery.public_id),
+        "stable_gallery_url": gallery_share_url(request, gallery.public_id),
         "can_share_gallery": permissions.share_gallery,
         "gallery_brand": _client_gallery_brand(gallery),
         "is_photographer_preview": True,

@@ -8,7 +8,7 @@ from uuid import UUID
 
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, override_settings
-from django.urls import reverse
+from apps.social_previews.links import gallery_url, share_url
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -29,7 +29,9 @@ class SharingInterfaceTests(SimpleTestCase):
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
                 download=True, file_sharing=True, target="", accent="#285B44"):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
-        stable = "https://lumispixel.example" + reverse("galleries:stable_gallery_access", args=[key])
+        request = RequestFactory().get("/")
+        stable = share_url(request, key)
+        self.canonical = gallery_url(request, key)
         policy = Record(share_gallery=share, view_gallery=True, watermark="none")
         gallery = Record(name="Michael & Sarah — The Wedding", visibility="public", public_id=key,
                          status="published", archived_at=None, deleted_at=None, expires_at=None,
@@ -40,7 +42,7 @@ class SharingInterfaceTests(SimpleTestCase):
         ctx = dict(request=RequestFactory().get("/"), gallery=gallery, gallery_brand="Samuel Photography",
                    permissions=policy, gallery_settings=Record(accent_color=accent), can_share_gallery=share,
                    can_download=download, remaining_downloads=remaining, is_gallery_owner=owner,
-                   access_token=None if owner else "private-token", stable_gallery_url=stable,
+                   access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
                    csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
                    photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
         folder = "galleries/" if design == "client_gallery" else "galleries/designs/"
@@ -114,7 +116,7 @@ class SharingInterfaceTests(SimpleTestCase):
                     self.fits(p, "[data-photo-panel]")
                     self.assertEqual(p.inner_text("[data-left-label]"), "3 downloads left")
                     p.click("[data-copy-photo]")
-                    self.assertEqual(p.evaluate("copied.at(-1)"), stable + "?photo=4")
+                    self.assertEqual(p.evaluate("copied.at(-1)"), self.canonical + "?photo=4")
                     p.click('[data-photo-share-action="prepare"]')
                     p.wait_for_selector('[data-photo-share-action="send"]')
                     self.assertEqual(p.inner_text("[data-left-label]"), "2 downloads left")
@@ -151,7 +153,7 @@ class SharingInterfaceTests(SimpleTestCase):
         p.click("[data-viewer-share]")
         self.assertEqual(p.locator("[data-photo-share-action]").count(), 0)
         p.click("[data-copy-photo]")
-        self.assertEqual(p.evaluate("copied"), [stable + "?photo=4"])
+        self.assertEqual(p.evaluate("copied"), [self.canonical + "?photo=4"])
         p.keyboard.press("Escape")
         p.keyboard.press("Escape")
         p.locator("[data-qr-open]:visible").first.click()

@@ -443,6 +443,26 @@ class PreviewTests(TestCase):
                 for secret in ("Wedding", "party.jpg", "never-echo-this", "cover@example.com"):
                     self.assertNotContains(response, secret)
 
+    def test_short_link_protected_gate_keeps_metadata_private(self):
+        from django.urls import resolve
+        from .links import gallery_code
+
+        outsider = User.objects.create_user(email="short-outsider@example.com", password="testpass")
+        path = "/g/" + gallery_code(self.key)
+        route = resolve(path)
+        for visibility in ("private", "password"):
+            with self.subTest(visibility=visibility):
+                Gallery.objects.filter(pk=self.gallery.pk).update(visibility=visibility)
+                request = RequestFactory().get(path, {"token": "never-echo-this"})
+                request.user = outsider
+                request.session = self.client.session
+                with patch("apps.social_previews.service.preview_path", side_effect=AssertionError):
+                    response = route.func(request, **route.kwargs)
+                self.assertContains(response, "Protected gallery")
+                self.assertIn("no-store", response["Cache-Control"])
+                for secret in ("Wedding", "party.jpg", "never-echo-this", "cover@example.com"):
+                    self.assertNotContains(response, secret)
+
     def test_metadata_query_budget_and_no_image_io(self):
         from .service import galleries
 
@@ -574,8 +594,10 @@ class PreviewTests(TestCase):
         with patch("apps.social_previews.ss1_stage.read_only", return_value=nullcontext()):
             result = check(origin + item.path, self.gallery.name, read=read)
             self.assertEqual(result["cover_version"], str(row.pk))
+            short = check(origin + item.short_path, self.gallery.name, read=read)
+            self.assertEqual(short["cover_sha256"], result["cover_sha256"])
             Gallery.objects.filter(pk=self.gallery.pk).update(visibility="private")
-            for path in (item.path, item.cover):
+            for path in (item.path, item.short_path, item.cover):
                 self.assertEqual(invoke(app, path, host)[0], 404)
 
     def test_ss1_operator_generates_and_reuses_verified_preview(self):
@@ -775,3 +797,37 @@ class PreviewTests(TestCase):
         self.assertFalse(SharingPreference.objects.filter(gallery=self.gallery).exists())
         self.assertEqual(self.submit_access(data).status_code, 302)
         self.assertTrue(public_preview(Gallery.objects.get(pk=self.gallery.pk)))
+
+
+class ShortGalleryURLTests(SimpleTestCase):
+    @override_settings(PUBLIC_BASE_URL="http://photos.example")
+    def test_branded_link_round_trip_and_invitation_isolation(self):
+        from uuid import UUID
+        from .links import decode_gallery_code, gallery_code, share_url
+
+        request = RequestFactory().get("/galleries/access/secret/?token=secret&photo=1")
+        for key in [UUID(int=0), UUID(int=2**128 - 1), uuid4()]:
+            code = gallery_code(key)
+            self.assertRegex(code, r"^[A-Za-z0-9_-]{22}$")
+            self.assertEqual(decode_gallery_code(code), key)
+            self.assertEqual(share_url(request, key), "https://photos.example/g/" + code)
+            self.assertEqual(share_url(request, str(key)), share_url(request, key))
+
+    def test_malformed_aliases_do_not_reach_access_handler(self):
+        with patch("apps.galleries.access_views.stable_gallery_access") as gate:
+            for bad in ("x", "A" * 21 + "B", "A" * 23, "A" * 21 + "="):
+                self.assertEqual(self.client.get("/g/" + bad).status_code, 404)
+            self.assertEqual(self.client.post("/g/" + "A" * 22).status_code, 405)
+            gate.assert_not_called()
+
+    def test_alias_dispatches_to_same_gate_without_redirect(self):
+        from django.http import HttpResponse
+        from .links import gallery_code
+
+        key = uuid4()
+        with patch("apps.galleries.access_views.stable_gallery_access", return_value=HttpResponse("ok")) as gate:
+            response = self.client.get("/g/" + gallery_code(key), {"photo": "7"})
+        self.assertContains(response, "ok")
+        self.assertIn("no-store", response["Cache-Control"])
+        gate.assert_called_once_with(response.wsgi_request, key)
+        self.assertEqual(response.wsgi_request.GET["photo"], "7")

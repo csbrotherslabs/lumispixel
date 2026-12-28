@@ -1,5 +1,8 @@
 """Canonical public links. Invitation paths and current query strings are never inputs."""
+from base64 import urlsafe_b64decode, urlsafe_b64encode
+import re
 from urllib.parse import urlsplit, urlunsplit
+from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -19,6 +22,26 @@ def absolute(request, path):
 
 def gallery_url(request, public_id):
     return absolute(request, reverse("galleries:stable_gallery_access", args=[public_id]))
+
+
+def gallery_code(public_id):
+    """Lossless public UUID spelling, never an invitation or an authorization grant."""
+    value = public_id if isinstance(public_id, UUID) else UUID(str(public_id))
+    return urlsafe_b64encode(value.bytes).decode("ascii").rstrip("=")
+
+
+def decode_gallery_code(code):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{22}", code):
+        raise ValueError("Invalid gallery code")
+    public_id = UUID(bytes=urlsafe_b64decode(code + "=="))
+    # Reject alternate spellings caused by nonzero padding bits.
+    if gallery_code(public_id) != code:
+        raise ValueError("Noncanonical gallery code")
+    return public_id
+
+
+def share_url(request, public_id):
+    return absolute(request, reverse("short_gallery_access", args=[gallery_code(public_id)]))
 
 
 def artwork_url(request, asset):

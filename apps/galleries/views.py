@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import PhotographerProfile
-from apps.social_previews.links import gallery_url as public_gallery_url
+from apps.social_previews.links import gallery_url as public_gallery_url, share_url as gallery_share_url
 from apps.core.views import add
 from apps.dashboard.tenant_integrity import consistent
 from apps.internal_ops.iw13_security import observe
@@ -281,7 +281,7 @@ def stable_gallery_access(request, public_id, search_results=False):
     gallery_photo_total = _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count
     if not search_results:
         request._standalone_presentation = True
-    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "gallery_photo_total": gallery_photo_total, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner and permissions.favorite_photos, "can_download": owner and allow_download(gallery, permissions), "can_download_gallery": False, "can_download_originals": owner and allow_download(gallery, permissions, original=True) and (not permissions.download_expires_at or permissions.download_expires_at > now), "can_comment": owner and permissions.comment, "can_purchase_prints": False, "stable_gallery_url": public_gallery_url(request, gallery.public_id), "photo_exports_disabled": not django_settings.SOCIAL_PHOTO_EXPORTS_ENABLED, "can_share_gallery": allow_link(gallery, permissions), "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
+    return render(request, "galleries/semantic_results.html" if search_results else _client_gallery_template(gallery), {"search_query": request.GET.get("q", "").strip(), "back_url": reverse("galleries:stable_gallery_access", args=[gallery.public_id]), "gallery": gallery, "invitation": None, "photos": photos, "photo_page": photo_page, "gallery_photo_total": gallery_photo_total, "photo_query": _client_page_query(request), "gallery_filters_enabled": not search_results, "albums": albums, "permissions": permissions, "gallery_settings": settings, "access_token": None, "is_gallery_owner": owner, "can_favorite": owner and permissions.favorite_photos, "can_download": owner and allow_download(gallery, permissions), "can_download_gallery": False, "can_download_originals": owner and allow_download(gallery, permissions, original=True) and (not permissions.download_expires_at or permissions.download_expires_at > now), "can_comment": owner and permissions.comment, "can_purchase_prints": False, "canonical_gallery_url": public_gallery_url(request, gallery.public_id), "stable_gallery_url": gallery_share_url(request, gallery.public_id), "photo_exports_disabled": not django_settings.SOCIAL_PHOTO_EXPORTS_ENABLED, "can_share_gallery": allow_link(gallery, permissions), "semantic_search_available": _semantic_search_available(gallery), "gallery_brand": _client_gallery_brand(gallery)})
 
 def _private_gallery_login(request, gallery):
     from django.contrib.auth.views import redirect_to_login
@@ -511,7 +511,7 @@ def client_gallery_access(request, token, search_results=False):
             "can_purchase_prints": permissions.purchase_prints and bool(store) and bool(print_products),
             "store": store,
             "print_products": print_products,
-            "stable_gallery_url": public_gallery_url(request, gallery.public_id),
+            "canonical_gallery_url": public_gallery_url(request, gallery.public_id), "stable_gallery_url": gallery_share_url(request, gallery.public_id),
             "photo_exports_disabled": not django_settings.SOCIAL_PHOTO_EXPORTS_ENABLED, "can_share_gallery": allow_link(gallery, permissions),
             "gallery_brand": _client_gallery_brand(gallery),
         },

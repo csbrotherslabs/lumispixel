@@ -14,6 +14,12 @@ python -m apps.social_previews.ss1_preflight "https://staging.example/galleries/
 
 The command performs anonymous HTTPS reads. It rejects redirects, query strings, invitation paths, missing or duplicate social fields, social descriptions, incorrect image origins, invalid dimensions and EXIF. A ready cover must be under 600,000 bytes. Save the output with the test record. Confirm the picture visually. A passing origin cannot establish whether an app fetched or rendered a card.
 
+## SS1.J.1 · Branded gallery links
+
+Use the URL copied from Client Access. Gallery sharing and QR codes use the configured public origin and a case-sensitive /g/<code> with no trailing slash. The 22 characters encode the full public UUID as unpadded URL-safe Base64. This is a public identifier, never an invitation or bearer secret. The short route calls the same gallery gate on every request. Preserve the long canonical URL for Open Graph, analytics, existing bookmarks and individual photo deep links.
+
+In restricted staging the same pinned card accepts its short path. Run ss1_preflight against both HTTPS paths on the temporary host. Expect the same cover version and cover SHA-256. The short page must declare the exact long canonical for that UUID and no social description. Check unrelated codes, query strings and other versions return 404 on the gateway. In the actual workspace, test copying, native sharing and scanning newly generated QR codes. Verify existing long QR codes still open the gallery. Check a signed-out visitor to a protected gallery receives the normal gate and revoking viewing prevents access via either route.
+
 ## Device runs
 
 Use a separate recipient account or device. Test iPhone Safari and Android Chrome where available. Record each combination separately. Use a controlled test audience for feeds. Where possible, test both pasting the stable link and using Share gallery. Wait for any preview before sending. Compare the compose view with what the recipient actually receives, then open the card and verify the correct gallery and access level.

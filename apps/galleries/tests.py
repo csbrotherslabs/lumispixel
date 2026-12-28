@@ -592,8 +592,11 @@ class ClientSharePermissionTests(TestCase):
         self.stable_path = reverse("galleries:stable_gallery_access", args=[self.gallery.public_id])
 
     def test_share_permission_controls_link_and_qr_ui(self):
+        from apps.social_previews.links import gallery_code
+
         page = self.client.get(self.gallery_url)
         self.assertContains(page, self.stable_path)
+        self.assertContains(page, "/g/" + gallery_code(self.gallery.public_id))
         self.assertContains(page, "Copy Link")
         self.assertContains(page, "Download QR")
         self.assertTemplateUsed(page, "galleries/designs/standard_filterable.html")
@@ -620,6 +623,22 @@ class ClientSharePermissionTests(TestCase):
         ).latest("occurred_at")
         self.assertIn(self.stable_path, event.metadata["shared_url"])
         self.assertNotIn(self.raw_token, event.metadata["shared_url"])
+
+    def test_short_gallery_path_uses_existing_private_gate(self):
+        from apps.social_previews.links import gallery_code
+
+        path = reverse("short_gallery_access", args=[gallery_code(self.gallery.public_id)])
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/access/", response.url)
+        self.client.logout()
+        anonymous = self.client.get(path)
+        self.assertEqual(anonymous.status_code, 302)
+        self.assertIn("next=", anonymous.url)
+        self.assertNotIn(self.raw_token, anonymous.url)
+        self.permissions.view_gallery = False
+        self.permissions.save(update_fields=["view_gallery", "updated_at"])
+        self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_stable_share_url_preserves_private_gallery_access_rules(self):
         response = self.client.get(self.stable_path)

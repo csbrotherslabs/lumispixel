@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.1 · Branded short gallery URLs
+
+Base 61e2904b3. Use /g/<22-character-code> for workspace and client gallery sharing, native handoff and generated QR codes. The alias resolves the public UUID through the existing stable access handler without a redirect service, database migration or extra lookup. The configured public origin supplies the brand. Existing URLs, canonical metadata, invitation flows and individual photo deep links remain separate. Only the selected gallery alias is accepted on the restricted gateway. See SS1-I-acceptance.md for validation. Full project, physical QR scans and external short-link testing remain pending. CI frozen, Commerce independent.
+
 ## SS1.I.3.7 · Preview preparation validation order
 
 Run development source and write-storage validation before configuring the restricted runtime. The previous second source check incorrectly rejected the runtime's required DEBUG=False. Both preparation modes retain their storage gates and run with debug and photo exports disabled. Retry --prepare in the existing SS1 SITE shell. No environment edits or permissions changes required. Live development B2 verification is pending.

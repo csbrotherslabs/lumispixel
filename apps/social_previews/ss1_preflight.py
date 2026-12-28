@@ -54,18 +54,24 @@ class Head(HTMLParser):
 
 
 def check(url, title, *, read=fetch):
+    from .links import decode_gallery_code
+
     parts = urlsplit(url)
-    if (not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?/galleries/g/" + UUID + "/", url)
+    canonical = url
+    short = re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?/g/([A-Za-z0-9_-]{22})", url)
+    if short:
+        canonical = f"https://{parts.netloc}/galleries/g/{decode_gallery_code(short[1])}/"
+    if (not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?/galleries/g/" + UUID + "/", canonical)
             or not parts.hostname or not title.strip()):
         raise ValueError("Supply an HTTPS stable gallery URL without parameters and a test title")
     head = Head()
     head.feed(read(url, "text/html", 8_000_000).decode("utf-8"))
     images = head.tags.get("og:image", [])
-    if len(images) != 1 or not re.fullmatch(re.escape(url) + "social/" + UUID + r"\.jpg", images[0] or ""):
+    if len(images) != 1 or not re.fullmatch(re.escape(canonical) + "social/" + UUID + r"\.jpg", images[0] or ""):
         raise ValueError("Expected one current same-gallery social cover. Check policy, worker and public origin")
     image = images[0]
     expected = {
-        "canonical": url, "og:url": url, "og:title": title, "twitter:title": title,
+        "canonical": canonical, "og:url": canonical, "og:title": title, "twitter:title": title,
         "og:image:secure_url": image, "twitter:image": image, "twitter:card": "summary_large_image",
         "og:image:width": "1200", "og:image:height": "630", "og:image:type": "image/jpeg",
     }

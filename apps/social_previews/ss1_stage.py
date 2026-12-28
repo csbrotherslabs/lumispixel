@@ -26,6 +26,12 @@ class Selection:
         return f"/galleries/g/{self.gallery}/"
 
     @property
+    def short_path(self):
+        from .links import gallery_code
+
+        return "/g/" + gallery_code(self.gallery)
+
+    @property
     def cover(self):
         return f"{self.path}social/{self.version}.jpg"
 
@@ -198,7 +204,7 @@ def gateway(selected=None, origin=None):
                 and env.get("CONTENT_LENGTH", "") in ("", "0")):
             if not origin and path == HEALTH:
                 status, body = "200 OK", b"SS1 ready" if selected else b"SS1 locked"
-            elif selected and path in (selected.path, selected.cover):
+            elif selected and path in (selected.path, selected.short_path, selected.cover):
                 try:
                     result = content(selected, path)
                     if result:

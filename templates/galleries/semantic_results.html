@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Search results · {{ gallery.name }} | {{ gallery_brand }} | LumisPixel</title>
-{% if can_share_gallery %}<link rel="canonical" href="{{ stable_gallery_url }}">{% endif %}
+{% if can_share_gallery %}<link rel="canonical" href="{% firstof canonical_gallery_url stable_gallery_url %}">{% endif %}
 <link rel="icon" type="image/png" href="{% static 'img/lumis_favicon_v1.png' %}">
 <link rel="stylesheet" href="{% static 'css/standard_filterable_gallery.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_comment_delete.css' %}">

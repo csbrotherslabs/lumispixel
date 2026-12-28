@@ -1,8 +1,8 @@
 import logging
 
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_GET, require_safe
 
 from apps.galleries.storage import gallery_photo_storage
 
@@ -36,3 +36,17 @@ def image(request, public_id, version):
     response["X-Content-Type-Options"] = "nosniff"
     response["X-Robots-Tag"] = "noindex, noarchive"
     return response
+
+
+@never_cache
+@require_GET
+def short_gallery_access(request, code):
+    """Resolve through the exact same gate as the long URL, including photo links."""
+    from apps.galleries.access_views import stable_gallery_access
+    from .links import decode_gallery_code
+
+    try:
+        public_id = decode_gallery_code(code)
+    except ValueError as exc:
+        raise Http404 from exc
+    return stable_gallery_access(request, public_id)

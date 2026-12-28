@@ -133,7 +133,7 @@ class StageTests(SimpleTestCase):
         host = "ss1-fixture.trycloudflare.com"
         app = gateway(item, "https://" + host)
         with patch("apps.social_previews.ss1_stage.content") as read:
-            for path in (HEALTH, Selection(uuid4(), item.version).path, Selection(item.gallery, uuid4()).cover,
+            for path in (HEALTH, Selection(uuid4(), item.version).short_path, Selection(uuid4(), item.version).path, Selection(item.gallery, uuid4()).cover,
                          item.path + "photos/1/owner/share-photo/", item.path + "../admin/"):
                 self.assertEqual(invoke(app, path, host)[0], 404)
             for extra in (dict(method="POST"), dict(QUERY_STRING="token=abc"), dict(CONTENT_LENGTH="1")):
