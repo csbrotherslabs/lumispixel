@@ -48,8 +48,89 @@
 .ss-settings .ss-card img { width: 100%; aspect-ratio: 1200/630; object-fit: cover; display: block; }
 .ss-settings .ss-card strong { display: block; font-size: 19px; margin: 16px 18px 0; }
 .ss-settings .ss-card small { margin-inline: 18px; }
-@media (max-width: 900px) {
-  .ss-settings .ss-layout { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
-  .ss-settings aside { order: -1; border: none; padding: 0 0 16px; border-bottom: 1px solid var(--line); }
-  .ss-settings aside p { margin-bottom: 0; }
+
+/* Client Access can be narrow even on a desktop with the studio sidebar. */
+#gallery-access #ca-permissions .lp-permission-groups {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+}
+#gallery-access #client-share {
+  --ss-line: var(--lp-color-border,#e1e4e9);
+  --ss-muted: var(--lp-text-secondary,#596374);
+  --ss-paper: var(--lp-color-surface,#fff);
+  container: sharing / inline-size;
+}
+#gallery-access #client-share :is(label, label span, label small, legend, h2, .ss-mark, .ss-actions > *) {
+  text-transform: none; letter-spacing: normal; color: inherit;
+}
+#client-share .ss-tools {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center; gap: 16px; padding: 20px 26px;
+}
+#client-share .ss-thumb {
+  background: white; border-radius: 10px; border: 1px solid var(--ss-line);
+  padding: 2px; cursor: zoom-in;
+}
+#client-share .ss-thumb img { display: block; }
+#gallery-access #client-share .ss-address label { display: block; font-size: 16px; font-weight: 650; }
+#gallery-access #stable-gallery-url {
+  width: 100%; min-width: 0; height: auto; padding: 4px 0;
+  border: none; background: transparent; box-shadow: none;
+  text-overflow: ellipsis; font-size: 14px; color: var(--ss-muted);
+}
+#client-share .ss-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+#gallery-access #client-share .ss-actions > * {
+  border: 1px solid var(--ss-line); border-radius: 10px; background: var(--ss-paper);
+  padding: 10px 14px; font-size: 14px; font-weight: 600; min-height: 44px;
+  cursor: pointer; text-decoration: none; text-align: center;
+}
+#client-share .ss-actions i { margin-right: 5px; }
+#gallery-access #client-share .ss-actions > :hover { border-color: currentColor; }
+#client-share .ss-dialog {
+  color: inherit; background: var(--ss-paper); border: none; border-radius: 18px;
+  padding: 24px; width: min(420px,90vw); box-sizing: border-box; text-align: center;
+}
+#client-share .ss-dialog::backdrop { background: #10152399; }
+#gallery-access #client-share .ss-dialog .lp-gallery-qr-card__preview,
+#client-share .ss-dialog img { width: 100%; height: auto; max-width: 320px; margin: auto; }
+#client-share .ss-dialog .ss-actions { justify-content: center; }
+#gallery-access #client-share .ss-settings label {
+  display: flex; flex-direction: row; justify-content: flex-start; align-items: center;
+  color: inherit; font-size: 16px; line-height: 1.4; font-weight: 500;
+  padding: 8px 0; margin: 0; gap: 12px;
+}
+#gallery-access #client-share .ss-settings label small { color: var(--ss-muted); font-size: 14px; }
+#client-share .ss-settings :is(label,.ss-mark) > i {
+  display: grid; place-items: center; flex: 0 0 34px; height: 34px;
+  background: var(--lp-color-page,#f5f6f8); border-radius: 50%;
+}
+#gallery-access #client-share .ss-settings input[role=switch] { margin-left: auto; }
+#client-share .ss-mark strong { margin-left: auto; text-align: right; }
+#client-share .ss-mark { justify-content: flex-start; padding: 8px; gap: 12px; }
+#client-share .ss-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+#client-share .ss-heading h2 { margin: 0; }
+#client-share [data-preview-state] { font-size: 14px; color: var(--ss-muted); }
+#client-share [data-preview-state]::before {
+  content: ''; display: inline-block; width: 8px; height: 8px;
+  border-radius: 50%; margin-right: 6px; background: #ce932f;
+}
+#client-share [data-ready=true]::before { background: #169667; }
+#client-share .ss-art {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1200/630;
+  background: radial-gradient(ellipse 90% 55% at 12% 120%,#a17d62 99%,transparent),
+    radial-gradient(ellipse 82% 65% at 99% 114%,#c6a78a 99%,transparent),
+    linear-gradient(#ede5dc,#fff6df);
+  color: #493626; font: 500 25px Georgia,serif;
+}
+#client-share .ss-art img { position: absolute; inset: 0; height: 100%; }
+#gallery-access #client-share [hidden] { display: none; }
+@media (max-width: 760px) {
+  #gallery-access #ca-permissions .lp-permission-groups { grid-template-columns: minmax(0,1fr); }
+}
+@container sharing (max-width: 760px) {
+  #client-share .ss-tools { grid-template-columns: auto minmax(0,1fr); padding: 16px; }
+  #client-share .ss-actions { grid-column: 1/-1; gap: 8px; }
+  #gallery-access #client-share .ss-actions > * { flex: 1 0 auto; padding: 8px; }
+  #client-share .ss-layout { display: flex; flex-direction: column; padding: 16px; gap: 18px; }
+  #client-share aside { order: -1; padding: 0; border: none; border-bottom: 1px solid var(--ss-line); }
+  #client-share .ss-settings :is(h2,legend) { font-size: 17px; }
 }

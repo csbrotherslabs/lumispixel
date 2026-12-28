@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.4 · Client permissions and sharing
+
+Base c4d7d02d1. Client actions are grouped under Downloads and Client feedback. The Access form and defaults leave stored view_gallery restrictions intact, including when a legacy client submits that field. Sharing & QR code keeps one revision-checked save, a QR dialog with PNG, SVG and print actions, and a responsive preview with a branded fallback. Studio examples use the scoped thumbnail route in the local SS1 fixture. They do not certify a public preview. Public delivery and export policies are unchanged.
+
+Validate in the full project with the SS1 settings browser and social preview suites. Confirm the real gallery QR, cover and sharing targets on devices before acceptance. CI frozen. No deployment or Commerce changes.
+
 ## SS1 · Inline sharing preferences in Client Access
 
 Base d6761f770. Gallery and photo switches plus live preview now sit inside Sharing & QR code beside the existing link and QR actions. The old GET redirects to #client-share. Client Access owns one share_gallery switch and one Save changes / Discard bar. Access policy, visibility, preferences and audit are updated in one transaction. Revision conflicts reject stale submissions. Existing sharing-only POSTs remain compatible.

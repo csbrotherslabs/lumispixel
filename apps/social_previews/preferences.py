@@ -1,6 +1,7 @@
 """Studio-only settings for an already scoped gallery."""
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -91,11 +92,19 @@ def sharing_context(request, gallery, policy):
     prefs = getattr(gallery, "sharing_preferences", None) or SharingPreference(gallery=gallery)
     eligible = gallery.visibility == "public" and active(gallery, policy, timezone.now())
     cover = _approved_path(gallery.public_id) if eligible else ""
+    example = getattr(gallery, "cover_desktop_url", "") if eligible and not cover else ""
+    if eligible and not cover and settings.DEBUG and getattr(gallery, "cover_image", None):
+        from .ss1_cards import site_workspace
+
+        if site_workspace():
+            from apps.dashboard.workspace_links import reverse
+
+            example = reverse("photographer_workspace:gallery_card_thumbnail", args=[gallery.pk])
     return dict(
         gallery=gallery, policy=policy, prefs=prefs, editable=editable,
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
-        cover=cover or (getattr(gallery, "cover_desktop_url", "") if eligible else ""),
+        cover=cover or example, previews_enabled=getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False),
         simulated=not cover, sharing_today=timezone.localdate().isoformat(),
     )
 
@@ -131,7 +140,8 @@ def save_access(request, gallery, scoped):
         gallery.visibility = visibility
     expiration = request.POST.get("expiration_date")
     gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
-    boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
+    # Viewing restrictions are independent of the editable client actions.
+    boolean_fields = ("download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
     for field in boolean_fields:
         setattr(permissions, field, field in request.POST)
     if not permissions.download_images:
@@ -145,8 +155,10 @@ def save_access(request, gallery, scoped):
     if integrated:
         if not downloads_enabled(permissions) and "allow_photo_sharing" in request.POST:
             return HttpResponseBadRequest("Enable downloads before sharing photo files.")
-        prefs.show_title = "show_title" in request.POST
-        prefs.show_cover = "show_cover" in request.POST
+        # Disabled preview controls are omitted when gallery sharing is off.
+        if permissions.share_gallery or "show_title" in request.POST or "show_cover" in request.POST:
+            prefs.show_title = "show_title" in request.POST
+            prefs.show_cover = "show_cover" in request.POST
         if downloads_enabled(permissions):
             prefs.allow_photo_sharing = "allow_photo_sharing" in request.POST
         prefs.save()

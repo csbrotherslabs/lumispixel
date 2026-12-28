@@ -2402,13 +2402,12 @@ def gallery_workspace(request, pk):
                     "permission_groups": [
                         {"title": title, "items": [(field, label, icon, getattr(permissions, field)) for field, label, icon in items]}
                         for title, items in [
-                            ("Gallery access", [("view_gallery", "View gallery", "eye")]),
                             ("Downloads", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark")]),
                             ("Client feedback", [("favorite_photos", "Favorite photos", "heart"), ("comment", "Comments", "chat")]),
                         ]
                     ],
                     "permission_options": [(field, label, getattr(permissions, field)) for field, label in (
-                        ("view_gallery", "View Gallery"), ("download_images", "Download Images"),
+                        ("download_images", "Download Images"),
                         ("download_originals", "Download Originals"), ("favorite_photos", "Favorite Photos"),
                         ("comment", "Comment"), ("share_gallery", "Share Gallery"),
                     )], "watermark_options": GalleryPermission.Watermark.choices,

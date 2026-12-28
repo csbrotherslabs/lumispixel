@@ -700,3 +700,21 @@ class PreviewTests(TestCase):
         self.assertEqual(self.gallery.visibility, "public")
         self.assertTrue(self.policy.share_gallery)
         self.assertFalse(SharingPreference.objects.exists())
+
+    def test_access_save_preserves_view_restrictions_and_disabled_preview_choices(self):
+        from .models import SharingPreference
+
+        prefs = SharingPreference.objects.create(gallery=self.gallery, show_cover=True, show_title=True)
+        for allowed in (True, False):
+            self.policy.view_gallery = allowed
+            self.policy.save(update_fields=["view_gallery"])
+            _, state = self.settings_request()
+            data = {"action": "save_access", "sharing_revision": state["revision"]}
+            if not allowed:
+                data["view_gallery"] = "on"
+            self.assertEqual(self.submit_access(data).status_code, 302)
+            self.policy.refresh_from_db()
+            prefs.refresh_from_db()
+            self.assertEqual(self.policy.view_gallery, allowed)
+            self.assertFalse(self.policy.share_gallery)
+            self.assertTrue(prefs.show_cover and prefs.show_title)
