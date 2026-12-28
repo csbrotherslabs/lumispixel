@@ -1,7 +1,7 @@
 {% load static %}
   <form method="post" id="client-access-settings" data-sharing-settings data-today="{{ sharing_today }}" data-public="{{ eligible|yesno:'yes,no' }}" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access"><input type="hidden" name="original_share_gallery" value="{{ gallery_permissions.share_gallery|yesno:'1,0' }}">
     <details open class="ca-box" id="ca-permissions">
-      <summary><i class="bi bi-sliders" aria-hidden="true"></i><span id="client-permissions">Client permissions<small>Choose what clients can do in this gallery.</small></span></summary>
+      <summary><i class="bi bi-sliders" aria-hidden="true"></i><span id="client-permissions">Client permissions</span></summary>
       <div class="lp-access-panel__section">
 
         {% if policy.view_gallery == False %}<p role="status">Viewing is restricted for this gallery. Changing client permissions will keep that restriction.</p>{% endif %}
@@ -16,17 +16,17 @@
       </div>
     </details>
     <details open class="ca-box" id="ca-protection">
-      <summary><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Protection &amp; expiration<small>Set expiration dates and watermark options.</small></span></summary>
+      <summary><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Protection &amp; expiration</span></summary>
       <section class="lp-permissions-protection" id="client-protection">
 
         <div class="lp-access-advanced__body">
           <section class="lp-protection-expiration"><h4>Expiration</h4><p class="visually-hidden" data-access-dates aria-live="polite"></p><div class="lp-access-fields">
-            <label class="ca-date-row">Gallery access ends
+            <label class="ca-date-row"><span><i class="bi bi-calendar-event" aria-hidden="true"></i> Gallery access ends</span>
               <span class="ca-date-control"><input type="date" name="expiration_date" value="{{ gallery.expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
             </label>
-            <label class="ca-date-row">Downloads end
+            <label class="ca-date-row"><span><i class="bi bi-calendar-event" aria-hidden="true"></i> Downloads end</span>
               <span class="ca-date-control"><input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
-            </label><label class="lp-inline-toggle"><span>Lock at expiration<small>Prevent further access when the gallery expires.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
+            </label><label class="lp-inline-toggle"><span><i class="bi bi-lock" aria-hidden="true"></i> Lock at expiration<small>Prevent further access when the gallery expires.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
           <section class="lp-protection-watermarks"><div class="lp-watermark-controls"><h4>Watermark</h4><div class="lp-watermark">{% for value,label in watermark_options %}<label><input type="radio" name="watermark" value="{{ value }}" {% if gallery_permissions.watermark == value %}checked{% endif %}><span><i class="bi bi-{% if value == 'none' %}slash-circle{% elif value == 'preview' %}image{% else %}images{% endif %}" aria-hidden="true"></i><b>{{ label|lower|capfirst }}</b></span></label>{% endfor %}</div>
             <div class="lp-density-label"><label for="watermark-density">Density</label><output id="watermark-density-value" for="watermark-density" data-density-value></output><input type="range" id="watermark-density" aria-label="Watermark density" name="watermark_density" min="1" max="5" step="1" value="{{ gallery_permissions.watermark_density }}" aria-describedby="density-labels"></div><div id="density-labels" class="visually-hidden"><span>Light</span><span>Balanced</span><span>Dense</span></div>
             </div>
@@ -34,13 +34,13 @@
           </section>
         </div>
       </section>
-      <button type="button" class="ca-text" data-permissions-reset>Reset permissions and protection to defaults</button>
+      <button type="button" class="ca-text" data-permissions-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset permissions and protection to defaults</button>
     </details>
   <details open class="ca-box" id="client-share">
-    <summary><i class="bi bi-qr-code" aria-hidden="true"></i><span>Sharing &amp; QR code<small>Manage sharing permissions, preview the link and download a QR code.</small></span></summary>
+    <summary><i class="bi bi-qr-code" aria-hidden="true"></i><span>Sharing &amp; QR code</span></summary>
     <div class="ss-tools">
       <button type="button" class="ss-thumb" aria-label="Enlarge gallery QR code" aria-haspopup="dialog">
-        <img src="{{ stable_qr_png }}" alt="" width="64" height="64">
+        <img src="{{ stable_qr_png }}" alt="" width="72" height="72">
       </button>
       <div class="ss-address">
         <label for="stable-gallery-url">Gallery link</label>
@@ -49,7 +49,7 @@
       <div class="ss-actions">
         <button type="button" data-copy-stable-gallery><i class="bi bi-copy" aria-hidden="true"></i> Copy link</button>
         <button type="button" data-open-qr aria-haspopup="dialog"><i class="bi bi-download" aria-hidden="true"></i> Download QR</button>
-        <button type="button" data-native-share hidden>Share</button>
+        <button type="button" data-native-share aria-label="Share gallery link" hidden><i class="bi bi-share" aria-hidden="true"></i><span>Share</span></button>
       </div>
     </div>
     <dialog class="ss-dialog" aria-labelledby="ss-qr-title">

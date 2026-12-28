@@ -21,22 +21,21 @@
   background: var(--paper);
   box-shadow: 0 4px 14px #10182807;
 }
-.ss-settings .ss-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); padding: 24px; gap: 28px; }
 .ss-settings fieldset { padding: 0; margin: 0; border: none; min-width: 0; }
-.ss-settings aside { min-width: 0; border-left: 1px solid var(--line); padding-left: 10%; }
-.ss-settings h2, .ss-settings legend { font-size: 20px; font-weight: 650; margin: 0 0 16px; padding: 0; color: inherit; float: none; }
-.ss-settings fieldset h2 { border-top: 1px solid var(--line); padding-top: 26px; margin-top: 22px; }
+.ss-settings aside { min-width: 0;  }
+.ss-settings h2, .ss-settings legend { font-size: 17px; font-weight: 650; margin: 0 0 8px; padding: 0; color: inherit; float: none; }
+.ss-settings fieldset h2 { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 8px; }
 .ss-settings label, .ss-settings .ss-mark {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   min-height: 54px; font-size: 16px; font-weight: 500; cursor: pointer;
 }
 .ss-settings small { display: block; font-weight: 400; margin-top: 4px; }
 .ss-settings input[role=switch] {
-  appearance: none; flex: none; width: 46px; height: 26px; padding: 3px;
+  appearance: none; flex: none; width: 44px; height: 24px; padding: 3px;
   background: #727986; border-radius: 30px; border: 0; margin: 0; cursor: pointer;
 }
 .ss-settings input[role=switch]::before {
-  content: ''; display: block; height: 20px; width: 20px; background: white;
+  content: ''; display: block; height: 18px; width: 18px; background: white;
   box-shadow: 0 1px 3px #0002; border-radius: 50%;
 }
 .ss-settings input[role=switch]:checked { background: var(--accent); }
@@ -57,20 +56,20 @@
   --ss-line: var(--lp-color-border,#e1e4e9);
   --ss-muted: var(--lp-text-secondary,#596374);
   --ss-paper: var(--lp-color-surface,#fff);
-  container: sharing / inline-size;
+
 }
 #gallery-access #client-share :is(label, label span, label small, legend, h2, .ss-mark, .ss-actions > *) {
   text-transform: none; letter-spacing: normal; color: inherit;
 }
 #client-share .ss-tools {
-  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
-  align-items: center; gap: 16px; padding: 20px 26px;
+  display: grid; grid-template-columns: 72px minmax(0,1fr) auto;
+  align-items: center; gap: 16px; padding: 16px 0;
 }
 #client-share .ss-thumb {
   background: white; border-radius: 10px; border: 1px solid var(--ss-line);
-  padding: 2px; cursor: zoom-in;
+  padding: 0; cursor: zoom-in; width: 72px; height: 72px; box-sizing: border-box; overflow: hidden;
 }
-#client-share .ss-thumb img { display: block; }
+#gallery-access #client-share .ss-thumb img { display: block; width: 70px; height: 70px; object-fit: contain; }
 #gallery-access #client-share .ss-address label { display: block; font-size: 16px; font-weight: 650; }
 #gallery-access #stable-gallery-url {
   width: 100%; min-width: 0; height: auto; padding: 4px 0;
@@ -95,10 +94,10 @@
 #client-share .ss-dialog .ss-actions { justify-content: center; }
 #gallery-access #client-share .ss-settings label {
   display: flex; flex-direction: row; justify-content: flex-start; align-items: center;
-  color: inherit; font-size: 16px; line-height: 1.4; font-weight: 500;
-  padding: 8px 0; margin: 0; gap: 12px;
+  color: inherit; font-size: 15px; line-height: 1.4; font-weight: 500;
+  padding: 8px 0; margin: 0; gap: 12px; min-height: 60px;
 }
-#gallery-access #client-share .ss-settings label small { color: var(--ss-muted); font-size: 14px; }
+#gallery-access #client-share .ss-settings label small { color: var(--ss-muted); font-size: 13px; }
 #client-share .ss-settings :is(label,.ss-mark) > i {
   display: grid; place-items: center; flex: 0 0 34px; height: 34px;
   background: var(--lp-color-page,#f5f6f8); border-radius: 50%;
@@ -123,14 +122,126 @@
 }
 #client-share .ss-art img { position: absolute; inset: 0; height: 100%; }
 #gallery-access #client-share [hidden] { display: none; }
-@media (max-width: 760px) {
-  #gallery-access #ca-permissions .lp-permission-groups { grid-template-columns: minmax(0,1fr); }
+
+/* Size against the space left by the studio navigation, not the viewport. */
+#gallery-access #client-access-settings {
+  container: client-settings / inline-size;
+  --rule: 1px solid var(--ca-line,#dce1e8);
 }
-@container sharing (max-width: 760px) {
-  #client-share .ss-tools { grid-template-columns: auto minmax(0,1fr); padding: 16px; }
-  #client-share .ss-actions { grid-column: 1/-1; gap: 8px; }
-  #gallery-access #client-share .ss-actions > * { flex: 1 0 auto; padding: 8px; }
-  #client-share .ss-layout { display: flex; flex-direction: column; padding: 16px; gap: 18px; }
-  #client-share aside { order: -1; padding: 0; border: none; border-bottom: 1px solid var(--ss-line); }
-  #client-share .ss-settings :is(h2,legend) { font-size: 17px; }
+#client-access-settings > .ca-box { --ca-pad: 24px; }
+#client-access-settings > .ca-box > summary { font-size: 18px; }
+#gallery-access #client-access-settings :is(.lp-permission-groups,.lp-access-advanced__body,.ss-layout) {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: stretch; gap: 32px; margin: 0; padding: 0;
 }
+#gallery-access #client-access-settings .ss-layout { padding-top: 16px; }
+#gallery-access #client-access-settings :is(.lp-permission-group,.lp-protection-watermarks,.ss-layout aside) {
+  position: relative; min-width: 0; padding: 0; border: none; background: transparent;
+}
+#client-access-settings :is(.lp-permission-group + .lp-permission-group,.lp-protection-watermarks,.ss-layout aside)::before {
+  content: ""; position: absolute; inset: 0 auto 0 -16px; border-left: var(--rule);
+}
+#gallery-access #ca-permissions .ca-permission-title {
+  padding: 0; margin: 0 0 8px; background: transparent;
+}
+#ca-permissions .ca-permission-title > svg { display: none; }
+#gallery-access #client-access-settings h4 { font-size: 17px; line-height: 1.4; margin: 0; }
+#gallery-access #ca-permissions .lp-toggle-grid,
+#gallery-access #ca-protection .lp-access-fields { display: grid; gap: 0; margin: 8px 0 0; }
+#gallery-access #ca-permissions .lp-toggle-grid > label,
+#gallery-access #ca-protection :is(.ca-date-row,.lp-inline-toggle) {
+  min-height: 60px; box-sizing: border-box; align-items: center; padding: 8px 0;
+  margin: 0; text-transform: none; letter-spacing: normal; font-size: 15px;
+}
+#gallery-access #ca-permissions .lp-toggle-grid label > span { align-items: center; }
+#gallery-access #ca-permissions .lp-toggle-grid label > span > span:last-child { padding: 0; }
+#gallery-access #ca-permissions .lp-permission-icon,
+#gallery-access #client-share .ss-settings :is(label,.ss-mark) > i {
+  width: 22px; flex: 0 0 22px; background: transparent; font-size: 18px; color: inherit;
+}
+#gallery-access #ca-protection .lp-inline-toggle > span { text-transform: none; letter-spacing: normal; font-size: 15px; }
+#ca-protection .lp-access-fields span > i { margin-right: 6px; }
+#gallery-access #ca-protection .lp-inline-toggle small { display: block; font-size: 13px; }
+#gallery-access #ca-protection .ca-date-row { grid-template-columns: 1fr minmax(155px,45%); }
+#ca-protection .ca-presets + .ca-presets, #client-share fieldset label + label { border-top: var(--rule); }
+#gallery-access #ca-protection .lp-protection-watermarks {
+  display: grid; grid-template-columns: minmax(130px,2fr) minmax(0,3fr); gap: 8px 14px;
+  grid-template-rows: auto 1fr auto; align-content: start;
+}
+#gallery-access #ca-protection .lp-watermark-controls { display: contents; }
+#ca-protection .lp-watermark-controls h4, #ca-protection .lp-density-label,
+#ca-protection .lp-permission-watermark-preview.ca-large { grid-column: 1/-1; }
+#ca-protection .lp-density-label { grid-row: 3; align-items: center; margin: 0; min-height: 36px; }
+#ca-protection .lp-watermark { gap: 0; }
+#gallery-access #ca-protection .lp-watermark label > span {
+  background: transparent; border: 0; padding: 4px 0; min-height: 44px; font-size: 15px;
+}
+#gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) img {
+  height: 136px; width: 100%; object-fit: cover;
+}
+#gallery-access #ca-protection [data-permissions-reset] {
+  border-top: var(--rule); margin-top: 16px; padding: 14px 0 0; min-height: 44px;
+  color: var(--lp-text-secondary,#596374); font-size: 14px; text-decoration: underline;
+}
+#gallery-access .ca-save button { min-height: 44px; }
+@container client-settings (max-width: 820px) {
+  #client-access-settings > .ca-box { --ca-pad: 16px; }
+  #gallery-access #client-access-settings :is(.lp-permission-groups,.lp-access-advanced__body,.ss-layout) {
+    grid-template-columns: minmax(0,1fr); gap: 16px;
+  }
+  #client-access-settings :is(.lp-permission-group + .lp-permission-group,.lp-protection-watermarks,.ss-layout aside)::before {
+    display: none;
+  }
+  #gallery-access #client-access-settings :is(.lp-permission-group + .lp-permission-group,.lp-protection-watermarks,.ss-layout fieldset) {
+    border-top: var(--rule); padding-top: 16px;
+  }
+  #client-share aside { order: -1; }
+  #client-share aside p { margin-bottom: 0; }
+}
+@container client-settings (max-width: 620px) {
+  #client-share .ss-tools { grid-template-columns: 72px minmax(0,1fr); gap: 10px; position: relative; }
+  #client-share .ss-tools .ss-actions { grid-column: 1/-1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  #client-share .ss-tools:has([data-native-share]:not([hidden])) .ss-address { padding-right: 50px; }
+
+  #client-share [data-native-share] { position: absolute; right: 0; top: 30px; min-width: 44px; }
+  #client-share [data-native-share] i { margin: 0; }
+  #client-share [data-native-share] span { display: none; }
+  #gallery-access #client-share .ss-actions > * { padding: 8px; }
+  #client-share .ss-card { display: grid; grid-template-columns: 43% minmax(0,1fr); padding: 0; }
+  #client-share .ss-art { grid-row: 1/3; width: 100%; height: 100%; min-height: 90px; font-size: 16px; }
+  #client-share .ss-card strong { align-self: end; font-size: 15px; margin: 10px 10px 0; }
+  #client-share .ss-card small { margin: 4px 10px 10px; font-size: 13px; }
+  #gallery-access #ca-protection .lp-protection-watermarks { grid-template-columns: minmax(0,1fr); }
+  #gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) { grid-area: auto; }
+  #ca-protection .lp-density-label { grid-row: 4; flex-wrap: nowrap; }
+  #gallery-access #ca-protection .lp-permission-watermark-preview:not(.ca-large) img { height: auto; aspect-ratio: 2/1; }
+}
+@container client-settings (max-width: 380px) {
+  #gallery-access #ca-protection .ca-date-row { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Keep the native, focusable inputs directly over their visual controls. */
+#gallery-access #client-access-settings :is(.lp-toggle-grid > label,.lp-inline-toggle) {
+  position: relative; display: flex; justify-content: space-between; gap: 10px; cursor: pointer;
+}
+#gallery-access #client-access-settings :is(.lp-toggle-grid,.lp-inline-toggle) input[type=checkbox] {
+  position: absolute; inset: 50% 0 auto auto; transform: translateY(-50%);
+  width: 44px; height: 44px; opacity: 0; margin: 0; cursor: pointer; z-index: 1;
+}
+#gallery-access #client-access-settings input[type=checkbox] + i {
+  display: block; flex: none; box-sizing: border-box; margin: 0; padding: 3px;
+  width: 44px; height: 24px; background: #727986; border-radius: 20px;
+}
+#gallery-access #client-access-settings input[type=checkbox] + i::after {
+  content: ""; display: block; position: static; border-radius: 50%; background: white;
+  width: 18px; height: 18px; transform: none;
+}
+#gallery-access #client-access-settings input[type=checkbox]:checked + i { background: var(--lp-color-brand,#d70006); }
+#gallery-access #client-access-settings input[type=checkbox]:checked + i::after { transform: translateX(20px); }
+#gallery-access #client-access-settings input[type=checkbox]:focus-visible + i { outline: 2px solid #4488ea; outline-offset: 3px; }
+#gallery-access #ca-protection .lp-watermark label { position: relative; cursor: pointer; }
+#gallery-access #ca-protection .lp-watermark input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+#gallery-access #ca-protection .lp-watermark label > span { display: flex; align-items: center; }
+#gallery-access #ca-protection .lp-watermark label b { font-size: 15px; font-weight: 500; }

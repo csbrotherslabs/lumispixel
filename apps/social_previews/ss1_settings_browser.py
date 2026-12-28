@@ -27,7 +27,7 @@ class SettingsBrowserTests(SimpleTestCase):
             "policy": {"share_gallery": True, "get_watermark_display": "Preview Only"},
             "prefs": {"show_title": True, "show_cover": True, "allow_photo_sharing": True},
             "gallery_permissions": {"watermark": "preview", "watermark_density": 3},
-            "watermark_options": [("preview", "Preview only"), ("none", "None")],
+            "watermark_options": [("none", "None"), ("preview", "Preview only"), ("all", "All images")],
             "permission_groups": [{"title": "Downloads", "items": [
                 ("download_images", "Download photos", "download", eligible),
                 ("download_originals", "Originals", "file-earmark", False),
@@ -124,3 +124,31 @@ class SettingsBrowserTests(SimpleTestCase):
         page.locator("[data-permissions-reset]").click()
         self.assertTrue(page.locator("[name=show_cover]").is_enabled())
         self.assertEqual(page.locator("[name=view_gallery]").count(), 0)
+
+    def test_shared_grid_and_intrinsic_qr_size(self):
+        for width in (1440, 850, 768, 390, 320):
+            with self.subTest(width=width):
+                page = self.display(width)
+                page.evaluate("""async () => {
+                    const qr = document.querySelector('.ss-thumb img');
+                    qr.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"/>';
+                    await qr.decode();
+                    document.querySelector('[data-native-share]').hidden = false;
+                }""")
+                self.assertEqual(page.locator(".ss-thumb").bounding_box()["width"], 72)
+                self.assertEqual(page.locator(".ss-thumb img").bounding_box()["height"], 70)
+                for panel in page.locator(".ca-box").all():
+                    self.assertTrue(panel.evaluate("e => e.scrollWidth <= e.clientWidth"))
+                for selector in (".lp-permission-group:last-child", ".lp-protection-watermarks", ".ss-layout aside"):
+                    right = page.locator(selector).bounding_box()
+                    first = page.locator(".lp-permission-group").first.bounding_box()
+                    self.assertAlmostEqual(first["width"], right["width"], delta=1)
+                    offset = first["width"] + 32 if width > 820 else 0
+                    self.assertAlmostEqual(right["x"], first["x"] + offset, delta=1)
+                for selector in (".lp-toggle-grid label > i", ".lp-inline-toggle > i", "[name=share_gallery]"):
+                    box = page.locator(selector).first.bounding_box()
+                    self.assertEqual((box["width"], box["height"]), (44, 24))
+                page.locator(".ss-thumb").click()
+                self.assertTrue(page.locator(".ss-dialog").is_visible())
+                page.locator("[data-close-qr]").click()
+                self.assertTrue(page.locator(".ca-save").is_hidden())
