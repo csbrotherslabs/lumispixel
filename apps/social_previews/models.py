@@ -1,0 +1,23 @@
+"""Private object receipts survive hard deletion so cleanup can be retried."""
+import uuid
+
+from django.db import models
+
+
+class Preview(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    gallery_uuid = models.UUIDField(db_index=True)
+    namespace = models.CharField(max_length=64)
+    revision = models.CharField(max_length=64)
+    created = models.DateTimeField(auto_now_add=True)
+    ready = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("namespace", "gallery_uuid"),
+                                    condition=models.Q(ready=True), name="ss1_one_live_cover")
+        ]
+
+    @property
+    def key(self):
+        return f"social-previews/v1/{self.gallery_uuid.hex}/{self.pk.hex}.jpg"

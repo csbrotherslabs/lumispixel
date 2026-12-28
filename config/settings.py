@@ -30,6 +30,7 @@ PUBLIC_BASE_URL = os.getenv("DJANGO_PUBLIC_BASE_URL", "" if DEBUG else "https://
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "storages", "apps.core.apps.CoreConfig", "apps.accounts.apps.AccountsConfig", "apps.photographers.apps.PhotographersConfig", "apps.clients.apps.ClientsConfig",
+    "apps.social_previews.apps.SocialPreviewsConfig",
     "apps.galleries.apps.GalleriesConfig", "apps.ai_engine.apps.AiEngineConfig", "apps.broker.apps.BrokerConfig", "apps.marketplace.apps.MarketplaceConfig",
     "apps.billing.apps.BillingConfig", "apps.notifications.apps.NotificationsConfig", "apps.automation.apps.AutomationConfig", "apps.dashboard.apps.DashboardConfig", "apps.internal_ops.apps.InternalOpsConfig",
     "apps.workflows.apps.WorkflowsConfig", "apps.api.apps.ApiConfig", "apps.visual_search.apps.VisualSearchConfig",
@@ -125,6 +126,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
+SOCIAL_PREVIEWS_ENABLED = env_bool("SOCIAL_PREVIEWS_ENABLED", False)
 GALLERY_STORAGE_BACKEND = os.getenv("GALLERY_STORAGE_BACKEND", "local").strip().lower()
 if GALLERY_STORAGE_BACKEND not in {"local", "b2"}:
     raise RuntimeError("GALLERY_STORAGE_BACKEND must be one of: local, b2.")
@@ -256,6 +258,7 @@ CELERY_TASK_ROUTES = {
     "apps.automation.tasks.reconcile_operational_exceptions": {"queue": "celery"},
     "apps.automation.tasks.reconcile_support_notifications": {"queue": "celery"},
     "apps.automation.tasks.*": {"queue": "automation"},
+    "apps.social_previews.tasks.*": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_photo_derivatives": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_cover_derivatives": {"queue": "media"},
     "apps.visual_search.tasks.process_face_index_job": {"queue": "visual_index"},
@@ -306,6 +309,11 @@ CELERY_BEAT_SCHEDULE = {
     "cleanup-stale-gallery-multipart-uploads": {"task": "apps.galleries.tasks.cleanup_stale_gallery_multipart_uploads", "schedule": 3600.0},
     "cleanup-gallery-storage-objects": {"task": "apps.galleries.tasks.cleanup_gallery_storage_objects", "schedule": 3600.0},
 }
+if SOCIAL_PREVIEWS_ENABLED:
+    CELERY_BEAT_SCHEDULE["reconcile-social-previews"] = {
+        "task": "apps.social_previews.tasks.reconcile", "schedule": 21600.0, "options": {"expires": 1800},
+    }
+
 IW5_AGGREGATION_ENABLED = env_bool("IW5_AGGREGATION_ENABLED", False)
 if IW5_AGGREGATION_ENABLED:
     CELERY_BEAT_SCHEDULE["iw5-executive-aggregation"] = {

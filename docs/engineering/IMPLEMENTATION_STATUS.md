@@ -2,6 +2,17 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.C · Private social preview infrastructure · 2026-12-28
+
+The owner reported SS1.B checks clean, 8 policy tests and 65 gallery tests passed. SS1.C starts at 912edfea3423 on feature/ss1-smart-social-sharing. Commerce remains separate.
+
+- apps/social_previews adds a receipt table (0001_initial) independent of gallery migrations. The receipt identifies a private JPEG by UUID and storage namespace. Receipts outlive gallery deletion for retry. Database uniqueness permits one published version per gallery and namespace. No original storage paths or credentials in the public URL.
+- Use the gallery hero upload first, then only an explicitly selected, visible, completed, tenant-owned photograph. No automatic newest-photo fallback. Render oriented 1200 × 630 JPEGs below 600,000 bytes without source metadata. Respect crop focal point and zoom, contain mode and preview watermarks. The version assumes immutable source names. Replace covers through the application, never overwrite bytes at a fixed storage key.
+- A transaction commit queues generation on the existing derivative dispatcher. Celery uses the media queue when dedicated routing is enabled. New URLs are available via apps.social_previews.service.preview_path(public_id). Anonymous GET/HEAD revalidate policy and source revision, serve private bytes with no-store, or fail closed. Disable CDN caching on this route. Third-party copies cannot be recalled. SS1.D still needs to connect metadata, with a generic fallback for unavailable covers.
+- Six-hour reconciliation scans eligible galleries and active receipts in batches of 100 for missed bulk changes, expiry, object loss and orphaned versions. Staged and retired receipts older than two hours are collected in batches of 100. Standard storage deletion does not purge provider-retained historical versions. Monitor task errors, B2 retention, worker memory and reconciliation volume before production.
+- Local setup only after approval of the target environment: apply social_previews 0001, then set SOCIAL_PREVIEWS_ENABLED=True for the web process, worker and beat. Restart them together. Run apps.social_previews.tasks.reconcile.delay() once from Django shell for an immediate backfill. The flag defaults off. Disable it and restart to stop delivery and processing. Keep receipts for cleanup. Do not drop the table with private files outstanding.
+- Validation: 15 tests passed against isolated SQLite with substitute gallery/account models, local storage and offline B2 adapter checks. Static compilation, pyflakes and isolated migration drift checks passed. Full repository PostgreSQL, live Celery/B2 and browser/platform validation remain pending. Target apps.social_previews.tests, apps.galleries.test_ss1_policy and apps.galleries.tests under config.settings_test. No CI dispatch, merge, production change or metadata activation.
+
 ## SS1.B · Sharing policy and privacy foundation · 2026-12-28
 
 Approved after SS1.A at 0b5d4802e3c4. Only feature/ss1-smart-social-sharing. No migration or CI dispatch.
