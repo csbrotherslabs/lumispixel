@@ -2014,7 +2014,7 @@ def gallery_workspace(request, pk):
             "save_team_assignments": "update", "publish_gallery": "update", "save_store": "update",
             "configure_catalog": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update", "save_settings": "update",
             "archive_gallery": "update", "duplicate_gallery": "create", "delete_gallery": "delete",
-            "save_access": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
+            "save_access": "update", "save_sharing": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
     if request.method == "POST" and request.POST.get("action") == "save_team_assignments":
         if not can_assign_gallery:
             raise PermissionDenied
@@ -2065,6 +2065,9 @@ def gallery_workspace(request, pk):
         response["Cache-Control"] = "private, no-store"
         return response
     context = _dashboard_context(request, "all_galleries", gallery.name)
+    if tab == "client-access" and request.GET.get("section") == "sharing":
+        from apps.social_previews.preferences import sharing_settings
+        return sharing_settings(request, gallery, context, _accessible_galleries(request))
     if can_assign_gallery and tab == "overview":
         members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
             user__isnull=False).select_related("user", "studio")
@@ -2245,6 +2248,9 @@ def gallery_workspace(request, pk):
             download_expiration = request.POST.get("download_expiration")
             permissions.download_expires_at = timezone.make_aware(timezone.datetime.fromisoformat(download_expiration)) if download_expiration else None
             # Store owns purchase_prints. Never overwrite it from a stale Access page.
+            # An unchanged checkbox on an older Client Access page must not undo a sharing edit.
+            if request.POST.get("original_share_gallery") == str(int(permissions.share_gallery)):
+                boolean_fields = tuple(key for key in boolean_fields if key != "share_gallery")
             access_fields = (*boolean_fields, "watermark", "watermark_density", "download_expires_at")
             permissions, _ = GalleryPermission.objects.update_or_create(
                 gallery=gallery, defaults={key: getattr(permissions, key) for key in access_fields},

@@ -21,3 +21,12 @@ class Preview(models.Model):
     @property
     def key(self):
         return f"social-previews/v1/{self.gallery_uuid.hex}/{self.pk.hex}.jpg"
+
+
+class SharingPreference(models.Model):
+    gallery = models.OneToOneField("galleries.Gallery", primary_key=True,
+                                   related_name="sharing_preferences", on_delete=models.CASCADE)
+    show_title = models.BooleanField(default=True)
+    show_cover = models.BooleanField(default=True)
+    allow_photo_sharing = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)

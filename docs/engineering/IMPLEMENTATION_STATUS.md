@@ -2,6 +2,14 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.G · Photographer sharing preferences · 2026-12-28
+
+Owner reported 112 + 7 + 8 SS1.F passes. Base d3d277dd7043 on feature/ss1-smart-social-sharing. No Commerce, CI, rollout or merge changes.
+
+- Client Access → Sharing settings opens a two-column form or a preview-first mobile layout. Scoped gallery updates lock the gallery and policies, detect stale revisions, and record changes atomically. Gallery links use the existing permission. The viewer's Copy photo link follows gallery links. File sharing independently requires the new permission plus SS1.E authorization. Watermarks, quotas and ordinary downloads retain existing rules.
+- Apply social_previews migration 0002 before serving the updated code. Existing galleries retain previous behavior without a backfill. Title and cover opt-outs apply independently to metadata. Hidden covers fail live checks even for earlier URLs. External caches can retain old cards. The studio example may use the studio cover until a current rendition exists. Public cover generation still depends on SOCIAL_PREVIEWS_ENABLED.
+- Isolated SQLite harness with substitute domain models passed 55 Django tests, 10 Chromium template checks and 8 device-controller checks. Full workspace shell, PostgreSQL concurrency, real phones and external previews remain pending. Repeat the SS1.F commands below with apps.social_previews.ss1_settings_browser added alongside apps.galleries.ss1_ui_browser.
+
 ## SS1.F · Desktop and mobile gallery sharing · 2026-12-28
 
 Owner confirmed SS1.E 12 + 97 + 8 distinct passing tests and approved five mockup boards plus both refinements. Base 2bd121e02072, feature/ss1-smart-social-sharing. No migration, flag activation, merge, Commerce changes or CI dispatch.

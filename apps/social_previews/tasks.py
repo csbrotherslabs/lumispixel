@@ -24,7 +24,7 @@ def reconcile(after=None):
         visibility="public", deleted_at__isnull=True, archived_at__isnull=True,
         status__in=("published", "delivered"), permissions__share_gallery=True,
         permissions__view_gallery=True,
-    ).filter(~Q(cover_image="") | Q(photos__is_cover=True))
+    ).exclude(sharing_preferences__show_cover=False).filter(~Q(cover_image="") | Q(photos__is_cover=True))
     live = Preview.objects.filter(namespace=namespace(), ready=True)
     if after:
         candidates = candidates.filter(public_id__gt=after)

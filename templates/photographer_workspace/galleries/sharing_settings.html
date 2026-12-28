@@ -1,0 +1,8 @@
+{% extends "photographer_workspace/base.html" %}
+{% load static %}
+{% block title %}Sharing settings | LumisPixel{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/sharing_settings.css' %}">{% endblock %}
+{% block workspace_content %}
+  {% include "photographer_workspace/galleries/sharing_form.html" %}
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/sharing_settings.js' %}" defer></script>{% endblock %}

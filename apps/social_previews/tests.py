@@ -313,3 +313,109 @@ class PreviewTests(TestCase):
         self.assertNotIn('property="og:image"', html)
         self.assertNotIn('name="twitter:image"', html)
         self.assertIn('property="og:title" content="Wedding"', html)
+
+    def test_cover_revocation_preserves_title_and_rejects_old_url(self):
+        from .models import SharingPreference
+
+        refresh(self.key)
+        url = preview_path(self.key)
+        self.assertTrue(url)
+        SharingPreference.objects.create(gallery=self.gallery, show_cover=False)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertIn("Wedding", self.card())
+        self.assertNotIn(url, self.card())
+
+    def test_title_hidden_even_in_cover_alt(self):
+        from .models import SharingPreference
+
+        SharingPreference.objects.create(gallery=self.gallery, show_title=False)
+        refresh(self.key)
+        html = self.card()
+        self.assertIn("og:image:width", html)
+        self.assertNotIn("Wedding", html)
+
+    def settings_request(self, values=None, *, editable=True, scoped=None):
+        from types import SimpleNamespace
+
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.http import HttpResponse
+
+        from .preferences import sharing_settings
+
+        factory = RequestFactory()
+        req = factory.get("/") if values is None else factory.post("/", values)
+        req.studio = self.gallery.photographer
+        req.user = req.studio.user
+        req.session = {}
+        req._messages = FallbackStorage(req)
+        req.studio_access = SimpleNamespace(membership=object(), allows_action=lambda action: editable)
+        context = {}
+
+        def partial(request, template, data, status):
+            return HttpResponse(render_to_string("photographer_workspace/galleries/sharing_form.html",
+                                                 data, request=request), status=status)
+
+        with patch("apps.social_previews.preferences.render", side_effect=partial):
+            result = sharing_settings(req, Gallery.objects.get(pk=self.gallery.pk), context,
+                                      Gallery.objects.all() if scoped is None else scoped)
+        return result, context
+
+    def test_private_settings_get_is_generic_and_read_only(self):
+        from .models import SharingPreference
+
+        Gallery.objects.filter(pk=self.gallery.pk).update(visibility="private")
+        response, context = self.settings_request(editable=False)
+        self.assertFalse(SharingPreference.objects.exists())
+        self.assertFalse(context["cover"])
+        self.assertContains(response, "LumisPixel Gallery")
+        self.assertNotContains(response, "Save changes")
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_save_and_stale_form(self):
+        from .models import SharingPreference
+
+        _, state = self.settings_request()
+        data = {"action": "save_sharing", "revision": state["revision"], "show_title": "on",
+                "watermark": "all", "visibility": "private"}
+        self.assertEqual(self.settings_request(data)[0].status_code, 302)
+        self.policy.refresh_from_db()
+        self.gallery.refresh_from_db()
+        self.assertFalse(self.policy.share_gallery)
+        self.assertEqual(self.policy.watermark, "none")
+        self.assertEqual(self.gallery.visibility, "public")
+        prefs = SharingPreference.objects.get(gallery=self.gallery)
+        self.assertTrue(prefs.show_title)
+        self.assertFalse(prefs.show_cover)
+        self.assertFalse(prefs.allow_photo_sharing)
+        self.assertEqual(self.settings_request(dict(data, share_gallery="on"))[0].status_code, 409)
+        self.policy.refresh_from_db()
+        self.assertFalse(self.policy.share_gallery)
+
+    def test_permission_and_assignment_rechecked(self):
+        from django.core.exceptions import PermissionDenied
+        from django.http import Http404
+
+        data = {"action": "save_sharing"}
+        with self.assertRaises(PermissionDenied):
+            self.settings_request(data, editable=False)
+        with self.assertRaises(Http404):
+            self.settings_request(data, scoped=Gallery.objects.none())
+
+    def test_denied_download_cannot_be_overridden(self):
+        self.policy.download_images = False
+        self.policy.save()
+        _, state = self.settings_request()
+        self.assertFalse(state["downloads_enabled"])
+        data = {"action": "save_sharing", "revision": state["revision"], "allow_photo_sharing": "on"}
+        self.assertEqual(self.settings_request(data)[0].status_code, 400)
+
+    def test_failed_activity_rolls_back_both_writes(self):
+        from .models import SharingPreference
+
+        _, state = self.settings_request()
+        with patch("apps.social_previews.preferences.log_gallery_activity", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.settings_request({"action": "save_sharing", "revision": state["revision"]})
+        self.policy.refresh_from_db()
+        self.assertTrue(self.policy.share_gallery)
+        self.assertFalse(SharingPreference.objects.exists())

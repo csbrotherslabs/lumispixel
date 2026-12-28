@@ -8,7 +8,7 @@ from django.db import DatabaseError, transaction
 from django.templatetags.static import static
 from django.urls import reverse
 
-from apps.galleries.sharing_policy import public_preview
+from apps.galleries.sharing_policy import preference, public_preview
 from apps.social_previews.links import absolute, artwork_url, gallery_url
 
 logger = logging.getLogger(__name__)
@@ -62,8 +62,8 @@ def social_preview(context, gallery=None):
         image = ""
     if gallery is not None:
         visible = public_preview(gallery)
-        title = gallery.name if visible else "LumisPixel Gallery"
-        path = _approved_path(gallery.public_id) if visible else ""
+        title = gallery.name if visible and preference(gallery, "show_title") else "LumisPixel Gallery"
+        path = _approved_path(gallery.public_id) if visible and preference(gallery, "show_cover") else ""
         return {
             "title": title,
             "description": "",

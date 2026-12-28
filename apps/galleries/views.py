@@ -239,7 +239,7 @@ def _delivery_configuration(gallery):
 
 def stable_gallery_access(request, public_id, search_results=False):
     from apps.dashboard.tenant_integrity import consistent
-    gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer", "permissions", "settings"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
+    gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer", "permissions", "sharing_preferences", "settings"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
     now = timezone.now()
     permissions, settings = _delivery_configuration(gallery)
     if gallery.expires_at and gallery.expires_at <= now:
@@ -305,7 +305,7 @@ class PrivateGalleryLoginRequired(PermissionDenied):
 def _client_gallery_access(raw_token, request):
     token_hash = AccessToken.digest(raw_token)
     token = (
-        AccessToken.objects.select_related("invitation__gallery__photographer", "invitation__gallery__permissions", "invitation__gallery__settings")
+        AccessToken.objects.select_related("invitation__gallery__photographer", "invitation__gallery__permissions", "invitation__gallery__sharing_preferences", "invitation__gallery__settings")
         .filter(token_hash=token_hash, invitation__gallery_id__in=consistent(Gallery.objects.all()).order_by().values("pk"))
         .first()
     )

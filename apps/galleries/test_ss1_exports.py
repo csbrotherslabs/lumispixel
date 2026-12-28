@@ -147,3 +147,14 @@ class PhotoSharingTests(TestCase):
         self.assertEqual(self.export().status_code, 403)
         self.assertEqual(self.export(self.owner_endpoint).status_code, 404)
         self.assertFalse(self.events.exists())
+
+    def test_studio_disables_file_sharing_without_revoking_downloads(self):
+        from apps.social_previews.models import SharingPreference
+
+        SharingPreference.objects.create(gallery=self.gallery, allow_photo_sharing=False)
+        self.assertEqual(self.export().status_code, 403)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.export(self.owner_endpoint).status_code, 403)
+        self.assertFalse(self.events.exists())
+        self.policy.refresh_from_db()
+        self.assertTrue(self.policy.download_images)

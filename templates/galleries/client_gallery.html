@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ gallery.name }} | LumisPixel</title>
+  <title>{% if can_share_gallery and gallery.visibility == "public" and gallery.sharing_preferences.show_title != False %}{{ gallery.name }}{% else %}LumisPixel Gallery{% endif %} | LumisPixel</title>
   <link rel="icon" type="image/png" href="{% static 'img/lumis_favicon_v1.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/lumis_favicon_v1.png' %}">
   <link rel="stylesheet" href="{% static 'css/client_gallery_delivery.css' %}">
@@ -60,10 +60,10 @@
               <a class="lp-photo-action lp-photo-action--comment" href="#comment-{{ photo.pk }}" aria-label="Comment" title="Comment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></svg><span class="lp-photo-action__label">Comment</span></a>
             {% endif %}
             {% if can_download and is_gallery_owner %}
-              <a hidden data-photo-download data-photo-export="{% url 'galleries:owner_gallery_share_photo' gallery.public_id photo.pk %}" href="{% url 'galleries:owner_gallery_download' gallery.public_id photo.pk %}">Download</a>
+              <a hidden data-photo-download {% if gallery.sharing_preferences.allow_photo_sharing != False %}data-photo-export="{% url 'galleries:owner_gallery_share_photo' gallery.public_id photo.pk %}"{% endif %} href="{% url 'galleries:owner_gallery_download' gallery.public_id photo.pk %}">Download</a>
               {% if can_download_originals %}<a hidden data-photo-download href="{% url 'galleries:owner_gallery_download_original' gallery.public_id photo.pk %}">Download original</a>{% endif %}
             {% elif can_download and access_token %}
-              <a class="lp-photo-action lp-photo-action--download" data-photo-download data-photo-export="{% url 'galleries:client_gallery_share_photo' access_token photo.pk %}" href="{% url 'galleries:client_gallery_download' access_token photo.pk %}" aria-label="Download" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg><span class="lp-photo-action__label">Download</span></a>
+              <a class="lp-photo-action lp-photo-action--download" data-photo-download {% if gallery.sharing_preferences.allow_photo_sharing != False %}data-photo-export="{% url 'galleries:client_gallery_share_photo' access_token photo.pk %}"{% endif %} href="{% url 'galleries:client_gallery_download' access_token photo.pk %}" aria-label="Download" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg><span class="lp-photo-action__label">Download</span></a>
               {% if can_download_originals %}
                 <a class="lp-photo-action lp-photo-action--original" data-photo-download href="{% url 'galleries:client_gallery_download_original' access_token photo.pk %}" aria-label="Download Original" title="Download Original"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="m7 16 3.5-4 2.5 2 2.5-3 2.5 5M9 9h.01"/></svg><span class="lp-photo-action__label">Original</span></a>
               {% endif %}

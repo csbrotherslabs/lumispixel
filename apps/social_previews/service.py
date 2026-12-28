@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.dashboard.tenant_integrity import consistent
 from apps.galleries.models import Gallery, GalleryPhoto
-from apps.galleries.sharing_policy import export_mark, public_preview
+from apps.galleries.sharing_policy import export_mark, preference, public_preview
 from apps.galleries.storage import gallery_photo_storage
 
 from .imaging import render
@@ -38,7 +38,7 @@ class Source:
 
 
 def resolve(gallery):
-    if not gallery or not public_preview(gallery):
+    if not gallery or not public_preview(gallery) or not preference(gallery, "show_cover"):
         return None
     photo = None
     if gallery.cover_image:
@@ -59,7 +59,7 @@ def resolve(gallery):
 
 
 def galleries():
-    return consistent(Gallery.objects.all()).select_related("photographer", "permissions")
+    return consistent(Gallery.objects.all()).select_related("photographer", "permissions", "sharing_preferences")
 
 
 def current(gallery_uuid, version=None):

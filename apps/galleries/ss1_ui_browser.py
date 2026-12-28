@@ -27,7 +27,7 @@ class SharingInterfaceTests(SimpleTestCase):
         cls.jpeg = buffer.getvalue()
 
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
-                download=True, target="", accent="#285B44"):
+                download=True, file_sharing=True, target="", accent="#285B44"):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
         stable = "https://lumispixel.example" + reverse("galleries:stable_gallery_access", args=[key])
         policy = Record(share_gallery=share, view_gallery=True, watermark="none")
@@ -35,6 +35,8 @@ class SharingInterfaceTests(SimpleTestCase):
                          status="published", archived_at=None, deleted_at=None, expires_at=None,
                          permissions=policy, photographer=Record(business_name="Samuel Photography"),
                          cover_image=True, cover_desktop_url="/cover.jpg", cover_mobile_url="/cover.jpg")
+        if not file_sharing:
+            gallery.sharing_preferences = Record(allow_photo_sharing=False, show_title=False)
         ctx = dict(request=RequestFactory().get("/"), gallery=gallery, gallery_brand="Samuel Photography",
                    permissions=policy, gallery_settings=Record(accent_color=accent), can_share_gallery=share,
                    can_download=download, remaining_downloads=remaining, is_gallery_owner=owner,
@@ -180,3 +182,14 @@ class SharingInterfaceTests(SimpleTestCase):
         p.click("[data-viewer-share]")
         self.fits(p, "[data-photo-panel]")
         self.assertTrue(p.locator('[data-photo-share-action="prepare"]').is_visible())
+
+    def test_disabled_files_keep_download_and_authorized_link(self):
+        for design in ("story", "client_gallery"):
+            with self.subTest(design=design):
+                page, _ = self.display(design, 390, file_sharing=False)
+                self.assertNotIn("Michael", page.title())
+                self.assertGreater(page.locator("[data-photo-download]").count(), 0)
+                self.assertEqual(page.locator("[data-photo-export],[data-photo-share-action]").count(), 0)
+                page.locator("#photo-4 > a").first.click()
+                page.click("[data-viewer-share]")
+                self.assertTrue(page.locator("[data-copy-photo]").is_visible())

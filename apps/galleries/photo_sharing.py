@@ -28,7 +28,7 @@ def _scope(request, token, public_id):
     if not request.user.is_authenticated:
         raise Http404
     gallery = get_object_or_404(
-        consistent(Gallery.objects.all()).select_related("photographer", "permissions", "settings"),
+        consistent(Gallery.objects.all()).select_related("photographer", "permissions", "sharing_preferences", "settings"),
         public_id=public_id, photographer__user=request.user,
         archived_at__isnull=True, deleted_at__isnull=True, status__in=["published", "delivered"],
     )

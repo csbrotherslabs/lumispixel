@@ -15,6 +15,10 @@ def allow_link(gallery, permissions):
     return active(gallery, permissions, timezone.now()) and permissions.share_gallery
 
 
+def preference(gallery, field):
+    return getattr(getattr(gallery, "sharing_preferences", None), field, True)
+
+
 def public_preview(gallery):
     return gallery.visibility == "public" and allow_link(gallery, getattr(gallery, "permissions", None))
 
@@ -41,4 +45,5 @@ def export_mark(gallery, permissions, *, preview=False):
 def photo_share_allowed(gallery, permissions, *, remaining_downloads):
     """After recipient and photo authorization. Reserve quota atomically at export."""
     return (allow_download(gallery, permissions)
+            and preference(gallery, "allow_photo_sharing")
             and (remaining_downloads is None or remaining_downloads > 0))

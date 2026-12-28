@@ -1,0 +1,40 @@
+{% load static %}
+<section class="ss-settings lp-workspace-page">
+  <a class="ss-back" href="?tab=client-access">‹ &nbsp; Client Access &nbsp; / &nbsp; {{ gallery.name }}</a>
+  <h1>Sharing settings</h1>
+  {% if conflict %}<p role="alert">Settings changed while you were editing. Review the latest values below and save again.</p>{% endif %}
+  {% if not editable %}<p role="status">You have view-only access.</p>{% endif %}
+  <form method="post" data-sharing-settings data-public="{{ eligible|yesno:'yes,no' }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_sharing">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <div class="ss-layout">
+      <fieldset {% if not editable %}disabled{% endif %}>
+        <legend>Gallery links</legend>
+        <label>Allow gallery sharing<input type="checkbox" role="switch" name="share_gallery" {% if policy.share_gallery %}checked{% endif %}></label>
+        <label>Show gallery title<input type="checkbox" role="switch" name="show_title" {% if prefs.show_title %}checked{% endif %}></label>
+        <label>Show cover photo<input type="checkbox" role="switch" name="show_cover" {% if prefs.show_cover %}checked{% endif %}></label>
+        <h2>Individual photos</h2>
+        <label><span>Allow photo sharing<small>Share a photo file without a link. Requires download permission.</small></span>
+          <input type="checkbox" role="switch" name="allow_photo_sharing" {% if downloads_enabled and prefs.allow_photo_sharing %}checked{% endif %} {% if not downloads_enabled %}disabled{% endif %}>
+        </label>
+        <div class="ss-mark">Watermark <strong>{{ policy.get_watermark_display }}</strong></div>
+      </fieldset>
+      <aside>
+        <h2>Link preview</h2>
+        <div class="ss-card" aria-live="polite">
+          {% static 'img/social/hero-ai-photography-platform-mobile-share-v1.jpg' as generic %}
+          <img alt="" data-fallback="{{ generic }}" data-cover="{{ cover }}" src="{% if eligible and policy.share_gallery and prefs.show_cover and cover %}{{ cover }}{% else %}{{ generic }}{% endif %}">
+          <strong data-name="{{ gallery.name }}">{% if eligible and policy.share_gallery and prefs.show_title %}{{ gallery.name }}{% else %}LumisPixel Gallery{% endif %}</strong>
+          <small>{{ domain }}</small>
+        </div>
+        <p><i class="bi bi-lock" aria-hidden="true"></i> Only active public galleries can show custom previews.</p>
+        {% if simulated and eligible %}<small data-example>Example only. Until a preview is ready, links use LumisPixel artwork.</small>{% endif %}
+      </aside>
+    </div>
+    {% if editable %}<footer>
+      <a class="lp-button lp-button--md" href="?tab=client-access">Cancel</a>
+      <button class="lp-button lp-button--primary lp-button--md" type="submit">Save changes</button>
+    </footer>{% endif %}
+  </form>
+</section>
