@@ -2,6 +2,15 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.D · Dynamic gallery metadata and canonical links · 2026-12-28
+
+Owner confirmed SS1.C 15/15 and regression 73/73 passed. Base f6a4270f6f11 on feature/ss1-smart-social-sharing. No Commerce changes, migrations, feature activation or manual CI dispatch.
+
+- apps/social_previews/links.py uses DJANGO_PUBLIC_BASE_URL (origin only) or Django's validated request host. Nonlocal gallery links use HTTPS. Keep the established /galleries/g/<uuid>/ address for copying, native share, QR codes, analytics, canonical and og:url. The viewer accepts a cross-origin HTTPS address only when it matches the rendered canonical URL. Preserve authenticated invitation issuance separately.
+- apps/core/templatetags/social_preview.py and templates/partials/gallery_social_preview.html use SS1.C's current rendition only for eligible public galleries. No storage or rendering work during metadata lookup. Static artwork covers disabled, pending and stale versions. Omit image tags if artwork is unavailable in the static manifest. Missing files behind valid receipts still need worker reconciliation. Private requests keep existing authentication redirects and neutral metadata where rendered.
+- Omit gallery description tags across all destinations. No crawler-specific behavior. WhatsApp recommends nonempty descriptions so preview appearance is unconfirmed. Test public staging URLs with approved fixtures and fresh versions on WhatsApp, Facebook, Messenger, Instagram DM, LinkedIn and iMessage before release. Do not expose real invitations or customer photos.
+- Validation used the actual shared partial and five template heads with isolated SQLite and substitute gallery/account models. 24 social preview tests and 8 SS1.B policy tests passed, plus eight Node handler cases, compilation, pyflakes and node --check. Full PostgreSQL regression command: python manage.py test apps.social_previews.tests apps.galleries.test_ss1_policy apps.galleries.tests --settings=config.settings_test --noinput. No live crawlers, B2 or real devices exercised. SOCIAL_PREVIEWS_ENABLED stays off by default. Disabling it keeps static cards. SS1.E is next.
+
 ## SS1.C · Private social preview infrastructure · 2026-12-28
 
 The owner reported SS1.B checks clean, 8 policy tests and 65 gallery tests passed. SS1.C starts at 912edfea3423 on feature/ss1-smart-social-sharing. Commerce remains separate.

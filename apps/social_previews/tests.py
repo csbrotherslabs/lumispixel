@@ -5,7 +5,10 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.template import Context, Template
+from django.template.loader import get_template, render_to_string
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
@@ -14,6 +17,7 @@ from apps.galleries.models import Gallery, GalleryPermission
 from apps.galleries.storage import gallery_photo_storage
 
 from .imaging import LIMIT, SIZE, render
+from .links import gallery_url
 from .models import Preview
 from .service import collect, current, namespace, preview_path, refresh
 from .tasks import reconcile
@@ -203,3 +207,109 @@ class PreviewTests(TestCase):
         self.assertEqual(backend._get_write_parameters(row.key)["ContentType"], "image/jpeg")
         with override_settings(GALLERY_STORAGE_ENVIRONMENT="prod"):
             self.assertNotEqual(namespace(), row.namespace)
+
+    def card(self):
+        request = RequestFactory().get("/galleries/access/secret-invite/?q=private-search")
+        return render_to_string("partials/gallery_social_preview.html", {"gallery": self.gallery, "request": request})
+
+    @override_settings(PUBLIC_BASE_URL="https://photos.example/")
+    def test_design_heads_share_one_canonical_and_one_versioned_jpeg(self):
+        refresh(self.key)
+        request = RequestFactory().get("/galleries/access/secret-invite/?q=private-search")
+        stable = "https://photos.example" + reverse("galleries:stable_gallery_access", args=[self.key])
+        image = "https://photos.example" + preview_path(self.key)
+        self.assertEqual(gallery_url(request, self.key), stable)
+        for design in ("designs/story", "designs/standard_filterable", "designs/masonry",
+                       "designs/cinematic", "client_gallery"):
+            with self.subTest(design=design):
+                source = get_template(f"galleries/{design}.html").template.source
+                head, end, _ = source.partition("</head>")
+                self.assertTrue(end)
+                with patch("apps.social_previews.service.gallery_photo_storage", side_effect=AssertionError):
+                    html = Template(head).render(Context({
+                        "gallery": self.gallery, "request": request, "can_share_gallery": True,
+                        "stable_gallery_url": stable,
+                    }))
+                self.assertEqual(html.count('property="og:image"'), 1)
+                self.assertIn(f'<link rel="canonical" href="{stable}">', html)
+                self.assertIn(f'property="og:url" content="{stable}"', html)
+                self.assertIn('property="og:title" content="Wedding"', html)
+                self.assertIn(f'property="og:image" content="{image}"', html)
+                self.assertIn(f'property="og:image:secure_url" content="{image}"', html)
+                self.assertIn(f'name="twitter:image" content="{image}"', html)
+                for key, value in (("type", "image/jpeg"), ("width", "1200"), ("height", "630")):
+                    self.assertIn(f'property="og:image:{key}" content="{value}"', html)
+                for denied in ("secret-invite", "private-search", "og:description", "twitter:description",
+                               "party.jpg", "signature="):
+                    self.assertNotIn(denied, html)
+
+    def test_metadata_revision_turnover(self):
+        refresh(self.key)
+        stale = preview_path(self.key)
+        self.gallery.name = 'A & B "Wedding" <party>'
+        self.gallery.save(update_fields=["name"])
+        html = self.card()
+        self.assertIn("A &amp; B &quot;Wedding&quot; &lt;party&gt;", html)
+        self.assertNotIn(stale, html)
+        self.assertNotIn("og:image:width", html)
+        refresh(self.key)
+        self.assertIn(preview_path(self.key), self.card())
+        self.assertNotIn(stale, self.card())
+
+    def test_protected_cards_do_not_lookup_receipts(self):
+        refresh(self.key)
+        for visibility in ("private", "password"):
+            self.gallery.visibility = visibility
+            with patch("apps.social_previews.service.preview_path", side_effect=AssertionError):
+                html = self.card()
+            self.assertIn('property="og:title" content="LumisPixel Gallery"', html)
+            for denied in ("Wedding", "/social/" + str(current(self.key).pk), "secret-invite", "private-search"):
+                self.assertNotIn(denied, html)
+
+    def test_sharing_disabled_hides_public_title(self):
+        self.policy.share_gallery = False
+        self.policy.save(update_fields=["share_gallery"])
+        self.gallery.refresh_from_db()
+        html = self.card()
+        self.assertNotIn("Wedding", html)
+        self.assertNotIn("og:image:width", html)
+
+    @override_settings(SOCIAL_PREVIEWS_ENABLED=False)
+    def test_flag_off_keeps_static_art_without_receipt_io(self):
+        with patch("apps.social_previews.service.preview_path", side_effect=AssertionError):
+            html = self.card()
+        self.assertIn("hero-ai-photography-platform-mobile-share-v1.jpg", html)
+        self.assertIn('property="og:title" content="Wedding"', html)
+        self.assertNotIn("og:image:width", html)
+
+    def test_receipt_query_failure_uses_static_card(self):
+        from django.db import DatabaseError
+        with patch("apps.social_previews.service.preview_path", side_effect=DatabaseError), \
+                self.assertLogs("apps.core.templatetags.social_preview", level="ERROR"):
+            self.assertIn("hero-ai-photography-platform-mobile-share-v1.jpg", self.card())
+
+    @override_settings(PUBLIC_BASE_URL="http://photos.example/")
+    def test_nonlocal_canonical_forces_https(self):
+        request = RequestFactory().get("/untrusted/?access=token")
+        self.assertEqual(gallery_url(request, self.key),
+                         "https://photos.example" + reverse("galleries:stable_gallery_access", args=[self.key]))
+
+    @override_settings(PUBLIC_BASE_URL="https://photos.example")
+    def test_card_links_to_receipt_without_storage_or_token_redirect(self):
+        from urllib.parse import urlsplit
+        refresh(self.key)
+        image = "https://photos.example" + preview_path(self.key)
+        self.assertIn(f'property="og:image" content="{image}"', self.card())
+        response = self.client.get(urlsplit(image).path)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Location", response)
+        with Image.open(BytesIO(response.content)) as jpeg:
+            self.assertEqual(jpeg.format, "JPEG")
+            self.assertEqual(jpeg.size, SIZE)
+
+    def test_missing_static_manifest_never_emits_empty_image(self):
+        with patch("apps.core.templatetags.social_preview.static", side_effect=ValueError):
+            html = self.card()
+        self.assertNotIn('property="og:image"', html)
+        self.assertNotIn('name="twitter:image"', html)
+        self.assertIn('property="og:title" content="Wedding"', html)

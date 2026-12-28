@@ -1,12 +1,34 @@
+import logging
 import random
 
-from apps.galleries.sharing_policy import public_preview
-
 from django import template
+from django.conf import settings
+from django.core.exceptions import SuspiciousFileOperation
+from django.db import DatabaseError, transaction
 from django.templatetags.static import static
 from django.urls import reverse
 
+from apps.galleries.sharing_policy import public_preview
+from apps.social_previews.links import absolute, artwork_url, gallery_url
+
+logger = logging.getLogger(__name__)
 register = template.Library()
+
+
+def _approved_path(public_id):
+    if not getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False):
+        return ""
+    from apps.social_previews.service import preview_path
+    try:
+        # A broken optional receipt query must not poison an outer transaction.
+        if transaction.get_connection().in_atomic_block:
+            with transaction.atomic():
+                return preview_path(public_id)
+        return preview_path(public_id)
+    except (DatabaseError, SuspiciousFileOperation):
+        logger.exception("Gallery preview unavailable for %s", public_id)
+        return ""
+
 
 HOMEPAGE_IMAGES = (
     "hero-ai-photography-platform-mobile",
@@ -19,7 +41,7 @@ HOMEPAGE_IMAGES = (
 @register.simple_tag(takes_context=True)
 def social_preview(context, gallery=None):
     """Expose only the selected cover, never gallery photos or invitation tokens."""
-    request = context.get("request")
+    request = context.get("request") or getattr(context, "request", None)
     if request is None:
         # Django's default 500 handler renders without request context.
         return {
@@ -38,18 +60,25 @@ def social_preview(context, gallery=None):
     except ValueError:
         # A missing manifest entry must not take down an otherwise valid page.
         image = ""
+    if gallery is not None:
+        visible = public_preview(gallery)
+        title = gallery.name if visible else "LumisPixel Gallery"
+        path = _approved_path(gallery.public_id) if visible else ""
+        return {
+            "title": title,
+            "description": "",
+            "gallery_card": True,
+            "rendition": bool(path),
+            "image": absolute(request, path) if path else artwork_url(request, image),
+            "image_alt": f"Cover of {title}" if path else "LumisPixel photography platform",
+            "url": gallery_url(request, gallery.public_id),
+        }
+
     url = request.build_absolute_uri(request.path)
     title = "LumisPixel — Create. Deliver. Grow."
     description = "Galleries, clients, bookings—one workspace."
     image_alt = "LumisPixel photography platform"
-    if gallery is not None:
-        # Only a dedicated, approved rendition may replace the static card.
-        # Never dereference a private or expiring storage URL here.
-        visible = public_preview(gallery)
-        title = gallery.name if visible else "LumisPixel Gallery"
-        description = ""
-        url = request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id]))
-    elif request.path == reverse("core:index") and request.GET.get("preview") in ("1", "2", "3", "4"):
+    if request.path == reverse("core:index") and request.GET.get("preview") in ("1", "2", "3", "4"):
         url += "?preview=" + request.GET["preview"]
     return {
         "title": title,

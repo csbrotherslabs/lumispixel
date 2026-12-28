@@ -216,7 +216,11 @@
     try {
       if (!viewer.dataset.shareUrl) throw new Error('Missing gallery link');
       const url = new URL(viewer.dataset.shareUrl, location.origin);
-      if (url.origin !== location.origin || !/\/galleries\/g\/[0-9a-f-]{36}\/$/i.test(url.pathname)) {
+      const canonical = document.querySelector('link[rel="canonical"]')?.href;
+      const approvedOrigin = url.origin === location.origin ||
+        (url.protocol === 'https:' && url.href === canonical);
+      if (!approvedOrigin || url.username || url.password ||
+          !/^\/galleries\/g\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/$/i.test(url.pathname)) {
         throw new Error('Invalid gallery link');
       }
       url.search = url.hash = '';

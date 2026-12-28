@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from django.test import SimpleTestCase, RequestFactory
+from django.test import SimpleTestCase, RequestFactory, override_settings
 from django.utils import timezone
 from PIL import Image, ImageChops
 
@@ -25,9 +25,10 @@ class SharingPolicyTests(SimpleTestCase):
             photographer=SimpleNamespace(business_name="Studio", display_name="Photographer"),
         )
 
+    @override_settings(PUBLIC_BASE_URL="", SOCIAL_PREVIEWS_ENABLED=False)
     def test_non_public_metadata_is_generic_even_for_invitation_paths(self):
         request = RequestFactory().get("/galleries/access/private-token/")
-        with patch("apps.core.templatetags.social_preview.reverse", return_value="/galleries/g/fixture/"), \
+        with patch("apps.social_previews.links.reverse", return_value="/galleries/g/fixture/"), \
                 patch("apps.core.templatetags.social_preview.static", return_value="/static/card.jpg"):
             for visibility in ("private", "password", "public"):
                 self.gallery.visibility = visibility
