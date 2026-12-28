@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.2 · Restore workspace cards during site-media testing
+
+The SS1 site session disabled gallery B2 and directed existing workspace thumbnails to absent local files. The scoped card endpoint now redirects existing cards to the signed development media variant. For SS1 Sunset Test only, an explicit cover is downscaled to a private WebP on demand because staging has no derivative worker. No change to public gateway routes, gallery credentials or Commerce. Restart the 8792 server in the site session after pulling. Isolated PostgreSQL harness passed 58 focused cases. Real development delivery and the user workspace still need visual confirmation.
+
 ## SS1.I.3.1 · Development site-media preview
 
 Base cac5a3af6. The prior session attempted to assign the existing development site bucket as gallery storage. Django refused startup. Use [the site session](SS1-I3-preview.md) for the approved public test rendition. No gallery B2 credentials, production fallback or global storage policy change. The standalone tools limit this mode to SS1 Sunset Test with an uploaded cover and a separate preview namespace. Treat the site JPEG as public. No live upload, tunnel, deployment, CI dispatch or Commerce changes.

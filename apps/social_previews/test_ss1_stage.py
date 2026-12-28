@@ -165,3 +165,62 @@ class StageTransactionTests(TransactionTestCase):
         with connection.cursor() as cursor:
             cursor.execute("SHOW transaction_read_only")
             self.assertEqual(cursor.fetchone(), ("off",))
+
+
+class SiteWorkspaceCardTests(SimpleTestCase):
+    def setUp(self):
+        import os
+
+        self.enterContext(patch.dict(os.environ, {"SS1_SITE_FIXTURE": "1"}))
+        self.enterContext(self.settings(
+            DEBUG=True, GALLERY_STORAGE_BACKEND="local", GALLERY_STORAGE_ENVIRONMENT="dev",
+            USER_UPLOAD_STORAGE_BACKEND="b2", B2_SITE_BUCKET_NAME="lumispixel-dev-site-media",
+            MEDIA_DELIVERY_BASE_URL="https://media-dev.lumispixel.com", MEDIA_SIGNING_SECRET="test",
+        ))
+        self.url = "https://media-dev.lumispixel.com/private/dev/example?variant=card"
+        self.gallery = SimpleNamespace(name="Existing", cover_image=None)
+
+    def test_existing_photo_card(self):
+        from .ss1_cards import workspace_card
+
+        response = workspace_card(self.gallery, SimpleNamespace(card_thumbnail_url=self.url))
+        self.assertEqual(response.url, self.url)
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_existing_cover_uses_thumbnail(self):
+        from .ss1_cards import workspace_card
+
+        self.gallery.cover_image = True
+        self.gallery.cover_mobile_url = self.url.replace("card", "thumbnail")
+        self.assertEqual(workspace_card(self.gallery).url, self.gallery.cover_mobile_url)
+
+    def test_other_origins_and_production_blocked(self):
+        from django.http import Http404
+        from .ss1_cards import workspace_card
+
+        with self.assertRaises(Http404):
+            workspace_card(self.gallery, SimpleNamespace(card_thumbnail_url="https://example.org/private/dev/x"))
+        for override in ({"DEBUG": False}, {"GALLERY_STORAGE_ENVIRONMENT": "prod"},
+                         {"MEDIA_DELIVERY_BASE_URL": "https://media.lumispixel.com"}):
+            with self.settings(**override), self.assertRaises(Http404):
+                workspace_card(self.gallery, SimpleNamespace(card_thumbnail_url=self.url))
+
+    def test_fixture_stream_is_bounded_and_stripped(self):
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        from .ss1_cards import workspace_card
+        from .ss1_stage import SITE_TITLE
+
+        source = BytesIO()
+        exif = Image.Exif()
+        exif[270] = "private"
+        Image.new("RGB", (2400, 1200)).save(source, "JPEG", exif=exif)
+        upload = SimpleUploadedFile("test.jpg", source.getvalue())
+        cover = SimpleNamespace(name="galleries/covers/test.jpg", open=upload.open)
+        response = workspace_card(SimpleNamespace(name=SITE_TITLE, cover_image=cover))
+        with Image.open(BytesIO(b"".join(response.streaming_content))) as result:
+            self.assertEqual(result.size, (960, 480))
+            self.assertEqual(result.format, "WEBP")
+            self.assertFalse(result.getexif())
+        response.close()

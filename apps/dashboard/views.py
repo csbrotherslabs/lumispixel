@@ -3063,7 +3063,7 @@ def gallery_thumbnail_refresh(request, pk):
 @photographer_workspace_required
 @require_GET
 def gallery_card_thumbnail(request, pk):
-    """Local-storage dev equivalent; only serve pre-generated private WebP."""
+    """Serve scoped local cards or the SS1 development thumbnail."""
     from apps.galleries.cover_derivatives import cover_media_name
     from apps.galleries.derivatives import derivative_name
     from apps.galleries.storage import gallery_photo_storage
@@ -3072,13 +3072,18 @@ def gallery_card_thumbnail(request, pk):
     if settings.GALLERY_STORAGE_BACKEND != "local":
         raise Http404
     gallery = get_object_or_404(_accessible_galleries(request).active(), pk=pk)
+    from apps.social_previews.ss1_cards import site_workspace, workspace_card
     try:
-        if gallery.cover_image:
-            name = derivative_name(cover_media_name(gallery), "thumbnail")
-        else:
+        photo = None
+        if not gallery.cover_image:
             photo = card_photo_candidates(_accessible_photos(request).filter(gallery=gallery)).first()
             if photo is None:
                 raise Http404
+        if site_workspace():
+            return workspace_card(gallery, photo)
+        if gallery.cover_image:
+            name = derivative_name(cover_media_name(gallery), "thumbnail")
+        else:
             name = derivative_name(photo.owned_file_name(), "card")
         stream = gallery_photo_storage().open(name, "rb")
     except (FileNotFoundError, SuspiciousFileOperation, ValueError):
