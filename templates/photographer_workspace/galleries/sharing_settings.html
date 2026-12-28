@@ -1,8 +1,30 @@
-{% extends "photographer_workspace/base.html" %}
 {% load static %}
-{% block title %}Sharing settings | LumisPixel{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/sharing_settings.css' %}">{% endblock %}
-{% block workspace_content %}
-  {% include "photographer_workspace/galleries/sharing_form.html" %}
-{% endblock %}
-{% block extra_js %}{{ block.super }}<script src="{% static 'js/sharing_settings.js' %}" defer></script>{% endblock %}
+<section class="ss-settings" aria-label="Sharing settings">
+  <input type="hidden" name="sharing_revision" value="{{ revision }}">
+  {% if conflict %}<p role="alert">Settings changed while you were editing. Review the latest values below and save again.</p>{% endif %}
+  {% if not editable %}<p role="status">You have view-only access.</p>{% endif %}
+    <div class="ss-layout">
+      <fieldset {% if not editable %}disabled{% endif %}>
+        <legend>Sharing permissions</legend>
+        <label>Allow gallery sharing<input type="checkbox" role="switch" name="share_gallery" {% if policy.share_gallery %}checked{% endif %}></label>
+        <label>Show gallery title<input type="checkbox" role="switch" name="show_title" {% if prefs.show_title %}checked{% endif %}></label>
+        <label>Show cover photo<input type="checkbox" role="switch" name="show_cover" {% if prefs.show_cover %}checked{% endif %}></label>
+        <h2>Individual photos</h2>
+        <label><span>Allow photo sharing<small>Share a photo file without a link. Requires download permission.</small></span>
+          <input type="checkbox" role="switch" name="allow_photo_sharing" data-saved="{{ prefs.allow_photo_sharing|yesno:'yes,no' }}" {% if downloads_enabled and prefs.allow_photo_sharing %}checked{% endif %} {% if not downloads_enabled %}disabled{% endif %}>
+        </label>
+        <div class="ss-mark">Watermark <strong data-sharing-watermark>{{ policy.get_watermark_display }}</strong></div>
+      </fieldset>
+      <aside>
+        <h2>Link preview</h2>
+        <div class="ss-card" aria-live="polite">
+          {% static 'img/social/hero-ai-photography-platform-mobile-share-v1.jpg' as generic %}
+          <img alt="" data-fallback="{{ generic }}" data-cover="{{ cover }}" src="{% if eligible and policy.share_gallery and prefs.show_cover and cover %}{{ cover }}{% else %}{{ generic }}{% endif %}">
+          <strong data-name="{{ gallery.name }}">{% if eligible and policy.share_gallery and prefs.show_title %}{{ gallery.name }}{% else %}LumisPixel Gallery{% endif %}</strong>
+          <small>{{ domain }}</small>
+        </div>
+        <p><i class="bi bi-lock" aria-hidden="true"></i> Only active public galleries can show custom previews.</p>
+        {% if simulated and eligible %}<small data-example>Example only. Until a preview is ready, links use LumisPixel artwork.</small>{% endif %}
+      </aside>
+    </div>
+</section>

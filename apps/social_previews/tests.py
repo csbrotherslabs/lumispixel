@@ -648,3 +648,55 @@ class PreviewTests(TestCase):
                 self.assertIsNone(current(self.key))
             Gallery.objects.filter(pk=self.gallery.pk).update(cover_image="")
             self.assertEqual(self.client.get(url).status_code, 404)
+
+    def submit_access(self, data):
+        from types import SimpleNamespace
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from .preferences import save_access
+
+        request = RequestFactory().post("/", data)
+        request.studio = self.gallery.photographer
+        request.user = request.studio.user
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        request.studio_access = SimpleNamespace(membership=None)
+        return save_access(request, self.gallery, Gallery.objects.filter(pk=self.gallery.pk))
+
+    def test_inline_access_and_sharing_save_once_and_reject_stale_form(self):
+        from .models import SharingPreference
+
+        _, state = self.settings_request()
+        data = {"action": "save_access", "sharing_revision": state["revision"],
+                "view_gallery": "on", "download_images": "on", "allow_photo_sharing": "on",
+                "show_cover": "on", "visibility": "private", "watermark": "preview"}
+        response = self.submit_access(data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "?tab=client-access")
+        self.gallery.refresh_from_db()
+        self.policy.refresh_from_db()
+        self.assertEqual(self.gallery.visibility, "private")
+        self.assertEqual(self.policy.watermark, "preview")
+        self.assertFalse(self.policy.share_gallery)
+        prefs = SharingPreference.objects.get(gallery=self.gallery)
+        self.assertFalse(prefs.show_title)
+        self.assertTrue(prefs.show_cover)
+        self.assertTrue(prefs.allow_photo_sharing)
+        self.assertEqual(self.submit_access(dict(data, visibility="public")).status_code, 409)
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.visibility, "private")
+
+    def test_inline_invalid_download_and_audit_failure_rollback(self):
+        from .models import SharingPreference
+
+        _, state = self.settings_request()
+        data = {"action": "save_access", "sharing_revision": state["revision"],
+                "visibility": "private", "allow_photo_sharing": "on"}
+        self.assertEqual(self.submit_access(data).status_code, 400)
+        with patch("apps.social_previews.preferences.log_gallery_activity", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.submit_access(dict(data, download_images="on"))
+        self.gallery.refresh_from_db()
+        self.policy.refresh_from_db()
+        self.assertEqual(self.gallery.visibility, "public")
+        self.assertTrue(self.policy.share_gallery)
+        self.assertFalse(SharingPreference.objects.exists())

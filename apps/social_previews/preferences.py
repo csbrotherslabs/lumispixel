@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -64,7 +64,7 @@ def save(request, gallery, scoped):
                   "show_cover": prefs.show_cover, "allow_photo_sharing": prefs.allow_photo_sharing},
     )
     messages.success(request, "Sharing settings saved.")
-    return HttpResponseRedirect("?tab=client-access&section=sharing")
+    return HttpResponseRedirect("?tab=client-access#client-share")
 
 
 @never_cache
@@ -80,15 +80,89 @@ def sharing_settings(request, gallery, context, scoped):
             return response
         gallery = get_object_or_404(scoped, pk=gallery.pk)
     policy = getattr(gallery, "permissions", None) or GalleryPermission(gallery=gallery)
+    context.update(sharing_context(request, gallery, policy), conflict=conflict)
+    return render(request, "photographer_workspace/galleries/sharing_form.html",
+                  context, status=409 if conflict else 200)
+
+
+def sharing_context(request, gallery, policy):
+    access = request.studio_access
+    editable = access.membership is None or access.allows_action("galleries.update")
     prefs = getattr(gallery, "sharing_preferences", None) or SharingPreference(gallery=gallery)
     eligible = gallery.visibility == "public" and active(gallery, policy, timezone.now())
     cover = _approved_path(gallery.public_id) if eligible else ""
-    context.update(
-        gallery=gallery, policy=policy, prefs=prefs, editable=editable, conflict=conflict,
+    return dict(
+        gallery=gallery, policy=policy, prefs=prefs, editable=editable,
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
         cover=cover or (getattr(gallery, "cover_desktop_url", "") if eligible else ""),
-        simulated=not cover,
+        simulated=not cover, sharing_today=timezone.localdate().isoformat(),
     )
-    return render(request, "photographer_workspace/galleries/sharing_settings.html",
-                  context, status=409 if conflict else 200)
+
+@transaction.atomic
+def save_access(request, gallery, scoped):
+    """Commit the whole Client Access form under the same lock as legacy sharing saves."""
+    access = request.studio_access
+    if access.membership is not None and not access.allows_action("galleries.update"):
+        raise PermissionDenied
+    gallery = get_object_or_404(
+        Gallery.objects.select_for_update().filter(pk__in=scoped.values("pk")),
+        pk=gallery.pk, photographer=request.studio,
+    )
+    permissions = (GalleryPermission.objects.select_for_update().filter(gallery=gallery).first()
+                   or GalleryPermission(gallery=gallery))
+    integrated = "sharing_revision" in request.POST
+    if integrated:
+        prefs = (SharingPreference.objects.select_for_update().filter(gallery=gallery).first()
+                 or SharingPreference(gallery=gallery))
+        if request.POST.get("sharing_revision") != revision(permissions, prefs):
+            return HttpResponse("Client access changed. Reload Client Access before saving again.", status=409)
+        if any(request.POST.getlist(key) not in ([], ["on"]) for key in FIELDS):
+            return HttpResponseBadRequest("Invalid sharing settings.")
+    try:
+        density = int(request.POST.get("watermark_density", permissions.watermark_density))
+    except (ValueError, TypeError):
+        return HttpResponseBadRequest("Choose a watermark density from 1 to 5.")
+    if not 1 <= density <= 5:
+        return HttpResponseBadRequest("Choose a watermark density from 1 to 5.")
+    permissions.watermark_density = density
+    visibility = request.POST.get("visibility")
+    if visibility in Gallery.Visibility.values:
+        gallery.visibility = visibility
+    expiration = request.POST.get("expiration_date")
+    gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
+    boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
+    for field in boolean_fields:
+        setattr(permissions, field, field in request.POST)
+    if not permissions.download_images:
+        permissions.download_originals = False
+    watermark = request.POST.get("watermark")
+    if watermark in GalleryPermission.Watermark.values:
+        permissions.watermark = watermark
+    download_expiration = request.POST.get("download_expiration")
+    permissions.download_expires_at = timezone.make_aware(timezone.datetime.fromisoformat(download_expiration)) if download_expiration else None
+    audit = {}
+    if integrated:
+        if not downloads_enabled(permissions) and "allow_photo_sharing" in request.POST:
+            return HttpResponseBadRequest("Enable downloads before sharing photo files.")
+        prefs.show_title = "show_title" in request.POST
+        prefs.show_cover = "show_cover" in request.POST
+        if downloads_enabled(permissions):
+            prefs.allow_photo_sharing = "allow_photo_sharing" in request.POST
+        prefs.save()
+        audit = {"share_gallery": permissions.share_gallery, "show_title": prefs.show_title,
+                 "show_cover": prefs.show_cover, "allow_photo_sharing": prefs.allow_photo_sharing}
+    gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
+    # Store owns purchase_prints. Never overwrite it from a stale Access page.
+    # An unchanged checkbox on an older Client Access page must not undo a sharing edit.
+    if not integrated and request.POST.get("original_share_gallery") == str(int(permissions.share_gallery)):
+        boolean_fields = tuple(key for key in boolean_fields if key != "share_gallery")
+    access_fields = (*boolean_fields, "watermark", "watermark_density", "download_expires_at")
+    permissions, _ = GalleryPermission.objects.update_or_create(
+        gallery=gallery, defaults={key: getattr(permissions, key) for key in access_fields},
+    )
+    log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
+                         description="Client access permissions were updated.", actor=request.user,
+                         related_object=permissions, metadata={"new_value": {**audit, "visibility": gallery.visibility, "watermark": permissions.watermark, "watermark_density": permissions.watermark_density}})
+    messages.success(request, "Client access settings saved.")
+    return HttpResponseRedirect("?tab=client-access")

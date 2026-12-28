@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1 · Inline sharing preferences in Client Access
+
+Base d6761f770. Gallery and photo switches plus live preview now sit inside Sharing & QR code beside the existing link and QR actions. The old GET redirects to #client-share. Client Access owns one share_gallery switch and one Save changes / Discard bar. Access policy, visibility, preferences and audit are updated in one transaction. Revision conflicts reject stale submissions. Existing sharing-only POSTs remain compatible.
+
+Isolated PostgreSQL harness with substitute domain models passed 104 checks including 11 Chromium interface checks. Tested rollback, stale settings, form payload, responsive layout and discard. Full photographer workspace verification remains pending. No migration, CI dispatch, tunnel or Commerce change.
+
 ## SS1.I.3.3 · Local media Worker delivery
 
 The reported SS1 SITE process uses http://127.0.0.1:8787 with no listener. Restore the repository's local Worker origin for signed development card variants. Uploaded covers can be downscaled directly from private upload storage in the scoped workspace. Keep the public gateway separate. The earlier production-labelled bucket diagnosis missed the documented shared bucket with separate private/dev/ and private/prod/ prefixes. Use only the read-only development Worker key. See [Worker setup](../../cloudflare/media-worker/README.md). No CI dispatch, deployment or Commerce edits.

@@ -30,8 +30,7 @@
     form.elements.download_expiration.value = '';
     form.querySelector('[name=watermark][value=preview]').checked = true;
     density.value = 3;
-    refresh();
-    update();
+    form.dispatchEvent(new Event('change', {bubbles:true}));
   });
   refresh();
   const root = form.closest('.ca');

@@ -3,26 +3,25 @@
   --muted: var(--lp-text-secondary, #596374);
   --paper: var(--lp-color-surface, white);
   --accent: var(--lp-color-brand, #d70006);
-  width: min(100%, 1080px);
-  margin: 24px auto;
+  border-top: 1px solid var(--line);
+  min-width: 0;
   color: var(--lp-text-primary, #191e28);
   overflow-wrap: anywhere;
 }
 .ss-settings * { box-sizing: border-box; }
-.ss-settings .ss-back, .ss-settings small, .ss-settings aside p {
+.ss-settings small, .ss-settings aside p {
   font-size: 14px;
   line-height: 1.5;
   color: var(--muted);
   text-decoration: none;
 }
-.ss-settings h1 { margin: 14px 0 26px; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.035em; }
-.ss-settings form, .ss-settings .ss-card {
+.ss-settings .ss-card {
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--paper);
   box-shadow: 0 4px 14px #10182807;
 }
-.ss-settings .ss-layout { display: grid; grid-template-columns: 1.12fr 1fr; padding: 4%; gap: 5%; }
+.ss-settings .ss-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); padding: 24px; gap: 28px; }
 .ss-settings fieldset { padding: 0; margin: 0; border: none; min-width: 0; }
 .ss-settings aside { min-width: 0; border-left: 1px solid var(--line); padding-left: 10%; }
 .ss-settings h2, .ss-settings legend { font-size: 20px; font-weight: 650; margin: 0 0 16px; padding: 0; color: inherit; float: none; }
@@ -49,15 +48,8 @@
 .ss-settings .ss-card img { width: 100%; aspect-ratio: 1200/630; object-fit: cover; display: block; }
 .ss-settings .ss-card strong { display: block; font-size: 19px; margin: 16px 18px 0; }
 .ss-settings .ss-card small { margin-inline: 18px; }
-.ss-settings footer { display: flex; justify-content: flex-end; gap: 16px; padding: 20px 4%; border-top: 1px solid var(--line); }
-.ss-settings footer > * { display: inline-flex; align-items: center; justify-content: center; padding: 0 22px; min-height: 46px; font: inherit; font-weight: 600; border-radius: 10px; text-decoration: none; color: inherit; }
-.ss-settings footer button { border: none; background: var(--accent); color: white; cursor: pointer; }
-.ss-settings footer button:hover { filter: brightness(.9); }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .ss-settings .ss-layout { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
   .ss-settings aside { order: -1; border: none; padding: 0 0 16px; border-bottom: 1px solid var(--line); }
   .ss-settings aside p { margin-bottom: 0; }
-  .ss-settings footer { position: sticky; bottom: 0; background: var(--paper); border-radius: 0 0 18px 18px; padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); }
-  .ss-settings footer a { display: none; }
-  .ss-settings footer button { width: 100%; }
 }

@@ -2066,6 +2066,8 @@ def gallery_workspace(request, pk):
         return response
     context = _dashboard_context(request, "all_galleries", gallery.name)
     if tab == "client-access" and request.GET.get("section") == "sharing":
+        if request.method == "GET":
+            return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=client-access#client-share")
         from apps.social_previews.preferences import sharing_settings
         return sharing_settings(request, gallery, context, _accessible_galleries(request))
     if can_assign_gallery and tab == "overview":
@@ -2224,41 +2226,8 @@ def gallery_workspace(request, pk):
                 messages.success(request, "Gallery duplicated as a draft.")
             return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=settings")
         elif action == "save_access":
-            try:
-                density = int(request.POST.get("watermark_density", permissions.watermark_density))
-            except (ValueError, TypeError):
-                return HttpResponseBadRequest("Choose a watermark density from 1 to 5.")
-            if not 1 <= density <= 5:
-                return HttpResponseBadRequest("Choose a watermark density from 1 to 5.")
-            permissions.watermark_density = density
-            visibility = request.POST.get("visibility")
-            if visibility in Gallery.Visibility.values:
-                gallery.visibility = visibility
-            expiration = request.POST.get("expiration_date")
-            gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
-            gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
-            boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
-            for field in boolean_fields:
-                setattr(permissions, field, field in request.POST)
-            if not permissions.download_images:
-                permissions.download_originals = False
-            watermark = request.POST.get("watermark")
-            if watermark in GalleryPermission.Watermark.values:
-                permissions.watermark = watermark
-            download_expiration = request.POST.get("download_expiration")
-            permissions.download_expires_at = timezone.make_aware(timezone.datetime.fromisoformat(download_expiration)) if download_expiration else None
-            # Store owns purchase_prints. Never overwrite it from a stale Access page.
-            # An unchanged checkbox on an older Client Access page must not undo a sharing edit.
-            if request.POST.get("original_share_gallery") == str(int(permissions.share_gallery)):
-                boolean_fields = tuple(key for key in boolean_fields if key != "share_gallery")
-            access_fields = (*boolean_fields, "watermark", "watermark_density", "download_expires_at")
-            permissions, _ = GalleryPermission.objects.update_or_create(
-                gallery=gallery, defaults={key: getattr(permissions, key) for key in access_fields},
-            )
-            log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
-                                 description="Client access permissions were updated.", actor=request.user,
-                                 related_object=permissions, metadata={"new_value": {"visibility": gallery.visibility, "watermark": permissions.watermark, "watermark_density": permissions.watermark_density}})
-            messages.success(request, "Client access settings saved.")
+            from apps.social_previews.preferences import save_access
+            return save_access(request, gallery, _accessible_galleries(request))
         elif action == "invite":
             from apps.galleries.invitation_views import prepare_client_gallery_invitation
             return prepare_client_gallery_invitation(request, gallery.pk)
@@ -2421,6 +2390,8 @@ def gallery_workspace(request, pk):
                                       "average": revenue / totals["paid"] if totals["paid"] else Decimal("0.00"),
                                       "products": safe_products.filter(active=True).count()})
     elif tab == "client-access":
+        from apps.social_previews.preferences import sharing_context
+        context.update(sharing_context(request, gallery, permissions))
         invitations = list(gallery.invitations.all())
         context.update({"gallery_permissions": permissions, "invitations": invitations,
                         "unsent_invitation_count": sum(i.status == GalleryInvitation.Status.NOT_SENT for i in invitations),
@@ -2431,7 +2402,7 @@ def gallery_workspace(request, pk):
                     "permission_groups": [
                         {"title": title, "items": [(field, label, icon, getattr(permissions, field)) for field, label, icon in items]}
                         for title, items in [
-                            ("Access & sharing", [("view_gallery", "View gallery", "eye"), ("share_gallery", "Share gallery", "share")]),
+                            ("Gallery access", [("view_gallery", "View gallery", "eye")]),
                             ("Downloads", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark")]),
                             ("Client feedback", [("favorite_photos", "Favorite photos", "heart"), ("comment", "Comments", "chat")]),
                         ]
