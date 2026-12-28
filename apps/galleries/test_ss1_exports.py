@@ -56,7 +56,9 @@ class ExportFixture:
         return self.client.post(url or self.endpoint, HTTP_X_PHOTO_EXPORT=str(operation or uuid4()))
 
 
-@override_settings(GALLERY_STORAGE_BACKEND="local")
+# SS1 SITE disables live exports. Exercise the enabled routes only in these test classes.
+# The rollback test explicitly overrides this to verify both disabled routes.
+@override_settings(GALLERY_STORAGE_BACKEND="local", SOCIAL_PHOTO_EXPORTS_ENABLED=True)
 class PhotoSharingTests(ExportFixture, TestCase):
     def test_file_only_no_original_even_if_requested(self):
         response = self.export(self.endpoint + "?size=original")
@@ -245,7 +247,7 @@ class PhotoSharingTests(ExportFixture, TestCase):
         self.assertEqual(self.gallery.download_count, 0)
 
 
-@override_settings(GALLERY_STORAGE_BACKEND="local")
+@override_settings(GALLERY_STORAGE_BACKEND="local", SOCIAL_PHOTO_EXPORTS_ENABLED=True)
 class ExportConcurrencyTests(ExportFixture, TransactionTestCase):
     @skipUnlessDBFeature("has_select_for_update")
     def test_two_prepared_files_compete_for_one_slot(self):

@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.2.1 · Export test isolation
+
+SS1 SITE deliberately sets SOCIAL_PHOTO_EXPORTS_ENABLED=False. The enabled-route and quota concurrency tests now explicitly activate the feature with class-scoped Django test overrides. The disabled-route test retains its method-scoped False override and checks both endpoints. No changes to runtime configuration, permissions, export guards or migrations. Rerun the six SS1.J.2 test modules in the original session. Capture full error tracebacks if any remain.
+
 ## SS1.J.2 · Social watermark customization
 
 Base 74f38c62d. Apply social_previews 0003 before using the updated app or workers. Existing preferences inherit gallery protection. No existing gallery is rewritten. Client Access → Sharing & QR code → Social watermark offers inherited, none, single studio text, profile logo and repeated text styles. Placement and size apply to single marks. Repeated text uses gallery density and custom size. Opacity spans 25–100%. The placement sample is illustrative. No separate logo upload or arbitrary URL is accepted. An unavailable logo uses studio text.
