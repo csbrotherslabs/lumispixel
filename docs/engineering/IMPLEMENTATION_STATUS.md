@@ -2,6 +2,28 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.A · Smart Social Sharing discovery · 2026-12-28
+
+Branch `feature/ss1-smart-social-sharing` started from verified dev `44570c9e5b56a7e6bacf0e292f6945556220be6b`. The Commerce branch was separate at 024ec5c54920. No open SS1 head PR at discovery. Static review only. Await owner approval before SS1.B. No functional changes, migration, remote CI dispatch or deployment.
+
+### Existing behavior and boundaries
+
+- config/urls.py and apps/galleries/urls.py expose /galleries/g/<uuid>/ separately from /galleries/access/<token>/. Keep client_gallery_share activity reporting and share_gallery permission in views.py. Share only the stable URL. Never pass invitation URLs, signed media URLs or the browser location to a share target. Keep access_views.py neutral failures and cache controls.
+- apps/core/templatetags/social_preview.py already supplies templates/partials/gallery_social_preview.html in Standard Filterable, Story, Masonry, Cinematic and the fallback viewer. It emits a description, gallery name and uploaded cover URL without its own visibility check. The stable gate also prints the name in HTML. A signed-in uninvited visitor may see it. This does not establish anonymous access. Audit login redirects, gate, title, image alt, structured data and body snippets together. Preserve homepage behavior.
+- templates/galleries/components/photo_viewer.html and static/js/client_photo_viewer.js share a gallery URL, with a location fallback to remove. Separate Share Gallery, Copy Link, Share Photo Link and Share Photo. A photo link should resolve inside the authorized gallery, handling pagination and hidden or withdrawn photos without exposing a media URL.
+- In apps/galleries/views.py the ordinary invited download without size can return source bytes, despite a separate originals permission. Review owner and bulk paths too. Verify the existing download contract with regression tests before changing it. Never reuse an unsized response for sharing. photo_downloads.py resizes but does not render the viewer watermark.
+
+### Proposed implementation and acceptance
+
+1. SS1.B centralizes preview, link and file decisions. Apply tenant integrity, publication, access, expiration, deletion, visibility, ownership and effective invitation rules at request time. Default private/password previews to generic branding. Deny unavailable media. Public previews require sharing enabled. Reuse existing settings first. A preview is public disclosure even when the gallery itself requires login.
+2. SS1.C reconciles actual viewer cover selection with card_derivatives.py. Require a permitted explicit cover, otherwise use neutral artwork. Use tasks.py media queue after commit, idempotent versioned processing, focal crop, orientation correction and metadata stripping. Target 1200 × 630 JPEG under 600 KB. Keep B2 private. Expose only the current approved rendition through an HTTPS endpoint that checks policy before delivery. Preserve media_delivery.py signature expiry. Invalidate old versions on changes, hide stale output during regeneration and integrate deletion cleanup. External copies may persist.
+3. SS1.D reuses the shared metadata partial with server-rendered absolute URLs. Keep the stable UUID address initially. No crawler privileges. Test WhatsApp-specific share URL without description against standard metadata on real devices before adopting it. A pasted generic URL has no reliable destination signal. Meta recommends a nonempty description. Never add filler or promise a particular rendering.
+4. SS1.E prepares a bounded, metadata-stripped, policy-watermarked JPEG after explicit user intent. Recheck authorization, atomic quota and expiry at export. Count one authorized export per operation, not an unobservable delivery. Keep originals off. Use a fresh user gesture for canShare and share with files only. Offer explicit save fallback, never substitute a link. Cancellation is not a delivery.
+5. SS1.F–G map workspace, Studio Library and client entry points before UI changes. Obtain desktop/mobile mockup approval, reuse workspace components and introduce only missing controls. Check keyboard, dark/light, responsive layouts and all four designs.
+6. SS1.H–I test cross-tenant isolation, private gate HTML, invitation-only access, revoked/expired links, hidden covers, governance changes, concurrent quota, watermark pixels, absence of GPS and original bytes, cancellation, unsupported browsers and cache invalidation. Compare query counts and latency against baseline. No image work during HTML rendering. Test real links on WhatsApp, Facebook, Messenger, Instagram DM, LinkedIn and iMessage with approved test media. Record platform, OS, version and screenshots. Verify Instagram separately. Defer discretionary CI until final acceptance. Rollback should disable new exports and previews while preserving neutral protected metadata and existing access gates.
+
+References: [Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews), [Apple](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages/), [Open Graph](https://ogp.me/), [Web Share](https://www.w3.org/TR/web-share/).
+
 ## Gallery overview modernization · 2026-12-27
 
 Client Access now uses a single tinted invitation expansion with inline reviews and icons for each permission. Disabling downloads clears original-file access in both the UI and save handler. Approval, retention and deletion paths remain unchanged. Isolated browser checks passed. Authenticated acceptance and consolidated CI remain pending.
