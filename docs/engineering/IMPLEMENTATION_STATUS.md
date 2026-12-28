@@ -2,6 +2,15 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.H · Automated sharing, privacy and performance qualification · 2026-12-28
+
+Owner confirmed SS1.G passing with 120 regression tests shown. Base cd5094f69cf3 on feature/ss1-smart-social-sharing. SS1.H covers the automated portion of the combined H–I plan. No migrations, CI dispatch, deployment or Commerce changes.
+
+- Added checks for private/password gate HTML, unrelated studios and foreign photos, disabled invitations, expired credentials, in-flight preference and cover revocation, mismatched rendition IDs, GPS-bearing inputs, rollback, metadata query counts and a two-session last-slot race. The race requires row locking and must pass on PostgreSQL. A skip does not qualify it.
+- To pause new file exports, set SOCIAL_PHOTO_EXPORTS_ENABLED=False and restart web processes. Default True preserves SS1.E behavior. Both file routes return uncached 404 and fresh viewers omit file preparation. Ordinary downloads and permitted links stay independent. To pause cover delivery and generation, set SOCIAL_PREVIEWS_ENABLED=False and restart web, worker and scheduler processes. This keeps the existing metadata privacy rules and does not recall files or third-party caches. Restore prior values after validation.
+- Isolated SQLite harness using substitute domain models and selected view functions passed 65 Django cases and 10 Chromium interface cases. One row-lock case skipped. Eight separate simulated device-controller checks passed. Warm metadata partial, 100 local samples per mode with a joined gallery and uploaded cover, median / p95 in ms: disabled 0.074 / 0.141, ready 1.171 / 3.099. Zero reads for protected or disabled cards. Ready uploaded cover uses two SELECTs plus savepoint management inside TestCase. Selected-photo covers require an additional lookup. These timings exclude full-page and network costs.
+- Repeat SS1.G commands on the complete test project. Require 131 regression cases including the PostgreSQL race, 10 browser cases and 8 controller cases. SS1.I still needs approved public test media, real WhatsApp, Facebook, Messenger, Instagram DM, LinkedIn and iMessage evidence, platform versions, cache behavior and screenshots. No external shares authorized or attempted.
+
 ## SS1.G · Photographer sharing preferences · 2026-12-28
 
 Owner reported 112 + 7 + 8 SS1.F passes. Base d3d277dd7043 on feature/ss1-smart-social-sharing. No Commerce, CI, rollout or merge changes.

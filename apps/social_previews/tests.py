@@ -424,3 +424,77 @@ class PreviewTests(TestCase):
         self.policy.refresh_from_db()
         self.assertTrue(self.policy.share_gallery)
         self.assertFalse(SharingPreference.objects.exists())
+
+    def test_protected_gate_has_no_gallery_or_invitation_details(self):
+        from apps.galleries.access_views import stable_gallery_access
+
+        outsider = User.objects.create_user(email="uninvited@example.com", password="testpass")
+        path = reverse("galleries:stable_gallery_access", args=[self.key])
+        for visibility in ("private", "password"):
+            with self.subTest(visibility=visibility):
+                Gallery.objects.filter(pk=self.gallery.pk).update(visibility=visibility)
+                request = RequestFactory().get(path, {"token": "never-echo-this"})
+                request.user = outsider
+                request.session = self.client.session
+                with patch("apps.social_previews.service.preview_path", side_effect=AssertionError):
+                    response = stable_gallery_access(request, self.key)
+                self.assertContains(response, "Protected gallery")
+                self.assertIn("no-store", response["Cache-Control"])
+                for secret in ("Wedding", "party.jpg", "never-echo-this", "cover@example.com"):
+                    self.assertNotContains(response, secret)
+
+    def test_metadata_query_budget_and_no_image_io(self):
+        from .service import galleries
+
+        refresh(self.key)
+        self.gallery = galleries().get(pk=self.gallery.pk)
+        # Receipt plus live gallery policy. No source reads or Pillow work in HTML.
+        with patch("apps.social_previews.service.gallery_photo_storage", side_effect=AssertionError), \
+                patch("PIL.Image.open", side_effect=AssertionError):
+            # TestCase has an outer transaction, so the receipt lookup uses a savepoint.
+            with self.assertNumQueries(4) as queries:
+                html = self.card()
+            self.assertEqual([q["sql"].split()[0].upper() for q in queries],
+                             ["SAVEPOINT", "SELECT", "SELECT", "RELEASE"])
+            self.assertIn("og:image:width", html)
+            with override_settings(SOCIAL_PREVIEWS_ENABLED=False), self.assertNumQueries(0):
+                self.assertNotIn("og:image:width", self.card())
+            self.gallery.visibility = "private"
+            with self.assertNumQueries(0):
+                self.assertNotIn("Wedding", self.card())
+
+    def test_version_cannot_be_reused_on_different_gallery(self):
+        refresh(self.key)
+        version = Preview.objects.get(ready=True, gallery_uuid=self.key).pk
+        url = reverse("galleries:social_preview", args=[uuid4(), version])
+        with patch("apps.social_previews.views.gallery_photo_storage", side_effect=AssertionError):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_cover_revoked_during_storage_read(self):
+        refresh(self.key)
+        url = preview_path(self.key)
+        original = self.storage.open
+
+        def revoke(*args, **kwargs):
+            handle = original(*args, **kwargs)
+            Gallery.objects.filter(pk=self.gallery.pk).update(visibility="private")
+            return handle
+
+        with patch("apps.social_previews.views.gallery_photo_storage") as storage:
+            storage.return_value.open.side_effect = revoke
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.content, b"")
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_roll_back_previews_without_releasing_cached_receipt(self):
+        refresh(self.key)
+        url = preview_path(self.key)
+        with override_settings(SOCIAL_PREVIEWS_ENABLED=False):
+            with self.assertNumQueries(0):
+                self.assertEqual(preview_path(self.key), "")
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertNotIn(url, self.card())
+        self.assertEqual(preview_path(self.key), url)

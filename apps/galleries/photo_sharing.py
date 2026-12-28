@@ -1,6 +1,7 @@
 """Authorize a single export. The receiving app and delivery outcome are unknown."""
 from uuid import UUID
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F
@@ -83,6 +84,8 @@ def _lock_scope(gallery, record):
 @require_POST
 @csrf_protect
 def export_photo(request, photo_id, token=None, public_id=None):
+    if not settings.SOCIAL_PHOTO_EXPORTS_ENABLED:
+        return HttpResponse(status=404)
     try:
         operation = str(UUID(request.headers.get("X-Photo-Export", "")))
     except ValueError:

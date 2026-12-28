@@ -127,6 +127,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
 SOCIAL_PREVIEWS_ENABLED = env_bool("SOCIAL_PREVIEWS_ENABLED", False)
+SOCIAL_PHOTO_EXPORTS_ENABLED = env_bool("SOCIAL_PHOTO_EXPORTS_ENABLED", True)
 GALLERY_STORAGE_BACKEND = os.getenv("GALLERY_STORAGE_BACKEND", "local").strip().lower()
 if GALLERY_STORAGE_BACKEND not in {"local", "b2"}:
     raise RuntimeError("GALLERY_STORAGE_BACKEND must be one of: local, b2.")

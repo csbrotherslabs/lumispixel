@@ -8,7 +8,7 @@
       </h2>
       <button type="button" class="lp-share-x" data-dismiss aria-label="Close photo sharing">×</button>
     </div>
-    {% if can_download and gallery.sharing_preferences.allow_photo_sharing != False %}
+    {% if can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}
     <div data-photo-info class="lp-share-row">
       <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-4 4 3 4-5 5 5"/></svg>
       <div><strong>JPEG · Up to 2048 px</strong><p>Photo only, without a link or caption.</p></div>
