@@ -339,6 +339,7 @@ class PreviewTests(TestCase):
 
         from django.contrib.messages.storage.fallback import FallbackStorage
         from django.http import HttpResponse
+        from django.middleware.csrf import get_token
 
         from .preferences import sharing_settings
 
@@ -352,8 +353,12 @@ class PreviewTests(TestCase):
         context = {}
 
         def partial(request, template, data, status):
-            return HttpResponse(render_to_string("photographer_workspace/galleries/sharing_form.html",
-                                                 data, request=request), status=status)
+            # Render only the form. The permission stub is not a workspace navigation membership.
+            token = get_token(request)
+            html = render_to_string("photographer_workspace/galleries/sharing_form.html",
+                                    {**data, "csrf_token": token})
+            self.assertIn(f'name="csrfmiddlewaretoken" value="{token}"', html)
+            return HttpResponse(html, status=status)
 
         with patch("apps.social_previews.preferences.render", side_effect=partial):
             result = sharing_settings(req, Gallery.objects.get(pk=self.gallery.pk), context,
