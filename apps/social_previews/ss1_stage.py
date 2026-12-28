@@ -30,19 +30,33 @@ class Selection:
         return f"{self.path}social/{self.version}.jpg"
 
 
-def validate_dev(profile):
+def profile_problems(profile):
+    """Return failed criteria only. Never emit database names, bucket names or keys."""
     db = profile.DATABASES["default"]
-    if not (profile.DEBUG and db["ENGINE"] == "django.db.backends.postgresql"
-            and db["NAME"] == "lumispixel-dev-pool"
-            and db["HOST"].endswith(".db.ondigitalocean.com") and str(db["PORT"]) == "25061"
-            and profile.GALLERY_STORAGE_ENVIRONMENT == "dev"
-            and profile.GALLERY_STORAGE_BACKEND == profile.USER_UPLOAD_STORAGE_BACKEND == "b2"
-            and profile.B2_ENDPOINT_URL.startswith("https://")
-            and profile.B2_BUCKET_NAME and "prod" not in profile.B2_BUCKET_NAME.lower()):
-        raise ValueError("Expected SS1 development PostgreSQL pool and development B2 settings.")
+    bucket = profile.B2_BUCKET_NAME.strip().lower()
+    checks = {
+        "development source profile (DJANGO_DEBUG)": profile.DEBUG is True,
+        "PostgreSQL engine": db["ENGINE"] == "django.db.backends.postgresql",
+        "development pool name": db["NAME"] == "lumispixel-dev-pool",
+        "DigitalOcean database host": db["HOST"].lower().endswith(".db.ondigitalocean.com"),
+        "development pool port": str(db["PORT"]) == "25061",
+        "GALLERY_STORAGE_ENVIRONMENT=dev": profile.GALLERY_STORAGE_ENVIRONMENT == "dev",
+        "GALLERY_STORAGE_BACKEND=b2": profile.GALLERY_STORAGE_BACKEND == "b2",
+        "USER_UPLOAD_STORAGE_BACKEND=b2": profile.USER_UPLOAD_STORAGE_BACKEND == "b2",
+        "B2_ENDPOINT_URL must use HTTPS": profile.B2_ENDPOINT_URL.startswith("https://"),
+        "B2_BUCKET_NAME must be set": bool(bucket),
+        "B2_BUCKET_NAME contains a production marker": "prod" not in bucket,
+    }
+    return [key for key, ok in checks.items() if not ok]
 
 
-def configure(origin, selected):
+def validate_dev(profile):
+    issues = profile_problems(profile)
+    if issues:
+        raise ValueError("SS1 profile blocked - " + ", ".join(issues))
+
+
+def configure(origin, selected, *, prepare=False):
     # Called only by the standalone entry point, before Django initializes apps.
     if settings.configured:
         raise RuntimeError("Run SS1 in its own Python process.")
@@ -52,12 +66,12 @@ def configure(origin, selected):
     options = db.setdefault("OPTIONS", {})
     if options.get("sslmode") not in ("verify-ca", "verify-full"):
         options["sslmode"] = "require"
-    options.update(application_name="ss1-card-readonly", connect_timeout=10)
+    options.update(application_name="ss1-prepare" if prepare else "ss1-card-readonly", connect_timeout=10)
     db["CONN_MAX_AGE"] = 0
     settings.DEBUG = False
     settings.ALLOWED_HOSTS = ["127.0.0.1"] if not origin else [origin.removeprefix("https://")]
     settings.PUBLIC_BASE_URL = origin or f"http://{LOCAL}"
-    settings.SOCIAL_PREVIEWS_ENABLED = bool(selected)
+    settings.SOCIAL_PREVIEWS_ENABLED = bool(selected) or prepare
     settings.SOCIAL_PHOTO_EXPORTS_ENABLED = False
     settings.EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
     settings.CELERY_BEAT_SCHEDULE = {}

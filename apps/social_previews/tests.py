@@ -577,3 +577,47 @@ class PreviewTests(TestCase):
             Gallery.objects.filter(pk=self.gallery.pk).update(visibility="private")
             for path in (item.path, item.cover):
                 self.assertEqual(invoke(app, path, host)[0], 404)
+
+    def test_ss1_operator_generates_and_reuses_verified_preview(self):
+        from contextlib import nullcontext
+
+        from .ss1_prepare import candidates, prepare
+
+        self.assertEqual(candidates(), [{"gallery": str(self.key), "title": "Wedding",
+                                         "cover_ready_for_generation": True}])
+        with patch("apps.social_previews.ss1_prepare.read_only", return_value=nullcontext()), \
+                patch("builtins.print") as output:
+            selection = prepare(self.key, "Wedding")
+            self.assertEqual(selection, prepare(self.key, "Wedding"))
+            self.assertIn("Verified generated JPEG", str(output.call_args_list))
+            self.assertIn("Verified unchanged JPEG", str(output.call_args_list))
+        self.assertEqual(Preview.objects.count(), 1)
+        self.assertEqual(selection.cover, preview_path(self.key))
+
+    def test_ss1_operator_never_publishes_private_or_unconfirmed_gallery(self):
+        from contextlib import nullcontext
+
+        from .ss1_prepare import candidates, prepare
+
+        with patch("apps.social_previews.ss1_prepare.read_only", return_value=nullcontext()), \
+                patch("apps.social_previews.service.refresh", side_effect=AssertionError):
+            with self.assertRaises(ValueError):
+                prepare(self.key, "Wrong gallery")
+            Gallery.objects.filter(pk=self.gallery.pk).update(visibility="private")
+            self.assertEqual(candidates(), [])
+            with self.assertRaises(ValueError):
+                prepare(self.key, self.gallery.name)
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.visibility, "private")
+        self.assertFalse(Preview.objects.exists())
+
+    def test_ss1_operator_refuses_corrupt_readback(self):
+        from contextlib import nullcontext
+        from django.http import HttpResponse
+
+        from .ss1_prepare import prepare
+
+        with patch("apps.social_previews.ss1_prepare.read_only", return_value=nullcontext()), \
+                patch("apps.social_previews.views.image", return_value=HttpResponse(status=404)), \
+                self.assertRaises(ValueError):
+            prepare(self.key, self.gallery.name)

@@ -2,6 +2,13 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3 · Development gallery selection and preview preparation · 2026-12-28
+
+SS1.I.2 reported 45 tests passing but startup was blocked by a production-labelled B2 gallery bucket. Base 94294e50f. The operator confirmed a separate development gallery bucket exists. [Windows session and fixture guide](SS1-I3-preview.md).
+
+- Added safe profile diagnostics, ephemeral development bucket overrides and a separate synchronous preparation CLI. No production fallback, gallery permission changes, remote CI, Commerce edits, migration or deployment. Keep the original gateway locked outside the approved session.
+- Isolated PostgreSQL harness with substitute domain models and test storage passed 91 checks including 10 Chromium interface cases. The focused suite has 51 tests. Windows child shell, real development pool and private B2 readback require operator verification. No existing gallery selected or made public. Cloudflare remains closed.
+
 ## SS1.I.2 · Restricted development preview gateway · 2026-12-28
 
 Owner reported SS1.I 133 + 10 + 8 passes at c00fe95eb. The existing pool and both B2 backends are development resources. Zero public galleries were reported. [Windows launch and rollback](SS1-I2-gateway.md).

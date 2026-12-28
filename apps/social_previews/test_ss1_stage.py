@@ -17,19 +17,65 @@ def invoke(app, path, host=LOCAL, method="GET", **extra):
 
 
 class StageTests(SimpleTestCase):
-    def test_dev_only(self):
+    def profile(self):
         db = dict(ENGINE="django.db.backends.postgresql", HOST="sample.db.ondigitalocean.com",
                   NAME="lumispixel-dev-pool", PORT="25061")
         profile = SimpleNamespace(DEBUG=True, DATABASES={"default": db},
                                   GALLERY_STORAGE_ENVIRONMENT="dev", GALLERY_STORAGE_BACKEND="b2",
                                   USER_UPLOAD_STORAGE_BACKEND="b2", B2_ENDPOINT_URL="https://example.invalid",
                                   B2_BUCKET_NAME="lumispixel-dev-gallery")
+        return profile
+
+    def test_dev_only(self):
+        profile = self.profile()
+        db = profile.DATABASES["default"]
         validate_dev(profile)
         for key, value in (("DEBUG", False), ("GALLERY_STORAGE_ENVIRONMENT", "prod"),
                            ("B2_BUCKET_NAME", "lumispixel-prod-gallery"),
                            ("DATABASES", {"default": dict(db, NAME="other")})):
             with self.subTest(key=key), patch.object(profile, key, value), self.assertRaises(ValueError):
                 validate_dev(profile)
+
+    def test_diagnostics_identify_only_failed_criteria(self):
+        profile = self.profile()
+        profile.B2_BUCKET_NAME = "private-production-name"
+        profile.B2_ENDPOINT_URL = "http://secret.invalid"
+        with self.assertRaises(ValueError) as error:
+            validate_dev(profile)
+        message = str(error.exception)
+        self.assertIn("B2_BUCKET_NAME", message)
+        self.assertIn("B2_ENDPOINT_URL", message)
+        self.assertNotIn("private-production-name", message)
+        self.assertNotIn("secret.invalid", message)
+        self.assertNotIn("PostgreSQL", message)
+
+    def test_operator_requires_distinct_development_storage(self):
+        from .ss1_prepare import validate_storage
+
+        profile = self.profile()
+        profile.B2_SITE_BUCKET_NAME = "lumispixel-dev-site"
+        profile.B2_PRIVATE_UPLOAD_BUCKET_NAME = "lumispixel-dev-private"
+        validate_storage(profile)
+        for bucket in ("unclassified", "lumispixel-prod-dev", profile.B2_SITE_BUCKET_NAME):
+            profile.B2_BUCKET_NAME = bucket
+            with self.assertRaises(ValueError):
+                validate_storage(profile)
+
+    def test_session_is_child_only_and_requires_dev_key(self):
+        from .ss1_prepare import session_environment
+
+        parent = {"B2_BUCKET_NAME": "previous", "B2_ACCESS_KEY_ID": "previous-key",
+                  "DATABASE_URL": "same-dev-database"}
+        child = session_environment(parent, "lumispixel-dev-gallery", "test-key", "test-secret")
+        self.assertEqual(parent["B2_BUCKET_NAME"], "previous")
+        self.assertNotIn("B2_SECRET_ACCESS_KEY", parent)
+        self.assertEqual(child["DATABASE_URL"], parent["DATABASE_URL"])
+        self.assertEqual(child["B2_ACCESS_KEY_ID"], "test-key")
+        self.assertEqual(child["SOCIAL_PREVIEWS_ENABLED"], "False")
+        self.assertEqual(child["CELERY_BROKER_URL"], "memory://")
+        for bucket, secret in (("production-dev", "key"), ("unclassified", "key"), ("gallery-dev", "")):
+            with self.assertRaises(ValueError):
+                session_environment(parent, bucket, "test-key", secret)
 
     def test_locked(self):
         app = gateway()
