@@ -4,6 +4,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 from apps.galleries.photo_downloads import _stamp
+from .watermarks import SocialMark, apply_mark
 
 SIZE = (1200, 630)
 LIMIT = 600_000
@@ -27,7 +28,9 @@ def render(source, *, x, y, zoom, fit, mark):
         frame = image.resize(SIZE, Image.Resampling.LANCZOS, box=(left, top, min(image.width, left + w),
                                                                   min(image.height, top + h)))
     frame.info.clear()
-    if mark:
+    if isinstance(mark, SocialMark):
+        apply_mark(frame, mark)
+    elif mark:
         _stamp(frame, *mark)
     for quality in (88, 80, 72, 60, 48, 34, 20):
         out = BytesIO()

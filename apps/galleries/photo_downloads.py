@@ -4,7 +4,8 @@ from io import BytesIO
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 
-from .sharing_policy import export_mark, photo_share_allowed
+from .sharing_policy import photo_share_allowed
+from apps.social_previews.watermarks import SocialMark, apply_mark, social_mark
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 DOWNLOAD_EDGES = {"small": 1280, "medium": 2048, "large": 3840}
@@ -36,7 +37,9 @@ def resized_download(photo, size, *, mark=None):
         except (OSError, ValueError, Image.DecompressionBombError) as exc:
             raise Http404("Image unavailable") from exc
     image.info.clear()
-    if mark:
+    if isinstance(mark, SocialMark):
+        apply_mark(image, mark)
+    elif mark:
         _stamp(image, *mark)
     output = BytesIO()
     image.save(output, format="JPEG", quality=90)
@@ -50,4 +53,4 @@ def sharing_copy(photo, gallery, permissions, *, remaining_downloads):
             or not photo.is_visible or photo.status != photo.Status.COMPLETED
             or not photo_share_allowed(gallery, permissions, remaining_downloads=remaining_downloads)):
         raise PermissionDenied
-    return resized_download(photo, "medium", mark=export_mark(gallery, permissions))
+    return resized_download(photo, "medium", mark=social_mark(gallery, permissions))

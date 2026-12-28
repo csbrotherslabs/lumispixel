@@ -6,6 +6,8 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 from playwright.sync_api import sync_playwright
 
+from .watermarks import DEFAULTS, POSITIONS, SIZES, STYLES
+
 
 class SettingsBrowserTests(SimpleTestCase):
     @classmethod
@@ -24,7 +26,8 @@ class SettingsBrowserTests(SimpleTestCase):
         self.addCleanup(self.assertEqual, errors, [])
         html = render_to_string("photographer_workspace/galleries/sharing_form.html", {
             "gallery": {"name": "Ana & Alex <Wedding>"},
-            "permissions_pending": pending,
+            "social_styles": STYLES, "social_options": DEFAULTS, "social_positions": POSITIONS,
+            "social_sizes": SIZES, "permissions_pending": pending,
             "policy": {"share_gallery": not pending, "get_watermark_display": "Preview Only"},
             "prefs": {"show_title": True, "show_cover": True, "allow_photo_sharing": True},
             "gallery_permissions": {"watermark": "preview", "watermark_density": 3},
@@ -192,3 +195,24 @@ class SettingsBrowserTests(SimpleTestCase):
             page.locator("[data-permissions-reset]").click()
             self.assertFalse(page.locator("[name=share_gallery]").is_checked())
             self.assertFalse(page.locator("[name=download_images]").is_checked())
+
+    def test_social_watermark_customization_and_discard(self):
+        for width in (1440, 390, 320):
+            page = self.display(width)
+            page.locator(".ss-watermark summary").click()
+            style = page.locator("[name=social_style]")
+            self.assertTrue(style.locator("option[value=none]").evaluate("option => option.disabled"))
+            self.assertTrue(style.locator("option[value=logo]").evaluate("option => option.disabled"))
+            style.select_option("text")
+            page.locator("[name=social_position]").select_option("br")
+            page.locator("[name=social_size]").select_option("large")
+            page.locator("[name=social_opacity]").press("ArrowLeft")
+            self.assertEqual(page.locator("[data-mark-percent]").inner_text(), "74%")
+            self.assertTrue(page.locator(".ss-watermark").evaluate("e=>e.scrollWidth <= e.clientWidth"))
+            style.select_option("repeat")
+            self.assertTrue(page.locator("[data-placement]").is_hidden())
+            self.assertEqual(page.locator(".ss-sample span").count(), 9)
+            page.get_by_text("Discard", exact=True).click()
+            page.wait_for_function("document.querySelector('.ca-save').hidden")
+            self.assertEqual(style.input_value(), "inherit")
+            self.assertTrue(page.locator("[data-mark-controls]").is_hidden())

@@ -18,7 +18,8 @@ from .analytics import track_gallery_event
 from .models import (AccessToken, Gallery, GalleryActivity, GalleryAnalyticsEvent,
                      GalleryInvitation, GalleryPermission, GalleryPhoto, GallerySettings)
 from .photo_downloads import sharing_copy
-from .sharing_policy import export_mark, photo_share_allowed
+from .sharing_policy import photo_share_allowed
+from apps.social_previews.watermarks import social_mark
 from .views import _client_gallery_access, _delivery_configuration, _session_identifier
 
 
@@ -97,7 +98,7 @@ def export_photo(request, photo_id, token=None, public_id=None):
     remaining = _remaining(gallery, config, record)
     if not photo_share_allowed(gallery, policy, remaining_downloads=remaining):
         raise PermissionDenied
-    mark = export_mark(gallery, policy)
+    mark = social_mark(gallery, policy)
     # Storage I/O and rendering stay outside the quota critical section.
     data = sharing_copy(photo, gallery, policy, remaining_downloads=remaining)
     with transaction.atomic():
@@ -107,7 +108,7 @@ def export_photo(request, photo_id, token=None, public_id=None):
                 or (record and credential.pk != record.pk)):
             raise Http404
         live = _photo(current, photo_id, lock=True)
-        if live.file.name != photo.file.name or export_mark(current, rules) != mark:
+        if live.file.name != photo.file.name or social_mark(current, rules) != mark:
             raise PermissionDenied
         if _duplicate(current, credential, operation):
             return HttpResponse(status=409)

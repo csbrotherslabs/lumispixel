@@ -17,6 +17,7 @@ from apps.galleries.sharing_policy import active, pending_access
 
 from .links import gallery_url
 from .models import SharingPreference
+from .watermarks import POSITIONS, SIZES, STYLES, logo_name, options, update_options
 
 FIELDS = ("share_gallery", "show_title", "show_cover", "allow_photo_sharing")
 
@@ -106,6 +107,8 @@ def sharing_context(request, gallery, policy):
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
         cover=cover or example, previews_enabled=getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False),
+        social_styles=STYLES, social_positions=POSITIONS, social_sizes=SIZES,
+        social_options=options(prefs), social_logo=bool(logo_name(gallery.photographer)),
         simulated=not cover, sharing_today=timezone.localdate().isoformat(),
     )
 
@@ -162,8 +165,13 @@ def save_access(request, gallery, scoped):
             prefs.show_cover = "show_cover" in request.POST
         if downloads_enabled(permissions):
             prefs.allow_photo_sharing = "allow_photo_sharing" in request.POST
+        try:
+            update_options(request.POST, prefs, gallery, permissions)
+        except ValueError as exc:
+            return HttpResponseBadRequest(str(exc))
         prefs.save()
-        audit = {"share_gallery": permissions.share_gallery, "show_title": prefs.show_title,
+        audit = {"social_watermark": prefs.social_watermark,
+                 "share_gallery": permissions.share_gallery, "show_title": prefs.show_title,
                  "show_cover": prefs.show_cover, "allow_photo_sharing": prefs.allow_photo_sharing}
     gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
     # Store owns purchase_prints. Never overwrite it from a stale Access page.

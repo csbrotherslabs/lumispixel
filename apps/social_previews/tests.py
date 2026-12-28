@@ -671,6 +671,49 @@ class PreviewTests(TestCase):
             Gallery.objects.filter(pk=self.gallery.pk).update(cover_image="")
             self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_social_mark_save_revisions_and_protection(self):
+        from .models import SharingPreference
+        from .watermarks import social_mark
+
+        refresh(self.key)
+        previous = preview_path(self.key)
+        _, state = self.settings_request()
+        data = dict(action="save_access", sharing_revision=state["revision"], share_gallery="on",
+                    show_cover="on", show_title="on", watermark="preview", social_style="text",
+                    social_position="br", social_size="large", social_opacity="60")
+        for invalid in ({"social_opacity": "0"}, {"social_style": "none"}, {"social_style": "logo"},
+                        {"social_size": "huge"}, {"social_position": "bad"}, {"watermark": "all"},
+                        {"social_style": ["text", "none"]}):
+            self.assertEqual(self.submit_access({**data, **invalid}).status_code, 400)
+        self.assertFalse(SharingPreference.objects.filter(gallery=self.gallery).exists())
+        self.assertEqual(self.submit_access(data).status_code, 302)
+        self.assertEqual(self.submit_access(data).status_code, 409)
+        self.assertEqual(self.client.get(previous).status_code, 404)
+        self.assertEqual(refresh(self.key), "generated")
+        active_path = preview_path(self.key)
+        self.assertNotEqual(previous, active_path)
+        self.assertEqual(self.client.get(active_path).status_code, 200)
+        prefs = SharingPreference.objects.get(gallery=self.gallery)
+        self.assertEqual(prefs.social_watermark["opacity"], 60)
+        prefs.social_watermark["position"] = "tl"
+        prefs.save()
+        self.assertEqual(self.client.get(active_path).status_code, 404)
+        gallery = Gallery.objects.get(pk=self.gallery.pk)
+        self.assertEqual(social_mark(gallery, gallery.permissions, preview=True).position, "tl")
+        gallery.permissions.watermark = "all"
+        from apps.galleries.sharing_policy import export_mark
+        self.assertEqual(social_mark(gallery, gallery.permissions), export_mark(gallery, gallery.permissions))
+
+    def test_inherit_does_not_replace_existing_preview(self):
+        from .models import SharingPreference
+        from .watermarks import DEFAULTS
+
+        refresh(self.key)
+        before = preview_path(self.key)
+        SharingPreference.objects.create(gallery=self.gallery, social_watermark=DEFAULTS)
+        self.assertEqual(refresh(self.key), "unchanged")
+        self.assertEqual(preview_path(self.key), before)
+
     def submit_access(self, data):
         from types import SimpleNamespace
         from django.contrib.messages.storage.fallback import FallbackStorage
@@ -836,3 +879,47 @@ class ShortGalleryURLTests(SimpleTestCase):
         self.assertIn("no-store", response["Cache-Control"])
         gate.assert_called_once_with(response.wsgi_request, key)
         self.assertEqual(response.wsgi_request.GET["photo"], "7")
+
+
+class SocialMarkRenderingTests(SimpleTestCase):
+    def test_text_position_repeat_and_logo(self):
+        from .watermarks import SocialMark, apply_mark
+
+        mark = SocialMark("Studio", 1, "text", "br", "medium", 75, "")
+        image = Image.new("RGB", SIZE)
+        apply_mark(image, mark)
+        x, y, _, _ = image.getbbox()
+        self.assertGreater(x, 600)
+        self.assertGreater(y, 315)
+        repeated = Image.new("RGB", SIZE)
+        apply_mark(repeated, mark._replace(style="repeat", density=3))
+        self.assertIsNotNone(repeated.crop((0, 0, 400, 210)).getbbox())
+        self.assertIsNotNone(repeated.crop((800, 420, 1200, 630)).getbbox())
+        payload = BytesIO()
+        Image.new("RGBA", (100, 40), "red").save(payload, "PNG")
+        with patch("apps.accounts.models.PhotographerProfile._meta.get_field") as field:
+            field.return_value.storage.open.return_value = BytesIO(payload.getvalue())
+            logo = Image.new("RGB", SIZE)
+            apply_mark(logo, mark._replace(style="logo", logo="profile.png", position="center"))
+            self.assertEqual(logo.getpixel((600, 315)), (191, 0, 0))
+            field.return_value.storage.open.return_value = BytesIO(b"corrupt")
+            fallback = Image.new("RGB", SIZE)
+            apply_mark(fallback, mark._replace(style="logo", logo="profile.png"))
+            self.assertEqual(image.tobytes(), fallback.tobytes())
+
+    def test_no_mark_only_when_permitted_and_missing_logo_uses_text(self):
+        from types import SimpleNamespace
+        from .watermarks import apply_mark, social_mark
+
+        prefs = SimpleNamespace(social_watermark={"style": "none"})
+        gallery = SimpleNamespace(photographer=SimpleNamespace(business_name="Studio"),
+                                  sharing_preferences=prefs)
+        policy = SimpleNamespace(watermark="none", watermark_density=3)
+        self.assertIsNone(social_mark(gallery, policy, preview=True))
+        policy.watermark = "preview"
+        self.assertEqual(social_mark(gallery, policy, preview=True), ("Studio", 3))
+        self.assertIsNone(social_mark(gallery, policy))
+        prefs.social_watermark = {"style": "logo"}
+        frame = Image.new("RGB", SIZE)
+        apply_mark(frame, social_mark(gallery, policy, preview=True))
+        self.assertIsNotNone(frame.getbbox())

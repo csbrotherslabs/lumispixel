@@ -29,4 +29,5 @@ class SharingPreference(models.Model):
     show_title = models.BooleanField(default=True)
     show_cover = models.BooleanField(default=True)
     allow_photo_sharing = models.BooleanField(default=True)
+    social_watermark = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

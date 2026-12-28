@@ -273,3 +273,24 @@
 #gallery-access .ss-first-save span { flex: 1 1 320px; line-height: 1.5; }
 #gallery-access .ss-first-save strong { display: block; }
 #gallery-access .ss-first-save button { min-height: 44px; }
+
+#client-share .ss-watermark { margin-top: 12px; padding: 0 14px; border: var(--rule); border-radius: 12px; }
+#client-share .ss-watermark summary { padding: 14px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
+#client-share .ss-watermark summary i { margin: 0 8px 0 4px; }
+#client-share .ss-watermark p { margin: 0 0 12px; color: var(--ss-muted); font-size: 13px; line-height: 1.5; }
+#gallery-access #client-share .ss-watermark label { min-height: 52px; flex-wrap: wrap; border: 0; }
+#client-share .ss-watermark select {
+  width: min(100%, 215px); margin-left: auto; min-height: 44px; padding: 8px;
+  background: var(--ss-paper); color: inherit; border: var(--rule); border-radius: 8px; font-size: 15px;
+}
+#client-share .ss-watermark input[type=range] { flex: 1; min-width: 70px; accent-color: var(--accent); }
+#client-share .ss-sample {
+  display: grid; height: 128px; padding: 10px; gap: 4px; margin: 8px 0 12px; overflow: hidden;
+  background: linear-gradient(145deg,#795945,#c59771 55%,#483933); border-radius: 9px;
+}
+#client-share .ss-sample span {
+  color: white; text-shadow: 0 1px 3px #151515; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@container client-settings (max-width: 440px) {
+  #client-share .ss-watermark select { width: 100%; }
+}

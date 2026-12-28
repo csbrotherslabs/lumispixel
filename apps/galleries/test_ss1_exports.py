@@ -106,6 +106,21 @@ class PhotoSharingTests(ExportFixture, TestCase):
             self.assertEqual(self.export().status_code, 404)
         self.assertFalse(self.events.exists())
 
+    def test_social_mark_change_during_render_consumes_no_quota(self):
+        from apps.social_previews.models import SharingPreference
+
+        prefs = SharingPreference.objects.create(gallery=self.gallery, social_watermark={"style": "text"})
+
+        def change(*args, **kwargs):
+            result = sharing_copy(*args, **kwargs)
+            prefs.social_watermark["opacity"] = 50
+            prefs.save()
+            return result
+
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=change):
+            self.assertEqual(self.export().status_code, 403)
+        self.assertFalse(self.events.exists())
+
     def test_watermark_change_during_render(self):
         def change(*args, **kwargs):
             result = sharing_copy(*args, **kwargs)

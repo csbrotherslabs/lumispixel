@@ -13,7 +13,34 @@
         <label><i class="bi bi-images" aria-hidden="true"></i><span>Allow photo sharing<small>Share a photo without a link. Requires photo downloads.</small></span>
           <input type="checkbox" role="switch" name="allow_photo_sharing" data-saved="{{ prefs.allow_photo_sharing|yesno:'yes,no' }}" {% if downloads_enabled and prefs.allow_photo_sharing %}checked{% endif %} {% if not downloads_enabled %}disabled{% endif %}>
         </label>
-        <div class="ss-mark"><i class="bi bi-droplet" aria-hidden="true"></i>Watermark <strong data-sharing-watermark>{{ policy.get_watermark_display }}</strong></div>
+        <div class="ss-mark"><i class="bi bi-droplet" aria-hidden="true"></i>Gallery protection <strong data-sharing-watermark>{{ policy.get_watermark_display }}</strong></div>
+        <details class="ss-watermark" data-social-mark data-logo="{{ social_logo|yesno:'yes,no' }}">
+          <summary><i class="bi bi-brush" aria-hidden="true"></i> Social watermark</summary>
+          <p>For link covers and shared photo files. Regular downloads stay unchanged.</p>
+          <label>Style
+            <select name="social_style" aria-describedby="ss-mark-help">
+              {% for key,label in social_styles %}<option value="{{ key }}" {% if social_options.style == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <div data-mark-controls>
+            <label data-placement>Position
+              <select name="social_position">
+                {% for key,label in social_positions %}<option value="{{ key }}" {% if social_options.position == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Size
+              <select name="social_size">
+                {% for key,label in social_sizes %}<option value="{{ key }}" {% if social_options.size == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Opacity
+              <input type="range" name="social_opacity" min="25" max="100" value="{{ social_options.opacity|default:75 }}">
+              <output data-mark-percent></output>
+            </label>
+            <div class="ss-sample" aria-hidden="true" data-mark-sample data-studio="{% firstof gallery.photographer.business_name gallery.photographer.display_name 'LumisPixel' %}"></div>
+          </div>
+          <p id="ss-mark-help" aria-live="polite"></p>
+        </details>
       </fieldset>
       <aside>
         <div class="ss-heading">

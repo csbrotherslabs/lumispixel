@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.2 · Social watermark customization
+
+Base 74f38c62d. Apply social_previews 0003 before using the updated app or workers. Existing preferences inherit gallery protection. No existing gallery is rewritten. Client Access → Sharing & QR code → Social watermark offers inherited, none, single studio text, profile logo and repeated text styles. Placement and size apply to single marks. Repeated text uses gallery density and custom size. Opacity spans 25–100%. The placement sample is illustrative. No separate logo upload or arbitrary URL is accepted. An unavailable logo uses studio text.
+
+Preview only requires a visible cover mark. All images always uses the existing enforced gallery watermark. Explicit social branding applies to both social covers and individual share exports. Ordinary downloads are unchanged. The mark enters the live revision and the export recheck before quota consumption. In SS1 SITE rerun --prepare for the approved fixture after changing a mark. Inspect the new version. Previous social network caches and downloaded copies are outside the application. Validate real studio storage and device output before release. No deployment or Commerce branch operation.
+
 ## SS1.J.1.1 · Malformed gallery aliases
 
 Invalid single-segment codes, including padded Base64, reach the strict decoder and return an uncached plain-text 404 before gallery authorization or template rendering. The workspace's shared 404 context previously queried pricing data. Keep ShortGalleryURLTests database-free. Valid links still delegate to the stable gallery access handler. Rerun the full project regression suite after pulling this fix.

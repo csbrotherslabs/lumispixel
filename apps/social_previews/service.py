@@ -12,7 +12,8 @@ from django.utils import timezone
 
 from apps.dashboard.tenant_integrity import consistent
 from apps.galleries.models import Gallery, GalleryPhoto
-from apps.galleries.sharing_policy import export_mark, preference, public_preview
+from apps.galleries.sharing_policy import preference, public_preview
+from .watermarks import social_mark
 from apps.galleries.storage import gallery_photo_storage
 
 from .imaging import render
@@ -75,7 +76,7 @@ def resolve(gallery):
             return None
         identity = ["photo", photo.pk, photo.owned_file_name()]
     options = dict(x=gallery.cover_position_x, y=gallery.cover_position_y, zoom=gallery.cover_zoom,
-                   fit=gallery.cover_fit, mark=export_mark(gallery, gallery.permissions, preview=True))
+                   fit=gallery.cover_fit, mark=social_mark(gallery, gallery.permissions, preview=True))
     revision = digest(["v1", gallery.public_id, gallery.photographer_id, gallery.name, identity, options])
     return Source(revision, photo, options)
 
