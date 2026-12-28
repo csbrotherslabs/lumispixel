@@ -40,7 +40,7 @@ class SettingsBrowserTests(SimpleTestCase):
             "cover": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" if eligible else "", "eligible": eligible,
             "editable": True, "downloads_enabled": eligible, "domain": "lumispixel.example",
         })
-        page.set_content('<!doctype html><meta charset="utf-8"><main class="lp-go-shell"><div id="gallery-access" class="lp-access lp-access-modern ca">'
+        page.set_content('<!doctype html><meta charset="utf-8"><body class="lp-gallery-workspace-v2"><main class="lp-go-shell"><div id="gallery-access" class="lp-access lp-access-modern ca">'
                          '<button data-open-invite></button><form id="ca-invite"></form>'
                          '<dialog id="ca-dialog"><button data-close></button></dialog>'
                          '<p class="ca-warning"></p><input type="radio" name="visibility" '
@@ -152,3 +152,22 @@ class SettingsBrowserTests(SimpleTestCase):
                 self.assertTrue(page.locator(".ss-dialog").is_visible())
                 page.locator("[data-close-qr]").click()
                 self.assertTrue(page.locator(".ca-save").is_hidden())
+
+    def test_permission_rows_and_preview_balance_in_workspace(self):
+        for width in (1442, 1519, 390):
+            with self.subTest(width=width):
+                page = self.display(width)
+                for group in page.locator(".lp-toggle-grid").all():
+                    first, second = [row.bounding_box() for row in group.locator("label").all()]
+                    self.assertGreaterEqual(second["y"], first["y"] + first["height"] - 0.5)
+                    self.assertAlmostEqual(second["x"], first["x"], delta=1)
+                    self.assertAlmostEqual(first["width"], group.bounding_box()["width"], delta=1)
+                card = page.locator(".ss-card").bounding_box()
+                heading = page.locator(".ss-heading").bounding_box()
+                self.assertAlmostEqual(card["x"], heading["x"], delta=1)
+                self.assertLessEqual(card["width"], 520)
+                if width > 820:
+                    legend = page.locator(".ss-settings legend").bounding_box()
+                    self.assertAlmostEqual(heading["y"], legend["y"], delta=1)
+                    art = page.locator(".ss-art").bounding_box()
+                    self.assertAlmostEqual(art["height"], art["width"] * 630 / 1200, delta=1)

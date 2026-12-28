@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.5.1 · Client Access alignment correction
+
+Reproduced the nested two-column permission layout at 1442px and 1519px with the workspace wrapper present. Each permission group now places one action on each row. Desktop link previews preserve the social aspect ratio at a maximum width of 520px. The browser fixture includes the workspace selector and checks row positions, heading alignment and cover proportions. No backend changes.
+
 ## SS1.I.3.5 · Client Access layout standardization
 
 Base 0d9fd4ebf. The permissions, protection and sharing panels share equal columns and stack at 820px of available form width. The QR button stays 72px with a large source and opens the existing dialog. Narrow screens use a horizontal link preview and stacked watermark controls. No backend, permission, export or URL changes.
