@@ -816,7 +816,12 @@ class ShortGalleryURLTests(SimpleTestCase):
     def test_malformed_aliases_do_not_reach_access_handler(self):
         with patch("apps.galleries.access_views.stable_gallery_access") as gate:
             for bad in ("x", "A" * 21 + "B", "A" * 23, "A" * 21 + "="):
-                self.assertEqual(self.client.get("/g/" + bad).status_code, 404)
+                with self.subTest(code=bad):
+                    response = self.client.get("/g/" + bad)
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(response.content, b"Not found")
+                    self.assertEqual(response["Content-Type"], "text/plain")
+                    self.assertIn("no-store", response["Cache-Control"])
             self.assertEqual(self.client.post("/g/" + "A" * 22).status_code, 405)
             gate.assert_not_called()
 

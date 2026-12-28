@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.1.1 · Malformed gallery aliases
+
+Invalid single-segment codes, including padded Base64, reach the strict decoder and return an uncached plain-text 404 before gallery authorization or template rendering. The workspace's shared 404 context previously queried pricing data. Keep ShortGalleryURLTests database-free. Valid links still delegate to the stable gallery access handler. Rerun the full project regression suite after pulling this fix.
+
 ## SS1.J.1 · Branded short gallery URLs
 
 Base 61e2904b3. Use /g/<22-character-code> for workspace and client gallery sharing, native handoff and generated QR codes. The alias resolves the public UUID through the existing stable access handler without a redirect service, database migration or extra lookup. The configured public origin supplies the brand. Existing URLs, canonical metadata, invitation flows and individual photo deep links remain separate. Only the selected gallery alias is accepted on the restricted gateway. See SS1-I-acceptance.md for validation. Full project, physical QR scans and external short-link testing remain pending. CI frozen, Commerce independent.

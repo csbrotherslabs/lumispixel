@@ -1,6 +1,6 @@
 import logging
 
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_safe
 
@@ -47,6 +47,7 @@ def short_gallery_access(request, code):
 
     try:
         public_id = decode_gallery_code(code)
-    except ValueError as exc:
-        raise Http404 from exc
+    except ValueError:
+        # The shared HTML 404 runs database-backed marketing context processors.
+        return HttpResponse("Not found", status=404, content_type="text/plain")
     return stable_gallery_access(request, public_id)
