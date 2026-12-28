@@ -75,6 +75,20 @@ def validate_dev(profile):
         raise ValueError("SS1 profile blocked - " + ", ".join(issues))
 
 
+def validate_storage(profile):
+    """Require positive development identification before writing any preview."""
+    validate_dev(profile)
+    if getattr(profile, "SS1_SITE_FIXTURE", False):
+        return
+    buckets = (profile.B2_BUCKET_NAME, profile.B2_SITE_BUCKET_NAME,
+               profile.B2_PRIVATE_UPLOAD_BUCKET_NAME)
+    if len(set(buckets)) != 3 or not all(
+        re.search(r"(^|[._-])dev(elopment)?([._-]|$)", bucket, re.I)
+        and "prod" not in bucket.lower() for bucket in buckets
+    ):
+        raise ValueError("Use three distinct development-labelled B2 buckets. No preview written.")
+
+
 def load_profile():
     os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
     site = os.environ.get("SS1_SITE_FIXTURE") == "1"
@@ -89,7 +103,11 @@ def configure(origin, selected, *, prepare=False):
     if settings.configured:
         raise RuntimeError("Run SS1 in its own Python process.")
     load_profile()
-    validate_dev(settings)
+    # Validate the source before hardening the runtime with DEBUG=False.
+    if prepare:
+        validate_storage(settings)
+    else:
+        validate_dev(settings)
     db = settings.DATABASES["default"]
     options = db.setdefault("OPTIONS", {})
     if options.get("sslmode") not in ("verify-ca", "verify-full"):

@@ -9,23 +9,7 @@ from django.conf import settings
 from django.http import HttpRequest
 from PIL import Image
 
-from .ss1_stage import LOCAL, Selection, configure, profile_problems, read_only, verify
-
-
-def validate_storage(profile):
-    """Require positive development identification before writing any preview."""
-    from .ss1_stage import validate_dev
-
-    validate_dev(profile)
-    if getattr(profile, "SS1_SITE_FIXTURE", False):
-        return
-    buckets = (profile.B2_BUCKET_NAME, profile.B2_SITE_BUCKET_NAME,
-               profile.B2_PRIVATE_UPLOAD_BUCKET_NAME)
-    if len(set(buckets)) != 3 or not all(
-        re.search(r"(^|[._-])dev(elopment)?([._-]|$)", bucket, re.I)
-        and "prod" not in bucket.lower() for bucket in buckets
-    ):
-        raise ValueError("Use three distinct development-labelled B2 buckets. No preview written.")
+from .ss1_stage import LOCAL, Selection, configure, profile_problems, read_only, validate_storage, verify
 
 
 def candidates():
@@ -182,7 +166,6 @@ def main():
                 rows = candidates()
             print(json.dumps(rows, indent=2) if rows else "No eligible public test galleries.")
             return
-        validate_storage(settings)
         title = input("Enter the exact title of the approved public test gallery: ")
         if not title.strip():
             parser.error("A test gallery title is required.")

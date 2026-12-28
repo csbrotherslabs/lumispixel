@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.7 · Preview preparation validation order
+
+Run development source and write-storage validation before configuring the restricted runtime. The previous second source check incorrectly rejected the runtime's required DEBUG=False. Both preparation modes retain their storage gates and run with debug and photo exports disabled. Retry --prepare in the existing SS1 SITE shell. No environment edits or permissions changes required. Live development B2 verification is pending.
+
 ## SS1.I.3.6 · Gallery permission initialization and consistency
 
 Workspace creation and both duplicate actions initialize permissions in their existing transactions. Fresh policies disable sharing and downloads. The settings duplicate receives its own public UUID. Creating a policy through the existing print permission action uses the same conservative defaults without modifying other fields on update.

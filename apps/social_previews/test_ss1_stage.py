@@ -266,3 +266,58 @@ class SiteWorkspaceCardTests(SimpleTestCase):
                        "http://127.0.0.1:8787/path", "http://127.0.0.1:65536"):
             with self.settings(MEDIA_DELIVERY_BASE_URL=origin):
                 self.assertFalse(delivery_origin())
+
+
+class PrepareCommandTests(SimpleTestCase):
+    def run_prepare(self, profile):
+        from . import ss1_prepare, ss1_stage
+
+        profile.configured = False
+        profile.STORAGES = {}
+        key = uuid4()
+        with (
+            patch.object(ss1_stage, "settings", profile),
+            patch.object(ss1_prepare, "settings", profile),
+            patch.object(ss1_stage, "load_profile"),
+            patch("django.setup"),
+            patch.object(ss1_prepare, "verify") as verify_db,
+            patch("sys.argv", ["ss1_prepare", "--prepare", str(key)]),
+            patch("builtins.input", return_value="SS1 Sunset Test"),
+            patch.object(ss1_prepare, "prepare") as generate,
+        ):
+            ss1_prepare.main()
+            verify_db.assert_called_once_with(None)
+            generate.assert_called_once_with(key, "SS1 Sunset Test")
+            self.assertFalse(profile.DEBUG)
+            self.assertTrue(profile.SOCIAL_PREVIEWS_ENABLED)
+            self.assertFalse(profile.SOCIAL_PHOTO_EXPORTS_ENABLED)
+
+    def test_site_prepare_accepts_dev_source_then_disables_debug(self):
+        from .ss1_stage import SITE_BUCKET
+
+        profile = StageTests().profile()
+        profile.SS1_SITE_FIXTURE = True
+        profile.GALLERY_STORAGE_BACKEND = "local"
+        profile.B2_ACCESS_KEY_ID = profile.B2_SECRET_ACCESS_KEY = profile.B2_BUCKET_NAME = ""
+        profile.B2_SITE_BUCKET_NAME = SITE_BUCKET
+        profile.B2_PRIVATE_UPLOAD_BUCKET_NAME = "lumispixel-dev-private"
+        self.run_prepare(profile)
+
+    def test_private_prepare_validates_source_and_bucket_separation_before_setup(self):
+        from .ss1_stage import configure
+
+        profile = StageTests().profile()
+        profile.configured = False
+        profile.B2_SITE_BUCKET_NAME = "lumispixel-dev-site"
+        profile.B2_PRIVATE_UPLOAD_BUCKET_NAME = "lumispixel-dev-private"
+        for key, value in (("DEBUG", False), ("B2_BUCKET_NAME", profile.B2_SITE_BUCKET_NAME)):
+            with (
+                patch("apps.social_previews.ss1_stage.settings", profile),
+                patch("apps.social_previews.ss1_stage.load_profile"),
+                patch.object(profile, key, value),
+                patch("django.setup") as setup,
+            ):
+                with self.assertRaises(ValueError):
+                    configure(None, None, prepare=True)
+                setup.assert_not_called()
+        self.run_prepare(profile)
