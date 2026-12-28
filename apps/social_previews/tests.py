@@ -621,3 +621,30 @@ class PreviewTests(TestCase):
                 patch("apps.social_previews.views.image", return_value=HttpResponse(status=404)), \
                 self.assertRaises(ValueError):
             prepare(self.key, self.gallery.name)
+
+    @override_settings(SS1_SITE_FIXTURE=True, B2_SITE_BUCKET_NAME="lumispixel-dev-site-media",
+                       B2_ENDPOINT_URL="https://example.invalid", B2_BUCKET_NAME="",
+                       GALLERY_STORAGE_ENVIRONMENT="dev")
+    def test_site_fixture_uses_only_site_storage_for_preview(self):
+        from django.core.files.storage import InMemoryStorage
+        from .ss1_prepare import candidates
+        from .ss1_stage import SITE_TITLE
+
+        site = InMemoryStorage()
+        with patch("apps.core.upload_storage.UploadB2Storage", return_value=site) as backend, \
+                patch("apps.social_previews.service.gallery_photo_storage", side_effect=AssertionError), \
+                patch("apps.social_previews.views.gallery_photo_storage", side_effect=AssertionError):
+            self.assertEqual(candidates(), [])
+            self.assertEqual(refresh(self.key), "unavailable")
+            Gallery.objects.filter(pk=self.gallery.pk).update(name=SITE_TITLE)
+            self.assertEqual(refresh(self.key), "generated")
+            row = current(self.key)
+            self.assertTrue(site.exists(row.key))
+            self.assertFalse(self.storage.exists(row.key))
+            url = preview_path(self.key)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            backend.assert_called_with(site=True)
+            with override_settings(SS1_SITE_FIXTURE=False):
+                self.assertIsNone(current(self.key))
+            Gallery.objects.filter(pk=self.gallery.pk).update(cover_image="")
+            self.assertEqual(self.client.get(url).status_code, 404)

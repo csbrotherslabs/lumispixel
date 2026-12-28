@@ -7,7 +7,7 @@ from django.views.decorators.http import require_safe
 from apps.galleries.storage import gallery_photo_storage
 
 from .imaging import LIMIT
-from .service import current
+from .service import current, fixture_storage, site_fixture
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,8 @@ def image(request, public_id, version):
     if not row:
         return HttpResponse(status=404)
     try:
-        with gallery_photo_storage().open(row.key, "rb") as handle:
+        storage = fixture_storage() if site_fixture() else gallery_photo_storage()
+        with storage.open(row.key, "rb") as handle:
             data = handle.read(LIMIT)
     except FileNotFoundError:
         return HttpResponse(status=404)

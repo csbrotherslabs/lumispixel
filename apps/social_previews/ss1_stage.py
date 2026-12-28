@@ -30,6 +30,10 @@ class Selection:
         return f"{self.path}social/{self.version}.jpg"
 
 
+SITE_BUCKET = "lumispixel-dev-site-media"
+SITE_TITLE = "SS1 Sunset Test"
+
+
 def profile_problems(profile):
     """Return failed criteria only. Never emit database names, bucket names or keys."""
     db = profile.DATABASES["default"]
@@ -47,6 +51,21 @@ def profile_problems(profile):
         "B2_BUCKET_NAME must be set": bool(bucket),
         "B2_BUCKET_NAME contains a production marker": "prod" not in bucket,
     }
+    if getattr(profile, "SS1_SITE_FIXTURE", False):
+        checks.pop("GALLERY_STORAGE_BACKEND=b2")
+        checks.pop("B2_BUCKET_NAME must be set")
+        checks.update({
+            "gallery B2 credentials must be disabled": (
+                profile.GALLERY_STORAGE_BACKEND == "local" and not bucket
+                and not profile.B2_ACCESS_KEY_ID and not profile.B2_SECRET_ACCESS_KEY
+            ),
+            "expected dedicated dev site media": profile.B2_SITE_BUCKET_NAME == SITE_BUCKET,
+            "expected separate development private uploads": (
+                profile.B2_PRIVATE_UPLOAD_BUCKET_NAME.startswith("lumispixel-dev-")
+                and "prod" not in profile.B2_PRIVATE_UPLOAD_BUCKET_NAME.lower()
+                and profile.B2_PRIVATE_UPLOAD_BUCKET_NAME != SITE_BUCKET
+            ),
+        })
     return [key for key, ok in checks.items() if not ok]
 
 
@@ -56,11 +75,20 @@ def validate_dev(profile):
         raise ValueError("SS1 profile blocked - " + ", ".join(issues))
 
 
+def load_profile():
+    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+    site = os.environ.get("SS1_SITE_FIXTURE") == "1"
+    if site:
+        # Windows shells may drop empty environment entries. Do not let dotenv refill them.
+        os.environ.update(B2_BUCKET_NAME="", B2_ACCESS_KEY_ID="", B2_SECRET_ACCESS_KEY="")
+    settings.SS1_SITE_FIXTURE = site
+
+
 def configure(origin, selected, *, prepare=False):
     # Called only by the standalone entry point, before Django initializes apps.
     if settings.configured:
         raise RuntimeError("Run SS1 in its own Python process.")
-    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+    load_profile()
     validate_dev(settings)
     db = settings.DATABASES["default"]
     options = db.setdefault("OPTIONS", {})

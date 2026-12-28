@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.1 · Development site-media preview
+
+Base cac5a3af6. The prior session attempted to assign the existing development site bucket as gallery storage. Django refused startup. Use [the site session](SS1-I3-preview.md) for the approved public test rendition. No gallery B2 credentials, production fallback or global storage policy change. The standalone tools limit this mode to SS1 Sunset Test with an uploaded cover and a separate preview namespace. Treat the site JPEG as public. No live upload, tunnel, deployment, CI dispatch or Commerce changes.
+
+Isolated PostgreSQL harness passed 94 checks including 54 focused cases. Site storage was simulated. Windows CMD and actual development B2 object permissions remain pending.
+
 ## SS1.I.3 · Development gallery selection and preview preparation · 2026-12-28
 
 SS1.I.2 reported 45 tests passing but startup was blocked by a production-labelled B2 gallery bucket. Base 94294e50f. The operator confirmed a separate development gallery bucket exists. [Windows session and fixture guide](SS1-I3-preview.md).

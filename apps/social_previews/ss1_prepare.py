@@ -17,6 +17,8 @@ def validate_storage(profile):
     from .ss1_stage import validate_dev
 
     validate_dev(profile)
+    if getattr(profile, "SS1_SITE_FIXTURE", False):
+        return
     buckets = (profile.B2_BUCKET_NAME, profile.B2_SITE_BUCKET_NAME,
                profile.B2_PRIVATE_UPLOAD_BUCKET_NAME)
     if len(set(buckets)) != 3 or not all(
@@ -32,6 +34,9 @@ def candidates():
 
     rows = galleries().filter(visibility="public", status__in=("published", "delivered"),
                               archived_at=None, deleted_at=None).order_by("pk")
+    if getattr(settings, "SS1_SITE_FIXTURE", False):
+        from .ss1_stage import SITE_TITLE
+        rows = rows.filter(name=SITE_TITLE)
     return [{"gallery": str(g.public_id), "title": g.name, "cover_ready_for_generation": bool(resolve(g))}
             for g in rows if public_preview(g) and preference(g, "show_title")]
 
@@ -71,11 +76,18 @@ def prepare(key, title):
     return item
 
 
-def session_environment(parent, bucket, key_id, secret):
-    """Only the child CMD and processes it starts receive these overrides."""
+def validate_candidate(bucket, site, private):
+    for reserved, role in ((site, "site media"), (private, "private uploads")):
+        if reserved and bucket.casefold() == reserved.strip().casefold():
+            raise ValueError(f"That bucket is reserved for {role}. Select a separate private development gallery bucket.")
     if not re.fullmatch(r"[a-zA-Z0-9-]{6,63}", bucket) or not re.search(
             r"(^|-)dev(elopment)?(-|$)", bucket, re.I) or "prod" in bucket.lower():
         raise ValueError("Specify the separate development-labelled gallery bucket.")
+
+
+def session_environment(parent, bucket, key_id, secret):
+    """Only the child CMD and processes it starts receive these overrides."""
+    validate_candidate(bucket, parent.get("B2_SITE_BUCKET_NAME"), parent.get("B2_PRIVATE_UPLOAD_BUCKET_NAME"))
     if not key_id.strip() or not secret.strip():
         raise ValueError("Both development B2 key fields are required.")
     return dict(parent, B2_BUCKET_NAME=bucket, B2_ACCESS_KEY_ID=key_id,
@@ -86,7 +98,27 @@ def session_environment(parent, bucket, key_id, secret):
                 DJANGO_SETTINGS_MODULE="config.settings", PROMPT="[SS1 DEV] $P$G ")
 
 
-def session():
+def prompt_bucket(profile):
+    print("Choose the private development gallery bucket in region", profile.B2_REGION)
+    print("Excluded site media bucket:", profile.B2_SITE_BUCKET_NAME)
+    print("Excluded private uploads bucket:", profile.B2_PRIVATE_UPLOAD_BUCKET_NAME)
+    bucket = input("Development gallery bucket name: ").strip()
+    validate_candidate(bucket, profile.B2_SITE_BUCKET_NAME, profile.B2_PRIVATE_UPLOAD_BUCKET_NAME)
+    return bucket
+
+
+def site_environment(parent):
+    # No gallery bucket assignment. Django's private upload backend owns the test cover.
+    return dict(parent, GALLERY_STORAGE_BACKEND="local", B2_BUCKET_NAME="",
+                B2_ACCESS_KEY_ID="", B2_SECRET_ACCESS_KEY="", SS1_SITE_FIXTURE="1",
+                SOCIAL_PREVIEWS_ENABLED="False", SOCIAL_PHOTO_EXPORTS_ENABLED="False",
+                CELERY_BROKER_URL="memory://", CELERY_RESULT_BACKEND="cache+memory://",
+                DJANGO_EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend",
+                EMAIL_DEV_LIVE_ENABLED="False", EMAIL_BREVO_PRODUCTION_ENABLED="False",
+                DJANGO_SETTINGS_MODULE="config.settings", PROMPT="[SS1 SITE] $P$G ")
+
+
+def session(site=False):
     import getpass
     import os
     import subprocess
@@ -95,13 +127,18 @@ def session():
 
     if os.name != "nt" or not sys.stdin.isatty():
         raise ValueError("Start --session from an interactive Windows Command Prompt.")
-    print("Use the private dev gallery bucket in the configured B2 region and its scoped key.")
-    bucket = input("Development gallery bucket name: ").strip()
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        key_id = getpass.getpass("Development application key ID (hidden): ").strip()
-        secret = getpass.getpass("Development application key (hidden): ").strip()
-    env = session_environment(os.environ, bucket, key_id, secret)
+    # Read the normal profile before overriding B2_BUCKET_NAME in the subprocess.
+    parent = os.environ.copy()
+    if site:
+        env = site_environment(parent)
+    else:
+        os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+        bucket = prompt_bucket(settings)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key_id = getpass.getpass("Development application key ID (hidden): ").strip()
+            secret = getpass.getpass("Development application key (hidden): ").strip()
+        env = session_environment(parent, bucket, key_id, secret)
     for module, flag in (("ss1_prepare", "--diagnose"), ("ss1_stage", "--check")):
         code = subprocess.call([sys.executable, "-m", "apps.social_previews." + module, flag], env=env)
         if code:
@@ -114,19 +151,20 @@ def session():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--site-session", action="store_true")
     action.add_argument("--session", action="store_true")
     action.add_argument("--diagnose", action="store_true")
     action.add_argument("--list", action="store_true")
     action.add_argument("--prepare", type=UUID, metavar="GALLERY_UUID")
     args = parser.parse_args()
-    if args.session:
+    if args.session or args.site_session:
         try:
-            return session()
+            return session(site=args.site_session)
         except ValueError as exc:
             parser.error(str(exc))
     if args.diagnose:
-        import os
-        os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+        from .ss1_stage import load_profile
+        load_profile()
         problems = profile_problems(settings)
         if problems:
             parser.error("SS1 profile blocked - " + ", ".join(problems))

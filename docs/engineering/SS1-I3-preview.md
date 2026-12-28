@@ -2,7 +2,19 @@
 
 The SS1.I.2 tests passed but the actual gateway refused a production-labelled default gallery bucket. Keep that refusal. Use the separate private development gallery bucket in the configured B2 region with its scoped application key. Do not reuse the production key, rename a bucket, alter production or change the shared .env. The session expects distinct dev-labelled gallery, site and private-upload buckets. Check the target and credentials in your B2 account. Name checks alone cannot establish access rights.
 
-## Windows Command Prompt
+## SS1.I.3.1 · Development site-media preview
+
+For the approved site bucket, use this command in an activated Windows Command Prompt.
+
+```cmd
+python -m apps.social_previews.ss1_prepare --site-session
+```
+
+The [SS1 SITE] child shell uses the existing site credentials for lumispixel-dev-site-media. It never assigns the site bucket to gallery storage. The original cover goes to the separate private development upload storage. Gallery B2 access is disabled in this process. The SS1 CLI uses a separate receipt namespace and writes only the generated JPEG under site/dev/social-previews/v1/. Treat that JPEG as public even if the preview gateway is stopped. Use only approved public test artwork. The gateway still checks the current gallery and version. The session checks configuration and database access, not live B2 object permissions.
+
+Skip the private gallery session command below and follow steps 1–5 in [SS1 SITE]. Use the exact name SS1 Sunset Test and an explicitly uploaded cover. Do not select an album photo or upload client originals. The normal site, private upload and gallery storage separation remains enforced. No manual key entry or .env edits are needed.
+
+## Alternative private gallery bucket session
 
 From the activated SS1 checkout, run
 
@@ -10,7 +22,7 @@ From the activated SS1 checkout, run
 python -m apps.social_previews.ss1_prepare --session
 ```
 
-Enter the development gallery bucket name, then its application key ID and application key at the hidden prompts. The helper checks profile labels and verifies both SS1 tables in a read-only transaction. It does not validate live B2 permissions until actual access. If blocked, stop and report the failed criterion only. Never share keys, environment dumps or connection strings.
+The session lists two excluded buckets and the configured region. In B2, choose a third private development bucket dedicated to gallery media in that region. If it is missing, stop before entering credentials. Enter the development gallery bucket name, then its application key ID and application key at the hidden prompts. The helper checks profile labels and verifies both SS1 tables in a read-only transaction. It does not validate live B2 permissions until actual access. If blocked, stop and report the failed criterion only. Never share keys, environment dumps or connection strings.
 
 Keep the child [SS1 DEV] shell open. The bucket and credentials are inherited by child processes only. Background work is isolated in memory, live development email is disabled, and normal preview signals remain off. Use this temporary session only for the fixture. Do not start a shared worker.
 

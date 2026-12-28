@@ -77,6 +77,41 @@ class StageTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 session_environment(parent, bucket, "test-key", secret)
 
+    def test_reserved_buckets_rejected_before_credentials(self):
+        from .ss1_prepare import prompt_bucket
+
+        profile = SimpleNamespace(B2_REGION="example", B2_SITE_BUCKET_NAME="lumispixel-dev-site-media",
+                                  B2_PRIVATE_UPLOAD_BUCKET_NAME="lumispixel-dev-private-media")
+        for name, role in ((profile.B2_SITE_BUCKET_NAME, "site media"),
+                           (profile.B2_PRIVATE_UPLOAD_BUCKET_NAME, "private uploads")):
+            with patch("builtins.input", return_value=name), patch("builtins.print"), \
+                    self.assertRaisesRegex(ValueError, role):
+                prompt_bucket(profile)
+        with patch("builtins.input", return_value="lumispixel-dev-gallery"), patch("builtins.print"):
+            self.assertEqual(prompt_bucket(profile), "lumispixel-dev-gallery")
+
+    def test_site_session_has_no_gallery_credentials(self):
+        from .ss1_prepare import site_environment, validate_storage
+
+        parent = {"B2_BUCKET_NAME": "prod", "B2_ACCESS_KEY_ID": "old", "B2_SECRET_ACCESS_KEY": "old"}
+        env = site_environment(parent)
+        self.assertEqual(env["SS1_SITE_FIXTURE"], "1")
+        self.assertEqual(parent["B2_BUCKET_NAME"], "prod")
+        profile = self.profile()
+        for field in parent:
+            self.assertEqual(env[field], "")
+            setattr(profile, field, env[field])
+        profile.SS1_SITE_FIXTURE = True
+        profile.GALLERY_STORAGE_BACKEND = env["GALLERY_STORAGE_BACKEND"]
+        profile.B2_SITE_BUCKET_NAME = "lumispixel-dev-site-media"
+        profile.B2_PRIVATE_UPLOAD_BUCKET_NAME = "lumispixel-dev-private-media"
+        validate_storage(profile)
+        for name, value in (("B2_SITE_BUCKET_NAME", "lumispixel-prod-site-media"),
+                            ("GALLERY_STORAGE_ENVIRONMENT", "prod"), ("B2_BUCKET_NAME", "dev-gallery"),
+                            ("B2_ACCESS_KEY_ID", "old"), ("B2_PRIVATE_UPLOAD_BUCKET_NAME", profile.B2_SITE_BUCKET_NAME)):
+            with patch.object(profile, name, value), self.assertRaises(ValueError):
+                validate_storage(profile)
+
     def test_locked(self):
         app = gateway()
         self.assertEqual(invoke(app, HEALTH)[2], b"SS1 locked")

@@ -19,7 +19,24 @@ from .imaging import render
 from .models import Preview
 
 
+def site_fixture():
+    return getattr(settings, "SS1_SITE_FIXTURE", False) is True
+
+
+def fixture_storage():
+    from apps.core.upload_storage import UploadB2Storage
+    from .ss1_stage import SITE_BUCKET
+
+    if (not site_fixture() or settings.GALLERY_STORAGE_ENVIRONMENT != "dev"
+            or settings.B2_SITE_BUCKET_NAME != SITE_BUCKET or settings.B2_BUCKET_NAME):
+        raise ValueError("SS1 site storage is unavailable.")
+    return UploadB2Storage(site=True)
+
+
 def namespace():
+    if site_fixture():
+        return digest(["ss1-site-fixture-v1", settings.B2_ENDPOINT_URL, settings.B2_SITE_BUCKET_NAME])
+
     backend = settings.GALLERY_STORAGE_BACKEND
     location = ([settings.B2_ENDPOINT_URL, settings.B2_BUCKET_NAME, settings.GALLERY_STORAGE_ENVIRONMENT]
                 if backend == "b2" else [str(settings.PRIVATE_MEDIA_ROOT)])
@@ -40,6 +57,11 @@ class Source:
 def resolve(gallery):
     if not gallery or not public_preview(gallery) or not preference(gallery, "show_cover"):
         return None
+    if site_fixture():
+        from .ss1_stage import SITE_TITLE
+        if (gallery.name != SITE_TITLE or not preference(gallery, "show_title")
+                or not gallery.cover_image or not gallery.cover_image.name.startswith("galleries/covers/")):
+            return None
     photo = None
     if gallery.cover_image:
         identity = ["upload", gallery.cover_image.name]
@@ -98,7 +120,7 @@ def refresh(gallery_uuid):
     gallery = galleries().filter(public_id=gallery_uuid).first()
     source = resolve(gallery)
     previous = rows.filter(ready=True).first()
-    storage = gallery_photo_storage()
+    storage = fixture_storage() if site_fixture() else gallery_photo_storage()
     if previous and source and previous.revision == source.revision and storage.exists(previous.key):
         return "unchanged"
     if previous:
@@ -126,7 +148,7 @@ def refresh(gallery_uuid):
 
 
 def collect(limit=100):
-    storage = gallery_photo_storage()
+    storage = fixture_storage() if site_fixture() else gallery_photo_storage()
     cutoff = timezone.now() - timedelta(hours=2)
     stale = Preview.objects.filter(namespace=namespace(), ready=False, created__lt=cutoff)
     failed = 0
