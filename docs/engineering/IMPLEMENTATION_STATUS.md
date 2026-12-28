@@ -2,6 +2,13 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.2 · Restricted development preview gateway · 2026-12-28
+
+Owner reported SS1.I 133 + 10 + 8 passes at c00fe95eb. The existing pool and both B2 backends are development resources. Zero public galleries were reported. [Windows launch and rollback](SS1-I2-gateway.md).
+
+- Added an opt-in standalone Waitress gateway with transaction-local PostgreSQL read-only enforcement and no regular application routing. Locked by default. A later selection pins both gallery and cover UUIDs. No configuration changes to the running dev site, no migration, no remote CI dispatch or Commerce edits.
+- Isolated PostgreSQL harness with substitute domain models passed 85 checks including 10 Chromium interface cases, the concurrent quota race, attempted-write rejection and selected-cover revocation. Waitress 3.0.2 loopback smoke passed. Real hosted pool, B2, tunnel and devices remain unverified. No live galleries were selected or modified.
+
 ## SS1.I · Cross-platform acceptance in progress · 2026-12-28
 
 Owner confirmed 131 + 10 + 8 SS1.H tests passing. Base c1020baca0cb on feature/ss1-smart-social-sharing. CI frozen. No Commerce edits, deployment, migration, flag change or external sharing.

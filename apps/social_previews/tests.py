@@ -546,3 +546,34 @@ class PreviewTests(TestCase):
                     base.replace("/g/", "/access/"), base.replace("https://", "https://user@")):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 check(url, "Example", read=unexpected)
+
+    @override_settings(PUBLIC_BASE_URL="https://ss1-fixture.trycloudflare.com")
+    def test_stage_pinned_card_and_revocation(self):
+        from contextlib import nullcontext
+
+        from .ss1_preflight import check
+        from .ss1_stage import Selection, gateway
+        from .test_ss1_stage import invoke
+
+        refresh(self.key)
+        row = current(self.key)
+        item = Selection(self.key, row.pk)
+        host = "ss1-fixture.trycloudflare.com"
+        origin = "https://" + host
+        app = gateway(item, origin)
+
+        def read(url, mime, limit):
+            self.assertTrue(url.startswith(origin + "/"))
+            status, headers, data = invoke(app, url[len(origin):], host)
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["Content-Type"].split(";")[0], mime)
+            self.assertLess(len(data), limit)
+            return data
+
+        # TestCase already owns the connection. Exercise the live policy and storage views inside it.
+        with patch("apps.social_previews.ss1_stage.read_only", return_value=nullcontext()):
+            result = check(origin + item.path, self.gallery.name, read=read)
+            self.assertEqual(result["cover_version"], str(row.pk))
+            Gallery.objects.filter(pk=self.gallery.pk).update(visibility="private")
+            for path in (item.path, item.cover):
+                self.assertEqual(invoke(app, path, host)[0], 404)
