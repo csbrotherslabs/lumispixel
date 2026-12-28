@@ -13,6 +13,7 @@ from django.utils import timezone
 from PIL import Image
 
 from apps.accounts.models import PhotographerProfile, User
+from apps.billing.models import Plan
 from .models import (AccessToken, Gallery, GalleryActivity, GalleryAnalyticsEvent,
                      GalleryInvitation, GalleryPermission, GalleryPhoto, GallerySettings)
 from .photo_downloads import sharing_copy
@@ -23,6 +24,9 @@ from .photo_test_storage import isolate_photo_storage
 class ExportFixture:
     def setUp(self):
         isolate_photo_storage(self)
+        # TransactionTestCase flushes migration data between tests. Profile creation
+        # provisions a subscription through the real billing signal.
+        Plan.objects.get_or_create(code="free", defaults={"name": "Free", "is_active": True})
         self.owner = User.objects.create_user(email="studio@example.com", password="testpass")
         studio = PhotographerProfile.objects.create(user=self.owner, slug="export-studio")
         self.gallery = Gallery.objects.create(photographer=studio, name="Private", slug="export",

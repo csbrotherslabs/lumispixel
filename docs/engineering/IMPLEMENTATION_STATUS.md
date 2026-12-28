@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.2.2 · Export fixture billing prerequisite
+
+The export fixture creates the free plan if absent before constructing a photographer profile. Transaction-test flushes can remove the migration seed. This keeps the real subscription signal and quota race intact without editing existing plans or touching runtime billing. Verified the missing-plan failure in an isolated PostgreSQL harness with the repository billing models, services and provisioning signal, then passed all 20 export tests starting with an empty catalog.
+
 ## SS1.J.2.1 · Export test isolation
 
 SS1 SITE deliberately sets SOCIAL_PHOTO_EXPORTS_ENABLED=False. The enabled-route and quota concurrency tests now explicitly activate the feature with class-scoped Django test overrides. The disabled-route test retains its method-scoped False override and checks both endpoints. No changes to runtime configuration, permissions, export guards or migrations. Rerun the six SS1.J.2 test modules in the original session. Capture full error tracebacks if any remain.
