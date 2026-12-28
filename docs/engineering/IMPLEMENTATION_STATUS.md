@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.2.1 · Live social watermark editor
+
+The Client Access editor requests private, non-cacheable layers once on first use. The scoped workspace GET checks studio ownership, editing access and saved public cover eligibility. It returns the existing workspace preview URL and transparent artwork. A separate 1200 × 630 canvas draws the draft from that clean derivative, never over the generated social JPEG. The slider, position, scale, density, discard and expanded dialog run locally. The normal save and regeneration path remains authoritative. Browser resampling, source resolution and final JPEG encoding may differ.
+
+Verify with SS1 Sunset Test on port 8792. Open Social watermark, adjust placement and opacity, check repeated and inherited modes, enlarge and close with Escape, then discard. Confirm the shared JPEG stays unchanged until a save and regeneration. Test phone scrolling with the studio header and save bar present. No migration, CI, deployment or Commerce change.
+
 ## SS1.J.2.2 · Export fixture billing prerequisite
 
 The export fixture creates the free plan if absent before constructing a photographer profile. Transaction-test flushes can remove the migration seed. This keeps the real subscription signal and quota race intact without editing existing plans or touching runtime billing. Verified the missing-plan failure in an isolated PostgreSQL harness with the repository billing models, services and provisioning signal, then passed all 20 export tests starting with an empty catalog.

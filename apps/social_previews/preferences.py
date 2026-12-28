@@ -87,6 +87,17 @@ def sharing_settings(request, gallery, context, scoped):
                   context, status=409 if conflict else 200)
 
 
+def studio_image(gallery):
+    if settings.DEBUG and getattr(gallery, "cover_image", None):
+        from .ss1_cards import site_workspace
+
+        if site_workspace():
+            from apps.dashboard.workspace_links import reverse
+
+            return reverse("photographer_workspace:gallery_card_thumbnail", args=[gallery.pk])
+    return getattr(gallery, "cover_desktop_url", "")
+
+
 def sharing_context(request, gallery, policy):
     access = request.studio_access
     editable = access.membership is None or access.allows_action("galleries.update")
@@ -94,14 +105,7 @@ def sharing_context(request, gallery, policy):
     pending = policy._state.adding
     eligible = not pending and gallery.visibility == "public" and active(gallery, policy, timezone.now())
     cover = _approved_path(gallery.public_id) if eligible else ""
-    example = getattr(gallery, "cover_desktop_url", "") if eligible and not cover else ""
-    if eligible and not cover and settings.DEBUG and getattr(gallery, "cover_image", None):
-        from .ss1_cards import site_workspace
-
-        if site_workspace():
-            from apps.dashboard.workspace_links import reverse
-
-            example = reverse("photographer_workspace:gallery_card_thumbnail", args=[gallery.pk])
+    example = studio_image(gallery) if eligible and not cover else ""
     return dict(
         gallery=gallery, policy=policy, prefs=prefs, editable=editable, permissions_pending=pending,
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),

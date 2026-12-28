@@ -69,6 +69,28 @@ class PreviewTests(TestCase):
         self.key = self.gallery.public_id
         self.storage = gallery_photo_storage()
 
+    @patch("apps.social_previews.editor.studio_image", return_value="/studio-preview/")
+    def test_editor_assets_are_private_and_scoped(self, cover):
+        from types import SimpleNamespace
+        from django.http import Http404
+        from .editor import editor_assets
+
+        request = RequestFactory().get("/")
+        request.studio = self.gallery.photographer
+        request.studio_access = SimpleNamespace(membership=None)
+        response = editor_assets(request, self.gallery)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn(b"data:image/png;base64,", response.content)
+        self.assertNotIn(b"party.jpg", response.content)
+        request.studio_access = SimpleNamespace(membership=1, allows_action=lambda _: False)
+        with self.assertRaises(Http404):
+            editor_assets(request, self.gallery)
+        request.studio_access = SimpleNamespace(membership=None)
+        self.gallery.visibility = "private"
+        with self.assertRaises(Http404):
+            editor_assets(request, self.gallery)
+        cover.assert_called_once()
+
     def test_idempotent_current_only(self):
         self.assertEqual(refresh(self.key), "generated")
         self.assertEqual(refresh(self.key), "unchanged")

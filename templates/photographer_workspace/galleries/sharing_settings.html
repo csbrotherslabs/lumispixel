@@ -37,7 +37,6 @@
               <input type="range" name="social_opacity" min="25" max="100" value="{{ social_options.opacity|default:75 }}">
               <output data-mark-percent></output>
             </label>
-            <div class="ss-sample" aria-hidden="true" data-mark-sample data-studio="{% firstof gallery.photographer.business_name gallery.photographer.display_name 'LumisPixel' %}"></div>
           </div>
           <p id="ss-mark-help" aria-live="polite"></p>
         </details>
@@ -51,11 +50,17 @@
           <div class="ss-art">
             <span aria-hidden="true">LumisPixel</span>
             <img alt="" hidden data-cover="{% if eligible %}{{ cover }}{% endif %}">
+            <canvas hidden width="1200" height="630" aria-hidden="true"></canvas>
+            <button type="button" hidden data-expand aria-label="Enlarge link preview"><i class="bi bi-arrows-fullscreen"></i></button>
           </div>
           <strong data-name="{% if eligible %}{{ gallery.name }}{% endif %}">{% if eligible and policy.share_gallery and prefs.show_title %}{{ gallery.name }}{% else %}LumisPixel Gallery{% endif %}</strong>
           <small>{{ domain }}</small>
         </div>
         <p><i class="bi bi-lock" aria-hidden="true"></i> <span data-note>Only active public galleries can show custom previews.</span></p>
+        <dialog class="ss-zoom" aria-label="Enlarged link preview">
+          <button type="button" data-close-preview>Close</button>
+          <canvas width="1200" height="630" aria-label="Gallery cover preview"></canvas>
+        </dialog>
       </aside>
     </div>
 </section>

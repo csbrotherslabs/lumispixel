@@ -199,7 +199,22 @@ class SettingsBrowserTests(SimpleTestCase):
     def test_social_watermark_customization_and_discard(self):
         for width in (1440, 390, 320):
             page = self.display(width)
+            page.evaluate("""() => {
+              window.loads = 0;
+              const tile = document.createElement('canvas');
+              tile.width = tile.height = 20;
+              tile.getContext('2d').fillRect(0,0,20,20);
+              const src = tile.toDataURL();
+              const white = document.querySelector('[data-cover]').dataset.cover;
+              window.fetch = async () => {
+                window.loads++;
+                return {ok:true, json:async()=>({cover:white, crop:{x:50,y:50,zoom:100},
+                  layers:{medium:src,large:src,3:white}})};
+              };
+            }""")
             page.locator(".ss-watermark summary").click()
+            live = page.locator(".ss-art canvas")
+            live.wait_for(timeout=3000)
             style = page.locator("[name=social_style]")
             self.assertTrue(style.locator("option[value=none]").evaluate("option => option.disabled"))
             self.assertTrue(style.locator("option[value=logo]").evaluate("option => option.disabled"))
@@ -211,8 +226,26 @@ class SettingsBrowserTests(SimpleTestCase):
             self.assertTrue(page.locator(".ss-watermark").evaluate("e=>e.scrollWidth <= e.clientWidth"))
             style.select_option("repeat")
             self.assertTrue(page.locator("[data-placement]").is_hidden())
-            self.assertEqual(page.locator(".ss-sample span").count(), 9)
+            pixels = live.evaluate("""e => [105,315,525].flatMap(y =>
+                [200,600,1000].map(x => e.getContext('2d').getImageData(x,y,1,1).data[0]))""")
+            self.assertTrue(all(64 <= channel <= 68 for channel in pixels), pixels)
+            self.assertEqual(page.evaluate("window.loads"), 1)
+            page.locator("[data-expand]").click(timeout=3000)
+            self.assertTrue(page.locator(".ss-zoom").is_visible())
+            page.keyboard.press("Escape")
+            self.assertFalse(page.locator(".ss-zoom").is_visible())
             page.get_by_text("Discard", exact=True).click()
             page.wait_for_function("document.querySelector('.ca-save').hidden")
             self.assertEqual(style.input_value(), "inherit")
             self.assertTrue(page.locator("[data-mark-controls]").is_hidden())
+
+    def test_editor_restriction_and_failed_load(self):
+        for eligible in (False, True):
+            page = self.display(390, eligible=eligible)
+            page.evaluate("window.loads=0; window.fetch=async()=>{window.loads++;return {ok:false}}; void 0")
+            page.locator(".ss-watermark summary").click()
+            page.locator("[name=social_style]").select_option("text")
+            self.assertEqual(page.evaluate("window.loads"), int(eligible))
+            self.assertTrue(page.locator(".ss-art canvas").is_hidden())
+            self.assertEqual(page.locator("[data-preview-state]").inner_text(),
+                             "Unavailable" if eligible else "Restricted")

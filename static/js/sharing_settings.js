@@ -41,29 +41,102 @@
     if (policy === 'preview') notes.push('The gallery cover must remain watermarked.');
     if (!hasLogo && policy !== 'all') notes.push('Add a studio logo in your profile to use logo mode.');
     if (repeat) notes.push('Density follows Protection & expiration.');
-    if (!controls.hidden) notes.push(mode === 'logo' ?
-      'Placement example. Your studio logo will replace the label. Studio text is the fallback.' :
-      'Placement example using your studio name.');
     help.textContent = notes.join(' ');
-    if (controls.hidden) return;
-    const sample = editor.querySelector('[data-mark-sample]');
-    const opacity = fields.social_opacity.value;
-    editor.querySelector('[data-mark-percent]').textContent = opacity + '%';
-    const count = repeat ? Number(fields.watermark_density.value) : 1;
-    sample.style.gridTemplateColumns = 'repeat(' + count + ', minmax(0,1fr))';
-    sample.style.placeItems = repeat ? 'center' : ({
-      bl:'end start', br:'end end', center:'center', tl:'start start', tr:'start end'
-    })[fields.social_position.value];
-    sample.replaceChildren();
-    for (let i = 0; i < count * count; i++) {
-      const text = document.createElement('span');
-      text.textContent = mode === 'logo' ? 'Logo' : sample.dataset.studio;
-      text.style.opacity = opacity / 100;
-      text.style.fontSize = ({small:11, medium:14, large:18})[fields.social_size.value] + 'px';
-      sample.append(text);
+    const slider = fields.social_opacity;
+    editor.querySelector('[data-mark-percent]').textContent = slider.value + '%';
+    slider.style.setProperty('--fill', (slider.value - 25) / .75 + '%');
+  }
+
+  const canvas = card.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const expand = card.querySelector('[data-expand]');
+  const zoom = form.querySelector('.ss-zoom');
+  const large = zoom.querySelector('canvas').getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  let assets, loading = false, failed = false;
+
+  async function decode(url) {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.src = url;
+    await img.decode();
+    return img;
+  }
+
+  async function loadAssets() {
+    loading = true;
+    try {
+      const response = await fetch('?tab=client-access&social_editor=1', {
+        mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error'
+      });
+      if (!response.ok) throw new Error();
+      const {cover, crop, layers} = await response.json();
+      const decoded = await Promise.all(Object.entries({...layers, cover}).map(
+        async ([key, url]) => [key, await decode(url)]));
+      assets = {...Object.fromEntries(decoded), crop};
+    } catch {
+      failed = true;
+    }
+    loading = false;
+    refresh();
+  }
+
+  function drawCover() {
+    const {cover, crop} = assets;
+    const w = cover.naturalWidth, h = cover.naturalHeight;
+    const x = Math.max(0, Math.min(1, crop.x / 100));
+    const y = Math.max(0, Math.min(1, crop.y / 100));
+    const scale = crop.fit === 'contain' ? Math.min(W/w, H/h) :
+      Math.max(W/w, H/h) * Math.max(1, Math.min(3, crop.zoom / 100));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#181818';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(cover, (W-w*scale)*x, (H-h*scale)*y, w*scale, h*scale);
+  }
+
+  function drawMark() {
+    const mode = style.value;
+    const density = Number(fields.watermark_density.value);
+    if (mode === 'none') return;
+    if (mode === 'inherit') {
+      if (fields.watermark.value !== 'none') ctx.drawImage(assets[density], 0, 0);
+      return;
+    }
+    const size = fields.social_size.value;
+    const logo = mode === 'logo' && assets.logo;
+    const layer = logo || assets[size];
+    const rows = mode === 'repeat' ? density : 1;
+    const cols = Math.min(rows, Math.max(1, Math.floor(W / (layer.width + 12))));
+    const bound = logo ? ({small:.75, medium:1, large:1.4})[size] / 1.4 : 1;
+    const scale = Math.min(bound, W*.93/cols/layer.width, H*.93/rows/layer.height);
+    const w = Math.round(layer.width*scale), h = Math.round(layer.height*scale);
+    const pos = fields.social_position.value;
+    ctx.globalAlpha = fields.social_opacity.value / 100;
+    if (mode !== 'repeat' && pos !== 'center') {
+      const margin = Math.min(Math.round(H*.035), Math.floor((W-w)/2), Math.floor((H-h)/2));
+      ctx.drawImage(layer, pos.endsWith('l') ? margin : W-w-margin,
+        pos.startsWith('t') ? margin : H-h-margin, w, h);
+      return;
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.drawImage(layer, Math.round((c+.5)*W/cols-w/2), Math.round((r+.5)*H/rows-h/2), w, h);
+      }
     }
   }
-  form.addEventListener('input', updateMark);
+
+  function enlarge() {
+    large.drawImage(canvas.hidden ? image : canvas, 0, 0, W, H);
+  }
+  expand.addEventListener('click', () => {
+    enlarge();
+    zoom.showModal();
+  });
+  zoom.querySelector('button').addEventListener('click', () => zoom.close());
+  editor?.addEventListener('toggle', refresh);
+  form.addEventListener('input', event => {
+    if (event.target === fields.social_opacity || event.target === fields.watermark_density) refresh();
+  });
   let initialMark;
   const markState = () => ['watermark', 'watermark_density', 'social_style', 'social_size',
     'social_position', 'social_opacity'].map(key => fields[key]?.value).join('|');
@@ -102,9 +175,24 @@
       state = 'Unsaved';
       message = 'Save changes to apply these settings.';
     }
-    if (showCover && markState() !== initialMark) {
-      state = 'Unsaved';
-      message = 'The saved cover stays here until changes are saved and the preview is regenerated.';
+    const changed = markState() !== initialMark;
+    const editing = showCover && editor && !style.matches(":disabled") && (editor.open || changed);
+    if (editing && !assets && !loading && !failed) loadAssets();
+    canvas.hidden = !(editing && assets);
+    if (!canvas.hidden) {
+      drawCover();
+      drawMark();
+      state = changed || state === 'Unsaved' ? 'Unsaved' : 'Live preview';
+      message = style.value === 'logo' && !assets.logo ?
+        'Logo unavailable. Showing studio text.' : 'Studio preview. Shared covers update after saving and regeneration.';
+    } else if (editing) {
+      state = failed ? 'Unavailable' : 'Loading';
+      message = failed ? 'Live preview unavailable. Showing the saved preview.' : 'Preparing live preview…';
+    }
+    expand.hidden = canvas.hidden && image.hidden;
+    if (zoom.open) {
+      if (expand.hidden) zoom.close();
+      else enlarge();
     }
     status.dataset.ready = String(state === 'Ready');
     status.textContent = state;

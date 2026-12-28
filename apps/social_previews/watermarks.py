@@ -57,6 +57,10 @@ def update_options(data, prefs, gallery, policy):
     prefs.social_watermark = values
 
 
+def studio_label(studio):
+    return (studio.business_name or studio.display_name or "").strip() or "LumisPixel"
+
+
 def social_mark(gallery, policy, *, preview=False):
     baseline = export_mark(gallery, policy, preview=preview)
     values = options(getattr(gallery, "sharing_preferences", None))
@@ -64,7 +68,7 @@ def social_mark(gallery, policy, *, preview=False):
     if policy.watermark not in ("none", "preview") or style in ("inherit", "none"):
         return baseline
     studio = gallery.photographer
-    label = (studio.business_name or studio.display_name or "").strip() or "LumisPixel"
+    label = studio_label(studio)
     logo = logo_name(studio) if style == "logo" else ""
     density = max(1, min(5, policy.watermark_density)) if style == "repeat" else 1
     return SocialMark(" ".join(label.split())[:100], density, style, values["position"], values["size"],
@@ -103,19 +107,26 @@ def _logo(name, bounds):
         return None
 
 
-def apply_mark(image, mark):
-    width, height = image.size
+def mark_layer(size, mark, *, fallback=True):
+    width, height = size
     scale = {"small": .75, "medium": 1, "large": 1.4}[mark.size]
     edge = min(width, height)
     bounds = (max(1, round(width * .22 * scale)), max(1, round(edge * .13 * scale)))
     layer = _logo(mark.logo, bounds) if mark.logo else None
-    if layer is None:
+    if layer is None and fallback:
         font = ImageFont.load_default(size=max(8, round(edge * .044 * scale)))
         stroke = max(1, edge // 500)
         box = font.getbbox(mark.label, stroke_width=stroke)
         layer = Image.new("RGBA", (max(1, box[2]-box[0]), max(1, box[3]-box[1])))
         ImageDraw.Draw(layer).text((-box[0], -box[1]), mark.label, fill="white", font=font,
                                    stroke_width=stroke, stroke_fill="black")
+    return layer
+
+
+def apply_mark(image, mark):
+    width, height = image.size
+    edge = min(width, height)
+    layer = mark_layer(image.size, mark)
     if mark.style == "repeat":
         rows = mark.density
         cols = min(rows, max(1, width // (layer.width + 12)))
