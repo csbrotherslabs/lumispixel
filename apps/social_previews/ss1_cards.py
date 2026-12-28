@@ -1,6 +1,7 @@
 """Development workspace only. The public SS1 gateway never mounts this view."""
 from io import BytesIO
 import os
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponseRedirect
@@ -19,12 +20,34 @@ def site_workspace():
     )
 
 
+def delivery_origin():
+    """Only the configured developer's loopback service or the dev media host."""
+    base = settings.MEDIA_DELIVERY_BASE_URL.rstrip("/")
+    if base in {"https://media-dev.lumispixel.com", "http://127.0.0.1:8787"}:
+        return base
+    return ""
+
+
+def card_redirect(url, variant):
+    origin = delivery_origin()
+    if not origin or not url or not url.startswith(origin + "/private/dev/galleries/"):
+        raise Http404
+    parts = urlsplit(url)
+    query = parse_qs(parts.query)
+    if (parts.fragment or query.get("variant") != [variant] or not query.get("signature")
+            or not query.get("expires")):
+        raise Http404
+    return HttpResponseRedirect(url)
+
+
 def workspace_card(gallery, photo=None):
     """Only called after the existing workspace gallery and photo scope checks."""
     if not site_workspace():
         raise Http404
-    if gallery.name == SITE_TITLE and gallery.cover_image:
-        # This session has no derivative worker. Render the uploaded fixture only.
+    signed = delivery_origin() and settings.MEDIA_SIGNING_SECRET
+    if gallery.cover_image and (gallery.name == SITE_TITLE or not signed or delivery_origin() == "http://127.0.0.1:8787"):
+        # Existing uploads are stored separately from gallery originals. A private
+        # thumbnail can be rendered here even when the media worker is unavailable.
         if not gallery.cover_image.name.startswith("galleries/covers/"):
             raise Http404
         with gallery.cover_image.open("rb") as source, Image.open(source) as image:
@@ -39,13 +62,10 @@ def workspace_card(gallery, photo=None):
         response = FileResponse(data, content_type="image/webp")
     else:
         # Existing derivatives are on the signed development media service.
-        if (settings.MEDIA_DELIVERY_BASE_URL != "https://media-dev.lumispixel.com"
-                or not settings.MEDIA_SIGNING_SECRET):
-            raise Http404
+        if not signed:
+            raise Http404("SS1 card needs the development media origin and signing key.")
         url = gallery.cover_mobile_url if gallery.cover_image else photo.card_thumbnail_url
-        if not url or not url.startswith(settings.MEDIA_DELIVERY_BASE_URL + "/private/dev/"):
-            raise Http404
-        response = HttpResponseRedirect(url)
+        response = card_redirect(url, "thumbnail" if gallery.cover_image else "card")
     response["Cache-Control"] = "private, no-store"
     response["Referrer-Policy"] = "no-referrer"
     response["X-Content-Type-Options"] = "nosniff"

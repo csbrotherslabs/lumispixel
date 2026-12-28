@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.I.3.3 · Local media Worker delivery
+
+The reported SS1 SITE process uses http://127.0.0.1:8787 with no listener. Restore the repository's local Worker origin for signed development card variants. Uploaded covers can be downscaled directly from private upload storage in the scoped workspace. Keep the public gateway separate. The earlier production-labelled bucket diagnosis missed the documented shared bucket with separate private/dev/ and private/prod/ prefixes. Use only the read-only development Worker key. See [Worker setup](../../cloudflare/media-worker/README.md). No CI dispatch, deployment or Commerce edits.
+
 ## SS1.I.3.2 · Restore workspace cards during site-media testing
 
 The SS1 site session disabled gallery B2 and directed existing workspace thumbnails to absent local files. The scoped card endpoint now redirects existing cards to the signed development media variant. For SS1 Sunset Test only, an explicit cover is downscaled to a private WebP on demand because staging has no derivative worker. No change to public gateway routes, gallery credentials or Commerce. Restart the 8792 server in the site session after pulling. Isolated PostgreSQL harness passed 58 focused cases. Real development delivery and the user workspace still need visual confirmation.

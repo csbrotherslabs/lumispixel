@@ -175,9 +175,10 @@ class SiteWorkspaceCardTests(SimpleTestCase):
         self.enterContext(self.settings(
             DEBUG=True, GALLERY_STORAGE_BACKEND="local", GALLERY_STORAGE_ENVIRONMENT="dev",
             USER_UPLOAD_STORAGE_BACKEND="b2", B2_SITE_BUCKET_NAME="lumispixel-dev-site-media",
-            MEDIA_DELIVERY_BASE_URL="https://media-dev.lumispixel.com", MEDIA_SIGNING_SECRET="test",
+            MEDIA_DELIVERY_BASE_URL="https://media-dev.lumispixel.com", MEDIA_SIGNING_SECRET="test", MEDIA_SIGNED_URL_TTL=300,
         ))
-        self.url = "https://media-dev.lumispixel.com/private/dev/example?variant=card"
+        from apps.galleries.media_delivery import signed_media_url
+        self.url = signed_media_url("galleries/1/2/test.jpg", variant="card")
         self.gallery = SimpleNamespace(name="Existing", cover_image=None)
 
     def test_existing_photo_card(self):
@@ -191,7 +192,8 @@ class SiteWorkspaceCardTests(SimpleTestCase):
         from .ss1_cards import workspace_card
 
         self.gallery.cover_image = True
-        self.gallery.cover_mobile_url = self.url.replace("card", "thumbnail")
+        from apps.galleries.media_delivery import signed_media_url
+        self.gallery.cover_mobile_url = signed_media_url("galleries/covers-v2/2/originals/test.jpg", variant="thumbnail")
         self.assertEqual(workspace_card(self.gallery).url, self.gallery.cover_mobile_url)
 
     def test_other_origins_and_production_blocked(self):
@@ -224,3 +226,43 @@ class SiteWorkspaceCardTests(SimpleTestCase):
             self.assertEqual(result.format, "WEBP")
             self.assertFalse(result.getexif())
         response.close()
+
+    def test_existing_private_cover_without_delivery_service(self):
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        from .ss1_cards import workspace_card
+
+        source = BytesIO()
+        Image.new("RGB", (1400, 700)).save(source, "JPEG")
+        upload = SimpleUploadedFile("cover.jpg", source.getvalue())
+        self.gallery.cover_image = SimpleNamespace(name="galleries/covers/old.jpg", open=upload.open)
+        with self.settings(MEDIA_SIGNING_SECRET=""):
+            response = workspace_card(self.gallery)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("private", response["Cache-Control"])
+        with Image.open(BytesIO(b"".join(response.streaming_content))) as image:
+            self.assertEqual(image.size, (960, 480))
+        response.close()
+
+    def test_loopback_card_uses_exact_configured_origin_and_variant(self):
+        from django.http import Http404
+        from apps.galleries.media_delivery import signed_media_url
+        from .ss1_cards import workspace_card
+
+        with self.settings(MEDIA_DELIVERY_BASE_URL="http://127.0.0.1:8787"):
+            url = signed_media_url("galleries/1/2/test.jpg", variant="card")
+            response = workspace_card(self.gallery, SimpleNamespace(card_thumbnail_url=url))
+            self.assertEqual(response.url, url)
+            for bad in (url.replace("8787", "9000", 1), url.replace("/dev/", "/prod/"),
+                        url.replace("variant=card", "variant=original"), url.split("?")[0]):
+                with self.assertRaises(Http404):
+                    workspace_card(self.gallery, SimpleNamespace(card_thumbnail_url=bad))
+
+    def test_loopback_lookalikes_rejected(self):
+        from .ss1_cards import delivery_origin
+
+        for origin in ("http://127.0.0.1:8791", "http://127.0.0.1.example.org:8787", "http://127.0.0.1:8787@evil.example",
+                       "http://127.0.0.1:8787/path", "http://127.0.0.1:65536"):
+            with self.settings(MEDIA_DELIVERY_BASE_URL=origin):
+                self.assertFalse(delivery_origin())
