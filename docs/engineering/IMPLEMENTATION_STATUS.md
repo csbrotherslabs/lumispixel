@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.K.1 · Pre-merge qualification
+
+The owner reported 148 SS1 checks and 22 existing gallery integration tests passing on the SS1 checkout. CI is authorized for the SS1 pull request against dev only. Verify the PostgreSQL suite, system checks, migration drift, browser regressions and all other applicable gates on the latest candidate. The local counts do not establish CI success. Merge, rollout and feature activation require separate approval. See [release checks and rollback](SS1-K-release.md).
+
 ## SS1.K · Final integration and release readiness
 
 [Release checks and rollback](SS1-K-release.md). Two isolated runs passed 148 checks each. The final run used the SS1 migrations on disposable PostgreSQL. Substituted project dependencies limit this evidence. The Android WhatsApp self-chat confirmed the single card and clickable caption on the restricted gateway. Messenger rich previews remain unresolved. Verify the full project, worker and storage integration and obtain CI authorization before release. No runtime changes, rollout, Commerce edits or CI activation in this batch.
