@@ -75,6 +75,22 @@ class ClientGalleryDeliveryTests(TestCase):
     def access_url(self):
         return reverse("galleries:client_gallery_access", args=[self.raw_token])
 
+    def test_account_menu_tracks_session_without_sharing_gallery_credentials(self):
+        endpoint = reverse("galleries:gallery_account")
+        for user in (self.recipient, self.owner_user):
+            with self.subTest(user=user.pk):
+                self.client.force_login(user)
+                response = self.client.get(endpoint)
+                self.assertTemplateUsed(response, "partials/account_navigation/premium_panel.html")
+                self.assertContains(response, reverse("accounts:account-settings"))
+                self.assertContains(response, reverse("accounts:logout"))
+                self.assertContains(response, 'name="csrfmiddlewaretoken"')
+                self.assertNotContains(response, self.raw_token)
+                self.assertIn("no-store", response["Cache-Control"])
+                self.assertIn("Cookie", response["Vary"])
+        self.client.logout()
+        self.assertEqual(self.client.get(endpoint).status_code, 204)
+
     def test_invited_client_can_open_published_gallery(self):
         response = self.client.get(self.access_url())
 

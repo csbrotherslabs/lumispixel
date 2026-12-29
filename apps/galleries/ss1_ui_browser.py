@@ -253,3 +253,37 @@ class SharingInterfaceTests(SimpleTestCase):
         self.assertEqual(p.evaluate("shared.length"), 0)
         p.click('[data-photo-share-action="send"]')
         self.assertEqual(p.evaluate("[exportsMade,shared]"), [1, [["files"]]])
+
+    def test_nav_share_uses_only_gallery_link(self):
+        p, stable = self.display("story", 320, signed_in=True)
+        self.fits(p, "[data-nav-share]")
+        p.click("[data-nav-share]")
+        self.fits(p, "[data-gallery-panel]")
+        p.click("[data-copy-gallery]")
+        self.assertEqual(p.evaluate("copied"), [stable])
+        p.click("[data-toggle-qr]")
+        self.assertEqual(p.get_attribute("[data-toggle-qr]", "aria-expanded"), "true")
+        p.keyboard.press("Escape")
+        self.assertTrue(p.locator("[data-nav-share]").evaluate("el=>document.activeElement===el"))
+        restricted, _ = self.display("story", 320, share=False)
+        self.assertEqual(restricted.locator("[data-nav-share]").count(), 0)
+
+    def test_dismissed_panel_does_not_launch_delayed_share(self):
+        p, _ = self.display("standard_filterable", 390, target="4")
+        p.evaluate("""() => {
+          const original = window.fetch;
+          window.fetch = (url, ...args) => String(url).endsWith('/share-photo/')
+            ? new Promise(resolve => {window.finishExport = () => resolve(original(url,...args));})
+            : original(url,...args);
+        }""")
+        p.click("[data-viewer-share]")
+        self.assertFalse(p.evaluate("Boolean(window.finishExport)"))
+        p.click('[data-photo-share-action="prepare"]')
+        p.keyboard.press("Escape")
+        p.wait_for_selector("[data-photo-panel]", state="hidden")
+        p.evaluate("finishExport()")
+        p.wait_for_function("document.querySelector('.lp-viewer').dataset.photoShareState === 'ready'")
+        self.assertEqual(p.evaluate("shared.length"), 0)
+        p.click("[data-viewer-share]")
+        p.click('[data-photo-share-action="send"]')
+        self.assertEqual(p.evaluate("shared"), [["files"]])
