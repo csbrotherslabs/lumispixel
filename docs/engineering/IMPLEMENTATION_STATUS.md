@@ -2,6 +2,229 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.K.1 · Pre-merge qualification
+
+The owner reported 148 SS1 checks and 22 existing gallery integration tests passing on the SS1 checkout. CI is authorized for the SS1 pull request against dev only. Verify the PostgreSQL suite, system checks, migration drift, browser regressions and all other applicable gates on the latest candidate. The local counts do not establish CI success. Merge, rollout and feature activation require separate approval. See [release checks and rollback](SS1-K-release.md).
+
+PR #1223 initial CI identified an invalid JPEG in the customer download fixture and legacy QR, permission and title assumptions in tiled watermark tests. Exercise a decoded JPEG, actual radio controls and QR expansion, and both public and restricted tab titles. Application permission checks remain unchanged.
+
+The full SQLite and PostgreSQL runs exposed more legacy fixture assumptions. Use valid JPEGs for private previews and downloads, grant download access explicitly for the paging test, and model the keyword-only watermark argument in both ZIP race tests. Missing static artwork must never expose an original cover. The delivery journey now checks the saved viewing policy after choosing private access and asserts there is no redundant view toggle. The original removal layout test passed on rerun and remains unchanged. Final CI is pending.
+
+## SS1.K · Final integration and release readiness
+
+[Release checks and rollback](SS1-K-release.md). Two isolated runs passed 148 checks each. The final run used the SS1 migrations on disposable PostgreSQL. Substituted project dependencies limit this evidence. The Android WhatsApp self-chat confirmed the single card and clickable caption on the restricted gateway. Messenger rich previews remain unresolved. Verify the full project, worker and storage integration and obtain CI authorization before release. No runtime changes, rollout, Commerce edits or CI activation in this batch.
+
+## SS1.J.3.3 · Unified card and gallery link
+
+Share card requests one JPEG with the public gallery URL as the only text. No separate URL field, description or device fragment is sent. The image footer reads LUMISPIXEL. Individual photo exports stay file-only and Link retains URL-only sharing. The receiving app controls caption retention and clickability. If omitted, use Copy link. Unsupported combinations and rejected shares allow an explicit image-only attempt with fresh authorization. Cancellation never starts a retry.
+
+Repeat the controlled SS1.J.3.2 session with the updated gateway process. In a private WhatsApp self-chat verify one image and one tappable caption leading to the restricted gallery page. Record device and OS, caption retention, fallback and cancellation. Browser mocks establish the requested payload only. See SS1.K for the subsequent Android WhatsApp evidence.
+
+## SS1.J.3.2 · Controlled card export and device acceptance
+
+Only the separate operator command enables the temporary test. The SS1 SITE workspace stays on 8792 with preview exports disabled. Stop any previous listener on 8791. In SS1 SITE run `python -m apps.social_previews.ss1_prepare --prepare 510865ac-31ef-4bde-a649-d349dad3bbcd` and confirm SS1 Sunset Test. Use the returned cover UUID, not an earlier version. For desktop run `python -m apps.social_previews.ss1_device --cover COVER_UUID` and open its private local URL. Stop with Ctrl+C.
+
+For phone testing start `cloudflared tunnel --url http://127.0.0.1:8791` in a second terminal. In SS1 SITE run `python -m apps.social_previews.ss1_device --cover COVER_UUID --origin https://NAME.trycloudflare.com` with the current exact HTTPS origin. Scan the temporary local QR privately. The fragment is removed on load. Rescan after reload. Never share the QR, private URL or request headers. The public test gallery and pinned JPEG are accessible through the tunnel during the 15-minute window. The extra device page serves a shell and a key-gated GET for the approved derivative only. No workspace, original files, photo exports or arbitrary static paths are mounted. The whole test gateway stops serving after 15 minutes. Stop both processes once done.
+
+Record browser, device, downloaded Square and Story dimensions, saved watermark visibility, native sheet or fallback, cancellation, received image and separate short link. Only send to your own test conversation. Check root, admin, workspace, health and unapproved gallery routes still return 404 externally. The short link opens the limited test landing page. Device and B2 acceptance remain pending until observed. No release or CI activation.
+
+## SS1.J.3.1 · Sharing dialog visual refinement
+
+The Sunset Test desktop recording showed the tabs shifting between panels, no visible gallery address in Link, and an indistinct gallery action in Photo. Anchor the navigation, show the saved URL, and provide an explicit Open gallery action. A loopback example uses the LumisPixel wordmark in the artwork footer without replacing the actual link. Only exportable cards show sending instructions. No activation or permission changes.
+
+Check Link → Photo → Social card in the studio, then switch designs, enlarge Story and return with Escape. SS1 SITE remains example-only. Actual device sharing and the refreshed full workspace still require visual acceptance.
+
+## SS1.J.3 · Premium social sharing cards
+
+Client Access → Sharing & QR code → Share opens Link, Social card and Photo. Editorial is the default card, alongside Classic and Cinema. Square (1080 × 1080) and Story (1080 × 1920) keep the whole 1200 × 630 approved rendition, including saved social protection. Browser fonts and JPEG encoding can vary. A card is a flattened image. Copy the short link separately. Native file sharing is capability dependent and Download JPG remains available when authorized. Photo leads to the existing gallery viewer and its independent file permissions and quota flow.
+
+The authenticated, studio-scoped GET checks editing rights, public eligibility, current cover revision, title visibility and saved branding. It rechecks after reading the approved JPEG and the browser requests a version check before delivery. No originals, extra storage writes, new public routes, feature activation or schema changes. Already delivered files cannot be recalled. Unsaved settings block card preparation. SS1 SITE has previews disabled and shows only an editor example without export. Leave flags unchanged. On an enabled test installation, check the generated JPG and native share sheet, title hiding, revoked access, and fallback download. Real-device and storage integration acceptance remain outstanding.
+
+## SS1.J.2.1 · Live social watermark editor
+
+The Client Access editor requests private, non-cacheable layers once on first use. The scoped workspace GET checks studio ownership, editing access and saved public cover eligibility. It returns the existing workspace preview URL and transparent artwork. A separate 1200 × 630 canvas draws the draft from that clean derivative, never over the generated social JPEG. The slider, position, scale, density, discard and expanded dialog run locally. The normal save and regeneration path remains authoritative. Browser resampling, source resolution and final JPEG encoding may differ.
+
+Verify with SS1 Sunset Test on port 8792. Open Social watermark, adjust placement and opacity, check repeated and inherited modes, enlarge and close with Escape, then discard. Confirm the shared JPEG stays unchanged until a save and regeneration. Test phone scrolling with the studio header and save bar present. No migration, CI, deployment or Commerce change.
+
+## SS1.J.2.2 · Export fixture billing prerequisite
+
+The export fixture creates the free plan if absent before constructing a photographer profile. Transaction-test flushes can remove the migration seed. This keeps the real subscription signal and quota race intact without editing existing plans or touching runtime billing. Verified the missing-plan failure in an isolated PostgreSQL harness with the repository billing models, services and provisioning signal, then passed all 20 export tests starting with an empty catalog.
+
+## SS1.J.2.1 · Export test isolation
+
+SS1 SITE deliberately sets SOCIAL_PHOTO_EXPORTS_ENABLED=False. The enabled-route and quota concurrency tests now explicitly activate the feature with class-scoped Django test overrides. The disabled-route test retains its method-scoped False override and checks both endpoints. No changes to runtime configuration, permissions, export guards or migrations. Rerun the six SS1.J.2 test modules in the original session. Capture full error tracebacks if any remain.
+
+## SS1.J.2 · Social watermark customization
+
+Base 74f38c62d. Apply social_previews 0003 before using the updated app or workers. Existing preferences inherit gallery protection. No existing gallery is rewritten. Client Access → Sharing & QR code → Social watermark offers inherited, none, single studio text, profile logo and repeated text styles. Placement and size apply to single marks. Repeated text uses gallery density and custom size. Opacity spans 25–100%. The placement sample is illustrative. No separate logo upload or arbitrary URL is accepted. An unavailable logo uses studio text.
+
+Preview only requires a visible cover mark. All images always uses the existing enforced gallery watermark. Explicit social branding applies to both social covers and individual share exports. Ordinary downloads are unchanged. The mark enters the live revision and the export recheck before quota consumption. In SS1 SITE rerun --prepare for the approved fixture after changing a mark. Inspect the new version. Previous social network caches and downloaded copies are outside the application. Validate real studio storage and device output before release. No deployment or Commerce branch operation.
+
+## SS1.J.1.1 · Malformed gallery aliases
+
+Invalid single-segment codes, including padded Base64, reach the strict decoder and return an uncached plain-text 404 before gallery authorization or template rendering. The workspace's shared 404 context previously queried pricing data. Keep ShortGalleryURLTests database-free. Valid links still delegate to the stable gallery access handler. Rerun the full project regression suite after pulling this fix.
+
+## SS1.J.1 · Branded short gallery URLs
+
+Base 61e2904b3. Use /g/<22-character-code> for workspace and client gallery sharing, native handoff and generated QR codes. The alias resolves the public UUID through the existing stable access handler without a redirect service, database migration or extra lookup. The configured public origin supplies the brand. Existing URLs, canonical metadata, invitation flows and individual photo deep links remain separate. Only the selected gallery alias is accepted on the restricted gateway. See SS1-I-acceptance.md for validation. Full project, physical QR scans and external short-link testing remain pending. CI frozen, Commerce independent.
+
+## SS1.I.3.7 · Preview preparation validation order
+
+Run development source and write-storage validation before configuring the restricted runtime. The previous second source check incorrectly rejected the runtime's required DEBUG=False. Both preparation modes retain their storage gates and run with debug and photo exports disabled. Retry --prepare in the existing SS1 SITE shell. No environment edits or permissions changes required. Live development B2 verification is pending.
+
+## SS1.I.3.6 · Gallery permission initialization and consistency
+
+Workspace creation and both duplicate actions initialize permissions in their existing transactions. Fresh policies disable sharing and downloads. The settings duplicate receives its own public UUID. Creating a policy through the existing print permission action uses the same conservative defaults without modifying other fields on update.
+
+No bulk backfill or writes on read. Galleries without a policy show proposed settings and an explicit save button for editors. First save uses the existing scoped, revision-checked, audited Client Access transaction. Only explicit sharing choices can activate previews. Existing policies, including view restrictions, remain in place. No migration, CI dispatch, deployment or Commerce branch operation.
+
+Full-project acceptance should exercise new gallery creation, both duplicate flows and a legacy first save. SS1 Sunset Test already has saved permissions and was listed as cover-ready before this change. Actual B2 generation and real-device acceptance remain pending.
+
+## SS1.I.3.5.1 · Client Access alignment correction
+
+Reproduced the nested two-column permission layout at 1442px and 1519px with the workspace wrapper present. Each permission group now places one action on each row. Desktop link previews preserve the social aspect ratio at a maximum width of 520px. The browser fixture includes the workspace selector and checks row positions, heading alignment and cover proportions. No backend changes.
+
+## SS1.I.3.5 · Client Access layout standardization
+
+Base 0d9fd4ebf. The permissions, protection and sharing panels share equal columns and stack at 820px of available form width. The QR button stays 72px with a large source and opens the existing dialog. Narrow screens use a horizontal link preview and stacked watermark controls. No backend, permission, export or URL changes.
+
+107 checks passed in the isolated PostgreSQL harness with substitute domain models, including Chromium geometry checks at 320, 390, 768, 850 and 1440px. Full workspace review with real assets and real-device acceptance remain open. CI frozen and Commerce independent.
+
+## SS1.I.3.4 · Client permissions and sharing
+
+Base c4d7d02d1. Client actions are grouped under Downloads and Client feedback. The Access form and defaults leave stored view_gallery restrictions intact, including when a legacy client submits that field. Sharing & QR code keeps one revision-checked save, a QR dialog with PNG, SVG and print actions, and a responsive preview with a branded fallback. Studio examples use the scoped thumbnail route in the local SS1 fixture. They do not certify a public preview. Public delivery and export policies are unchanged.
+
+Validate in the full project with the SS1 settings browser and social preview suites. Confirm the real gallery QR, cover and sharing targets on devices before acceptance. CI frozen. No deployment or Commerce changes.
+
+## SS1 · Inline sharing preferences in Client Access
+
+Base d6761f770. Gallery and photo switches plus live preview now sit inside Sharing & QR code beside the existing link and QR actions. The old GET redirects to #client-share. Client Access owns one share_gallery switch and one Save changes / Discard bar. Access policy, visibility, preferences and audit are updated in one transaction. Revision conflicts reject stale submissions. Existing sharing-only POSTs remain compatible.
+
+Isolated PostgreSQL harness with substitute domain models passed 104 checks including 11 Chromium interface checks. Tested rollback, stale settings, form payload, responsive layout and discard. Full photographer workspace verification remains pending. No migration, CI dispatch, tunnel or Commerce change.
+
+## SS1.I.3.3 · Local media Worker delivery
+
+The reported SS1 SITE process uses http://127.0.0.1:8787 with no listener. Restore the repository's local Worker origin for signed development card variants. Uploaded covers can be downscaled directly from private upload storage in the scoped workspace. Keep the public gateway separate. The earlier production-labelled bucket diagnosis missed the documented shared bucket with separate private/dev/ and private/prod/ prefixes. Use only the read-only development Worker key. See [Worker setup](../../cloudflare/media-worker/README.md). No CI dispatch, deployment or Commerce edits.
+
+## SS1.I.3.2 · Restore workspace cards during site-media testing
+
+The SS1 site session disabled gallery B2 and directed existing workspace thumbnails to absent local files. The scoped card endpoint now redirects existing cards to the signed development media variant. For SS1 Sunset Test only, an explicit cover is downscaled to a private WebP on demand because staging has no derivative worker. No change to public gateway routes, gallery credentials or Commerce. Restart the 8792 server in the site session after pulling. Isolated PostgreSQL harness passed 58 focused cases. Real development delivery and the user workspace still need visual confirmation.
+
+## SS1.I.3.1 · Development site-media preview
+
+Base cac5a3af6. The prior session attempted to assign the existing development site bucket as gallery storage. Django refused startup. Use [the site session](SS1-I3-preview.md) for the approved public test rendition. No gallery B2 credentials, production fallback or global storage policy change. The standalone tools limit this mode to SS1 Sunset Test with an uploaded cover and a separate preview namespace. Treat the site JPEG as public. No live upload, tunnel, deployment, CI dispatch or Commerce changes.
+
+Isolated PostgreSQL harness passed 94 checks including 54 focused cases. Site storage was simulated. Windows CMD and actual development B2 object permissions remain pending.
+
+## SS1.I.3 · Development gallery selection and preview preparation · 2026-12-28
+
+SS1.I.2 reported 45 tests passing but startup was blocked by a production-labelled B2 gallery bucket. Base 94294e50f. The operator confirmed a separate development gallery bucket exists. [Windows session and fixture guide](SS1-I3-preview.md).
+
+- Added safe profile diagnostics, ephemeral development bucket overrides and a separate synchronous preparation CLI. No production fallback, gallery permission changes, remote CI, Commerce edits, migration or deployment. Keep the original gateway locked outside the approved session.
+- Isolated PostgreSQL harness with substitute domain models and test storage passed 91 checks including 10 Chromium interface cases. The focused suite has 51 tests. Windows child shell, real development pool and private B2 readback require operator verification. No existing gallery selected or made public. Cloudflare remains closed.
+
+## SS1.I.2 · Restricted development preview gateway · 2026-12-28
+
+Owner reported SS1.I 133 + 10 + 8 passes at c00fe95eb. The existing pool and both B2 backends are development resources. Zero public galleries were reported. [Windows launch and rollback](SS1-I2-gateway.md).
+
+- Added an opt-in standalone Waitress gateway with transaction-local PostgreSQL read-only enforcement and no regular application routing. Locked by default. A later selection pins both gallery and cover UUIDs. No configuration changes to the running dev site, no migration, no remote CI dispatch or Commerce edits.
+- Isolated PostgreSQL harness with substitute domain models passed 85 checks including 10 Chromium interface cases, the concurrent quota race, attempted-write rejection and selected-cover revocation. Waitress 3.0.2 loopback smoke passed. Real hosted pool, B2, tunnel and devices remain unverified. No live galleries were selected or modified.
+
+## SS1.I · Cross-platform acceptance in progress · 2026-12-28
+
+Owner confirmed 131 + 10 + 8 SS1.H tests passing. Base c1020baca0cb on feature/ss1-smart-social-sharing. CI frozen. No Commerce edits, deployment, migration, flag change or external sharing.
+
+- [Device run and evidence matrix](SS1-I-acceptance.md) covers six destinations. Added a read-only public origin preflight with fixture tests using rendered metadata and JPEG delivery. Chromium checks the exact gallery and file payload across four designs at two widths.
+- Isolated harness passed 67 Django checks, 10 browser checks and 8 simulated device-controller cases. Row-lock test skipped locally on SQLite. Repeat SS1.H commands, now expecting 133 + 10 + 8 on PostgreSQL.
+- Pending an approved reachable SS1 gallery and recipient-side evidence. No real app or public origin is marked passed.
+
+## SS1.H · Automated sharing, privacy and performance qualification · 2026-12-28
+
+Owner confirmed SS1.G passing with 120 regression tests shown. Base cd5094f69cf3 on feature/ss1-smart-social-sharing. SS1.H covers the automated portion of the combined H–I plan. No migrations, CI dispatch, deployment or Commerce changes.
+
+- Added checks for private/password gate HTML, unrelated studios and foreign photos, disabled invitations, expired credentials, in-flight preference and cover revocation, mismatched rendition IDs, GPS-bearing inputs, rollback, metadata query counts and a two-session last-slot race. The race requires row locking and must pass on PostgreSQL. A skip does not qualify it.
+- To pause new file exports, set SOCIAL_PHOTO_EXPORTS_ENABLED=False and restart web processes. Default True preserves SS1.E behavior. Both file routes return uncached 404 and fresh viewers omit file preparation. Ordinary downloads and permitted links stay independent. To pause cover delivery and generation, set SOCIAL_PREVIEWS_ENABLED=False and restart web, worker and scheduler processes. This keeps the existing metadata privacy rules and does not recall files or third-party caches. Restore prior values after validation.
+- Isolated SQLite harness using substitute domain models and selected view functions passed 65 Django cases and 10 Chromium interface cases. One row-lock case skipped. Eight separate simulated device-controller checks passed. Warm metadata partial, 100 local samples per mode with a joined gallery and uploaded cover, median / p95 in ms: disabled 0.074 / 0.141, ready 1.171 / 3.099. Zero reads for protected or disabled cards. Ready uploaded cover uses two SELECTs plus savepoint management inside TestCase. Selected-photo covers require an additional lookup. These timings exclude full-page and network costs.
+- Repeat SS1.G commands on the complete test project. Require 131 regression cases including the PostgreSQL race, 10 browser cases and 8 controller cases. SS1.I still needs approved public test media, real WhatsApp, Facebook, Messenger, Instagram DM, LinkedIn and iMessage evidence, platform versions, cache behavior and screenshots. No external shares authorized or attempted.
+
+## SS1.G · Photographer sharing preferences · 2026-12-28
+
+Owner reported 112 + 7 + 8 SS1.F passes. Base d3d277dd7043 on feature/ss1-smart-social-sharing. No Commerce, CI, rollout or merge changes.
+
+- Client Access → Sharing settings opens a two-column form or a preview-first mobile layout. Scoped gallery updates lock the gallery and policies, detect stale revisions, and record changes atomically. Gallery links use the existing permission. The viewer's Copy photo link follows gallery links. File sharing independently requires the new permission plus SS1.E authorization. Watermarks, quotas and ordinary downloads retain existing rules.
+- Apply social_previews migration 0002 before serving the updated code. Existing galleries retain previous behavior without a backfill. Title and cover opt-outs apply independently to metadata. Hidden covers fail live checks even for earlier URLs. External caches can retain old cards. The studio example may use the studio cover until a current rendition exists. Public cover generation still depends on SOCIAL_PREVIEWS_ENABLED.
+- Isolated SQLite harness with substitute domain models passed 55 Django tests, 10 Chromium template checks and 8 device-controller checks. Full workspace shell, PostgreSQL concurrency, real phones and external previews remain pending. Repeat the SS1.F commands below with apps.social_previews.ss1_settings_browser added alongside apps.galleries.ss1_ui_browser.
+
+## SS1.F · Desktop and mobile gallery sharing · 2026-12-28
+
+Owner confirmed SS1.E 12 + 97 + 8 distinct passing tests and approved five mockup boards plus both refinements. Base 2bd121e02072, feature/ss1-smart-social-sharing. No migration, flag activation, merge, Commerce changes or CI dispatch.
+
+- Replaced four separate dialog implementations with gallery_share.html, gallery_sharing.js and gallery_sharing.css. The shared gallery surface reads approved server metadata, prioritizes copying on desktop and the system share sheet on supported phones, and preserves QR download, existing access checks and invitation share tracking. Inherit the studio accent with contrast-aware text. Protected cards stay generic. A real cover still requires SS1.C active and current.
+- photo_share.html uses the SS1.E controller in the shared viewer, including semantic results. A separate gesture prepares a quota-controlled file, then users can share or save without another debit. Hide allowance messaging for photographers and unlimited downloads. Preserve the prepared file when dismissing the panel and clear on photo change or viewer close. No substituted link on file sharing failure. Copy photo link is a distinct permission-controlled action.
+- Photo links use the canonical gallery address with a numeric photo query, never the invitation or media URL. Resolve page after standard access checks, validate visibility and stable ordering, then open the requested photo. Album and favorites navigation clears the target. Removed or unauthorized targets fail closed.
+- Local isolated harness passed 47 Django cases with substitute gallery models and 15 Chromium cases (7 interface, 8 device-controller). Actual templates, styles and scripts, placeholder media and simulated browser targets. Tested Standard, Story, Masonry and Cinematic desktop/mobile, fallback viewer, 320px, owner and unlimited cases, cancellation, manual clipboard fallback, keyboard dismissal and QR. Node syntax, compileall and pyflakes passed. Full project PostgreSQL, live B2 and external app acceptance remain pending.
+- Run python manage.py test apps.galleries.test_ss1_links apps.galleries.test_ss1_exports apps.galleries.test_ss1_policy apps.social_previews.tests apps.galleries.tests --settings=config.settings_test --noinput, then python manage.py test apps.galleries.ss1_ui_browser --settings=config.settings_test --noinput and python -m unittest apps.galleries.ss1_share_browser. SS1.G owns the approved photographer settings. Third-party preview examples remain illustrative.
+
+## SS1.E · Native individual photo export · 2026-12-28
+
+Owner confirmed 24 + 73 SS1.D tests passed. Base e307de0ab147 on feature/ss1-smart-social-sharing. No migration, CI dispatch, merge, production or Commerce change.
+
+- apps/galleries/photo_sharing.py exposes CSRF-protected owner and invitation POST routes. The client generates an X-Photo-Export UUID per explicit preparation. Render a bounded 2048px JPEG with stripped metadata and required watermarks. Reauthorize under the existing gallery quota lock before releasing bytes. Duplicate successful operations return 409 with no file. Charge the existing per-token download allowance once when issuing a copy. Owner activity stays separate. Sharing a gallery link and exporting a photo are independent. No delivery success is claimed. A dropped response or canceled share cannot undo issuance.
+- Shared photo actions supply data-photo-export only for authorized downloads. The viewer emits lp:photo-selection and resets on navigation and close. static/js/client_photo_share.js accepts trusted clicks on data-photo-share-action values prepare, send, and save. Observe lp:photo-share-state (detail.phase and detail.message) and lp:downloads-remaining. No automatic file fetch, link substitution, clipboard action or forced save. Keep an already prepared copy for retry or explicit save while the same photo remains open.
+- SS1.F requires desktop and mobile mockup review before adding visible controls. Explain the download cost before prepare. Use a fresh click to open the system sheet. Keep cancellation distinct from success. In save state offer Save Photo. Do not repurpose the existing gallery link button. Include keyboard access, accessible state messages and a quota refresh when changing photographs.
+- Isolated SQLite harness with substitute repository models, event persistence and tenant plumbing passed 12 export tests plus 32 prior tests. Eight real Chromium tests used a control fixture, simulated fetch and simulated share targets. Compileall, pyflakes and Node syntax checks passed. Full project regression: python manage.py test apps.galleries.test_ss1_exports apps.galleries.test_ss1_policy apps.social_previews.tests apps.galleries.tests --settings=config.settings_test --noinput. Browser fixture: python -m unittest apps.galleries.ss1_share_browser with Playwright Chromium installed. PostgreSQL concurrent requests, live B2, actual mobile share targets and final UI are unverified.
+
+## SS1.D · Dynamic gallery metadata and canonical links · 2026-12-28
+
+Owner confirmed SS1.C 15/15 and regression 73/73 passed. Base f6a4270f6f11 on feature/ss1-smart-social-sharing. No Commerce changes, migrations, feature activation or manual CI dispatch.
+
+- apps/social_previews/links.py uses DJANGO_PUBLIC_BASE_URL (origin only) or Django's validated request host. Nonlocal gallery links use HTTPS. Keep the established /galleries/g/<uuid>/ address for copying, native share, QR codes, analytics, canonical and og:url. The viewer accepts a cross-origin HTTPS address only when it matches the rendered canonical URL. Preserve authenticated invitation issuance separately.
+- apps/core/templatetags/social_preview.py and templates/partials/gallery_social_preview.html use SS1.C's current rendition only for eligible public galleries. No storage or rendering work during metadata lookup. Static artwork covers disabled, pending and stale versions. Omit image tags if artwork is unavailable in the static manifest. Missing files behind valid receipts still need worker reconciliation. Private requests keep existing authentication redirects and neutral metadata where rendered.
+- Omit gallery description tags across all destinations. No crawler-specific behavior. WhatsApp recommends nonempty descriptions so preview appearance is unconfirmed. Test public staging URLs with approved fixtures and fresh versions on WhatsApp, Facebook, Messenger, Instagram DM, LinkedIn and iMessage before release. Do not expose real invitations or customer photos.
+- Validation used the actual shared partial and five template heads with isolated SQLite and substitute gallery/account models. 24 social preview tests and 8 SS1.B policy tests passed, plus eight Node handler cases, compilation, pyflakes and node --check. Full PostgreSQL regression command: python manage.py test apps.social_previews.tests apps.galleries.test_ss1_policy apps.galleries.tests --settings=config.settings_test --noinput. No live crawlers, B2 or real devices exercised. SOCIAL_PREVIEWS_ENABLED stays off by default. Disabling it keeps static cards. SS1.E is next.
+
+## SS1.C · Private social preview infrastructure · 2026-12-28
+
+The owner reported SS1.B checks clean, 8 policy tests and 65 gallery tests passed. SS1.C starts at 912edfea3423 on feature/ss1-smart-social-sharing. Commerce remains separate.
+
+- apps/social_previews adds a receipt table (0001_initial) independent of gallery migrations. The receipt identifies a private JPEG by UUID and storage namespace. Receipts outlive gallery deletion for retry. Database uniqueness permits one published version per gallery and namespace. No original storage paths or credentials in the public URL.
+- Use the gallery hero upload first, then only an explicitly selected, visible, completed, tenant-owned photograph. No automatic newest-photo fallback. Render oriented 1200 × 630 JPEGs below 600,000 bytes without source metadata. Respect crop focal point and zoom, contain mode and preview watermarks. The version assumes immutable source names. Replace covers through the application, never overwrite bytes at a fixed storage key.
+- A transaction commit queues generation on the existing derivative dispatcher. Celery uses the media queue when dedicated routing is enabled. New URLs are available via apps.social_previews.service.preview_path(public_id). Anonymous GET/HEAD revalidate policy and source revision, serve private bytes with no-store, or fail closed. Disable CDN caching on this route. Third-party copies cannot be recalled. SS1.D still needs to connect metadata, with a generic fallback for unavailable covers.
+- Six-hour reconciliation scans eligible galleries and active receipts in batches of 100 for missed bulk changes, expiry, object loss and orphaned versions. Staged and retired receipts older than two hours are collected in batches of 100. Standard storage deletion does not purge provider-retained historical versions. Monitor task errors, B2 retention, worker memory and reconciliation volume before production.
+- Local setup only after approval of the target environment: apply social_previews 0001, then set SOCIAL_PREVIEWS_ENABLED=True for the web process, worker and beat. Restart them together. Run apps.social_previews.tasks.reconcile.delay() once from Django shell for an immediate backfill. The flag defaults off. Disable it and restart to stop delivery and processing. Keep receipts for cleanup. Do not drop the table with private files outstanding.
+- Validation: 15 tests passed against isolated SQLite with substitute gallery/account models, local storage and offline B2 adapter checks. Static compilation, pyflakes and isolated migration drift checks passed. Full repository PostgreSQL, live Celery/B2 and browser/platform validation remain pending. Target apps.social_previews.tests, apps.galleries.test_ss1_policy and apps.galleries.tests under config.settings_test. No CI dispatch, merge, production change or metadata activation.
+
+## SS1.B · Sharing policy and privacy foundation · 2026-12-28
+
+Approved after SS1.A at 0b5d4802e3c4. Only feature/ss1-smart-social-sharing. No migration or CI dispatch.
+
+- apps/galleries/sharing_policy.py separates link permission, public disclosure, standard exports and original eligibility. Protected gates and metadata are generic. Public titles require an active shareable gallery. All gallery cards temporarily use static artwork. SS1.C must add a stable, policy-checked social rendition before exposing any cover. No raw or expiring cover URLs in the metadata tag.
+- Standard, owner and ZIP downloads render bounded JPEGs (default long edge 3840). Inline media renders a preview (1280). Preview marks apply to previews, All Images marks are embedded in exports and take priority over explicit original access. Expiry suppresses sharing and exports even when automatic viewing lock is disabled. Ordinary files do not require link sharing permission. Existing recipient and tenant checks remain mandatory.
+- SS1.E must authorize and scope the photo first, then call sharing_copy (2048), recheck permissions and debit quota atomically before releasing bytes. This renderer is internal and does not grant access or charge quota. No new HTTP endpoint yet. Profile ZIP CPU and temporary storage costs with production-sized albums before release.
+- Local isolated Django/Pillow harness passed eight policy and rendering tests plus one rendered gate check. ZIP helper, four JavaScript URL cases, node syntax, compileall and pyflakes passed. No complete repository checkout, PostgreSQL integration or real-device validation here. Run apps.galleries.test_ss1_policy and apps.galleries.tests with config.settings_test before acceptance. Cover owner and invitation paths, revoked access during rendering, malformed images, quotas, legacy ZIP callers and all templates. No merge or deployment.
+
+## SS1.A · Smart Social Sharing discovery · 2026-12-28
+
+Branch `feature/ss1-smart-social-sharing` started from verified dev `44570c9e5b56a7e6bacf0e292f6945556220be6b`. The Commerce branch was separate at 024ec5c54920. No open SS1 head PR at discovery. Static review only. Await owner approval before SS1.B. No functional changes, migration, remote CI dispatch or deployment.
+
+### Existing behavior and boundaries
+
+- config/urls.py and apps/galleries/urls.py expose /galleries/g/<uuid>/ separately from /galleries/access/<token>/. Keep client_gallery_share activity reporting and share_gallery permission in views.py. Share only the stable URL. Never pass invitation URLs, signed media URLs or the browser location to a share target. Keep access_views.py neutral failures and cache controls.
+- apps/core/templatetags/social_preview.py already supplies templates/partials/gallery_social_preview.html in Standard Filterable, Story, Masonry, Cinematic and the fallback viewer. It emits a description, gallery name and uploaded cover URL without its own visibility check. The stable gate also prints the name in HTML. A signed-in uninvited visitor may see it. This does not establish anonymous access. Audit login redirects, gate, title, image alt, structured data and body snippets together. Preserve homepage behavior.
+- templates/galleries/components/photo_viewer.html and static/js/client_photo_viewer.js share a gallery URL, with a location fallback to remove. Separate Share Gallery, Copy Link, Share Photo Link and Share Photo. A photo link should resolve inside the authorized gallery, handling pagination and hidden or withdrawn photos without exposing a media URL.
+- In apps/galleries/views.py the ordinary invited download without size can return source bytes, despite a separate originals permission. Review owner and bulk paths too. Verify the existing download contract with regression tests before changing it. Never reuse an unsized response for sharing. photo_downloads.py resizes but does not render the viewer watermark.
+
+### Proposed implementation and acceptance
+
+1. SS1.B centralizes preview, link and file decisions. Apply tenant integrity, publication, access, expiration, deletion, visibility, ownership and effective invitation rules at request time. Default private/password previews to generic branding. Deny unavailable media. Public previews require sharing enabled. Reuse existing settings first. A preview is public disclosure even when the gallery itself requires login.
+2. SS1.C reconciles actual viewer cover selection with card_derivatives.py. Require a permitted explicit cover, otherwise use neutral artwork. Use tasks.py media queue after commit, idempotent versioned processing, focal crop, orientation correction and metadata stripping. Target 1200 × 630 JPEG under 600 KB. Keep B2 private. Expose only the current approved rendition through an HTTPS endpoint that checks policy before delivery. Preserve media_delivery.py signature expiry. Invalidate old versions on changes, hide stale output during regeneration and integrate deletion cleanup. External copies may persist.
+3. SS1.D reuses the shared metadata partial with server-rendered absolute URLs. Keep the stable UUID address initially. No crawler privileges. Test WhatsApp-specific share URL without description against standard metadata on real devices before adopting it. A pasted generic URL has no reliable destination signal. Meta recommends a nonempty description. Never add filler or promise a particular rendering.
+4. SS1.E prepares a bounded, metadata-stripped, policy-watermarked JPEG after explicit user intent. Recheck authorization, atomic quota and expiry at export. Count one authorized export per operation, not an unobservable delivery. Keep originals off. Use a fresh user gesture for canShare and share with files only. Offer explicit save fallback, never substitute a link. Cancellation is not a delivery.
+5. SS1.F–G map workspace, Studio Library and client entry points before UI changes. Obtain desktop/mobile mockup approval, reuse workspace components and introduce only missing controls. Check keyboard, dark/light, responsive layouts and all four designs.
+6. SS1.H–I test cross-tenant isolation, private gate HTML, invitation-only access, revoked/expired links, hidden covers, governance changes, concurrent quota, watermark pixels, absence of GPS and original bytes, cancellation, unsupported browsers and cache invalidation. Compare query counts and latency against baseline. No image work during HTML rendering. Test real links on WhatsApp, Facebook, Messenger, Instagram DM, LinkedIn and iMessage with approved test media. Record platform, OS, version and screenshots. Verify Instagram separately. Defer discretionary CI until final acceptance. Rollback should disable new exports and previews while preserving neutral protected metadata and existing access gates.
+
+References: [Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews), [Apple](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages/), [Open Graph](https://ogp.me/), [Web Share](https://www.w3.org/TR/web-share/).
+
 ## Gallery overview modernization · 2026-12-27
 
 Client Access now uses a single tinted invitation expansion with inline reviews and icons for each permission. Disabling downloads clears original-file access in both the UI and save handler. Approval, retention and deletion paths remain unchanged. Isolated browser checks passed. Authenticated acceptance and consolidated CI remain pending.

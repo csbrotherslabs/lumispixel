@@ -1,0 +1,57 @@
+<dialog id="lp-social" aria-labelledby="lp-social-title"
+        data-studio="{% firstof gallery.photographer.business_name gallery.photographer.display_name 'LumisPixel' %}">
+  <div class="lp-sc-nav">
+  <header><h2 id="lp-social-title">Share gallery</h2>
+    <button type="button" data-close-card aria-label="Close sharing dialog">×</button>
+  </header>
+  <div class="lp-sc-modes" role="group" aria-label="Sharing method">
+    <button type="button" data-mode="link"><i class="bi bi-link-45deg"></i> Link</button>
+    <button type="button" data-mode="card"><i class="bi bi-image"></i> Social card</button>
+    {% if not device_test %}<button type="button" data-mode="photo"><i class="bi bi-camera"></i> Photo</button>{% endif %}
+  </div>
+  </div>
+  <section data-panel="card" hidden>
+    <div class="lp-sc-proof">
+      <button type="button" data-enlarge-card aria-label="Enlarge social card" hidden>
+        <canvas width="1080" height="1080" aria-label="Social card preview"></canvas>
+        <i class="bi bi-arrows-fullscreen"></i>
+      </button>
+      <p data-empty></p>
+    </div>
+    <div class="lp-sc-settings">
+      <h3>Design</h3>
+      <div class="lp-sc-options" role="group" aria-label="Card design">
+        <button type="button" data-design="Editorial"><canvas width="216" height="216"></canvas>Editorial</button>
+        <button type="button" data-design="Classic"><canvas width="216" height="216"></canvas>Classic</button>
+        <button type="button" data-design="Cinema"><canvas width="216" height="216"></canvas>Cinema</button>
+      </div>
+      <h3>Format</h3>
+      <div class="lp-sc-options" role="group" aria-label="Card format">
+        <button type="button" data-format="square"><i class="bi bi-square"></i> Square <small>1:1</small></button>
+        <button type="button" data-format="story"><i class="bi bi-phone"></i> Story <small>9:16</small></button>
+      </div>
+      <p data-protection></p>
+      <p data-instructions hidden></p>
+    </div>
+  </section>
+  <section data-panel="link" hidden>
+    <h3>Gallery link</h3>
+    <input class="lp-sc-url" readonly aria-label="Saved gallery link" value="{{ stable_gallery_url }}">
+    <p>Anyone opening the link must meet the gallery’s access requirements.</p>
+  </section>
+  {% if not device_test %}<section data-panel="photo" hidden>
+    <h3>Share an individual photo</h3>
+    <p>Open the gallery, select a photo and choose Share photo. File sharing requires download and sharing permission.</p>
+    <a class="lp-sc-open" href="{{ stable_gallery_url }}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
+  </section>{% endif %}
+  <input data-manual readonly hidden aria-label="Gallery link to copy">
+  <div role="status" data-result></div>
+  <footer>
+    <button type="button" data-download-card hidden><i class="bi bi-download"></i> Download JPG</button>
+    <button type="button" data-copy-card><i class="bi bi-copy"></i> Copy link</button>
+    <button type="button" data-send-card class="lpw-btn lpw-btn-primary" hidden></button>
+  </footer>
+</dialog>
+<dialog id="lp-social-large" aria-label="Enlarged social card">
+  <button type="button">Close</button><canvas></canvas>
+</dialog>

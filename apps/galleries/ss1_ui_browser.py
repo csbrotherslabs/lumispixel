@@ -1,0 +1,204 @@
+"""Opt-in Chromium checks of actual gallery templates with simulated device APIs."""
+from io import BytesIO
+import os
+from pathlib import Path
+from types import SimpleNamespace as Record
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from django.template.loader import render_to_string
+from django.test import RequestFactory, SimpleTestCase, override_settings
+from apps.social_previews.links import gallery_url, share_url
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+
+@override_settings(SOCIAL_PREVIEWS_ENABLED=False, PUBLIC_BASE_URL="https://lumispixel.example")
+class SharingInterfaceTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        driver = sync_playwright().start()
+        cls.addClassCleanup(driver.stop)
+        cls.browser = driver.chromium.launch(executable_path=os.getenv("SS1_BROWSER_PATH"))
+        cls.addClassCleanup(cls.browser.close)
+        buffer = BytesIO()
+        Image.new("RGB", (1200, 630), "#986542").save(buffer, "JPEG")
+        cls.jpeg = buffer.getvalue()
+
+    def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
+                download=True, file_sharing=True, target="", accent="#285B44"):
+        key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
+        request = RequestFactory().get("/")
+        stable = share_url(request, key)
+        self.canonical = gallery_url(request, key)
+        policy = Record(share_gallery=share, view_gallery=True, watermark="none")
+        gallery = Record(name="Michael & Sarah — The Wedding", visibility="public", public_id=key,
+                         status="published", archived_at=None, deleted_at=None, expires_at=None,
+                         permissions=policy, photographer=Record(business_name="Samuel Photography"),
+                         cover_image=True, cover_desktop_url="/cover.jpg", cover_mobile_url="/cover.jpg")
+        if not file_sharing:
+            gallery.sharing_preferences = Record(allow_photo_sharing=False, show_title=False)
+        ctx = dict(request=RequestFactory().get("/"), gallery=gallery, gallery_brand="Samuel Photography",
+                   permissions=policy, gallery_settings=Record(accent_color=accent), can_share_gallery=share,
+                   can_download=download, remaining_downloads=remaining, is_gallery_owner=owner,
+                   access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
+                   csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
+                   photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
+        folder = "galleries/" if design == "client_gallery" else "galleries/designs/"
+        html = render_to_string(folder + design + ".html", ctx)
+        p = self.browser.new_page(viewport={"width": width, "height": 844 if width > 360 else 667})
+        self.addCleanup(p.close)
+        p.set_default_timeout(3000)
+        errors = []
+        p.on("pageerror", lambda err: errors.append(str(err)))
+        self.addCleanup(self.assertEqual, errors, [])
+        def route(r):
+            path = urlsplit(r.request.url).path
+            if r.request.resource_type == "document":
+                r.fulfill(content_type="text/html", body=html)
+            elif path.endswith("/share-photo/"):
+                r.fulfill(content_type="image/jpeg", body=self.jpeg,
+                          headers={"X-Downloads-Remaining": "2"} if remaining is not None and not owner else {})
+            elif path.endswith(".jpg"):
+                r.fulfill(content_type="image/jpeg", body=self.jpeg)
+            elif path.endswith((".js", ".css")):
+                asset = Path(__file__).resolve().parents[2] / "static" / path.split("/static/")[-1].lstrip("/")
+                r.fulfill(path=asset) if asset.is_file() else r.fulfill(status=404)
+            else:
+                r.fulfill(json={"view_count": 1})
+        p.route("**/*", route)
+        p.add_init_script("""
+          window.shared=[];window.copied=[];
+          Object.defineProperty(navigator, 'clipboard', {value:{writeText:async value=>copied.push(value)}});
+          navigator.canShare=()=>true;
+          navigator.share=async payload=>{
+            window.handoff = payload;
+            shared.push(payload.files ? Object.keys(payload) : payload.url);
+          };
+        """ if native else "navigator.share=undefined; navigator.canShare=undefined;")
+        p.goto(stable)
+        return p, stable
+
+    def fits(self, p, selector):
+        p.locator(selector).wait_for()
+        box = p.locator(selector).bounding_box()
+        self.assertGreaterEqual(box["x"], -1)
+        self.assertGreaterEqual(box["y"], -1)
+        self.assertLessEqual(box["x"] + box["width"], p.viewport_size["width"] + 1)
+        self.assertLessEqual(box["y"] + box["height"], p.viewport_size["height"] + 1)
+        self.assertTrue(p.locator(selector).evaluate("el=>el.scrollWidth <= el.clientWidth + 1"))
+
+    def test_designs(self):
+        for name in ("standard_filterable", "story", "masonry", "cinematic"):
+            for width in (1440, 390):
+                with self.subTest(design=name, width=width):
+                    p, stable = self.display(name, width)
+                    trigger = p.locator("[data-client-qr-open]:visible,[data-qr-open]:visible,[data-open-share]:visible,[data-qr-toggle]:visible").first
+                    trigger.click()
+                    self.fits(p, "[data-gallery-panel]")
+                    self.assertEqual(p.locator(".lp-share-gallery").evaluate(
+                        "el=>el.style.getPropertyValue('--share-accent')"), "#285B44")
+                    p.click("[data-copy-gallery]")
+                    self.assertEqual(p.evaluate("copied"), [stable])
+                    p.click("[data-send-gallery]")
+                    self.assertEqual(p.evaluate("shared"), [stable])
+                    self.assertEqual(p.evaluate("handoff"), {"url": stable})
+                    p.click("[data-toggle-qr]")
+                    self.fits(p, "#lp-share-qr")
+                    p.keyboard.press("Escape")
+                    self.assertFalse(p.locator("[data-gallery-panel]").is_visible())
+                    self.assertTrue(trigger.evaluate("el=>document.activeElement===el"))
+                    if name == "cinematic":
+                        p.locator('[data-open-gallery][data-filter="all"]').first.click()
+                    p.locator("#photo-4 > a").first.click()
+                    p.click("[data-viewer-share]")
+                    self.fits(p, "[data-photo-panel]")
+                    self.assertEqual(p.inner_text("[data-left-label]"), "3 downloads left")
+                    p.click("[data-copy-photo]")
+                    self.assertEqual(p.evaluate("copied.at(-1)"), self.canonical + "?photo=4")
+                    p.click('[data-photo-share-action="prepare"]')
+                    p.wait_for_selector('[data-photo-share-action="send"]')
+                    self.assertEqual(p.inner_text("[data-left-label]"), "2 downloads left")
+                    p.click('[data-photo-share-action="send"]')
+                    self.assertEqual(p.evaluate("shared.at(-1)"), ["files"])
+                    self.assertEqual(p.evaluate(
+                        "handoff.files.map(file => [file instanceof File, file.name, file.type, file.size])"
+                    ), [[True, "photo.jpg", "image/jpeg", len(self.jpeg)]])
+                    p.keyboard.press("Escape")
+                    self.assertTrue(p.locator(".lp-viewer").is_visible())
+                    self.assertFalse(p.locator("[data-photo-panel]").is_visible())
+                    p.close()
+
+    def test_unlimited_and_owner_save_without_quota(self):
+        for owner in (True, False):
+            p, _ = self.display("standard_filterable", 320, owner=owner, remaining=3 if owner else None,
+                                native=False, target="8")
+            p.click("[data-viewer-share]")
+            self.assertEqual(p.locator("[data-left-label]").count(), 0)
+            self.assertEqual(p.locator(".lp-viewer").get_attribute("data-selected-photo"), "8")
+            p.click('[data-photo-share-action="prepare"]')
+            self.fits(p, '[data-photo-share-action="save"]')
+            self.assertFalse(p.locator('[data-photo-share-action="send"]').is_visible())
+            with p.expect_download() as result:
+                p.click('[data-photo-share-action="save"]')
+            self.assertEqual(result.value.suggested_filename, "photo.jpg")
+
+    def test_disabled_controls(self):
+        p, _ = self.display("story", 390, share=False, download=False)
+        self.assertEqual(p.locator("[data-viewer-share],[data-gallery-panel],[data-photo-export]").count(), 0)
+
+    def test_link_only_and_light_accent(self):
+        p, stable = self.display("masonry", 768, download=False, accent="#ffeeaa", target="4")
+        p.click("[data-viewer-share]")
+        self.assertEqual(p.locator("[data-photo-share-action]").count(), 0)
+        p.click("[data-copy-photo]")
+        self.assertEqual(p.evaluate("copied"), [self.canonical + "?photo=4"])
+        p.keyboard.press("Escape")
+        p.keyboard.press("Escape")
+        p.locator("[data-qr-open]:visible").first.click()
+        self.assertEqual(p.locator("[data-copy-gallery]").evaluate("el=>getComputedStyle(el).color"), "rgb(0, 0, 0)")
+
+    def test_photo_only_cancel_and_reopen(self):
+        p, _ = self.display("story", 390, share=False)
+        self.assertEqual(p.locator("[data-gallery-panel],[data-copy-photo]").count(), 0)
+        p.locator("#photo-4 > a").first.click()
+        p.click("[data-viewer-share]")
+        p.click('[data-photo-share-action="prepare"]')
+        p.evaluate("() => {navigator.share = async () => {throw new DOMException('Cancel','AbortError')}}")
+        p.click('[data-photo-share-action="send"]')
+        p.wait_for_selector("text=Sharing canceled.")
+        p.keyboard.press("Escape")
+        p.click("[data-viewer-share]")
+        self.assertTrue(p.locator('[data-photo-share-action="send"]').is_visible())
+        self.assertEqual(p.inner_text("[data-left-label]"), "2 downloads left")
+
+    def test_manual_copy_and_no_native_share(self):
+        p, stable = self.display("standard_filterable", 390, native=False)
+        p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+        p.locator("[data-client-qr-open]:visible").first.click()
+        self.assertFalse(p.locator("[data-send-gallery]").is_visible())
+        p.click("[data-copy-gallery]")
+        self.assertEqual(p.locator("[data-gallery-panel] input[readonly]").input_value(), stable)
+        self.assertTrue(p.locator("[data-gallery-panel] input[readonly]").is_visible())
+
+    def test_fallback_gallery(self):
+        p, _ = self.display("client_gallery", 390, remaining=None)
+        p.click("[data-client-share-jump]")
+        self.fits(p, "[data-gallery-panel]")
+        p.keyboard.press("Escape")
+        p.locator("#photo-4 > a").first.click()
+        p.click("[data-viewer-share]")
+        self.fits(p, "[data-photo-panel]")
+        self.assertTrue(p.locator('[data-photo-share-action="prepare"]').is_visible())
+
+    def test_disabled_files_keep_download_and_authorized_link(self):
+        for design in ("story", "client_gallery"):
+            with self.subTest(design=design):
+                page, _ = self.display(design, 390, file_sharing=False)
+                self.assertNotIn("Michael", page.title())
+                self.assertGreater(page.locator("[data-photo-download]").count(), 0)
+                self.assertEqual(page.locator("[data-photo-export],[data-photo-share-action]").count(), 0)
+                page.locator("#photo-4 > a").first.click()
+                page.click("[data-viewer-share]")
+                self.assertTrue(page.locator("[data-copy-photo]").is_visible())

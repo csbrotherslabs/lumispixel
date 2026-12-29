@@ -331,31 +331,25 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                     self.assertEqual(photo_card.locator("[data-download-count]").first.inner_text(), "1")
 
                     if design == Gallery.DesignTemplate.KIMONO_STANDARD_FILTERABLE:
-                        page.locator("[data-client-qr-open]").first.click()
-                        share_dialog = page.locator("[data-client-qr-dialog]")
-                        self.assertTrue(share_dialog.evaluate("node => node.open"))
-                        self.assertTrue(share_dialog.locator("[data-client-copy-link]").is_visible())
-                        page.locator("[data-client-qr-close]").click()
+                        launcher = "[data-client-qr-open]"
                     elif design in {
                         Gallery.DesignTemplate.KIMONO_STORY,
                         Gallery.DesignTemplate.KIMONO_MASONRY,
                     }:
-                        page.locator("[data-qr-open]").first.click()
-                        share_dialog = page.locator("[data-qr-dialog]")
-                        self.assertTrue(share_dialog.evaluate("node => node.open"))
-                        self.assertTrue(share_dialog.locator("[data-copy-link]").is_visible())
-                        page.locator("[data-qr-close]").click()
+                        launcher = "[data-qr-open]"
                     else:
-                        # Cinematic renders share launchers in both the stage QR panel
-                        # and the photo browser. The stage is intentionally hidden once
-                        # the browser opens, so exercise the control the client can see.
-                        share_button = page.locator("[data-open-share]:visible").first
-                        self.assertTrue(share_button.is_visible())
-                        share_button.click()
-                        share_dialog = page.locator("[data-share-dialog]")
-                        self.assertTrue(share_dialog.evaluate("node => node.open"))
-                        self.assertTrue(share_dialog.locator("[data-copy-link]").is_visible())
-                        page.locator("[data-share-close]").click()
+                        # Cinematic hides the stage launcher while browsing photos.
+                        launcher = "[data-open-share]"
+
+                    share_button = page.locator(f"{launcher}:visible").first
+                    expect(share_button).to_be_visible()
+                    share_button.click()
+                    share_dialog = page.locator("dialog[data-gallery-panel]")
+                    expect(share_dialog).to_be_visible()
+                    self.assertTrue(share_dialog.evaluate("node => node.open"))
+                    expect(share_dialog.locator("[data-copy-gallery]")).to_be_visible()
+                    share_dialog.get_by_role("button", name="Close sharing", exact=True).click()
+                    expect(share_dialog).to_be_hidden()
 
                     self.assertFalse(
                         response_failures,

@@ -212,13 +212,6 @@
   scroll.addEventListener('touchmove', e => { if(pinch && e.touches.length===2){e.preventDefault();setZoom(pinch.zoom*distance(e.touches)/Math.max(1,pinch.distance));} }, {passive:false});
   scroll.addEventListener('touchend', () => {pinch=null;});
   scroll.addEventListener('touchcancel', () => {pinch=null;});
-  viewer.querySelector('[data-viewer-share]')?.addEventListener('click', async () => {
-    try {
-      const url = new URL(viewer.dataset.shareUrl || location.pathname, location.origin); url.hash = '';
-      if(navigator.share) await navigator.share({title:document.title,url:url.href});
-      else { await navigator.clipboard.writeText(url.href); status.textContent='Gallery link copied'; }
-    } catch(e) { if(e.name !== 'AbortError') status.textContent='Unable to share gallery'; }
-  });
   const viewed = new Set();
   function recordView(photo) {
     const url = photo.querySelector('[data-view-url]')?.dataset.viewUrl;
@@ -257,6 +250,8 @@
     commentButton.hidden = !panel;
     favoriteButton.hidden = !photo.querySelector('[data-favorite-form]');
     const link = photo.querySelector('[data-photo-download]');
+    viewer.dataset.selectedPhoto = photo.id.replace(/^photo-/, '');
+    viewer.dispatchEvent(new CustomEvent('lp:photo-selection', {detail: link?.dataset.photoExport || ''}));
     download.hidden = !link; viewer.querySelector('[data-viewer-download-group]').hidden = !link;
     const originalLink = photo.querySelector('[data-photo-download][href*="original"]');
     original.hidden = !originalLink; if (originalLink) original.href = originalLink.href;
@@ -287,10 +282,21 @@
   viewer.querySelector('[data-viewer-prev]').addEventListener('click', () => step(-1));
   viewer.querySelector('[data-viewer-next]').addEventListener('click', () => step(1));
   viewer.addEventListener('keydown', event => {
-    if (event.target.matches('textarea,input')) return;
+    if (event.target.matches('textarea,input') || viewer.querySelector('[data-photo-panel][open]')) return;
     if (event.key === 'ArrowLeft') step(-1);
     if (event.key === 'ArrowRight') step(1);
   });
+  document.addEventListener('DOMContentLoaded', () => {
+    const target = viewer.dataset.linkedPhoto;
+    if (!target) return;
+    const photo = document.getElementById('photo-' + target);
+    const trigger = photo?.querySelector('[data-full-view]');
+    if (!trigger) return;
+    if (document.querySelector('[data-browser][hidden]')) {
+      document.querySelector('[data-open-gallery][data-filter="all"]')?.click();
+    }
+    open(photo, false, trigger);
+  }, {once: true});
   function close() { restore(); viewer.close(); }
   viewer.querySelector('[data-photo-lightbox-close]').addEventListener('click', close);
   viewer.addEventListener('click', event => { if (event.target === viewer) close(); });

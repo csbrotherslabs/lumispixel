@@ -52,7 +52,10 @@ class TiledWatermarkTemplateTests(SimpleTestCase):
 
     def test_client_pages_include_lumispixel_tab_branding(self):
         context = gallery_context()
-        context.update(search_query='baby portraits', back_url='/gallery/')
+        context['gallery'].visibility = 'public'
+        context['gallery'].sharing_preferences = SimpleNamespace(show_title=True)
+        context.update(search_query='baby portraits', back_url='/gallery/', can_share_gallery=True,
+                       stable_gallery_url='https://gallery.example.test/')
         templates = [f'galleries/designs/{design}.html' for design in DESIGNS]
         templates.append('galleries/semantic_results.html')
         for template in templates:
@@ -63,6 +66,19 @@ class TiledWatermarkTemplateTests(SimpleTestCase):
                 self.assertRegex(html, r'<link rel="icon"[^>]+img/lumis_favicon_v1(?:\.[0-9a-f]{12})?\.png')
                 if template.endswith('semantic_results.html'):
                     self.assertTrue(title.startswith('Search results · '))
+
+    def test_tab_title_respects_visibility_and_title_preferences(self):
+        for design in DESIGNS:
+            for visibility, share, title in [('private', True, True), ('password', True, True),
+                                             ('public', False, True), ('public', True, False)]:
+                with self.subTest(design=design, visibility=visibility, share=share, title=title):
+                    context = gallery_context()
+                    context['gallery'].visibility = visibility
+                    context['gallery'].sharing_preferences = SimpleNamespace(show_title=title)
+                    context.update(can_share_gallery=share, stable_gallery_url='https://gallery.example.test/')
+                    html = render_to_string(f'galleries/designs/{design}.html', context)
+                    self.assertEqual(re.search(r'<title>(.*?)</title>', html).group(1),
+                                     'LumisPixel Gallery | Magdalene Golomeke | LumisPixel')
 
     def test_all_designs_share_grid_and_lightbox_watermarks(self):
         for design in DESIGNS:
@@ -535,14 +551,20 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
         from .models import GalleryPermission
         context = gallery_context()
         context['gallery'].photographer = SimpleNamespace(business_name='Golden Studio', display_name='Samuel')
-        context.update(gallery_permissions=GalleryPermission(watermark_density=4), watermark_options=GalleryPermission.Watermark.choices,
-                       stable_gallery_url='https://gallery.example.test/', permission_groups=[])
-        # Start from a non-default density so reset leaves a real unsaved change.
-        context['permission_groups'] = [{'title': 'Access & sharing', 'items': [
-            (name, label, 'eye', default) for name, label, default in [
-                ('view_gallery', 'View gallery', True), ('share_gallery', 'Share gallery', True),
-                ('download_images', 'Download photos', True), ('download_originals', 'Original files', False),
-                ('favorite_photos', 'Favorite photos', True), ('comment', 'Comments', False)]]}]
+        from apps.social_previews.watermarks import DEFAULTS, POSITIONS, SIZES, STYLES
+
+        context['gallery'].visibility = 'private'
+        policy = GalleryPermission(watermark_density=4, share_gallery=True)
+        context.update(gallery_permissions=policy, policy=policy, editable=True,
+                       watermark_options=GalleryPermission.Watermark.choices,
+                       social_styles=STYLES, social_options=DEFAULTS, social_positions=POSITIONS,
+                       social_sizes=SIZES, stable_gallery_url='https://gallery.example.test/')
+        context['permission_groups'] = [
+            {'title': 'Downloads', 'items': [('download_images', 'Download photos', 'download', True),
+                                             ('download_originals', 'Original files', 'file-earmark', False)]},
+            {'title': 'Client feedback', 'items': [('favorite_photos', 'Favorite photos', 'heart', True),
+                                                    ('comment', 'Comments', 'chat', False)]},
+        ]
         html = render_to_string('photographer_workspace/galleries/client_access.html', context)
         self.html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' + html
         posts = []
@@ -561,7 +583,9 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             slider.press('End')
             expect(form.locator('[data-density-value]')).to_have_text('Dense')
             expect(overlay).not_to_have_attribute('style', re.compile(re.escape('background-size: ' + light)))
-            form.get_by_text('None', exact=True).click()
+            none = form.get_by_role('radio', name='None', exact=True)
+            none.check()
+            expect(none).to_be_checked()
             expect(slider).to_be_disabled(); expect(overlay).to_be_hidden()
             reset = form.locator('[data-permissions-reset]')
             prompts = []
@@ -585,7 +609,9 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.assertEqual(kind, 'confirm')
                 self.assertIn('Save changes', message)
             expect(slider).to_have_value('3'); expect(slider).to_be_enabled()
-            expect(form.locator('[name=view_gallery]')).to_be_checked()
+            expect(form.locator('[name=view_gallery]')).to_have_count(0)
+            expect(self.page.locator('[name=visibility][value=private]')).to_be_checked()
+            expect(form.locator('[name=share_gallery]')).to_be_checked()
             expect(form.locator('[name=comment]')).not_to_be_checked()
             save_bar = self.page.locator('.ca-save')
             expect(save_bar.locator('[data-permissions-status]')).to_have_text('Unsaved changes')
@@ -655,7 +681,11 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(toolbar.get_by_role('link', name='Download', exact=False)).to_have_attribute(
                     'href', reverse('galleries:client_gallery_download_all', args=['toolbar-test-token']))
                 toolbar.get_by_role('button', name='Share', exact=True).click()
-                dialog = self.page.locator('[data-qr-dialog]')
+                dialog = self.page.locator('[data-gallery-panel]')
                 expect(dialog).to_be_visible()
-                dialog.get_by_role('button', name='Close', exact=True).click()
+                dialog.get_by_role('button', name='QR code', exact=True).click()
+                expect(dialog.locator('#lp-share-qr img')).to_be_visible()
+                expect(dialog.get_by_role('link', name='Download QR')).to_have_attribute(
+                    'href', re.compile('^data:image/png;base64,'))
+                dialog.get_by_role('button', name='Close sharing', exact=True).click()
                 expect(dialog).not_to_be_visible()

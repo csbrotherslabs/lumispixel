@@ -217,7 +217,8 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
         private = self.page.locator('input[form="client-access-settings"][name="visibility"][value="private"]')
         private.locator("..").click()
         expect(private).to_be_checked()
-        permissions = ("view_gallery", "download_images", "favorite_photos", "comment")
+        expect(access_form.locator('input[name="view_gallery"]')).to_have_count(0)
+        permissions = ("download_images", "favorite_photos", "comment")
         for permission in permissions:
             checkbox = access_form.locator(f'input[name="{permission}"]')
             if not checkbox.is_checked():
@@ -226,7 +227,7 @@ class PhotographerClientDeliveryGoldenPathTests(StaticLiveServerTestCase):
         self.page.locator(".ca-save").get_by_role("button", name="Save changes").click()
         self.page.wait_for_load_state("networkidle")
         self.assertTrue(self._db(lambda: Gallery.objects.filter(
-            pk=gallery_id, visibility="private",
+            pk=gallery_id, visibility="private", permissions__view_gallery=True,
             **{f"permissions__{name}": True for name in permissions},
         ).exists()))
 

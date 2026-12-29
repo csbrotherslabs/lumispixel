@@ -11,7 +11,7 @@ from apps.accounts.models import PhotographerProfile
 from apps.dashboard.test_dashboard import make_user
 from apps.galleries.models import (
     AccessToken, Album, AlbumPhoto, Gallery, GalleryAnalyticsEvent, GalleryInvitation,
-    GalleryPhoto, GalleryPhotoComment, GallerySettings,
+    GalleryPermission, GalleryPhoto, GalleryPhotoComment, GallerySettings,
 )
 from apps.galleries.tests import TEST_MEDIA_DELIVERY_SETTINGS
 
@@ -512,6 +512,7 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(response.context["photos"], [])
 
     def test_invited_favorite_filter_does_not_expose_other_recipient_or_change_download_limit(self):
+        GalleryPermission.objects.create(gallery=self.gallery, favorite_photos=True, download_images=True)
         invite = GalleryInvitation.objects.create(gallery=self.gallery, client_name="Guest", email="ip4-guest@example.com", status=GalleryInvitation.Status.ACTIVE)
         token, raw = AccessToken.issue(invite)
         GalleryAnalyticsEvent.objects.create(gallery=self.gallery, photographer=self.studio,

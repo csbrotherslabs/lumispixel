@@ -1,0 +1,1 @@
+"""Social rendition storage receipts."""

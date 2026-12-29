@@ -49,6 +49,8 @@ from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report, gallery_metrics
+from apps.social_previews.links import gallery_url as canonical_gallery_url, share_url as gallery_share_url
+from apps.galleries.sharing_policy import INITIAL_ACCESS, initialize_access, pending_access
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
     complete as complete_multipart, delete_object as delete_multipart_object,
@@ -1467,6 +1469,7 @@ def create_gallery(request):
         gallery.full_clean()
         with transaction.atomic():
             gallery.save()
+            initialize_access(gallery)
             from apps.internal_ops.iw14_events import capture_creation
             capture_creation("gallery.created", source_id=gallery.pk, workspace_id=profile.pk)
         # Semantic authorization is separate and gated; facial search remains off.
@@ -1613,6 +1616,7 @@ def gallery_actions(request):
                 cover_fit=original.cover_fit, story_title=original.story_title,
                 story_description=original.story_description, story_quote=original.story_quote,
             )
+            initialize_access(duplicate)
             if request.studio_access.scope("galleries") == "assigned":
                 duplicate.assigned_members.add(request.studio_access.membership)
         messages.success(request, "Gallery duplicated as an empty private draft.")
@@ -2014,7 +2018,7 @@ def gallery_workspace(request, pk):
             "save_team_assignments": "update", "publish_gallery": "update", "save_store": "update",
             "configure_catalog": "update", "save_print_access": "update", "add_discount": "create", "toggle_store": "update", "save_settings": "update",
             "archive_gallery": "update", "duplicate_gallery": "create", "delete_gallery": "delete",
-            "save_access": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
+            "save_access": "update", "save_sharing": "update", "invite": "create", "resend": "update", "disable": "update", "remove": "delete"})
     if request.method == "POST" and request.POST.get("action") == "save_team_assignments":
         if not can_assign_gallery:
             raise PermissionDenied
@@ -2042,6 +2046,14 @@ def gallery_workspace(request, pk):
         if not can_view_commerce or not request.studio_access.allows_action("financials." + commerce_actions[request.POST["action"]]):
             raise PermissionDenied
     tab = request.GET.get("tab", "overview")
+    if request.method == "GET" and tab == "client-access" and request.GET.get("social_card") == "1":
+        from apps.social_previews.cards import card_assets
+
+        return card_assets(request, _accessible_galleries, pk)
+    if tab == "client-access" and request.GET.get("social_editor") == "1":
+        from apps.social_previews.editor import editor_assets
+
+        return editor_assets(request, gallery)
     if tab == "store" and not can_view_commerce:
         raise PermissionDenied
     tabs = ("overview", "photos", "albums", "ai-tools", "client-access", "store", "downloads", "activity", "settings")
@@ -2065,6 +2077,11 @@ def gallery_workspace(request, pk):
         response["Cache-Control"] = "private, no-store"
         return response
     context = _dashboard_context(request, "all_galleries", gallery.name)
+    if tab == "client-access" and request.GET.get("section") == "sharing":
+        if request.method == "GET":
+            return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=client-access#client-share")
+        from apps.social_previews.preferences import sharing_settings
+        return sharing_settings(request, gallery, context, _accessible_galleries(request))
     if can_assign_gallery and tab == "overview":
         members = StudioMembership.objects.filter(studio=request.studio, status=StudioMembership.Status.ACTIVE,
             user__isnull=False).select_related("user", "studio")
@@ -2079,7 +2096,7 @@ def gallery_workspace(request, pk):
     # the forms/configuration consumed by the active tab.
     is_post = request.method == "POST"
     if is_post or tab == "client-access":
-        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
     if is_post or tab == "settings":
         settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(gallery=gallery, gallery_url=gallery.slug)
     if is_post or tab == "store":
@@ -2141,6 +2158,7 @@ def gallery_workspace(request, pk):
             with transaction.atomic():
                 policy, _ = GalleryPermission.objects.update_or_create(
                     gallery=gallery, defaults={"purchase_prints": enabled},
+                    create_defaults={**INITIAL_ACCESS, "purchase_prints": enabled},
                 )
                 log_gallery_activity(
                     gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
@@ -2206,11 +2224,13 @@ def gallery_workspace(request, pk):
                 with transaction.atomic():
                     duplicate = Gallery.objects.get(pk=gallery.pk)
                     duplicate.pk = None
+                    duplicate.public_id = Gallery._meta.get_field("public_id").get_default()
                     duplicate.name = f"{gallery.name} Copy"
                     duplicate.slug = _unique_gallery_slug(request.studio, duplicate.name)
                     duplicate.status = Gallery.Status.DRAFT
                     duplicate.published_at = None
                     duplicate.save()
+                    initialize_access(duplicate)
                     from copy import copy
                     copied_settings = copy(settings)
                     copied_settings.pk = None
@@ -2221,38 +2241,8 @@ def gallery_workspace(request, pk):
                 messages.success(request, "Gallery duplicated as a draft.")
             return redirect(f"{reverse('photographer_workspace:gallery_workspace', args=[gallery.pk])}?tab=settings")
         elif action == "save_access":
-            try:
-                density = int(request.POST.get("watermark_density", permissions.watermark_density))
-            except (ValueError, TypeError):
-                return HttpResponseBadRequest("Choose a watermark density from 1 to 5.")
-            if not 1 <= density <= 5:
-                return HttpResponseBadRequest("Choose a watermark density from 1 to 5.")
-            permissions.watermark_density = density
-            visibility = request.POST.get("visibility")
-            if visibility in Gallery.Visibility.values:
-                gallery.visibility = visibility
-            expiration = request.POST.get("expiration_date")
-            gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
-            gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
-            boolean_fields = ("view_gallery", "download_images", "download_originals", "favorite_photos", "comment", "share_gallery", "automatic_gallery_lock")
-            for field in boolean_fields:
-                setattr(permissions, field, field in request.POST)
-            if not permissions.download_images:
-                permissions.download_originals = False
-            watermark = request.POST.get("watermark")
-            if watermark in GalleryPermission.Watermark.values:
-                permissions.watermark = watermark
-            download_expiration = request.POST.get("download_expiration")
-            permissions.download_expires_at = timezone.make_aware(timezone.datetime.fromisoformat(download_expiration)) if download_expiration else None
-            # Store owns purchase_prints. Never overwrite it from a stale Access page.
-            access_fields = (*boolean_fields, "watermark", "watermark_density", "download_expires_at")
-            permissions, _ = GalleryPermission.objects.update_or_create(
-                gallery=gallery, defaults={key: getattr(permissions, key) for key in access_fields},
-            )
-            log_gallery_activity(gallery=gallery, event_type=GalleryActivity.EventType.PERMISSION_CHANGED,
-                                 description="Client access permissions were updated.", actor=request.user,
-                                 related_object=permissions, metadata={"new_value": {"visibility": gallery.visibility, "watermark": permissions.watermark, "watermark_density": permissions.watermark_density}})
-            messages.success(request, "Client access settings saved.")
+            from apps.social_previews.preferences import save_access
+            return save_access(request, gallery, _accessible_galleries(request))
         elif action == "invite":
             from apps.galleries.invitation_views import prepare_client_gallery_invitation
             return prepare_client_gallery_invitation(request, gallery.pk)
@@ -2274,7 +2264,7 @@ def gallery_workspace(request, pk):
     # Rendering is server-side and only one tab is visible. Keep the common
     # context small; do not evaluate unrelated paginators or aggregates.
     context.update({"gallery": gallery, "active_tab": tab, "can_view_commerce": can_view_commerce,
-                    "stable_gallery_url": request.build_absolute_uri(reverse("galleries:stable_gallery_access", args=[gallery.public_id])),
+                    "stable_gallery_url": gallery_share_url(request, gallery.public_id),
                     "storage_display": _format_storage(gallery.storage_used),
                     "upload_percent": 100 if gallery.image_count else 0})
     from .gallery_overview import hero_context, overview
@@ -2389,7 +2379,7 @@ def gallery_workspace(request, pk):
                 store.message = plan["message"]
             response = render(request, "galleries/client_print_store.html", {
                 "gallery": gallery, "store": store, "products": resolve(store, plan, preview=True), "studio_preview": True,
-                "permissions": GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery),
+                "permissions": GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery),
                 **catalog_photos(request, gallery, plan),
             })
             response["Cache-Control"] = "private, no-store"
@@ -2415,6 +2405,8 @@ def gallery_workspace(request, pk):
                                       "average": revenue / totals["paid"] if totals["paid"] else Decimal("0.00"),
                                       "products": safe_products.filter(active=True).count()})
     elif tab == "client-access":
+        from apps.social_previews.preferences import sharing_context
+        context.update(sharing_context(request, gallery, permissions))
         invitations = list(gallery.invitations.all())
         context.update({"gallery_permissions": permissions, "invitations": invitations,
                         "unsent_invitation_count": sum(i.status == GalleryInvitation.Status.NOT_SENT for i in invitations),
@@ -2425,13 +2417,12 @@ def gallery_workspace(request, pk):
                     "permission_groups": [
                         {"title": title, "items": [(field, label, icon, getattr(permissions, field)) for field, label, icon in items]}
                         for title, items in [
-                            ("Access & sharing", [("view_gallery", "View gallery", "eye"), ("share_gallery", "Share gallery", "share")]),
                             ("Downloads", [("download_images", "Download photos", "download"), ("download_originals", "Original files", "file-earmark")]),
                             ("Client feedback", [("favorite_photos", "Favorite photos", "heart"), ("comment", "Comments", "chat")]),
                         ]
                     ],
                     "permission_options": [(field, label, getattr(permissions, field)) for field, label in (
-                        ("view_gallery", "View Gallery"), ("download_images", "Download Images"),
+                        ("download_images", "Download Images"),
                         ("download_originals", "Download Originals"), ("favorite_photos", "Favorite Photos"),
                         ("comment", "Comment"), ("share_gallery", "Share Gallery"),
                     )], "watermark_options": GalleryPermission.Watermark.choices,
@@ -2527,7 +2518,7 @@ def gallery_preview(request, pk):
         .order_by("display_order", "pk")
     )
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
-    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or GalleryPermission(gallery=gallery)
+    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
     gallery_settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(
         gallery=gallery, gallery_url=gallery.slug
     )
@@ -2550,9 +2541,8 @@ def gallery_preview(request, pk):
         "can_download_originals": False,
         "can_comment": permissions.comment,
         "can_purchase_prints": bool(permissions.purchase_prints and store),
-        "stable_gallery_url": request.build_absolute_uri(
-            reverse("galleries:stable_gallery_access", args=[gallery.public_id])
-        ),
+        "canonical_gallery_url": canonical_gallery_url(request, gallery.public_id),
+        "stable_gallery_url": gallery_share_url(request, gallery.public_id),
         "can_share_gallery": permissions.share_gallery,
         "gallery_brand": _client_gallery_brand(gallery),
         "is_photographer_preview": True,
@@ -3057,7 +3047,7 @@ def gallery_thumbnail_refresh(request, pk):
 @photographer_workspace_required
 @require_GET
 def gallery_card_thumbnail(request, pk):
-    """Local-storage dev equivalent; only serve pre-generated private WebP."""
+    """Serve scoped local cards or the SS1 development thumbnail."""
     from apps.galleries.cover_derivatives import cover_media_name
     from apps.galleries.derivatives import derivative_name
     from apps.galleries.storage import gallery_photo_storage
@@ -3066,13 +3056,18 @@ def gallery_card_thumbnail(request, pk):
     if settings.GALLERY_STORAGE_BACKEND != "local":
         raise Http404
     gallery = get_object_or_404(_accessible_galleries(request).active(), pk=pk)
+    from apps.social_previews.ss1_cards import site_workspace, workspace_card
     try:
-        if gallery.cover_image:
-            name = derivative_name(cover_media_name(gallery), "thumbnail")
-        else:
+        photo = None
+        if not gallery.cover_image:
             photo = card_photo_candidates(_accessible_photos(request).filter(gallery=gallery)).first()
             if photo is None:
                 raise Http404
+        if site_workspace():
+            return workspace_card(gallery, photo)
+        if gallery.cover_image:
+            name = derivative_name(cover_media_name(gallery), "thumbnail")
+        else:
             name = derivative_name(photo.owned_file_name(), "card")
         stream = gallery_photo_storage().open(name, "rb")
     except (FileNotFoundError, SuspiciousFileOperation, ValueError):
