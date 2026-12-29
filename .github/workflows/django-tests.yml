@@ -18,9 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  postgres-tests:
-    # Preserve the required check context until branch protection is migrated.
-    name: PostgreSQL 16 first-class test suite
+  pg-contracts:
+    name: PostgreSQL focused contracts
     runs-on: ubuntu-latest
     timeout-minutes: 120
     services:
@@ -291,6 +290,71 @@ jobs:
           path: visual-search-concurrency.log
           if-no-files-found: warn
           retention-days: 14
+
+  pg-full:
+    name: PostgreSQL full regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: lumispixel_ci
+          POSTGRES_USER: lumispixel
+          POSTGRES_PASSWORD: lumispixel_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lumispixel -d lumispixel_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_SETTINGS_MODULE: "config.settings_test"
+      LUMISPIXEL_TEST_SQLITE: "0"
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: "ci-only-secret-key"
+      DATABASE_URL: "postgresql://lumispixel:lumispixel_ci_password@127.0.0.1:5432/lumispixel_ci"
+      DB_SSL_REQUIRE: "0"
+      CELERY_BROKER_URL: "redis://127.0.0.1:6379/0"
+      CELERY_RESULT_BACKEND: "redis://127.0.0.1:6379/0"
+      GALLERY_STORAGE_BACKEND: "local"
+      GALLERY_STORAGE_ENVIRONMENT: "dev"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Verify PostgreSQL 18 connection
+        run: |
+          python - <<'PY'
+          import django
+          django.setup()
+          from django.db import connection
+          assert connection.vendor == "postgresql", connection.vendor
+          with connection.cursor() as cursor:
+              cursor.execute("SHOW server_version_num")
+              version = int(cursor.fetchone()[0])
+          assert 180000 <= version < 190000, version
+          print(f"PostgreSQL server_version_num={version}")
+          PY
       - name: Build responsive public assets
         run: |
           python manage.py build_public_responsive_assets --apply
@@ -310,8 +374,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  browser-e2e:
-    name: P3 Playwright Chromium golden paths
+  postgres-tests:
+    name: PostgreSQL 16 first-class test suite
+    needs: [pg-contracts, pg-full]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every lane to succeed
+        env:
+          LANE0: ${{ needs.pg-contracts.result }}
+          LANE1: ${{ needs.pg-full.result }}
+        run: |
+          test "$LANE0" = success
+          test "$LANE1" = success
+
+  browser-client:
+    name: Chromium gallery and client journeys
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -351,7 +430,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Install Chromium
-        run: python -m playwright install --with-deps chromium
+        uses: ./.github/actions/ci1-chromium
       - name: Verify PostgreSQL 18
         run: |
           python - <<'PY'
@@ -384,6 +463,124 @@ jobs:
           done
           python manage.py test apps.galleries.activation_acceptance apps.galleries.governance_acceptance apps.galleries.deletion_browser_acceptance apps.galleries.upload_uat_acceptance --noinput --verbosity 2 2>&1 | tee personal-acceptance.log
           python scripts/report_test_skips.py personal-acceptance.log --no-skips
+      - name: Run onboarding persistence contracts
+        run: |
+          python manage.py test \
+            apps.photographers.tests.PhotographerOnboardingBehaviorTests \
+            --verbosity 2
+      # apps/galleries has a legacy tests.py module alongside an intentionally
+      # non-package tests/ directory. Django supports directory labels but not
+      # individual file labels, so isolate each browser module with --pattern.
+      - name: MP7.13 public website browser acceptance
+        env:
+          LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.core.test_cinematic_hero_browser --verbosity 2 2>&1 | tee public-website-browser.log
+          python scripts/report_test_skips.py public-website-browser.log --no-skips
+      - name: Preserve public website browser evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: public-website-browser
+          path: public-website-browser.log
+      - name: Run photographer-to-client golden path
+        run: python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py --verbosity 2
+      - name: Run mobile client gallery journeys
+        run: python manage.py test apps/galleries/tests --pattern=test_client_mobile_designs.py --verbosity 2
+      - name: Run client access-control browser matrix
+        run: python manage.py test apps/galleries/tests --pattern=test_client_permission_browser_matrix.py --verbosity 2
+      - name: Run photographer private gallery request inbox Chromium journeys
+        env:
+          VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED: "true"
+          VISUAL_SEARCH_PRIVATE_ACCESS_SHARED_CACHE: "true"
+          LUMISPIXEL_RUN_INBOX_BROWSER_E2E: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2 2>&1 | tee inbox-browser.log
+          python scripts/report_test_skips.py inbox-browser.log --no-skips
+      - name: Run studio role and workspace browser acceptance
+        env:
+          LUMISPIXEL_RUN_STUDIO_BROWSER_E2E: "1"
+        run: |
+          set -o pipefail
+          python manage.py test apps.dashboard.test_studio_release_browser --verbosity 2 2>&1 | tee studio-browser.log
+          python scripts/report_test_skips.py studio-browser.log --no-skips
+      - name: Preserve studio browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-browser
+          path: studio-browser.log
+          if-no-files-found: warn
+          retention-days: 14
+
+
+  browser-workspace:
+    name: Chromium workspace journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: lumispixel_e2e
+          POSTGRES_USER: lumispixel
+          POSTGRES_PASSWORD: lumispixel_e2e_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lumispixel -d lumispixel_e2e"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_SETTINGS_MODULE: "config.settings_test"
+      LUMISPIXEL_TEST_SQLITE: "0"
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: "ci-only-e2e-secret-key"
+      DATABASE_URL: "postgresql://lumispixel:lumispixel_e2e_password@127.0.0.1:5432/lumispixel_e2e"
+      DB_SSL_REQUIRE: "0"
+      GALLERY_STORAGE_BACKEND: "local"
+      GALLERY_STORAGE_ENVIRONMENT: "dev"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Install Chromium
+        uses: ./.github/actions/ci1-chromium
+      - name: Verify PostgreSQL 18
+        run: |
+          python - <<'PY'
+          import django
+          django.setup()
+          from django.db import connection
+          assert connection.vendor == "postgresql", connection.vendor
+          with connection.cursor() as cursor:
+              cursor.execute("SHOW server_version_num")
+              version = int(cursor.fetchone()[0])
+          assert 180000 <= version < 190000, version
+          print(f"PostgreSQL server_version_num={version}")
+          PY
+      - name: Apply production migration graph
+        run: python manage.py migrate --noinput
+      # LiveServerTestCase does not serve static files by itself. Browser tests
+      # need the real JS/CSS bundle available so they exercise LumisPixel's
+      # client-side behavior instead of silently running an HTML-only page.
+      - name: Collect browser E2E static assets
+        run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+          python manage.py collectstatic --noinput --clear
       - name: Run IW10 resource workspace browser acceptance
         run: |
           set -o pipefail
@@ -500,58 +697,6 @@ jobs:
           path: iw10-processing-browser.log
           if-no-files-found: warn
           retention-days: 14
-      - name: Run onboarding persistence contracts
-        run: |
-          python manage.py test \
-            apps.photographers.tests.PhotographerOnboardingBehaviorTests \
-            --verbosity 2
-      # apps/galleries has a legacy tests.py module alongside an intentionally
-      # non-package tests/ directory. Django supports directory labels but not
-      # individual file labels, so isolate each browser module with --pattern.
-      - name: MP7.13 public website browser acceptance
-        env:
-          LUMISPIXEL_RUN_HOMEPAGE_BROWSER_E2E: "1"
-        run: |
-          set -o pipefail
-          python manage.py test apps.core.test_cinematic_hero_browser --verbosity 2 2>&1 | tee public-website-browser.log
-          python scripts/report_test_skips.py public-website-browser.log --no-skips
-      - name: Preserve public website browser evidence
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: public-website-browser
-          path: public-website-browser.log
-      - name: Run photographer-to-client golden path
-        run: python manage.py test apps/galleries/tests --pattern=test_delivery_golden_path.py --verbosity 2
-      - name: Run mobile client gallery journeys
-        run: python manage.py test apps/galleries/tests --pattern=test_client_mobile_designs.py --verbosity 2
-      - name: Run client access-control browser matrix
-        run: python manage.py test apps/galleries/tests --pattern=test_client_permission_browser_matrix.py --verbosity 2
-      - name: Run photographer private gallery request inbox Chromium journeys
-        env:
-          VISUAL_SEARCH_PRIVATE_ACCESS_REQUESTS_ENABLED: "true"
-          VISUAL_SEARCH_PRIVATE_ACCESS_SHARED_CACHE: "true"
-          LUMISPIXEL_RUN_INBOX_BROWSER_E2E: "1"
-        run: |
-          set -o pipefail
-          python manage.py test apps.dashboard.test_private_gallery_request_browser --verbosity 2 2>&1 | tee inbox-browser.log
-          python scripts/report_test_skips.py inbox-browser.log --no-skips
-      - name: Run studio role and workspace browser acceptance
-        env:
-          LUMISPIXEL_RUN_STUDIO_BROWSER_E2E: "1"
-        run: |
-          set -o pipefail
-          python manage.py test apps.dashboard.test_studio_release_browser --verbosity 2 2>&1 | tee studio-browser.log
-          python scripts/report_test_skips.py studio-browser.log --no-skips
-      - name: Preserve studio browser evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: studio-browser
-          path: studio-browser.log
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: Run IW8 customer support browser acceptance
         run: |
           set -o pipefail
@@ -566,8 +711,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  django-tests:
-    name: Django tests (fast SQLite feedback)
+  browser-e2e:
+    name: P3 Playwright Chromium golden paths
+    needs: [browser-client, browser-workspace]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every lane to succeed
+        env:
+          LANE0: ${{ needs.browser-client.result }}
+          LANE1: ${{ needs.browser-workspace.result }}
+        run: |
+          test "$LANE0" = success
+          test "$LANE1" = success
+
+  sqlite-contracts:
+    name: SQLite focused contracts
     runs-on: ubuntu-latest
     timeout-minutes: 120
     services:
@@ -603,7 +763,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Install browser for golden-path tests
-        run: python -m playwright install --with-deps chromium
+        uses: ./.github/actions/ci1-chromium
+      - name: Validate CI1 planner and shard coverage
+        run: python -m unittest discover -s scripts/tests -p "test_ci1_*.py" -v
       - name: Run Django system checks
         run: python manage.py check
       - name: Verify committed migrations
@@ -623,19 +785,6 @@ jobs:
         run: python manage.py test apps.core.test_public_performance_guardrails --verbosity 2
       - name: Audit brittle test contracts
         run: python scripts/audit_test_contracts.py
-      - name: Focused IW10 foundation acceptance
-        run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw10_batch_a apps.internal_ops.test_data_projection apps.internal_ops.tests_resource_operations apps.internal_ops.test_module_access apps.internal_ops.test_iw3_performance --verbosity 2 2>&1 | tee iw10-foundation.log
-          python scripts/report_test_skips.py iw10-foundation.log --no-skips
-      - name: Preserve IW10 foundation evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iw10-foundation
-          path: iw10-foundation.log
-          if-no-files-found: warn
-          retention-days: 14
       - name: Focused IW10 processing acceptance
         run: |
           set -o pipefail
@@ -648,120 +797,170 @@ jobs:
           path: iw10-processing-functional.log
           if-no-files-found: warn
           retention-days: 14
-      - name: Focused IW10 credit governance acceptance
+      - name: Run IW10 SQLite contracts together
         run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw10_batch_c apps.billing.tests.AIUsageLedgerTests apps.ai_engine.tests_usage_integration apps.internal_ops.tests_resource_operations --verbosity 2 2>&1 | tee iw10-credit-functional.log
-          python scripts/report_test_skips.py iw10-credit-functional.log --no-skips
-      - name: Preserve IW10 credit governance evidence
+          set -eo pipefail
+          python manage.py test \
+            apps.internal_ops.test_iw10_batch_a \
+            apps.internal_ops.test_data_projection \
+            apps.internal_ops.tests_resource_operations \
+            apps.internal_ops.test_module_access \
+            apps.internal_ops.test_iw3_performance \
+            apps.internal_ops.test_iw10_batch_c \
+            apps.billing.tests.AIUsageLedgerTests \
+            apps.ai_engine.tests_usage_integration \
+            apps.internal_ops.test_iw10_batch_d \
+            apps.galleries.test_storage_quota.StudioQuotaTests \
+            apps.galleries.test_multipart_cleanup \
+            apps.galleries.test_storage_cleanup \
+            apps.internal_ops.test_iw10_batch_e \
+            apps.internal_ops.test_iw10_batch_f \
+            apps.internal_ops.test_iw5_intelligence \
+            apps.internal_ops.test_iw10_storage_premium \
+            --verbosity 2 2>&1 | tee iw10-sqlite.log
+          python scripts/report_test_skips.py iw10-sqlite.log --no-skips
+      - name: Preserve iw10-sqlite evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: iw10-credit-functional
-          path: iw10-credit-functional.log
-          if-no-files-found: warn
+          name: iw10-sqlite
+          path: iw10-sqlite.log
+          if-no-files-found: error
           retention-days: 14
-      - name: Focused IW10 storage acceptance
+
+      - name: Run IW14 through IW16 SQLite contracts together
         run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw10_batch_d apps.galleries.test_storage_quota.StudioQuotaTests apps.galleries.test_multipart_cleanup apps.galleries.test_storage_cleanup apps.internal_ops.test_data_projection apps.internal_ops.test_iw3_performance --verbosity 2 2>&1 | tee iw10-storage-functional.log
-          python scripts/report_test_skips.py iw10-storage-functional.log --no-skips
-      - name: Preserve IW10 storage evidence
+          set -eo pipefail
+          python manage.py test \
+            apps.internal_ops.test_iw14_foundation \
+            apps.internal_ops.test_iw14_batch_b \
+            apps.internal_ops.test_iw14_batch_c \
+            apps.internal_ops.test_iw14_batch_d \
+            apps.internal_ops.test_iw14_workspace \
+            apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_leadership_navigation_precedes_operations \
+            apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_shared_shell_accessibility_contract \
+            apps.internal_ops.test_iw15_foundation \
+            apps.internal_ops.test_iw15_business \
+            apps.internal_ops.test_iw15_finance_resources \
+            apps.internal_ops.test_iw15_operations \
+            apps.internal_ops.test_iw15_execution \
+            apps.internal_ops.test_iw15_workspace \
+            apps.internal_ops.test_iw16_priorities \
+            apps.internal_ops.test_iw16_controls \
+            apps.internal_ops.test_iw16_navigation \
+            apps.internal_ops.test_module_access \
+            apps.internal_ops.tests.InternalWorkspaceTests \
+            apps.internal_ops.tests_sidebar \
+            apps.automation.test_iw12_execution.ExecutionFoundationTests \
+            --verbosity 2 2>&1 | tee iw14-16-sqlite.log
+          python scripts/report_test_skips.py iw14-16-sqlite.log --no-skips
+      - name: Preserve iw14-16-sqlite evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: iw10-storage-functional
-          path: iw10-storage-functional.log
-          if-no-files-found: warn
+          name: iw14-16-sqlite
+          path: iw14-16-sqlite.log
+          if-no-files-found: error
           retention-days: 14
-      - name: Focused IW10 infrastructure economics acceptance
-        run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw10_batch_e apps.internal_ops.test_iw10_batch_a --verbosity 2 2>&1 | tee iw10-economics-functional.log
-          python scripts/report_test_skips.py iw10-economics-functional.log --no-skips
-      - name: Preserve IW10 economics evidence
-        if: always()
-        uses: actions/upload-artifact@v4
+
+  sqlite-full:
+    name: SQLite regression part ${{ matrix.slot }}
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [0, 1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_SETTINGS_MODULE: "config.settings_test"
+      LUMISPIXEL_TEST_SQLITE: "true"
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: "ci-only-secret-key"
+      CELERY_BROKER_URL: "redis://127.0.0.1:6379/0"
+      CELERY_RESULT_BACKEND: "redis://127.0.0.1:6379/0"
+      GALLERY_STORAGE_BACKEND: "local"
+      GALLERY_STORAGE_ENVIRONMENT: "dev"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
-          name: iw10-economics-functional
-          path: iw10-economics-functional.log
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Focused IW10 resource history acceptance
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
         run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw10_batch_f apps.internal_ops.test_iw5_intelligence --verbosity 2 2>&1 | tee iw10-history-functional.log
-          python scripts/report_test_skips.py iw10-history-functional.log --no-skips
-      - name: Preserve IW10 history evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iw10-history-functional
-          path: iw10-history-functional.log
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Focused IW10 premium storage acceptance
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Install browser for golden-path tests
+        uses: ./.github/actions/ci1-chromium
+      - name: Validate production static asset build
+        env:
+          DJANGO_SETTINGS_MODULE: "config.settings"
+          DJANGO_STATICFILES_STORAGE: "whitenoise.storage.CompressedManifestStaticFilesStorage"
         run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw10_storage_premium apps.internal_ops.test_iw10_batch_d apps.internal_ops.test_iw10_batch_f --verbosity 2 2>&1 | tee iw10-storage-premium-functional.log
-          python scripts/report_test_skips.py iw10-storage-premium-functional.log --no-skips
-      - name: Preserve IW10 premium storage evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iw10-storage-premium-functional
-          path: iw10-storage-premium-functional.log
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Focused IW14 SQLite regression acceptance
-        run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw14_foundation apps.internal_ops.test_iw14_batch_b apps.internal_ops.test_iw14_batch_c apps.internal_ops.test_iw14_batch_d apps.internal_ops.test_iw14_workspace apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_leadership_navigation_precedes_operations apps.internal_ops.tests_sidebar.InternalSidebarShellTests.test_shared_shell_accessibility_contract --verbosity 2 2>&1 | tee iw14-sqlite.log
-          python scripts/report_test_skips.py iw14-sqlite.log --no-skips
-      - name: Preserve IW14 SQLite evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iw14-sqlite-acceptance
-          path: iw14-sqlite.log
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Focused IW15 SQLite regression acceptance
-        run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw15_foundation apps.internal_ops.test_iw15_business apps.internal_ops.test_iw15_finance_resources apps.internal_ops.test_iw15_operations apps.internal_ops.test_iw15_execution apps.internal_ops.test_iw15_workspace --verbosity 2 2>&1 | tee iw15-sqlite.log
-          python scripts/report_test_skips.py iw15-sqlite.log --no-skips
-      - name: Preserve IW15 SQLite evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iw15-sqlite-acceptance
-          path: iw15-sqlite.log
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Run IW16 SQLite integration and security regression
-        run: |
-          set -o pipefail
-          python manage.py test apps.internal_ops.test_iw16_priorities apps.internal_ops.test_iw16_controls apps.internal_ops.test_iw16_navigation apps.internal_ops.test_module_access apps.internal_ops.tests.InternalWorkspaceTests apps.internal_ops.tests_sidebar apps.automation.test_iw12_execution.ExecutionFoundationTests --verbosity 2 2>&1 | tee iw16-sqlite.log
-          python scripts/report_test_skips.py iw16-sqlite.log --no-skips
-      - name: Preserve IW16 SQLite evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iw16-sqlite-acceptance
-          path: iw16-sqlite.log
-          if-no-files-found: warn
-          retention-days: 14
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+          python manage.py collectstatic --noinput --clear
       - name: Run Django test suite
+        env:
+          CI1_SLOT: ${{ matrix.slot }}
         run: |
           set -o pipefail
-          python manage.py test --verbosity 2 2>&1 | tee sqlite-regression.log
+          python manage.py test --verbosity 2 --testrunner scripts.ci1_runner.SQLiteShardRunner 2>&1 | tee sqlite-regression.log
           python scripts/report_test_skips.py sqlite-regression.log
       - name: Preserve SQLite regression and skip evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sqlite-regression
+          name: sqlite-regression-${{ matrix.slot }}
+          overwrite: true
           path: sqlite-regression.log
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish SQLite inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci1-manifest-${{ matrix.slot }}
+          path: part-${{ matrix.slot }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  django-tests:
+    name: Django tests (fast SQLite feedback)
+    needs: [sqlite-contracts, sqlite-full]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every lane to succeed
+        env:
+          LANE0: ${{ needs.sqlite-contracts.result }}
+          LANE1: ${{ needs.sqlite-full.result }}
+        run: |
+          test "$LANE0" = success
+          test "$LANE1" = success
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ci1-manifest-*
+          path: ${{ runner.temp }}/ci1
+          merge-multiple: true
+      - name: Verify complete SQLite coverage
+        run: python3 scripts/ci1_shards.py "$RUNNER_TEMP/ci1" "$GITHUB_SHA"

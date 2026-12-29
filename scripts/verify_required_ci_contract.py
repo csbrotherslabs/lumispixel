@@ -2,6 +2,7 @@
 """Fail CI when LumisPixel's required PR-to-dev and PR-to-main gates are weakened or removed."""
 from pathlib import Path
 import sys
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,6 +45,30 @@ def main():
         "python manage.py test apps/galleries/tests --pattern=test_client_mobile_designs.py",
         "python manage.py test apps/galleries/tests --pattern=test_client_permission_browser_matrix.py",
     ], "Django CI")
+
+    # Check the actual required job bodies, not markers in unrelated lanes.
+    for job, lanes in (
+        ("postgres-tests", ("pg-contracts", "pg-full")),
+        ("browser-e2e", ("browser-client", "browser-workspace")),
+        ("django-tests", ("sqlite-contracts", "sqlite-full")),
+    ):
+        section = django.split(f"  {job}:\n", 1)
+        if len(section) != 2:
+            raise AssertionError(f"Missing required aggregator: {job}")
+        body = re.split(r"^  [\w-]+:", section[1], maxsplit=1, flags=re.M)[0]
+        require(body, [f"needs: [{', '.join(lanes)}]", "if: always()"], job)
+        for index, lane in enumerate(lanes):
+            require(body, [
+                f"LANE{index}: " + "${{ needs." + lane + ".result }}",
+                f'test "$LANE{index}" = success',
+            ], job)
+        if job == "django-tests":
+            require(body, ["python3 scripts/ci1_shards.py", "pattern: ci1-manifest-*"], job)
+
+    require(django, ["fail-fast: false", "slot: [0, 1, 2]",
+                     "--testrunner scripts.ci1_runner.SQLiteShardRunner",
+                     "python scripts/report_test_skips.py sqlite-regression.log"],
+            "SQLite sharding")
 
     require(operations, [
         required_pr_branches, "  push:\n    branches: [dev]\n",
