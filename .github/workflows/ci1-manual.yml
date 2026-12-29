@@ -1,0 +1,79 @@
+name: CI1 on-demand comprehensive regression
+run-name: Full regression · ${{ github.ref_name }} · ${{ github.actor }}
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Optional full 40-character commit SHA to verify before starting
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci1-manual-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify manual candidate and CI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check selected revision
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: python3 scripts/ci1_manual.py check
+      - run: python3 scripts/verify_required_ci_contract.py
+      - run: python3 -m unittest discover -s scripts/tests -p test_ci1_manual.py -v
+
+  application:
+    name: Manual Django and Chromium
+    needs: preflight
+    uses: ./.github/workflows/django-tests.yml
+
+  operations:
+    name: Manual recovery and migration
+    needs: preflight
+    uses: ./.github/workflows/p2-operations-reliability.yml
+
+  email:
+    name: Manual email
+    needs: preflight
+    uses: ./.github/workflows/email-architecture.yml
+
+  media:
+    name: Manual media workers
+    needs: preflight
+    uses: ./.github/workflows/media-worker-contracts.yml
+
+  semantic:
+    name: Manual semantic search
+    needs: preflight
+    uses: ./.github/workflows/semantic-search-integration.yml
+
+  legacy:
+    name: Manual publishing upgrade
+    needs: preflight
+    if: github.ref == 'refs/heads/feat/photographer-website-publishing'
+    uses: ./.github/workflows/upstream-migration-rehearsal.yml
+
+  summary:
+    name: Manual regression result
+    needs: [preflight, application, operations, email, media, semantic, legacy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Require every applicable suite
+        env:
+          CI1_RESULTS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci1_manual.py summary

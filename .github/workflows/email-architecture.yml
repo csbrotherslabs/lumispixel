@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [dev, main]
+  workflow_call:
 jobs:
   guard:
     runs-on: ubuntu-latest
