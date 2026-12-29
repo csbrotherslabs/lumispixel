@@ -1,4 +1,5 @@
 name: Upstream historical migration rehearsal
+run-name: CI1 ${{ github.ref }} @ ${{ github.sha }}
 on:
   pull_request:
     branches: [dev]

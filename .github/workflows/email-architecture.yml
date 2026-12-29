@@ -1,4 +1,5 @@
 name: Email Architecture Guard
+run-name: CI1 ${{ github.ref }} @ ${{ github.sha }}
 on:
   pull_request:
     branches-ignore: [main]

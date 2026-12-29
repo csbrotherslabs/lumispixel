@@ -83,7 +83,16 @@ def main():
         "postgres:18", "deployment_preflight", "verify_database_restore",
     ], "Operations reliability CI")
 
+    for filename, checks in SUITES.values():
+        require(read(f".github/workflows/{filename}.yml"),
+                ["run-name: CI1 ${{ github.ref }} @ ${{ github.sha }}"], filename)
+        for label in checks.values():
+            require(contract, [f"['{label}', '{filename}']"], filename)
+
     require(contract, [
+        "run.display_title !== title", "refs/pull/${pr.number}/merge @ ${context.sha}",
+        "current.merge_commit_sha !== context.sha", "sources.get(job.name) === source",
+        "actions.listWorkflowRunsForRepo", "actions.listJobsForWorkflowRun",
         "name: Production Readiness",
         required_pr_branches, "  push:\n    branches: [dev]\n",
         "name: Required CI Contract", "context.sha",
