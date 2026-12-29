@@ -81,9 +81,7 @@
     c.imageSmoothingQuality = 'high';
     c.drawImage(data.cover, (1080-width)/2, H/2-height/2-31, width, height);
     label(data.title, bottom+861, story ? 104 : 91, theme === 'Classic' ? 'sans-serif' : serif, 0);
-    const host = new URL(url, location.href).hostname;
-    const footer = ['localhost', '127.0.0.1', '[::1]'].includes(host) ? 'LUMISPIXEL' : 'VIEW GALLERY   ↗   ' + host;
-    label(footer, bottom+963, story ? 30 : 24, 'sans-serif', 4, dark ? accent : ink);
+    label('LUMISPIXEL', bottom+963, story ? 30 : 24, 'sans-serif', 4, dark ? accent : ink);
   }
 
   function select(key, value) {
@@ -101,6 +99,20 @@
     for (const el of [...all('canvas'), large.querySelector('canvas')]) el.width = el.width;
   }
 
+  // Send exactly one plain-text caption. Never use the device session URL.
+  function cardPayload(item) {
+    return {files:[item], text:url};
+  }
+
+  function supported(payload) {
+    try {
+      return Boolean(navigator.share && navigator.canShare?.(payload));
+    } catch {
+      return false;
+    }
+  }
+
+  let withCaption = false;
   function draw() {
     select('design', design);
     select('format', format);
@@ -121,14 +133,22 @@
       }
       file = new File([blob], 'LumisPixel-' + design + '-' + format + '.jpg', {type:'image/jpeg'});
       download.hidden = false;
-      send.hidden = !(navigator.share && navigator.canShare?.({files:[file]}));
+      withCaption = supported(cardPayload(file));
+      send.hidden = !withCaption && !supported({files:[file]});
+      send.textContent = withCaption ? 'Share card' : 'Share image only';
+      const help = find('[data-instructions]');
+      help.textContent = withCaption ?
+        'The gallery link is included as a caption. If the app omits it, use Copy link.' :
+        send.hidden ? 'Download the JPG and use Copy link to add the gallery link.' :
+          'This device can share only the image. Use Copy link to add the gallery link.';
+      help.hidden = false;
     }, 'image/jpeg', .94);
   }
 
   function ready(value, token) {
     if (token !== generation || !dialog.open || dirty()) return;
     data = value;
-    find('[data-instructions]').hidden = !data.version;
+    find('[data-instructions]').hidden = true;
     protection.textContent = !data.version ? 'Studio preview only. Card sharing and download are disabled.' :
       data.marked ? '✓ Gallery watermark applied' : 'Saved cover · No watermark';
     all('[data-design]').forEach(el => compose(el.querySelector('canvas'), el.dataset.design, false));
@@ -203,9 +223,18 @@
       if (response.status !== 204 || dirty()) throw new Error();
       if (native) {
         try {
-          await navigator.share({files:[item]});
+          await navigator.share(withCaption ? cardPayload(item) : {files:[item]});
         } catch (error) {
-          if (error.name !== 'AbortError') result.textContent = 'Use Download JPG to share from your device.';
+          if (error.name === 'AbortError' || token !== generation || item !== file) return;
+          // A second attempt must be an explicit gesture with a new permission check.
+          if (withCaption && supported({files:[item]})) {
+            withCaption = false;
+            send.textContent = 'Share image only';
+            find('[data-instructions]').textContent =
+              'Sharing with a caption failed. Copy the link and paste it with the image.';
+          } else {
+            result.textContent = 'Use Download JPG and Copy link to share manually.';
+          }
         }
       } else {
         const link = document.createElement('a');

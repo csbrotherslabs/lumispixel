@@ -266,7 +266,7 @@ class SettingsBrowserTests(SimpleTestCase):
           navigator.share=async payload=>window.sent=payload;
         }""")
         page.locator("[data-native-share]").click()
-        page.locator("[data-download-card]").wait_for()
+        page.locator("[data-download-card]").wait_for(timeout=15000)
         return page
 
     def test_cards_layout_design_format_and_download(self):
@@ -294,11 +294,13 @@ class SettingsBrowserTests(SimpleTestCase):
                     self.assertFalse(jpg.getexif())
             self.assertTrue(page.locator(".ca-save").is_hidden())
 
-    def test_cards_file_only_and_recheck(self):
+    def test_cards_single_caption_and_recheck(self):
         page = self.cards(390)
         page.locator("[data-send-card]").click()
         page.wait_for_function("window.sent?.files?.length === 1")
-        self.assertTrue(page.evaluate("sent.files[0].type==='image/jpeg' && !sent.url && !sent.text"))
+        self.assertEqual(page.evaluate("sent.files[0].type"), "image/jpeg")
+        self.assertEqual(page.evaluate("Object.keys(sent).sort()"), ["files", "text"])
+        self.assertEqual(page.evaluate("sent.text"), "https://lumispixel.example/galleries/g/test/")
         page.evaluate("window.allowed=false; window.sent=null")
         page.locator("[data-send-card]").click()
         page.locator("[data-empty]").wait_for()
@@ -412,7 +414,47 @@ class SettingsBrowserTests(SimpleTestCase):
         page.wait_for_function("window.sent?.files?.length===1")
         self.assertEqual(checks, ["approved"])
         self.assertEqual(page.url, origin + PAGE)
-        self.assertEqual(page.evaluate("Object.keys(sent)"), ["files"])
+        self.assertEqual(page.evaluate("Object.keys(sent).sort()"), ["files", "text"])
+        self.assertEqual(page.evaluate("sent.text"), origin + item.short_path)
+        self.assertNotIn(key, page.evaluate("JSON.stringify(sent)"))
         page.locator("[data-mode=link]").click()
         page.locator("[data-send-card]").click()
         self.assertEqual(page.evaluate("sent.url"), origin + item.short_path)
+
+    def test_card_no_caption_support_is_explicit(self):
+        page = self.cards(390)
+        page.evaluate("navigator.canShare = data => !data.text && data.files.length === 1; void 0")
+        page.locator("[data-design=Cinema]").click()
+        send = page.locator("[data-send-card]")
+        send.wait_for(timeout=15000)
+        self.assertEqual(send.inner_text(), "Share image only")
+        send.click()
+        page.wait_for_function("window.sent?.files?.length===1")
+        self.assertEqual(page.evaluate("Object.keys(sent)"), ["files"])
+        page.locator("[data-copy-card]").click()
+        self.assertEqual(page.locator("[data-manual]").input_value(),
+                         "https://lumispixel.example/galleries/g/test/")
+
+    def test_card_cancel_and_failed_caption_do_not_auto_send(self):
+        page = self.cards(390)
+        page.evaluate("""() => {
+          window.calls=0;
+          window.failure='AbortError';
+          navigator.share=async data=>{
+            calls++;
+            if(data.text) throw new DOMException('Test',failure);
+            window.sent=data;
+          };
+        }""")
+        send = page.locator("[data-send-card]")
+        send.click()
+        page.wait_for_function("calls===1 && !document.querySelector('[data-send-card]').disabled")
+        self.assertEqual(send.inner_text(), "Share card")
+        page.evaluate("window.failure='TypeError'")
+        send.click()
+        page.wait_for_function("document.querySelector('[data-send-card]').textContent==='Share image only'")
+        self.assertEqual(page.evaluate("calls"), 2)
+        page.evaluate("window.allowed=false")
+        send.click()
+        page.locator("[data-empty]").wait_for()
+        self.assertEqual(page.evaluate("calls"), 2)

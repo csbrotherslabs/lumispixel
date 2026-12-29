@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.3.3 · Unified card and gallery link
+
+Share card requests one JPEG with the public gallery URL as the only text. No separate URL field, description or device fragment is sent. The image footer reads LUMISPIXEL. Individual photo exports stay file-only and Link retains URL-only sharing. The receiving app controls caption retention and clickability. If omitted, use Copy link. Unsupported combinations and rejected shares allow an explicit image-only attempt with fresh authorization. Cancellation never starts a retry.
+
+Repeat the controlled SS1.J.3.2 session with the updated gateway process. In a private WhatsApp self-chat verify one image and one tappable caption leading to the restricted gallery page. Record device and OS, caption retention, fallback and cancellation. Browser mocks establish the requested payload only. Actual app acceptance is pending.
+
 ## SS1.J.3.2 · Controlled card export and device acceptance
 
 Only the separate operator command enables the temporary test. The SS1 SITE workspace stays on 8792 with preview exports disabled. Stop any previous listener on 8791. In SS1 SITE run `python -m apps.social_previews.ss1_prepare --prepare 510865ac-31ef-4bde-a649-d349dad3bbcd` and confirm SS1 Sunset Test. Use the returned cover UUID, not an earlier version. For desktop run `python -m apps.social_previews.ss1_device --cover COVER_UUID` and open its private local URL. Stop with Ctrl+C.
