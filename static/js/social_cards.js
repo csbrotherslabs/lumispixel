@@ -4,8 +4,9 @@
   const dialog = document.getElementById('lp-social');
   if (!dialog) return;
   const form = document.getElementById('client-access-settings');
-  const open = form.querySelector('[data-native-share]');
-  const url = form.querySelector('#stable-gallery-url').value;
+  const device = !form && document.getElementById('ss1-device');
+  const open = device || form.querySelector('[data-native-share]');
+  let url = device ? '' : form.querySelector('#stable-gallery-url').value;
   const find = selector => dialog.querySelector(selector);
   const all = selector => dialog.querySelectorAll(selector);
   const large = document.getElementById('lp-social-large');
@@ -17,8 +18,19 @@
   const empty = find('[data-empty]');
   const protection = find('[data-protection]');
   const manual = find('[data-manual]');
-  const endpoint = '?tab=client-access&social_card=1';
+  const endpoint = device ? '/_ss1/device/card' : '?tab=client-access&social_card=1';
   const options = {mode:'same-origin', credentials:'same-origin', redirect:'error', cache:'no-store'};
+  if (device) {
+    const key = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(key)) {
+      device.disabled = true;
+      device.textContent = 'Scan the private QR code to continue';
+      return;
+    }
+    options.headers = {'X-SS1-Device':key};
+    options.credentials = 'omit';
+  }
   const dirty = () => document.querySelector('#gallery-access .ca-save')?.hidden === false;
   let mode, data, file, generation = 0, drawing = 0;
   let design = 'Editorial', format = 'square';
@@ -131,14 +143,14 @@
       empty.textContent = 'Save or discard your access changes before creating a card.';
       return;
     }
-    if (form.dataset.public !== 'yes' || !form.elements.share_gallery.checked ||
-        !form.elements.show_cover.checked || form.elements.social_style.matches(':disabled')) {
+    if (!device && (form.dataset.public !== 'yes' || !form.elements.share_gallery.checked ||
+        !form.elements.show_cover.checked || form.elements.social_style.matches(':disabled'))) {
       empty.textContent = 'Cards require editing access and an active public gallery with sharing and cover enabled.';
       return;
     }
     empty.textContent = 'Preparing your card…';
     try {
-      if (form.querySelector('.ss-card').dataset.enabled !== 'yes') {
+      if (!device && form.querySelector('.ss-card').dataset.enabled !== 'yes') {
         empty.textContent = 'Preparing a studio example…';
         form.dispatchEvent(new CustomEvent('lp:card-example', {detail:(cover, title) => {
           if (token !== generation) return;
@@ -149,7 +161,14 @@
       }
       const response = await fetch(endpoint, options);
       if (!response.ok) throw new Error();
-      const {jpeg, version, title, brand, marked} = await response.json();
+      const {jpeg, version, title, brand, marked, path} = await response.json();
+      if (device && token === generation) {
+        if (!/^\/g\/[a-zA-Z0-9_-]{22}$/.test(path)) throw new Error();
+        url = location.origin + path;
+        find('.lp-sc-url').value = url;
+        find('[data-mode=link]').disabled = false;
+        find('[data-copy-card]').disabled = false;
+      }
       const cover = new Image();
       cover.src = 'data:image/jpeg;base64,' + jpeg;
       await cover.decode();
@@ -178,7 +197,8 @@
     const check = endpoint + '&version=' + encodeURIComponent(data.version);
     download.disabled = send.disabled = true;
     try {
-      const response = await fetch(check, options);
+      const response = device ? await fetch(endpoint, {...options,
+        headers:{...options.headers, 'X-SS1-Version':data.version}}) : await fetch(check, options);
       if (token !== generation || file !== item || !dialog.open) return;
       if (response.status !== 204 || dirty()) throw new Error();
       if (native) {
@@ -208,6 +228,7 @@
   open.hidden = false;
   open.onclick = () => {
     dialog.showModal();
+    if (device) { show('card'); return; }
     show(form.dataset.public === 'yes' && form.elements.share_gallery.checked &&
       form.elements.show_cover.checked && !form.elements.social_style.matches(':disabled') ? 'card' : 'link');
   };
@@ -243,5 +264,10 @@
       result.textContent = 'Select and copy the gallery link.';
     }
   };
+  if (device) {
+    find('[data-mode=link]').disabled = true;
+    find('[data-copy-card]').disabled = true;
+    open.click();
+  }
   window.addEventListener('pagehide', () => { large.close(); dialog.close(); clear(); });
 })();

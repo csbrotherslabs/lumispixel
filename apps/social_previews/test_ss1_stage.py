@@ -321,3 +321,37 @@ class PrepareCommandTests(SimpleTestCase):
                     configure(None, None, prepare=True)
                 setup.assert_not_called()
         self.run_prepare(profile)
+
+
+class DeviceGatewayTests(SimpleTestCase):
+    def test_device_session_is_pinned_and_expires(self):
+        from .ss1_device import DATA, PAGE, SUNSET, device_gateway
+
+        item = Selection(SUNSET, uuid4())
+        host = "private-test.trycloudflare.com"
+        token = "z" * 43
+        with self.assertRaises(ValueError):
+            device_gateway(Selection(uuid4(), uuid4()), None, token)
+        with patch("apps.social_previews.ss1_device.monotonic", return_value=10) as clock, \
+                patch("apps.social_previews.ss1_device.payload", return_value=b"card") as read:
+            app = device_gateway(item, "https://" + host, token)
+            status, headers, body = invoke(app, PAGE, host)
+            self.assertEqual(status, 200)
+            self.assertIn("no-store", headers["Cache-Control"])
+            self.assertNotIn(token.encode(), body)
+            self.assertNotIn(str(SUNSET).encode(), body)
+            self.assertNotIn(b'data-mode="photo"', body)
+            for path in (DATA, HEALTH, "/admin/", "/photographer/", "/static/js/social_cards.js", "/"):
+                self.assertEqual(invoke(app, path, host)[0], 404)
+            for extra in (dict(HTTP_X_SS1_DEVICE="bad"), dict(QUERY_STRING="x=1"),
+                          dict(method="POST"), dict(CONTENT_LENGTH="2"), dict(HTTP_TRANSFER_ENCODING="chunked")):
+                args = {"HTTP_X_SS1_DEVICE": token, **extra}
+                self.assertEqual(invoke(app, DATA, host, **args)[0], 404)
+            self.assertEqual(invoke(app, DATA, LOCAL, HTTP_X_SS1_DEVICE=token)[0], 404)
+            read.assert_not_called()
+            self.assertEqual(invoke(app, DATA, host, HTTP_X_SS1_DEVICE=token)[0], 200)
+            read.assert_called_once_with(item, None)
+            clock.return_value = 911
+            for path in (PAGE, DATA, item.cover, item.short_path):
+                self.assertEqual(invoke(app, path, host, HTTP_X_SS1_DEVICE=token)[0], 404)
+            self.assertEqual(read.call_count, 1)

@@ -7,7 +7,7 @@
   <div class="lp-sc-modes" role="group" aria-label="Sharing method">
     <button type="button" data-mode="link"><i class="bi bi-link-45deg"></i> Link</button>
     <button type="button" data-mode="card"><i class="bi bi-image"></i> Social card</button>
-    <button type="button" data-mode="photo"><i class="bi bi-camera"></i> Photo</button>
+    {% if not device_test %}<button type="button" data-mode="photo"><i class="bi bi-camera"></i> Photo</button>{% endif %}
   </div>
   </div>
   <section data-panel="card" hidden>
@@ -39,11 +39,11 @@
     <input class="lp-sc-url" readonly aria-label="Saved gallery link" value="{{ stable_gallery_url }}">
     <p>Anyone opening the link must meet the gallery’s access requirements.</p>
   </section>
-  <section data-panel="photo" hidden>
+  {% if not device_test %}<section data-panel="photo" hidden>
     <h3>Share an individual photo</h3>
     <p>Open the gallery, select a photo and choose Share photo. File sharing requires download and sharing permission.</p>
     <a class="lp-sc-open" href="{{ stable_gallery_url }}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
-  </section>
+  </section>{% endif %}
   <input data-manual readonly hidden aria-label="Gallery link to copy">
   <div role="status" data-result></div>
   <footer>

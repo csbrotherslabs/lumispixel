@@ -69,6 +69,29 @@ class PreviewTests(TestCase):
         self.key = self.gallery.public_id
         self.storage = gallery_photo_storage()
 
+    def test_device_asset_requires_current_mark_and_title(self):
+        import json
+        from contextlib import nullcontext
+        from . import ss1_device as device
+        from .models import SharingPreference
+
+        self.gallery.name = device.SITE_TITLE
+        self.gallery.save()
+        with patch.object(device, "SUNSET", self.key), patch.object(device, "read_only", nullcontext), \
+                self.settings(SS1_SITE_FIXTURE=True, B2_ENDPOINT_URL="https://example.invalid",
+                              B2_SITE_BUCKET_NAME="test-site"), \
+                patch("apps.social_previews.service.fixture_storage", return_value=self.storage), \
+                patch("apps.social_previews.views.fixture_storage", return_value=self.storage):
+            refresh(self.key)
+            item = device.Selection(self.key, current(self.key).pk)
+            data = json.loads(device.payload(item, None))
+            self.assertEqual(data["path"], item.short_path)
+            self.assertEqual(device.payload(item, data["version"]), b"")
+            self.assertIsNone(device.payload(item, "stale"))
+            SharingPreference.objects.create(gallery=self.gallery, show_title=False)
+            self.assertIsNone(device.payload(item, data["version"]))
+            self.assertIsNone(device.payload(item, None))
+
     def test_card_assets_follow_saved_policy_and_revision(self):
         import json
         from base64 import b64decode

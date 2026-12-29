@@ -363,3 +363,56 @@ class SettingsBrowserTests(SimpleTestCase):
                     self.assertEqual(link.get_attribute("href"), page.locator("#stable-gallery-url").input_value())
                     self.assertGreaterEqual(link.bounding_box()["height"], 44)
             page.locator("[data-enlarge-card]").wait_for()
+
+    def test_phone_session_rechecks_and_keeps_key_out_of_share(self):
+        import base64
+        import json
+        from io import BytesIO
+        from uuid import uuid4
+        from PIL import Image
+        from .ss1_device import DATA, PAGE, SUNSET, device_gateway
+        from .ss1_stage import Selection
+
+        item = Selection(SUNSET, uuid4())
+        origin = "https://device-test.trycloudflare.com"
+        key = "k" * 43
+        app = device_gateway(item, origin, key)
+        output = BytesIO()
+        Image.new("RGB", (1200, 630), "blue").save(output, "JPEG")
+        page = self.browser.new_page(viewport={"width": 390, "height": 844})
+        self.addCleanup(page.close)
+        page.set_default_timeout(4000)
+        page.add_init_script("""navigator.canShare=()=>true;
+          navigator.share=async payload=>window.sent=payload;""")
+        checks = []
+
+        def route(request_route):
+            request = request_route.request
+            self.assertNotIn(key, request.url)
+            if request.url == origin + PAGE:
+                headers = []
+                body = b"".join(app({"HTTP_HOST":origin[8:], "PATH_INFO":PAGE, "REQUEST_METHOD":"GET"},
+                                    lambda _, items: headers.extend(items)))
+                request_route.fulfill(status=200, headers=dict(headers), body=body)
+            elif request.url == origin + DATA:
+                self.assertEqual(request.headers.get("x-ss1-device"), key)
+                if "x-ss1-version" in request.headers:
+                    checks.append(request.headers["x-ss1-version"])
+                    request_route.fulfill(status=204)
+                else:
+                    request_route.fulfill(status=200, content_type="application/json", body=json.dumps(dict(
+                        jpeg=base64.b64encode(output.getvalue()).decode(), version="approved",
+                        title="SS1 Sunset Test", brand="Studio", marked=True, path=item.short_path)))
+            else:
+                request_route.abort()
+
+        page.route("**/*", route)
+        page.goto(origin + PAGE + "#" + key)
+        page.locator("[data-send-card]").click()
+        page.wait_for_function("window.sent?.files?.length===1")
+        self.assertEqual(checks, ["approved"])
+        self.assertEqual(page.url, origin + PAGE)
+        self.assertEqual(page.evaluate("Object.keys(sent)"), ["files"])
+        page.locator("[data-mode=link]").click()
+        page.locator("[data-send-card]").click()
+        self.assertEqual(page.evaluate("sent.url"), origin + item.short_path)

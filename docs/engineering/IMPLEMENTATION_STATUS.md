@@ -2,6 +2,14 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.3.2 · Controlled card export and device acceptance
+
+Only the separate operator command enables the temporary test. The SS1 SITE workspace stays on 8792 with preview exports disabled. Stop any previous listener on 8791. In SS1 SITE run `python -m apps.social_previews.ss1_prepare --prepare 510865ac-31ef-4bde-a649-d349dad3bbcd` and confirm SS1 Sunset Test. Use the returned cover UUID, not an earlier version. For desktop run `python -m apps.social_previews.ss1_device --cover COVER_UUID` and open its private local URL. Stop with Ctrl+C.
+
+For phone testing start `cloudflared tunnel --url http://127.0.0.1:8791` in a second terminal. In SS1 SITE run `python -m apps.social_previews.ss1_device --cover COVER_UUID --origin https://NAME.trycloudflare.com` with the current exact HTTPS origin. Scan the temporary local QR privately. The fragment is removed on load. Rescan after reload. Never share the QR, private URL or request headers. The public test gallery and pinned JPEG are accessible through the tunnel during the 15-minute window. The extra device page serves a shell and a key-gated GET for the approved derivative only. No workspace, original files, photo exports or arbitrary static paths are mounted. The whole test gateway stops serving after 15 minutes. Stop both processes once done.
+
+Record browser, device, downloaded Square and Story dimensions, saved watermark visibility, native sheet or fallback, cancellation, received image and separate short link. Only send to your own test conversation. Check root, admin, workspace, health and unapproved gallery routes still return 404 externally. The short link opens the limited test landing page. Device and B2 acceptance remain pending until observed. No release or CI activation.
+
 ## SS1.J.3.1 · Sharing dialog visual refinement
 
 The Sunset Test desktop recording showed the tabs shifting between panels, no visible gallery address in Link, and an indistinct gallery action in Photo. Anchor the navigation, show the saved URL, and provide an explicit Open gallery action. A loopback example uses the LumisPixel wordmark in the artwork footer without replacing the actual link. Only exportable cards show sending instructions. No activation or permission changes.
