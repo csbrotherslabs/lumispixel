@@ -1,0 +1,28 @@
+name: CI1 shadow selection
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+concurrency:
+  group: ci1-shadow-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  report:
+    name: CI1 selection report
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify selection rules
+        run: python3 -m unittest discover -s scripts/tests -p test_ci1_select.py -v
+      - name: Report candidate plan
+        env:
+          TARGET: ${{ github.base_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+        run: python3 scripts/ci1_select.py --target "$TARGET" --base "$BASE" --head "$HEAD_SHA" --merge "$MERGE"
