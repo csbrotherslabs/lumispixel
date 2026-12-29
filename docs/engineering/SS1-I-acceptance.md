@@ -1,6 +1,6 @@
 # SS1.I · Cross-platform acceptance
 
-**Pending real-device evidence.** Use only approved synthetic galleries and designated test accounts. Keep client photos, invitation links, tokens, credentials and unredacted screenshots out of this repository. Do not publish to an unrestricted audience.
+**Partial device evidence.** See [SS1.K release review](SS1-K-release.md) for scope and limitations. Use only approved synthetic galleries and designated test accounts. Keep client photos, invitation links, tokens, credentials and unredacted screenshots out of this repository. Do not publish to an unrestricted audience.
 
 ## Before the device run
 
@@ -26,12 +26,12 @@ Use a separate recipient account or device. Test iPhone Safari and Android Chrom
 
 | Destination | Check at recipient | Link | JPEG | Evidence |
 |---|---|---|---|---|
-| WhatsApp | Cover and title, no supplied description. Record any text the app adds. | Pending | Pending | — |
-| Facebook | Clickable gallery card in a controlled post | Pending | Pending | — |
-| Messenger | Clickable preview in a test chat | Pending | Pending | — |
-| Instagram DM | Record preview, plain link or unavailable target separately | Pending | Pending | — |
-| LinkedIn | Clickable rich preview in the agreed test surface | Pending | Pending | — |
-| iMessage | Check actual iMessage delivery and expanded preview on Apple devices | Pending | Pending | — |
+| WhatsApp | Cover and title, no supplied description. Record any text the app adds. | Compact cover and title seen | Editorial Square with clickable caption | Android self-chat and restricted landing page |
+| Facebook | Clickable gallery card in a controlled post | Cover and title in composer | Untested | Composer and debugger only |
+| Messenger | Clickable preview in a test chat | Domain only | Untested | Rich preview unresolved |
+| Instagram DM | Record preview, plain link or unavailable target separately | Deferred | Deferred | Outside selected device scope |
+| LinkedIn | Clickable rich preview in the agreed test surface | Deferred | Deferred | Outside selected device scope |
+| iMessage | Check actual iMessage delivery and expanded preview on Apple devices | Deferred | Deferred | Outside selected device scope |
 
 1. From the authorized viewer open a single photo, choose Share photo, prepare once, then share. Confirm one image arrives with no LumisPixel URL or caption. Check watermark and orientation. Verify one quota debit at preparation. Cancel and retry the prepared copy without a second debit. If native file sharing is unavailable, verify Save photo explicitly and record fallback separately.
 2. Change to a visually distinct cover. Wait for generation, rerun preflight, compare hashes and versions and verify the previous cover URL no longer serves the image. Recheck the same link and a fresh test gallery separately. Timestamp cached results. Never append invitation or cache-busting parameters.

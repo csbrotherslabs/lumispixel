@@ -284,14 +284,24 @@ class SettingsBrowserTests(SimpleTestCase):
             page.locator("[data-enlarge-card]").click()
             self.assertTrue(page.locator("#lp-social-large").is_visible())
             page.keyboard.press("Escape")
-            for shape, height in (("square", 1080), ("story", 1920)):
-                page.locator(f"[data-format={shape}]").click()
-                with page.expect_download() as event:
-                    page.locator("[data-download-card]").click()
-                with Image.open(event.value.path()) as jpg:
-                    self.assertEqual(jpg.format, "JPEG")
-                    self.assertEqual(jpg.size, (1080, height))
-                    self.assertFalse(jpg.getexif())
+            for design in ("Editorial", "Classic", "Cinema"):
+                page.locator(f"[data-design={design}]").click()
+                for shape, height in (("square", 1080), ("story", 1920)):
+                    with self.subTest(width=width, design=design, shape=shape):
+                        page.locator(f"[data-format={shape}]").click()
+                        download = page.locator("[data-download-card]")
+                        download.wait_for(timeout=15000)
+                        with page.expect_download() as event:
+                            download.click()
+                        self.assertEqual(event.value.suggested_filename, f"LumisPixel-{design}-{shape}.jpg")
+                        with Image.open(event.value.path()) as jpg:
+                            self.assertEqual(jpg.format, "JPEG")
+                            self.assertEqual(jpg.size, (1080, height))
+                            self.assertFalse(jpg.getexif())
+                            # Center of the test cover is black. The template must keep it visible.
+                            self.assertLess(max(jpg.getpixel((540, height // 2))), 15)
+                            self.assertAlmostEqual(jpg.getpixel((5, 5))[1],
+                                                   {"Editorial":250, "Classic":255, "Cinema":20}[design], delta=3)
             self.assertTrue(page.locator(".ca-save").is_hidden())
 
     def test_cards_single_caption_and_recheck(self):

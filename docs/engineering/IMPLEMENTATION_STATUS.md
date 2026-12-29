@@ -2,11 +2,15 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.K · Final integration and release readiness
+
+[Release checks and rollback](SS1-K-release.md). Two isolated runs passed 148 checks each. The final run used the SS1 migrations on disposable PostgreSQL. Substituted project dependencies limit this evidence. The Android WhatsApp self-chat confirmed the single card and clickable caption on the restricted gateway. Messenger rich previews remain unresolved. Verify the full project, worker and storage integration and obtain CI authorization before release. No runtime changes, rollout, Commerce edits or CI activation in this batch.
+
 ## SS1.J.3.3 · Unified card and gallery link
 
 Share card requests one JPEG with the public gallery URL as the only text. No separate URL field, description or device fragment is sent. The image footer reads LUMISPIXEL. Individual photo exports stay file-only and Link retains URL-only sharing. The receiving app controls caption retention and clickability. If omitted, use Copy link. Unsupported combinations and rejected shares allow an explicit image-only attempt with fresh authorization. Cancellation never starts a retry.
 
-Repeat the controlled SS1.J.3.2 session with the updated gateway process. In a private WhatsApp self-chat verify one image and one tappable caption leading to the restricted gallery page. Record device and OS, caption retention, fallback and cancellation. Browser mocks establish the requested payload only. Actual app acceptance is pending.
+Repeat the controlled SS1.J.3.2 session with the updated gateway process. In a private WhatsApp self-chat verify one image and one tappable caption leading to the restricted gallery page. Record device and OS, caption retention, fallback and cancellation. Browser mocks establish the requested payload only. See SS1.K for the subsequent Android WhatsApp evidence.
 
 ## SS1.J.3.2 · Controlled card export and device acceptance
 

@@ -176,6 +176,77 @@ class PreviewTests(TestCase):
             editor_assets(request, self.gallery)
         cover.assert_called_once()
 
+    def test_card_release_gate_rechecks_each_saved_restriction(self):
+        import json
+        from types import SimpleNamespace
+        from .cards import card_assets
+
+        # Keep the expired case later than publication, as required by Gallery.
+        Gallery.objects.filter(pk=self.gallery.pk).update(published_at=timezone.now() - timedelta(days=2))
+        refresh(self.key)
+        path = preview_path(self.key)
+
+        def assets(params=None):
+            request = RequestFactory().get("/", params or {})
+            request.studio = self.gallery.photographer
+            request.studio_access = SimpleNamespace(membership=None)
+            return card_assets(request, lambda _: Gallery.objects.all(), self.gallery.pk)
+
+        version = {"version": json.loads(assets().content)["version"]}
+        # Final approval must not fetch the original, JPEG or logo again.
+        with patch("apps.social_previews.cards.image", side_effect=AssertionError), \
+                patch("apps.social_previews.service.gallery_photo_storage", side_effect=AssertionError):
+            self.assertEqual(assets(version).status_code, 204)
+
+        for row, field, value in (
+            (self.gallery, "visibility", "private"),
+            (self.gallery, "visibility", "password"),
+            (self.gallery, "status", "draft"),
+            (self.gallery, "archived_at", timezone.now()),
+            (self.gallery, "deleted_at", timezone.now()),
+            (self.gallery, "expires_at", timezone.now() - timedelta(days=1)),
+            (self.policy, "view_gallery", False),
+            (self.policy, "share_gallery", False),
+            (self.policy, "watermark", "all"),
+        ):
+            with self.subTest(field=field, value=value):
+                rows = type(row).objects.filter(pk=row.pk)
+                rows.update(**{field: value})
+                try:
+                    for response in (assets(version), assets(), self.client.get(path)):
+                        self.assertEqual(response.status_code, 404)
+                        self.assertEqual(response.content, b"")
+                        self.assertIn("no-store", response["Cache-Control"])
+                finally:
+                    rows.update(**{field: getattr(row, field)})
+                self.assertEqual(assets(version).status_code, 204)
+
+    def test_reconciliation_pages_once_and_stops_on_rollback(self):
+        scope = namespace()
+        orphan_ids = {uuid4() for _ in range(100)}
+        Preview.objects.bulk_create([
+            Preview(namespace=scope, gallery_uuid=key, revision="gone", ready=True)
+            for key in orphan_ids
+        ])
+        Preview.objects.create(namespace="other", gallery_uuid=uuid4(), revision="outside", ready=True)
+        with patch("apps.social_previews.tasks.generate.delay") as schedule, \
+                patch.object(reconcile, "apply_async") as continuation, \
+                patch("apps.social_previews.tasks.collect") as cleanup:
+            reconcile.run()
+            self.assertEqual(schedule.call_count, 100)
+            continuation.assert_called_once()
+            cursor = continuation.call_args.kwargs["args"][0]
+            reconcile.run(after=cursor)
+            self.assertEqual(schedule.call_count, 101)
+            self.assertEqual({call.args[0] for call in schedule.call_args_list},
+                             {str(key) for key in orphan_ids | {self.key}})
+            with self.settings(SOCIAL_PREVIEWS_ENABLED=False):
+                reconcile.run()
+                self.assertEqual(refresh(self.key), "disabled")
+            self.assertEqual(schedule.call_count, 101)
+            continuation.assert_called_once()
+            cleanup.assert_called_once_with()
+
     def test_idempotent_current_only(self):
         self.assertEqual(refresh(self.key), "generated")
         self.assertEqual(refresh(self.key), "unchanged")
