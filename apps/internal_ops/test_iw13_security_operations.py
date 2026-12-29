@@ -187,7 +187,7 @@ class MediaBoundaryTests(TestCase):
         GallerySettings.objects.create(gallery=self.gallery, download_limit=1)
         photo = GalleryPhoto.objects.create(gallery=self.gallery, photographer=self.p1, status="completed",
                                             original_name="allowed.jpg")
-        def consume_quota(*args):
+        def consume_quota(photo, bundle, archive_name, *, mark):
             GalleryAnalyticsEvent.objects.create(photographer=self.p1, gallery=self.gallery,
                 event_type=GalleryAnalyticsEvent.EventType.DOWNLOAD, visitor_identifier=self.token.token_hash,
                 related_photo=photo)
@@ -196,7 +196,7 @@ class MediaBoundaryTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(GalleryAnalyticsEvent.objects.filter(event_type="download").count(), 1)
         GalleryAnalyticsEvent.objects.all().delete()
-        def revoke(*args):
+        def revoke(photo, bundle, archive_name, *, mark):
             AccessToken.objects.filter(pk=self.token.pk).update(revoked_at=timezone.now())
         with patch("apps.galleries.download_views._copy_photo_to_zip", side_effect=revoke):
             with self.assertRaises(Http404):

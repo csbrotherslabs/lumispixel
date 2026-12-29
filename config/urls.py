@@ -3,6 +3,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.social_previews.views import short_gallery_access
 from apps.core.health import live, ready
 from apps.internal_ops.external_monitoring import ingest_external_evidence
 from apps.internal_ops.public_media import serve_public_media
@@ -17,6 +18,7 @@ from apps.marketplace.verified_reviews import request_booking, submit_review, ve
 from apps.notifications.brevo_webhook import brevo_transactional
 
 urlpatterns = [
+    path("g/<str:code>", short_gallery_access, name="short_gallery_access"),
     path("api/webhooks/brevo/transactional/", brevo_transactional, name="brevo_transactional_webhook"),
     path("p/<slug:slug>/book/verify/<str:token>/", verify_booking, name="public-booking-verify"),
     path("p/<slug:slug>/book/", request_booking, name="public-photographer-booking"),

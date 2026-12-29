@@ -1,0 +1,66 @@
+{% load static %}
+<section class="ss-settings" aria-label="Sharing settings">
+  <input type="hidden" name="sharing_revision" value="{{ revision }}">
+  {% if conflict %}<p role="alert">Settings changed while you were editing. Review the latest values below and save again.</p>{% endif %}
+  {% if not editable %}<p role="status">You have view-only access.</p>{% endif %}
+    <div class="ss-layout">
+      <fieldset {% if not editable %}disabled{% endif %}>
+        <legend>Sharing permissions</legend>
+        <label><i class="bi bi-share" aria-hidden="true"></i>Allow gallery sharing<input type="checkbox" role="switch" name="share_gallery" {% if policy.share_gallery %}checked{% endif %}></label>
+        <label><i class="bi bi-type" aria-hidden="true"></i>Show gallery title<input type="checkbox" role="switch" name="show_title" {% if prefs.show_title %}checked{% endif %}></label>
+        <label><i class="bi bi-image" aria-hidden="true"></i>Show cover photo<input type="checkbox" role="switch" name="show_cover" {% if prefs.show_cover %}checked{% endif %}></label>
+        <h2>Individual photos</h2>
+        <label><i class="bi bi-images" aria-hidden="true"></i><span>Allow photo sharing<small>Share a photo without a link. Requires photo downloads.</small></span>
+          <input type="checkbox" role="switch" name="allow_photo_sharing" data-saved="{{ prefs.allow_photo_sharing|yesno:'yes,no' }}" {% if downloads_enabled and prefs.allow_photo_sharing %}checked{% endif %} {% if not downloads_enabled %}disabled{% endif %}>
+        </label>
+        <div class="ss-mark"><i class="bi bi-droplet" aria-hidden="true"></i>Gallery protection <strong data-sharing-watermark>{{ policy.get_watermark_display }}</strong></div>
+        <details class="ss-watermark" data-social-mark data-logo="{{ social_logo|yesno:'yes,no' }}">
+          <summary><i class="bi bi-brush" aria-hidden="true"></i> Social watermark</summary>
+          <p>For link covers and shared photo files. Regular downloads stay unchanged.</p>
+          <label>Style
+            <select name="social_style" aria-describedby="ss-mark-help">
+              {% for key,label in social_styles %}<option value="{{ key }}" {% if social_options.style == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <div data-mark-controls>
+            <label data-placement>Position
+              <select name="social_position">
+                {% for key,label in social_positions %}<option value="{{ key }}" {% if social_options.position == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Size
+              <select name="social_size">
+                {% for key,label in social_sizes %}<option value="{{ key }}" {% if social_options.size == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Opacity
+              <input type="range" name="social_opacity" min="25" max="100" value="{{ social_options.opacity|default:75 }}">
+              <output data-mark-percent></output>
+            </label>
+          </div>
+          <p id="ss-mark-help" aria-live="polite"></p>
+        </details>
+      </fieldset>
+      <aside>
+        <div class="ss-heading">
+          <h2>Link preview</h2>
+          <span role="status" data-preview-state></span>
+        </div>
+        <div class="ss-card" data-enabled="{{ previews_enabled|yesno:'yes,no' }}" data-example="{{ simulated|yesno:'yes,no' }}">
+          <div class="ss-art">
+            <span aria-hidden="true">LumisPixel</span>
+            <img alt="" hidden data-cover="{% if eligible %}{{ cover }}{% endif %}">
+            <canvas hidden width="1200" height="630" aria-hidden="true"></canvas>
+            <button type="button" hidden data-expand aria-label="Enlarge link preview"><i class="bi bi-arrows-fullscreen"></i></button>
+          </div>
+          <strong data-name="{% if eligible %}{{ gallery.name }}{% endif %}">{% if eligible and policy.share_gallery and prefs.show_title %}{{ gallery.name }}{% else %}LumisPixel Gallery{% endif %}</strong>
+          <small>{{ domain }}</small>
+        </div>
+        <p><i class="bi bi-lock" aria-hidden="true"></i> <span data-note>Only active public galleries can show custom previews.</span></p>
+        <dialog class="ss-zoom" aria-label="Enlarged link preview">
+          <button type="button" data-close-preview>Close</button>
+          <canvas width="1200" height="630" aria-label="Gallery cover preview"></canvas>
+        </dialog>
+      </aside>
+    </div>
+</section>

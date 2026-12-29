@@ -23,7 +23,7 @@ class WatermarkDensityTests(TestCase):
     def test_ui_and_save_round_trip(self):
         page = self.client.get(self.url)
         self.assertEqual(page.status_code, 200)
-        for text in ['Access &amp; sharing', '<h4>Downloads</h4>', 'name="download_images"', 'name="download_originals"', 'Client feedback', 'Watermark density', 'data-permissions-reset', 'Golden Studio']:
+        for text in ['Client permissions', 'Protection &amp; expiration', 'Sharing &amp; QR code', '<h4>Downloads</h4>', 'name="download_images"', 'name="download_originals"', 'Client feedback', 'aria-label="Watermark density"', 'data-permissions-reset', 'Golden Studio']:
             self.assertContains(page, text)
         self.assertNotContains(page, 'name="purchase_prints"')
         for value in [1, 3, 5]:

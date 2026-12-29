@@ -1,0 +1,76 @@
+{% load static %}
+  <form method="post" id="client-access-settings" data-sharing-settings data-today="{{ sharing_today }}" data-public="{{ eligible|yesno:'yes,no' }}" class="lp-access-settings lp-access-settings-modern">{% csrf_token %}<input type="hidden" name="action" value="save_access"><input type="hidden" name="original_share_gallery" value="{{ gallery_permissions.share_gallery|yesno:'1,0' }}">
+    {% if permissions_pending %}
+      <div class="ss-first-save" role="status">
+        <span><strong>Client permissions haven’t been saved.</strong>
+          The controls below show proposed settings. Sharing and downloads are off until enabled and saved.</span>
+        {% if editable %}<button type="submit" class="lpw-btn lpw-btn-primary">Save client permissions</button>{% endif %}
+      </div>
+    {% endif %}
+    <details open class="ca-box" id="ca-permissions">
+      <summary><i class="bi bi-sliders" aria-hidden="true"></i><span id="client-permissions">Client permissions</span></summary>
+      <div class="lp-access-panel__section">
+
+        {% if policy.view_gallery == False %}<p role="status">Viewing is restricted for this gallery. Changing client permissions will keep that restriction.</p>{% endif %}
+        <div class="lp-permission-groups">{% for group in permission_groups %}<section class="lp-permission-group"><div class="ca-permission-title">
+          {% if group.title == "Downloads" %}<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+          {% else %}<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M21 11a9 8 0 0 1-12 8l-6 2 1-6a9 8 0 1 1 17-4Z"/></svg>{% endif %}
+          <h4>{{ group.title }}</h4></div><div class="lp-toggle-grid">{% for name,label,icon,checked in group.items %}<label><span><span class="lp-permission-icon">
+          {% if icon == "download" %}<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+          {% elif icon == "file-earmark" %}<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5"/></svg>
+          {% elif icon == "heart" %}<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M12 21L3 12C-2 4 8 0 12 7C16 0 26 4 21 12Z"/></svg>
+          {% else %}<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M21 11a9 8 0 0 1-12 8l-6 2 1-6a9 8 0 1 1 17-4Z"/></svg>{% endif %}</span><span>{{ label }}{% if name == 'download_originals' %}<small>Requires photo downloads</small>{% endif %}</span></span><input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}><i aria-hidden="true"></i></label>{% endfor %}</div></section>{% endfor %}</div>
+      </div>
+    </details>
+    <details open class="ca-box" id="ca-protection">
+      <summary><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Protection &amp; expiration</span></summary>
+      <section class="lp-permissions-protection" id="client-protection">
+
+        <div class="lp-access-advanced__body">
+          <section class="lp-protection-expiration"><h4>Expiration</h4><p class="visually-hidden" data-access-dates aria-live="polite"></p><div class="lp-access-fields">
+            <label class="ca-date-row"><span><i class="bi bi-calendar-event" aria-hidden="true"></i> Gallery access ends</span>
+              <span class="ca-date-control"><input type="date" name="expiration_date" value="{{ gallery.expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
+            </label>
+            <label class="ca-date-row"><span><i class="bi bi-calendar-event" aria-hidden="true"></i> Downloads end</span>
+              <span class="ca-date-control"><input type="date" name="download_expiration" value="{{ gallery_permissions.download_expires_at|date:'Y-m-d' }}"><span aria-hidden="true">No expiration</span></span>
+            </label><label class="lp-inline-toggle"><span><i class="bi bi-lock" aria-hidden="true"></i> Lock at expiration<small>Prevent further access when the gallery expires.</small></span><input type="checkbox" name="automatic_gallery_lock" {% if gallery_permissions.automatic_gallery_lock %}checked{% endif %}><i aria-hidden="true"></i></label></div></section>
+          <section class="lp-protection-watermarks"><div class="lp-watermark-controls"><h4>Watermark</h4><div class="lp-watermark">{% for value,label in watermark_options %}<label><input type="radio" name="watermark" value="{{ value }}" {% if gallery_permissions.watermark == value %}checked{% endif %}><span><i class="bi bi-{% if value == 'none' %}slash-circle{% elif value == 'preview' %}image{% else %}images{% endif %}" aria-hidden="true"></i><b>{{ label|lower|capfirst }}</b></span></label>{% endfor %}</div>
+            <div class="lp-density-label"><label for="watermark-density">Density</label><output id="watermark-density-value" for="watermark-density" data-density-value></output><input type="range" id="watermark-density" aria-label="Watermark density" name="watermark_density" min="1" max="5" step="1" value="{{ gallery_permissions.watermark_density }}" aria-describedby="density-labels"></div><div id="density-labels" class="visually-hidden"><span>Light</span><span>Balanced</span><span>Dense</span></div>
+            </div>
+            <div class="lp-permission-watermark-preview" aria-label="Watermark appearance preview"><img {% static 'img/watermark-preview.svg' as fallback_image %}src="{{ gallery.cover_mobile_url|default:fallback_image }}" data-fallback="{{ fallback_image }}" loading="lazy" alt="Watermark preview">{% firstof gallery.photographer.business_name gallery.photographer.display_name gallery.photographer.user.full_name gallery.photographer.user.display_name as preview_brand %}<span class="lp-gallery-watermark" data-gallery-watermark data-watermark-label="{{ preview_brand }}" data-watermark-density="{{ gallery_permissions.watermark_density }}" data-permission-watermark aria-hidden="true"></span></div>
+          </section>
+        </div>
+      </section>
+      <button type="button" class="ca-text" data-permissions-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset permissions and protection to defaults</button>
+    </details>
+  <details open class="ca-box" id="client-share">
+    <summary><i class="bi bi-qr-code" aria-hidden="true"></i><span>Sharing &amp; QR code</span></summary>
+    <div class="ss-tools">
+      <button type="button" class="ss-thumb" aria-label="Enlarge gallery QR code" aria-haspopup="dialog">
+        <img src="{{ stable_qr_png }}" alt="" width="72" height="72">
+      </button>
+      <div class="ss-address">
+        <label for="stable-gallery-url">Gallery link</label>
+        <input id="stable-gallery-url" value="{{ stable_gallery_url }}" readonly>
+      </div>
+      <div class="ss-actions">
+        <button type="button" data-copy-stable-gallery><i class="bi bi-copy" aria-hidden="true"></i> Copy link</button>
+        <button type="button" data-open-qr aria-haspopup="dialog"><i class="bi bi-download" aria-hidden="true"></i> Download QR</button>
+        <button type="button" data-native-share aria-label="Share gallery" aria-haspopup="dialog" hidden><i class="bi bi-share" aria-hidden="true"></i><span>Share</span></button>
+      </div>
+    </div>
+    <dialog class="ss-dialog" aria-labelledby="ss-qr-title">
+      <h2 id="ss-qr-title">Gallery QR code</h2>
+      <div class="lp-gallery-qr-card__preview"><img src="{{ stable_qr_png }}" alt="QR code for {{ gallery.name }}" width="320" height="320"></div>
+      <p>Saved access · {{ gallery.get_visibility_display }}. Clients see the QR code only when gallery sharing is enabled.</p>
+      <div class="ss-actions">
+        <a href="{{ stable_qr_png }}" download="{{ gallery.slug }}-qr.png">Download PNG</a>
+        <a href="{{ stable_qr_svg }}" download="{{ gallery.slug }}-qr.svg">Download SVG</a>
+        <button type="button" data-print-stable-qr>Print QR</button>
+        <button type="button" data-close-qr>Close</button>
+      </div>
+    </dialog>
+    {% include "photographer_workspace/galleries/sharing_settings.html" %}
+  </details>
+  </form>
+{% include "photographer_workspace/galleries/social_cards.html" %}

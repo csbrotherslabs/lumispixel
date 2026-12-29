@@ -1,3 +1,6 @@
+from io import BytesIO
+
+from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -77,14 +80,16 @@ class CriticalGalleryWorkflowTests(TestCase):
             email=self.invitation.email, email_verified=True,
         )
         self.client.force_login(self.recipient)
+        image = BytesIO()
+        Image.new("RGB", (96, 64), "navy").save(image, format="JPEG")
         self.photo = GalleryPhoto.objects.create(
             gallery=self.gallery,
             photographer=self.owner,
             file=SimpleUploadedFile(
-                "critical.jpg", b"critical-workflow-image", content_type="image/jpeg"
+                "critical.jpg", image.getvalue(), content_type="image/jpeg"
             ),
             original_name="critical.jpg",
-            file_size=23,
+            file_size=len(image.getvalue()),
             status=GalleryPhoto.Status.COMPLETED,
             is_visible=True,
         )
@@ -145,8 +150,11 @@ class CriticalGalleryWorkflowTests(TestCase):
         # physical connection while TestCase still owns its outer transaction.
         download_response = self.client.get(download_url)
         self.assertEqual(download_response.status_code, 200)
-        if download_response.streaming:
-            b''.join(download_response.streaming_content)
+        self.assertEqual(download_response["Content-Type"], "image/jpeg")
+        with Image.open(BytesIO(b"".join(download_response.streaming_content))) as downloaded:
+            self.assertEqual(downloaded.format, "JPEG")
+            self.assertEqual(downloaded.size, (96, 64))
+            downloaded.load()
 
         self.gallery.refresh_from_db()
         self.assertEqual(self.gallery.favorite_count, 1)

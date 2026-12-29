@@ -24,14 +24,13 @@
   form.addEventListener('change', refresh);
   form.querySelector('[data-permissions-reset]').addEventListener('click', () => {
     if (!confirm('Reset permissions, expiration dates and watermark settings? Save changes to apply.')) return;
-    const defaults = {view_gallery:true, download_images:true, download_originals:false, favorite_photos:true, comment:false, share_gallery:true, automatic_gallery_lock:false};
+    const defaults = {download_images:!form.querySelector('.ss-first-save'), download_originals:false, favorite_photos:true, comment:false, share_gallery:form.elements.share_gallery.defaultChecked, automatic_gallery_lock:false};
     Object.entries(defaults).forEach(([name, value]) => { form.elements[name].checked = value; });
     form.elements.expiration_date.value = '';
     form.elements.download_expiration.value = '';
     form.querySelector('[name=watermark][value=preview]').checked = true;
     density.value = 3;
-    refresh();
-    update();
+    form.dispatchEvent(new Event('change', {bubbles:true}));
   });
   refresh();
   const root = form.closest('.ca');
@@ -146,15 +145,7 @@
   }
   const photo = root.querySelector('[data-fallback]');
   photo.addEventListener('error', () => { photo.src = photo.dataset.fallback; }, {once:true});
-  const share = root.querySelector('[data-native-share]');
-  if (navigator.share) {
-    share.hidden = false;
-    share.onclick = async () => {
-      try { await navigator.share({url:document.getElementById('stable-gallery-url').value}); }
-      catch (error) { if (error.name !== 'AbortError') share.textContent = 'Use Copy Link'; }
-    };
-  }
-  for (const image of root.querySelectorAll('.lp-gallery-qr-card__preview, .lp-permission-watermark-preview')) {
+  for (const image of root.querySelectorAll('.lp-permission-watermark-preview')) {
     const zoom = document.createElement('button');
     zoom.type = 'button';
     zoom.className = 'ca-text';

@@ -1,3 +1,6 @@
+from io import BytesIO
+
+from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -57,12 +60,14 @@ class ClientGalleryDeliveryTests(TestCase):
         self.token_record, self.raw_token = AccessToken.issue(self.invitation)
         self.recipient = User.objects.create_user(email=self.invitation.email, email_verified=True)
         self.client.force_login(self.recipient)
+        image = BytesIO()
+        Image.new("RGB", (96, 64), "navy").save(image, format="JPEG")
         self.photo = GalleryPhoto.objects.create(
             gallery=self.gallery,
             photographer=self.owner,
-            file=SimpleUploadedFile("client-photo.jpg", b"client-photo-bytes", content_type="image/jpeg"),
+            file=SimpleUploadedFile("client-photo.jpg", image.getvalue(), content_type="image/jpeg"),
             original_name="client-photo.jpg",
-            file_size=18,
+            file_size=image.tell(),
             status=GalleryPhoto.Status.COMPLETED,
             is_visible=True,
         )

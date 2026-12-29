@@ -9,7 +9,8 @@
 </form>
 {% endif %}
 {% if can_download and access_token or can_download and is_gallery_owner %}
-<a class="lp-photo-control" href="{% if is_gallery_owner %}{% url 'galleries:owner_gallery_download' gallery.public_id photo.pk %}{% else %}{% url 'galleries:client_gallery_download' access_token photo.pk %}{% endif %}" aria-label="Download photo" data-photo-download>
+<a class="lp-photo-control" href="{% if is_gallery_owner %}{% url 'galleries:owner_gallery_download' gallery.public_id photo.pk %}{% else %}{% url 'galleries:client_gallery_download' access_token photo.pk %}{% endif %}" aria-label="Download photo" data-photo-download
+   {% if not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}data-photo-export="{% if is_gallery_owner %}{% url 'galleries:owner_gallery_share_photo' gallery.public_id photo.pk %}{% else %}{% url 'galleries:client_gallery_share_photo' access_token photo.pk %}{% endif %}"{% endif %}>
   <span class="lp-photo-control__circle"><svg class="lp-photo-action__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg></span>
   <span class="lp-photo-control__label">Download</span>
   <span class="lp-photo-control__count" data-download-count>{{ photo.client_download_count|default:0 }}</span>
