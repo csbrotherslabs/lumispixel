@@ -20,7 +20,7 @@ from .imaging import LIMIT, SIZE, render
 from .links import gallery_url
 from .models import Preview
 from .service import collect, current, namespace, preview_path, refresh
-from .tasks import reconcile
+from .tasks import generate, reconcile
 
 
 def image_bytes():
@@ -246,6 +246,15 @@ class PreviewTests(TestCase):
             self.assertEqual(schedule.call_count, 101)
             continuation.assert_called_once()
             cleanup.assert_called_once_with()
+
+    def test_generate_from_celery_string_uuid(self):
+        self.assertEqual(generate.run(str(self.key)), "generated")
+        row = current(self.key)
+        self.assertIsNotNone(row)
+        self.assertEqual(row.key, f"social-previews/v1/{self.key.hex}/{row.pk.hex}.jpg")
+        self.assertTrue(self.storage.exists(row.key))
+        self.assertEqual(generate.run(str(self.key)), "unchanged")
+        self.assertEqual(Preview.objects.filter(gallery_uuid=self.key).count(), 1)
 
     def test_idempotent_current_only(self):
         self.assertEqual(refresh(self.key), "generated")
