@@ -1,6 +1,7 @@
 from django.urls import path
 from apps.social_previews.views import image as social_image
 
+from .navigation import gallery_account
 from .photo_sharing import export_photo
 from . import deletion_requests, deletion_review, deletion_ui
 from . import access_views, account_views, download_views, invitation_views, ownership_views, views
@@ -8,6 +9,7 @@ from . import access_views, account_views, download_views, invitation_views, own
 app_name = "galleries"
 
 urlpatterns = [
+    path("account/navigation/", gallery_account, name="gallery_account"),
     path("g/<uuid:public_id>/social/<uuid:version>.jpg", social_image, name="social_preview"),
     path("invite/<int:gallery_id>/activity/", invitation_views.invitation_activity, name="invitation_activity"),
     path("my/invitations/<int:invitation_id>/asset-removal/", deletion_requests.request_gallery_deletion,

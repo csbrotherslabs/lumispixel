@@ -1,7 +1,7 @@
 {% load static %}
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Story — Gallery Preview</title><link rel="stylesheet" href="{% static 'css/story_gallery_preview.css' %}"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"></head>
-<body>
+<title>Story — Gallery Preview</title><link rel="stylesheet" href="{% static 'css/story_gallery_preview.css' %}"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">{% include "galleries/components/gallery_nav_assets.html" %}</head>
+<body>{% include "galleries/components/gallery_nav.html" %}
 <aside class="story-preview-bar"><div><strong>Story</strong><span>Template preview</span></div><div><a href="{% url 'photographer_workspace:create_gallery' %}#gallery-design-title">Back to gallery builder</a><a class="primary" href="{% url 'photographer_workspace:create_gallery' %}?design=kimono_story#gallery-design-title">Use This Design</a></div></aside>
 <main>
 <section class="story-hero" style="background-image:url('{% static 'img/photographers/gallery/wedding-sunset-lake-overlook.webp' %}')"><div><small>THE WEDDING OF</small><h1>YOUR BUSINESS NAME</h1><p>A DAY FULL OF LOVE, BEAUTY AND FOREVER MOMENTS</p><i></i><time>JUNE 14, 2025 &nbsp;|&nbsp; LAKE TAHOE, CA</time></div><div class="story-qr-card"><div class="story-qr"><span></span><span></span><span></span></div><small>SCAN TO VIEW GALLERY</small></div></section>

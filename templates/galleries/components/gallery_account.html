@@ -1,0 +1,8 @@
+{% load static %}
+<details class="lp-gallery-profile">
+  <summary aria-label="Your account">
+    <img width="36" height="36" alt="" referrerpolicy="no-referrer" data-default-avatar="{% static 'img/default-avatar.svg' %}" src="{% if request.user.has_client_profile and request.user.client_profile.profile_photo %}{{ request.user.client_profile.profile_photo.url }}{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %}{{ request.user.photographer_profile.profile_photo.url }}{% else %}{% static 'img/default-avatar.svg' %}{% endif %}">
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+  </summary>
+  {% include "partials/account_navigation/premium_panel.html" with account_panel_id="gallery-account-panel" %}
+</details>

@@ -1,0 +1,7 @@
+{% load static %}
+{% if request.user.is_authenticated %}
+<link rel="stylesheet" href="{% static 'css/bootstrap-icons.css' %}">
+<link rel="stylesheet" href="{% static 'css/workspace_switcher.css' %}">
+<script defer src="{% static 'js/gallery_nav.js' %}"></script>
+{% endif %}
+<link rel="stylesheet" href="{% static 'css/gallery_nav.css' %}">

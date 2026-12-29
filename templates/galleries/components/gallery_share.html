@@ -12,13 +12,13 @@
     <div class="lp-share-actions">
       <input class="lp-share-url" aria-label="Gallery link" value="{{ stable_gallery_url }}" readonly dir="ltr">
       <button type="button" class="lp-share-btn lp-copy" data-copy-gallery>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>Copy Link
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>Copy link
       </button>
       <button type="button" class="lp-share-btn lp-native" data-send-gallery hidden>
         {% include "galleries/components/share_icon.html" %}Share gallery
       </button>
       <button type="button" class="lp-share-btn lp-qr" data-toggle-qr aria-expanded="false" aria-controls="lp-share-qr">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 14v4M15 21h6"/></svg>QR code
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 14v4M15 21h6"/></svg><span data-qr-label>QR code</span>
       </button>
     </div>
     <div id="lp-share-qr" hidden>
@@ -26,7 +26,7 @@
       <div><a class="lp-share-btn" href="{{ client_qr_png }}" download="gallery-qr.png">Download QR</a>
       <a class="lp-share-btn" href="{{ client_qr_svg }}" download="gallery-qr.svg">SVG</a></div>
     </div>
-    <p class="lp-share-note"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Gallery access stays the same.</p>
+    <p class="lp-share-note"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>{% if gallery.visibility == 'public' %}Anyone with this link can view the gallery.{% else %}Only people with access can open this gallery.{% endif %}</p>
     <p class="lp-share-result" role="status"></p>
     {% if access_token %}<form hidden method="post" action="{% url 'galleries:client_gallery_share' access_token %}" data-share-event>{% csrf_token %}</form>{% endif %}
   </div>

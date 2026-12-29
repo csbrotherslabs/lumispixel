@@ -1,0 +1,46 @@
+.lp-gallery-nav {
+  position:relative; z-index:1100; display:flex; align-items:center; justify-content:space-between;
+  box-sizing:border-box; min-height:60px; padding:6px clamp(16px,4vw,64px);
+  background:#fff; color:#1e2026; border-bottom:1px solid #15171c14;
+  font:500 14px/1.4 system-ui,sans-serif; text-align:left; letter-spacing:normal; text-transform:none;
+}
+.lp-gallery-nav * {box-sizing:border-box}
+.lp-gallery-nav .lp-gallery-brand,.lp-gallery-profile>summary,.lp-gallery-nav [data-gallery-account]>a {
+  display:flex; align-items:center; gap:9px; min-height:44px; text-decoration:none;
+  cursor:pointer; list-style:none; color:inherit;
+}
+.lp-gallery-nav .lp-gallery-brand {font:750 20px/1.2 system-ui,sans-serif;letter-spacing:-.8px}
+.lp-gallery-brand img {width:32px;height:32px;object-fit:contain}
+.lp-gallery-nav [data-gallery-account] {position:relative}
+.lp-gallery-profile>summary::-webkit-details-marker {display:none}
+.lp-gallery-profile>summary img,.lp-gallery-nav [data-gallery-account]>a img {width:36px;height:36px;object-fit:cover;border-radius:50%}
+.lp-gallery-nav :focus-visible {outline:3px solid #416ad5;outline-offset:2px}
+#gallery-account-panel {
+  position:absolute; right:0; top:calc(100% + 6px); background:white;
+  width:min(332px,calc(100vw - 32px)); max-height:calc(100dvh - 80px); overflow:auto;
+  border:1px solid #1018281a; border-radius:16px; padding:10px;
+  box-shadow:0 16px 50px #10182826; overscroll-behavior:contain; overflow-wrap:anywhere;
+}
+#gallery-account-panel .lpp-nav__account-name {font:650 16px/1.4 system-ui;margin:8px 10px 14px}
+#gallery-account-panel>form {margin:5px 0 0;border-top:1px solid #eee;padding-top:5px}
+#gallery-account-panel>a,#gallery-account-panel>form button {
+  display:flex; width:100%; align-items:center; gap:12px; min-height:44px; padding:10px;
+  background:transparent; border:0; border-radius:9px; color:inherit; cursor:pointer; text-decoration:none;
+  font:500 14px/1.4 system-ui; text-transform:none; letter-spacing:normal;
+}
+#gallery-account-panel>a:hover,#gallery-account-panel>form button:hover {background:#f4f5f7}
+#gallery-account-panel .lp-account-action-chevron {margin-left:auto;color:#828892}
+.lp-gallery-nav .lp-gallery-nav-share {
+  margin:0 14px 0 auto; background:#f4f4f5; color:#202126; display:inline-flex;
+  align-items:center; justify-content:center; gap:8px; min-height:44px; min-width:44px;
+  border:1px solid #14161b0d; border-radius:24px; padding:0 16px; cursor:pointer;
+  font:600 14px system-ui; letter-spacing:normal; text-transform:none;
+}
+.lp-gallery-nav-share:last-child {margin-right:0}
+.lp-gallery-nav-share svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+.lp-gallery-nav .lp-gallery-nav-share:hover {background:#e9e9eb}
+@media (max-width:400px) {
+  .lp-gallery-nav .lp-gallery-nav-share {padding:0;margin-right:8px}
+  .lp-gallery-nav-share span {display:none}
+  .lp-gallery-nav .lp-gallery-brand {font-size:18px;gap:6px}
+}

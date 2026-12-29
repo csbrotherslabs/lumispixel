@@ -95,3 +95,15 @@ dialog.lp-share-photo {
   .lp-share-photo .lp-share-content {gap:10px;padding-inline:16px}
   .lp-share-photo .lp-share-row>svg {display:none}
 }
+
+.lp-share-photo .lp-selected-thumbnail {
+  width:100%; max-height:clamp(72px,16dvh,156px); object-fit:contain;
+  border-radius:12px; background:#0003;
+}
+.lp-share-gallery [data-link-card] {text-align:center}
+.lp-share-gallery .lp-share-cover {background:#85858512}
+.lp-share-gallery .lp-share-actions button {white-space:normal;overflow-wrap:anywhere}
+.lp-share-photo [data-export-status]:empty {display:none}
+@media (max-height:580px) {
+  .lp-share-photo .lp-selected-thumbnail {display:none}
+}

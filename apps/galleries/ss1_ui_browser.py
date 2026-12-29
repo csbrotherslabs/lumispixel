@@ -6,6 +6,7 @@ from types import SimpleNamespace as Record
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from django.urls import reverse
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from apps.social_previews.links import gallery_url, share_url
@@ -27,7 +28,7 @@ class SharingInterfaceTests(SimpleTestCase):
         cls.jpeg = buffer.getvalue()
 
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
-                download=True, file_sharing=True, target="", accent="#285B44"):
+                download=True, file_sharing=True, target="", accent="#285B44", signed_in=False):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
         request = RequestFactory().get("/")
         stable = share_url(request, key)
@@ -45,6 +46,11 @@ class SharingInterfaceTests(SimpleTestCase):
                    access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
                    csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
                    photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
+        if signed_in:
+            ctx["request"].user = Record(is_authenticated=True, has_client_profile=True,
+                client_profile=Record(profile_photo=Record(url="/avatar.jpg")),
+                get_full_name="Test Client", get_username="client")
+            account = render_to_string("galleries/components/gallery_account.html", ctx)
         folder = "galleries/" if design == "client_gallery" else "galleries/designs/"
         html = render_to_string(folder + design + ".html", ctx)
         p = self.browser.new_page(viewport={"width": width, "height": 844 if width > 360 else 667})
@@ -57,6 +63,8 @@ class SharingInterfaceTests(SimpleTestCase):
             path = urlsplit(r.request.url).path
             if r.request.resource_type == "document":
                 r.fulfill(content_type="text/html", body=html)
+            elif path == reverse("galleries:gallery_account") and signed_in:
+                r.fulfill(content_type="text/html", body=account)
             elif path.endswith("/share-photo/"):
                 r.fulfill(content_type="image/jpeg", body=self.jpeg,
                           headers={"X-Downloads-Remaining": "2"} if remaining is not None and not owner else {})
@@ -94,6 +102,9 @@ class SharingInterfaceTests(SimpleTestCase):
             for width in (1440, 390):
                 with self.subTest(design=name, width=width):
                     p, stable = self.display(name, width)
+                    self.fits(p, ".lp-gallery-nav")
+                    self.assertEqual(p.get_by_role("link", name="LumisPixel home").get_attribute("href"), reverse("core:index"))
+                    self.assertFalse(p.locator("[data-gallery-account]").count())
                     trigger = p.locator("[data-client-qr-open]:visible,[data-qr-open]:visible,[data-open-share]:visible,[data-qr-toggle]:visible").first
                     trigger.click()
                     self.fits(p, "[data-gallery-panel]")
@@ -117,10 +128,13 @@ class SharingInterfaceTests(SimpleTestCase):
                     self.assertEqual(p.inner_text("[data-left-label]"), "3 downloads left")
                     p.click("[data-copy-photo]")
                     self.assertEqual(p.evaluate("copied.at(-1)"), self.canonical + "?photo=4")
+                    self.assertEqual(p.evaluate("shared"), [stable])
+                    self.assertTrue(p.locator("[data-selected-thumbnail]").is_visible())
                     p.click('[data-photo-share-action="prepare"]')
+                    p.wait_for_function("shared.length === 2")
                     p.wait_for_selector('[data-photo-share-action="send"]')
                     self.assertEqual(p.inner_text("[data-left-label]"), "2 downloads left")
-                    p.click('[data-photo-share-action="send"]')
+                    self.assertEqual(p.evaluate("shared.length"), 2)
                     self.assertEqual(p.evaluate("shared.at(-1)"), ["files"])
                     self.assertEqual(p.evaluate(
                         "handoff.files.map(file => [file instanceof File, file.name, file.type, file.size])"
@@ -137,7 +151,9 @@ class SharingInterfaceTests(SimpleTestCase):
             p.click("[data-viewer-share]")
             self.assertEqual(p.locator("[data-left-label]").count(), 0)
             self.assertEqual(p.locator(".lp-viewer").get_attribute("data-selected-photo"), "8")
-            p.click('[data-photo-share-action="prepare"]')
+            with p.expect_download(timeout=5000) as first:
+                p.click('[data-photo-share-action="prepare"]')
+            self.assertEqual(first.value.suggested_filename, "photo.jpg")
             self.fits(p, '[data-photo-share-action="save"]')
             self.assertFalse(p.locator('[data-photo-share-action="send"]').is_visible())
             with p.expect_download() as result:
@@ -164,9 +180,8 @@ class SharingInterfaceTests(SimpleTestCase):
         self.assertEqual(p.locator("[data-gallery-panel],[data-copy-photo]").count(), 0)
         p.locator("#photo-4 > a").first.click()
         p.click("[data-viewer-share]")
-        p.click('[data-photo-share-action="prepare"]')
         p.evaluate("() => {navigator.share = async () => {throw new DOMException('Cancel','AbortError')}}")
-        p.click('[data-photo-share-action="send"]')
+        p.click('[data-photo-share-action="prepare"]')
         p.wait_for_selector("text=Sharing canceled.")
         p.keyboard.press("Escape")
         p.click("[data-viewer-share]")
@@ -202,3 +217,39 @@ class SharingInterfaceTests(SimpleTestCase):
                 page.locator("#photo-4 > a").first.click()
                 page.click("[data-viewer-share]")
                 self.assertTrue(page.locator("[data-copy-photo]").is_visible())
+
+    def test_signed_in_account(self):
+        for width in (320, 1440):
+            with self.subTest(width=width):
+                p, _ = self.display("standard_filterable", width, signed_in=True)
+                trigger = p.locator(".lp-gallery-profile > summary")
+                trigger.click()
+                self.fits(p, "#gallery-account-panel")
+                self.assertEqual(trigger.locator("img").get_attribute("src"), "/avatar.jpg")
+                panel = p.locator("#gallery-account-panel")
+                self.assertIn("Test Client", panel.inner_text())
+                self.assertEqual(panel.get_by_text("Account Settings").locator("..").get_attribute("href"),
+                                 reverse("accounts:account-settings"))
+                self.assertEqual(panel.locator("form[method=post]").get_attribute("action"), reverse("accounts:logout"))
+                self.assertEqual(panel.get_by_text("Workspace Settings").count(), 0)
+                p.keyboard.press("Escape")
+                self.assertFalse(panel.is_visible())
+                self.assertTrue(trigger.evaluate("node => node === document.activeElement"))
+
+    def test_activation_expiry_reuses_authorized_file(self):
+        p, _ = self.display("story", 390, target="4")
+        p.click("[data-viewer-share]")
+        p.evaluate("""() => {
+          window.exportsMade = 0;
+          const original = window.fetch;
+          window.fetch = (url, ...args) => {
+            if (String(url).endsWith('/share-photo/')) exportsMade++;
+            return original(url, ...args);
+          };
+          Object.defineProperty(navigator, 'userActivation', {value:{isActive:false}});
+        }""")
+        p.click('[data-photo-share-action="prepare"]')
+        p.wait_for_selector('[data-photo-share-action="send"]')
+        self.assertEqual(p.evaluate("shared.length"), 0)
+        p.click('[data-photo-share-action="send"]')
+        self.assertEqual(p.evaluate("[exportsMade,shared]"), [1, [["files"]]])

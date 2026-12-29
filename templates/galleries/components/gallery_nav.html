@@ -1,0 +1,16 @@
+{% load static %}
+<nav class="lp-gallery-nav" aria-label="LumisPixel">
+  <a href="{% url 'core:index' %}" class="lp-gallery-brand" aria-label="LumisPixel home">
+    <img src="{% static 'img/lumis_favicon_v1.png' %}" width="32" height="32" alt="">LumisPixel
+  </a>
+  {% if can_share_gallery and stable_gallery_url and client_qr_png %}
+    <button type="button" class="lp-gallery-nav-share" data-nav-share aria-label="Share gallery">
+      {% include "galleries/components/share_icon.html" %}<span>Share</span>
+    </button>
+  {% endif %}
+  {% if request.user.is_authenticated %}
+    <div data-gallery-account="{% url 'galleries:gallery_account' %}">
+      <a href="{% url 'accounts:account-settings' %}" aria-label="Account settings"><img src="{% static 'img/default-avatar.svg' %}" alt="" width="36" height="36"></a>
+    </div>
+  {% endif %}
+</nav>

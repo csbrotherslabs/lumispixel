@@ -39,13 +39,16 @@
     return Array.from(bytes, (n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') +
       n.toString(16).padStart(2, '0')).join('');
   }
-  async function prepare() {
+  async function prepare(direct) {
     if (!endpoint || pending || file || sharing || phase !== 'idle') return;
     const csrf = viewer.querySelector('[name=csrfmiddlewaretoken]')?.value;
     if (!csrf) return state('blocked', 'Refresh the gallery to continue.');
     const scope = generation;
     const controller = pending = new AbortController();
-    state('preparing', 'Preparing photo…');
+    const sheet = viewer.querySelector('[data-photo-panel]');
+    const cancelHandoff = () => { direct = false; };
+    sheet?.addEventListener('close', cancelHandoff);
+    state('preparing', 'Creating sharing copy…');
     try {
       const response = await fetch(endpoint, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
@@ -65,23 +68,33 @@
       catch { file = blob; }
       const remaining = response.headers.get('X-Downloads-Remaining');
       if (remaining !== null) viewer.dispatchEvent(new CustomEvent('lp:downloads-remaining', {detail: remaining}));
-      if (canSend()) state('ready', 'Photo ready to share.');
-      else state('save', 'Save the photo to share it from your device.');
+      // The first tap authorizes one export. Some browsers expire activation
+      // during the POST. Keep the same JPEG for a follow-up tap in that case.
+      const panel = viewer.querySelector('[data-photo-panel]');
+      const active = direct && panel?.open && viewer.open && document.visibilityState === 'visible' &&
+        navigator.userActivation?.isActive;
+      if (canSend()) {
+        state('ready', 'Photo ready to share.');
+        if (active) await send(true);
+      } else {
+        state('save', 'Save the photo to share it from your device.');
+        if (active && !navigator.share) save();
+      }
     } catch (error) {
       if (scope === generation && error.name !== 'AbortError') {
         state('blocked', 'Could not confirm the export. Refresh before trying again.');
       }
     } finally {
+      sheet?.removeEventListener('close', cancelHandoff);
       if (scope === generation) pending = null;
     }
   }
-  async function send() {
+  async function send(automatic = false) {
     if (!file || sharing || phase !== 'ready') return;
     if (!canSend()) return state('save', 'Save the photo to share it from your device.');
     const scope = generation;
     sharing = true;
     try {
-      // Called synchronously from a second user gesture, never from fetch completion.
       const result = navigator.share({files: [file]});
       state('sharing');
       await result;
@@ -89,6 +102,7 @@
     } catch (error) {
       if (scope !== generation) return;
       if (error.name === 'AbortError') state('ready', 'Sharing canceled.');
+      else if (automatic && error.name === 'NotAllowedError') state('ready', 'Tap Share photo to continue.');
       else state('save', 'Sharing unavailable. You can save this photo instead.');
     } finally {
       sharing = false;
@@ -114,7 +128,7 @@
     if (!control || !viewer.open || !event.isTrusted) return;
     event.preventDefault();
     switch (control.dataset.photoShareAction) {
-      case 'prepare': prepare(); break;
+      case 'prepare': prepare(control.hasAttribute('data-direct-share')); break;
       case 'send': send(); break;
       case 'save': save(); break;
     }

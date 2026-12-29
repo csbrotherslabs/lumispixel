@@ -6,8 +6,8 @@
   <title>Masonry — Gallery Preview</title>
   <link rel="stylesheet" href="{% static 'css/masonry_gallery_preview.css' %}">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
-<body>
+{% include "galleries/components/gallery_nav_assets.html" %}</head>
+<body>{% include "galleries/components/gallery_nav.html" %}
 <aside class="lp-preview-bar"><div><strong>Masonry</strong><span>Template preview</span></div><div class="lp-preview-actions"><a href="{% url 'photographer_workspace:create_gallery' %}#gallery-design-title">Back to gallery builder</a><a class="primary" href="{% url 'photographer_workspace:create_gallery' %}?design=kimono_masonry#gallery-design-title">Use This Design</a></div></aside>
 <main>
 <section class="ms-hero" style="background-image:url('{% static 'img/photographers/gallery/wedding-sunset-lake-overlook.webp' %}')">

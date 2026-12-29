@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/client_photo_viewer.css' %}">
 <script src="{% static 'js/client_photo_viewer.js' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_sharing.css' %}">
-<script src="{% static 'js/gallery_sharing.js' %}" defer></script></head>
-<body class="lp-client-gallery" style="--gallery-accent: {{ gallery_settings.accent_color }};">
+<script src="{% static 'js/gallery_sharing.js' %}" defer></script>{% include "galleries/components/gallery_nav_assets.html" %}</head>
+<body class="lp-client-gallery" style="--gallery-accent: {{ gallery_settings.accent_color }};">{% include "galleries/components/gallery_nav.html" %}
   <header class="lp-client-gallery__hero">
     <div>
       <span class="lp-client-gallery__eyebrow">Private gallery</span>
