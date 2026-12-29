@@ -325,7 +325,8 @@ class SettingsBrowserTests(SimpleTestCase):
         page.locator("[data-native-share]").click()
         page.locator("[data-enlarge-card]").wait_for()
         page.locator("[data-format=story]").click()
-        self.assertIn("Studio example", page.locator("[data-protection]").inner_text())
+        self.assertIn("Studio preview only", page.locator("[data-protection]").inner_text())
+        self.assertTrue(page.locator("[data-instructions]").is_hidden())
         self.assertTrue(page.locator("[data-download-card]").is_hidden())
         self.assertTrue(page.locator("[data-send-card]").is_hidden())
         self.assertEqual(page.evaluate("loads"), ["?tab=client-access&social_editor=1"])
@@ -342,3 +343,23 @@ class SettingsBrowserTests(SimpleTestCase):
             self.assertTrue(page.locator("[data-empty]").is_visible())
             self.assertTrue(page.locator("[data-download-card]").is_hidden())
             self.assertEqual(page.evaluate("loads"), 0)
+
+    def test_share_mode_navigation_remains_stationary(self):
+        for width in (1440, 390, 320):
+            page = self.cards(width)
+            card = page.locator("[data-mode=card]")
+            start = card.bounding_box()
+            for mode in ("link", "photo", "card"):
+                page.locator(f"[data-mode={mode}]").click()
+                self.assertTrue(page.locator(f"[data-panel={mode}]").is_visible())
+                for axis in ("x", "y"):
+                    self.assertAlmostEqual(card.bounding_box()[axis], start[axis], delta=1)
+                if mode == "link":
+                    field = page.locator(".lp-sc-url")
+                    self.assertTrue(field.is_visible())
+                    self.assertEqual(field.input_value(), page.locator("#stable-gallery-url").input_value())
+                if mode == "photo":
+                    link = page.locator(".lp-sc-open")
+                    self.assertEqual(link.get_attribute("href"), page.locator("#stable-gallery-url").input_value())
+                    self.assertGreaterEqual(link.bounding_box()["height"], 44)
+            page.locator("[data-enlarge-card]").wait_for()

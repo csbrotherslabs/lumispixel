@@ -1,5 +1,6 @@
 <dialog id="lp-social" aria-labelledby="lp-social-title"
         data-studio="{% firstof gallery.photographer.business_name gallery.photographer.display_name 'LumisPixel' %}">
+  <div class="lp-sc-nav">
   <header><h2 id="lp-social-title">Share gallery</h2>
     <button type="button" data-close-card aria-label="Close sharing dialog">×</button>
   </header>
@@ -7,6 +8,7 @@
     <button type="button" data-mode="link"><i class="bi bi-link-45deg"></i> Link</button>
     <button type="button" data-mode="card"><i class="bi bi-image"></i> Social card</button>
     <button type="button" data-mode="photo"><i class="bi bi-camera"></i> Photo</button>
+  </div>
   </div>
   <section data-panel="card" hidden>
     <div class="lp-sc-proof">
@@ -29,19 +31,20 @@
         <button type="button" data-format="story"><i class="bi bi-phone"></i> Story <small>9:16</small></button>
       </div>
       <p data-protection></p>
-      <p>Send the image, then paste the gallery link in the chat.</p>
+      <p data-instructions hidden>Send the image, then paste the gallery link in the chat.</p>
     </div>
   </section>
   <section data-panel="link" hidden>
     <h3>Gallery link</h3>
+    <input class="lp-sc-url" readonly aria-label="Saved gallery link" value="{{ stable_gallery_url }}">
     <p>Anyone opening the link must meet the gallery’s access requirements.</p>
   </section>
   <section data-panel="photo" hidden>
     <h3>Share an individual photo</h3>
     <p>Open the gallery, select a photo and choose Share photo. File sharing requires download and sharing permission.</p>
-    <a href="{{ stable_gallery_url }}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
+    <a class="lp-sc-open" href="{{ stable_gallery_url }}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
   </section>
-  <input readonly hidden aria-label="Gallery link to copy">
+  <input data-manual readonly hidden aria-label="Gallery link to copy">
   <div role="status" data-result></div>
   <footer>
     <button type="button" data-download-card hidden><i class="bi bi-download"></i> Download JPG</button>

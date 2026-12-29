@@ -16,7 +16,7 @@
   const result = find('[data-result]');
   const empty = find('[data-empty]');
   const protection = find('[data-protection]');
-  const manual = find('input');
+  const manual = find('[data-manual]');
   const endpoint = '?tab=client-access&social_card=1';
   const options = {mode:'same-origin', credentials:'same-origin', redirect:'error', cache:'no-store'};
   const dirty = () => document.querySelector('#gallery-access .ca-save')?.hidden === false;
@@ -69,7 +69,9 @@
     c.imageSmoothingQuality = 'high';
     c.drawImage(data.cover, (1080-width)/2, H/2-height/2-31, width, height);
     label(data.title, bottom+861, story ? 104 : 91, theme === 'Classic' ? 'sans-serif' : serif, 0);
-    label('VIEW GALLERY   ↗   ' + new URL(url, location.href).hostname, bottom+963, story ? 30 : 24, 'sans-serif', 4, dark ? accent : ink);
+    const host = new URL(url, location.href).hostname;
+    const footer = ['localhost', '127.0.0.1', '[::1]'].includes(host) ? 'LUMISPIXEL' : 'VIEW GALLERY   ↗   ' + host;
+    label(footer, bottom+963, story ? 30 : 24, 'sans-serif', 4, dark ? accent : ink);
   }
 
   function select(key, value) {
@@ -83,6 +85,7 @@
     proof.hidden = download.hidden = send.hidden = true;
     protection.textContent = result.textContent = manual.value = '';
     manual.hidden = true;
+    find('[data-instructions]').hidden = true;
     for (const el of [...all('canvas'), large.querySelector('canvas')]) el.width = el.width;
   }
 
@@ -113,7 +116,8 @@
   function ready(value, token) {
     if (token !== generation || !dialog.open || dirty()) return;
     data = value;
-    protection.textContent = !data.version ? 'Studio example only · Sharing and download unavailable' :
+    find('[data-instructions]').hidden = !data.version;
+    protection.textContent = !data.version ? 'Studio preview only. Card sharing and download are disabled.' :
       data.marked ? '✓ Gallery watermark applied' : 'Saved cover · No watermark';
     all('[data-design]').forEach(el => compose(el.querySelector('canvas'), el.dataset.design, false));
     draw();
@@ -158,6 +162,7 @@
 
   function show(next) {
     clear();
+    dialog.scrollTop = 0;
     mode = next;
     select('mode', mode);
     all('[data-panel]').forEach(el => el.hidden = el.dataset.panel !== mode);
@@ -230,10 +235,11 @@
       await navigator.clipboard.writeText(url);
       result.textContent = 'Link copied';
     } catch {
-      manual.value = url;
-      manual.hidden = false;
-      manual.focus();
-      manual.select();
+      const field = mode === 'link' ? find('.lp-sc-url') : manual;
+      field.value = url;
+      field.hidden = false;
+      field.focus();
+      field.select();
       result.textContent = 'Select and copy the gallery link.';
     }
   };

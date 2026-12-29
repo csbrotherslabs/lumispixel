@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.3.1 · Sharing dialog visual refinement
+
+The Sunset Test desktop recording showed the tabs shifting between panels, no visible gallery address in Link, and an indistinct gallery action in Photo. Anchor the navigation, show the saved URL, and provide an explicit Open gallery action. A loopback example uses the LumisPixel wordmark in the artwork footer without replacing the actual link. Only exportable cards show sending instructions. No activation or permission changes.
+
+Check Link → Photo → Social card in the studio, then switch designs, enlarge Story and return with Escape. SS1 SITE remains example-only. Actual device sharing and the refreshed full workspace still require visual acceptance.
+
 ## SS1.J.3 · Premium social sharing cards
 
 Client Access → Sharing & QR code → Share opens Link, Social card and Photo. Editorial is the default card, alongside Classic and Cinema. Square (1080 × 1080) and Story (1080 × 1920) keep the whole 1200 × 630 approved rendition, including saved social protection. Browser fonts and JPEG encoding can vary. A card is a flattened image. Copy the short link separately. Native file sharing is capability dependent and Download JPG remains available when authorized. Photo leads to the existing gallery viewer and its independent file permissions and quota flow.
