@@ -1,0 +1,235 @@
+name: CI1 release qualification
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci1-release-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    name: Verify release candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      started: ${{ steps.identity.outputs.started }}
+      revision: ${{ steps.identity.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: identity
+        run: python3 scripts/ci1_release.py candidate
+      - run: python3 scripts/verify_required_ci_contract.py
+      - run: python3 -m unittest discover -s scripts/tests -p test_ci1_release.py -v
+
+  application:
+    name: Release application
+    needs: candidate
+    uses: ./.github/workflows/django-tests.yml
+
+  operations:
+    name: Release operations
+    needs: candidate
+    uses: ./.github/workflows/p2-operations-reliability.yml
+
+  media:
+    name: Release media
+    needs: candidate
+    uses: ./.github/workflows/media-worker-contracts.yml
+
+  email:
+    name: Release email
+    needs: candidate
+    uses: ./.github/workflows/email-architecture.yml
+
+  semantic:
+    name: Release semantic
+    needs: candidate
+    uses: ./.github/workflows/semantic-search-integration.yml
+
+  legacy:
+    name: Release legacy
+    needs: candidate
+    if: github.head_ref == 'feat/photographer-website-publishing'
+    uses: ./.github/workflows/upstream-migration-rehearsal.yml
+
+  # Reusable jobs have nested names. Preserve the previous standalone contexts.
+  application-contexts:
+    name: ${{ matrix.label }}
+    needs: application
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: application
+            check: postgres-tests
+            label: PostgreSQL 16 first-class test suite
+          - suite: application
+            check: browser-e2e
+            label: P3 Playwright Chromium golden paths
+          - suite: application
+            check: django-tests
+            label: Django tests (fast SQLite feedback)
+    steps:
+      - name: Require this run's suite and underlying check
+        env:
+          SUITE_RESULT: ${{ needs[matrix.suite].result }}
+          CHECK_RESULT: ${{ needs[matrix.suite].outputs[matrix.check] }}
+        run: |
+          set -eu
+          test "$SUITE_RESULT" = success
+          test "$CHECK_RESULT" = success
+
+  operations-contexts:
+    name: ${{ matrix.label }}
+    needs: operations
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: operations
+            check: operational-contracts
+            label: Health, recovery and production contracts
+          - suite: operations
+            check: postgres-operational-gate
+            label: PostgreSQL migration and restore gate
+    steps:
+      - name: Require this run's suite and underlying check
+        env:
+          SUITE_RESULT: ${{ needs[matrix.suite].result }}
+          CHECK_RESULT: ${{ needs[matrix.suite].outputs[matrix.check] }}
+        run: |
+          set -eu
+          test "$SUITE_RESULT" = success
+          test "$CHECK_RESULT" = success
+
+  media-contexts:
+    name: ${{ matrix.label }}
+    needs: media
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: media
+            check: media-contracts
+            label: Media Worker contracts
+    steps:
+      - name: Require this run's suite and underlying check
+        env:
+          SUITE_RESULT: ${{ needs[matrix.suite].result }}
+          CHECK_RESULT: ${{ needs[matrix.suite].outputs[matrix.check] }}
+        run: |
+          set -eu
+          test "$SUITE_RESULT" = success
+          test "$CHECK_RESULT" = success
+
+  email-contexts:
+    name: ${{ matrix.label }}
+    needs: email
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: email
+            check: guard
+            label: guard
+    steps:
+      - name: Require this run's suite and underlying check
+        env:
+          SUITE_RESULT: ${{ needs[matrix.suite].result }}
+          CHECK_RESULT: ${{ needs[matrix.suite].outputs[matrix.check] }}
+        run: |
+          set -eu
+          test "$SUITE_RESULT" = success
+          test "$CHECK_RESULT" = success
+
+  semantic-contexts:
+    name: ${{ matrix.label }}
+    needs: semantic
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: semantic
+            check: semantic-contracts
+            label: semantic-contracts
+    steps:
+      - name: Require this run's suite and underlying check
+        env:
+          SUITE_RESULT: ${{ needs[matrix.suite].result }}
+          CHECK_RESULT: ${{ needs[matrix.suite].outputs[matrix.check] }}
+        run: |
+          set -eu
+          test "$SUITE_RESULT" = success
+          test "$CHECK_RESULT" = success
+
+  publishing:
+    name: PR 1175 legacy migration rehearsal
+    needs: legacy
+    if: always() && github.head_ref == 'feat/photographer-website-publishing'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          SUITE_RESULT: ${{ needs.legacy.result }}
+          CHECK_RESULT: ${{ needs.legacy.outputs.legacy-upgrade }}
+        run: |
+          set -eu
+          test "$SUITE_RESULT" = success
+          test "$CHECK_RESULT" = success
+
+  required-ci-contract:
+    name: Required CI Contract
+    needs: [candidate, application, operations, media, email, semantic, application-contexts, operations-contexts, media-contexts, email-contexts, semantic-contexts, legacy, publishing]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify all release results and candidate identity
+        env:
+          CI1_RESULTS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci1_release.py results
+      - name: Confirm the PR still represents the tested merge
+        uses: actions/github-script@v8
+        with:
+          retries: 2
+          script: |
+            const pr = context.payload.pull_request;
+            const {data: current} = await github.rest.pulls.get({
+              ...context.repo, pull_number: pr.number
+            });
+            if (current.state !== 'open' || current.base.ref !== 'main' ||
+                current.base.sha !== pr.base.sha || current.head.sha !== pr.head.sha ||
+                current.merge_commit_sha !== context.sha) {
+              core.setFailed('Candidate changed or unavailable. Qualify the latest merge.');
+              return;
+            }
+            await core.summary.addRaw('Current PR head, base and merge verified.').write();

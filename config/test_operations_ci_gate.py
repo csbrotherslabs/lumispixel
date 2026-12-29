@@ -15,11 +15,29 @@ class OperationsCIGateContractTests(SimpleTestCase):
         self.assertIn(
             "on:\n"
             "  pull_request:\n"
-            "    branches: [dev, feat/photographer-website-publishing, main]\n"
+            "    branches: [dev, feat/photographer-website-publishing]\n"
             "  push:\n"
-            "    branches: [dev]\n",
+            "    branches: [dev]\n"
+            "  workflow_call:\n",
             self.workflow,
         )
+        release = WORKFLOW.with_name("ci1-release.yml").read_text(encoding="utf-8")
+        self.assertIn("on:\n  pull_request:\n    branches: [main]\n\n", release)
+        self.assertIn(
+            "  operations:\n"
+            "    name: Release operations\n"
+            "    needs: candidate\n"
+            f"    uses: ./.github/workflows/{WORKFLOW.name}\n",
+            release,
+        )
+        gate = release.split("\n  required-ci-contract:\n", 1)[1]
+        dependencies = gate.split("needs: [", 1)[1].split("]", 1)[0].split(", ")
+        self.assertIn("operations", dependencies)
+        self.assertIn("operations-contexts", dependencies)
+        for job in ("operational-contracts", "postgres-operational-gate"):
+            with self.subTest(job=job):
+                self.assertIn("value: ${{ jobs." + job + ".result }}", self.workflow)
+                self.assertIn(f"- suite: operations\n            check: {job}\n", release)
         self.assertIn('LUMISPIXEL_TEST_SQLITE: "true"', self.workflow)
 
     def test_gate_cannot_silently_drop_critical_operational_contracts(self):
@@ -48,3 +66,4 @@ class OperationsCIGateContractTests(SimpleTestCase):
 
     def test_gate_does_not_cancel_in_progress_operational_checks(self):
         self.assertIn("cancel-in-progress: false", self.workflow)
+

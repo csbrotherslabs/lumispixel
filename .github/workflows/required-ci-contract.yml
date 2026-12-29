@@ -2,13 +2,12 @@ name: Production Readiness
 
 on:
   pull_request:
-    branches: [dev, feat/photographer-website-publishing, main]
+    branches: [dev, feat/photographer-website-publishing]
   push:
     branches: [dev]
 
 permissions:
   contents: read
-  checks: read
   actions: read
   pull-requests: read
 
@@ -33,48 +32,62 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v8
         with:
+          retries: 3
           script: |
-            // Checks API exposes job names as check_run.name. GitHub's branch
-            // protection UI may display these with their workflow prefix.
-            const required = new Set([
-              'Django tests (fast SQLite feedback)',
-              'PostgreSQL 16 first-class test suite',
-              'P3 Playwright Chromium golden paths',
-              'Health, recovery and production contracts',
-              'PostgreSQL migration and restore gate',
-              'Media Worker contracts',
-              'guard',
-              'semantic-contracts',
+            // A check's pull_requests array can contain every PR sharing its head.
+            // Bind each job to its direct workflow and exact integrated PR ref.
+            const sources = new Map([
+              ['PostgreSQL 16 first-class test suite', 'django-tests'],
+              ['P3 Playwright Chromium golden paths', 'django-tests'],
+              ['Django tests (fast SQLite feedback)', 'django-tests'],
+              ['Health, recovery and production contracts', 'p2-operations-reliability'],
+              ['PostgreSQL migration and restore gate', 'p2-operations-reliability'],
+              ['Media Worker contracts', 'media-worker-contracts'],
+              ['guard', 'email-architecture'],
+              ['semantic-contracts', 'semantic-search-integration'],
+              ['PR 1175 legacy migration rehearsal', 'upstream-migration-rehearsal'],
             ]);
-            if (context.payload.pull_request.head.ref === 'feat/photographer-website-publishing') {
-              required.add('PR 1175 legacy migration rehearsal');
+            const pr = context.payload.pull_request;
+            if (pr.head.ref !== 'feat/photographer-website-publishing') {
+              sources.delete('PR 1175 legacy migration rehearsal');
             }
-            const ownCheck = 'Required CI Contract';
+            const required = new Set(sources.keys());
+            const title = `CI1 refs/pull/${pr.number}/merge @ ${context.sha}`;
+            const params = {...context.repo, per_page: 100};
             const timeoutMs = 135 * 60 * 1000;
             const intervalMs = 15000;
             const started = Date.now();
+            const successfulJobs = new Map();
 
             while (Date.now() - started < timeoutMs) {
-              // Require checks on this integrated PR candidate, not an old
-              // success on the same feature SHA against a different base.
-              const pr = context.payload.pull_request;
-              const params = {owner: context.repo.owner, repo: context.repo.repo, per_page: 100};
-              const mergeRuns = await github.paginate(github.rest.checks.listForRef, {...params, ref: context.sha});
-              const headRuns = await github.paginate(github.rest.checks.listForRef, {...params, ref: pr.head.sha});
-              const eligible = [...mergeRuns, ...headRuns.filter(run =>
-                (run.pull_requests || []).some(link => link.number === pr.number &&
-                  link.base.sha === pr.base.sha && link.head.sha === pr.head.sha))];
-              const states = new Map();
-              // GitHub keeps a check-run id across re-run attempts. Read the
-              // latest attempt by timestamp, not id, and never use a stale
-              // failed attempt while a newer attempt is still in progress.
-              for (const run of eligible.sort((a, b) =>
-                Date.parse(a.started_at || a.created_at || 0) -
-                  Date.parse(b.started_at || b.created_at || 0) ||
-                a.id - b.id)) {
-                if (run.name === ownCheck) continue;
-                states.set(run.name, {status: run.status, conclusion: run.conclusion});
+              const workflows = await github.paginate(github.rest.actions.listWorkflowRunsForRepo,
+                {...params, event: 'pull_request', head_sha: pr.head.sha});
+              const candidates = new Map();
+              for (const run of workflows) {
+                if (run.display_title !== title || run.head_sha !== pr.head.sha ||
+                    run.event !== 'pull_request') continue;
+                const previous = candidates.get(run.path);
+                if (!previous || run.id > previous.id) candidates.set(run.path, run);
               }
+              const states = new Map();
+              // Read only the current attempt, including jobs retained on partial reruns.
+              await Promise.all([...new Set(sources.values())].map(async source => {
+                const run = candidates.get(`.github/workflows/${source}.yml`);
+                if (!run) return;
+                if (run.status !== 'completed' || run.conclusion !== 'success') {
+                  for (const [name, owner] of sources) {
+                    if (owner === source) states.set(name, run);
+                  }
+                  return;
+                }
+                const key = `${run.id}:${run.run_attempt}`;
+                const jobs = successfulJobs.get(key) || await github.paginate(github.rest.actions.listJobsForWorkflowRun,
+                  {...params, run_id: run.id, filter: 'latest'});
+                successfulJobs.set(key, jobs);
+                for (const job of jobs) {
+                  if (sources.get(job.name) === source) states.set(job.name, job);
+                }
+              }));
 
               const missing = [...required].filter(name => !states.has(name));
               const failed = [...required].filter(name => {
@@ -90,6 +103,12 @@ jobs:
                 return state && state.status !== 'completed';
               });
               if (!missing.length && !pending.length) {
+                const {data: current} = await github.rest.pulls.get({...context.repo, pull_number: pr.number});
+                if (current.state !== 'open' || current.base.sha !== pr.base.sha ||
+                    current.head.sha !== pr.head.sha || current.merge_commit_sha !== context.sha) {
+                  core.setFailed('PR candidate changed during qualification');
+                  return;
+                }
                 core.info('All mandatory integration gates passed.');
                 return;
               }

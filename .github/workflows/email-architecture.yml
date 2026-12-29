@@ -1,8 +1,15 @@
 name: Email Architecture Guard
+run-name: CI1 ${{ github.ref }} @ ${{ github.sha }}
 on:
   pull_request:
+    branches-ignore: [main]
   push:
     branches: [dev, main]
+  workflow_call:
+    outputs:
+      guard:
+        description: guard result
+        value: ${{ jobs.guard.result }}
 jobs:
   guard:
     runs-on: ubuntu-latest
