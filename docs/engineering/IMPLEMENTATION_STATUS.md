@@ -8,6 +8,8 @@ The owner reported 148 SS1 checks and 22 existing gallery integration tests pass
 
 PR #1223 initial CI identified an invalid JPEG in the customer download fixture and legacy QR, permission and title assumptions in tiled watermark tests. Exercise a decoded JPEG, actual radio controls and QR expansion, and both public and restricted tab titles. Application permission checks remain unchanged.
 
+The full SQLite and PostgreSQL runs exposed more legacy fixture assumptions. Use valid JPEGs for private previews and downloads, grant download access explicitly for the paging test, and model the keyword-only watermark argument in both ZIP race tests. Missing static artwork must never expose an original cover. The delivery journey now checks the saved viewing policy after choosing private access and asserts there is no redundant view toggle. The original removal layout test passed on rerun and remains unchanged. Final CI is pending.
+
 ## SS1.K · Final integration and release readiness
 
 [Release checks and rollback](SS1-K-release.md). Two isolated runs passed 148 checks each. The final run used the SS1 migrations on disposable PostgreSQL. Substituted project dependencies limit this evidence. The Android WhatsApp self-chat confirmed the single card and clickable caption on the restricted gateway. Messenger rich previews remain unresolved. Verify the full project, worker and storage integration and obtain CI authorization before release. No runtime changes, rollout, Commerce edits or CI activation in this batch.

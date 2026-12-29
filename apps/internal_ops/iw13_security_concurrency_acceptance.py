@@ -78,6 +78,6 @@ class SecurityConcurrencyTests(TransactionTestCase):
                 return response.status_code
             finally:
                 response.close()
-        with patch("apps.galleries.download_views._copy_photo_to_zip", side_effect=lambda *args: barrier.wait()):
+        with patch("apps.galleries.download_views._copy_photo_to_zip", side_effect=lambda photo, bundle, archive_name, *, mark: barrier.wait()):
             self.assertEqual(sorted(self.compete(download)), [200, 403])
         self.assertEqual(GalleryAnalyticsEvent.objects.filter(event_type="download").count(), 1)

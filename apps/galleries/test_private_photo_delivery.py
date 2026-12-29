@@ -3,6 +3,9 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from io import BytesIO
+
+from PIL import Image
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -36,11 +39,13 @@ class PrivatePhotoDeliveryTests(TestCase):
             gallery=self.gallery, view_gallery=True, download_images=True,
             download_originals=True, automatic_gallery_lock=True,
         )
+        image = BytesIO()
+        Image.new("RGB", (96, 64), "navy").save(image, format="JPEG")
         self.photo = GalleryPhoto(
             gallery=self.gallery, photographer=self.studio, original_name="secret.jpg",
-            file_size=6, is_visible=True, status=GalleryPhoto.Status.COMPLETED,
+            file_size=image.tell(), is_visible=True, status=GalleryPhoto.Status.COMPLETED,
         )
-        self.photo.file.save("secret.jpg", ContentFile(b"secret"), save=False)
+        self.photo.file.save("secret.jpg", ContentFile(image.getvalue()), save=False)
         self.photo.save()
         self.invitation = GalleryInvitation.objects.create(
             gallery=self.gallery, client_name="Client", email="client@example.com",
