@@ -133,7 +133,8 @@ def refresh(gallery_uuid):
     with handle:
         data = render(handle, **source.options)
     # Persist intent before the external write. An interrupted worker leaves a recoverable receipt.
-    receipt = rows.create(namespace=scope, gallery_uuid=gallery_uuid, revision=source.revision)
+    # Celery sends text. Use the loaded UUID because receipt.key reads .hex before reload.
+    receipt = rows.create(namespace=scope, gallery_uuid=gallery.public_id, revision=source.revision)
     saved = storage.save(receipt.key, ContentFile(data))
     if saved != receipt.key:
         raise RuntimeError("Unexpected social preview storage name")
