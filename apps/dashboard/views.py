@@ -2046,6 +2046,10 @@ def gallery_workspace(request, pk):
         if not can_view_commerce or not request.studio_access.allows_action("financials." + commerce_actions[request.POST["action"]]):
             raise PermissionDenied
     tab = request.GET.get("tab", "overview")
+    if request.method == "GET" and tab == "client-access" and request.GET.get("social_card") == "1":
+        from apps.social_previews.cards import card_assets
+
+        return card_assets(request, _accessible_galleries, pk)
     if tab == "client-access" and request.GET.get("social_editor") == "1":
         from apps.social_previews.editor import editor_assets
 

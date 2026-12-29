@@ -56,7 +56,7 @@
       <div class="ss-actions">
         <button type="button" data-copy-stable-gallery><i class="bi bi-copy" aria-hidden="true"></i> Copy link</button>
         <button type="button" data-open-qr aria-haspopup="dialog"><i class="bi bi-download" aria-hidden="true"></i> Download QR</button>
-        <button type="button" data-native-share aria-label="Share gallery link" hidden><i class="bi bi-share" aria-hidden="true"></i><span>Share</span></button>
+        <button type="button" data-native-share aria-label="Share gallery" aria-haspopup="dialog" hidden><i class="bi bi-share" aria-hidden="true"></i><span>Share</span></button>
       </div>
     </div>
     <dialog class="ss-dialog" aria-labelledby="ss-qr-title">
@@ -73,3 +73,4 @@
     {% include "photographer_workspace/galleries/sharing_settings.html" %}
   </details>
   </form>
+{% include "photographer_workspace/galleries/social_cards.html" %}

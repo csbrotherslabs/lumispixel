@@ -69,6 +69,68 @@ class PreviewTests(TestCase):
         self.key = self.gallery.public_id
         self.storage = gallery_photo_storage()
 
+    def test_card_assets_follow_saved_policy_and_revision(self):
+        import json
+        from base64 import b64decode
+        from types import SimpleNamespace
+
+        from .cards import card_assets
+        from .models import SharingPreference
+
+        access = SimpleNamespace(membership=None)
+
+        def get(query=None, scoped=lambda _: Gallery.objects.all()):
+            request = RequestFactory().get("/", query or {})
+            request.studio = self.gallery.photographer
+            request.studio_access = access
+            return card_assets(request, scoped, self.gallery.pk)
+
+        self.assertEqual(get().status_code, 404)
+        refresh(self.key)
+        response = get()
+        self.assertIn("no-store", response["Cache-Control"])
+        payload = json.loads(response.content)
+        self.assertEqual(payload["title"], "Wedding")
+        with Image.open(BytesIO(b64decode(payload["jpeg"]))) as cover:
+            self.assertEqual(cover.size, SIZE)
+            self.assertFalse(cover.getexif())
+        check = {"version": payload["version"]}
+        self.assertEqual(get(check).status_code, 204)
+        self.assertEqual(get({"version": "stale"}).status_code, 409)
+        self.assertEqual(get(scoped=lambda _: Gallery.objects.none()).status_code, 404)
+        access = SimpleNamespace(membership=1, allows_action=lambda _: False)
+        self.assertEqual(get(check).status_code, 404)
+        access = SimpleNamespace(membership=None)
+        with self.settings(SOCIAL_PREVIEWS_ENABLED=False):
+            self.assertEqual(get().status_code, 404)
+        prefs = SharingPreference.objects.create(gallery=self.gallery, show_title=False)
+        self.assertEqual(json.loads(get().content)["title"], "LumisPixel Gallery")
+        self.assertEqual(get(check).status_code, 409)
+        prefs.show_cover = False
+        prefs.save()
+        self.assertEqual(get().status_code, 404)
+        self.assertEqual(get(check).status_code, 404)
+
+    def test_card_access_revoked_during_read(self):
+        from types import SimpleNamespace
+        from .cards import card_assets
+        from .views import image
+
+        request = RequestFactory().get("/")
+        request.studio = self.gallery.photographer
+        request.studio_access = SimpleNamespace(membership=None)
+        refresh(self.key)
+
+        def revoke(*args):
+            response = image(*args)
+            GalleryPermission.objects.filter(pk=self.policy.pk).update(share_gallery=False)
+            return response
+
+        with patch("apps.social_previews.cards.image", side_effect=revoke):
+            response = card_assets(request, lambda _: Gallery.objects.all(), self.gallery.pk)
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(response.content)
+
     @patch("apps.social_previews.editor.studio_image", return_value="/studio-preview/")
     def test_editor_assets_are_private_and_scoped(self, cover):
         from types import SimpleNamespace

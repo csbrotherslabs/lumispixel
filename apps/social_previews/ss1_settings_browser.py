@@ -55,10 +55,11 @@ class SettingsBrowserTests(SimpleTestCase):
         assets = Path(__file__).resolve().parents[2] / "static"
         for sheet in ("photographer_gallery_client_access_refresh", "photographer_gallery_client_access_actions",
                       "photographer_gallery_permissions", "gallery_workspace_review", "gallery_access",
-                      "gallery_access_sections", "sharing_settings"):
+                      "gallery_access_sections", "sharing_settings", "social_cards"):
             page.add_style_tag(path=str(assets / "css" / (sheet + ".css")))
         page.add_script_tag(path=str(assets / "js/sharing_settings.js"))
         page.add_script_tag(path=str(assets / "js/photographer_gallery_permissions.js"))
+        page.add_script_tag(path=str(assets / "js/social_cards.js"))
         return page
 
     def test_responsive_layout_and_preview(self):
@@ -249,3 +250,95 @@ class SettingsBrowserTests(SimpleTestCase):
             self.assertTrue(page.locator(".ss-art canvas").is_hidden())
             self.assertEqual(page.locator("[data-preview-state]").inner_text(),
                              "Unavailable" if eligible else "Restricted")
+
+    def cards(self, width):
+        page = self.display(width)
+        page.set_default_timeout(4000)
+        page.evaluate("""() => {
+          const c=document.createElement('canvas');
+          c.width=1200; c.height=630;
+          c.getContext('2d').fillRect(0,0,1200,630);
+          const jpeg=c.toDataURL('image/jpeg').split(',')[1];
+          window.allowed=true;
+          window.fetch=async path => path.includes('version=') ? {status:allowed?204:409} :
+            {ok:true,json:async()=>({jpeg,version:'abc',brand:'Studio',title:'Sunset',marked:true})};
+          navigator.canShare=()=>true;
+          navigator.share=async payload=>window.sent=payload;
+        }""")
+        page.locator("[data-native-share]").click()
+        page.locator("[data-download-card]").wait_for()
+        return page
+
+    def test_cards_layout_design_format_and_download(self):
+        from PIL import Image
+
+        for width in (1440, 390, 320):
+            page = self.cards(width)
+            self.assertTrue(page.locator("#lp-social").evaluate("e=>e.scrollWidth<=e.clientWidth"))
+            proof = page.locator("[data-enlarge-card] canvas")
+            colors = set()
+            for design in ("Editorial", "Classic", "Cinema"):
+                page.locator(f"[data-design={design}]").click()
+                colors.add(proof.evaluate("e=>e.getContext('2d').getImageData(0,0,1,1).data[1]"))
+            self.assertEqual(len(colors), 3)
+            page.locator("[data-enlarge-card]").click()
+            self.assertTrue(page.locator("#lp-social-large").is_visible())
+            page.keyboard.press("Escape")
+            for shape, height in (("square", 1080), ("story", 1920)):
+                page.locator(f"[data-format={shape}]").click()
+                with page.expect_download() as event:
+                    page.locator("[data-download-card]").click()
+                with Image.open(event.value.path()) as jpg:
+                    self.assertEqual(jpg.format, "JPEG")
+                    self.assertEqual(jpg.size, (1080, height))
+                    self.assertFalse(jpg.getexif())
+            self.assertTrue(page.locator(".ca-save").is_hidden())
+
+    def test_cards_file_only_and_recheck(self):
+        page = self.cards(390)
+        page.locator("[data-send-card]").click()
+        page.wait_for_function("window.sent?.files?.length === 1")
+        self.assertTrue(page.evaluate("sent.files[0].type==='image/jpeg' && !sent.url && !sent.text"))
+        page.evaluate("window.allowed=false; window.sent=null")
+        page.locator("[data-send-card]").click()
+        page.locator("[data-empty]").wait_for()
+        self.assertTrue(page.locator("[data-download-card]").is_hidden())
+        self.assertIsNone(page.evaluate("window.sent"))
+        page.locator("[data-mode=link]").click()
+        page.locator("[data-send-card]").click()
+        self.assertEqual(page.evaluate("sent.url"), "https://lumispixel.example/galleries/g/test/")
+        page.locator("[data-mode=photo]").click()
+        self.assertTrue(page.locator("[data-panel=photo] a").is_visible())
+
+    def test_studio_card_example_cannot_export_or_charge(self):
+        page = self.display(390)
+        page.set_default_timeout(4000)
+        page.evaluate("""() => {
+          document.querySelector('.ss-card').dataset.enabled='no';
+          const src=document.querySelector('[data-cover]').dataset.cover;
+          window.loads=[];
+          window.fetch=async path=>{
+            loads.push(path);
+            return {ok:true,json:async()=>({cover:src,crop:{x:50,y:50,zoom:100},layers:{3:src}})};
+          };
+        }""")
+        page.locator("[data-native-share]").click()
+        page.locator("[data-enlarge-card]").wait_for()
+        page.locator("[data-format=story]").click()
+        self.assertIn("Studio example", page.locator("[data-protection]").inner_text())
+        self.assertTrue(page.locator("[data-download-card]").is_hidden())
+        self.assertTrue(page.locator("[data-send-card]").is_hidden())
+        self.assertEqual(page.evaluate("loads"), ["?tab=client-access&social_editor=1"])
+
+    def test_cards_unsaved_and_restricted_do_not_request_files(self):
+        for eligible in (False, True):
+            page = self.display(390, eligible=eligible)
+            page.set_default_timeout(4000)
+            if eligible:
+                page.locator("[name=show_title]").click()
+            page.evaluate("() => {window.loads=0; window.fetch=async()=>{window.loads++}}")
+            page.locator("[data-native-share]").click()
+            page.locator("[data-mode=card]").click()
+            self.assertTrue(page.locator("[data-empty]").is_visible())
+            self.assertTrue(page.locator("[data-download-card]").is_hidden())
+            self.assertEqual(page.evaluate("loads"), 0)

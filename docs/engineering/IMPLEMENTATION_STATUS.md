@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.J.3 · Premium social sharing cards
+
+Client Access → Sharing & QR code → Share opens Link, Social card and Photo. Editorial is the default card, alongside Classic and Cinema. Square (1080 × 1080) and Story (1080 × 1920) keep the whole 1200 × 630 approved rendition, including saved social protection. Browser fonts and JPEG encoding can vary. A card is a flattened image. Copy the short link separately. Native file sharing is capability dependent and Download JPG remains available when authorized. Photo leads to the existing gallery viewer and its independent file permissions and quota flow.
+
+The authenticated, studio-scoped GET checks editing rights, public eligibility, current cover revision, title visibility and saved branding. It rechecks after reading the approved JPEG and the browser requests a version check before delivery. No originals, extra storage writes, new public routes, feature activation or schema changes. Already delivered files cannot be recalled. Unsaved settings block card preparation. SS1 SITE has previews disabled and shows only an editor example without export. Leave flags unchanged. On an enabled test installation, check the generated JPG and native share sheet, title hiding, revoked access, and fallback download. Real-device and storage integration acceptance remain outstanding.
+
 ## SS1.J.2.1 · Live social watermark editor
 
 The Client Access editor requests private, non-cacheable layers once on first use. The scoped workspace GET checks studio ownership, editing access and saved public cover eligibility. It returns the existing workspace preview URL and transparent artwork. A separate 1200 × 630 canvas draws the draft from that clean derivative, never over the generated social JPEG. The slider, position, scale, density, discard and expanded dialog run locally. The normal save and regeneration path remains authoritative. Browser resampling, source resolution and final JPEG encoding may differ.

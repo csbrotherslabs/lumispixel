@@ -53,7 +53,7 @@
   const zoom = form.querySelector('.ss-zoom');
   const large = zoom.querySelector('canvas').getContext('2d');
   const W = canvas.width, H = canvas.height;
-  let assets, loading = false, failed = false;
+  let assets, loading = false, failed = false, pendingAssets;
 
   async function decode(url) {
     const img = new Image();
@@ -80,6 +80,20 @@
     loading = false;
     refresh();
   }
+
+  // A design-only example uses the same scoped studio artwork as the editor.
+  form.addEventListener('lp:card-example', async event => {
+    if (card.dataset.enabled === 'yes' || !editor || style.matches(':disabled') ||
+        form.dataset.public !== 'yes' || !fields.share_gallery.checked || !fields.show_cover.checked) return;
+    if (!assets && !failed) await (pendingAssets ??= loadAssets());
+    if (!assets || markState() !== initialMark) {
+      event.detail(null);
+      return;
+    }
+    drawCover();
+    drawMark();
+    event.detail(canvas, title.textContent);
+  });
 
   function drawCover() {
     const {cover, crop} = assets;
@@ -177,7 +191,7 @@
     }
     const changed = markState() !== initialMark;
     const editing = showCover && editor && !style.matches(":disabled") && (editor.open || changed);
-    if (editing && !assets && !loading && !failed) loadAssets();
+    if (editing && !assets && !loading && !failed) pendingAssets ??= loadAssets();
     canvas.hidden = !(editing && assets);
     if (!canvas.hidden) {
       drawCover();

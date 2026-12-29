@@ -145,14 +145,6 @@
   }
   const photo = root.querySelector('[data-fallback]');
   photo.addEventListener('error', () => { photo.src = photo.dataset.fallback; }, {once:true});
-  const share = root.querySelector('[data-native-share]');
-  if (navigator.share) {
-    share.hidden = false;
-    share.onclick = async () => {
-      try { await navigator.share({url:document.getElementById('stable-gallery-url').value}); }
-      catch (error) { if (error.name !== 'AbortError') share.textContent = 'Use Copy Link'; }
-    };
-  }
   for (const image of root.querySelectorAll('.lp-permission-watermark-preview')) {
     const zoom = document.createElement('button');
     zoom.type = 'button';
