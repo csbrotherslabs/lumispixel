@@ -5,11 +5,20 @@ on:
     branches:
       - dev
       - feat/photographer-website-publishing
-      - main
   push:
     branches:
       - dev
   workflow_call:
+    outputs:
+      postgres-tests:
+        description: PostgreSQL 16 first-class test suite result
+        value: ${{ jobs.postgres-tests.result }}
+      browser-e2e:
+        description: P3 Playwright Chromium golden paths result
+        value: ${{ jobs.browser-e2e.result }}
+      django-tests:
+        description: Django tests (fast SQLite feedback) result
+        value: ${{ jobs.django-tests.result }}
 
 permissions:
   contents: read

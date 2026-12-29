@@ -2,7 +2,7 @@ name: Production Readiness
 
 on:
   pull_request:
-    branches: [dev, feat/photographer-website-publishing, main]
+    branches: [dev, feat/photographer-website-publishing]
   push:
     branches: [dev]
 

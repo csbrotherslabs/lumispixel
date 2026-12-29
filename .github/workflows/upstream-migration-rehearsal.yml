@@ -4,6 +4,10 @@ on:
     branches: [dev]
   workflow_dispatch:
   workflow_call:
+    outputs:
+      legacy-upgrade:
+        description: PR 1175 legacy migration rehearsal result
+        value: ${{ jobs.legacy-upgrade.result }}
 permissions:
   contents: read
 jobs:

@@ -4,6 +4,11 @@ from pathlib import Path
 import sys
 import re
 
+if __package__:
+    from .ci1_release import SUITES
+else:
+    from ci1_release import SUITES
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -26,9 +31,9 @@ def main():
     contract = read(".github/workflows/required-ci-contract.yml")
 
     # Scope target markers to the actual pull_request trigger and preserve push-to-dev.
-    required_pr_branches = "on:\n  pull_request:\n    branches: [dev, feat/photographer-website-publishing, main]\n"
+    required_pr_branches = "on:\n  pull_request:\n    branches: [dev, feat/photographer-website-publishing]\n"
     require(django, [
-        "on:\n  pull_request:\n    branches:\n      - dev\n      - feat/photographer-website-publishing\n      - main\n",
+        "on:\n  pull_request:\n    branches:\n      - dev\n      - feat/photographer-website-publishing\n",
         "  push:\n    branches:\n      - dev\n",
         'LUMISPIXEL_TEST_SQLITE: "true"', "report_test_skips.py", "--require-postgres",
         "apps.dashboard.test_studio_release_browser", "--no-skips",
@@ -52,7 +57,7 @@ def main():
         ("browser-e2e", ("browser-client", "browser-workspace")),
         ("django-tests", ("sqlite-contracts", "sqlite-full")),
     ):
-        section = django.split(f"  {job}:\n", 1)
+        section = django.split(f"\n  {job}:\n", 1)
         if len(section) != 2:
             raise AssertionError(f"Missing required aggregator: {job}")
         body = re.split(r"^  [\w-]+:", section[1], maxsplit=1, flags=re.M)[0]
@@ -105,12 +110,42 @@ def main():
         "cloudflare/media-worker", "cloudflare/site-media-worker",
     ], "Media Worker integration")
     require(read(".github/workflows/semantic-search-integration.yml"), [
-        "on:\n  pull_request:\n    branches: [dev, main, feat/photographer-website-publishing]\n",
+        "on:\n  pull_request:\n    branches: [dev, feat/photographer-website-publishing]\n",
         "  push:\n    branches: [dev]\n", "semantic-contracts:",
     ], "Semantic search integration")
     require(read(".github/workflows/email-architecture.yml"), [
-        "on:\n  pull_request:\n  push:\n", "guard:",
+        "on:\n  pull_request:\n    branches-ignore: [main]\n  push:\n", "guard:",
     ], "Email Architecture Guard")
+    # Main owns one integrated run. Other PR targets retain the standalone gates.
+    release = read(".github/workflows/ci1-release.yml")
+    require(release, [
+        "on:\n  pull_request:\n    branches: [main]\n",
+        "name: Required CI Contract", "cancel-in-progress: true",
+        "python3 scripts/ci1_release.py candidate", "python3 scripts/ci1_release.py results",
+        "needs: [candidate, application, operations, media, email, semantic, application-contexts, operations-contexts, media-contexts, email-contexts, semantic-contexts, legacy, publishing]",
+        "if: always()", "toJSON(needs)", "needs[matrix.suite].outputs[matrix.check]",
+        'test "$CHECK_RESULT" = success', "current.merge_commit_sha !== context.sha",
+        "current.base.sha !== pr.base.sha", "current.head.sha !== pr.head.sha",
+        "github.rest.pulls.get", "fail-fast: false",
+    ], "Main qualification")
+    if any(marker in release for marker in ("listForRef", "continue-on-error:", "secrets: inherit")):
+        raise AssertionError("Main gate must use direct results and fail closed")
+    for suite, (filename, checks) in SUITES.items():
+        child = read(f".github/workflows/{filename}.yml")
+        require(release, [f"  {suite}:\n    name: Release {suite}\n    needs: candidate",
+                          f"uses: ./.github/workflows/{filename}.yml"], suite)
+        require(child, ["  workflow_call:\n    outputs:"], filename)
+        for key, label in checks.items():
+            require(child, [f"\n  {key}:\n", "value: ${{ jobs." + key + ".result }}"], filename)
+            if suite == "legacy":
+                require(release, ["name: " + label, "needs.legacy.outputs.legacy-upgrade"], suite)
+            else:
+                block = release.split(f"\n  {suite}-contexts:\n", 1)
+                if len(block) != 2:
+                    raise AssertionError(f"Missing release checks: {suite}")
+                job = re.split(r"^  [\w-]+:", block[1], maxsplit=1, flags=re.M)[0]
+                require(job, [f"needs: {suite}\n", "if: always()", 'test "$CHECK_RESULT" = success',
+                              'test "$SUITE_RESULT" = success', f"- suite: {suite}\n            check: {key}\n            label: {label}"], suite)
     print("Required CI contract is intact.")
     return 0
 

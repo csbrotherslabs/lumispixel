@@ -1,10 +1,14 @@
 name: Media Worker integration
 on:
   pull_request:
-    branches: [dev, feat/photographer-website-publishing, main]
+    branches: [dev, feat/photographer-website-publishing]
   push:
     branches: [dev]
   workflow_call:
+    outputs:
+      media-contracts:
+        description: Media Worker contracts result
+        value: ${{ jobs.media-contracts.result }}
 permissions:
   contents: read
 jobs:
