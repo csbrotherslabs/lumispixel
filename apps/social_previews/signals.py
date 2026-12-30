@@ -33,3 +33,13 @@ def changed(sender, instance, signal, raw=False, update_fields=None, **kwargs):
         key = Gallery.objects.filter(pk=instance.gallery_id).values_list("public_id", flat=True).first()
     if key:
         enqueue_after_commit(generate, str(key))
+
+
+@receiver(post_save, sender=Gallery)
+def retire_password(sender, instance, raw=False, created=False, update_fields=None, **kwargs):
+    # Also cover visibility changes outside the Client Access editor.
+    if raw or created or (update_fields is not None and "visibility" not in update_fields):
+        return
+    if instance.visibility != Gallery.Visibility.PASSWORD:
+        from .models import GalleryPassword
+        GalleryPassword.objects.filter(gallery_id=instance.pk).delete()

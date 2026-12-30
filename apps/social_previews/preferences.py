@@ -3,7 +3,8 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -116,6 +117,8 @@ def sharing_context(request, gallery, policy):
         simulated=not cover, sharing_today=timezone.localdate().isoformat(),
     )
 
+@sensitive_post_parameters("gallery_password")
+@sensitive_variables("encoded")
 @transaction.atomic
 def save_access(request, gallery, scoped):
     """Commit the whole Client Access form under the same lock as legacy sharing saves."""
@@ -146,6 +149,12 @@ def save_access(request, gallery, scoped):
     visibility = request.POST.get("visibility")
     if visibility in Gallery.Visibility.values:
         gallery.visibility = visibility
+    from .gallery_passwords import prepare_password
+    from .models import GalleryPassword
+    try:
+        encoded = prepare_password(gallery, request.POST.get("gallery_password", ""))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages), content_type="text/plain")
     expiration = request.POST.get("expiration_date")
     gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
     # Viewing restrictions are independent of the editable client actions.
@@ -178,6 +187,10 @@ def save_access(request, gallery, scoped):
                  "share_gallery": permissions.share_gallery, "show_title": prefs.show_title,
                  "show_cover": prefs.show_cover, "allow_photo_sharing": prefs.allow_photo_sharing}
     gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
+    if encoded:
+        GalleryPassword.objects.update_or_create(
+            gallery=gallery, defaults={"encoded": encoded, "failures": {}, "window": None},
+        )
     # Store owns purchase_prints. Never overwrite it from a stale Access page.
     # An unchanged checkbox on an older Client Access page must not undo a sharing edit.
     if not integrated and request.POST.get("original_share_gallery") == str(int(permissions.share_gallery)):

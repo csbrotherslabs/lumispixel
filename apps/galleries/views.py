@@ -238,6 +238,12 @@ def _delivery_configuration(gallery):
             getattr(gallery, "settings", None) or GallerySettings(gallery=gallery, gallery_url=gallery.slug))
 
 
+class GalleryPasswordRequired(Http404):
+    def __init__(self, gallery):
+        super().__init__()
+        self.gallery = gallery
+
+
 def stable_gallery_access(request, public_id, search_results=False):
     from apps.dashboard.tenant_integrity import consistent
     gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer", "permissions", "sharing_preferences", "settings"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
@@ -250,6 +256,10 @@ def stable_gallery_access(request, public_id, search_results=False):
             raise Http404
     if not permissions.view_gallery:
         raise Http404
+    if gallery.visibility == Gallery.Visibility.PASSWORD and not _is_gallery_owner(request, gallery):
+        from apps.social_previews.gallery_passwords import challenge, unlocked
+        if not unlocked(request, gallery):
+            return challenge(request, gallery)
     if not _is_gallery_owner(request, gallery) and request.user.is_authenticated and getattr(request.user, "email_verified", False) and request.user.email:
         invitation = GalleryInvitation.objects.filter(gallery=gallery, email__iexact=request.user.email, status__in=[GalleryInvitation.Status.PENDING, GalleryInvitation.Status.ACTIVE]).first()
         if invitation:
@@ -257,7 +267,7 @@ def stable_gallery_access(request, public_id, search_results=False):
             if search_results:
                 return redirect(reverse("galleries:invited_semantic_results", args=[raw_token]) + "?" + urlencode({"q": request.GET.get("q", "")}))
             return redirect(reverse("galleries:client_gallery_access", args=[raw_token]) + ("?" + request.GET.urlencode() if request.GET else ""))
-    if gallery.visibility != Gallery.Visibility.PUBLIC and not _is_gallery_owner(request, gallery):
+    if gallery.visibility not in (Gallery.Visibility.PUBLIC, Gallery.Visibility.PASSWORD) and not _is_gallery_owner(request, gallery):
         if not request.user.is_authenticated:
             return _private_gallery_login(request, gallery)
         request._standalone_presentation = True
@@ -346,6 +356,10 @@ def _client_gallery_access(raw_token, request):
                 or user.email.strip().casefold() != invitation.email.strip().casefold()):
             observe("media_recipient")
             raise PermissionDenied
+        if gallery.visibility == Gallery.Visibility.PASSWORD:
+            from apps.social_previews.gallery_passwords import unlocked
+            if not unlocked(request, gallery):
+                raise GalleryPasswordRequired(gallery)
     return token, invitation, gallery, permissions, settings
 
 
@@ -387,7 +401,11 @@ def _record_client_access(request, token, invitation, gallery):
 def client_gallery_access(request, token, search_results=False):
     from apps.core.public_performance import public_phase
     with public_phase(request, "gallery_access_policy"):
-        token_record, invitation, gallery, permissions, settings = _client_gallery_access(token, request)
+        try:
+            token_record, invitation, gallery, permissions, settings = _client_gallery_access(token, request)
+        except GalleryPasswordRequired as exc:
+            from apps.social_previews.gallery_passwords import challenge
+            return challenge(request, exc.gallery)
     if _is_gallery_owner(request, gallery):
         if search_results:
             return redirect(reverse("galleries:public_semantic_results", args=[gallery.public_id]) + "?" + urlencode({"q": request.GET.get("q", "")}))

@@ -36,6 +36,7 @@
           <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with a password can access.</small></span></label>
           <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link can view.</small></span></label>
     </div>
+    {% include "photographer_workspace/galleries/gallery_password.html" %}
     <p class="ca-warning" role="status">Anyone with the link can view a public gallery. Check your selection before saving.</p>
   </details>
   {% if review_summary.has_removal %}
