@@ -3,7 +3,8 @@
 {% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}
-<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-1">{% endblock %}
+<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-2">
+<script src="{% static 'js/client_dashboard.js' %}" defer></script>{% endblock %}
 {% block content %}
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
   <div class="container client-hub__container">
@@ -15,7 +16,10 @@
       <section class="oa-summary" id="gallery-details" tabindex="-1" aria-labelledby="oa-gallery">
         <div class="oa-cover">
           <i class="bi bi-images" aria-hidden="true"></i>
-          {% with cover=invitation.gallery.cover_delivery_url %}{% if cover %}<img src="{{ cover }}" alt="" decoding="async">{% endif %}{% endwith %}
+          {% with cover=invitation.gallery.cover_delivery_url %}{% if cover %}<img src="{{ cover }}" alt="" decoding="async" data-client-gallery-image
+                   data-cover-x="{{ invitation.gallery.cover_position_x|default_if_none:50 }}"
+                   data-cover-y="{{ invitation.gallery.cover_position_y|default_if_none:50 }}"
+                   data-cover-zoom="{{ invitation.gallery.cover_zoom|default:100 }}">{% endif %}{% endwith %}
         </div>
         <div class="oa-identity">
           <div class="oa-meta">

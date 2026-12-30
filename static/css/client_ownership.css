@@ -35,7 +35,7 @@
 .oa-page .oa-details>div:last-child:nth-child(3) {grid-column:1/-1}
 .oa-page .oa-details dt {font-size:12px}
 .oa-page .oa-details dd {margin-top:3px;font-size:14px;line-height:1.4}
-.oa-page .oa-details a.lp-studio-home {display:inline;min-height:0;border:0;padding:0;color:#880e1b}
+.oa-page .oa-details a.lp-studio-home {display:inline-grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:3px;text-align:left;vertical-align:top;min-height:0;border:0;padding:0;color:#880e1b}
 .oa-page :is(.oa-management,.gd-heading) h2 {font-size:20px;font-weight:750;margin:0}
 .oa-page .oa-management .oa-note {margin:0;gap:8px;align-items:baseline;font-size:13px}
 .oa-page .oa-management>.oa-panel {margin:0;border-radius:13px}

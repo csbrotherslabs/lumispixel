@@ -5,9 +5,9 @@
     {% if deletion.stale %}
       {% include "photographer_workspace/components/badge.html" with label="Ownership changed" variant="warning" only %}
     {% elif inline_review and deletion.unavailable %}<span>Review blocked</span>
-    {% elif deletion.review %}
+    {% elif deletion.review and deletion.studio %}
       {% include "photographer_workspace/components/badge.html" with label="Photographer review" variant="info" only %}
-    {% elif deletion.pk %}
+    {% elif deletion.pk and not deletion.review %}
       {% include "photographer_workspace/components/badge.html" with label="Awaiting votes" variant="warning" only %}
     {% endif %}
   </header>
@@ -49,12 +49,16 @@
       {% endif %}
     {% endif %}
     {% if not inline_review %}<div class="gd-status">
+    {% if not deletion.studio and deletion.review and not deletion.unavailable %}
+      {% if not deletion.asset_kind %}<strong>Entire gallery</strong>{% endif %}
+    {% else %}
     <strong>{% if deletion.asset_kind %}Selected {{ deletion.asset_kind }}{% else %}Entire gallery{% endif %} · {% if deletion.unavailable %}Review blocked{% elif deletion.review %}Photographer review{% else %}Pending approvals{% endif %}</strong>
+    {% endif %}
     <div class="gd-progress">
       {% include "photographer_workspace/components/progress.html" with label="Owner approvals" value=deletion.count max=deletion.total value_text=deletion.progress only %}
       <span>Requested {{ deletion.opened|date:"M j, Y" }}</span>
     </div>
-    {% if not deletion.unavailable %}<p>{% if deletion.review %}Awaiting photographer review.{% else %}{{ deletion.remaining }} owner approval{{ deletion.remaining|pluralize }} remaining.{% endif %}</p>{% endif %}
+    {% if not deletion.unavailable %}<p>{% if deletion.review %}{% if not deletion.studio and deletion.approved %}You approved deletion. {% endif %}Awaiting photographer review.{% else %}{{ deletion.remaining }} owner approval{{ deletion.remaining|pluralize }} remaining.{% endif %}</p>{% endif %}
     </div>{% endif %}
     {% if deletion.studio %}
       {% if deletion.unavailable %}
@@ -121,7 +125,7 @@
       {% else %}{% if inline_review %}<p>Retention · {% if gallery.retention_type == "until_date" and gallery.retention_until %}Retained through {{ gallery.retention_until|date:"F j, Y" }}{% else %}{{ gallery.get_retention_type_display }}{% endif %}</p>{% endif %}<p>Review becomes available when every registered owner approves.</p>{% endif %}
     {% else %}
       {% if deletion.approved %}
-        <p>You approved deletion. {% if deletion.review %}Your photographer must now review the request.{% else %}Waiting for the remaining owners.{% endif %}</p>
+        {% if not deletion.review or deletion.unavailable %}<p>You approved deletion.{% if not deletion.review %} Waiting for the remaining owners.{% endif %}</p>{% endif %}
         <details><summary>Withdraw my approval</summary>
           {% url 'galleries:withdraw_deletion_consent' invitation.pk deletion.pk as revoke_url %}
           {% include "galleries/_deletion_form.html" with endpoint=revoke_url confirmation="End this request. Any new request will need fresh votes." button="Withdraw approval" variant="secondary" %}
