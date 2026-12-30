@@ -29,4 +29,6 @@
   {% if can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}{% include "galleries/components/photo_share.html" %}{% endif %}
 </dialog>
 {% load static %}
-{% if can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>{% endif %}
+{% if can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'css/photo_selection.css' %}">
+<script src="{% static 'js/photo_selection.js' %}" defer></script>{% endif %}

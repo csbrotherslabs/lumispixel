@@ -238,6 +238,11 @@
     }
   }
   function recordView(photo) { loadCounts(photo, false); }
+  viewer.addEventListener('lp:batch-exported', async event => {
+    for (const card of event.detail) {
+      if (card.isConnected && card.querySelector('[data-download-count]')) await loadCounts(card, true);
+    }
+  });
 
   // Keep native streaming, including originals. Only the server confirms downloads.
   const refreshes = new WeakMap();

@@ -742,7 +742,9 @@ def client_gallery_favorite(request, token, photo_id):
             event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
             related_photo=photo,
         ).order_by("-occurred_at", "-pk").first()
-        if favorite_event:
+        if favorite_event and request.POST.get("favorite_action") == "add":
+            favorited = True
+        elif favorite_event:
             favorite_event.delete()
             Gallery.objects.filter(pk=gallery.pk, favorite_count__gt=0).update(favorite_count=F("favorite_count") - 1)
             favorited = False
@@ -1029,10 +1031,11 @@ def owner_gallery_favorite(request, public_id, photo_id):
     with transaction.atomic():
         Gallery.objects.select_for_update().get(pk=gallery.pk)
         events = _owner_favorites(gallery).filter(related_photo=photo)
-        favorited = not events.exists()
-        if favorited:
+        exists = events.exists()
+        favorited = not exists or request.POST.get("favorite_action") == "add"
+        if not exists:
             events.create(gallery=gallery, event_type="owner_favorite", photographer=gallery.photographer, authenticated_user=request.user, related_photo=photo, source="owner_gallery")
-        else:
+        elif not favorited:
             events.delete()
         count = GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo=photo, event_type=GalleryAnalyticsEvent.EventType.FAVORITE).count() + int(favorited)
     return JsonResponse({"favorited": favorited, "favorite_count": count})

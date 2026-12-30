@@ -49,7 +49,7 @@
           </a>
           <div class="lp-client-photo__actions" aria-label="Photo actions">
             {% if can_favorite %}
-              <form method="post" action="{% url 'galleries:client_gallery_favorite' access_token photo.pk %}">{% csrf_token %}
+              <form data-favorite-form method="post" action="{% if is_gallery_owner %}{% url 'galleries:owner_gallery_favorite' gallery.public_id photo.pk %}{% else %}{% url 'galleries:client_gallery_favorite' access_token photo.pk %}{% endif %}">{% csrf_token %}
                 <button class="lp-photo-action lp-photo-action--favorite{% if photo.is_client_favorite %} is-active{% endif %}" type="submit" aria-label="{% if photo.is_client_favorite %}Remove Favorite{% else %}Favorite{% endif %}" title="{% if photo.is_client_favorite %}Remove Favorite{% else %}Favorite{% endif %}" aria-pressed="{% if photo.is_client_favorite %}true{% else %}false{% endif %}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg><span class="lp-photo-action__label">{% if photo.is_client_favorite %}Remove Favorite{% else %}Favorite{% endif %}</span>
                 </button>

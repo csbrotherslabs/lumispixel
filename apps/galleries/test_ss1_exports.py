@@ -4,6 +4,7 @@ from io import BytesIO
 from threading import Barrier
 from unittest.mock import patch
 from uuid import uuid4
+from zipfile import ZipFile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connections
@@ -76,6 +77,66 @@ class PhotoSharingTests(ExportFixture, TestCase):
             self.assertFalse(photo.getexif())
         self.assertEqual(self.events.get().source, "photo_export")
         self.assertFalse(GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share").exists())
+
+    def second_photo(self):
+        data = BytesIO()
+        Image.new("RGB", (200, 400), "red").save(data, "JPEG")
+        return GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.gallery.photographer, is_visible=True,
+            status="completed", original_name="second.jpg", file_size=data.tell(),
+            file=SimpleUploadedFile("second.jpg", data.getvalue(), content_type="image/jpeg"),
+        )
+
+    def batch(self, ids, operation=None):
+        return self.client.post(self.endpoint, {"photo_ids": ids},
+                                HTTP_X_PHOTO_EXPORT=str(operation or uuid4()))
+
+    def test_batch_archive_matches_share_files_and_charges_once_each(self):
+        ids = [self.photo.pk, self.second_photo().pk]
+        self.config.download_limit = 2
+        self.config.save(update_fields=["download_limit"])
+        operation = uuid4()
+        response = self.batch(ids, operation)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Downloads-Remaining"], "0")
+        raw = b"".join(response.streaming_content)
+        with ZipFile(BytesIO(raw)) as archive:
+            self.assertEqual(archive.namelist(), ["photo-01.jpg", "photo-02.jpg"])
+            spans = response["X-Photo-Spans"].split(",")
+            self.assertEqual(len(spans), 2)
+            for name, span, size in zip(archive.namelist(), spans, [(3000, 1500), (200, 400)]):
+                offset, length = map(int, span.split(":"))
+                content = raw[offset:offset + length]
+                self.assertEqual(content, archive.read(name))
+                with Image.open(BytesIO(content)) as image:
+                    self.assertEqual(image.size, size)
+                    self.assertFalse(image.getexif())
+        self.assertEqual(self.batch(ids, operation).status_code, 409)
+        self.assertEqual(self.export().status_code, 403)
+        self.assertCountEqual(self.events.values_list("related_photo_id", flat=True), ids)
+
+    def test_batch_limit_and_invalid_selection_before_render(self):
+        pk = self.photo.pk
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=AssertionError):
+            for ids in ([pk, pk], [pk, "invalid"], [pk + 1, pk], list(range(pk, pk + 11))):
+                self.assertEqual(self.batch(ids).status_code, 400)
+            self.assertEqual(self.batch([pk, self.second_photo().pk]).status_code, 403)
+        self.assertFalse(self.events.exists())
+
+    def test_batch_rechecks_every_photo_before_charging(self):
+        second = self.second_photo()
+        self.config.download_limit = 2
+        self.config.save(update_fields=["download_limit"])
+
+        def revoke(photo, *args, **kwargs):
+            data = sharing_copy(photo, *args, **kwargs)
+            if photo.pk == second.pk:
+                GalleryPhoto.objects.filter(pk=second.pk).update(is_visible=False)
+            return data
+
+        with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=revoke):
+            self.assertEqual(self.batch([self.photo.pk, second.pk]).status_code, 404)
+        self.assertFalse(self.events.exists())
 
     def test_duplicate_and_quota(self):
         operation = uuid4()
