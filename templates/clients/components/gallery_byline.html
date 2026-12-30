@@ -1,0 +1,9 @@
+<div class="gallery-byline">
+  <span class="gallery-byline__avatar" aria-hidden="true">
+    {{ invitation.studio_initials }}
+    {% if invitation.studio_portrait_url %}
+      <img data-studio-portrait src="{{ invitation.studio_portrait_url }}" alt="" loading="lazy" decoding="async">
+    {% endif %}
+  </span>
+  <span>Photography by <strong>{% include "galleries/components/studio_home.html" with name=invitation.studio_name url=invitation.studio_url only %}</strong></span>
+</div>

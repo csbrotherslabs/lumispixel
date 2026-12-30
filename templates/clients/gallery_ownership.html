@@ -3,16 +3,16 @@
 {% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}
-<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-2">
+<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-3">
 <script src="{% static 'js/client_dashboard.js' %}" defer></script>{% endblock %}
 {% block content %}
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
   <div class="container client-hub__container">
-    <header class="oa-heading">
-      <a href="{% url 'clients:gallery-library' %}"><span aria-hidden="true">←</span> Back to All Galleries</a>
-    </header>
     <div class="lp-card oa-overview">
-      <h1 id="oa-title">Ownership &amp; access</h1>
+      <header class="oa-heading">
+        <h1 id="oa-title">Ownership &amp; access</h1>
+        <a href="{% url 'clients:gallery-library' %}"><i class="bi bi-grid" aria-hidden="true"></i> View all galleries</a>
+      </header>
       <section class="oa-summary" id="gallery-details" tabindex="-1" aria-labelledby="oa-gallery">
         <div class="oa-cover">
           <i class="bi bi-images" aria-hidden="true"></i>
@@ -21,25 +21,18 @@
                    data-cover-y="{{ invitation.gallery.cover_position_y|default_if_none:50 }}"
                    data-cover-zoom="{{ invitation.gallery.cover_zoom|default:100 }}">{% endif %}{% endwith %}
         </div>
-        <div class="oa-identity">
-          <div class="oa-meta">
-            {% if is_owner %}{% include "photographer_workspace/components/badge.html" with variant="success" label="Owner" only %}
-            {% else %}{% include "photographer_workspace/components/badge.html" with variant="neutral" label="Guest" only %}{% endif %}
-            <a href="{% url 'galleries:client_account_gallery_access' invitation.pk %}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
+        <div class="oa-identity client-hub__gallery-body">
+          <div class="gallery-labels">
+            <span class="client-hub__gallery-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ invitation.gallery.get_visibility_display|default:"Private" }}{% if invitation.is_archived %} · Archived{% endif %}</span>
+            <span class="gallery-role{% if is_owner %} gallery-role--owner{% endif %}">{% if is_owner %}Owner{% else %}Guest{% endif %}</span>
           </div>
           <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
-          <p class="oa-counts"><span><i class="bi bi-images" aria-hidden="true"></i> {{ invitation.gallery.image_count }} photo{{ invitation.gallery.image_count|pluralize }}</span><span><i class="bi bi-people" aria-hidden="true"></i> {{ owner_count }} registered owner{{ owner_count|pluralize }}</span></p>
-          {% with photographer=invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name studio=invitation.gallery.photographer.business_name %}
-          <dl class="oa-details">
-            {% if studio and studio == photographer %}
-              <div><dt>Photographer &amp; studio</dt><dd>{% include "galleries/components/studio_home.html" with name=studio url=invitation.gallery.photographer.gallery_website_url only %}</dd></div>
-            {% else %}
-              <div><dt>Photographer</dt><dd>{% include "galleries/components/studio_home.html" with name=photographer url=invitation.gallery.photographer.gallery_website_url only %}</dd></div>
-              {% if studio %}<div><dt>Studio name</dt><dd>{{ studio }}</dd></div>{% endif %}
-            {% endif %}
-            <div><dt>Viewing access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
-          </dl>
-          {% endwith %}
+          {% include "clients/components/gallery_byline.html" %}
+          {% include "clients/components/gallery_summary.html" %}
+          <div class="oa-meta">
+            <span class="oa-counts"><i class="bi bi-people" aria-hidden="true"></i>{{ owner_count }} registered owner{{ owner_count|pluralize }}</span>
+            <a href="{{ invitation.account_access_url }}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
+          </div>
         </div>
       </section>
     </div>

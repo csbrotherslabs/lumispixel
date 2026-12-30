@@ -1,13 +1,16 @@
 /* Client review only. Photographer review uses the shared deletion components. */
 .oa-page .client-hub__container {max-width:1000px;gap:16px;align-items:start}
-.oa-page .oa-heading {position:static;display:flex;align-items:center}
+.oa-page .oa-heading {position:static;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .oa-page .oa-heading a {
-  gap:7px;min-height:36px;padding:6px 13px;border-radius:999px;border:1px solid #efc4c7;
+  white-space:nowrap;gap:6px;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #efc4c7;
   background:linear-gradient(#fffafa,#fce8e8);box-shadow:0 2px 5px #62101a12;
-  color:#880e1b;font-size:13px;font-weight:650;text-decoration:none;
+  color:#880e1b;font-size:12px;font-weight:650;text-decoration:none;
 }
 .oa-page .oa-heading a:hover {background:#fbe1e3}
-.oa-page .oa-heading span {font-size:17px;line-height:1}
+@media(max-width:390px){
+  .oa-page .oa-heading a {font-size:11px;padding-inline:8px;gap:4px}
+  .oa-page .oa-overview .oa-heading #oa-title {font-size:11px;letter-spacing:.04em}
+}
 .oa-page .client-hub__container>.lp-card {
   min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
   gap:14px;padding:24px;background:white;border:1px solid #e6dfda;border-radius:18px;
@@ -21,21 +24,16 @@
   gap:24px;background:transparent;box-shadow:none;padding:0;margin:0;min-height:0;
 }
 .oa-page .oa-cover {aspect-ratio:8/5;width:100%;min-height:0;overflow:hidden;border-radius:12px;background:#f5efeb}
-.oa-page .oa-identity {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.oa-page .oa-identity {padding:0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .oa-page .oa-meta {gap:6px;justify-content:space-between}
 .oa-page .oa-meta a {
   justify-content:center;padding:6px 15px;border-radius:10px;min-height:38px;
   background:var(--ch-red);color:white;text-decoration:none;font-size:13px;
 }
 .oa-page .oa-meta a:hover {background:#870c15}
-.oa-page #oa-gallery {margin:0;line-height:1.16;font-size:clamp(20px,2.4vw,26px);font-weight:750;text-wrap:balance}
-.oa-page .oa-counts {margin:0;gap:6px 16px;font-size:13px}
+.oa-page #oa-gallery {overflow-wrap:anywhere;margin:0;line-height:1.2;font-size:clamp(17px,2.4vw,26px);font-weight:750;text-wrap:balance}
+.oa-page .oa-counts {margin:0;gap:6px;font-size:12px}
 .oa-page .oa-counts i {color:var(--ch-red)}
-.oa-page .oa-details {gap:12px;margin:0;padding-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.oa-page .oa-details>div:last-child:nth-child(3) {grid-column:1/-1}
-.oa-page .oa-details dt {font-size:12px}
-.oa-page .oa-details dd {margin-top:3px;font-size:14px;line-height:1.4}
-.oa-page .oa-details a.lp-studio-home {display:inline-grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:3px;text-align:left;vertical-align:top;min-height:0;border:0;padding:0;color:#880e1b}
 .oa-page :is(.oa-management,.gd-heading) h2 {font-size:20px;font-weight:750;margin:0}
 .oa-page .oa-management .oa-note {margin:0;gap:8px;align-items:baseline;font-size:13px}
 .oa-page .oa-management>.oa-panel {margin:0;border-radius:13px}
@@ -60,7 +58,7 @@
   .oa-page #gallery-details {grid-template-columns:minmax(0,1fr);gap:10px}
   .oa-page .oa-identity {gap:8px}
   .oa-page .oa-overview #oa-title {font-size:12px}
-  .oa-page .oa-details dd {font-size:13px}
+  .oa-page .oa-meta a {font-size:12px;padding-inline:10px;min-height:36px}
   .oa-page :is(.oa-management,.gd-heading) h2 {font-size:18px}
   .oa-page :is(.oa-panel,.gd-action)>summary {align-items:start;padding:13px 10px;gap:9px}
   .oa-page :is(.oa-panel,.gd-action)>summary::after {margin-top:6px}

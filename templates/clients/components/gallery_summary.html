@@ -1,0 +1,9 @@
+<dl class="gallery-summary gallery-summary--dated">
+  <div><dt><i class="bi bi-images" aria-hidden="true"></i>Photos</dt><dd>{{ invitation.gallery.image_count }}</dd></div>
+  {% if invitation.gallery.event_date %}
+    <div><dt><i class="bi bi-calendar3" aria-hidden="true"></i>Event date</dt><dd>{{ invitation.gallery.event_date|date:"M j, Y" }}</dd></div>
+  {% else %}
+    <div><dt><i class="bi bi-people" aria-hidden="true"></i>Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y"|default:"—" }}</dd></div>
+  {% endif %}
+  <div><dt><i class="bi bi-lock" aria-hidden="true"></i>Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
+</dl>

@@ -37,25 +37,9 @@
                 </details>
               </div>
               <h3 class="client-gallery-name" title="{{ invitation.gallery.name }}">{{ invitation.gallery.name }}</h3>
-              <div class="gallery-byline">
-                <span class="gallery-byline__avatar" aria-hidden="true">
-                  {{ invitation.studio_initials }}
-                  {% if invitation.studio_portrait_url %}
-                    <img data-studio-portrait src="{{ invitation.studio_portrait_url }}" alt="" loading="lazy" decoding="async">
-                  {% endif %}
-                </span>
-                <span>Photography by <strong>{% include "galleries/components/studio_home.html" with name=invitation.studio_name url=invitation.studio_url only %}</strong></span>
-              </div>
+              {% include "clients/components/gallery_byline.html" %}
             </div>
-            <dl class="gallery-summary gallery-summary--dated">
-              <div><dt><i class="bi bi-images" aria-hidden="true"></i>Photos</dt><dd>{{ invitation.gallery.image_count }}</dd></div>
-              {% if invitation.gallery.event_date %}
-                <div><dt><i class="bi bi-calendar3" aria-hidden="true"></i>Event date</dt><dd>{{ invitation.gallery.event_date|date:"M j, Y" }}</dd></div>
-              {% else %}
-                <div><dt><i class="bi bi-people" aria-hidden="true"></i>Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y"|default:"—" }}</dd></div>
-              {% endif %}
-              <div><dt><i class="bi bi-lock" aria-hidden="true"></i>Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
-            </dl>
+            {% include "clients/components/gallery_summary.html" %}
             <div class="client-hub__gallery-footer"><a class="lp-button lp-button--md gallery-manage" href="{{ review_url }}"><i class="bi bi-sliders" aria-hidden="true"></i>Ownership &amp; access</a><a class="client-hub__gallery-open" href="{{ invitation.account_access_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open gallery: {{ invitation.gallery.name }} (opens in a new tab)">Open gallery <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
           </div>
         </article>
