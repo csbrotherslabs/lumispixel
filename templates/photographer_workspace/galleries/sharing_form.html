@@ -76,32 +76,21 @@
   <details open class="ca-box" id="client-engagement">
     <summary><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Engagement visibility</span></summary>
     <div class="lp-access-panel__section">
-      <input type="hidden" name="engagement_settings" value="1" {% if not editable %}disabled{% endif %}>
-      <div class="lp-permission-groups">
-        {% for title,rows in engagement_groups %}
-          <section class="lp-permission-group">
-            <div class="ca-permission-title"><h4>{{ title }}</h4></div>
-            <div class="lp-toggle-grid">
-              {% for key,label,enabled in rows %}
-                <label>
-                  <span>
-                    <span class="lp-permission-icon">
-                      {% if key == "personal" %}
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
-                      {% else %}
-                        {% include "galleries/components/engagement_icon.html" %}
-                      {% endif %}
-                    </span>
-                    <span>{{ label }}{% if key == "personal" %}<small>Signed-in clients can filter their own activity.</small>{% endif %}</span>
-                  </span>
-                  <input role="switch" type="checkbox" name="engagement_{{ key }}" {% if enabled %}checked{% endif %} {% if not editable %}disabled{% endif %}>
-                  <i aria-hidden="true"></i>
-                </label>
-              {% endfor %}
-            </div>
-          </section>
-        {% endfor %}
-      </div>
+      {% if engagement_options|length == 6 or engagement_groups|length == 2 and engagement_groups.0.1|length == 3 and engagement_groups.1.1|length == 3 %}
+        <input type="hidden" name="engagement_settings" value="1" {% if not editable %}disabled{% endif %}>
+        <div class="lp-permission-groups">
+          {% if engagement_options|length == 6 %}
+            {% include "photographer_workspace/galleries/engagement_group.html" with title="Gallery activity" rows=engagement_options|slice:":3" %}
+            {% include "photographer_workspace/galleries/engagement_group.html" with title="Client interactions" rows=engagement_options|slice:"3:" %}
+          {% else %}
+            {% for title,rows in engagement_groups %}
+              {% include "photographer_workspace/galleries/engagement_group.html" %}
+            {% endfor %}
+          {% endif %}
+        </div>
+      {% else %}
+        <p role="status">Engagement settings could not be loaded. Reload the page to try again.</p>
+      {% endif %}
     </div>
   </details>
   </form>
