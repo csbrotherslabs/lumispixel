@@ -2,12 +2,13 @@
 {% load static %}
 {% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}
+<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-1">{% endblock %}
 {% block content %}
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
   <div class="container client-hub__container">
     <header class="oa-heading">
-      <a href="{% url 'clients:gallery-library' %}">Back to All Galleries</a>
+      <a href="{% url 'clients:gallery-library' %}"><span aria-hidden="true">←</span> Back to All Galleries</a>
     </header>
     <div class="lp-card oa-overview">
       <h1 id="oa-title">Ownership &amp; access</h1>
@@ -18,11 +19,11 @@
         </div>
         <div class="oa-identity">
           <div class="oa-meta">
-            <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
             {% if is_owner %}{% include "photographer_workspace/components/badge.html" with variant="success" label="Owner" only %}
             {% else %}{% include "photographer_workspace/components/badge.html" with variant="neutral" label="Guest" only %}{% endif %}
             <a href="{% url 'galleries:client_account_gallery_access' invitation.pk %}" target="_blank" rel="noopener noreferrer">Open gallery ↗</a>
           </div>
+          <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
           <p class="oa-counts"><span><i class="bi bi-images" aria-hidden="true"></i> {{ invitation.gallery.image_count }} photo{{ invitation.gallery.image_count|pluralize }}</span><span><i class="bi bi-people" aria-hidden="true"></i> {{ owner_count }} registered owner{{ owner_count|pluralize }}</span></p>
           {% with photographer=invitation.gallery.photographer.display_name|default:invitation.gallery.photographer.user.display_name studio=invitation.gallery.photographer.business_name %}
           <dl class="oa-details">
@@ -30,7 +31,7 @@
               <div><dt>Photographer &amp; studio</dt><dd>{% include "galleries/components/studio_home.html" with name=studio url=invitation.gallery.photographer.gallery_website_url only %}</dd></div>
             {% else %}
               <div><dt>Photographer</dt><dd>{% include "galleries/components/studio_home.html" with name=photographer url=invitation.gallery.photographer.gallery_website_url only %}</dd></div>
-              <div><dt>Studio name</dt><dd>{{ studio|default:"Not set" }}</dd></div>
+              {% if studio %}<div><dt>Studio name</dt><dd>{{ studio }}</dd></div>{% endif %}
             {% endif %}
             <div><dt>Viewing access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
           </dl>
@@ -58,7 +59,7 @@
 
       {% if ownership_enabled and is_owner %}
       <details class="oa-panel oa-transfer" id="transfer-ownership">
-          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}</span><span><strong>Transfer ownership</strong><span>Choose a client already invited to this gallery. They must accept before the photographer can approve the transfer.</span></span></summary>
+          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}</span><span><strong>Transfer ownership</strong><span>An invited client must accept before the photographer can approve the transfer.</span></span></summary>
         {% if outgoing_transfer %}
           <div>{% include "photographer_workspace/components/badge.html" with label=outgoing_transfer.get_status_display variant="info" only %}
           <p>You remain an owner until approval. To choose someone else, <a href="#relinquish-ownership">withdraw your request</a> first.</p></div>
