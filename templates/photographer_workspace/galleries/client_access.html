@@ -28,13 +28,13 @@
       <a href="#invite-client" data-review-requests>Review requests →</a>
     </div>
   {% endif %}
-  <details open class="ca-box">
+  <details open class="ca-box gp-access">
     <summary><i class="bi bi-lock" aria-hidden="true"></i><span id="ca-visibility">Gallery access<small>Choose how clients can access this gallery.</small></span></summary>
 
     <div class="lp-choice-grid" role="radiogroup" aria-labelledby="ca-visibility">
-          <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Only invited clients can access.</small></span></label>
-          <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with a password can access.</small></span></label>
-          <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link can view.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Invited clients only.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with the password.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link.</small></span></label>
     </div>
     {% include "photographer_workspace/galleries/gallery_password.html" %}
     <p class="ca-warning" role="status">Anyone with the link can view a public gallery. Check your selection before saving.</p>

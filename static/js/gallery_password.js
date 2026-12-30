@@ -6,7 +6,9 @@
   const show = panel.querySelector('[data-gp-show]');
   const mask = hidden => {
     field.type = hidden ? 'password' : 'text';
-    show.textContent = hidden ? 'Show' : 'Hide';
+    const action = hidden ? 'Show' : 'Hide';
+    if (show.querySelector('svg')) show.setAttribute('aria-label', action + ' password');
+    else show.textContent = action;
   };
   show.hidden = false;
   show.addEventListener('click', () => mask(field.type !== 'password'));
@@ -16,10 +18,29 @@
   const saved = panel.dataset.saved === 'yes';
   const status = panel.querySelector('[data-gp-status]');
   const copy = panel.querySelector('[data-gp-copy]');
-  const changed = () => {
+  const edit = panel.querySelector('[data-gp-editor]');
+  const change = panel.querySelector('[data-gp-change]');
+  const auto = panel.querySelector('[data-gp-auto]');
+  const custom = panel.querySelector('[data-gp-custom]');
+  const regenerate = panel.querySelector('[data-gp-generate]');
+  const help = panel.querySelector('#gp-help');
+  const bar = panel.closest('.ca')?.querySelector('.ca-save');
+  if (bar && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      bar.classList.toggle('gp-inline-visible', entry.isIntersecting && entry.intersectionRatio >= .95);
+    }, {threshold: .95}).observe(panel.querySelector('.gp-buttons'));
+  }
+
+  function changed() {
+    const required = !field.disabled && (field.value.trim() !== field.value || field.value.length < 15);
+    field.setCustomValidity(required ? 'Use 15–128 characters without leading or trailing spaces.' : '');
     copy.disabled = !field.value;
-    status.textContent = saved && !field.value ? 'Password set. Leave blank to keep it.' : '';
-  };
+    status.dataset.state = field.disabled ? 'active' : required ? 'required' : 'pending';
+    status.textContent = field.disabled ? 'Password active' : required ? 'Password required' : 'Pending save';
+    help.textContent = (required ? 'Use 15–128 characters. ' : '') +
+      'Copy the password before saving. Share it separately.' +
+      (saved ? ' Saving a new password ends previous access.' : '');
+  }
   function replace(value) {
     field.value = value;
     mask(true);
@@ -36,38 +57,46 @@
       }
     }
     replace(value);
-    status.textContent = 'New password generated. Save changes to activate it.';
   }
-  function sync() {
-    const active = form.elements.visibility.value === 'password';
-    panel.hidden = field.disabled = !active;
-    field.required = active && !saved;
-    if (!active) {
+  function mode(generated) {
+    auto.setAttribute('aria-pressed', String(generated));
+    custom.setAttribute('aria-pressed', String(!generated));
+    regenerate.hidden = !generated;
+    field.readOnly = generated;
+    field.required = !generated;
+    if (generated) generate();
+    else {
+      replace('');
+      field.focus();
+    }
+  }
+  function sync(editing = false) {
+    panel.hidden = form.elements.visibility.value !== 'password';
+    field.disabled = edit.hidden = panel.hidden || (saved && !editing);
+    change.hidden = !edit.hidden;
+    field.required = false;
+    if (field.disabled) {
       field.value = '';
       mask(true);
-    } else if (!saved && !field.value) {
-      generate();
-      return;
-    }
-    changed();
+      changed();
+    } else mode(true);
   }
   field.addEventListener('input', changed);
-  panel.querySelector('[data-gp-generate]').addEventListener('click', generate);
-  panel.querySelector('[data-gp-custom]').addEventListener('click', () => {
-    replace('');
-    field.focus();
-  });
+  regenerate.addEventListener('click', generate);
+  change.addEventListener('click', () => { sync(true); auto.focus(); });
+  auto.addEventListener('click', () => { if (!field.readOnly) mode(true); });
+  custom.addEventListener('click', () => { if (field.readOnly) mode(false); });
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(field.value);
-      status.textContent = 'Password copied.';
+      help.textContent = 'Password copied. Share it separately.';
     } catch {
       mask(false);
       field.select();
-      status.textContent = 'Copy the selected password manually.';
+      help.textContent = 'Copy the selected password manually.';
     }
   });
-  for (const radio of form.elements.visibility) radio.addEventListener('change', sync);
+  for (const radio of form.elements.visibility) radio.addEventListener('change', () => sync());
   form.addEventListener('reset', () => requestAnimationFrame(() => { mask(true); sync(); }));
   window.addEventListener('pagehide', () => { field.value = ''; mask(true); });
   window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
