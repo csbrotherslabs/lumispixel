@@ -175,3 +175,16 @@
  [data-client-photo] .lp-photo-actions,
  [data-client-photo] .lp-photo-actions .lp-photo-control{transition:none}
 }
+
+[data-client-photo] .lp-photo-actions [data-grid-share].lp-photo-control {--lp-action-accent:#50bdff}
+[data-client-photo] .lp-photo-actions [data-grid-share] svg {stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:901px) {
+ [data-client-photo] .lp-photo-actions:has([data-grid-share]) .lp-photo-control {
+   height:56px;min-height:56px;gap:4px;
+ }
+}
+@media(max-width:900px) {
+ [data-client-photo] .lp-photo-actions:has([data-grid-share]) {
+   background:rgba(25,25,25,.89)!important;border-color:#ffffff35;
+ }
+}

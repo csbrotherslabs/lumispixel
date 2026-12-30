@@ -19,7 +19,7 @@
   bar.innerHTML = `
     <div class="lp-pick-summary"><strong></strong><button type="button" data-end>Cancel</button></div>
     <div class="lp-pick-actions">
-      <button type="button" data-send>Share</button>
+      <button type="button" data-send><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94dcff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg><span>Share</span></button>
       <button type="button" data-save>Download</button>
       <button type="button" data-star>Favorite</button>
     </div>
@@ -32,11 +32,11 @@
   const pickers = new Map();
   let busy = false, prepared = null, blocked = false;
   const favoriteForm = card => card.querySelector('[data-favorite-form]');
-  const defaults = 'Up to 10 photos · Each prepared JPEG counts as one client download.';
+  const defaults = 'Up to 30 photos · Each prepared JPEG counts as one client download.';
   function update(message) {
-    get('strong').textContent = chosen.size + ' of 10 selected';
+    get('strong').textContent = chosen.size + ' of 30 selected';
     status.textContent = message;
-    send.textContent = prepared ? 'Share now' : 'Share (' + chosen.size + ')';
+    send.querySelector('span').textContent = prepared ? (prepared.split ? 'Share ' + prepared.group.length : 'Share now') : 'Share (' + chosen.size + ')';
     send.hidden = !!prepared && !prepared.native;
     save.textContent = prepared ? 'Save ZIP' : 'Download';
     star.hidden = !!prepared || !cards.some(favoriteForm);
@@ -78,8 +78,8 @@
       picker.setAttribute('aria-label', 'Select photo ' + (i + 1));
       picker.onclick = () => {
         if (chosen.has(card)) chosen.delete(card);
-        else if (chosen.size < 10) chosen.add(card);
-        else return update('Ten photos selected. Deselect one to add another.');
+        else if (chosen.size < 30) chosen.add(card);
+        else return update('30 photos selected. Deselect one to add another.');
         update(defaults);
       };
       pickers.set(card, picker);
@@ -158,14 +158,15 @@
   async function prepare(download) {
     if (busy || prepared || blocked || !chosen.size) return;
     busy = true;
-    update('Preparing protected JPEGs…');
+    update('Preparing ' + chosen.size + ' protected JPEGs…');
     try {
       const first = [...chosen][0];
       const url = local(first.querySelector('[data-photo-export]').dataset.photoExport);
       if (!url.pathname.endsWith('/share-photo/')) throw Error();
       const body = new URLSearchParams();
       for (const card of chosen) body.append('photo_ids', card.id.slice(6));
-      const response = await post(url, body, {'X-Photo-Export':operationId(), Accept:'application/zip'});
+      const operation = operationId();
+      const response = await post(url, body, {'X-Photo-Export':operation, Accept:'application/zip'});
       if (!response.ok || response.headers.get('Content-Type') !== 'application/zip') throw Error();
       const zip = await response.blob();
       if (!zip.size) throw Error();
@@ -179,13 +180,15 @@
           if (!(start >= 0 && size > 0 && start + size <= zip.size)) throw Error();
           return new File([zip.slice(start, start + size)], 'photo-' + (i+1) + '.jpg', {type:'image/jpeg'});
         });
-        if (files.length === chosen.size && window.isSecureContext && navigator.share && navigator.canShare({files})) {
-          prepared = {zip, files, native:true};
+        if (files.length === chosen.size && window.isSecureContext && navigator.share && navigator.canShare) {
+          prepared = {zip, files, url, operation, receipt:response.headers.get('X-Photo-Receipt'),
+            ids:body.getAll('photo_ids'), offset:0, group:[]};
+          nextGroup(files.length);
         }
       } catch { /* The ZIP remains available on browsers without file sharing. */ }
       busy = false;
       if (download) return saveZip();
-      update(prepared.native ? 'Photos ready. Tap Share now to choose an app.' :
+      update(prepared.native ? groupMessage() :
         'File sharing unavailable. Save the ZIP and extract the photos to share.');
       (prepared.native ? send : save).focus();
     } catch {
@@ -193,6 +196,27 @@
       blocked = true;
       update('Could not confirm the export. Check gallery access and remaining downloads before retrying.');
     }
+  }
+  function nextGroup(limit) {
+    const p = prepared;
+    p.group = [];
+    for (let n = Math.min(limit, p.files.length - p.offset); n > 0; n--) {
+      const files = p.files.slice(p.offset, p.offset + n);
+      try {
+        if (navigator.canShare({files})) {
+          p.group = files;
+          break;
+        }
+      } catch { /* Try a smaller group. */ }
+    }
+    p.native = !!p.group.length;
+    p.split = p.group.length !== p.files.length;
+  }
+  function groupMessage() {
+    const p = prepared;
+    if (!p.native) return 'Save the ZIP to share the remaining photos manually.';
+    return p.split ? 'Next group: photos ' + (p.offset + 1) + '–' + (p.offset + p.group.length) +
+      ' of ' + p.files.length + '. Choose an app for each group.' : 'Photos ready. Tap Share now to choose an app.';
   }
   function saveZip() {
     const link = document.createElement('a');
@@ -212,10 +236,27 @@
     update('Opening share menu…');
     let message = 'Photos ready. Reuse these copies or tap Done.';
     try {
-      await navigator.share({files:prepared.files});
+      const {url, operation, receipt, offset, group, ids} = prepared;
+      await navigator.share({files:group});
+      viewer.dispatchEvent(new CustomEvent('lp:handoff', {
+        detail:{url, operation, receipt, ids:ids.slice(offset, offset + group.length)}
+      }));
+      if (prepared.split) {
+        prepared.offset += group.length;
+        if (prepared.offset === ids.length) {
+          prepared.native = false;
+          message = 'All groups opened in the share menu. Tap Done to finish.';
+        } else {
+          nextGroup(group.length);
+          message = groupMessage();
+        }
+      }
     } catch (error) {
-      message = error.name === 'AbortError' ? 'Sharing canceled. Your photos are still ready.' :
-        'This app could not share the files. Try again or save the ZIP.';
+      if (error.name === 'AbortError') message = 'Sharing canceled. Your photos are still ready.';
+      else if (prepared.group.length > 1) {
+        nextGroup(Math.floor(prepared.group.length / 2));
+        message = groupMessage();
+      } else message = 'This app could not share the file. Try again or save the ZIP.';
     } finally {
       busy = false;
       update(message);

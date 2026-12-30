@@ -288,15 +288,17 @@ def stable_gallery_access(request, public_id, search_results=False):
     types = GalleryAnalyticsEvent.EventType
     events = GalleryAnalyticsEvent.objects.filter(
         gallery=gallery, related_photo_id__in=[p.pk for p in photos],
-        event_type__in=[types.PHOTO_VIEW, types.DOWNLOAD] if owner else [types.PHOTO_VIEW],
+        event_type__in=[types.PHOTO_VIEW, types.DOWNLOAD, types.SHARE] if owner else [types.PHOTO_VIEW],
     ).order_by().values("related_photo_id").annotate(
         views=Count("pk", filter=Q(event_type=types.PHOTO_VIEW)),
         downloads=Count("pk", filter=Q(event_type=types.DOWNLOAD)),
+        shares=Count("pk", filter=Q(event_type=types.SHARE, source="photo_handoff")),
     )
     totals = {row["related_photo_id"]: row for row in events}
     for photo in photos:
         row = totals.get(photo.pk, {})
         photo.client_view_count = row.get("views", 0)
+        photo.client_share_count = row.get("shares", 0)
         photo.client_download_count = row.get("downloads", 0)
     gallery_photo_total = _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count
     if not search_results:
@@ -467,8 +469,10 @@ def client_gallery_access(request, token, search_results=False):
                     GalleryAnalyticsEvent.EventType.FAVORITE,
                     GalleryAnalyticsEvent.EventType.DOWNLOAD,
                     GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
+                    GalleryAnalyticsEvent.EventType.SHARE,
                 ],
             )
+            .exclude(Q(event_type=GalleryAnalyticsEvent.EventType.SHARE) & ~Q(source="photo_handoff"))
             .order_by().values("related_photo_id", "event_type")
             .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
         ):
@@ -482,6 +486,7 @@ def client_gallery_access(request, token, search_results=False):
             counts = interaction_counts.get(photo.pk, {})
             photo.client_favorite_count = counts.get(GalleryAnalyticsEvent.EventType.FAVORITE, 0)
             photo.client_download_count = counts.get(GalleryAnalyticsEvent.EventType.DOWNLOAD, 0)
+            photo.client_share_count = counts.get(GalleryAnalyticsEvent.EventType.SHARE, 0)
             photo.client_view_count = counts.get(GalleryAnalyticsEvent.EventType.PHOTO_VIEW, 0)
 
     with public_phase(request, "gallery_store"):
@@ -567,12 +572,15 @@ def record_photo_view(request, photo_id, token=None, public_id=None):
         visitor = ""
     owner = _is_gallery_owner(request, gallery)
     show_downloads = (owner or token is not None) and allow_download(gallery, permissions)
+    show_shares = (show_downloads and request.POST.get("include_shares") == "1"
+                   and django_settings.SOCIAL_PHOTO_EXPORTS_ENABLED
+                   and getattr(getattr(gallery, "sharing_preferences", None), "allow_photo_sharing", True))
     if request.POST.get("counts_only") == "1":
         if not show_downloads:
             raise Http404
         photo = get_object_or_404(consistent(GalleryPhoto.objects.all()), pk=photo_id, gallery=gallery,
                                   is_visible=True, status=GalleryPhoto.Status.COMPLETED)
-        return _photo_counts(gallery, photo, True)
+        return _photo_counts(gallery, photo, True, show_shares)
     with transaction.atomic():
         photo = get_object_or_404(consistent(GalleryPhoto.objects.all()).select_for_update(), pk=photo_id, gallery=gallery,
                                   is_visible=True, status=GalleryPhoto.Status.COMPLETED)
@@ -581,15 +589,21 @@ def record_photo_view(request, photo_id, token=None, public_id=None):
         if not owner:
             session = _session_identifier(request)
             if not events.filter(session_identifier=session).exists():
+                device = request.POST.get("device")
+                if device not in GalleryAnalyticsEvent.Device.values:
+                    device = GalleryAnalyticsEvent.Device.UNKNOWN
                 track_gallery_event(gallery=gallery, event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
+                                    device_category=device,
                                     visitor_identifier=visitor or session, session_identifier=session,
                                     user=request.user, photo=photo, source="photo_preview")
-        return _photo_counts(gallery, photo, show_downloads)
+        return _photo_counts(gallery, photo, show_downloads, show_shares)
 
 
-def _photo_counts(gallery, photo, show_downloads):
+def _photo_counts(gallery, photo, show_downloads, show_shares):
     types = GalleryAnalyticsEvent.EventType
     fields = {"view_count": Count("pk", filter=Q(event_type=types.PHOTO_VIEW))}
+    if show_shares:
+        fields["share_count"] = Count("pk", filter=Q(event_type=types.SHARE, source="photo_handoff"))
     if show_downloads:
         fields["download_count"] = Count("pk", filter=Q(event_type=types.DOWNLOAD))
     response = JsonResponse(GalleryAnalyticsEvent.objects.filter(

@@ -118,8 +118,10 @@ class PhotoSharingTests(ExportFixture, TestCase):
     def test_batch_limit_and_invalid_selection_before_render(self):
         pk = self.photo.pk
         with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=AssertionError):
-            for ids in ([pk, pk], [pk, "invalid"], [pk + 1, pk], list(range(pk, pk + 11))):
+            for ids in ([pk, pk], [pk, "invalid"], [pk + 1, pk], list(range(pk, pk + 31))):
                 self.assertEqual(self.batch(ids).status_code, 400)
+            # Exactly 30 passes selection validation, then fails the one-download quota.
+            self.assertEqual(self.batch(list(range(pk, pk + 30))).status_code, 403)
             self.assertEqual(self.batch([pk, self.second_photo().pk]).status_code, 403)
         self.assertFalse(self.events.exists())
 
@@ -137,6 +139,48 @@ class PhotoSharingTests(ExportFixture, TestCase):
         with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=revoke):
             self.assertEqual(self.batch([self.photo.pk, second.pk]).status_code, 404)
         self.assertFalse(self.events.exists())
+
+    def test_handoff_requires_receipt_and_counts_once_per_photo(self):
+        from .analytics import gallery_analytics_report
+
+        self.config.download_limit = 2
+        self.config.save(update_fields=["download_limit"])
+        ids = [self.photo.pk, self.second_photo().pk]
+        operation = uuid4()
+        response = self.batch(ids, operation)
+        receipt = response["X-Photo-Receipt"]
+        response.close()
+        shares = GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share")
+        self.assertFalse(shares.exists())
+
+        def report(selected, proof=receipt):
+            return self.client.post(self.endpoint, {
+                "action": "report_share", "receipt": proof, "photo_ids": selected,
+            }, HTTP_X_PHOTO_EXPORT=str(operation))
+
+        self.assertEqual(report(ids, "wrong").status_code, 403)
+        self.assertEqual(report([max(ids) + 1]).status_code, 403)
+        self.assertEqual(report(ids[:1]).json()["counts"], {str(ids[0]): 1})
+        self.assertEqual(report(ids).json()["counts"], {str(pk): 1 for pk in ids})
+        self.assertEqual(report(ids).status_code, 200)
+        self.assertEqual(shares.count(), 2)
+        self.assertEqual(self.events.count(), 2)
+        metrics = gallery_analytics_report(gallery=self.gallery)["photo_sharing"]
+        self.assertEqual(metrics["total"], 2)
+        self.assertEqual(metrics["sharers"], 1)
+        self.assertEqual(len(metrics["top"]), 2)
+
+    def test_single_share_counts_require_current_permission_and_matching_export(self):
+        operation = uuid4()
+        response = self.export(operation=operation)
+        receipt = response["X-Photo-Receipt"]
+        response.close()
+        body = {"action": "report_share", "receipt": receipt, "photo_ids": [self.photo.pk]}
+        self.assertEqual(self.client.post(self.endpoint, body, HTTP_X_PHOTO_EXPORT=str(uuid4())).status_code, 403)
+        self.policy.download_images = False
+        self.policy.save(update_fields=["download_images"])
+        self.assertEqual(self.client.post(self.endpoint, body, HTTP_X_PHOTO_EXPORT=str(operation)).status_code, 403)
+        self.assertFalse(GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share").exists())
 
     def test_duplicate_and_quota(self):
         operation = uuid4()

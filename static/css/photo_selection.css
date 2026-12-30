@@ -29,7 +29,7 @@
 .lp-pick-summary,.lp-pick-actions {display:flex;gap:8px;align-items:center;justify-content:space-between}
 .lp-pick-summary button {background:none;border:none;padding:0 6px;color:#ddd}
 .lp-pick-actions button {flex:1;padding:0 4px;font-size:13px}
-.lp-pick-actions [data-send] {background:#bb0b39}
+.lp-pick-actions [data-send] {gap:5px;background:#263c55;border-color:#507294}
 .lp-pick-bar [role=status] {margin-top:9px;color:#e1e1e6;font-size:12px}
 .lp-pick-bar button:disabled {opacity:.55;cursor:default}
 .lp-pick-bar button:focus-visible,.lp-pick-start:focus-visible {outline:3px solid #ff8ba6;outline-offset:2px}

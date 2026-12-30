@@ -23,12 +23,12 @@
     </section>
     <aside id="viewer-comments" class="lp-viewer__comments" hidden aria-label="Photo comments"><header><h2>Comments <span class="lp-comment-total" data-viewer-thread-count>0</span></h2><button type="button" data-viewer-comments-close aria-label="Close comments">×</button></header><div data-viewer-thread></div></aside>
   </div>
-  <footer class="lp-viewer__toolbar lp-viewer__footer">{% if can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<button type="button" data-viewer-share aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg><span>Share photo</span></button>{% endif %}    <button type="button" data-viewer-favorite hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Favorite</span> <span data-viewer-favorite-count>0</span></button>
+  <footer class="lp-viewer__toolbar lp-viewer__footer">{% if can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<button type="button" data-viewer-share aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg><span>Share photo</span><span data-viewer-share-count hidden>0</span></button>{% endif %}    <button type="button" data-viewer-favorite hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Favorite</span> <span data-viewer-favorite-count>0</span></button>
     <button type="button" data-viewer-comments hidden aria-expanded="false" aria-controls="viewer-comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.4 9.4 0 0 1-4-.9L3 21l1.7-4.6A8.5 8.5 0 1 1 21 11.5Z"/></svg><span>Comments</span> <span data-viewer-comment-count>0</span></button>
 <span role="status" data-viewer-status></span></footer>
   {% if can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}{% include "galleries/components/photo_share.html" %}{% endif %}
 </dialog>
 {% load static %}
-{% if can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>
+{% if can_download and not is_photographer_preview and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/photo_selection.css' %}">
 <script src="{% static 'js/photo_selection.js' %}" defer></script>{% endif %}

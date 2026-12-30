@@ -14,7 +14,30 @@
     if (panel && home) { panel.hidden = true; home.replaceWith(panel); }
     panel = home = null;
   }
+  const compact = new Intl.NumberFormat('en', {notation:'compact', maximumFractionDigits:1});
+  function displayShares(card, value) {
+    const badge = card?.querySelector('[data-share-count]');
+    if (!badge) return;
+    const total = Math.max(Number(badge.dataset.total || 0), Number(value));
+    badge.dataset.total = String(total);
+    badge.textContent = total >= 1000 ? compact.format(total) : String(total);
+    badge.closest('button').setAttribute('aria-label', 'Share photo, ' + total + (total === 1 ? ' share' : ' shares'));
+    if (card === current) counts();
+  }
+  document.querySelectorAll('[data-share-count]').forEach(badge =>
+    displayShares(badge.closest('[data-client-photo]'), badge.textContent));
+  viewer.addEventListener('lp:share-counts', event => {
+    for (const [id, value] of Object.entries(event.detail)) {
+      if (Number.isSafeInteger(value)) displayShares(document.getElementById('photo-' + id), value);
+    }
+  });
   function counts() {
+    const badge = viewer.querySelector('[data-viewer-share-count]');
+    const source = current?.querySelector('[data-share-count]');
+    if (badge) {
+      badge.hidden = !source;
+      badge.textContent = source?.textContent || '0';
+    }
     viewer.querySelector('[data-viewer-comment-count]').textContent = current?.querySelector('[data-comment-count]')?.textContent || '0';
     viewer.querySelector('[data-viewer-favorite-count]').textContent = current?.querySelector('[data-favorite-count]')?.textContent || '0';
     viewer.querySelector('[data-viewer-thread-count]').textContent = viewer.querySelector('[data-viewer-comment-count]').textContent;
@@ -218,10 +241,14 @@
       const response = await fetch(url, {
         method: 'POST', mode: 'same-origin', redirect: 'error', credentials: 'same-origin',
         headers: {'X-CSRFToken': csrf},
-        body: countsOnly ? new URLSearchParams({counts_only: '1'}) : null
+        body: new URLSearchParams({
+          counts_only:countsOnly ? '1' : '0', include_shares:photo.querySelector('[data-share-count]') ? '1' : '0',
+          device:innerWidth < 600 ? 'mobile' : innerWidth < 1024 ? 'tablet' : 'desktop'
+        })
       });
       if (!response.ok) throw new Error('Counts unavailable');
       const data = await response.json();
+      if (Number.isSafeInteger(data.share_count)) displayShares(photo, data.share_count);
       for (const kind of ['view', 'download']) {
         const value = data[kind + '_count'];
         if (!Number.isSafeInteger(value) || value < 0) continue;
@@ -301,11 +328,12 @@
   }
   // Capture before design-specific legacy lightbox/comment handlers.
   document.addEventListener('click', function (event) {
-    const trigger = event.target.closest('[data-full-view], [data-comment-toggle], [data-client-photo] > a:not([data-photo-download])');
+    const trigger = event.target.closest('[data-grid-share], [data-full-view], [data-comment-toggle], [data-client-photo] > a:not([data-photo-download])');
     const photo = trigger?.closest('[data-client-photo]');
     if (!photo) return;
     event.preventDefault(); event.stopImmediatePropagation();
     open(photo, trigger.hasAttribute('data-comment-toggle'), trigger);
+    if (trigger.hasAttribute('data-grid-share')) viewer.querySelector('[data-viewer-share]')?.click();
   }, true);
   commentButton.addEventListener('click', () => comments(aside.hidden));
   viewer.querySelector('[data-viewer-comments-close]').addEventListener('click', () => comments(false));

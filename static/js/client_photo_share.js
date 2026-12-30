@@ -5,6 +5,29 @@
   if (!viewer) return;
   let endpoint = '', pending, file, sharing = false, generation = 0;
   let phase = 'unavailable';
+  let handoff;
+  // A resolved Web Share call is a browser signal, not proof of delivery.
+  viewer.addEventListener('lp:handoff', async event => {
+    const {url, operation, receipt, ids} = event.detail;
+    if (!receipt || !ids.length) return;
+    const target = new URL(url, location.origin);
+    if (target.origin !== location.origin || !target.pathname.endsWith('/share-photo/')) return;
+    const csrf = viewer.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (!csrf) return;
+    const device = innerWidth < 600 ? 'mobile' : innerWidth < 1024 ? 'tablet' : 'desktop';
+    const body = new URLSearchParams({action:'report_share', receipt, device});
+    ids.forEach(id => body.append('photo_ids', id));
+    try {
+      const response = await fetch(target, {
+        method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
+        referrerPolicy:'origin', keepalive:true, body,
+        headers:{'X-CSRFToken':csrf, 'X-Photo-Export':operation}
+      });
+      if (!response.ok) return;
+      const {counts} = await response.json();
+      viewer.dispatchEvent(new CustomEvent('lp:share-counts', {detail:counts}));
+    } catch { /* Never repeat a share or export to recover analytics. */ }
+  });
   function state(next, message = '') {
     phase = next;
     viewer.dataset.photoShareState = next;
@@ -13,7 +36,7 @@
   function select(value) {
     generation++;
     pending?.abort();
-    pending = file = null;
+    pending = file = handoff = null;
     endpoint = '';
     if (value) {
       const url = new URL(value, location.origin);
@@ -50,10 +73,11 @@
     sheet?.addEventListener('close', cancelHandoff);
     state('preparing', 'Creating sharing copy…');
     try {
+      const operation = identifier();
       const response = await fetch(endpoint, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
         referrerPolicy: 'origin', signal: controller.signal,
-        headers: {'X-CSRFToken': csrf, 'X-Photo-Export': identifier(), Accept: 'image/jpeg'}
+        headers: {'X-CSRFToken': csrf, 'X-Photo-Export': operation, Accept: 'image/jpeg'}
       });
       if (scope !== generation) return;
       if (!response.ok) {
@@ -66,6 +90,8 @@
       if (!blob.size) throw new Error();
       try { file = new File([blob], 'photo.jpg', {type: 'image/jpeg'}); }
       catch { file = blob; }
+      handoff = {url:endpoint, operation, ids:[viewer.dataset.selectedPhoto],
+        receipt:response.headers.get('X-Photo-Receipt')};
       const remaining = response.headers.get('X-Downloads-Remaining');
       if (remaining !== null) viewer.dispatchEvent(new CustomEvent('lp:downloads-remaining', {detail: remaining}));
       // The first tap authorizes one export. Some browsers expire activation
@@ -95,9 +121,11 @@
     const scope = generation;
     sharing = true;
     try {
+      const report = handoff;
       const result = navigator.share({files: [file]});
       state('sharing');
       await result;
+      if (report) viewer.dispatchEvent(new CustomEvent('lp:handoff', {detail:report}));
       if (scope === generation) state('ready');
     } catch (error) {
       if (scope !== generation) return;

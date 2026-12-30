@@ -4,10 +4,11 @@ from uuid import UUID
 from zipfile import ZIP_STORED, ZipFile
 
 from django.conf import settings
+from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F
-from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
+from django.db.models import Count, F
+from django.http import JsonResponse, FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -93,13 +94,15 @@ def export_photo(request, photo_id, token=None, public_id=None):
         operation = str(UUID(request.headers.get("X-Photo-Export", "")))
     except ValueError:
         return HttpResponseBadRequest("Invalid export identifier.")
+    if request.POST.get("action") == "report_share":
+        return _report_share(request, token, public_id, photo_id, operation)
     values = request.POST.getlist("photo_ids")
     batch = "photo_ids" in request.POST
     if batch:
-        if not 1 <= len(values) <= 10 or any(
+        if not 1 <= len(values) <= 30 or any(
                 not v.isascii() or not v.isdigit() or len(v) > 19 or not 0 < int(v) < 2**63
                 for v in values):
-            return HttpResponseBadRequest("Select up to ten photos.")
+            return HttpResponseBadRequest("Select up to 30 photos.")
         ids = [int(v) for v in values]
         if ids[0] != photo_id or len(ids) != len(set(ids)):
             return HttpResponseBadRequest("Invalid photo selection.")
@@ -150,6 +153,12 @@ def export_photo(request, photo_id, token=None, public_id=None):
     finally:
         if data is not None:
             data.close()
+    if record:
+        # Bind reports to the files authorized in this POST, never to a gallery link.
+        response["X-Photo-Receipt"] = signing.dumps(
+            [operation, ids],
+            salt=_receipt_scope(request, gallery, record), compress=True,
+        )
     if batch:
         response["X-Photo-Spans"] = ",".join(spans)
     response["X-Content-Type-Options"] = "nosniff"
@@ -182,3 +191,58 @@ def _record_export(request, current, credential, live, operation):
                                         else GalleryActivity.ActorType.PHOTOGRAPHER),
         title="Photo prepared for sharing", related_object=live, metadata=metadata,
     )
+
+
+def _receipt_scope(request, gallery, record):
+    return f"gallery.photo-handoff:{gallery.pk}:{record.pk}:{request.user.pk}"
+
+
+def _report_share(request, token, public_id, photo_id, operation):
+    """Browser-reported handoff only. No delivery claim or additional quota debit."""
+    if not token:
+        raise Http404
+    gallery, _, _, record = _scope(request, token, public_id)
+    try:
+        export_id, authorized = signing.loads(
+            request.POST.get("receipt", ""), salt=_receipt_scope(request, gallery, record), max_age=3600,
+        )
+    except signing.BadSignature:
+        raise PermissionDenied
+    values = request.POST.getlist("photo_ids")
+    if (export_id != operation or authorized[0] != photo_id
+            or not 1 <= len(values) <= len(authorized) or len(set(values)) != len(values)
+            or not set(values).issubset({str(pk) for pk in authorized})):
+        raise PermissionDenied
+    ids = sorted(map(int, values))
+    with transaction.atomic():
+        _lock_scope(gallery, record)
+        current, rules, _, credential = _scope(request, token, public_id)
+        # The export already used its quota, possibly the last available slot.
+        if ((current.pk, credential.pk) != (gallery.pk, record.pk)
+                or not photo_share_allowed(current, rules, remaining_downloads=None)):
+            raise PermissionDenied
+        photos = list(consistent(GalleryPhoto.objects.all()).select_for_update().filter(
+            gallery=current, photographer_id=current.photographer_id, pk__in=ids,
+            is_visible=True, status=GalleryPhoto.Status.COMPLETED,
+        ).order_by("pk"))
+        if len(photos) != len(ids):
+            raise Http404
+        events = GalleryAnalyticsEvent.objects.filter(
+            gallery=current, related_photo_id__in=ids, event_type=GalleryAnalyticsEvent.EventType.SHARE,
+            source="photo_handoff",
+        )
+        recorded = set(events.filter(visitor_identifier=credential.token_hash, metadata__export_id=operation)
+                       .values_list("related_photo_id", flat=True))
+        device = request.POST.get("device")
+        if device not in GalleryAnalyticsEvent.Device.values:
+            device = GalleryAnalyticsEvent.Device.UNKNOWN
+        for photo in photos:
+            if photo.pk not in recorded:
+                track_gallery_event(
+                    gallery=current, event_type=GalleryAnalyticsEvent.EventType.SHARE,
+                    visitor_identifier=credential.token_hash, session_identifier=_session_identifier(request),
+                    user=request.user, photo=photo, source="photo_handoff", device_category=device,
+                    metadata={"export_id": operation},
+                )
+        counts = dict(events.order_by().values_list("related_photo_id").annotate(total=Count("id")))
+    return JsonResponse({"counts": counts})

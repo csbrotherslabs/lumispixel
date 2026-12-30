@@ -229,7 +229,7 @@
 .lp-viewer [data-viewer-share] svg {color:#92d4ff}
 .lp-viewer [data-viewer-favorite] svg {color:#ff89a2}
 .lp-viewer [data-viewer-comments] svg {color:#c9adff}
-.lp-viewer .lp-viewer__footer :is([data-viewer-comment-count],[data-viewer-favorite-count]) {
+.lp-viewer .lp-viewer__footer :is([data-viewer-comment-count],[data-viewer-favorite-count],[data-viewer-share-count]) {
   background:#ffffff17;border-radius:20px;min-width:21px;padding:3px 5px;
   font:600 11px/15px system-ui,sans-serif;font-variant-numeric:tabular-nums;
 }
@@ -252,8 +252,8 @@
     gap:3px 5px;padding:5px 2px;font-size:11px;
   }
   .lp-viewer__footer > button > svg {grid-area:1/1}
-  .lp-viewer__footer > button:has(span + span) {grid-template-columns:1fr 1fr}
-  .lp-viewer__footer > button:has(span + span) svg {justify-self:end}
+  .lp-viewer__footer > button:has(span + span:not([hidden])) {grid-template-columns:1fr 1fr}
+  .lp-viewer__footer > button:has(span + span:not([hidden])) svg {justify-self:end}
   .lp-viewer__footer > button > span:first-of-type {grid-row:2;grid-column:1/-1}
   .lp-viewer__footer > button > span:last-of-type:not(:first-of-type) {grid-area:1/2;justify-self:start}
   .lp-viewer__footer [data-viewer-status]:empty {display:none}
@@ -295,3 +295,6 @@
 @media (max-width:340px) {
   .lp-viewer .lp-viewer__zoom [data-zoom-level] {width:46px;font-size:12px}
 }
+
+.lp-viewer .lp-viewer__footer button [data-viewer-share-count] {background:#254966;color:#ace4ff}
+.lp-client-photo__actions [data-grid-share] svg {width:20px;height:20px;stroke:#55c4ff;fill:none;stroke-width:1.8}
