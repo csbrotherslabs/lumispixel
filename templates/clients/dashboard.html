@@ -3,7 +3,7 @@
 
 {% block title %}Client Dashboard | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=ss1-credit-5"><link rel="stylesheet" href="{% static 'css/client_home.css' %}?v=discovery2">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=ss1-credit-5"><link rel="stylesheet" href="{% static 'css/client_home.css' %}?v=mobile-home-1">{% endblock %}
 
 {% block content %}
 <section class="client-hub" aria-labelledby="client-dashboard-title">
@@ -11,7 +11,7 @@
     <section class="lp-card client-home" aria-labelledby="client-dashboard-title">
       <header class="client-hub__identity">
         <span class="client-hub__avatar" aria-hidden="true">{% if client_profile.profile_photo %}<img src="{{ client_profile.profile_photo.url }}" alt="">{% else %}<i class="bi bi-person"></i>{% endif %}</span>
-        <div><h1 id="client-dashboard-title">Welcome back, {{ display_name }}</h1><p>Your photos, galleries and saved moments.</p></div>
+        <div><h1 id="client-dashboard-title"><span>Welcome back,</span> {{ display_name }}</h1><p>Your photos, galleries and saved moments.</p></div>
       </header>
       <nav class="home-stats" aria-label="Your photo activity">
         <a href="{% url 'clients:gallery-library' %}"><i class="bi bi-images" aria-hidden="true"></i><span>Galleries<strong>{{ invited_gallery_count }}</strong></span></a>
@@ -21,8 +21,8 @@
       </nav>
       <div class="home-discovery">
         <h2 id="find-my-photos-title">Find my photos</h2>
-        <a class="lp-button lp-button--outline lp-button--md" href="#selfie-search" data-home-toggle><i class="bi bi-camera" aria-hidden="true"></i>Search with a selfie <small>Early access</small></a>
-        <a class="lp-button lp-button--outline lp-button--md" href="#event-search" data-home-toggle><i class="bi bi-key" aria-hidden="true"></i>Enter event code</a>
+        <a class="lp-button lp-button--outline lp-button--md" href="#selfie-search" data-home-toggle><i class="bi bi-camera" aria-hidden="true"></i> <span>Search with a selfie</span> <small>Early access</small></a>
+        <a class="lp-button lp-button--outline lp-button--md" href="#event-search" data-home-toggle><i class="bi bi-key" aria-hidden="true"></i> <span>Enter event code</span></a>
         <section class="home-panel" id="selfie-search" aria-labelledby="selfie-title">
           <div class="home-intro">
             <i class="bi bi-camera" aria-hidden="true"></i>
