@@ -179,10 +179,14 @@
 
 /* Keep studio attribution inline, with a single link and a plain avatar. */
 .lp-viewer .lp-comment-name .lp-comment-credit {
-  display:inline;max-width:100%;overflow-wrap:anywhere;color:inherit;
-  font:inherit;text-decoration:none;pointer-events:auto
+  display:inline-flex;align-items:baseline;gap:3px;max-width:100%;overflow-wrap:anywhere;
+  color:#6026bc;font:inherit;text-decoration:none;pointer-events:auto
 }
-.lp-viewer .lp-comment-credit:hover {text-decoration:underline;text-underline-offset:3px}
+.lp-viewer .lp-comment-name .lp-comment-credit strong {
+  color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px
+}
+.lp-viewer .lp-comment-credit::after {content:"";flex:none;align-self:center;width:9px;height:9px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;background:linear-gradient(135deg,transparent 43%,currentColor 44% 56%,transparent 57%)}
+.lp-viewer .lp-comment-name .lp-comment-credit:hover {color:#401589}
 .lp-viewer .lp-comment-credit:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 .lp-viewer .lp-comment-name strong {overflow-wrap:anywhere}
 .lp-viewer .lp-comment-name {gap:3px 6px}
