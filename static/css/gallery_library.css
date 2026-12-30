@@ -28,14 +28,6 @@
 .gallery-library .client-hub__gallery-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px }
 .gallery-library .client-hub__gallery-card { background:var(--lp-color-surface) }
 .gallery-library .client-hub__empty { grid-column:1/-1; text-align:center }
-.gallery-library .client-hub__gallery-facts { background:var(--lp-color-page); padding-block:12px }
-.gallery-library .client-hub__gallery-facts small { order:-1 }
-.gallery-library .client-hub__gallery-facts i,.gallery-library dt i { color:var(--ch-red); font-size:18px }
-.gallery-library .client-hub__gallery-body dl>div { display:block; position:relative; padding-left:38px }
-.gallery-library dt i { position:absolute; left:10px; top:50%; transform:translateY(-50%) }
-.gallery-library .client-hub__gallery-body dt::after { content:none }
-.gallery-library .client-hub__gallery-body :is(dt,small) { color:var(--lp-text-secondary); font:500 12px/1.35 var(--lp-font-sans) }
-.gallery-library .client-hub__gallery-body :is(dd,strong) { color:var(--lp-text-primary); font:700 14px/1.4 var(--lp-font-sans); overflow-wrap:anywhere }
 @media(max-width:1023px) {
   .gallery-library .client-hub__gallery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
 }
@@ -59,19 +51,6 @@
   .library-toolbar nav { gap:10px; flex-wrap:wrap }
   .library-search { gap:5px }
   .library-search select { padding-inline:3px; font-size:12px }
-  .gallery-library .client-hub__gallery-body dl>div { padding-left:28px }
-  .gallery-library dt i { left:4px; font-size:16px }
-  .gallery-library .client-hub__gallery-body :is(dd,strong) { font-size:12px }
-}
-
-.gallery-library .client-hub__gallery-footer { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:8px; align-items:stretch }
-.gallery-library .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) { width:100%; justify-content:center; padding-inline:6px; gap:6px; font-size:13px; line-height:1.35; text-align:center }
-.gallery-library .client-hub__gallery-facts>div { padding-left:10px; gap:8px }
-@container (max-width: 355px) {
-  .gallery-library .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) { font-size:12px; gap:4px }
-}
-@media(max-width:359px) {
-  .gallery-library .client-hub__gallery-footer { grid-template-columns:1fr }
 }
 
 .gallery-library .client-hub__pagination {

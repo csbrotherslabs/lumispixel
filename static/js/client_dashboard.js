@@ -1,6 +1,12 @@
 /* Match the saved cover editor framing without modifying the source image. */
 (() => {
   'use strict';
+  document.querySelectorAll('[data-studio-portrait]').forEach((image) => {
+    const showInitials = () => image.remove();
+    image.addEventListener('error', showInitials, { once: true });
+    if (image.complete && !image.naturalWidth) showInitials();
+  });
+
   const clamp = (value, fallback, min, max) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
