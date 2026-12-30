@@ -44,8 +44,6 @@
 .oa-page .oa-panel input[type=email] {box-sizing:border-box;height:44px;min-height:44px;padding-block:8px;font-size:16px}
 .oa-page .gd-panel {font-size:14px;line-height:1.5}
 .oa-page .gd-panel p {margin:0}
-.oa-page .gd-panel .gd-status {padding:14px;border-radius:12px;background:#f6f3fc;gap:8px}
-.oa-page .gd-status .gd-progress {gap:8px}
 .oa-page .gd-panel .gd-photos {grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr))}
 .oa-page .gd-panel .gd-preview {background:#f3efec}
 .oa-page .gd-preview span {font-size:11px}
@@ -100,4 +98,36 @@
 @media(max-width:360px){
   .oa-page .oa-management-heading h2 {font-size:16px}
   .oa-management-heading>span {font-size:11px;padding:4px 7px}
+}
+
+/* Client deletion request */
+.oa-page .gd-panel>.gd-selection .gd-preview img {object-fit:cover}
+.oa-page .gd-selection.gd-albums {grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.oa-page .gd-selection.gd-albums li {border-radius:10px;padding:12px;background:#f8f6f5;font-weight:600}
+.oa-page .gd-selection.gd-albums i,.oa-page .gd-request-date i {margin-right:9px}
+.oa-page .gd-request-date {font-size:13px;color:var(--lp-text-secondary)}
+.oa-page .gd-timeline {display:grid;gap:20px;padding:18px 0;margin:0;list-style:none;border-block:1px solid var(--ch-line)}
+.gd-timeline li {
+  --status-bg:#fff1ce;--status-ink:#895000;
+  position:relative;display:grid;grid-template-columns:26px minmax(0,1fr) auto;
+  align-items:center;gap:3px 9px;line-height:1.35;
+}
+.gd-timeline .gd-complete {--status-bg:#dff7e3;--status-ink:#12652b}
+.gd-timeline .gd-blocked {--status-bg:#ffebe9;--status-ink:#931919}
+.gd-timeline .gd-waiting {--status-bg:#f3f2f1;--status-ink:#53504e}
+.gd-timeline li:first-child::after {content:"";position:absolute;top:30px;bottom:-16px;left:12px;border-left:1px solid #c9c6c4}
+.gd-timeline i,.gd-timeline span {color:var(--status-ink);background:var(--status-bg)}
+.gd-timeline i {display:grid;place-items:center;border-radius:50%;width:26px;height:26px}
+.gd-timeline span {padding:4px 8px;border-radius:7px;font-size:12px;font-weight:700}
+.gd-timeline small {grid-column:2/-1;font-size:13px;color:var(--lp-text-secondary)}
+.oa-page .gd-panel .gd-withdraw {border:0}
+.oa-page .gd-withdraw summary {justify-content:flex-start;gap:10px;padding:0 4px;min-height:44px;font-size:15px;font-weight:700}
+.oa-page .gd-withdraw summary::after {margin-left:auto}
+.oa-page .gd-withdraw summary i {display:grid;place-items:center;width:30px;height:30px;background:#fce6e3;color:#a2131c;border-radius:10px}
+.oa-page .gd-panel .gd-withdraw>.gd-form {margin:0;padding:10px 0 0;background:transparent;gap:16px}
+.oa-page .gd-withdraw .gd-form button {width:100%;min-height:44px;border-radius:10px}
+.oa-page .gd-withdraw .gd-form button:disabled {opacity:1;background:#e4e3e3;color:#545253;border-color:transparent;cursor:not-allowed}
+@media(max-width:370px){
+  .gd-timeline li {column-gap:6px;font-size:13px}
+  .gd-timeline span {padding:4px 6px;font-size:11px}
 }

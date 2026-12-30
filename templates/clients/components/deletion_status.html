@@ -1,0 +1,32 @@
+{% if deletion.unavailable %}
+  <strong>Selection unavailable</strong>
+  <p>Approval and execution are blocked. The requester can withdraw the request.</p>
+{% elif deletion.asset_kind %}
+  {% with size=deletion.selection|length %}
+    <strong>{{ size }} {% if deletion.asset_kind == "albums" %}album{% else %}photo{% endif %}{{ size|pluralize }} selected</strong>
+  {% endwith %}
+  <p>The gallery stays available. {% if deletion.asset_kind == "albums" %}Deleting these albums preserves all photos.{% else %}Deleting these originals also removes them from albums and queues file cleanup.{% endif %}</p>
+  <ul class="gd-{{ deletion.asset_kind }} gd-selection">
+    {% for item in deletion.selection %}
+      <li>{% if deletion.asset_kind == "albums" %}<i class="bi bi-collection" aria-hidden="true"></i>{{ item.name }} · #{{ item.pk }}{% else %}{% include "galleries/_removal_thumbnail.html" %}{% endif %}</li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <strong>Entire gallery</strong>
+  <p>Permanent deletion removes this gallery and its photos for everyone. This cannot be undone.</p>
+{% endif %}
+<p class="gd-request-date"><i class="bi bi-calendar3" aria-hidden="true"></i>Requested {{ deletion.opened|date:"M j, Y" }}</p>
+<ol class="gd-timeline" aria-label="Deletion request progress">
+  <li{% if deletion.review %} class="gd-complete"{% endif %}>
+    <i class="bi {% if deletion.review %}bi-check-lg{% else %}bi-clock{% endif %}" aria-hidden="true"></i>
+    <strong>Owner approvals</strong>
+    <span>{{ deletion.progress }}</span>
+    {% if deletion.approved %}<small>You approved this request.</small>{% endif %}
+    {% if not deletion.review and not deletion.unavailable %}<small>{{ deletion.remaining }} owner approval{{ deletion.remaining|pluralize }} remaining.</small>{% endif %}
+  </li>
+  <li{% if deletion.unavailable %} class="gd-blocked"{% elif not deletion.review %} class="gd-waiting"{% endif %}>
+    <i class="bi {% if deletion.unavailable %}bi-lock{% else %}bi-clock{% endif %}" aria-hidden="true"></i>
+    <strong>Photographer review</strong>
+    <span>{% if deletion.unavailable %}Blocked{% elif deletion.review %}Pending{% else %}Not started{% endif %}</span>
+  </li>
+</ol>

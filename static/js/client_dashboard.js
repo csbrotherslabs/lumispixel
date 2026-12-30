@@ -68,3 +68,17 @@
 document.querySelector('.library-search select')?.addEventListener('change', event => {
   event.currentTarget.form.requestSubmit();
 });
+
+/* Keep native required validation available when scripting is disabled. */
+document.querySelectorAll('.oa-page .gd-withdraw form').forEach(form => {
+  const consent = form.querySelector('input[name="confirm"][required]');
+  const submit = form.querySelector('button[type="submit"]');
+  if (!consent || !submit) return;
+  const sync = () => {
+    submit.disabled = !consent.checked || form.getAttribute('aria-busy') === 'true';
+  };
+  consent.addEventListener('change', sync);
+  form.addEventListener('reset', () => queueMicrotask(sync));
+  window.addEventListener('pageshow', sync);
+  sync();
+});
