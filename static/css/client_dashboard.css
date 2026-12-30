@@ -218,37 +218,56 @@
 
 /* Shared dashboard and library cards respond to the space inside each card. */
 .client-hub__gallery-body { container: gallery-body / inline-size }
+.client-hub .gallery-title-row { margin-bottom:0 }
+.client-hub .gallery-title-row h3 { font-size:clamp(18px,5.7cqi,22px); font-weight:750 }
 .gallery-byline {
-  display:flex; align-items:center; gap:9px; margin-top:6px;
+  display:flex; align-items:center; gap:8px; margin-top:0;
   color:var(--ch-muted); font-size:13px; line-height:1.45; overflow-wrap:anywhere;
 }
 .gallery-byline__avatar {
-  position:relative; display:grid; place-items:center; flex:none; width:32px; height:32px;
-  overflow:hidden; border-radius:50%; background:#f6eeeb; color:#76443b; font-size:12px; font-weight:700;
+  position:relative; display:grid; place-items:center; flex:none; width:28px; height:28px;
+  overflow:hidden; border-radius:50%; background:#fce2e2; color:#931919; font-size:12px; font-weight:700;
 }
 .gallery-byline__avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
-.gallery-byline strong, .gallery-byline a.lp-studio-home { color:var(--ch-ink); font-weight:600 }
+.gallery-byline strong, .gallery-byline a.lp-studio-home { color:var(--ch-ink); font-weight:650; text-decoration:none }
 .gallery-byline a.lp-studio-home:is(:hover,:focus-visible) { color:var(--ch-red); text-decoration:underline }
 .client-hub__gallery-body dl.gallery-summary {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:auto 0 0;
   border-top:1px solid var(--ch-line); padding-top:12px; line-height:1.4;
 }
-.client-hub__gallery-body dl.gallery-summary--dated { grid-template-columns:0.7fr 1.1fr 1.25fr }
-.gallery-summary > div { min-width:0; overflow-wrap:anywhere }
-.gallery-summary dt { display:flex; align-items:center; gap:5px; font-weight:500; font-size:12px; color:var(--ch-muted) }
-.gallery-summary i { color:var(--ch-red); font-size:14px }
-.gallery-summary dd { margin:3px 0 0; color:var(--ch-ink); font-weight:700; font-size:13px; text-wrap:balance }
+.client-hub__gallery-body dl.gallery-summary--dated { grid-template-columns:0.78fr 1.16fr 1.26fr }
+.client-hub__gallery-body dl.gallery-summary > div {
+  position:relative; min-width:0; padding-left:26px; overflow-wrap:anywhere;
+}
+.client-hub__gallery-body dl.gallery-summary > div + div { padding-left:36px }
+.gallery-summary dt { font-weight:500; font-size:12px; color:var(--ch-muted) }
+.gallery-summary i { position:absolute; left:2px; top:50%; transform:translateY(-50%); color:var(--ch-red); font-size:17px }
+.gallery-summary div + div i { left:12px }
+.gallery-summary dd { margin:1px 0 0; color:var(--ch-ink); font-weight:700; font-size:14px; text-wrap:balance }
 .client-hub .client-hub__gallery-footer {
-  display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:8px; align-items:stretch;
+  display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:8px; align-items:stretch;
+  border-top:0; padding-top:5px;
 }
 .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) {
   width:100%; min-width:0; min-height:44px; justify-content:center; padding-inline:6px;
   gap:6px; font-size:13px; line-height:1.35; text-align:center; white-space:normal;
 }
-@container gallery-body (max-width:355px) {
-  .gallery-summary dd, .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) { font-size:12px; gap:4px }
+@container gallery-body (max-width:380px) {
+  .gallery-summary dd { font-size:13px }
+  .client-hub__gallery-body dl.gallery-summary--dated > div { padding-left:21px }
+  .client-hub__gallery-body dl.gallery-summary--dated > div + div { padding-left:27px }
+  .gallery-summary--dated i { font-size:15px }
+  .gallery-summary--dated div + div i { left:6px }
+}
+@container gallery-body (max-width:350px) {
+  .gallery-summary--dated dd { font-size:12px }
+  .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) { font-size:12px; gap:4px }
+}
+@container gallery-body (max-width:325px) {
+  .gallery-summary--dated i { display:none }
+  .client-hub__gallery-body dl.gallery-summary--dated > div { padding-left:0 }
+  .client-hub__gallery-body dl.gallery-summary--dated > div + div { padding-left:8px }
 }
 @container gallery-body (max-width:300px) {
-  .gallery-summary--dated i { display:none }
   .client-hub .client-hub__gallery-footer { grid-template-columns:1fr }
 }
