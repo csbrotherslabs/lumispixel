@@ -330,18 +330,8 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                     self.assertTrue(download_info.value.suggested_filename)
                     self.assertEqual(photo_card.locator("[data-download-count]").first.inner_text(), "1")
 
-                    if design == Gallery.DesignTemplate.KIMONO_STANDARD_FILTERABLE:
-                        launcher = "[data-client-qr-open]"
-                    elif design in {
-                        Gallery.DesignTemplate.KIMONO_STORY,
-                        Gallery.DesignTemplate.KIMONO_MASONRY,
-                    }:
-                        launcher = "[data-qr-open]"
-                    else:
-                        # Cinematic hides the stage launcher while browsing photos.
-                        launcher = "[data-open-share]"
-
-                    share_button = page.locator(f"{launcher}:visible").first
+                    share_button = page.locator("[data-nav-share]")
+                    expect(share_button).to_have_count(1)
                     expect(share_button).to_be_visible()
                     share_button.click()
                     share_dialog = page.locator("dialog[data-gallery-panel]")

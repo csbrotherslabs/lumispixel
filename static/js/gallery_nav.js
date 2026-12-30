@@ -20,7 +20,11 @@
       const profile = fragment.content.querySelector('details.lp-gallery-profile');
       if (signal.aborted || !profile) return;
       const avatar = profile.querySelector('[data-default-avatar]');
-      avatar.addEventListener('error', () => { avatar.src = avatar.dataset.defaultAvatar; }, {once:true});
+      const portrait = avatar.cloneNode(false);
+      profile.querySelector('.lp-gallery-identity')?.prepend(portrait);
+      for (const image of [avatar, portrait]) {
+        image.addEventListener('error', () => { image.src = image.dataset.defaultAvatar; }, {once:true});
+      }
       profile.addEventListener('toggle', () => {
         if (!profile.open) {
           profile.querySelectorAll('details').forEach(item => { item.open = false; });

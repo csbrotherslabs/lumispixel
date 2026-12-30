@@ -50,6 +50,7 @@ class SharingInterfaceTests(SimpleTestCase):
             ctx["request"].user = Record(is_authenticated=True, has_client_profile=True,
                 client_profile=Record(profile_photo=Record(url="/avatar.jpg")),
                 get_full_name="Test Client", get_username="client")
+            ctx.update(professional_url="/professional/", professional_active=True)
             account = render_to_string("galleries/components/gallery_account.html", ctx)
         folder = "galleries/" if design == "client_gallery" else "galleries/designs/"
         html = render_to_string(folder + design + ".html", ctx)
@@ -105,7 +106,10 @@ class SharingInterfaceTests(SimpleTestCase):
                     self.fits(p, ".lp-gallery-nav")
                     self.assertEqual(p.get_by_role("link", name="LumisPixel home").get_attribute("href"), reverse("core:index"))
                     self.assertFalse(p.locator("[data-gallery-account]").count())
-                    trigger = p.locator("[data-client-qr-open]:visible,[data-qr-open]:visible,[data-open-share]:visible,[data-qr-toggle]:visible").first
+                    trigger = p.locator("[data-nav-share]")
+                    self.assertEqual(trigger.count(), 1)
+                    self.assertEqual(p.locator("[data-client-qr-open]:visible,[data-qr-open]:visible").count(),
+                                     0 if name == "cinematic" else 1)
                     trigger.click()
                     self.fits(p, "[data-gallery-panel]")
                     self.assertEqual(p.locator(".lp-share-gallery").evaluate(
@@ -192,6 +196,7 @@ class SharingInterfaceTests(SimpleTestCase):
         p, stable = self.display("standard_filterable", 390, native=False)
         p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
         p.locator("[data-client-qr-open]:visible").first.click()
+        self.fits(p, "#lp-share-qr")
         self.assertFalse(p.locator("[data-send-gallery]").is_visible())
         p.click("[data-copy-gallery]")
         self.assertEqual(p.locator("[data-gallery-panel] input[readonly]").input_value(), stable)
@@ -199,7 +204,7 @@ class SharingInterfaceTests(SimpleTestCase):
 
     def test_fallback_gallery(self):
         p, _ = self.display("client_gallery", 390, remaining=None)
-        p.click("[data-client-share-jump]")
+        p.click("[data-nav-share]")
         self.fits(p, "[data-gallery-panel]")
         p.keyboard.press("Escape")
         p.locator("#photo-4 > a").first.click()
@@ -232,6 +237,11 @@ class SharingInterfaceTests(SimpleTestCase):
                                  reverse("accounts:account-settings"))
                 self.assertEqual(panel.locator("form[method=post]").get_attribute("action"), reverse("accounts:logout"))
                 self.assertEqual(panel.get_by_text("Workspace Settings").count(), 0)
+                panel.locator(".lp-switcher__trigger").click()
+                self.fits(p, ".lp-switcher__panel")
+                self.assertTrue(panel.get_by_text("My Professional Space").is_visible())
+                p.keyboard.press("Escape")
+                self.assertTrue(panel.is_visible())
                 p.keyboard.press("Escape")
                 self.assertFalse(panel.is_visible())
                 self.assertTrue(trigger.evaluate("node => node === document.activeElement"))

@@ -48,7 +48,6 @@
     const send = gallery.querySelector('[data-send-gallery]');
     const toggle = gallery.querySelector('[data-toggle-qr]');
     const qr = gallery.querySelector('#lp-share-qr');
-    const card = gallery.querySelector('[data-link-card]');
     const cover = gallery.querySelector('[data-card-image]');
     const meta = key => document.querySelector('meta[property="og:' + key + '"]')?.content;
     gallery.querySelector('[data-card-title]').textContent = meta('title') || 'LumisPixel Gallery';
@@ -58,7 +57,7 @@
       const label = toggle.querySelector('[data-qr-label]');
       if (label) label.textContent = show ? 'Hide QR code' : 'QR code';
       qr.hidden = !show;
-      card.hidden = show;
+      if (show) qr.scrollIntoView({block:'nearest'});
     }
     function record() {
       const form = gallery.querySelector('[data-share-event]');
@@ -83,17 +82,19 @@
           'Sharing unavailable. Copy the link instead.';
       }
     });
-    document.querySelectorAll('[data-nav-share],[data-client-qr-open],[data-qr-open],[data-open-share],[data-qr-toggle],[data-client-share-jump]')
+    document.querySelectorAll('[data-nav-share],[data-client-qr-open],[data-qr-open]')
       .forEach(button => {
         button.setAttribute('aria-haspopup','dialog');
         button.addEventListener('click', () => {
-          showQR(false);
+          const openQR = !button.hasAttribute("data-nav-share");
           gallery.classList.remove('lp-manual');
           if (!cover.hasAttribute('src') && meta('image')) {
             cover.hidden = false;
             cover.src = meta('image');
           }
           gallery.showModal();
+          gallery.scrollTop = 0;
+          showQR(openQR);
         });
       });
   }
