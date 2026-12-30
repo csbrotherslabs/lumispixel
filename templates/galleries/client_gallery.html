@@ -8,7 +8,7 @@
   <title>{% if can_share_gallery and gallery.visibility == "public" and gallery.sharing_preferences.show_title != False %}{{ gallery.name }}{% else %}LumisPixel Gallery{% endif %} | LumisPixel</title>
   <link rel="icon" type="image/png" href="{% static 'img/lumis_favicon_v1.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/lumis_favicon_v1.png' %}">
-  <link rel="stylesheet" href="{% static 'css/client_gallery_delivery.css' %}">
+  <link rel="stylesheet" href="{% static 'css/client_gallery_delivery.css' %}?v=ss1-reactions-2">
 {% include "partials/gallery_social_preview.html" %}<link rel="stylesheet" href="{% static 'css/client_comment_delete.css' %}">
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
