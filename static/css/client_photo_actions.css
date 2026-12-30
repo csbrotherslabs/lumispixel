@@ -10,7 +10,6 @@
 [data-client-photo]:hover .lp-photo-actions,
 [data-client-photo]:focus-within .lp-photo-actions {
   --ink: var(--reaction-ink, #242429);
-  --surface: #fff;
   position: relative;
   inset: auto;
   display: flex;
@@ -25,16 +24,13 @@
   padding: 0;
   border: none;
   border-radius: 0 0 var(--reaction-radius, 10px) var(--reaction-radius, 10px);
-  background: var(--surface);
+  background: #f2f5f9;
+  box-shadow: inset 0 1px #dde4ed;
   opacity: 1;
   transform: none;
   pointer-events: auto;
   transition: none;
   z-index: auto;
-}
-.cp-client [data-client-photo] .lp-photo-actions {
-  --surface: #202125;
-  --ink: #fafafa;
 }
 [data-client-photo] .lp-photo-actions [hidden] { display: none !important; }
 [data-client-photo] .lp-photo-actions > form,
@@ -123,7 +119,7 @@
   /* Reserve the lower 10px of each 44px target in the gutter below
      the visible strip. No hit area extends over the photograph. */
   [data-client-photo] div.lp-photo-actions {
-    box-shadow: 0 1px 4px #241a100f;
+    box-shadow: inset 0 1px #dde4ed, 0 1px 4px #241a100f;
   }
   [data-client-photo] .lp-photo-actions > :is(form, .lp-photo-control) {
     margin-bottom: calc(-1 * var(--reaction-gutter));
