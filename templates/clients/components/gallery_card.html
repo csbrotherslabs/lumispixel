@@ -47,10 +47,12 @@
                 <span>Photography by <strong>{% include "galleries/components/studio_home.html" with name=invitation.studio_name url=invitation.studio_url only %}</strong></span>
               </div>
             </div>
-            <dl class="gallery-summary{% if invitation.gallery.event_date %} gallery-summary--dated{% endif %}">
+            <dl class="gallery-summary{% if invitation.gallery.event_date or invitation.invited_at %} gallery-summary--dated{% endif %}">
               <div><dt><i class="bi bi-images" aria-hidden="true"></i>Photos</dt><dd>{{ invitation.gallery.image_count }}</dd></div>
               {% if invitation.gallery.event_date %}
                 <div><dt><i class="bi bi-calendar3" aria-hidden="true"></i>Event date</dt><dd>{{ invitation.gallery.event_date|date:"M j, Y" }}</dd></div>
+              {% elif invitation.invited_at %}
+                <div><dt><i class="bi bi-people" aria-hidden="true"></i>Invited</dt><dd>{{ invitation.invited_at|date:"M j, Y" }}</dd></div>
               {% endif %}
               <div><dt><i class="bi bi-lock" aria-hidden="true"></i>Access</dt><dd>{% if invitation.gallery.expires_at %}Until {{ invitation.gallery.expires_at|date:"M j, Y" }}{% else %}No expiration{% endif %}</dd></div>
             </dl>
