@@ -49,7 +49,7 @@
 .ss-settings .ss-card small { margin-inline: 16px; }
 
 /* Client Access can be narrow even on a desktop with the studio sidebar. */
-#gallery-access #ca-permissions .lp-permission-groups {
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-permission-groups {
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
 }
 #gallery-access #client-share {
@@ -141,23 +141,23 @@
 #client-access-settings :is(.lp-permission-group + .lp-permission-group,.lp-protection-watermarks,.ss-layout aside)::before {
   content: ""; position: absolute; inset: 0 auto 0 -16px; border-left: var(--rule);
 }
-#gallery-access #ca-permissions .ca-permission-title {
+#gallery-access :is(#ca-permissions,#client-engagement) .ca-permission-title {
   padding: 0; margin: 0 0 8px; background: transparent;
 }
-#ca-permissions .ca-permission-title > svg { display: none; }
+:is(#ca-permissions,#client-engagement) .ca-permission-title > svg { display: none; }
 #gallery-access #client-access-settings h4 { font-size: 17px; line-height: 1.4; margin: 0; }
 /* Override the two-column workspace default inside each permission group. */
-#gallery-access #ca-permissions .lp-toggle-grid { grid-template-columns: minmax(0,1fr); }
-#gallery-access #ca-permissions .lp-toggle-grid,
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid { grid-template-columns: minmax(0,1fr); }
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid,
 #gallery-access #ca-protection .lp-access-fields { display: grid; gap: 0; margin: 8px 0 0; }
-#gallery-access #ca-permissions .lp-toggle-grid > label,
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid > label,
 #gallery-access #ca-protection :is(.ca-date-row,.lp-inline-toggle) {
   min-height: 60px; box-sizing: border-box; align-items: center; padding: 8px 0;
   margin: 0; text-transform: none; letter-spacing: normal; font-size: 15px;
 }
-#gallery-access #ca-permissions .lp-toggle-grid label > span { align-items: center; }
-#gallery-access #ca-permissions .lp-toggle-grid label > span > span:last-child { padding: 0; }
-#gallery-access #ca-permissions .lp-permission-icon,
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid label > span { align-items: center; }
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid label > span > span:last-child { padding: 0; }
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-permission-icon,
 #gallery-access #client-share .ss-settings :is(label,.ss-mark) > i {
   width: 22px; flex: 0 0 22px; background: transparent; font-size: 18px; color: inherit;
 }

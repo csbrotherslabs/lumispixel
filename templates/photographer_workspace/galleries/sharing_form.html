@@ -72,17 +72,37 @@
     </dialog>
     {% include "photographer_workspace/galleries/sharing_settings.html" %}
   </details>
-  <link rel="stylesheet" href="{% static 'css/engagement_settings.css' %}">
+  <link rel="stylesheet" href="{% static 'css/engagement_settings.css' %}?v=2">
   <details open class="ca-box" id="client-engagement">
     <summary><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Engagement visibility</span></summary>
-    <p>Choose which gallery totals visitors can see. Signed-in clients can filter their own activity.</p>
-    <fieldset {% if not editable %}disabled{% endif %}>
-      <legend class="visually-hidden">Engagement visibility</legend>
-      <input type="hidden" name="engagement_settings" value="1">
-      {% for key,label,enabled in engagement_options %}
-        <label><span>{{ label }}</span><input role="switch" type="checkbox" name="engagement_{{ key }}" {% if enabled %}checked{% endif %}></label>
-      {% endfor %}
-    </fieldset>
+    <div class="lp-access-panel__section">
+      <input type="hidden" name="engagement_settings" value="1" {% if not editable %}disabled{% endif %}>
+      <div class="lp-permission-groups">
+        {% for title,rows in engagement_groups %}
+          <section class="lp-permission-group">
+            <div class="ca-permission-title"><h4>{{ title }}</h4></div>
+            <div class="lp-toggle-grid">
+              {% for key,label,enabled in rows %}
+                <label>
+                  <span>
+                    <span class="lp-permission-icon">
+                      {% if key == "personal" %}
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+                      {% else %}
+                        {% include "galleries/components/engagement_icon.html" %}
+                      {% endif %}
+                    </span>
+                    <span>{{ label }}{% if key == "personal" %}<small>Signed-in clients can filter their own activity.</small>{% endif %}</span>
+                  </span>
+                  <input role="switch" type="checkbox" name="engagement_{{ key }}" {% if enabled %}checked{% endif %} {% if not editable %}disabled{% endif %}>
+                  <i aria-hidden="true"></i>
+                </label>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    </div>
   </details>
   </form>
 {% include "photographer_workspace/galleries/social_cards.html" %}

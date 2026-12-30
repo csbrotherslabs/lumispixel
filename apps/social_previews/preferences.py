@@ -108,9 +108,17 @@ def sharing_context(request, gallery, policy):
     eligible = not pending and gallery.visibility == "public" and active(gallery, policy, timezone.now())
     cover = _approved_path(gallery.public_id) if eligible else ""
     example = studio_image(gallery) if eligible and not cover else ""
+    engagement = engagement_visibility(prefs)
+    groups = (
+        ("Gallery activity", ("views", "downloads", "shares")),
+        ("Client interactions", ("favorites", "comments", "personal")),
+    )
     return dict(
         gallery=gallery, policy=policy, prefs=prefs, editable=editable, permissions_pending=pending,
-        engagement_options=[(key, OPTIONS[key], value) for key, value in engagement_visibility(prefs).items()],
+        engagement_groups=[
+            (title, [(key, OPTIONS[key], engagement[key]) for key in keys])
+            for title, keys in groups
+        ],
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
         cover=cover or example, previews_enabled=getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False),
