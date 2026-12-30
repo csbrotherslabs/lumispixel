@@ -41,7 +41,7 @@
 .oa-page :is(.oa-panel,.gd-action)>summary strong {font-size:16px}
 .oa-page :is(.oa-panel summary span span,.gd-action small) {font-size:13px;line-height:1.45}
 .oa-page .oa-mark {width:36px;height:36px;border-radius:11px}
-.oa-page .oa-panel input[type=email] {font-size:16px}
+.oa-page .oa-panel input[type=email] {box-sizing:border-box;height:44px;min-height:44px;padding-block:8px;font-size:16px}
 .oa-page .gd-panel {font-size:14px;line-height:1.5}
 .oa-page .gd-panel p {margin:0}
 .oa-page .gd-panel .gd-status {padding:14px;border-radius:12px;background:#f6f3fc;gap:8px}

@@ -3,7 +3,7 @@
 {% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}
-<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-4">
+<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-5">
 <script src="{% static 'js/client_dashboard.js' %}?v=ownership-4" defer></script>{% endblock %}
 {% block content %}
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
@@ -69,7 +69,7 @@
       {% if is_owner %}
         <p class="oa-note"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Your viewing access stays the same.</span></p>
       {% elif nomination.status == 'pending' %}
-        <details class="oa-panel oa-pending" id="ownership-invitation">
+        <details name="ownership-actions" class="oa-panel oa-pending" id="ownership-invitation">
           <summary><span class="oa-mark"><i class="bi bi-clock" aria-hidden="true"></i></span><span><strong>Pending requests · Ownership invitation</strong><span>Your photographer invited you to share ownership. Accepting gives you a vote on deletion requests. Your viewing access stays the same.</span></span></summary>
           {% if ownership_enabled %}
           <form method="post" class="oa-controls" action="{% url 'galleries:respond_ownership' invitation.pk %}">{% csrf_token %}
@@ -82,7 +82,7 @@
       {% else %}<p class="oa-note"><i class="bi bi-person" aria-hidden="true"></i> You have guest access. Only registered owners can vote on deletion requests.</p>{% endif %}
 
       {% if ownership_enabled and is_owner %}
-      <details class="oa-panel oa-transfer" id="transfer-ownership">
+      <details name="ownership-actions" class="oa-panel oa-transfer" id="transfer-ownership">
           <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}</span><span><strong>Transfer ownership</strong><span>The invited client must accept before the photographer can approve.</span></span></summary>
         {% if outgoing_transfer %}
           <div>{% include "photographer_workspace/components/badge.html" with label=outgoing_transfer.get_status_display variant="info" only %}
@@ -95,8 +95,8 @@
           </form>
         {% endif %}
       </details>
-      <details class="oa-panel oa-{% if current_request %}pending{% else %}leave{% endif %}" id="relinquish-ownership">
-          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="leave" only %}</span><span><strong>{% if current_request %}Pending requests{% else %}Give up ownership{% endif %}</strong><span>{% if current_request %}{% if outgoing_transfer %}Transfer · {{ outgoing_transfer.get_status_display }}. {% else %}Request pending review. {% endif %}You remain an owner until the photographer completes the review.{% elif owner_count == 1 %}You’re the only owner. A replacement must accept before the photographer can release you from ownership.{% else %}Ask the photographer to remove your ownership. At least one eligible owner must remain.{% endif %}</span></span></summary>
+      <details name="ownership-actions" class="oa-panel oa-{% if current_request %}pending{% else %}leave{% endif %}" id="relinquish-ownership">
+          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="leave" only %}</span><span><strong>{% if current_request %}Pending requests{% else %}Give up ownership{% endif %}</strong><span>{% if current_request %}{% if outgoing_transfer %}Transfer · {{ outgoing_transfer.get_status_display }}. {% else %}Request pending review. {% endif %}You remain an owner until the photographer completes the review.{% elif owner_count == 1 %}As the sole owner, you need a replacement before your photographer can approve this request.{% else %}Ask the photographer to remove your ownership. At least one eligible owner must remain.{% endif %}</span></span></summary>
         {% if current_request %}
           <form method="post" action="{% url 'galleries:withdraw_ownership_relinquishment' invitation.pk current_request.pk %}">{% csrf_token %}
             <label><input type="checkbox" name="confirm" value="yes" required> Withdraw my request and any replacement proposal.</label>
@@ -113,7 +113,7 @@
 
       {% if ownership_enabled %}
         {% for transfer in incoming_transfers %}
-        <details class="oa-panel oa-pending" id="incoming-{{ transfer.pk }}">
+        <details name="ownership-actions" class="oa-panel oa-pending" id="incoming-{{ transfer.pk }}">
           <summary><span class="oa-mark"><i class="bi bi-clock" aria-hidden="true"></i></span><span><strong>Ownership transfer invitation · {{ transfer.get_status_display }}</strong><span>Accepting records your consent. The photographer must approve the transfer before ownership changes.</span></span></summary>
           {% if transfer.status == 'pending' %}
             <form class="oa-controls" method="post" action="{% url 'galleries:respond_ownership_transfer' invitation.pk transfer.pk %}">{% csrf_token %}
@@ -132,7 +132,7 @@
         </details>
         {% endfor %}
         {% if not is_owner %}
-        <details class="oa-panel oa-danger" id="remove-access">
+        <details name="ownership-actions" class="oa-panel oa-danger" id="remove-access">
           <summary><span class="oa-mark"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></span><span><strong>Remove from my account</strong><span>This ends your invited access and invalidates your invitation links. It does not delete photographs or affect other clients. Public galleries may still be accessible publicly. Ask your photographer for a new invitation if you change your mind.</span></span></summary>
           <form method="post" action="{% url 'galleries:remove_personal_access' invitation.pk %}">{% csrf_token %}
             <label><input type="checkbox" name="confirm" value="yes" required> I understand that my invited access will end.</label>
