@@ -3,8 +3,10 @@
     {% if account_panel_id == "gallery-account-panel" %}
     <div class="lp-gallery-identity">
         <div>
-            <strong>{{ request.user.get_full_name|default:request.user.get_username }}</strong>
-            {% if request.user.email and request.user.get_full_name %}<small>{{ request.user.email }}</small>{% endif %}
+            {% with name=request.user.get_full_name email=request.user.email %}
+            <strong>{% if name %}{{ name }}{% elif email %}My account{% else %}{{ request.user.get_username }}{% endif %}</strong>
+            {% if email %}<small title="{{ email }}">{{ email }}</small>{% endif %}
+            {% endwith %}
         </div>
     </div>
     {% else %}

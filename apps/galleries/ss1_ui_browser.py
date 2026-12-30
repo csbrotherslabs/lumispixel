@@ -28,7 +28,7 @@ class SharingInterfaceTests(SimpleTestCase):
         cls.jpeg = buffer.getvalue()
 
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
-                download=True, file_sharing=True, target="", accent="#285B44", signed_in=False):
+                download=True, file_sharing=True, target="", accent="#285B44", signed_in=False, empty=False, cover=True):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
         request = RequestFactory().get("/")
         stable = share_url(request, key)
@@ -37,7 +37,7 @@ class SharingInterfaceTests(SimpleTestCase):
         gallery = Record(name="Michael & Sarah — The Wedding", visibility="public", public_id=key,
                          status="published", archived_at=None, deleted_at=None, expires_at=None,
                          permissions=policy, photographer=Record(business_name="Samuel Photography"),
-                         cover_image=True, cover_desktop_url="/cover.jpg", cover_mobile_url="/cover.jpg")
+                         cover_image=cover, cover_desktop_url="/desktop.jpg", cover_mobile_url="/mobile.jpg")
         if not file_sharing:
             gallery.sharing_preferences = Record(allow_photo_sharing=False, show_title=False)
         ctx = dict(request=RequestFactory().get("/"), gallery=gallery, gallery_brand="Samuel Photography",
@@ -46,10 +46,12 @@ class SharingInterfaceTests(SimpleTestCase):
                    access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
                    csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
                    photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
+        if empty:
+            ctx.update(photos=[], gallery_photo_total=0, albums=[])
         if signed_in:
             ctx["request"].user = Record(is_authenticated=True, has_client_profile=True,
                 client_profile=Record(profile_photo=Record(url="/avatar.jpg")),
-                get_full_name="Test Client", get_username="client")
+                email="a-long-account-email-address@example.com", get_full_name="Test Client", get_username="client")
             ctx.update(professional_url="/professional/", professional_active=True)
             account = render_to_string("galleries/components/gallery_account.html", ctx)
         folder = "galleries/" if design == "client_gallery" else "galleries/designs/"
@@ -297,3 +299,28 @@ class SharingInterfaceTests(SimpleTestCase):
         p.click("[data-viewer-share]")
         p.click('[data-photo-share-action="send"]')
         self.assertEqual(p.evaluate("shared"), [["files"]])
+
+    def test_responsive_cover_and_qr_layout(self):
+        for design in ("standard_filterable", "story", "masonry", "cinematic"):
+            p, _ = self.display(design, 1440)
+            for width, filename in ((1440, "desktop.jpg"), (320, "mobile.jpg")):
+                p.set_viewport_size({"width": width, "height": 760})
+                p.wait_for_function("""filename => Array.from(document.querySelectorAll(
+                    '[data-gallery-cover-zoom]')).some(el => el.clientWidth &&
+                    getComputedStyle(el).backgroundImage.includes(filename))""", arg=filename)
+            p.click("[data-nav-share]")
+            p.click("[data-toggle-qr]")
+            self.fits(p, "#lp-share-qr")
+            png, svg = p.locator("#lp-share-qr a").all()
+            self.assertAlmostEqual(png.bounding_box()["width"], svg.bounding_box()["width"], delta=1)
+            self.assertEqual(png.get_attribute("download"), "gallery-qr.png")
+            self.assertEqual(svg.get_attribute("download"), "gallery-qr.svg")
+            p.close()
+
+    def test_empty_gallery_without_cover(self):
+        for design in ("standard_filterable", "story", "masonry", "client_gallery"):
+            p, _ = self.display(design, 390, empty=True, cover=False)
+            self.fits(p, ".lp-gallery-empty")
+            self.assertFalse(p.locator("[data-filter=all]:visible").count())
+            self.assertTrue(p.locator("[data-nav-share]").is_visible())
+            p.close()

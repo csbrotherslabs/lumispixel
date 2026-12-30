@@ -680,12 +680,13 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(grid).to_have_css('column-count', '2')
                 expect(toolbar.get_by_role('link', name='Download', exact=False)).to_have_attribute(
                     'href', reverse('galleries:client_gallery_download_all', args=['toolbar-test-token']))
-                toolbar.get_by_role('button', name='Share', exact=True).click()
+                expect(toolbar.get_by_role('button', name='Share', exact=True)).to_have_count(0)
+                self.page.locator('[data-nav-share]').click()
                 dialog = self.page.locator('[data-gallery-panel]')
                 expect(dialog).to_be_visible()
                 dialog.get_by_role('button', name='QR code', exact=True).click()
                 expect(dialog.locator('#lp-share-qr img')).to_be_visible()
-                expect(dialog.get_by_role('link', name='Download QR')).to_have_attribute(
+                expect(dialog.get_by_role('link', name='Download PNG')).to_have_attribute(
                     'href', re.compile('^data:image/png;base64,'))
                 dialog.get_by_role('button', name='Close sharing', exact=True).click()
                 expect(dialog).not_to_be_visible()

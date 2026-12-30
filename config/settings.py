@@ -261,6 +261,7 @@ CELERY_TASK_ROUTES = {
     "apps.automation.tasks.*": {"queue": "automation"},
     "apps.social_previews.tasks.*": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_photo_derivatives": {"queue": "media"},
+    "apps.galleries.tasks.reconcile_gallery_covers": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_cover_derivatives": {"queue": "media"},
     "apps.visual_search.tasks.process_face_index_job": {"queue": "visual_index"},
     "apps.visual_search.semantic_tasks.index_semantic_photo": {"queue": "visual_index"},
@@ -310,6 +311,13 @@ CELERY_BEAT_SCHEDULE = {
     "cleanup-stale-gallery-multipart-uploads": {"task": "apps.galleries.tasks.cleanup_stale_gallery_multipart_uploads", "schedule": 3600.0},
     "cleanup-gallery-storage-objects": {"task": "apps.galleries.tasks.cleanup_gallery_storage_objects", "schedule": 3600.0},
 }
+GALLERY_COVER_RECONCILIATION_ENABLED = env_bool("GALLERY_COVER_RECONCILIATION_ENABLED", False)
+if GALLERY_COVER_RECONCILIATION_ENABLED:
+    CELERY_BEAT_SCHEDULE["reconcile-gallery-covers"] = {
+        "task": "apps.galleries.tasks.reconcile_gallery_covers",
+        "schedule": 21600.0, "options": {"expires": 1800},
+    }
+
 if SOCIAL_PREVIEWS_ENABLED:
     CELERY_BEAT_SCHEDULE["reconcile-social-previews"] = {
         "task": "apps.social_previews.tasks.reconcile", "schedule": 21600.0, "options": {"expires": 1800},

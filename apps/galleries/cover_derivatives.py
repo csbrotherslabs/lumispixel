@@ -16,13 +16,18 @@ def cover_media_name(gallery):
     return f"galleries/covers-v2/{gallery.pk}/originals/{digest}.jpg"
 
 
+def missing_cover_variants(gallery, storage):
+    """Check the same versioned keys used for delivery, without reading the original."""
+    name = cover_media_name(gallery)
+    keys = {kind: derivative_name(name, kind) for kind in COVER_VARIANTS}
+    return {kind: key for kind, key in keys.items() if not storage.exists(key)}
+
+
 def generate_cover_derivatives(gallery):
     if not gallery.cover_image:
         return False
     storage = gallery_photo_storage()
-    name = cover_media_name(gallery)
-    missing = {kind: derivative_name(name, kind) for kind in COVER_VARIANTS
-               if not storage.exists(derivative_name(name, kind))}
+    missing = missing_cover_variants(gallery, storage)
     if not missing:
         return True
     with gallery.cover_image.open("rb") as source:
