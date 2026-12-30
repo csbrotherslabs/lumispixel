@@ -1,5 +1,4 @@
-{% load static client_footer %}
-{% use_client_footer as client_footer_enabled %}
+{% load static %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -15,7 +14,7 @@
     .primary{background:#fff;color:#111827}.muted{color:#d1d5db}
     label{display:block;margin:18px 0}#message{min-height:1.5em}
   </style>
-  {% if client_footer_enabled %}<link rel="stylesheet" href="{% static 'css/client_footer.css' %}">{% endif %}
+  {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/client_footer.css' %}">{% endif %}
 </head>
 <body>
 <main>
@@ -38,7 +37,7 @@
 <p class="muted">Withdrawal prevents subsequent authorized selfie searches. It does not automatically delete photographs owned by photographers.</p>
 </section>
 </main>
-{% if client_footer_enabled %}{% include "clients/components/footer.html" %}{% endif %}
+{% if request.user.is_authenticated %}{% include "clients/components/footer.html" %}{% endif %}
 <script>
 (function () {
   const endpoint = "{% url 'visual_search:selfie-permission' %}";

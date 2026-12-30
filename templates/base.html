@@ -1,7 +1,15 @@
-{% load client_footer public_responsive static social_preview premium_navigation public_performance_tags %}
+{% load public_responsive static social_preview premium_navigation public_performance_tags %}
 {% social_preview as social %}
 {% premium_navigation request as premium_nav %}
-{% use_client_footer as client_footer_enabled %}
+{% if request.user.is_authenticated %}
+    {% if client_dashboard_shell or request.resolver_match.view_name == "clients:setup-dashboard" or request.resolver_match.view_name == "clients:client_setup_dashboard" or request.resolver_match.view_name == "clients:onboarding-welcome" or request.resolver_match.view_name == "clients:onboarding-profile" or request.resolver_match.view_name == "clients:onboarding-how-it-works" %}
+        {% firstof "yes" as client_footer_enabled %}
+    {% elif request.resolver_match.view_name == "accounts:account-settings" or request.resolver_match.view_name == "notifications:index" %}
+        {% if request.user.last_active_workspace == "client" %}
+            {% if request.user.is_client or request.user.has_client_profile %}{% firstof "yes" as client_footer_enabled %}{% endif %}
+        {% endif %}
+    {% endif %}
+{% endif %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
