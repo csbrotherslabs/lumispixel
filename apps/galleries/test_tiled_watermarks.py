@@ -205,76 +205,37 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         if dense.count() and dense.first.is_visible():
                             dense.first.click()
                     card.scroll_into_view_if_needed()
-                    if width == 1440:
-                        self.page.mouse.move(0, 0)
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
-                        expect(card.locator('.lp-photo-actions')).to_have_css('pointer-events', 'none')
-                        card.hover(position={'x': 5, 'y': 5})
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
-                        self.page.mouse.move(0, 0)
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
-                        card.locator('[data-full-view]').focus()
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
-                        card.hover(position={'x': 5, 'y': 5})
-                    else:
-                        self.page.mouse.move(0, 0)
                     dock = card.locator('.lp-photo-actions')
+                    self.page.mouse.move(0, 0)
                     expect(dock).to_have_css('opacity', '1')
-                    expect(dock).to_have_css('background-color', 'rgba(0, 0, 0, 0)' if width == 390 else 'rgba(25, 25, 25, 0.9)')
-                    if width == 390:
-                        expect(dock).to_have_css('border-top-color', 'rgb(255, 255, 255)')
-                        expect(dock).to_have_css('width', '40px')
-                    expect(dock).to_have_css('flex-direction', 'column')
-                    controls = dock.locator('.lp-photo-control')
-                    expect(controls).to_have_count(4)
-                    expect(dock.locator('[data-favorite-count]')).to_have_text('12')
-                    expect(dock.locator('[data-download-count]')).to_have_text('8')
-                    expect(dock.locator('[data-comment-count]')).to_have_text('0')
-                    expect(dock.locator('[data-view-count]')).to_have_text('17')
-                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(255, 82, 122)' if width == 390 else 'rgb(251, 139, 156)')
+                    expect(dock).to_have_css('pointer-events', 'auto')
+                    expect(dock).to_have_css('flex-direction', 'row')
+                    background = 'rgb(32, 33, 37)' if design == 'cinematic' else 'rgb(255, 255, 255)'
+                    ink = 'rgb(250, 250, 250)' if design == 'cinematic' else 'rgb(36, 36, 41)'
+                    for hovered in (False, True):
+                        if hovered:
+                            card.hover(position={'x': 5, 'y': 5})
+                        expect(dock).to_have_css('background-color', background)
+                        image = card.locator('a > img').first.bounding_box()
+                        panel = dock.bounding_box()
+                        self.assertLess(panel['height'], 60)
+                        self.assertAlmostEqual(panel['y'], image['y'] + image['height'], delta=1)
+                        self.assertAlmostEqual(panel['x'], image['x'], delta=1)
+                        self.assertAlmostEqual(panel['width'], image['width'], delta=1)
+                        self.assertTrue(dock.evaluate('el => el.scrollWidth <= el.clientWidth'))
                     expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
-                    # Responsive sizing must track the actual tile, not just the viewport.
-                    geometry = dock.evaluate("""el => {
-                        const card = el.closest('[data-client-photo]');
-                        const style = getComputedStyle(card);
-                        const bounds = card.getBoundingClientRect();
-                        const panel = el.getBoundingClientRect();
-                        return {
-                            width: parseFloat(style.width) -
-                                (style.boxSizing === 'border-box' ?
-                                ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
-                                    .reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0),
-                            right: bounds.left + card.clientLeft + card.clientWidth - panel.right,
-                            bottom: bounds.top + card.clientTop + card.clientHeight - panel.bottom,
-                        };
-                    }""")
-                    compact = geometry['width'] <= 180
-                    inset = 5 if compact or width == 390 else 12
-                    expect(dock).to_have_css('right', f'{inset}px')
-                    expect(dock).to_have_css('bottom', f'{inset}px')
-                    expect(dock).to_have_css('border-radius', '10px' if width == 390 else ('12px' if compact else '18px'))
-                    for control in controls.all():
-                        expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
-                        expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
-                        expect(control).to_have_css('height', '40px' if width == 390 else ('36px' if compact else '66px'))
-                        expect(control).to_have_css('row-gap', '1px' if width == 390 else ('3px' if compact else '6px'))
-                        expect(control.locator('svg')).to_have_css('width', '16px' if width == 390 else ('18px' if compact else '26px'))
-                        self.assertGreaterEqual(control.bounding_box()['height'], 36)
-                        if width == 390:
-                            expect(control.locator('.lp-photo-control__circle')).to_have_css('background-color', 'rgba(25, 25, 25, 0.8)')
-                            expect(control.locator('.lp-photo-control__count')).to_have_css('font-size', '12px')
-                        for part in (control.locator('svg'), control.locator('.lp-photo-control__count')):
-                            part_box = part.bounding_box()
-                            panel_box = dock.bounding_box()
-                            self.assertAlmostEqual(part_box['x'] + part_box['width'] / 2,
-                                                   panel_box['x'] + panel_box['width'] / 2,
-                                                   delta=1)
-                    card_box, dock_box = card.bounding_box(), dock.bounding_box()
-                    self.assertGreaterEqual(dock_box['x'], card_box['x'])
-                    self.assertGreaterEqual(dock_box['y'], card_box['y'])
-                    self.assertAlmostEqual(geometry['right'], inset, delta=1)
-                    self.assertAlmostEqual(geometry['bottom'], inset, delta=1)
-                    # All controls remain reachable even when the dock has to scroll.
+                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(243, 63, 118)')
+                    counts = dict(favorite='12', download='8', share='0', comment='0', view='17')
+                    expect(dock.locator('.lp-photo-control')).to_have_count(len(counts))
+                    for key, value in counts.items():
+                        count = dock.locator(f'[data-{key}-count]')
+                        expect(count).to_have_text(value)
+                        expect(count).to_have_css('color', ink)
+                        control = count.locator('..')
+                        expect(control.locator('svg')).to_have_css('width', '18px')
+                        self.assertGreaterEqual(control.bounding_box()['height'], 44)
+                        direction = 'row' if width >= 769 and panel['width'] >= 260 else 'column'
+                        expect(control).to_have_css('flex-direction', direction)
                     view = dock.get_by_role('button', name='View photo full screen', exact=True)
                     view.focus()
                     self.page.keyboard.press('Shift+Tab')
@@ -382,7 +343,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             actions = card.locator('.sf-photo__actions')
             if width == 1440:
                 self.page.mouse.move(0, 0)
-                expect(actions).to_have_css('opacity', '0')
+                expect(actions).to_have_css('opacity', '1')
             card.hover()
             expect(actions).to_have_css('opacity', '1')
             expect(actions).to_be_visible()
