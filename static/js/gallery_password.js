@@ -24,12 +24,6 @@
   const custom = panel.querySelector('[data-gp-custom]');
   const regenerate = panel.querySelector('[data-gp-generate]');
   const help = panel.querySelector('#gp-help');
-  const bar = panel.closest('.ca')?.querySelector('.ca-save');
-  if (bar && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      bar.classList.toggle('gp-inline-visible', entry.isIntersecting && entry.intersectionRatio >= .95);
-    }, {threshold: .95}).observe(panel.querySelector('.gp-buttons'));
-  }
 
   function changed() {
     const required = !field.disabled && (field.value.trim() !== field.value || field.value.length < 15);
