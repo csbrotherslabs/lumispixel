@@ -1,6 +1,7 @@
-{% load public_responsive static social_preview premium_navigation public_performance_tags %}
+{% load client_footer public_responsive static social_preview premium_navigation public_performance_tags %}
 {% social_preview as social %}
 {% premium_navigation request as premium_nav %}
+{% use_client_footer as client_footer_enabled %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -64,6 +65,7 @@
     <link rel="stylesheet" href="{% static 'css/swiper_arrow_override.css' %}">
     <link rel="stylesheet" href="{% static 'css/ai_panel_prism_image.css' %}">
     {% endif %}
+    {% if client_footer_enabled %}<link rel="stylesheet" href="{% static 'css/client_footer.css' %}">{% endif %}
     {% block extra_css %}{% endblock %}
     {% if not premium_nav.lean_assets %}
     <link rel="stylesheet" href="{% static 'css/homepage_hero_render_fix.css' %}">
@@ -126,12 +128,16 @@
         {% block content %}{% endblock %}
     </main>
 
+    {% if client_footer_enabled %}
+    {% include "clients/components/footer.html" %}
+    {% else %}
     {% block footer %}{% if premium_nav.enabled %}{% include "partials/premium_public_footer.html" %}{% else %}{% include "partials/footer.html" %}{% endif %}{% endblock %}
 
     <div class="totop"{% if premium_nav.lean_scripts %} data-lpp-back-to-top hidden{% endif %}>
         <a href="#" aria-label="Back to top"><i class="bi bi-chevron-up" aria-hidden="true"></i></a>
     </div>
 
+    {% endif %}
     {% if not premium_nav.lean_scripts %}
     {{ marketing_pricing_plans|json_script:"marketing-pricing-data" }}
     <script src="{% static 'js/jquery-3.6.0.min.js' %}"></script>

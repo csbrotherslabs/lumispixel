@@ -1,0 +1,43 @@
+{% load static %}
+<footer class="client-footer" aria-label="LumisPixel">
+  <div class="client-footer__inner">
+    <div class="client-footer__brand">
+      <a href="{% url 'core:index' %}" aria-label="LumisPixel home"><img src="{% static 'img/lumis_favicon_v1.png' %}" width="30" height="30" alt="">LumisPixel</a>
+      <a href="#top" aria-label="Back to top">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" opacity=".55"/><path d="M12 18V6m-5 5 5-5 5 5"/></svg>
+      </a>
+    </div>
+    <nav aria-label="Client footer">
+      <details name="client-footer-links">
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m17 7-3 7-7 3 3-7z"/></svg>Explore LumisPixel</summary>
+        <div>
+          <a href="{% url 'core:about' %}">About us</a>
+          <a href="{% url 'core:our_story' %}">Our story</a>
+          <a href="{% url 'core:pricing' %}">Pricing</a>
+          <a href="{% url 'galleries:client_galleries' %}">Gallery</a>
+          <a href="{% url 'core:products' %}">Products &amp; services</a>
+          <a href="{% url 'core:business_hub_booking_calendar' %}">Booking</a>
+          <a href="{% url 'core:blog' %}">Recent posts</a>
+          <a href="{% url 'core:release_notes' %}">Latest news</a>
+        </div>
+      </details>
+      <details name="client-footer-links">
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 12h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2zm-2 7q0 3-6 3"/></svg>Help &amp; support</summary>
+        <div>
+          <a href="{% url 'core:help_center' %}">Help center</a>
+          <a href="{% url 'core:terms_of_service' %}">Terms of service</a>
+          <a href="{% url 'core:accessibility' %}">Accessibility</a>
+          <a href="{% url 'core:cookie_policy' %}">Cookie policy</a>
+        </div>
+      </details>
+    </nav>
+    <div class="client-footer__links">
+      <div><a href="{% url 'core:contact' %}">Contact us</a><span aria-hidden="true">·</span><a href="{% url 'core:privacy_policy' %}">Privacy policy</a></div>
+      <div>
+        <a href="https://www.instagram.com/" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".5"/></svg></a>
+        <a href="https://www.facebook.com/" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M11 22v-8H8v-3h3V9q0-5 6-4v3q-3-.5-3 1v2h3l-.5 3H14v8Z"/></svg></a>
+      </div>
+    </div>
+    <small>© {% now "Y" %} LumisPixel. All rights reserved.</small>
+  </div>
+</footer>
