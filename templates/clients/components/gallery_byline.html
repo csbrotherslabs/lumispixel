@@ -1,9 +1,10 @@
+{% firstof invitation.studio_name invitation.gallery.photographer.business_name invitation.gallery.photographer.display_name invitation.gallery.photographer.user.display_name "Photographer" as credit %}
 <div class="gallery-byline">
   <span class="gallery-byline__avatar" aria-hidden="true">
-    {{ invitation.studio_initials }}
+    {% firstof invitation.studio_initials credit|first|upper %}
     {% if invitation.studio_portrait_url %}
       <img data-studio-portrait src="{{ invitation.studio_portrait_url }}" alt="" loading="lazy" decoding="async">
     {% endif %}
   </span>
-  <span>Photography by <strong>{% include "galleries/components/studio_home.html" with name=invitation.studio_name url=invitation.studio_url only %}</strong></span>
+  <span>Photography by <strong>{% include "galleries/components/studio_home.html" with name=credit url=invitation.studio_url only %}</strong></span>
 </div>

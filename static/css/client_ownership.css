@@ -36,13 +36,11 @@
 .oa-page .oa-counts i {color:var(--ch-red)}
 .oa-page :is(.oa-management,.gd-heading) h2 {font-size:20px;font-weight:750;margin:0}
 .oa-page .oa-management .oa-note {margin:0;gap:8px;align-items:baseline;font-size:13px}
-.oa-page .oa-management>.oa-panel {margin:0;border-radius:13px}
 .oa-page :is(.oa-panel,.gd-action)>summary {align-items:center;gap:12px;padding:15px}
 .oa-page :is(.oa-panel,.gd-action)>summary::after {margin:0}
 .oa-page :is(.oa-panel,.gd-action)>summary strong {font-size:16px}
 .oa-page :is(.oa-panel summary span span,.gd-action small) {font-size:13px;line-height:1.45}
 .oa-page .oa-mark {width:36px;height:36px;border-radius:11px}
-.oa-page .oa-management details[open] {border-color:var(--accent)}
 .oa-page .oa-panel input[type=email] {font-size:16px}
 .oa-page .gd-panel {font-size:14px;line-height:1.5}
 .oa-page .gd-panel p {margin:0}
@@ -75,4 +73,31 @@
   .oa-page .gd-panel .gd-photos {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .oa-page .gd-panel .gd-form .gd-photos {grid-template-columns:repeat(2,minmax(0,1fr))}
   .oa-page .gd-panel .gd-heading {gap:7px}
+}
+
+/* Compact ownership actions and gallery shortcuts. */
+.oa-page .oa-overview:has(.gallery-options[open]) {overflow:visible;position:relative;z-index:3}
+.oa-page .gallery-title-row {min-height:32px}
+.oa-page .gallery-options summary {top:-6px;right:-6px}
+.oa-page .gallery-byline a {overflow-wrap:anywhere}
+.oa-page .gallery-byline a span {white-space:nowrap;color:var(--ch-red)}
+.oa-page .oa-management-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.oa-page .oa-management-heading h2 {margin:0;letter-spacing:-.025em}
+.oa-management-heading>span {font:700 12px/1.35 var(--lp-font-sans);border-radius:999px;padding:4px 10px;color:#07643e;background:#e4f6ed}
+.oa-page .oa-management>.oa-panel {margin:0;border:0;border-top:1px solid var(--ch-line);border-radius:0;box-shadow:none}
+.oa-page .oa-management>.oa-panel+.oa-panel {margin-top:-12px}
+.oa-page .oa-management>.oa-panel:last-child {border-bottom:1px solid var(--ch-line)}
+.oa-page .oa-management>.oa-panel>summary {padding:12px 4px;align-items:center;gap:12px}
+.oa-page .oa-management>.oa-panel>summary::after {margin:0}
+.oa-page .oa-management>.oa-panel>summary strong {margin:0}
+.oa-page .oa-management>.oa-panel:not([open]):is(#transfer-ownership,#relinquish-ownership) summary strong+span {display:none}
+.oa-page .oa-management>.oa-panel[open]>summary {align-items:start;background:transparent}
+.oa-page .oa-management>.oa-panel[open]>summary::after {margin-top:8px}
+.oa-page .oa-management>.oa-panel[open] summary strong+span {display:block;margin-top:4px}
+.oa-page .oa-management>.oa-panel>form {margin:0;padding:0 4px 16px;background:transparent;gap:12px}
+.oa-page .oa-management>.oa-panel form .lp-button {width:100%;min-height:44px}
+.oa-page .oa-management .oa-panel>summary:focus-visible {outline:2px solid var(--ch-red);outline-offset:1px}
+@media(max-width:360px){
+  .oa-page .oa-management-heading h2 {font-size:16px}
+  .oa-management-heading>span {font-size:11px;padding:4px 7px}
 }

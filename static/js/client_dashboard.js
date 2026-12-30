@@ -40,6 +40,21 @@
   document.addEventListener('click', dismissOutside, true);
   document.addEventListener('focusin', dismissOutside);
   for (const menu of menus) {
+    if (menu.closest('.oa-page')) {
+      menu.addEventListener('click', event => {
+        const link = event.target.closest('a[href^="#"]');
+        if (!link) return;
+        const target = document.getElementById(link.hash.slice(1));
+        if (!target) return;
+        menu.open = false;
+        if (target.matches('details.oa-panel')) {
+          target.open = true;
+          target.querySelector('summary').focus({preventScroll: true});
+        } else {
+          target.focus({preventScroll: true});
+        }
+      });
+    }
     menu.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !menu.open) return;
       event.preventDefault();

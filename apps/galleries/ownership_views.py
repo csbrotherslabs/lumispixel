@@ -77,10 +77,13 @@ def nominate_owner(request, gallery_id, invitation_id):
 @require_GET
 @never_cache
 def ownership_review(request, invitation_id):
+    from apps.clients.models import ClientGalleryArchive
     from apps.clients.views import _prepare_gallery_cards
+    from django.db.models import Exists, OuterRef
 
     scoped = available_invitations_for_user(request.user).filter(pk=invitation_id)
-    cards = _prepare_gallery_cards(scoped[:1])
+    archived = ClientGalleryArchive.objects.filter(user=request.user, gallery_id=OuterRef("gallery_id"))
+    cards = _prepare_gallery_cards(scoped.annotate(is_archived=Exists(archived))[:1])
     if not cards or not _available(cards[0].gallery, request.user):
         raise Http404
     invitation = cards[0]

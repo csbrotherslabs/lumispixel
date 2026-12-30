@@ -3,8 +3,8 @@
 {% block body_class %}{{ block.super }} lumis-client-dashboard-page{% endblock %}
 {% block title %}Gallery ownership | LumisPixel{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}">{% include "galleries/_ownership_assets.html" %}
-<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-3">
-<script src="{% static 'js/client_dashboard.js' %}" defer></script>{% endblock %}
+<link rel="stylesheet" href="{% static 'css/client_ownership.css' %}?v=ss1-4">
+<script src="{% static 'js/client_dashboard.js' %}?v=ownership-4" defer></script>{% endblock %}
 {% block content %}
 <section class="client-hub gd-shell oa-page" aria-labelledby="oa-title">
   <div class="container client-hub__container">
@@ -22,9 +22,33 @@
                    data-cover-zoom="{{ invitation.gallery.cover_zoom|default:100 }}">{% endif %}{% endwith %}
         </div>
         <div class="oa-identity client-hub__gallery-body">
+          <div class="gallery-title-row">
           <div class="gallery-labels">
             <span class="client-hub__gallery-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ invitation.gallery.get_visibility_display|default:"Private" }}{% if invitation.is_archived %} · Archived{% endif %}</span>
             <span class="gallery-role{% if is_owner %} gallery-role--owner{% endif %}">{% if is_owner %}Owner{% else %}Guest{% endif %}</span>
+          </div>
+          <details class="gallery-options">
+            <summary aria-label="Gallery actions for {{ invitation.gallery.name }}"><span aria-hidden="true">•••</span></summary>
+            <div class="gallery-options__list">
+              <a href="#gallery-details"><i class="bi bi-info-circle" aria-hidden="true"></i>View gallery details</a>
+              <a href="#manage-ownership"><i class="bi bi-person-circle" aria-hidden="true"></i>{% if is_owner %}Manage ownership{% else %}Manage access{% endif %}</a>
+              {% if is_owner and ownership_enabled %}
+                <a href="#transfer-ownership">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}Transfer ownership</a>
+                <a href="#relinquish-ownership">{% include "clients/components/ownership_icon.html" with icon="leave" only %}{% if current_request %}Pending requests{% else %}Give up ownership{% endif %}</a>
+              {% endif %}
+              {% if request.user.has_client_profile and request.user.client_profile.onboarding_completed %}
+                <form method="post" action="{% url 'clients:gallery-archive' invitation.pk %}">{% csrf_token %}
+                  <input type="hidden" name="source" value="library">
+                  <button type="submit" class="gallery-options__archive" name="action" value="{% if invitation.is_archived %}restore{% else %}archive{% endif %}">{% include "clients/components/ownership_icon.html" with icon="archive" only %}{% if invitation.is_archived %}Restore gallery{% else %}Archive gallery{% endif %}</button>
+                </form>
+              {% endif %}
+              {% if is_owner and deletion %}
+                <a class="gallery-options__danger" href="#gallery-deletion">{% include "clients/components/ownership_icon.html" with icon="delete" only %}{% if deletion.pk %}Review removal request{% else %}Request gallery deletion{% endif %}</a>
+              {% elif not is_owner and ownership_enabled %}
+                <a class="gallery-options__danger" href="#remove-access"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Remove from my account</a>
+              {% endif %}
+            </div>
+          </details>
           </div>
           <h2 id="oa-gallery">{{ invitation.gallery.name }}</h2>
           {% include "clients/components/gallery_byline.html" %}
@@ -38,9 +62,12 @@
     </div>
 
     <div id="manage-ownership" class="lp-card oa-management" tabindex="-1">
-      <h2>{% if is_owner %}Manage ownership{% else %}Manage access{% endif %}</h2>
+      <div class="oa-management-heading">
+        <h2>{% if is_owner %}Manage ownership{% else %}Manage access{% endif %}</h2>
+        {% if is_owner %}<span>{% if owner_count == 1 %}Sole owner{% else %}Co-owner{% endif %}</span>{% endif %}
+      </div>
       {% if is_owner %}
-        <p class="oa-note"><i class="bi bi-shield-check" aria-hidden="true"></i><span>You are a registered client owner. Changing ownership keeps your viewing access intact.</span></p>
+        <p class="oa-note"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Your viewing access stays the same.</span></p>
       {% elif nomination.status == 'pending' %}
         <details class="oa-panel oa-pending" id="ownership-invitation">
           <summary><span class="oa-mark"><i class="bi bi-clock" aria-hidden="true"></i></span><span><strong>Pending requests · Ownership invitation</strong><span>Your photographer invited you to share ownership. Accepting gives you a vote on deletion requests. Your viewing access stays the same.</span></span></summary>
@@ -56,7 +83,7 @@
 
       {% if ownership_enabled and is_owner %}
       <details class="oa-panel oa-transfer" id="transfer-ownership">
-          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}</span><span><strong>Transfer ownership</strong><span>An invited client must accept before the photographer can approve the transfer.</span></span></summary>
+          <summary><span class="oa-mark">{% include "clients/components/ownership_icon.html" with icon="transfer" only %}</span><span><strong>Transfer ownership</strong><span>The invited client must accept before the photographer can approve.</span></span></summary>
         {% if outgoing_transfer %}
           <div>{% include "photographer_workspace/components/badge.html" with label=outgoing_transfer.get_status_display variant="info" only %}
           <p>You remain an owner until approval. To choose someone else, <a href="#relinquish-ownership">withdraw your request</a> first.</p></div>
