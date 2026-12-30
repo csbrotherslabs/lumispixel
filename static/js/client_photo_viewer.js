@@ -65,7 +65,7 @@
             link.href = website;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
-            link.className = 'lp-photographer-link';
+            link.className = 'lp-comment-credit';
             link.setAttribute('aria-label', 'Visit ' + label + ' website (opens in new tab)');
             return link;
           }
@@ -95,12 +95,7 @@
           const deletion = row.querySelector('[data-client-comment-delete]');
           if(deletion) actions.append(deletion);
           content.append(meta, paragraph, actions);
-          if (website) {
-            const avatarLink = websiteLink(name);
-            avatarLink.classList.add('lp-comment-avatar-link');
-            avatarLink.append(avatar);
-            row.replaceChildren(avatarLink,content);
-          } else row.replaceChildren(avatar,content);
+          row.replaceChildren(avatar, content);
         }
       }
       const deleteControl = row.querySelector('[data-client-comment-delete]');
@@ -213,18 +208,55 @@
   scroll.addEventListener('touchend', () => {pinch=null;});
   scroll.addEventListener('touchcancel', () => {pinch=null;});
   const viewed = new Set();
-  function recordView(photo) {
+  async function loadCounts(photo, countsOnly) {
     const url = photo.querySelector('[data-view-url]')?.dataset.viewUrl;
-    if (!url || viewed.has(url)) return;
     const csrf = viewer.querySelector('[name=csrfmiddlewaretoken]')?.value ||
       document.querySelector('[name=csrfmiddlewaretoken]')?.value;
-    if (!csrf) return;
-    viewed.add(url);
-    fetch(url, {method:'POST', credentials:'same-origin', headers:{'X-CSRFToken':csrf}})
-      .then(response => { if (!response.ok) throw new Error('View tracking unavailable'); return response.json(); })
-      .then(data => { const count = photo.querySelector('[data-view-count]'); if (count) count.textContent = data.view_count; })
-      .catch(() => viewed.delete(url));
+    if (!url || !csrf || (!countsOnly && viewed.has(url))) return;
+    if (!countsOnly) viewed.add(url);
+    try {
+      const response = await fetch(url, {
+        method: 'POST', mode: 'same-origin', redirect: 'error', credentials: 'same-origin',
+        headers: {'X-CSRFToken': csrf},
+        body: countsOnly ? new URLSearchParams({counts_only: '1'}) : null
+      });
+      if (!response.ok) throw new Error('Counts unavailable');
+      const data = await response.json();
+      for (const kind of ['view', 'download']) {
+        const value = data[kind + '_count'];
+        if (!Number.isSafeInteger(value) || value < 0) continue;
+        photo.querySelectorAll('[data-' + kind + '-count]').forEach(badge => {
+          if (value >= Number(badge.textContent)) {
+            badge.textContent = String(value);
+            badge.classList.toggle('is-empty', !value);
+          }
+        });
+      }
+      return data.download_count;
+    } catch {
+      if (!countsOnly) viewed.delete(url);
+    }
   }
+  function recordView(photo) { loadCounts(photo, false); }
+
+  // Keep native streaming, including originals. Only the server confirms downloads.
+  const refreshes = new WeakMap();
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-photo-download],a[data-viewer-download],a[data-viewer-original]');
+    if (!link || event.defaultPrevented) return;
+    const photo = viewer.contains(link) ? current : link.closest('[data-client-photo]');
+    const badge = photo?.querySelector('[data-download-count]');
+    if (!badge) return;
+    const before = Number(badge.textContent);
+    const pending = {};
+    refreshes.set(photo, pending);
+    async function refresh(attempt) {
+      if (!photo.isConnected || refreshes.get(photo) !== pending) return;
+      const total = await loadCounts(photo, true);
+      if (total <= before && attempt < 3) setTimeout(() => refresh(attempt + 1), 1000 * 2 ** attempt);
+    }
+    setTimeout(() => refresh(0), 650);
+  });
   function open(photo, showComments, trigger) {
     restore(); current = photo; opener = trigger || opener;
     setZoom(1);
@@ -264,7 +296,7 @@
   }
   // Capture before design-specific legacy lightbox/comment handlers.
   document.addEventListener('click', function (event) {
-    const trigger = event.target.closest('[data-full-view], [data-comment-toggle], [data-client-photo] > a');
+    const trigger = event.target.closest('[data-full-view], [data-comment-toggle], [data-client-photo] > a:not([data-photo-download])');
     const photo = trigger?.closest('[data-client-photo]');
     if (!photo) return;
     event.preventDefault(); event.stopImmediatePropagation();

@@ -119,16 +119,6 @@
     });
   });
 
-  document.querySelectorAll('[data-photo-download]').forEach(function (link) {
-    link.addEventListener('click', function () {
-      const photo = link.closest('[data-client-photo]');
-      const badges = photo?.querySelectorAll('[data-download-count]') || [];
-      if (!badges.length) return;
-      const next = (parseInt(badges[0].textContent || '0', 10) || 0) + 1;
-      badges.forEach(function (badge) { updateCount(badge, next); });
-    });
-  });
-
   document.addEventListener('submit', async function(event) {
     const form = event.target.closest('[data-client-comment-delete]');
     if (!form) return;

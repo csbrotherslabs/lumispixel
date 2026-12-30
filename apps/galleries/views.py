@@ -285,9 +285,19 @@ def stable_gallery_access(request, public_id, search_results=False):
     owner = _is_gallery_owner(request, gallery)
     if owner:
         _prepare_owner_interactions(request, gallery, photos)
-    view_counts = dict(GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo_id__in=[p.pk for p in photos], event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW).values("related_photo_id").annotate(total=Count("id")).values_list("related_photo_id", "total"))
+    types = GalleryAnalyticsEvent.EventType
+    events = GalleryAnalyticsEvent.objects.filter(
+        gallery=gallery, related_photo_id__in=[p.pk for p in photos],
+        event_type__in=[types.PHOTO_VIEW, types.DOWNLOAD] if owner else [types.PHOTO_VIEW],
+    ).order_by().values("related_photo_id").annotate(
+        views=Count("pk", filter=Q(event_type=types.PHOTO_VIEW)),
+        downloads=Count("pk", filter=Q(event_type=types.DOWNLOAD)),
+    )
+    totals = {row["related_photo_id"]: row for row in events}
     for photo in photos:
-        photo.client_view_count = view_counts.get(photo.pk, 0)
+        row = totals.get(photo.pk, {})
+        photo.client_view_count = row.get("views", 0)
+        photo.client_download_count = row.get("downloads", 0)
     gallery_photo_total = _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count
     if not search_results:
         request._standalone_presentation = True
@@ -459,7 +469,7 @@ def client_gallery_access(request, token, search_results=False):
                     GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
                 ],
             )
-            .values("related_photo_id", "event_type")
+            .order_by().values("related_photo_id", "event_type")
             .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
         ):
             interaction_counts.setdefault(row["related_photo_id"], {})[row["event_type"]] = row["total"]
@@ -539,30 +549,54 @@ def client_gallery_access(request, token, search_results=False):
 @require_POST
 def record_photo_view(request, photo_id, token=None, public_id=None):
     if token is not None:
-        token_record, _, gallery, _, _ = _client_gallery_access(token, request)
+        token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
         visitor = token_record.token_hash
     else:
-        gallery = get_object_or_404(Gallery, public_id=public_id, visibility=Gallery.Visibility.PUBLIC,
-                                    deleted_at__isnull=True, archived_at__isnull=True,
-                                    status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
-        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
+        gallery = get_object_or_404(
+            consistent(Gallery.objects.all()), public_id=public_id,
+            deleted_at__isnull=True, archived_at__isnull=True,
+            status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED],
+        )
+        if not _is_gallery_owner(request, gallery) and gallery.visibility != Gallery.Visibility.PUBLIC:
+            from apps.social_previews.gallery_passwords import unlocked
+            if gallery.visibility != Gallery.Visibility.PASSWORD or not unlocked(request, gallery):
+                raise Http404
+        permissions, _ = _delivery_configuration(gallery)
         if not permissions.view_gallery or (gallery.expires_at and gallery.expires_at <= timezone.now() and permissions.automatic_gallery_lock):
             raise Http404
         visitor = ""
+    owner = _is_gallery_owner(request, gallery)
+    show_downloads = (owner or token is not None) and allow_download(gallery, permissions)
+    if request.POST.get("counts_only") == "1":
+        if not show_downloads:
+            raise Http404
+        photo = get_object_or_404(consistent(GalleryPhoto.objects.all()), pk=photo_id, gallery=gallery,
+                                  is_visible=True, status=GalleryPhoto.Status.COMPLETED)
+        return _photo_counts(gallery, photo, True)
     with transaction.atomic():
-        photo = get_object_or_404(GalleryPhoto.objects.select_for_update(), pk=photo_id, gallery=gallery,
+        photo = get_object_or_404(consistent(GalleryPhoto.objects.all()).select_for_update(), pk=photo_id, gallery=gallery,
                                   is_visible=True, status=GalleryPhoto.Status.COMPLETED)
         events = GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo=photo,
                                                        event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW)
-        if not _is_gallery_owner(request, gallery):
+        if not owner:
             session = _session_identifier(request)
             if not events.filter(session_identifier=session).exists():
                 track_gallery_event(gallery=gallery, event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
                                     visitor_identifier=visitor or session, session_identifier=session,
                                     user=request.user, photo=photo, source="photo_preview")
-        response = JsonResponse({"view_count": events.count()})
-        response["Cache-Control"] = "private, no-store"
-        return response
+        return _photo_counts(gallery, photo, show_downloads)
+
+
+def _photo_counts(gallery, photo, show_downloads):
+    types = GalleryAnalyticsEvent.EventType
+    fields = {"view_count": Count("pk", filter=Q(event_type=types.PHOTO_VIEW))}
+    if show_downloads:
+        fields["download_count"] = Count("pk", filter=Q(event_type=types.DOWNLOAD))
+    response = JsonResponse(GalleryAnalyticsEvent.objects.filter(
+        gallery=gallery, related_photo=photo,
+    ).aggregate(**fields))
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @never_cache

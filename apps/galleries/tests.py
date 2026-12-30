@@ -249,6 +249,29 @@ class ClientDownloadPermissionTests(TestCase):
         with Image.open(BytesIO(data)) as image:
             self.assertGreater(image.getextrema()[0][1], 80)
 
+    def test_photo_totals_ignore_repeat_views_owner_and_count_refresh(self):
+        args = [self.raw_token, self.photo.pk]
+        view = reverse("galleries:invited_photo_view", args=args)
+        refresh = {"counts_only": "1"}
+        self.assertEqual(self.client.post(view, refresh).json(), {"view_count": 0, "download_count": 0})
+        for _ in range(2):
+            self.assertEqual(self.client.post(view).json()["view_count"], 1)
+        download = reverse("galleries:client_gallery_download", args=args)
+        self.assertEqual(self.client.get(download, {"size": "invalid"}).status_code, 400)
+        self.assertEqual(self.client.post(view, refresh).json()["download_count"], 0)
+        response = self.client.get(download, {"size": "large"})
+        self.assertEqual(response.status_code, 200)
+        response.close()
+        totals = {"view_count": 1, "download_count": 1}
+        self.assertEqual(self.client.post(view, refresh).json(), totals)
+        self.client.force_login(self.owner.user)
+        owner_view = reverse("galleries:public_photo_view", args=[self.gallery.public_id, self.photo.pk])
+        self.assertEqual(self.client.post(owner_view).json(), totals)
+        page = self.client.get(reverse("galleries:stable_gallery_access", args=[self.gallery.public_id]))
+        self.assertEqual(page.context["photos"][0].client_download_count, 1)
+        self.client.logout()
+        self.assertEqual(self.client.post(owner_view, refresh).status_code, 404)
+
     def test_owner_route_enforces_permissions(self):
         self.client.force_login(self.owner.user)
         self.permissions.download_images = False
