@@ -11,14 +11,13 @@
               {% endif %}
               <span class="client-hub__gallery-placeholder"{% if cover_url %} hidden{% endif %}><i class="bi bi-images" aria-hidden="true"></i><span>Cover unavailable</span></span>
             {% endwith %}
-            <div class="gallery-labels"><span class="client-hub__gallery-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i> Private{% if invitation.is_archived %} · Archived{% endif %}</span>
-              <span class="gallery-role{% if invitation.is_gallery_owner %} gallery-role--owner{% endif %}">{% if invitation.is_gallery_owner %}Owner{% else %}Guest{% endif %}</span>
-            </div>
           </div>
           <div class="client-hub__gallery-body">
             <div>
               <div class="gallery-title-row">
-                <h3>{{ invitation.gallery.name }}</h3>
+                <div class="gallery-labels"><span class="client-hub__gallery-badge"><i class="bi bi-shield-lock" aria-hidden="true"></i> Private{% if invitation.is_archived %} · Archived{% endif %}</span>
+                  <span class="gallery-role{% if invitation.is_gallery_owner %} gallery-role--owner{% endif %}">{% if invitation.is_gallery_owner %}Owner{% else %}Guest{% endif %}</span>
+                </div>
                 <details class="gallery-options" name="gallery-actions">
                   <summary aria-label="Gallery actions for {{ invitation.gallery.name }}"><span aria-hidden="true">•••</span></summary>
                   <div class="gallery-options__list">
@@ -37,6 +36,7 @@
                   </div>
                 </details>
               </div>
+              <h3 class="client-gallery-name" title="{{ invitation.gallery.name }}">{{ invitation.gallery.name }}</h3>
               <div class="gallery-byline">
                 <span class="gallery-byline__avatar" aria-hidden="true">
                   {{ invitation.studio_initials }}

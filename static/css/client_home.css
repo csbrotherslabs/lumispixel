@@ -149,7 +149,7 @@
 /* Only the dashboard preview scrolls. Keep the library's vertical grid. */
 @media(max-width:639px) {
   .client-hub__galleries {min-width:0}
-  .client-hub__galleries .gallery-title-row h3 {font-size:16px}
+  .client-hub__galleries .client-gallery-name {font-size:16px}
   .client-hub__galleries .client-hub__gallery-grid[role="region"] {
     display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
     scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#c8bbb5 transparent;

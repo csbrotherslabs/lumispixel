@@ -44,7 +44,6 @@
 }
 @media(max-width:699px) {
   .gallery-library .client-hub__gallery-grid { grid-template-columns:minmax(0,1fr) }
-  .gallery-library .gallery-title-row h3 { font-size:19px }
 }
 @media(max-width:359px) {
   .library-search div button { width:34px }
