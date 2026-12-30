@@ -7,8 +7,13 @@
       <a data-viewer-original hidden>Original</a>
     </div></details>
     </div>
-    <button type="button" data-zoom-out aria-label="Zoom out">−</button><output data-zoom-level>100%</output><button type="button" data-zoom-in aria-label="Zoom in">+</button><button type="button" data-zoom-fit>Fit</button>
-    <button type="button" data-photo-lightbox-close aria-label="Close full view">×</button>
+    <div class="lp-viewer__zoom" role="group" aria-label="Photo zoom">
+      <button type="button" data-zoom-out aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <output data-zoom-level aria-label="Zoom level">100%</output>
+      <button type="button" data-zoom-in aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <button type="button" data-zoom-fit aria-label="Fit photo to screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/></svg>Fit</button>
+    <button type="button" data-photo-lightbox-close aria-label="Close full view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
   </header>
   <div class="lp-viewer__body">
     <section class="lp-viewer__stage" aria-label="Photograph">

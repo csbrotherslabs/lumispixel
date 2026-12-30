@@ -262,3 +262,36 @@
 @media (max-width:410px) {
   .lp-viewer-download-menu summary span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
+
+/* Keep the zoom readout stable as the image scales. */
+.lp-viewer header.lp-viewer__toolbar {justify-content:flex-end}
+.lp-viewer .lp-viewer__zoom,
+.lp-viewer header.lp-viewer__toolbar > button {
+  display:inline-flex;align-items:center;
+  height:44px;min-width:44px;padding:0;
+  background:#25282f;border:0;border-radius:12px;
+  box-shadow:inset 0 0 0 1px #41454d;
+  font:600 13px/1 system-ui,sans-serif;
+}
+.lp-viewer .lp-viewer__zoom button {
+  width:44px;height:44px;padding:0;
+  background:transparent;border:0;border-radius:12px;
+}
+.lp-viewer .lp-viewer__zoom [data-zoom-level] {
+  width:52px;text-align:center;color:white;
+  font:600 13px/20px system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  border-inline:1px solid #ffffff26;
+}
+.lp-viewer header.lp-viewer__toolbar button svg {width:19px;height:19px;stroke-linecap:round}
+.lp-viewer header.lp-viewer__toolbar > [data-zoom-fit] {padding-inline:13px}
+@media (hover:hover) {
+  .lp-viewer header.lp-viewer__toolbar button:enabled:hover {background:#393e48}
+}
+@media (max-width:480px) {
+  .lp-viewer header.lp-viewer__toolbar > [data-zoom-fit] {padding:0}
+  .lp-viewer header.lp-viewer__toolbar [data-zoom-fit] svg {display:none}
+}
+@media (max-width:340px) {
+  .lp-viewer .lp-viewer__zoom [data-zoom-level] {width:46px;font-size:12px}
+}
