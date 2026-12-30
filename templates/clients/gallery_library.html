@@ -2,28 +2,31 @@
 {% load static %}
 {% block title %}All galleries | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=ss1-gallery-7"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}?v=ss1-gallery-6">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=ss1-gallery-7"><link rel="stylesheet" href="{% static 'css/gallery_library.css' %}?v=ss1-library-8">{% endblock %}
 {% block content %}
 <section class="client-hub gallery-library" aria-labelledby="library-title">
   <div class="container client-hub__container">
-    <a class="library-back" href="{% url 'clients:dashboard' %}">Back to Dashboard</a>
     <div class="lp-card library-card">
     <header class="library-heading">
       <h1 id="library-title">All galleries</h1>
+      <a class="library-back" href="{% url 'clients:dashboard' %}">
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>
+        Back to dashboard
+      </a>
     </header>
     <div class="library-toolbar">
       <nav aria-label="Gallery status">
-        <a href="?scope=all&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'all' %} aria-current="page"{% endif %}>All ({{ total_count }})</a>
-        <a href="?scope=active&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'active' %} aria-current="page"{% endif %}>Active ({{ active_count }})</a>
-        <a href="?scope=archived&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'archived' %} aria-current="page"{% endif %}>Archived ({{ archived_count }})</a>
+        <a href="?scope=all&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'all' %} aria-current="page"{% endif %}>All <span>{{ total_count }}</span></a>
+        <a href="?scope=active&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'active' %} aria-current="page"{% endif %}>Active <span>{{ active_count }}</span></a>
+        <a href="?scope=archived&amp;q={{ query|urlencode }}&amp;sort={{ sort }}"{% if scope == 'archived' %} aria-current="page"{% endif %}>Archived <span>{{ archived_count }}</span></a>
       </nav>
       <form method="get" role="search" aria-label="Filter galleries" class="library-search">
         <input type="hidden" name="scope" value="{{ scope }}">
         <div>
-          <button type="submit" aria-label="Search galleries"><i class="bi bi-search" aria-hidden="true"></i></button>
+          <button type="submit" aria-label="Search galleries"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 5 5"/></svg></button>
           <input type="search" aria-label="Search galleries" placeholder="Search galleries" name="q" value="{{ query }}" maxlength="200">
         </div>
-        <select aria-label="Sort galleries" name="sort"><option value="recent"{% if sort == 'recent' %} selected{% endif %}>Most recent</option><option value="oldest"{% if sort == 'oldest' %} selected{% endif %}>Oldest</option><option value="name"{% if sort == 'name' %} selected{% endif %}>Name</option></select>
+        <label class="library-sort"><select aria-label="Sort galleries" name="sort"><option value="recent"{% if sort == 'recent' %} selected{% endif %}>Most recent</option><option value="oldest"{% if sort == 'oldest' %} selected{% endif %}>Oldest</option><option value="name"{% if sort == 'name' %} selected{% endif %}>Name</option></select></label>
         <noscript><button type="submit">Apply</button></noscript>
       </form>
     </div>
