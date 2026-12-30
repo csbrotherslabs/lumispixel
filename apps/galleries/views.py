@@ -81,9 +81,9 @@ def _client_ready_photos(gallery):
     ))
 
 
-def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
+def _gallery_collection(request, gallery, *, policy=None, owner=False):
     from apps.dashboard.tenant_integrity import consistent
-    queryset = _client_ready_photos(gallery)
+    ready = queryset = _client_ready_photos(gallery)
     album = request.GET.get("album", "")
     if album:
         if not album.isascii() or not album.isdigit() or len(album) > 18 or int(album) <= 0:
@@ -93,9 +93,26 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
                 album_id=int(album), album__gallery=gallery,
             ).exclude(album__visibility=Album.Visibility.HIDDEN))
             queryset = queryset.filter(pk__in=memberships.order_by().values("photo_id"))
-    if request.GET.get("favorites") == "1":
+    toolbar = None
+    if policy is not None:
+        from .engagement import build_toolbar
+        queryset, toolbar = build_toolbar(request, gallery, ready, queryset, policy, owner=owner)
+    return queryset, toolbar
+
+
+def _engagement_counts(request, gallery, permissions):
+    _, toolbar = _gallery_collection(request, gallery, policy=permissions, owner=_is_gallery_owner(request, gallery))
+    return JsonResponse({"totals": toolbar["totals"], "activities": toolbar["activities"]})
+
+
+def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None, policy=None, owner=False):
+    queryset, toolbar = _gallery_collection(request, gallery, policy=policy, owner=owner)
+    if policy is None and request.GET.get("favorites") == "1":
         queryset = queryset.none() if favorite_events is None else queryset.filter(
             pk__in=favorite_events.order_by().values("related_photo_id"))
+    recent = toolbar and toolbar["active"]
+    if not recent:
+        queryset = queryset.order_by("created_at", "pk")
     page_number = request.GET.get("page")
     linked = request.GET.get("photo", "")
     if linked:
@@ -104,10 +121,15 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
                 or len(linked) > 19 or not 0 < int(linked) < 2**63):
             raise Http404
         target = get_object_or_404(queryset.only("pk", "created_at"), pk=int(linked))
-        before = queryset.filter(Q(created_at__lt=target.created_at) |
-                                 Q(created_at=target.created_at, pk__lt=target.pk)).count()
+        if recent:
+            before = queryset.filter(Q(last_activity__gt=target.last_activity) |
+                                     Q(last_activity=target.last_activity, pk__lt=target.pk)).count()
+        else:
+            before = queryset.filter(Q(created_at__lt=target.created_at) |
+                                     Q(created_at=target.created_at, pk__lt=target.pk)).count()
         page_number = before // CLIENT_GALLERY_PAGE_SIZE + 1
-    page = Paginator(queryset.order_by("created_at", "pk"), CLIENT_GALLERY_PAGE_SIZE).get_page(page_number)
+    page = Paginator(queryset, CLIENT_GALLERY_PAGE_SIZE).get_page(page_number)
+    page.engagement = toolbar
     page.linked_photo = str(target.pk) if linked else ""
     photos = list(page.object_list)
     for photo in photos:
@@ -117,7 +139,7 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
 
 def _client_page_query(request):
     # Only presentation filters survive pagination; never carry refresh IDs.
-    return urlencode({key: request.GET[key] for key in ("album", "favorites")
+    return urlencode({key: request.GET[key] for key in ("album", "favorites", "activity")
                       if key in request.GET})
 
 
@@ -244,6 +266,7 @@ class GalleryPasswordRequired(Http404):
         self.gallery = gallery
 
 
+@never_cache
 def stable_gallery_access(request, public_id, search_results=False):
     from apps.dashboard.tenant_integrity import consistent
     gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer", "permissions", "sharing_preferences", "settings"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
@@ -274,12 +297,14 @@ def stable_gallery_access(request, public_id, search_results=False):
         return render(request, "galleries/stable_gallery_gate.html", {"gallery": gallery})
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
+    if not search_results and request.GET.get("engagement_counts") == "1":
+        return _engagement_counts(request, gallery, permissions)
     if search_results:
         photo_page, photos, error = _semantic_photo_page(request, gallery)
         if error is not None:
             return error
     else:
-        photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=_owner_favorites(gallery) if _is_gallery_owner(request, gallery) else None)
+        photo_page, photos = _paginate_client_gallery_photos(request, gallery, policy=permissions, owner=_is_gallery_owner(request, gallery))
     albums = list(Album.objects.filter(gallery=gallery).exclude(visibility=Album.Visibility.HIDDEN).select_related("cover_photo").order_by("display_order", "pk"))
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
     owner = _is_gallery_owner(request, gallery)
@@ -409,6 +434,7 @@ def _record_client_access(request, token, invitation, gallery):
     )
 
 
+@never_cache
 @require_GET
 def client_gallery_access(request, token, search_results=False):
     from apps.core.public_performance import public_phase
@@ -424,20 +450,18 @@ def client_gallery_access(request, token, search_results=False):
         return redirect(reverse("galleries:stable_gallery_access", args=[gallery.public_id]) + ("?" + request.GET.urlencode() if request.GET else ""))
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
+    if not search_results and request.GET.get("engagement_counts") == "1":
+        return _engagement_counts(request, gallery, permissions)
     with public_phase(request, "gallery_access_tracking"):
         _record_client_access(request, token_record, invitation, gallery)
 
     with public_phase(request, "gallery_page_data"):
-        favorite_events = GalleryAnalyticsEvent.objects.filter(
-            gallery=gallery, visitor_identifier=token_record.token_hash,
-            event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
-        )
         if search_results:
             photo_page, photos, error = _semantic_photo_page(request, gallery)
             if error is not None:
                 return error
         else:
-            photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=favorite_events if permissions.favorite_photos else None)
+            photo_page, photos = _paginate_client_gallery_photos(request, gallery, policy=permissions)
         albums = list(
             Album.objects.filter(gallery=gallery)
             .exclude(visibility=Album.Visibility.HIDDEN)
@@ -459,6 +483,7 @@ def client_gallery_access(request, token, search_results=False):
                 comment.can_delete_for_viewer = _owns_photo_comment(request, comment, invitation)
                 comments_by_photo.setdefault(comment.photo_id, []).append(comment)
 
+        viewer_favorites = _favorite_identity(request, token_record)
         interaction_counts = {}
         favorite_ids = set()
         for row in (
@@ -474,7 +499,7 @@ def client_gallery_access(request, token, search_results=False):
             )
             .exclude(Q(event_type=GalleryAnalyticsEvent.EventType.SHARE) & ~Q(source="photo_handoff"))
             .order_by().values("related_photo_id", "event_type")
-            .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
+            .annotate(total=Count("id"), visitor_total=Count("id", filter=viewer_favorites))
         ):
             interaction_counts.setdefault(row["related_photo_id"], {})[row["event_type"]] = row["total"]
             if row["event_type"] == GalleryAnalyticsEvent.EventType.FAVORITE and row["visitor_total"]:
@@ -734,6 +759,12 @@ def client_gallery_comment_delete(request, token, photo_id, comment_id):
     return redirect(f"{reverse('galleries:client_gallery_access', args=[token])}#photo-{photo.pk}")
 
 
+def _favorite_identity(request, token_record):
+    if request.user.is_authenticated:
+        return Q(authenticated_user_id=request.user.pk)
+    return Q(authenticated_user__isnull=True, visitor_identifier=token_record.token_hash)
+
+
 @require_POST
 def client_gallery_favorite(request, token, photo_id):
     token_record, _, gallery, permissions, settings = _client_gallery_access(token, request)
@@ -749,18 +780,19 @@ def client_gallery_favorite(request, token, photo_id):
     with transaction.atomic():
         # Serialize toggles for one gallery so simultaneous requests from the
         # same client cannot both observe "not favorited" and create duplicates.
-        Gallery.objects.select_for_update().get(pk=gallery.pk)
-        favorite_event = GalleryAnalyticsEvent.objects.filter(
+        gallery = Gallery.objects.select_for_update().get(pk=gallery.pk)
+        favorite_events = GalleryAnalyticsEvent.objects.filter(
+            _favorite_identity(request, token_record),
             gallery=gallery,
-            visitor_identifier=token_record.token_hash,
             event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
             related_photo=photo,
-        ).order_by("-occurred_at", "-pk").first()
-        if favorite_event and request.POST.get("favorite_action") == "add":
+        )
+        existing = favorite_events.count()
+        if existing and request.POST.get("favorite_action") == "add":
             favorited = True
-        elif favorite_event:
-            favorite_event.delete()
-            Gallery.objects.filter(pk=gallery.pk, favorite_count__gt=0).update(favorite_count=F("favorite_count") - 1)
+        elif existing:
+            favorite_events.delete()
+            Gallery.objects.filter(pk=gallery.pk).update(favorite_count=max(0, gallery.favorite_count - existing))
             favorited = False
         else:
             track_gallery_event(

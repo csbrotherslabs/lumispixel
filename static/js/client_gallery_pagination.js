@@ -4,13 +4,14 @@
   if (!document.body.hasAttribute('data-gallery-server-filters')) return;
   const current = new URL(location.href);
   const album = current.searchParams.get('album') || '';
-  const favorites = current.searchParams.get('favorites') === '1';
+  const favorites = document.querySelector('[data-engagement-toolbar]')?.dataset.active === 'favorites' || current.searchParams.get('favorites') === '1';
   const preview = document.body.hasAttribute('data-gallery-preview-only');
   const cinematic = !!document.querySelector('[data-browser]');
   const category = album ? 'album-' + album : 'all';
   function navigate(nextAlbum, nextFavorites) {
     const url = new URL(location.href);
     url.searchParams.delete('page');
+    if (cinematic) url.searchParams.delete('activity');
     url.searchParams.delete('photo');
     url.searchParams.delete('thumbnail_refresh');
     url.searchParams.delete('id');

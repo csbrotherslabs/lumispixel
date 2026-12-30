@@ -17,6 +17,7 @@ from apps.galleries.models import Gallery, GalleryActivity, GalleryPermission
 from apps.galleries.sharing_policy import active, pending_access
 
 from .links import gallery_url
+from apps.galleries.engagement import OPTIONS, visibility as engagement_visibility
 from .models import SharingPreference
 from .watermarks import POSITIONS, SIZES, STYLES, logo_name, options, update_options
 
@@ -109,6 +110,7 @@ def sharing_context(request, gallery, policy):
     example = studio_image(gallery) if eligible and not cover else ""
     return dict(
         gallery=gallery, policy=policy, prefs=prefs, editable=editable, permissions_pending=pending,
+        engagement_options=[(key, OPTIONS[key], value) for key, value in engagement_visibility(prefs).items()],
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
         cover=cover or example, previews_enabled=getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False),
@@ -182,8 +184,13 @@ def save_access(request, gallery, scoped):
             update_options(request.POST, prefs, gallery, permissions)
         except ValueError as exc:
             return HttpResponseBadRequest(str(exc))
+        if "engagement_settings" in request.POST:
+            if request.POST.getlist("engagement_settings") != ["1"] or any(
+                    request.POST.getlist("engagement_" + key) not in ([], ["on"]) for key in OPTIONS):
+                return HttpResponseBadRequest("Invalid engagement visibility settings.")
+            prefs.engagement_visibility = {key: "engagement_" + key in request.POST for key in OPTIONS}
         prefs.save()
-        audit = {"social_watermark": prefs.social_watermark,
+        audit = {"social_watermark": prefs.social_watermark, "engagement_visibility": prefs.engagement_visibility,
                  "share_gallery": permissions.share_gallery, "show_title": prefs.show_title,
                  "show_cover": prefs.show_cover, "allow_photo_sharing": prefs.allow_photo_sharing}
     gallery.save(update_fields=["visibility", "expires_at", "updated_at"])

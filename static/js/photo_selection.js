@@ -11,7 +11,11 @@
   start.className = 'lp-pick-start';
   start.type = 'button';
   start.textContent = 'Select photos';
-  cards[0].parentElement.before(start);
+  const slot = document.querySelector('[data-select-slot]');
+  if (slot) {
+    slot.append(start);
+    start.setAttribute('aria-label','Select photos');
+  } else cards[0].parentElement.before(start);
   const bar = document.createElement('section');
   bar.className = 'lp-pick-bar';
   bar.setAttribute('aria-label', 'Selected photos');

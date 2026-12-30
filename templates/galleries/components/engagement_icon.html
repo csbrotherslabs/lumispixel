@@ -1,0 +1,8 @@
+<svg viewBox="0 0 24 24" aria-hidden="true">
+{% if key == 'views' %}<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+{% elif key == 'downloads' %}<path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/>
+{% elif key == 'shares' %}<path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/>
+{% elif key == 'favorites' %}<path d="M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z"/>
+{% else %}<path d="M3 17V7q0-4 4-4h10q4 0 4 4v7q0 4-4 4H9l-6 4Z"/>
+{% endif %}
+</svg>
