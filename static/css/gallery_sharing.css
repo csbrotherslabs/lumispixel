@@ -29,7 +29,6 @@ dialog.lp-share {
 .lp-share .lp-share-url {font-weight:400;text-overflow:ellipsis;width:100%;cursor:text}
 .lp-share svg {width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .lp-share .lp-share-actions {display:grid;gap:11px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
-.lp-share .lp-share-actions .lp-share-url {grid-column:1}
 .lp-share .lp-share-actions .lp-native[hidden]+.lp-qr {grid-column:1/-1}
 .lp-share-gallery button.lp-copy {background:var(--share-accent);color:var(--share-ink);border-color:transparent}
 .lp-share #lp-share-qr {text-align:center}
@@ -68,8 +67,6 @@ dialog.lp-share-photo {
   .lp-share .lp-share-actions .lp-copy {grid-column:1}
   .lp-share .lp-share-actions:has(.lp-native:not([hidden])) .lp-copy {color:inherit;background:transparent;border-color:var(--line)}
   .lp-share .lp-share-actions .lp-native[hidden]+.lp-qr {grid-column:2}
-  .lp-share-gallery:not(.lp-manual) .lp-share-actions .lp-share-url {display:none}
-  .lp-share.lp-manual .lp-share-actions .lp-share-url {grid-column:1/-1}
   .lp-viewer:has(.lp-share-photo[open]) .lp-viewer__body {padding-right:0;padding-bottom:clamp(0px,calc(var(--sheet-height,360px) - 65px),60dvh)}
   .lp-share-photo .lp-share-quota {padding:12px}
   .lp-viewer .lp-viewer__footer {gap:6px;justify-content:center;flex-wrap:wrap}
@@ -108,14 +105,16 @@ dialog.lp-share-photo {
 
 /* Use only the approved social artwork, including when a gallery is restricted. */
 .lp-share-gallery [data-link-card] {
-  display:flex;gap:14px;align-items:center;padding:12px;background:#f6f7f9;border-radius:14px;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
 }
 .lp-share-gallery [data-link-card] h3 {margin:0;font-size:17px;overflow-wrap:anywhere;text-align:left}
-.lp-share-gallery [data-link-card] img {width:36%;flex:none;border-radius:8px}
-.lp-share-gallery [data-link-card]:has(img[hidden]) {padding:0;background:none}
+.lp-share-gallery [data-link-card] img {width:100%;max-height:30dvh;object-fit:contain;border-radius:12px;background:#f6f7f9}
+.lp-share-gallery:has([data-toggle-qr][aria-expanded=true]) [data-link-card] img {display:none}
+.lp-share-gallery [data-link-card] .lp-share-url {
+  font-size:14px;min-height:36px;padding:6px 10px;background:#f7f8fa;color:#414854;
+}
 .lp-share-gallery .lp-share-head {border-bottom:1px solid #ebedf0;padding-bottom:14px}
 .lp-share-gallery .lp-share-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
-.lp-share-gallery .lp-share-actions .lp-share-url {background:#fafafb}
 .lp-share-gallery #lp-share-qr {border-top:1px solid #ebedf0;padding-top:12px}
 .lp-share-gallery #lp-share-qr img {width:min(200px,100%);margin-bottom:6px}
 .lp-share-gallery #lp-share-qr div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
@@ -136,15 +135,11 @@ dialog.lp-share-photo {
 @media(min-width:741px) {
   dialog.lp-share-gallery {width:min(516px,94vw)}
   .lp-share-gallery .lp-share-content {gap:16px;padding:24px}
-  .lp-share-gallery .lp-share-actions {grid-template-columns:repeat(6,minmax(0,1fr))}
-  .lp-share-gallery .lp-share-actions .lp-share-url {grid-column:span 4}
-  .lp-share-gallery .lp-share-actions .lp-copy {grid-column:span 2}
-  .lp-share-gallery .lp-share-actions :is(.lp-native,.lp-qr) {grid-column:span 3}
+  .lp-share-gallery .lp-share-actions .lp-copy {grid-column:1/-1}
 }
 @media(max-width:740px) {
   .lp-share-gallery .lp-share-content {padding-inline:16px}
   .lp-share-gallery [data-link-card] h3 {font-size:16px}
-  .lp-share-gallery .lp-share-actions .lp-share-url {font-size:16px}
   .lp-share-gallery .lp-share-actions .lp-qr {flex-wrap:wrap;gap:4px}
 }
 @media(max-height:700px) {

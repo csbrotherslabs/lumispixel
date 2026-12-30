@@ -309,6 +309,14 @@ class SharingInterfaceTests(SimpleTestCase):
                     '[data-gallery-cover-zoom]')).some(el => el.clientWidth &&
                     getComputedStyle(el).backgroundImage.includes(filename))""", arg=filename)
             p.click("[data-nav-share]")
+            for width in (320, 390, 1440):
+                p.set_viewport_size({"width": width, "height": 800})
+                self.fits(p, "[data-link-card]")
+                cover, title, link = [p.locator(selector).bounding_box() for selector in
+                                      ("[data-card-image]", "[data-card-title]", "[data-link-card] input")]
+                self.assertLessEqual(cover["y"] + cover["height"], title["y"])
+                self.assertLessEqual(title["y"] + title["height"], link["y"])
+            p.set_viewport_size({"width": 320, "height": 760})
             p.click("[data-toggle-qr]")
             self.fits(p, "#lp-share-qr")
             png, svg = p.locator("#lp-share-qr a").all()
