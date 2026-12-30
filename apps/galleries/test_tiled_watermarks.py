@@ -211,14 +211,15 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dock).to_have_css('pointer-events', 'auto')
                     expect(dock).to_have_css('flex-direction', 'row')
                     background = 'rgb(32, 33, 37)' if design == 'cinematic' else 'rgb(255, 255, 255)'
-                    ink = 'rgb(250, 250, 250)' if design == 'cinematic' else 'rgb(36, 36, 41)'
+                    ink = 'rgb(250, 250, 250)' if design == 'cinematic' else (
+                        'rgb(72, 72, 79)' if width <= 768 else 'rgb(36, 36, 41)')
                     for hovered in (False, True):
                         if hovered:
                             card.hover(position={'x': 5, 'y': 5})
                         expect(dock).to_have_css('background-color', background)
                         image = card.locator('a > img').first.bounding_box()
                         panel = dock.bounding_box()
-                        self.assertLess(panel['height'], 60)
+                        self.assertAlmostEqual(panel['height'], 34 if width <= 768 else 44, delta=1)
                         self.assertAlmostEqual(panel['y'], image['y'] + image['height'], delta=1)
                         self.assertAlmostEqual(panel['x'], image['x'], delta=1)
                         self.assertAlmostEqual(panel['width'], image['width'], delta=1)
@@ -232,9 +233,11 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         expect(count).to_have_text(value)
                         expect(count).to_have_css('color', ink)
                         control = count.locator('..')
-                        expect(control.locator('svg')).to_have_css('width', '15px' if width <= 768 else '18px')
-                        expect(count).to_have_css('font-size', '11px' if width <= 768 else '12px')
+                        expect(control.locator('svg')).to_have_css('width', '13px' if width <= 768 else '18px')
+                        expect(count).to_have_css('font-size', '10px' if width <= 768 else '12px')
                         self.assertGreaterEqual(control.bounding_box()['height'], 44)
+                        expect(control).to_have_css('row-gap', '2px' if width <= 768 else (
+                            '5px' if panel['width'] >= 260 else '3px'))
                         direction = 'row' if width >= 769 and panel['width'] >= 260 else 'column'
                         expect(control).to_have_css('flex-direction', direction)
                     view = dock.get_by_role('button', name='View photo full screen', exact=True)
@@ -355,7 +358,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.assertGreaterEqual(bounds['width'], 44)
                 self.assertGreaterEqual(bounds['height'], 44)
                 icon = button.locator('svg').first
-                expect(icon).to_have_css('width', '15px' if width <= 768 else '18px')
+                expect(icon).to_have_css('width', '13px' if width <= 768 else '18px')
                 expect(icon).to_have_css('padding-top', '0px')
             card.locator('[data-full-view]').focus()
             expect(actions).to_have_css('opacity', '1')

@@ -3,13 +3,13 @@
   container: lp-photo-card / inline-size;
 }
 [data-client-photo]:has(.lp-photo-actions) {
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 var(--reaction-radius, 10px) var(--reaction-radius, 10px);
   box-shadow: 0 2px 6px #241a1014;
 }
 [data-client-photo] .lp-photo-actions,
 [data-client-photo]:hover .lp-photo-actions,
 [data-client-photo]:focus-within .lp-photo-actions {
-  --ink: #242429;
+  --ink: var(--reaction-ink, #242429);
   --surface: #fff;
   position: relative;
   inset: auto;
@@ -21,10 +21,10 @@
   width: 100%;
   max-width: none;
   gap: 0;
-  margin: 0;
+  margin: 0 0 var(--reaction-gutter, 0);
   padding: 0;
   border: none;
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 var(--reaction-radius, 10px) var(--reaction-radius, 10px);
   background: var(--surface);
   opacity: 1;
   transform: none;
@@ -113,11 +113,30 @@
   }
 }
 @media (max-width: 768px) {
+  [data-client-photo]:has(.lp-photo-actions) {
+    --reaction-gutter: 10px;
+    --reaction-radius: 8px;
+    --reaction-ink: #48484f;
+    background: transparent;
+    box-shadow: none;
+  }
+  /* Reserve the lower 10px of each 44px target in the gutter below
+     the visible strip. No hit area extends over the photograph. */
+  [data-client-photo] div.lp-photo-actions {
+    box-shadow: 0 1px 4px #241a100f;
+  }
+  [data-client-photo] .lp-photo-actions > :is(form, .lp-photo-control) {
+    margin-bottom: calc(-1 * var(--reaction-gutter));
+  }
+  [data-client-photo] .lp-photo-actions .lp-photo-control {
+    gap: 2px;
+    padding: 3px 0 13px;
+  }
   [data-client-photo] .lp-photo-actions .lp-photo-action__icon {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
   }
   [data-client-photo] .lp-photo-actions .lp-photo-control__count {
-    font-size: 11px;
+    font-size: 10px;
   }
 }
