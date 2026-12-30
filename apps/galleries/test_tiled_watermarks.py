@@ -232,7 +232,8 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         expect(count).to_have_text(value)
                         expect(count).to_have_css('color', ink)
                         control = count.locator('..')
-                        expect(control.locator('svg')).to_have_css('width', '18px')
+                        expect(control.locator('svg')).to_have_css('width', '15px' if width <= 768 else '18px')
+                        expect(count).to_have_css('font-size', '11px' if width <= 768 else '12px')
                         self.assertGreaterEqual(control.bounding_box()['height'], 44)
                         direction = 'row' if width >= 769 and panel['width'] >= 260 else 'column'
                         expect(control).to_have_css('flex-direction', direction)
@@ -354,7 +355,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.assertGreaterEqual(bounds['width'], 44)
                 self.assertGreaterEqual(bounds['height'], 44)
                 icon = button.locator('svg').first
-                expect(icon).to_have_css('width', '18px')
+                expect(icon).to_have_css('width', '15px' if width <= 768 else '18px')
                 expect(icon).to_have_css('padding-top', '0px')
             card.locator('[data-full-view]').focus()
             expect(actions).to_have_css('opacity', '1')

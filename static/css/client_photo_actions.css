@@ -112,3 +112,12 @@
     }
   }
 }
+@media (max-width: 768px) {
+  [data-client-photo] .lp-photo-actions .lp-photo-action__icon {
+    width: 15px;
+    height: 15px;
+  }
+  [data-client-photo] .lp-photo-actions .lp-photo-control__count {
+    font-size: 11px;
+  }
+}
