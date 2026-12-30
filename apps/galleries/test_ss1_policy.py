@@ -96,9 +96,28 @@ class SharingPolicyTests(SimpleTestCase):
                 sharing_copy(photo, self.gallery, self.policy, remaining_downloads=1)
         with self.assertRaises(PermissionDenied):
             sharing_copy(photo, self.gallery, self.policy, remaining_downloads=0)
-        raw = BytesIO()
-        Image.new("RGB", (2500, 100), "navy").save(raw, "JPEG")
-        photo.open_owned_file = lambda mode: BytesIO(raw.getvalue())
+
+    def test_share_copy_caps_long_edge_without_upscaling_and_uses_quality_90(self):
+        self.gallery.pk = self.gallery.photographer_id = 42
+        photo = SimpleNamespace(gallery_id=42, photographer_id=42, is_visible=True,
+                                status="ready", Status=SimpleNamespace(COMPLETED="ready"))
+        reference = BytesIO()
+        Image.new("RGB", (8, 8)).save(reference, "JPEG", quality=90)
+        with Image.open(reference) as quality_90:
+            expected_tables = quality_90.quantization
         self.policy.download_originals = True
-        with Image.open(sharing_copy(photo, self.gallery, self.policy, remaining_downloads=1)) as image:
-            self.assertEqual(image.width, 2048)
+        for size, expected in (
+            ((2500, 100), (2500, 100)),
+            ((4800, 1200), (3840, 960)),
+            ((1200, 4800), (960, 3840)),
+            ((3840, 960), (3840, 960)),
+        ):
+            with self.subTest(size=size):
+                raw = BytesIO()
+                Image.new("RGB", size, "navy").save(raw, "JPEG", quality=75)
+                photo.open_owned_file = lambda mode: BytesIO(raw.getvalue())
+                exported = sharing_copy(photo, self.gallery, self.policy, remaining_downloads=1)
+                with Image.open(exported) as image:
+                    self.assertEqual(image.size, expected)
+                    self.assertEqual(image.format, "JPEG")
+                    self.assertEqual(image.quantization, expected_tables)

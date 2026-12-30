@@ -53,4 +53,4 @@ def sharing_copy(photo, gallery, permissions, *, remaining_downloads):
             or not photo.is_visible or photo.status != photo.Status.COMPLETED
             or not photo_share_allowed(gallery, permissions, remaining_downloads=remaining_downloads)):
         raise PermissionDenied
-    return resized_download(photo, "medium", mark=social_mark(gallery, permissions))
+    return resized_download(photo, "large", mark=social_mark(gallery, permissions))

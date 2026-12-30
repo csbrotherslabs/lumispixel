@@ -72,7 +72,7 @@ class PhotoSharingTests(ExportFixture, TestCase):
         self.assertEqual(response["X-Downloads-Remaining"], "0")
         self.assertNotIn("private", response["Content-Disposition"])
         with Image.open(BytesIO(b"".join(response.streaming_content))) as photo:
-            self.assertEqual(photo.size, (2048, 1024))
+            self.assertEqual(photo.size, (3000, 1500))
             self.assertFalse(photo.getexif())
         self.assertEqual(self.events.get().source, "photo_export")
         self.assertFalse(GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share").exists())
