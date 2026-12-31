@@ -77,15 +77,25 @@
         await navigator.share({url});
         record();
       } catch (error) {
-        if (error.name !== 'AbortError') gallery.querySelector('.lp-share-result').textContent =
+        if (error.name === 'AbortError') return;
+        if (!gallery.open) {
+          send.hidden = true;
+          showQR(false);
+          gallery.showModal();
+        }
+        gallery.querySelector('.lp-share-result').textContent =
           'Sharing unavailable. Copy the link instead.';
       }
     });
-    document.querySelectorAll('[data-client-qr-open],[data-qr-open],[data-open-share],[data-qr-toggle],[data-client-share-jump]')
+    document.querySelectorAll('[data-glass-share],[data-glass-qr],[data-client-qr-open],[data-qr-open],[data-open-share],[data-qr-toggle],[data-client-share-jump]')
       .forEach(button => {
         button.setAttribute('aria-haspopup','dialog');
         button.addEventListener('click', () => {
-          showQR(false);
+          if (button.hasAttribute('data-glass-share') && matchMedia('(max-width: 767px)').matches && !send.hidden) {
+            send.click();
+            return;
+          }
+          showQR(button.hasAttribute('data-glass-qr'));
           gallery.classList.remove('lp-manual');
           if (!cover.hasAttribute('src') && meta('image')) {
             cover.hidden = false;
