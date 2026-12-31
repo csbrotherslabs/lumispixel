@@ -58,7 +58,15 @@
       heading.textContent = rows.length ? `Top ${Math.min(10, rows.length)} matches` : 'AI photo search';
       viewAll.hidden = !rows.length;
     };
+    const syncControls = () => {
+      clear.hidden = !input.value && !status.textContent;
+      submit.disabled = results.getAttribute('aria-busy') === 'true' ||
+        input.value.trim().length < input.minLength;
+    };
+    let hoverTimer;
     const openSearch = (focus = false) => {
+      clearTimeout(hoverTimer);
+      syncControls();
       section.classList.add('is-open'); form.hidden = false;
       toggle.setAttribute('aria-expanded', 'true');
       if (status.textContent || results.children.length) panel.hidden = false;
@@ -66,23 +74,33 @@
       scheduleFit();
     };
     const closeSearch = (focus = false) => {
+      clearTimeout(hoverTimer);
       section.classList.remove('is-open'); form.hidden = true; panel.hidden = true;
       section.style.removeProperty('--keyboard-inset');
       toggle.setAttribute('aria-expanded', 'false');
       if (focus) { returningFocus = true; toggle.focus(); returningFocus = false; }
     };
     section.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'mouse') openSearch();
+      // Keep the sparkle under the pointer through a click. Only preview an
+      // empty form on hover so a click cannot resubmit a previous query.
+      if (event.pointerType === 'mouse' && form.hidden && !input.value) {
+        hoverTimer = setTimeout(() => openSearch(), 200);
+      }
     });
+    toggle.addEventListener('pointerdown', () => clearTimeout(hoverTimer));
     section.addEventListener('pointerleave', () => {
+      clearTimeout(hoverTimer);
       if (!section.contains(document.activeElement) && !input.value && !status.textContent) closeSearch();
     });
     // Keep the touch target stable until click. Expanding on pointer focus
     // can move the icon between the emulated mouse down and up events.
     toggle.addEventListener('focus', () => {
-      if (!returningFocus && toggle.matches(':focus-visible')) openSearch();
+      if (!returningFocus && toggle.matches(':focus-visible')) openSearch(true);
     });
     toggle.addEventListener('click', () => openSearch(true));
+    form.addEventListener('click', event => {
+      if (event.target === form || event.target.closest('.lp-semantic-client__input-icon')) input.focus();
+    });
     section.querySelector('[data-semantic-dismiss]').addEventListener('click', () => closeSearch(true));
     section.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !preview.open) { event.preventDefault(); closeSearch(true); }
@@ -99,13 +117,12 @@
     });
     const setBusy = busy => {
       results.setAttribute('aria-busy', String(busy));
-      submit.disabled = busy;
+      submit.setAttribute('aria-busy', String(busy));
+      syncControls();
       submit.setAttribute('aria-label', busy ? 'Searching…' : 'Search photos');
       submit.title = busy ? 'Searching…' : 'Search photos';
     };
-    input.addEventListener('input', () => {
-      clear.hidden = !input.value && !status.textContent;
-    });
+    input.addEventListener('input', syncControls);
     clear.addEventListener('click', () => {
       generation += 1;
       controller?.abort();
@@ -121,6 +138,7 @@
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (submit.disabled) return;
       input.value = input.value.trim();
       if (!form.reportValidity()) return;
       openSearch(); panel.hidden = false;

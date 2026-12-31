@@ -348,7 +348,15 @@ class SharingInterfaceTests(SimpleTestCase):
             "results": [{"photo_id": n, "thumbnail_url": "/frame.jpg"} for n in range(12)]
         }))
         p.locator("[data-semantic-toggle]").click()
+        submit = form.locator("[data-semantic-submit]")
+        self.assertTrue(submit.is_disabled())
+        self.assertTrue(clear.is_hidden())
+        self.assertTrue(form.locator(".lp-semantic-client__input-icon").is_visible())
+        self.assertTrue(p.locator("[data-semantic-toggle]").is_hidden())
+        query.fill(" s ")
+        self.assertTrue(submit.is_disabled())
         query.fill("sunset")
+        self.assertTrue(submit.is_enabled())
         self.assertEqual(query.get_attribute("type"), "text")
         self.assertEqual(query.get_attribute("enterkeyhint"), "search")
         self.assertTrue(clear.is_visible())
@@ -380,8 +388,10 @@ class SharingInterfaceTests(SimpleTestCase):
         self.assertEqual(query.input_value(), "")
         self.assertTrue(panel.is_hidden())
         self.assertTrue(clear.is_hidden())
+        self.assertTrue(submit.is_disabled())
         query.press("Escape")
         self.assertTrue(form.is_hidden())
+        self.assertTrue(p.locator("[data-semantic-toggle]").is_visible())
 
     def test_movable_glass_panel(self):
         for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):

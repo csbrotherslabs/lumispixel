@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.D.1 · Expanded semantic search
+
+The shared gallery search field uses an inset submit arrow, a single clear control and a busy indicator. The floating sparkle remains unchanged. A 200 ms delay lets a direct click land before mouse hover opens an empty field. Reopen a retained query explicitly to prevent accidental resubmission.
+
+Isolated Chromium checks with simulated search responses passed for public, invited and photographer preview galleries across five layout cases. Collapsed button screenshots matched the baseline at 320, 390, 768 and 1440 px. Checked busy states, dismissal, viewport changes, cancellation and stale responses. Physical devices and live AI remain outside these checks. Discretionary CI deferred until consolidated acceptance.
+
 ## UI1.E · Dashboard photographer credit
 
 Keep the dashboard card credit on one line. Truncate only the name at the available width, retaining the full text, title and external link arrow. The library layout is unchanged. Isolated Chromium checks passed for 66 linked and unlinked credit cases and 77 card action layouts across 11 widths from 280 to 1440px.
