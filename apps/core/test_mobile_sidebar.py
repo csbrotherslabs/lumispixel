@@ -1,19 +1,20 @@
 """Mobile account drawer regression tests without workspace or notification queries."""
-from types import SimpleNamespace
 
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
+from apps.accounts.models import User
+
 
 class MobileSidebarTests(SimpleTestCase):
     def setUp(self):
         self.request = RequestFactory().get("/client/")
-        self.request.user = SimpleNamespace(
-            pk=17, is_authenticated=True, get_full_name=lambda: "Sam Example",
-            get_username=lambda: "sam", has_client_profile=False, has_photographer_profile=False,
+        self.request.user = User(
+            first_name="Sam", last_name="Example", email="login@example.com",
+            primary_role=User.PrimaryRole.CLIENT,
         )
-        self.request._notification_unread = (17, 9)
+        self.request._notification_unread = (self.request.user.pk, 9)
         self.personal = dict(value="client", kind="client", active=True, name="Client Dashboard")
         self.studio = dict(value="studio:7", kind="studio", active=False, name="Example Studio",
                            role="Lead Photographer", initials="ES")
@@ -27,6 +28,7 @@ class MobileSidebarTests(SimpleTestCase):
     def test_inline_alternatives_preserve_posts_and_one_badge(self):
         html = self.sidebar(workspace_choices=[self.studio, self.personal], professional_url="/pro/")
         self.assertIn("Sam Example", html)
+        self.assertNotIn(self.request.user.email, html)
         self.assertEqual(html.count("bi-bell"), 1)
         self.assertEqual(html.count("mobile-account-links__count"), 1)
         self.assertIn("data-workspace-switcher", html)
@@ -42,8 +44,16 @@ class MobileSidebarTests(SimpleTestCase):
         self.assertEqual(html.count('target="_blank" rel="noopener"'), 2)
         self.assertIn('class="mobile-main-panel"', html)
 
+    def test_name_never_falls_back_to_login_email(self):
+        self.request.user.last_name = ""
+        self.assertInHTML('<strong class="lp-account-name">Sam</strong>', self.sidebar())
+        self.request.user.first_name = ""
+        html = self.sidebar()
+        self.assertInHTML('<strong class="lp-account-name">My Account</strong>', html)
+        self.assertNotIn(self.request.user.email, html)
+
     def test_single_workspace_has_no_empty_disclosure(self):
-        self.request._notification_unread = (17, 0)
+        self.request._notification_unread = (self.request.user.pk, 0)
         html = self.sidebar()
         self.assertIn("Client Dashboard", html)
         self.assertNotIn("data-workspace-switcher", html)

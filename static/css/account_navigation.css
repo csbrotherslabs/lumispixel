@@ -235,6 +235,12 @@
 }
 
 /* Signed-in mobile drawer. The adjacent Explore panel keeps its own styles. */
+.mr_menu .lp-mobile-brand { margin: 8px 0; }
+.mr_menu .lp-mobile-brand .lumis-company-logo {
+  max-width: 144px;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
 .mr_menu .lp-mobile-account {
   --mobile-gold: #efcb85;
   --mobile-muted: #c9c3ba;

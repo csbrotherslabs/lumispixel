@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.A · Mobile identity correction
+
+2026-12-31 · Use User.full_name in the signed-in drawer, falling back to My Account when blank. The previous get_full_name lookup was missing and exposed the login email. Limit this drawer's wordmark to 144px with its natural proportions. Five isolated Django tests passed using the actual unsaved User model and fixture notification and URL handling. Chromium fixture checks passed for five states at five widths. Explore unchanged. Live acceptance pending.
+
 ## UI1.A · Mobile account drawer
 
 2026-12-31 · feature/ui1-mobile-gallery-refinements. The signed-in mobile drawer uses one charcoal account panel, full name, a single notification count and a native inline workspace disclosure. Render only authorized alternatives when a workspace is active. Keep inactive destinations selectable, preserve new-tab links and CSRF-protected POST forms, and omit the disclosure for a sole active workspace. Explore, guest markup and desktop switcher behavior are unchanged.

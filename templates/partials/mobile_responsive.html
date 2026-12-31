@@ -3,7 +3,7 @@
 <!-- Mobile Responsive Menu -->
 <div class="mr_menu" data-lenis-prevent>
     <button type="button" class="mr_menu_close" aria-label="Close mobile navigation"><i class="bi bi-x-lg"></i></button>
-    <div class="logo">
+    <div class="logo{% if request.user.is_authenticated %} lp-mobile-brand{% endif %}">
         <a href="{% url 'core:index' %}">
             <img src="/static/img/lumis_logo_dark_v1.png" alt="LumisPixel" class="lumis-company-logo">
         </a>
@@ -14,7 +14,7 @@
             {% unread_notifications as mobile_unread_count %}
             <div class="lp-mobile-identity">
                 <img src="{% if request.user.has_client_profile and request.user.client_profile.profile_photo %}{{ request.user.client_profile.profile_photo.url }}{% elif not request.user.has_client_profile and request.user.has_photographer_profile and request.user.photographer_profile.profile_photo %}{{ request.user.photographer_profile.profile_photo.url }}{% else %}{% static 'img/default-avatar.svg' %}{% endif %}" width="44" height="44" alt="">
-                {% include "partials/account_navigation/identity.html" with account_name=request.user.get_full_name|default:request.user.get_username %}
+                {% include "partials/account_navigation/identity.html" with account_name=request.user.full_name|default:"My Account" %}
             </div>
             {% include "partials/mobile_workspace_switcher.html" %}
             <ul class="mobile-account-links" aria-label="Account navigation">
