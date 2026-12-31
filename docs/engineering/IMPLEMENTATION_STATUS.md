@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.L · Gallery information controls
+
+The shared glass_controls.html SVG view boxes scale the move dots and collapse/expand strokes to 6/7 of their previous size. Button dimensions and behavior are unchanged. Local Chromium verified icon scale and 44px targets across 54 expanded and collapsed layouts, plus touch, drag and position restoration. Verify the latest PR gates before merging.
+
 ## UI1.K · Gallery photographer attribution
 
 The shared photographer_credit.html component renders a two-line credit and a published portrait or initials. Only an eligible account with a matching published portrait can supply an image. Reuse the gallery website destination when present. Sample designs show unlinked example branding. Cinematic keeps its stage chapter strip and places the new credit after the browser grid. The fixed search control is unchanged.
