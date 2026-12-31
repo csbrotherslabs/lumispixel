@@ -29,7 +29,7 @@ class SharingInterfaceTests(SimpleTestCase):
 
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
                 download=True, file_sharing=True, target="", accent="#285B44", signed_in=False, empty=False, cover=True,
-                matrix=False, preview=False):
+                matrix=False, preview=False, semantic=False):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
         request = RequestFactory().get("/")
         stable = share_url(request, key)
@@ -47,6 +47,8 @@ class SharingInterfaceTests(SimpleTestCase):
                    access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
                    csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
                    photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
+        if semantic:
+            ctx["semantic_search_available"] = True
         if matrix:
             gallery.name = "Portraits " * 18
             gallery.description = "An extended celebration with family and friends. " * 24 + "Final line."
@@ -334,6 +336,52 @@ class SharingInterfaceTests(SimpleTestCase):
             self.assertEqual(png.get_attribute("download"), "gallery-qr.png")
             self.assertEqual(svg.get_attribute("download"), "gallery-qr.svg")
             p.close()
+
+    def test_mobile_search_stays_below_toolbar_with_one_clear_button(self):
+        p, _ = self.display("standard_filterable", 390, matrix=True, semantic=True)
+        query = p.get_by_role("searchbox", name="What would you like to find?")
+        form = p.locator("[data-semantic-client-form]")
+        panel = p.locator("[data-semantic-panel]")
+        clear = form.get_by_role("button", name="Clear search")
+        url = form.evaluate("el => new URL(el.dataset.searchUrl, location.href).href")
+        p.route(url + "*", lambda route: route.fulfill(json={
+            "results": [{"photo_id": n, "thumbnail_url": "/frame.jpg"} for n in range(12)]
+        }))
+        p.locator("[data-semantic-toggle]").click()
+        query.fill("sunset")
+        self.assertEqual(query.get_attribute("type"), "text")
+        self.assertEqual(query.get_attribute("enterkeyhint"), "search")
+        self.assertTrue(clear.is_visible())
+        query.press("Enter")
+        panel.locator("li").first.wait_for()
+        self.assertEqual(panel.locator("li:visible").count(), 10)
+        self.assertEqual(form.get_by_text("×", exact=True).count(), 1)
+        for width, height in ((320, 568), (430, 844), (844, 390)):
+            p.set_viewport_size({"width": width, "height": height})
+            p.evaluate("""() => {
+                const bar = document.querySelector('[data-engagement-toolbar]');
+                // The two-photo fixture needs enough content to reach the sticky state.
+                bar.parentElement.style.paddingBottom = '150vh';
+                document.querySelector('#le-engagement').hidden = false;
+                bar.scrollIntoView({behavior:'instant'});
+                window.scrollBy({top:120, behavior:'instant'});
+            }""")
+            p.wait_for_function("""() => {
+                const nav = document.querySelector('.lp-gallery-nav').getBoundingClientRect();
+                const bar = document.querySelector('[data-engagement-toolbar]');
+                const box = document.querySelector('[data-semantic-panel]').getBoundingClientRect();
+                const dock = document.querySelector('.lp-semantic-client__dock').getBoundingClientRect();
+                const edge = getComputedStyle(bar).position === 'sticky' ?
+                    Math.max(nav.bottom, bar.getBoundingClientRect().bottom) : nav.bottom;
+                return box.top >= edge && box.bottom < dock.top && dock.bottom <= innerHeight;
+            }""")
+            self.fits(p, "[data-semantic-panel]")
+        clear.click()
+        self.assertEqual(query.input_value(), "")
+        self.assertTrue(panel.is_hidden())
+        self.assertTrue(clear.is_hidden())
+        query.press("Escape")
+        self.assertTrue(form.is_hidden())
 
     def test_movable_glass_panel(self):
         for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):

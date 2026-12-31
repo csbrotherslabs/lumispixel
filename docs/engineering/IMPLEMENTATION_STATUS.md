@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.C and UI1.D · Mobile semantic search
+
+The shared search panel reserves space for pinned gallery controls and the visual viewport, updates on scroll and resize, and resets scrolling when a new query starts. A text field with searchbox semantics and search keyboard hints keeps one application clear button. Results dismissal remains separate. Existing request, preview and watermark paths remain in place.
+
+Isolated Django/Chromium fixtures with simulated search responses covered five gallery layouts and public, invitation and preview modes. Checked 320, 390, 430, 768, 844 landscape and 1440px widths, toolbar expansion, scroll, photo preview, watermark elements and dismissal. Simulated visual viewport changes, abort and stale response checks passed. The new browser regression ran with an isolated display fixture. Physical mobile browser, live AI backend and full application CI validation remain pending.
+
 ## UI1.B · Gallery title sizing
 
 Expanded titles use 26–32px on desktop and 20–22px on mobile. Collapsed titles use 14px and 13px respectively. Removed the compact cover override that also affected folded titles. Chromium fixtures passed 112 size and containment checks across 14 variants at 320, 390, 768 and 1440px plus six long-title dialog checks.
