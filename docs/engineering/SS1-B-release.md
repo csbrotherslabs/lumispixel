@@ -20,6 +20,10 @@ The home link uses core:index. Signed-in pages load the account panel separately
 - F.5 — Compare page query counts before and after adding 2,000 visible photos. Verify personal filtering on 2,003 photos, disk rollover past 8 MiB using synthetic parts, stream closure and search timeout handling. These are local regression checks. Production throughput and external worker capacity remain unmeasured.
 - F.6 — Check Django, migration drift, migration plan, forward and reverse migration on a disposable copy, static collection and whitespace. Run directory tests by path with --pattern to avoid the apps.galleries.tests module name collision. Keep hosted CI and merge deferred until acceptance. F.7 requires physical devices and external recipients as outlined above.
 
+## SS1.F.7 manual review closed — 2026-12-31
+
+The project owner authorized CI and closed the remaining manual checklist. Desktop Client Access recordings showed change tracking, confirmation, discard, refresh cancellation, save and restoration. The final independent reload, mobile functional retest and remaining gallery, physical-device and external-recipient checks without recorded results are waived for CI entry. They remain unverified. Merge and deployment require separate approval.
+
 ## SS1.F.7 device retest
 
 Deploy the settings templates and matching static assets together. No schema change for this refinement. At phone width, use Details, Experience and Access with a modified description. Section jumps should retain edits without prompting. Check framing against the delivered cover at the same viewport, including rotation, contain and zoom. A long expanded description can increase the delivered hero height.
