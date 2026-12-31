@@ -22,7 +22,12 @@
     {% if semantic_search_available and photos %}<span><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#deabff"><path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/></svg>AI photo search</span>{% endif %}
     {% if gallery.event_date %}<span>{{ gallery.event_date|date:"M j, Y" }}</span>{% endif %}
   </div>
-  {% if gallery.description %}<div class="glass-description" tabindex="0">{{ gallery.description }}</div>{% endif %}
+  {% if gallery.description %}
+  <div class="glass-description">
+    <span id="gallery-description">{{ gallery.description }}</span>
+    <button type="button" hidden aria-controls="gallery-description" aria-expanded="false">View more</button>
+  </div>
+  {% endif %}
   {% if fallback and invitation %}<small>Shared with {{ invitation.client_name }}</small>{% endif %}
   {% if is_photographer_preview and preview_share or not is_photographer_preview and can_share_gallery and stable_gallery_url and client_qr_png %}
   <div class="glass-actions">

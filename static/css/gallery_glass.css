@@ -36,7 +36,21 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
 .lp-glass dialog button{float:right;color:inherit;background:none;border:0;font-size:26px;width:44px;height:44px;cursor:pointer}
 .glass-meta{font-size:14px;flex-wrap:wrap;gap:10px 20px}
 .lp-glass svg{width:19px;height:19px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.glass-description{margin-top:10px;max-height:3em;overflow:auto;font-size:14px}
+.lp-glass .glass-description{--description-lines:4;margin-top:10px;font:14px/1.55 Arial,sans-serif;overflow-wrap:anywhere}
+.glass-description #gallery-description{white-space:pre-line;font:inherit;letter-spacing:normal}
+.lp-glass .glass-description button{
+  background:transparent;border:0;color:inherit;padding:0 3px;cursor:pointer;
+  font:600 0.96em/1.5 Arial,sans-serif;white-space:nowrap;text-shadow:inherit;
+  text-decoration:underline;text-underline-offset:3px;text-decoration-color:#fffb
+}
+.lp-glass .glass-description button[hidden]{display:none}
+.glass-description button::after{
+  content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;transform:translateY(-3px) rotate(45deg);margin-left:7px
+}
+.glass-description button[aria-expanded=true]::after{transform:rotate(225deg)}
+.glass-description button:focus-visible{outline:2px solid white;outline-offset:2px;border-radius:4px}
+@media(max-width:767px){.lp-glass .glass-description{--description-lines:2}}
 .glass-actions{margin-top:18px;gap:24px}
 .lp-glass .glass-actions button{border:0;background:white;color:#201b1c;min-height:44px;border-radius:40px;padding:10px 22px;font:600 15px/1.2 Arial,sans-serif;cursor:pointer;justify-content:center}
 .glass-actions svg{stroke:currentColor}
