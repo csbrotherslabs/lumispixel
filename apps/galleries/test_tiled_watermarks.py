@@ -28,38 +28,6 @@ def gallery_context(watermark='preview'):
 
 
 class TiledWatermarkTemplateTests(SimpleTestCase):
-    def test_preview_recovers_missing_toolbar_with_workspace_scope(self):
-        from unittest.mock import patch
-        from django.test import RequestFactory
-
-        request = RequestFactory().get('/photographer/workspace/galleries/1/preview/')
-        request.user = SimpleNamespace(is_authenticated=True, pk=1)
-        request.studio_access = object()
-        context = gallery_context()
-        context.update(request=request, is_photographer_preview=True,
-                       gallery_filters_enabled=True, can_download=True)
-        toolbar = {'totals': [('views', 'Views', 17)], 'activities': [('favorites', 'Favorites', 0)]}
-        with (patch('apps.dashboard.route_permissions.require_route') as require,
-              patch('apps.dashboard.views._accessible_galleries') as scope,
-              patch('apps.galleries.models.GalleryPermission.objects.filter'),
-              patch('apps.galleries.models.GallerySettings.objects.filter'),
-              patch('apps.galleries.preview.preview_toolbar', return_value=(toolbar, False)) as build):
-            scoped = scope.return_value.active.return_value.filter.return_value.first
-            scoped.return_value = context['gallery']
-            for design in DESIGNS:
-                html = render_to_string(f'galleries/designs/{design}.html', context)
-                self.assertIn('data-le-panel="engagement"', html)
-                self.assertIn('data-le-panel="activities"', html)
-                self.assertIn('data-total="views">17', html)
-                self.assertNotIn('Engagement data unavailable', html)
-            require.assert_called_with(request.studio_access, 'gallery_preview', 'GET')
-            scope.return_value.active.return_value.filter.assert_called_with(pk=1)
-            scoped.return_value = None
-            build.reset_mock()
-            html = render_to_string('galleries/designs/story.html', context)
-            build.assert_not_called()
-            self.assertNotIn('data-total="views"', html)
-
     def test_preview_never_falls_back_to_favorites_toolbar(self):
         from django.core.paginator import Paginator
         context = gallery_context()
@@ -243,10 +211,10 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         is_photographer_preview=True, gallery_filters_enabled=True,
                         can_favorite=True, can_comment=True, can_download=True,
                         preview_share=True, preview_batch=True,
-                        preview_toolbar={
+                        photo_page={'engagement': {
                             'totals': [('views', 'Views', 17)],
                             'activities': [('views', 'Viewed', 0), ('favorites', 'Favorites', 0)],
-                        },
+                        }},
                     )
                     context['gallery'].visibility = 'public'
                     context['photos'][0].thumbnail_url = '/photo.svg'

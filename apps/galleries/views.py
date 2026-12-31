@@ -81,7 +81,7 @@ def _client_ready_photos(gallery):
     ))
 
 
-def _gallery_collection(request, gallery, *, policy=None, owner=False):
+def _gallery_collection(request, gallery, *, policy=None, owner=False, preview=False):
     from apps.dashboard.tenant_integrity import consistent
     ready = queryset = _client_ready_photos(gallery)
     album = request.GET.get("album", "")
@@ -96,7 +96,7 @@ def _gallery_collection(request, gallery, *, policy=None, owner=False):
     toolbar = None
     if policy is not None:
         from .engagement import build_toolbar
-        queryset, toolbar = build_toolbar(request, gallery, ready, queryset, policy, owner=owner)
+        queryset, toolbar = build_toolbar(request, gallery, ready, queryset, policy, owner=owner, preview=preview)
     return queryset, toolbar
 
 
@@ -105,8 +105,8 @@ def _engagement_counts(request, gallery, permissions):
     return JsonResponse({"totals": toolbar["totals"], "activities": toolbar["activities"]})
 
 
-def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None, policy=None, owner=False):
-    queryset, toolbar = _gallery_collection(request, gallery, policy=policy, owner=owner)
+def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None, policy=None, owner=False, preview=False):
+    queryset, toolbar = _gallery_collection(request, gallery, policy=policy, owner=owner, preview=preview)
     if policy is None and request.GET.get("favorites") == "1":
         queryset = queryset.none() if favorite_events is None else queryset.filter(
             pk__in=favorite_events.order_by().values("related_photo_id"))

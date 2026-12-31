@@ -482,6 +482,26 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(self.last_album.display_order, 4)
         self.assertEqual(self.last_album.photos.count(), 1)
 
+    def test_studio_scoped_preview_uses_delivery_toolbar_without_preview_tags(self):
+        from apps.dashboard.studio_urls import studio_url
+
+        self.client.force_login(self.owner)
+        url = studio_url(self.studio, "photographer_workspace:gallery_preview", args=[self.gallery.pk])
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                response = self.client.get(url, {"page": 2})
+                self.assertEqual(response.status_code, 200)
+                toolbar = response.context["photo_page"].engagement
+                self.assertTrue(toolbar["totals"])
+                self.assertTrue(toolbar["activities"])
+                self.assertTrue(all(count == 0 for _, _, count in toolbar["activities"]))
+                self.assertContains(response, 'data-le-panel="engagement"', count=1)
+                self.assertContains(response, 'data-le-panel="activities"', count=1)
+                self.assertNotContains(response, "Engagement data unavailable")
+                self.assertNotContains(response, "data-view-url=")
+                self.assertNotContains(response, "data-photo-export=")
+
     def test_all_four_delivered_designs_and_preview_have_real_page_links(self):
         for design in Gallery.DesignTemplate.values:
             with self.subTest(design=design):

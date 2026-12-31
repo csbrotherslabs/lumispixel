@@ -1,7 +1,1 @@
-{% if is_photographer_preview and preview_toolbar %}
-  {% include "galleries/components/engagement_bar.html" with bar=preview_toolbar %}
-{% elif is_photographer_preview and not photo_page.engagement %}
-  {% include "galleries/components/preview_toolbar_fallback.html" %}
-{% else %}
-  {% include "galleries/components/engagement_bar.html" with bar=photo_page.engagement %}
-{% endif %}
+{% include "galleries/components/engagement_bar.html" with bar=photo_page.engagement %}

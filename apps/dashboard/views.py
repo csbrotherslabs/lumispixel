@@ -2529,7 +2529,9 @@ def gallery_preview(request, pk):
         if error is not None:
             return error
     else:
-        photo_page, photos = _paginate_client_gallery_photos(request, gallery)
+        photo_page, photos = _paginate_client_gallery_photos(
+            request, gallery, policy=permissions, preview=True,
+        )
     albums = list(
         consistent(gallery.albums.all()).exclude(visibility=Album.Visibility.HIDDEN)
         .order_by("display_order", "pk")
@@ -2539,7 +2541,10 @@ def gallery_preview(request, pk):
         gallery=gallery, gallery_url=gallery.slug
     )
     store = consistent(GalleryStore.objects.filter(gallery=gallery, enabled=True)).first()
-    preview = preview_context(request, gallery, permissions, gallery_settings, store, photos)
+    preview = preview_context(
+        gallery, permissions, gallery_settings, store, photos,
+        toolbar=None if search else photo_page.engagement,
+    )
     context = {
         "gallery": gallery,
         "invitation": None,

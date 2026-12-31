@@ -3,14 +3,11 @@ from django.conf import settings
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from .engagement import build_toolbar
 from .models import GalleryAnalyticsEvent as Event, GalleryPhotoComment
 from .views import _client_ready_photos
 
 
-def preview_toolbar(request, gallery, permissions, config):
-    ready = _client_ready_photos(gallery)
-    _, toolbar = build_toolbar(request, gallery, ready, ready, permissions, preview=True)
+def preview_context(gallery, permissions, config, store, photos, *, toolbar):
     # Simulate a fresh invitation, including draft galleries. Never issue a token
     # or pass any client download, comment, analytics or sharing URL to the page.
     limit = config.download_limit
@@ -20,16 +17,10 @@ def preview_toolbar(request, gallery, permissions, config):
         and (not permissions.download_expires_at or permissions.download_expires_at > timezone.now())
         and permissions.watermark in ("none", "preview", "all")
     )
-    if not download:
+    if toolbar is not None and not download:
         toolbar["activities"] = [
             item for item in toolbar["activities"] if item[0] not in ("downloads", "shares")
         ]
-    return toolbar, download
-
-
-def preview_context(request, gallery, permissions, config, store, photos):
-    toolbar, download = preview_toolbar(request, gallery, permissions, config)
-    limit = config.download_limit
     ids = [photo.pk for photo in photos]
     kinds = Event.EventType
     rows = Event.objects.filter(
@@ -53,7 +44,6 @@ def preview_context(request, gallery, permissions, config, store, photos):
         photo.preview_comment_count = comments.get(photo.pk, 0)
         photo.is_client_favorite = False
     return {
-        "preview_toolbar": toolbar,
         "can_favorite": permissions.favorite_photos,
         "can_comment": permissions.comment,
         "can_download": download,
