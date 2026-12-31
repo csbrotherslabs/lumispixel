@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.A · Mobile account drawer
+
+2026-12-31 · feature/ui1-mobile-gallery-refinements. The signed-in mobile drawer uses one charcoal account panel, full name, a single notification count and a native inline workspace disclosure. Render only authorized alternatives when a workspace is active. Keep inactive destinations selectable, preserve new-tab links and CSRF-protected POST forms, and omit the disclosure for a sole active workspace. Explore, guest markup and desktop switcher behavior are unchanged.
+
+Four isolated Django template tests passed with fixture URLs and unread counts. Chromium fixture checks covered 320, 375, 390, 430 and 768px, including keyboard navigation, long labels, single and absent workspaces, guest state and overflow. Full application integration, device review and consolidated CI remain pending. No merge or deployment.
+
 ## SS1.F.7 · Edit Gallery and Client Access review
 
 The two settings pages now confirm discarding changes and following ordinary same-tab links while dirty. Keep editing and Escape preserve input. Refresh, closing and browser history rely on browser-native beforeunload where supported. No draft or password is persisted in browser storage. Edit Gallery uses mobile section links and scales its cover framing to the viewport, preset, fit, zoom and position. See [device retest](SS1-B-release.md). Hosted checks and merge remain deferred.
