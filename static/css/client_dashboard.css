@@ -248,8 +248,8 @@
   border-top:0; padding-top:5px;
 }
 .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) {
-  width:100%; min-width:0; min-height:38px; align-items:center; justify-content:center; padding:4px 6px;
-  gap:6px; font-size:12px; line-height:1.35; text-align:center; white-space:normal;
+  width:100%; min-width:0; min-height:44px; align-items:center; justify-content:center; padding:4px 6px;
+  gap:6px; font-size:12px; line-height:1.35; text-align:center; white-space:normal; text-wrap:balance;
 }
 @container gallery-body (max-width:380px) {
   .gallery-summary dd { font-size:13px }
@@ -266,7 +266,7 @@
   .gallery-summary dt { display:flex; align-items:center; gap:6px; font-size:11px }
   .gallery-summary--dated i { flex:none; position:static; transform:none; font-size:12px }
   .gallery-summary dd { font-size:11.5px }
-  .client-hub .client-hub__gallery-footer { gap:6px; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr) }
+  .client-hub .client-hub__gallery-footer { gap:6px; grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) }
   .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) {
     font-size:11px; padding-inline:3px; gap:3px;
   }
@@ -275,7 +275,11 @@
 }
 @container gallery-body (max-width:259px) {
   .gallery-summary--dated dt {gap:3px;font-size:10px}
-  .client-hub .client-hub__gallery-footer { grid-template-columns:1fr }
+}
+/* Keep both links on one row. Give the longer label room before wrapping. */
+@container gallery-body (max-width:245px) {
+  .client-hub .client-hub__gallery-footer { grid-template-columns:minmax(0,1.34fr) minmax(0,1fr) }
+  .client-hub__gallery-footer .gallery-manage > i { display:none }
 }
 
 .client-hub__galleries > .client-hub__section-heading {

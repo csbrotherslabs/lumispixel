@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.E · Client gallery card actions
+
+Keep the dashboard and library action links on a single grid row with a 44px minimum height. Reserve more width for Ownership & access on narrow cards and omit its decorative icon at 245px of card body width or less. Both labels can wrap within their own columns. The original URLs and tab behavior are unchanged.
+
+Isolated Chromium checks passed for 77 rendered cards in single, carousel and library layouts at 11 widths from 280 to 1440px. Checked horizontal alignment, equal heights, gaps, overflow and link attributes. Verified same-tab ownership and separate-tab gallery navigation against fixture destinations at 320px. Consolidated acceptance and live review pending.
+
 ## UI1.C and UI1.D · Mobile semantic search
 
 The shared search panel reserves space for pinned gallery controls and the visual viewport, updates on scroll and resize, and resets scrolling when a new query starts. A text field with searchbox semantics and search keyboard hints keeps one application clear button. Results dismissal remains separate. Existing request, preview and watermark paths remain in place.
