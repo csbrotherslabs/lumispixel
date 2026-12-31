@@ -10,11 +10,14 @@ body .cp-stage .cp-nav{justify-content:flex-end;margin-bottom:auto}
 body .cp-stage .cp-albums{flex:none}
 body .lp-glass{
   align-self:flex-start;box-sizing:border-box;position:relative;z-index:2;width:min(100%,650px);min-width:0;
-  background:linear-gradient(120deg,#271d20b8,#32272699);color:white;text-align:left;
-  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-  border:1px solid #ffffff70;border-radius:24px;padding:24px 30px;
+  background:linear-gradient(120deg,rgba(39,29,32,.52),rgba(50,39,38,.40));color:white;text-align:left;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.30);border-radius:24px;padding:24px 30px;
   box-shadow:0 6px 28px #170b101a;font:400 16px/1.35 Arial,sans-serif;
   letter-spacing:normal;text-transform:none;overflow-wrap:anywhere
+}
+.lp-glass :is(.glass-credit,.glass-title,.glass-meta,.glass-description,small,.glass-actions button+button){
+  text-shadow:0 1px 3px rgba(0,0,0,.45)
 }
 .glass-credit,.glass-credit a,.glass-meta,.glass-meta span,.glass-actions,.glass-actions button{display:flex;align-items:center;gap:6px}
 .lp-glass .glass-credit a{min-width:0;color:white;text-decoration:none}
