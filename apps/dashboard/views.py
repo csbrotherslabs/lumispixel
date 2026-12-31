@@ -2539,6 +2539,8 @@ def gallery_preview(request, pk):
         gallery=gallery, gallery_url=gallery.slug
     )
     store = consistent(GalleryStore.objects.filter(gallery=gallery, enabled=True)).first()
+    preview = preview_context(request, gallery, permissions, gallery_settings, store, photos)
+    photo_page.engagement = preview.pop("toolbar")
     context = {
         "gallery": gallery,
         "invitation": None,
@@ -2554,7 +2556,7 @@ def gallery_preview(request, pk):
         "semantic_search_available": searchable,
         "search_query": request.GET.get("q", "").strip()[:200],
         "back_url": request.path,
-        **preview_context(request, gallery, permissions, gallery_settings, store, photo_page, photos),
+        **preview,
         "gallery_brand": _client_gallery_brand(gallery),
         "is_photographer_preview": True,
     }

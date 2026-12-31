@@ -28,6 +28,21 @@ def gallery_context(watermark='preview'):
 
 
 class TiledWatermarkTemplateTests(SimpleTestCase):
+    def test_preview_never_falls_back_to_favorites_toolbar(self):
+        from django.core.paginator import Paginator
+        context = gallery_context()
+        page = Paginator(context['photos'], 20).page(1)
+        context.update(is_photographer_preview=True, can_favorite=True,
+                       gallery_filters_enabled=True, photo_page=page)
+        for design in DESIGNS:
+            with self.subTest(design=design):
+                html = render_to_string(f'galleries/designs/{design}.html', context)
+                self.assertEqual(html.count('data-engagement-toolbar'), 1)
+                self.assertEqual(html.count('data-select-slot'), 1)
+                self.assertNotIn('data-show-favorites', html)
+                self.assertNotIn('data-browser-favorites', html)
+                self.assertNotIn('data-grid-density', html)
+
     def test_watermarks_prefer_business_name_across_client_surfaces(self):
         context = gallery_context()
         context['gallery'].photographer = SimpleNamespace(
@@ -208,6 +223,11 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     self.page.goto('https://gallery.example.test/')
                     if design == 'cinematic':
                         self.page.locator('[data-open-gallery][data-filter="all"]:not([data-favorites-only])').first.click()
+                    toolbar = self.page.locator('[data-engagement-toolbar]')
+                    expect(toolbar).to_have_count(1)
+                    expect(toolbar.locator('[data-select-slot] .lp-pick-start')).to_be_visible()
+                    expect(toolbar.locator('[data-le-panel=engagement]')).to_be_visible()
+                    expect(toolbar.locator('[data-le-panel=activities]')).to_be_visible()
                     card = self.page.locator('[data-client-photo]').first
                     expect(card.locator('.lp-photo-control')).to_have_count(5)
                     expect(self.page.locator('[data-view-url],[data-photo-export],[data-photo-panel]')).to_have_count(0)

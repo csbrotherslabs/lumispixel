@@ -8,9 +8,9 @@ from .models import GalleryAnalyticsEvent as Event, GalleryPhotoComment
 from .views import _client_ready_photos
 
 
-def preview_context(request, gallery, permissions, config, store, page, photos):
+def preview_context(request, gallery, permissions, config, store, photos):
     ready = _client_ready_photos(gallery)
-    _, page.engagement = build_toolbar(request, gallery, ready, ready, permissions, preview=True)
+    _, toolbar = build_toolbar(request, gallery, ready, ready, permissions, preview=True)
     # Simulate a fresh invitation, including draft galleries. Never issue a token
     # or pass any client download, comment, analytics or sharing URL to the page.
     limit = config.download_limit
@@ -21,8 +21,8 @@ def preview_context(request, gallery, permissions, config, store, page, photos):
         and permissions.watermark in ("none", "preview", "all")
     )
     if not download:
-        page.engagement["activities"] = [
-            item for item in page.engagement["activities"] if item[0] not in ("downloads", "shares")
+        toolbar["activities"] = [
+            item for item in toolbar["activities"] if item[0] not in ("downloads", "shares")
         ]
     ids = [photo.pk for photo in photos]
     kinds = Event.EventType
@@ -47,6 +47,7 @@ def preview_context(request, gallery, permissions, config, store, page, photos):
         photo.preview_comment_count = comments.get(photo.pk, 0)
         photo.is_client_favorite = False
     return {
+        "toolbar": toolbar,
         "can_favorite": permissions.favorite_photos,
         "can_comment": permissions.comment,
         "can_download": download,

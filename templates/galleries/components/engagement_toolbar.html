@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=albums1">
 <script src="{% static 'js/gallery_engagement.js' %}?v=preview1" defer></script>
 <div class="lp-engage" data-engagement-toolbar data-active="{{ bar.active }}" {% if story %}id="photographs"{% endif %}>
-  {% if is_photographer_preview %}<div class="pv-note" data-preview-message role="status">Preview mode · Actions are simulated and reset on navigation.</div>{% endif %}
+  {% if is_photographer_preview %}<div class="pv-note" data-preview-message role="status">{% if bar %}Preview mode · Actions are simulated and reset on navigation.{% else %}Preview mode · Engagement data unavailable. Reload after restarting the preview server.{% endif %}</div>{% endif %}
   <div class="le-main">
     <div class="le-albums">
       <nav aria-label="Gallery albums">
