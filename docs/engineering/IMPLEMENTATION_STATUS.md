@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.J · Consistent dashboard and library navigation
+
+View all galleries and Back to dashboard share client-gallery-nav-link in client_dashboard.css. Keep the gallery grid and back arrow icons and their existing destinations. Verified the normal, hover and keyboard focus styles at twelve widths from 280 to 1440px in isolated Chromium. Both controls measured 36px tall. Checked 28 gallery layouts and action destinations. Verify current PR checks before merging.
+
 ## UI1.I · Dashboard gallery credit alignment and actions
 
 Removed the horizontal inset from the photographer credit. Both dashboard actions now have a 40px visible minimum with an extended pointer target of at least 44px. The 14px gap above the actions, carousel spacing, cover dimensions and separate gallery library styling are unchanged.
