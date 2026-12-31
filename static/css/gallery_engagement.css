@@ -70,6 +70,7 @@ body:has(.lp-gallery-nav) .lp-engage{top:64px}
 .cp-browser:has(.lp-engage)>header{position:relative;top:0}
 @media(max-width:740px){body:has(.lp-gallery-nav) .lp-engage{top:56px}}
 @media(max-height:480px){body .lp-engage{position:relative}body:has(.lp-gallery-nav) .lp-engage{top:0}}
+.lp-engage .le-album-count{display:none}
 @media(min-width:941px){.lp-engage .le-buttons{display:contents}}
 @media(max-width:940px){
  .lp-engage{width:calc(100% - 12px);margin:8px auto;border-radius:12px}
@@ -84,6 +85,7 @@ body:has(.lp-gallery-nav) .lp-engage{top:64px}
  .lp-engage .le-albums nav a:not(:first-child){flex:0 1 auto;overflow:hidden}
  .lp-engage .le-albums nav svg{color:#e73d69}
  .lp-engage [data-le-panel=albums] svg{color:#dc920f}
+ .lp-engage [data-le-panel=albums][aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
  .lp-engage [data-le-panel=albums][aria-expanded=true],
  .lp-engage:has(#le-album-list [aria-current]) [data-le-panel=albums]{color:var(--red);border-bottom-color:var(--red)}
  .lp-engage .le-extra{grid-area:1/2/2/3;margin-left:7px}
@@ -107,8 +109,36 @@ body:has(.lp-gallery-nav) .lp-engage{top:64px}
  .lp-engage .le-stat b{font-size:15px}
  .lp-engage .le-dark svg{width:18px;height:18px}
  .lp-engage .le-dark a{min-height:44px}
- .lp-engage #le-album-list{--tint:#ffb6c3;flex-wrap:nowrap;justify-content:flex-start;overscroll-behavior-x:contain}
- .lp-engage #le-album-list a{font-size:13px}
+ .lp-engage:has(#le-album-list:not([hidden])){background:#202125}
+ .lp-engage:has(#le-album-list:not([hidden])) .le-main{border-bottom-left-radius:0;border-bottom-right-radius:0}
+ .lp-engage:has(#le-album-list:not([hidden])) .le-albums nav a[aria-current]{border-color:transparent}
+ .lp-engage #le-album-list{
+   margin:0;padding:1px 8px;gap:6px;z-index:auto;flex-wrap:nowrap;justify-content:flex-start;
+   overscroll-behavior-x:contain;scroll-padding-inline:16px;overflow-y:hidden;
+   mask-image:linear-gradient(to right,var(--edge-left,#000),#000 16px,#000 calc(100% - 16px),var(--edge-right,#000));
+ }
+ .lp-engage #le-album-list.has-left{--edge-left:transparent}
+ .lp-engage #le-album-list.has-right{--edge-right:transparent}
+ /* Keep the 44px tap area around each 30px pill. */
+ .lp-engage #le-album-list a{
+   position:relative;isolation:isolate;padding:0 9px 0 12px;gap:6px;
+   height:44px;font-size:11px;border:0;background:none;color:#fff;
+ }
+ .lp-engage #le-album-list a::before{
+   content:"";position:absolute;inset:7px 0;z-index:-1;
+   background:#34363d;border:1px solid #ffffff38;border-radius:15px;
+ }
+ .lp-engage #le-album-list a:hover::before{border-color:#ffffff80}
+ .lp-engage #le-album-list a[aria-current]{color:#202125}
+ .lp-engage #le-album-list a[aria-current]::before{background:white;border-color:white}
+ .lp-engage #le-album-list a span{
+   max-width:min(58vw,280px);overflow:hidden;text-overflow:ellipsis;text-transform:capitalize;
+ }
+ .lp-engage #le-album-list .le-album-count{
+   display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;
+   border-radius:10px;background:#626571;font-size:10px;line-height:1;font-variant-numeric:tabular-nums;
+ }
+ .lp-engage #le-album-list a[aria-current] .le-album-count{background:#e6e7ec}
  @container (max-width:195px){
    .lp-engage .le-albums nav a,.lp-engage [data-le-panel=albums]{font-size:11px;padding-inline:2px;gap:2px}
  }

@@ -1,6 +1,6 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=mobile-icons1">
-<script src="{% static 'js/gallery_engagement.js' %}?v=preview1" defer></script>
+<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=album-pills1">
+<script src="{% static 'js/gallery_engagement.js' %}?v=album-pills1" defer></script>
 <div class="lp-engage" data-engagement-toolbar data-active="{{ bar.active }}" {% if story %}id="photographs"{% endif %}>
   {% if is_photographer_preview %}<div class="pv-note" data-preview-message role="status">{% if bar %}Preview mode · Actions are simulated and reset on navigation.{% else %}Preview mode · Engagement data unavailable for this preview.{% endif %}</div>{% endif %}
   <div class="le-main">
@@ -9,7 +9,7 @@
         <a href="?{% if bar.active %}activity={{ bar.active }}{% endif %}#{{ anchor }}" {% if not bar.album %}aria-current="page"{% endif %}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All photos</a>
         {% for album in albums %}
-          <a href="?album={{ album.pk }}{% if bar.active %}&amp;activity={{ bar.active }}{% endif %}#{{ anchor }}" title="{{ album.name }}" {% if album.pk|stringformat:"s" == bar.album %}aria-current="page"{% endif %}><span>{{ album.name }}</span></a>
+          <a href="?album={{ album.pk }}{% if bar.active %}&amp;activity={{ bar.active }}{% endif %}#{{ anchor }}" title="{{ album.name }}" {% if album.pk|stringformat:"s" == bar.album %}aria-current="page"{% endif %}><span>{{ album.name }}</span>{% if albums|length > 1 and album.client_photo_count != None %}<small class="le-album-count" aria-label="{{ album.client_photo_count }} photo{{ album.client_photo_count|pluralize }}">{{ album.client_photo_count }}</small>{% endif %}</a>
         {% endfor %}
       </nav>
       {% if albums|length > 1 %}

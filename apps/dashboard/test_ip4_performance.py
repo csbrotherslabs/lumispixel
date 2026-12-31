@@ -520,6 +520,23 @@ class GalleryPagingTests(TestCase):
                 self.assertEqual(preview.status_code, 200)
                 self.assertEqual(len(preview.context["photos"]), 5)
 
+    def test_album_badges_count_ready_photos_across_pages_and_filters(self):
+        GalleryPhoto.objects.filter(pk=self.photos[0].pk).update(is_visible=False)
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:gallery_preview", args=[self.gallery.pk])
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                for response in (self.client.get(self.stable, {"page": 2}),
+                                 self.client.get(url, {"album": self.last_album.pk})):
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(
+                        {album.pk: album.client_photo_count for album in response.context["albums"]},
+                        {self.album.pk: 64, self.last_album.pk: 1},
+                    )
+                    self.assertContains(response, 'aria-label="64 photos"')
+                    self.assertContains(response, 'aria-label="1 photo"')
+
     def test_album_filter_spans_all_photos_but_excludes_hidden_album_and_photo(self):
         response = self.client.get(self.stable, {"album": self.last_album.pk})
         self.assertEqual(response.status_code, 200)

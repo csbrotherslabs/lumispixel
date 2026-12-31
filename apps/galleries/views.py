@@ -215,6 +215,17 @@ def _prepare_client_gallery_content(gallery, photos, albums):
             album.client_cover_url = GalleryPhoto(
                 gallery=gallery, photographer_id=gallery.photographer_id, file=cover,
             ).thumbnail_url if cover else ""
+    elif len(albums) > 1:
+        # The mobile selector spans pages and filters. Count only scoped, ready
+        # photos, without fetching covers or issuing a query for each album.
+        counts = dict(AlbumPhoto.objects.filter(
+            album__in=albums, album__gallery=gallery,
+            photo_id__in=_client_ready_photos(gallery).order_by().values("pk"),
+        ).order_by().values("album_id").annotate(
+            total=Count("photo_id", distinct=True),
+        ).values_list("album_id", "total"))
+        for album in albums:
+            album.client_photo_count = counts.get(album.pk, 0)
     return photos, albums
 
 

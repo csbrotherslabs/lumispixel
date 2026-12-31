@@ -20,6 +20,16 @@
     const dx = element.getBoundingClientRect().left - row.getBoundingClientRect().left;
     if (dx < 0 || dx + element.offsetWidth > row.clientWidth) row.scrollLeft += dx - 10;
   };
+  function updateAlbumEdges() {
+    if (!albumList || albumList.hidden) return;
+    const left = Math.abs(albumList.scrollLeft);
+    albumList.classList.toggle('has-left', left > 1);
+    albumList.classList.toggle('has-right', left + albumList.clientWidth < albumList.scrollWidth - 1);
+  }
+  if (albumList) {
+    albumList.addEventListener('scroll', updateAlbumEdges, {passive:true});
+    new ResizeObserver(updateAlbumEdges).observe(albumList);
+  }
   function layoutAlbums() {
     if (!albumRow.clientWidth) return;
     more.hidden = true;
@@ -34,6 +44,7 @@
         }
       }
       reveal(albumList.querySelector('[aria-current]'));
+      updateAlbumEdges();
       return;
     }
     if (mobileAlbums) {
@@ -90,6 +101,7 @@
       document.getElementById(other.getAttribute('aria-controls')).hidden = !active;
     }
     reveal(bar.querySelector('.le-dark:not([hidden]) [aria-current]'));
+    updateAlbumEdges();
   }
   for (const button of panels) {
     button.onclick = () => {
