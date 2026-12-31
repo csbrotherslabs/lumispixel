@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.G · Client dashboard gallery cards
+
+Baseline a2753754. The phone carousel gains about 4.5% width per card with a 10px gap. Cover height increases by about 9% including the width change. Dashboard actions retain 44px minimum height and 14px separation from the metadata. The dashboard uses a blue-gray credit row and smaller View all galleries text. The gallery library and access logic are unchanged.
+
+Isolated Chromium checks passed for 28 before/after layouts at 14 widths (280–1440px), carousel snapping and cover fit, keyboard menus, 77 card layouts, 66 credit checks and action destinations. Prior consolidated CI applies to the baseline only. Check PR #1231 on the new head before merging.
+
 ## UI1 · Consolidated acceptance (PR #1231)
 
 The 17 isolated local check groups passed on ce698b69, including 77 card layouts, 66 credit checks, 20 sharing and QR contexts, 15 semantic search cases and ten footer widths. The floating button matched its baseline at four widths. These checks use synthetic fixtures and Chromium.

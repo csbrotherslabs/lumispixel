@@ -146,6 +146,22 @@
   .home-discovery [data-home-toggle]::after {right:8px}
 }
 
+/* Dashboard cards only. The gallery library retains its existing layout. */
+.client-hub__galleries > .client-hub__section-heading > a {
+  font-size:11px;
+  font-weight:600;
+}
+.client-hub__galleries .gallery-byline {
+  padding:3px 6px;
+  border-radius:999px;
+  background:#e9eff6;
+  color:#526175;
+}
+.client-hub__galleries .client-hub__gallery-cover {aspect-ratio:25/17}
+.client-hub__galleries .client-hub__gallery-footer {
+  padding-top:6px; /* 14px including the gallery body's 8px gap */
+}
+
 /* Only the dashboard preview scrolls. Keep the library's vertical grid. */
 @media(max-width:639px) {
   .client-hub__galleries {min-width:0}
@@ -153,13 +169,17 @@
   .client-hub__galleries .client-hub__gallery-grid[role="region"] {
     display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
     scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#c8bbb5 transparent;
-    padding-bottom:8px;margin-inline-end:-12px;padding-inline-end:12px;
+    padding:0 12px 8px;margin-inline:-12px;scroll-padding-inline:12px;
   }
   .client-hub__gallery-grid[role="region"]:focus-visible {
     outline:2px solid var(--ch-red);outline-offset:3px;
   }
   .client-hub__gallery-grid[role="region"] > .client-hub__gallery-card {
-    flex:0 0 min(360px,calc(100% - 20px));scroll-snap-align:start;
+    flex:0 0 min(376px,calc(104.5% - 21px));scroll-snap-align:start;
+  }
+  /* The wider carousel already contributes part of the cover height increase. */
+  .client-hub__gallery-grid[role="region"] .client-hub__gallery-cover {
+    aspect-ratio:20/13;
   }
   /* Open over the cover so the scroll container cannot clip the actions. */
   .client-hub__gallery-grid[role="region"] .gallery-options__list {
