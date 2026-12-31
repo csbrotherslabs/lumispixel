@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.B · Gallery access template fix
+
+The initial isolated harness explicitly registered gallery_layout and missed a template discovery failure. Load gallery_layout_key from the existing gallery_qr library instead. The key format is unchanged. Added a Django render regression using normal app discovery. Verified the controls, 14 gallery and preview fixture renders, and PNG generation without manual library registration. Restart the development process after pulling the Python changes.
+
 ## UI1.B · Movable gallery information
 
 2026-12-31 · Standard, Story, Masonry, Cinematic and fallback delivery share glass controls with live photographer previews. The four sample designs use the same controls with their original sample content. The panel opens expanded on first visit. Drag the grip, tap to cycle corners, use arrow keys (Shift for larger steps), or press Home to reset the position. Collapse and expand with the minus and plus buttons. Browser-local coordinates are fractions of available space, scoped by an opaque gallery key and preview mode. No configuration writes. Storage is optional.
