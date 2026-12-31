@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.K · Gallery photographer attribution
+
+The shared photographer_credit.html component renders a two-line credit and a published portrait or initials. Only an eligible account with a matching published portrait can supply an image. Reuse the gallery website destination when present. Sample designs show unlinked example branding. Cinematic keeps its stage chapter strip and places the new credit after the browser grid. The fixed search control is unchanged.
+
+Local isolated checks included 384 Chromium combinations of widths, names and view contexts, 15 simulated search cases, 20 share/QR permission contexts, three credit render tests and the gallery controls test. The local publication fixture used the account predicate with a sample theme registry. Full integration and physical mobile testing remain outside these checks. Review current PR gates before merging.
+
 ## UI1.J · Consistent dashboard and library navigation
 
 View all galleries and Back to dashboard share client-gallery-nav-link in client_dashboard.css. Keep the gallery grid and back arrow icons and their existing destinations. Verified the normal, hover and keyboard focus styles at twelve widths from 280 to 1440px in isolated Chromium. Both controls measured 36px tall. Checked 28 gallery layouts and action destinations. Verify current PR checks before merging.

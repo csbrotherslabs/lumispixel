@@ -92,7 +92,8 @@
       {% endfor %}
     </section>
     {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query page_anchor="#gallery-photos" %}
-  </main>
+  {% include "galleries/components/photographer_credit.html" %}
+</main>
 {% include "galleries/components/gallery_share.html" %}
 {% include "galleries/components/photo_viewer.html" %}
 <script src="{% static 'js/client_gallery_interactions.js' %}" defer></script></body>

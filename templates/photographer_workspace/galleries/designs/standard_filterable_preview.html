@@ -48,7 +48,8 @@
         {% endfor %}
       </div>
     </section>
-  </main>
+  {% include "galleries/components/photographer_credit.html" with gallery_brand="Your Business Name" only %}
+</main>
   <script src="{% static 'js/standard_filterable_preview.js' %}" defer></script>
 </body>
 </html>
