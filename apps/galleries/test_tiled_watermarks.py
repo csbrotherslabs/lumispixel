@@ -493,7 +493,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             {'form': GalleryForm(photographer=PhotographerProfile(pk=999))})
         display = render_to_string('photographer_workspace/galleries/components/cover_display.html',
             {'form': GalleryForm(photographer=PhotographerProfile(pk=999))})
-        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="red"/><rect y="200" width="800" height="200" fill="blue"/><rect y="400" width="800" height="200" fill="green"/><rect y="600" width="800" height="200" fill="yellow"/></svg>'
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="red"/><rect y="200" width="800" height="200" fill="blue"/><rect y="400" width="800" height="200" fill="green"/><rect y="600" width="800" height="200" fill="yellow"/><rect x="400" width="40" height="1000" fill="purple"/></svg>'
         source = 'data:image/svg+xml,' + quote(svg)
         preview_html = render_to_string('photographer_workspace/galleries/components/live_preview.html', {
             'preview_title_id': 'test-live-preview',
@@ -527,15 +527,21 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(thumbnail).to_have_css('position', 'absolute')
                 bounds = preview.bounding_box()
                 expect(preview).to_have_attribute('data-cover-height', 'immersive')
-                self.assertAlmostEqual(bounds['width'] / bounds['height'], 20 / 9, delta=.03)
+                immersive = .9 if width < 768 else .8
+                expected = width / (1100 * immersive) if mode else 20 / 9
+                self.assertAlmostEqual(bounds['width'] / bounds['height'], expected, delta=.03)
                 for preset, ratio in [('compact', 160 / 40.5), ('fullscreen', 16 / 9), ('immersive', 20 / 9)]:
                     self.page.locator(f'[name=cover_height][value={preset}]').check()
                     expect(preview).to_have_attribute('data-cover-height', preset)
                     bounds = preview.bounding_box()
+                    if mode:
+                        ratio = width / (1100 * dict(compact=.45, fullscreen=1, immersive=immersive)[preset])
                     self.assertAlmostEqual(bounds['width'] / bounds['height'], ratio, delta=.03)
+                portrait = mode and width < 768
+                position = '52% 50%' if portrait else '50% 52%'
                 initial = preview.screenshot()
-                self.page.get_by_role('button', name='Move image up', exact=True).click()
-                expect(thumbnail).to_have_css('object-position', '50% 52%')
+                self.page.get_by_role('button', name='Move image left' if portrait else 'Move image up', exact=True).click()
+                expect(thumbnail).to_have_css('object-position', position)
                 self.assertNotEqual(initial, preview.screenshot())
                 self.page.get_by_role('button', name='Zoom in', exact=True).click()
                 expect(thumbnail).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
@@ -551,14 +557,14 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 for container, image in [(preview, thumbnail), (crop, crop_image)]:
                     expect(container).to_have_attribute('data-cover-fit', 'cover')
                     expect(image).to_have_css('object-fit', 'cover')
-                    expect(image).to_have_css('object-position', '50% 52%')
+                    expect(image).to_have_css('object-position', position)
                     expect(image).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 expect(self.page.get_by_role('slider', name='Zoom', exact=True)).to_be_enabled()
                 self.page.evaluate("""source => {
                     document.querySelector('[data-gallery-preview-cover]').replaceChildren();
                     document.dispatchEvent(new CustomEvent('gallery:cover-preview', {detail:{url:source}}));
                 }""", source)
-                expect(preview.locator('img')).to_have_css('object-position', '50% 52%')
+                expect(preview.locator('img')).to_have_css('object-position', position)
                 expect(preview.locator('img')).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 self.page.get_by_role('button', name='Reset framing', exact=True).click()
                 expect(preview.locator('img')).to_have_css('object-position', '50% 50%')
@@ -578,6 +584,42 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.assertLessEqual(max(ImageStat.Stat(difference).mean), 1.0)
                 changed = sum(1 for pixel in difference.getdata() if max(pixel) > 8)
                 self.assertLessEqual(changed / (before.width * before.height), .01)
+
+    def test_edit_gallery_navigation_protects_drafts(self):
+        self.html = (
+            '<!doctype html><link rel="stylesheet" href="/static/css/gallery_save_bar.css">'
+            + render_to_string('photographer_workspace/galleries/leave_dialog.html')
+            + '<a href="/workspace">Workspace</a><form id="gallery-form" data-gallery-edit-form>'
+            '<input name="name" value="Saved"><a href="#details">Details</a><section id="details"></section>'
+            + render_to_string('photographer_workspace/galleries/save_bar.html', {'gallery': SimpleNamespace(pk=2)})
+            + '</form><script defer src="/static/js/gallery_save_bar.js"></script>'
+        )
+        page = self.page
+        native = []
+        page.on('dialog', lambda popup: (native.append(popup.type), popup.dismiss()))
+        for width in (320, 1440):
+            page.set_viewport_size({'width': width, 'height': 780})
+            page.goto('https://gallery.example.test/')
+            field = page.locator('input')
+            field.fill('Changed')
+            page.get_by_text('Details', exact=True).click()
+            self.assertTrue(page.url.endswith('#details'))
+            modal = page.locator('dialog')
+            expect(modal).to_be_hidden()
+            page.get_by_text('Workspace').click()
+            expect(modal.get_by_text('Keep editing')).to_be_focused()
+            modal.get_by_text('Keep editing').click()
+            expect(field).to_have_value('Changed')
+            self.assertTrue(page.evaluate("!dispatchEvent(new Event('beforeunload',{cancelable:true}))"))
+            page.get_by_text('Discard', exact=True).click()
+            expect(modal).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(field).to_have_value('Changed')
+            page.get_by_text('Workspace').click()
+            modal.get_by_text('Discard changes').click()
+            page.wait_for_url('https://gallery.example.test/workspace')
+            expect(field).to_have_value('Saved')
+        self.assertEqual(native, [])
 
     def test_permission_density_preview_reset_and_no_auto_save(self):
         from .models import GalleryPermission
@@ -651,7 +693,25 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             expect(save).to_be_visible()
             expect(save).to_have_attribute('form', 'client-access-settings')
             expect(overlay).to_have_attribute('data-watermark-density', '3')
+            self.page.evaluate("""() => {
+                const link = document.createElement('a');
+                link.href = '/workspace';
+                link.textContent = 'Leave settings';
+                document.body.append(link);
+                link.click();
+            }""")
+            dialog = self.page.locator('dialog.lp-gallery-leave')
+            dialog.get_by_text('Keep editing').click()
+            expect(slider).to_have_value('3')
+            self.assertTrue(self.page.evaluate("!dispatchEvent(new Event('beforeunload',{cancelable:true}))"))
             save_bar.get_by_role('button', name='Discard').click()
+            dialog = self.page.locator('dialog.lp-gallery-leave')
+            expect(dialog.get_by_text('Keep editing')).to_be_focused()
+            self.page.keyboard.press('Escape')
+            expect(save_bar).to_be_visible()
+            expect(slider).to_have_value('3')
+            save_bar.get_by_role('button', name='Discard').click()
+            dialog.get_by_text('Discard changes').click()
             expect(slider).to_have_value('4')
             expect(overlay).to_have_attribute('data-watermark-density', '4')
             expect(save_bar).to_be_hidden()

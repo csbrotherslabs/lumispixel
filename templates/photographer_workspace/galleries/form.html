@@ -1,6 +1,6 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_save_bar.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_live_preview.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_cover_position.css' %}"><script src="{% static 'js/gallery_cover_position.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create_refine.css' %}"><script>
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_save_bar.css' %}?v=f71"><link rel="stylesheet" href="{% static 'css/gallery_live_preview.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_cover_position.css' %}"><script src="{% static 'js/gallery_cover_position.js' %}?v=f71" defer></script><link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create_refine.css' %}"><script>
 document.addEventListener("DOMContentLoaded", function () {
   const picker = document.querySelector("[data-gallery-design-picker]");
   const storyFields = document.querySelector("[data-story-fields]");
@@ -15,8 +15,9 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 {% endblock %}
-{% block extra_js %}<script defer src="{% static 'js/gallery_save_bar.js' %}"></script><script src="{% static 'js/gallery_design_picker.js' %}" defer></script><script src="{% static 'js/photographer_gallery_ai_discovery_create.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script defer src="{% static 'js/gallery_save_bar.js' %}?v=f71"></script><script src="{% static 'js/gallery_design_picker.js' %}" defer></script><script src="{% static 'js/photographer_gallery_ai_discovery_create.js' %}" defer></script>{% endblock %}
 {% block workspace_content %}
+{% include "photographer_workspace/galleries/leave_dialog.html" %}
 {% if is_create_gallery %}
 <form class="lp-workspace-page workspace-form-page lp-container lp-add-lead lp-add-gallery lp-gallery-create-modern lp-clients-main-width" method="post" enctype="multipart/form-data" id="gallery-form" data-gallery-create-form novalidate>{% csrf_token %}
   <header class="lp-workspace-hero form-page-header lp-page-header lp-gallery-create-header">
@@ -144,6 +145,11 @@ document.addEventListener("DOMContentLoaded", function () {
     <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:gallery_preview' gallery.pk %}" target="_blank" rel="noopener">Preview gallery ↗</a>
   </header>
 
+  <nav class="gallery-mobile-sections" aria-label="Gallery settings sections">
+    <a href="#edit-details" aria-current="location"><span aria-hidden="true">1</span>Details</a>
+    <a href="#edit-experience"><span aria-hidden="true">2</span>Experience</a>
+    <a href="#edit-access"><span aria-hidden="true">3</span>Access</a>
+  </nav>
   <ol class="lp-gallery-create-progress" aria-label="Gallery settings sections"><li class="is-current"><span>1</span><div><strong>Gallery details</strong><small>Name and client</small></div></li><li><span>2</span><div><strong>Client experience</strong><small>Cover image</small></div></li><li><span>3</span><div><strong>Access</strong><small>Publishing defaults</small></div></li></ol>
 
   {% if form.errors and request.FILES.cover_image %}
@@ -152,7 +158,7 @@ document.addEventListener("DOMContentLoaded", function () {
   {% if form.non_field_errors %}<div class="form-alert" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><strong>Please review the form.</strong>{{ form.non_field_errors }}</div></div>{% endif %}
   <div class="workspace-form-layout">
     <div class="workspace-form-main">
-      <section class="form-section-card" aria-labelledby="gallery-edit-details-title">
+      <section class="form-section-card" id="edit-details" tabindex="-1" aria-labelledby="gallery-edit-details-title">
         <header><i class="bi bi-images" aria-hidden="true"></i><div><h2 id="gallery-edit-details-title">Gallery Details</h2><p>Name the collection and connect it to your client and booking.</p></div></header>
         <div class="form-grid">
           {% include "photographer_workspace/components/form_field.html" with field=form.name %}
@@ -163,7 +169,7 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </section>
 
-      <section class="form-section-card lp-gallery-design-step" aria-labelledby="gallery-edit-design-title" data-gallery-design-picker>
+      <section class="form-section-card lp-gallery-design-step" id="edit-experience" tabindex="-1" aria-labelledby="gallery-edit-design-title" data-gallery-design-picker>
         <header><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><div><small>Gallery design</small><h2 id="gallery-edit-design-title">Choose a Gallery Design</h2><p>Preview the client experience, then select the design you want to use. Changing the design does not affect photos, albums, or client access.</p></div></header>
         <div class="lp-gallery-design-grid" role="radiogroup" aria-label="Gallery design">
           <article class="lp-gallery-design-card{% if form.design_template.value == 'kimono_standard_filterable' or not form.design_template.value %} is-selected{% endif %}" data-gallery-design-card data-template="kimono_standard_filterable">
@@ -213,7 +219,7 @@ document.addEventListener("DOMContentLoaded", function () {
         {% if form.cover_image.errors %}<p class="field-error" id="{{ form.cover_image.id_for_label }}-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ form.cover_image.errors|striptags }}</p>{% endif %}
       </section>
 
-      <section class="form-section-card" aria-labelledby="gallery-edit-access-title">
+      <section class="form-section-card" id="edit-access" tabindex="-1" aria-labelledby="gallery-edit-access-title">
         <header><i class="bi bi-sliders" aria-hidden="true"></i><div><h2 id="gallery-edit-access-title">Publishing &amp; Access</h2><p>Control availability and who can view this gallery.</p></div></header>
         <div class="form-grid">
           {% include "photographer_workspace/components/form_field.html" with field=form.status %}

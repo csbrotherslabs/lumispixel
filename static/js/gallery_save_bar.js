@@ -1,3 +1,44 @@
+// Keep native unload protection for refresh, Back, closing and external navigation.
+function protectGalleryChanges(form, discard, dirty, warn) {
+  const dialog = document.querySelector('.lp-gallery-leave');
+  let resume;
+  dialog.querySelector('[autofocus]').onclick = () => dialog.close();
+  dialog.onclose = () => { if (!dialog.open) resume = null; };
+  dialog.querySelector('[data-confirm-discard]').onclick = () => {
+    const action = resume;
+    dialog.close();
+    action?.();
+  };
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey || dialog.open) return;
+    const button = discard.contains(event.target);
+    const link = event.target.closest('a[href]');
+    if (!button) {
+      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self') ||
+          link.origin !== location.origin || !/^https?:$/.test(link.protocol)) return;
+      if (link.pathname === location.pathname && link.search === location.search &&
+          link.getAttribute('href').includes('#')) return;
+    }
+    if (!dirty()) return;
+    event.preventDefault();
+    if (button && !link) {
+      resume = () => form.reset();
+    } else {
+      const destination = link.href;
+      resume = () => {
+        window.removeEventListener('beforeunload', warn);
+        location.assign(destination);
+        // Restore the guard if another handler cancels navigation.
+        setTimeout(() => {
+          if (dirty()) window.addEventListener('beforeunload', warn);
+        }, 0);
+      };
+    }
+    dialog.showModal();
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
   const bar = document.querySelector('[data-gallery-save-bar]');
@@ -50,14 +91,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
   secondary.addEventListener('click', event => {
     if (busy) { event.preventDefault(); return; }
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (dirty() && !window.confirm('Discard your unsaved gallery changes?')) {
-      event.preventDefault();
-      return;
-    }
-    // A fresh GET also restores server values after a rejected POST.
-    window.removeEventListener('beforeunload', warn);
   });
+  protectGalleryChanges(form, secondary, dirty, warn);
+
+  const links = [...form.querySelectorAll('.gallery-mobile-sections a')];
+  if (links.length) {
+    const sections = links.map(link => document.querySelector(link.hash));
+    function highlight() {
+      if (!links[0].offsetWidth) return;
+      const bottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+      let active = 0;
+      sections.forEach((section, index) => {
+        if (section.getBoundingClientRect().top <= 100 || bottom) active = index;
+      });
+      links.forEach((link, index) => {
+        if (index === active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', highlight, {passive:true});
+    window.addEventListener('resize', highlight);
+    highlight();
+  }
 
   function reveal(target) {
     if (!target) return;

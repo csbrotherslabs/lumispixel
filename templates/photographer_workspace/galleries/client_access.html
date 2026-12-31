@@ -8,7 +8,10 @@
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/sharing_settings.js' %}?v=ssj3" defer></script>
-<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=ssj3" defer></script>
+{% include "photographer_workspace/galleries/leave_dialog.html" %}
+<link rel="stylesheet" href="{% static 'css/gallery_save_bar.css' %}?v=f71">
+<script src="{% static 'js/gallery_save_bar.js' %}?v=f71" defer></script>
+<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=f71" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
 <link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=6">
 <link rel="stylesheet" href="{% static 'css/gallery_access_sections.css' %}?v=8">
