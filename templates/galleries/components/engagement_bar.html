@@ -1,0 +1,65 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=albums1">
+<script src="{% static 'js/gallery_engagement.js' %}?v=preview1" defer></script>
+<div class="lp-engage" data-engagement-toolbar data-active="{{ bar.active }}" {% if story %}id="photographs"{% endif %}>
+  {% if is_photographer_preview %}<div class="pv-note" data-preview-message role="status">{% if bar %}Preview mode · Actions are simulated and reset on navigation.{% else %}Preview mode · Engagement data unavailable for this preview.{% endif %}</div>{% endif %}
+  <div class="le-main">
+    <div class="le-albums">
+      <nav aria-label="Gallery albums">
+        <a href="?{% if bar.active %}activity={{ bar.active }}{% endif %}#{{ anchor }}" {% if not bar.album %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All photos</a>
+        {% for album in albums %}
+          <a href="?album={{ album.pk }}{% if bar.active %}&amp;activity={{ bar.active }}{% endif %}#{{ anchor }}" title="{{ album.name }}" {% if album.pk|stringformat:"s" == bar.album %}aria-current="page"{% endif %}><span>{{ album.name }}</span></a>
+        {% endfor %}
+      </nav>
+      {% if albums|length > 1 %}
+      <button hidden type="button" data-le-panel="albums" aria-controls="le-album-list" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3z"/></svg>Albums ({{ albums|length }})
+      </button>
+      {% endif %}
+      <details class="le-more" hidden><summary>More</summary><div class="le-menu"></div></details>
+    </div>
+    <div class="le-tools">
+      <div class="le-buttons"><span data-select-slot></span>
+      {% if bar.totals %}
+      <button type="button" data-le-panel="engagement" aria-controls="le-engagement" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6m7 6V4m7 16V9"/></svg>Engagement</button>
+      {% endif %}
+      {% if bar.activities %}
+      <button type="button" data-le-panel="activities" aria-controls="le-activities" aria-expanded="{{ bar.active|yesno:'true,false' }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>My activities</button>
+      {% endif %}
+      </div>
+      {% if can_download_gallery and access_token or can_purchase_prints and access_token or preview_batch or preview_store %}
+      <details class="le-extra"><summary aria-label="More gallery actions">•••</summary>
+        <div class="le-menu">
+          {% if preview_batch %}<a href="#preview" data-preview-action="Download gallery">Download gallery</a>{% endif %}
+          {% if preview_store %}<a href="#preview" data-preview-action="Shop prints">Shop prints</a>{% endif %}
+          {% if can_download_gallery %}<a href="{% url 'galleries:client_gallery_download_all' access_token %}">Download gallery</a>{% endif %}
+          {% if can_purchase_prints %}<a href="{% url 'galleries:client_gallery_print_store' access_token %}">Shop prints</a>{% endif %}
+        </div>
+      </details>
+      {% endif %}
+      <label class="le-grid">Grid<input type="range" min="2" max="6" value="4" aria-label="Grid columns"></label>
+    </div>
+  </div>
+  {% if albums|length > 1 %}
+  <nav id="le-album-list" class="le-dark" aria-label="Choose an album" hidden></nav>
+  {% endif %}
+  {% if bar.totals %}
+  <div id="le-engagement" class="le-dark" role="region" aria-label="Gallery totals" hidden>
+    {% for key,label,total in bar.totals %}
+    <div class="le-stat le-{{ key }}">{% include "galleries/components/engagement_icon.html" %}<b data-total="{{ key }}">{{ total }}</b>{{ label }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if bar.activities %}
+  <nav id="le-activities" class="le-dark" aria-label="Filter my photos" {% if not bar.active %}hidden{% endif %}>
+    {% for key,label,total in bar.activities %}
+      <a class="le-{{ key }}" href="?{% if bar.album %}album={{ bar.album|urlencode }}&amp;{% endif %}activity={{ key }}#{{ anchor }}" {% if bar.active == key %}aria-current="page"{% endif %}>
+        {% include "galleries/components/engagement_icon.html" %}{{ label }} <b data-mine="{{ key }}">{{ total }}</b>
+      </a>
+    {% endfor %}
+    <a class="le-clear" href="?{% if bar.album %}album={{ bar.album|urlencode }}{% endif %}#{{ anchor }}">Clear</a>
+  </nav>
+  {% endif %}
+</div>
+{% if bar.active and not photos %}<p class="le-empty">No matching photos here. Clear the filter or choose another album.</p>{% endif %}

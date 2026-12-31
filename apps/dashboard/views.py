@@ -2540,7 +2540,6 @@ def gallery_preview(request, pk):
     )
     store = consistent(GalleryStore.objects.filter(gallery=gallery, enabled=True)).first()
     preview = preview_context(request, gallery, permissions, gallery_settings, store, photos)
-    photo_page.engagement = preview.pop("toolbar")
     context = {
         "gallery": gallery,
         "invitation": None,

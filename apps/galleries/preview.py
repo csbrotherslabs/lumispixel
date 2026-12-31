@@ -8,7 +8,7 @@ from .models import GalleryAnalyticsEvent as Event, GalleryPhotoComment
 from .views import _client_ready_photos
 
 
-def preview_context(request, gallery, permissions, config, store, photos):
+def preview_toolbar(request, gallery, permissions, config):
     ready = _client_ready_photos(gallery)
     _, toolbar = build_toolbar(request, gallery, ready, ready, permissions, preview=True)
     # Simulate a fresh invitation, including draft galleries. Never issue a token
@@ -24,6 +24,12 @@ def preview_context(request, gallery, permissions, config, store, photos):
         toolbar["activities"] = [
             item for item in toolbar["activities"] if item[0] not in ("downloads", "shares")
         ]
+    return toolbar, download
+
+
+def preview_context(request, gallery, permissions, config, store, photos):
+    toolbar, download = preview_toolbar(request, gallery, permissions, config)
+    limit = config.download_limit
     ids = [photo.pk for photo in photos]
     kinds = Event.EventType
     rows = Event.objects.filter(
@@ -47,12 +53,12 @@ def preview_context(request, gallery, permissions, config, store, photos):
         photo.preview_comment_count = comments.get(photo.pk, 0)
         photo.is_client_favorite = False
     return {
-        "toolbar": toolbar,
+        "preview_toolbar": toolbar,
         "can_favorite": permissions.favorite_photos,
         "can_comment": permissions.comment,
         "can_download": download,
         "can_download_originals": download and permissions.download_originals and permissions.watermark != "all",
-        "preview_batch": download and (limit is None or limit >= ready.count()),
+        "preview_batch": download and (limit is None or limit >= _client_ready_photos(gallery).count()),
         "preview_store": bool(permissions.purchase_prints and store),
         "preview_share": permissions.share_gallery,
         "photo_exports_disabled": not settings.SOCIAL_PHOTO_EXPORTS_ENABLED,
