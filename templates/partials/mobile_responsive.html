@@ -2,12 +2,14 @@
 
 <!-- Mobile Responsive Menu -->
 <div class="mr_menu" data-lenis-prevent>
-    <button type="button" class="mr_menu_close" aria-label="Close mobile navigation"><i class="bi bi-x-lg"></i></button>
-    <div class="logo{% if request.user.is_authenticated %} lp-mobile-brand{% endif %}">
-        <a href="{% url 'core:index' %}">
-            <img src="/static/img/lumis_logo_dark_v1.png" alt="LumisPixel" class="lumis-company-logo">
-        </a>
-    </div>
+    {% if request.user.is_authenticated %}<div class="lp-mobile-header">{% endif %}
+        <button type="button" class="mr_menu_close" aria-label="Close mobile navigation"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        <div class="logo{% if request.user.is_authenticated %} lp-mobile-brand{% endif %}">
+            <a href="{% url 'core:index' %}">
+                <img src="/static/img/lumis_logo_dark_v1.png" alt="LumisPixel" class="lumis-company-logo">
+            </a>
+        </div>
+    {% if request.user.is_authenticated %}</div>{% endif %}
 
     <div class="mobile-account-panel{% if request.user.is_authenticated %} lp-mobile-account{% endif %}">
         {% if request.user.is_authenticated %}

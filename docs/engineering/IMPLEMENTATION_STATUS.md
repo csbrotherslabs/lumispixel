@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.A · Mobile header alignment
+
+2026-12-31 · Aligned the signed-in drawer wordmark and 44px rounded close button with the account card. Retained the existing close handler and keyboard focus target. Five isolated Django tests and Chromium fixture checks at 320, 375, 390, 430 and 768px passed, including both switcher states, alignment and close activation. Application acceptance and consolidated CI pending.
+
 ## UI1.A · Mobile identity correction
 
 2026-12-31 · Use User.full_name in the signed-in drawer, falling back to My Account when blank. The previous get_full_name lookup was missing and exposed the login email. Limit this drawer's wordmark to 144px with its natural proportions. Five isolated Django tests passed using the actual unsaved User model and fixture notification and URL handling. Chromium fixture checks passed for five states at five widths. Explore unchanged. Live acceptance pending.

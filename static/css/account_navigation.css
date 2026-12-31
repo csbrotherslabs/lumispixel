@@ -235,7 +235,42 @@
 }
 
 /* Signed-in mobile drawer. The adjacent Explore panel keeps its own styles. */
-.mr_menu .lp-mobile-brand { margin: 8px 0; }
+.mr_menu .lp-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mr_menu .lp-mobile-brand {
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+}
+.lp-mobile-brand a, .lp-mobile-brand img { display: block; }
+.mr_menu .lp-mobile-header .mr_menu_close {
+  position: static;
+  order: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid #d7d4cf;
+  border-radius: 12px;
+  background: #f3f2ef;
+  color: #242426;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: none;
+}
+.mr_menu .lp-mobile-header .mr_menu_close:is(:hover, :active) {
+  background: #242426;
+  color: #fffaf3;
+}
+.mr_menu .lp-mobile-header .mr_menu_close:focus-visible {
+  outline: 2px solid #785720;
+  outline-offset: 3px;
+}
 .mr_menu .lp-mobile-brand .lumis-company-logo {
   max-width: 144px;
   aspect-ratio: auto;
