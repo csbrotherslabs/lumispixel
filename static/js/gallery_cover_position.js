@@ -13,6 +13,7 @@
     savedZoom.type = 'hidden'; savedZoom.name = zoom.name; savedZoom.disabled = true;
     zoom.after(savedZoom);
     const display = document.querySelector('[data-cover-display]');
+    const editing = controls.closest('.lp-gallery-edit-modern');
     const readDisplay = () => {
       const cinematic = document.querySelector('[name="design_template"]:checked')?.value === 'cinematic';
       const height = cinematic ? 'fullscreen' : display?.querySelector('[name="cover_height"]:checked')?.value || 'immersive';
@@ -20,6 +21,15 @@
       [crop, ...document.querySelectorAll('[data-gallery-preview-cover]')].forEach(el => {
         el.dataset.coverHeight = height;
         el.dataset.coverFit = fit;
+        if (editing) {
+          // Match the delivered hero's viewport fractions, including its minimum height.
+          const mobile = matchMedia('(max-width:767px)').matches;
+          const fraction = height === 'compact' ? .45 : height === 'fullscreen' ? 1 : mobile ? .9 : .8;
+          const ratio = document.documentElement.clientWidth / Math.max(360, innerHeight * fraction);
+          el.style.setProperty('--lp-cover-preview-ratio', String(ratio));
+          el.style.maxWidth = Math.round(440 * ratio) + 'px';
+          el.style.marginInline = 'auto';
+        }
       });
       const note = display?.querySelector('[data-cover-cinematic-note]');
       if (note) note.hidden = !cinematic;
@@ -103,6 +113,7 @@
       queueMicrotask(sync);
     });
     new MutationObserver(sync).observe(image, {attributes:true, attributeFilter:['src','hidden']});
+    if (editing) window.addEventListener('resize', sync);
     new ResizeObserver(sync).observe(crop);
     sync();
   }

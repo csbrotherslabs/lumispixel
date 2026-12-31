@@ -58,17 +58,111 @@
 .home-history>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px;margin-bottom:15px;overflow-wrap:anywhere}
 .home-history img {display:block;width:100%;max-width:220px;border-radius:10px}
 .home-history>a:first-child {float:right}
+.client-home #client-dashboard-title > strong {font:inherit}
 @media(max-width:800px){
-  .home-stats {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
-  .home-stats a {padding:4px 0 4px 10px;gap:7px;font-size:12px}
-  .home-stats a:nth-child(odd) {border:0;padding-left:0}
-  .home-stats i {width:30px;height:30px;font-size:15px}
-  .home-discovery {display:grid;grid-template-columns:minmax(0,1fr);padding:16px 0 0}
+  .client-hub .client-home {
+    background:linear-gradient(150deg,#fff3ef,transparent 165px),white;
+    padding:clamp(14px,4vw,22px);
+  }
+  .client-home .client-hub__identity {gap:14px;padding:4px 2px}
+  .client-home .client-hub__avatar {
+    width:60px;height:60px;flex-basis:60px;border:2px solid white;border-radius:50%;
+    box-shadow:0 0 0 1px #ebd8d2,0 3px 8px #53201a12;
+  }
+  .client-home .client-hub__identity #client-dashboard-title {font-size:20px;line-height:1.15;letter-spacing:-.035em}
+  .client-home #client-dashboard-title > span {display:block;font-size:13px;font-weight:500;line-height:1.5;color:#655853;letter-spacing:0}
+  .client-home .client-hub__identity p {display:none}
+  .home-stats {
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;
+    margin:16px 0 10px;padding:0;border:0;
+  }
+  .client-home .home-stats a {
+    min-width:0;gap:8px;padding:12px 9px;border:1px solid #e3dad6;border-radius:13px;
+    background:white;font-size:12px;line-height:1.35;color:#605854;
+  }
+  .client-home .home-stats a:is(:hover,:focus-visible) {border-color:#bd7774;background:#fffbfa}
+  .home-stats a>span {display:flex;flex-direction:column-reverse;gap:2px;overflow-wrap:anywhere}
+  .home-stats strong {font-size:18px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+  .home-stats i {width:36px;height:36px;font-size:16px;border-radius:10px}
+  /* Match the two activity columns. Expanded panels span the whole row. */
+  .home-discovery {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;gap:9px}
+  .client-home .home-discovery>h2 {display:none}
   .home-discovery .lp-button {width:100%;padding:9px 4px;white-space:normal;font-size:13px}
+  .client-home .home-discovery [data-home-toggle] {
+    /* Reserve the first line for controls even when the label is a bare text node. */
+    position:relative;display:flex;align-items:flex-start;justify-content:flex-start;
+    align-self:stretch;min-width:0;min-height:56px;height:auto;padding:34px 9px 9px;
+    text-align:left;border-radius:12px;line-height:1.25;letter-spacing:-.02em;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  .home-discovery [data-home-toggle]>i {
+    position:absolute;left:9px;top:8px;display:grid;place-items:center;
+    width:21px;height:21px;color:var(--ch-red);font-size:18px;line-height:1;
+  }
+  .home-discovery [data-home-toggle] small {
+    position:absolute;left:36px;top:10px;font-size:10px;line-height:14px;
+    white-space:nowrap;padding:2px 6px;
+  }
+  .home-discovery [data-home-toggle]::after {
+    position:absolute;top:14px;right:12px;margin:0;color:#857873;
+  }
+  .home-discovery .home-panel {grid-column:1/-1}
   .home-panel,.home-panel form {grid-template-columns:minmax(0,1fr)}
-  .home-panel {padding:16px;gap:14px}
+  .home-panel {
+    margin-top:0;padding:14px;gap:12px;border:1px solid #e6dcd7;
+    background:linear-gradient(165deg,#fff7f4,white 110px);line-height:1.45;
+  }
   .home-intro,.home-panel form button,.home-privacy {grid-row:auto;grid-column:1}
-  .home-intro>i {width:40px;height:40px}
-  .home-help {justify-content:center;font-size:12px}
-  .home-privacy {justify-self:center}
+  .home-intro {gap:10px;align-items:flex-start;text-align:left}
+  .home-intro>i {width:34px;height:34px;border-radius:10px;font-size:17px}
+  .client-home .home-intro h2 {font-size:16px;line-height:1.25;letter-spacing:-.02em}
+  .home-panel form {gap:10px}
+  .home-panel form input:not([type=checkbox]) {border-radius:10px}
+  .home-panel form input[type=file] {padding:5px;font-size:12px;line-height:34px}
+  .home-panel form button.lp-button {font-size:14px;border-radius:10px}
+  .home-panel form .home-consent {font-size:12px}
+  .home-panel [role=alert] {padding:9px;background:#fff0ee;border-radius:8px}
+  .home-help,.home-panel .home-privacy {
+    width:100%;border-top:1px solid var(--ch-line);padding-top:8px;
+    font-size:12px;display:flex;align-items:center;gap:6px;
+  }
+  .home-help {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left}
+  .home-help #event-access {display:flex;align-items:center;gap:5px;line-height:1.35}
+  .home-help a {white-space:nowrap}
+  .home-help a,.home-panel .home-privacy {
+    min-height:36px;display:flex;align-items:center;text-decoration:none;
+  }
+  .home-help a {border:0;padding:0}
+  .home-privacy::after {content:"→";margin-left:auto;font-size:16px}
+  .home-panel a:hover {text-decoration:underline}
+
+}
+@media(max-width:370px){
+  .client-home .home-stats a {padding:10px 6px;gap:5px;font-size:11px}
+  .home-stats i {width:30px;height:30px}
+  .client-home .home-discovery [data-home-toggle] {padding:33px 6px 8px;font-size:12px}
+  .home-discovery [data-home-toggle] small {left:29px;font-size:9px;padding-inline:4px}
+  .home-discovery [data-home-toggle]>i {left:5px}
+  .home-discovery [data-home-toggle]::after {right:8px}
+}
+
+/* Only the dashboard preview scrolls. Keep the library's vertical grid. */
+@media(max-width:639px) {
+  .client-hub__galleries {min-width:0}
+  .client-hub__galleries .client-gallery-name {font-size:16px}
+  .client-hub__galleries .client-hub__gallery-grid[role="region"] {
+    display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
+    scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#c8bbb5 transparent;
+    padding-bottom:8px;margin-inline-end:-12px;padding-inline-end:12px;
+  }
+  .client-hub__gallery-grid[role="region"]:focus-visible {
+    outline:2px solid var(--ch-red);outline-offset:3px;
+  }
+  .client-hub__gallery-grid[role="region"] > .client-hub__gallery-card {
+    flex:0 0 min(360px,calc(100% - 20px));scroll-snap-align:start;
+  }
+  /* Open over the cover so the scroll container cannot clip the actions. */
+  .client-hub__gallery-grid[role="region"] .gallery-options__list {
+    top:auto;bottom:100%;max-height:min(60cqi,55dvh);margin:0 0 4px;
+  }
 }

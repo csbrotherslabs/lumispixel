@@ -60,3 +60,38 @@ body.lp-client-gallery{margin:0;background:#f7f7f5;color:#171717;font-family:Int
   .lp-photo-action__label{display:block!important;font-size:.68rem}
   .lp-gallery-action{padding-inline:17px}
 }
+
+/* Legacy delivery retains its own permission-gated links and comment anchors. */
+.lp-client-photo .lp-client-photo__actions {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 0;
+  padding: 0;
+  background: white;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+  backdrop-filter: none;
+}
+.lp-client-photo .lp-client-photo__actions [hidden],
+.lp-client-photo .lp-client-photo__actions .lp-photo-control__label { display: none; }
+.lp-client-photo .lp-client-photo__actions .lp-photo-action {
+  width: auto;
+  min-width: 32px;
+  height: auto;
+  min-height: 44px;
+  font-size: 12px;
+  gap: 3px;
+  padding: 4px 0;
+}
+.lp-client-photo .lp-client-photo__actions .lp-photo-action svg {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: transparent;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}

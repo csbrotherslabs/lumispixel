@@ -3,8 +3,8 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ store.name|default:"Print Store" }} | {{ gallery.name }}</title><link rel="stylesheet" href="{% static 'css/client_gallery_delivery.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}"><link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
-<link rel="stylesheet" href="{% static 'css/print_photo_preview.css' %}"></head>
-<body class="lp-client-gallery">
+<link rel="stylesheet" href="{% static 'css/print_photo_preview.css' %}">{% include "galleries/components/gallery_nav_assets.html" %}</head>
+<body class="lp-client-gallery">{% include "galleries/components/gallery_nav.html" %}
 <main class="lp-client-gallery__main gw-print">
   {% if studio_preview %}<aside><strong>Studio preview</strong> · Saved print products only. This preview does not enable client access. <a href="?tab=store">Back to Store</a></aside>{% else %}<a href="{% url 'galleries:client_gallery_access' access_token %}">← Back to gallery</a>{% endif %}
   <header><span class="lp-client-gallery__eyebrow">Print store</span><h1>{{ store.name|default:"Shop Prints" }}</h1>{% if store.message %}<p>{{ store.message }}</p>{% endif %}</header>

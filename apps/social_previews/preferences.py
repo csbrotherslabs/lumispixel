@@ -3,7 +3,8 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -16,6 +17,7 @@ from apps.galleries.models import Gallery, GalleryActivity, GalleryPermission
 from apps.galleries.sharing_policy import active, pending_access
 
 from .links import gallery_url
+from apps.galleries.engagement import OPTIONS, visibility as engagement_visibility
 from .models import SharingPreference
 from .watermarks import POSITIONS, SIZES, STYLES, logo_name, options, update_options
 
@@ -106,8 +108,17 @@ def sharing_context(request, gallery, policy):
     eligible = not pending and gallery.visibility == "public" and active(gallery, policy, timezone.now())
     cover = _approved_path(gallery.public_id) if eligible else ""
     example = studio_image(gallery) if eligible and not cover else ""
+    engagement = engagement_visibility(prefs)
+    groups = (
+        ("Gallery activity", ("views", "downloads", "shares")),
+        ("Client interactions", ("favorites", "comments", "personal")),
+    )
     return dict(
         gallery=gallery, policy=policy, prefs=prefs, editable=editable, permissions_pending=pending,
+        engagement_groups=[
+            (title, [(key, OPTIONS[key], engagement[key]) for key in keys])
+            for title, keys in groups
+        ],
         revision=revision(policy, prefs), downloads_enabled=downloads_enabled(policy),
         eligible=eligible, domain=urlsplit(gallery_url(request, gallery.public_id)).netloc,
         cover=cover or example, previews_enabled=getattr(settings, "SOCIAL_PREVIEWS_ENABLED", False),
@@ -116,6 +127,8 @@ def sharing_context(request, gallery, policy):
         simulated=not cover, sharing_today=timezone.localdate().isoformat(),
     )
 
+@sensitive_post_parameters("gallery_password")
+@sensitive_variables("encoded")
 @transaction.atomic
 def save_access(request, gallery, scoped):
     """Commit the whole Client Access form under the same lock as legacy sharing saves."""
@@ -146,6 +159,12 @@ def save_access(request, gallery, scoped):
     visibility = request.POST.get("visibility")
     if visibility in Gallery.Visibility.values:
         gallery.visibility = visibility
+    from .gallery_passwords import prepare_password
+    from .models import GalleryPassword
+    try:
+        encoded = prepare_password(gallery, request.POST.get("gallery_password", ""))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages), content_type="text/plain")
     expiration = request.POST.get("expiration_date")
     gallery.expires_at = timezone.make_aware(timezone.datetime.fromisoformat(expiration)) if expiration else None
     # Viewing restrictions are independent of the editable client actions.
@@ -173,11 +192,20 @@ def save_access(request, gallery, scoped):
             update_options(request.POST, prefs, gallery, permissions)
         except ValueError as exc:
             return HttpResponseBadRequest(str(exc))
+        if "engagement_settings" in request.POST:
+            if request.POST.getlist("engagement_settings") != ["1"] or any(
+                    request.POST.getlist("engagement_" + key) not in ([], ["on"]) for key in OPTIONS):
+                return HttpResponseBadRequest("Invalid engagement visibility settings.")
+            prefs.engagement_visibility = {key: "engagement_" + key in request.POST for key in OPTIONS}
         prefs.save()
-        audit = {"social_watermark": prefs.social_watermark,
+        audit = {"social_watermark": prefs.social_watermark, "engagement_visibility": prefs.engagement_visibility,
                  "share_gallery": permissions.share_gallery, "show_title": prefs.show_title,
                  "show_cover": prefs.show_cover, "allow_photo_sharing": prefs.allow_photo_sharing}
     gallery.save(update_fields=["visibility", "expires_at", "updated_at"])
+    if encoded:
+        GalleryPassword.objects.update_or_create(
+            gallery=gallery, defaults={"encoded": encoded, "failures": {}, "window": None},
+        )
     # Store owns purchase_prints. Never overwrite it from a stale Access page.
     # An unchanged checkbox on an older Client Access page must not undo a sharing edit.
     if not integrated and request.POST.get("original_share_gallery") == str(int(permissions.share_gallery)):

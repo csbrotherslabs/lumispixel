@@ -287,27 +287,27 @@
 }
 
 /* Keep the switch aligned with the label even when a hint wraps. */
-#ca-permissions .ca-permission-title {display:flex;align-items:center;gap:9px;margin-bottom:var(--lp-space-3,12px)}
-#ca-permissions .ca-permission-title h4 {margin:0;font-weight:700;font-size:17px}
-#ca-permissions h4 svg {color:var(--lp-color-brand);flex:none}
-#ca-permissions .lp-permission-icon {background:#f6f5f4;color:#262628}
-#gallery-access #ca-permissions .lp-toggle-grid>label {
+:is(#ca-permissions,#client-engagement) .ca-permission-title {display:flex;align-items:center;gap:9px;margin-bottom:var(--lp-space-3,12px)}
+:is(#ca-permissions,#client-engagement) .ca-permission-title h4 {margin:0;font-weight:700;font-size:17px}
+:is(#ca-permissions,#client-engagement) h4 svg {color:var(--lp-color-brand);flex:none}
+:is(#ca-permissions,#client-engagement) .lp-permission-icon {background:#f6f5f4;color:#262628}
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid>label {
   display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px 0;
   min-height:60px;cursor:pointer;position:relative;
 }
-#gallery-access #ca-permissions .lp-toggle-grid>label+label {border-top:1px solid var(--ca-line)}
-#ca-permissions .lp-toggle-grid label>span {display:flex;align-items:flex-start;gap:10px;font-size:15px}
-#ca-permissions .lp-toggle-grid label>span>span:last-child {padding-top:7px;line-height:22px}
-#ca-permissions .lp-toggle-grid small {display:block;font-size:13px;line-height:1.4;margin-top:3px}
-#ca-permissions .lp-toggle-grid label>i {
+#gallery-access :is(#ca-permissions,#client-engagement) .lp-toggle-grid>label+label {border-top:1px solid var(--ca-line)}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid label>span {display:flex;align-items:flex-start;gap:10px;font-size:15px}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid label>span>span:last-child {padding-top:7px;line-height:22px}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid small {display:block;font-size:13px;line-height:1.4;margin-top:3px}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid label>i {
   flex:none;width:44px;height:24px;padding:3px;box-sizing:border-box;background:#88919a;border-radius:20px;margin:6px 0 0;
 }
-#ca-permissions .lp-toggle-grid label>i:after {width:18px;height:18px;transform:none}
-#ca-permissions .lp-toggle-grid input:checked+i {background:var(--lp-color-brand)}
-#ca-permissions .lp-toggle-grid input:checked+i:after {transform:translateX(20px)}
-#ca-permissions .lp-toggle-grid input:focus-visible+i {outline:2px solid #9a001e;outline-offset:3px}
-#ca-permissions .lp-toggle-grid input:disabled+i {opacity:.55;cursor:not-allowed}
-@media(prefers-reduced-motion:reduce){#ca-permissions .lp-toggle-grid label>i:after {transition:none}}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid label>i:after {width:18px;height:18px;transform:none}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid input:checked+i {background:var(--lp-color-brand)}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid input:checked+i:after {transform:translateX(20px)}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid input:focus-visible+i {outline:2px solid #9a001e;outline-offset:3px}
+:is(#ca-permissions,#client-engagement) .lp-toggle-grid input:disabled+i {opacity:.55;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){:is(#ca-permissions,#client-engagement) .lp-toggle-grid label>i:after {transition:none}}
 #gallery-access .lp-invite-actions-row .gd-heading {padding-top:14px}
 
 /* Size invitation rows to the space left by the workspace sidebar. */

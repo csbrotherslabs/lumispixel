@@ -39,6 +39,11 @@ class ClientGalleryQueryEfficiencyTests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             _prepare_client_gallery_content(self.gallery, photos, albums)
         self.assertLessEqual(len(queries), 1)
+        self.assertEqual([album.client_photo_count for album in albums], [10] * len(albums))
+        self.assertEqual(photos[0].client_filter_categories, " ".join(f"album-{a.pk}" for a in albums))
+        with self.assertNumQueries(1):
+            _prepare_client_gallery_content(self.gallery, [], albums)
+        self.assertEqual([album.client_photo_count for album in albums], [10] * len(albums))
 
     def test_pagination_query_count_does_not_scale_with_photo_count(self):
         request = self.factory.get("/gallery/")

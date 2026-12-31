@@ -1,0 +1,148 @@
+.lp-engage,.lp-engage *{box-sizing:border-box}
+.lp-engage{
+ --ink:#20232c;--red:#ae0626;--line:#e6e5e6;
+ background:white;color:var(--ink);box-shadow:0 5px 18px #1719250d;
+ position:sticky;top:0;z-index:25;isolation:isolate;
+ border-radius:16px;width:calc(100% - 24px);max-width:1680px;margin:12px auto;
+ text-align:left;font:500 14px/1.35 system-ui,sans-serif;letter-spacing:normal;text-transform:none;
+}
+.lp-engage [hidden],.lp-engage [data-select-slot]:empty {display:none!important}
+.lp-engage :is(button,a,summary){font:inherit;letter-spacing:normal;text-transform:none;color:inherit;background:none;box-shadow:none;cursor:pointer;text-decoration:none;white-space:nowrap;min-width:0}
+.lp-engage :is(button,a,summary,input):focus-visible{outline:3px solid #5387db;outline-offset:-3px}
+.lp-engage svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lp-engage :is(.le-main,.le-tools,.le-albums,.le-albums :where(nav),.le-grid,.le-dark,.le-stat){display:flex;align-items:center;gap:10px}
+.lp-engage .le-main{padding:12px 16px;gap:18px;border:1px solid var(--line);border-radius:15px;background:#fff}
+.lp-engage .le-albums{flex:1;min-width:0;gap:0}
+.lp-engage .le-albums nav{min-width:0;gap:0;overflow-x:auto;scrollbar-width:none;padding:0;margin:0;background:none}
+.lp-engage .le-albums nav a,.lp-engage .le-more summary{display:inline-flex;align-items:center;gap:7px;flex:none;padding:0 13px;height:44px;border:0;border-bottom:2px solid transparent;font-weight:600}
+.lp-engage .le-albums nav a span{max-width:155px;overflow:hidden;text-overflow:ellipsis}
+.lp-engage .le-albums nav a:first-child{padding-left:4px}
+.lp-engage .le-albums a[aria-current]{color:#19191d;border-color:var(--red);font-weight:700}
+.lp-engage .le-albums a:hover{color:var(--red)}
+.lp-engage .le-tools{gap:8px;flex:none}
+.lp-engage .le-tools button,.lp-engage .le-extra summary{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;margin:0;
+ min-height:42px;border:1px solid #dbdbde;border-radius:10px;background:white;color:var(--ink);font-weight:600;font-size:13px;
+}
+.lp-engage .le-tools .lp-pick-start::before{content:"✓";border:1.5px solid currentColor;line-height:15px;width:16px;height:16px;font-size:12px;border-radius:4px;box-sizing:border-box}
+.lp-engage .le-tools button:hover,.lp-engage .le-extra summary:hover{background:#f6f6f8}
+.lp-engage .le-tools button[aria-expanded=true]{background:#fff0f2;color:#9d0524;border-color:#f6d5dd}
+.lp-engage summary{list-style:none}
+.lp-engage summary::-webkit-details-marker{display:none}
+.lp-engage :is([data-le-panel],.le-more summary)::after{content:"";display:block;width:7px;height:7px;border-right:1.6px solid;border-bottom:1.6px solid;transform:translateY(-2px) rotate(45deg);margin-left:3px}
+.lp-engage [aria-expanded=true]::after,.lp-engage details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.lp-engage .le-grid{margin:0 0 0 6px;padding:0 0 0 16px;min-height:38px;border-left:1px solid var(--line);font-size:13px;font-weight:600}
+.lp-engage .le-grid input{width:100px;height:32px;margin:0;padding:0;accent-color:#252833;cursor:pointer}
+.lp-engage details{position:relative;padding:0;margin:0;border:0}
+.lp-engage .le-menu{position:absolute;top:calc(100% + 7px);right:0;z-index:2;width:225px;padding:6px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0002;max-height:50vh;overflow-y:auto}
+.lp-engage .le-menu a{display:block;white-space:normal;overflow-wrap:anywhere;padding:12px;border-radius:7px}
+.lp-engage .le-menu a:hover{background:#fff1f3}
+.lp-engage .le-dark{
+ background:#202125;color:#fff;border-radius:0 0 15px 15px;
+ padding:12px 18px;margin-top:-12px;padding-top:24px;position:relative;z-index:-1;
+ justify-content:space-between;overflow:auto;scrollbar-width:thin;gap:10px;
+}
+.lp-engage .le-stat{flex:1 0 auto;justify-content:center;padding:4px 12px;white-space:nowrap;font-size:14px}
+.lp-engage .le-stat+.le-stat{border-left:1px solid #ffffff38}
+.lp-engage .le-dark svg{width:22px;height:22px;color:var(--tint)}
+.lp-engage .le-views{--tint:#89d7ff}
+.lp-engage .le-downloads{--tint:#89e7b6}
+.lp-engage .le-shares{--tint:#55beff}
+.lp-engage .le-favorites{--tint:#ff98af}
+.lp-engage .le-comments{--tint:#ccaaff}
+.lp-engage .le-stat b{font-size:18px;font-variant-numeric:tabular-nums}
+.lp-engage .le-dark a{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:5px 14px;border-radius:11px;border:1px solid #ffffff47;font-weight:600;flex:none}
+.lp-engage .le-dark a:hover{background:#ffffff13}
+.lp-engage .le-dark a[aria-current]{border-color:var(--tint);background:#ffffff16;background:color-mix(in srgb,var(--tint) 15%,transparent)}
+.lp-engage .le-dark a b{padding:2px 8px;background:#ffffff25;border-radius:24px;min-width:24px;text-align:center;font-size:13px}
+.lp-engage .le-dark .le-clear{border:0;border-left:1px solid #ffffff38;border-radius:0;text-decoration:underline;text-underline-offset:3px}
+.le-empty{padding:18px;text-align:center}
+body:has(.le-empty) .lp-gallery-empty{display:none}
+.lp-engage:has(.le-dark:not([hidden])) .le-main{position:relative;z-index:1}
+.lp-engage[data-active]:not([data-active=""]) [data-le-panel=activities][aria-expanded=false]{border-color:#ae0626;color:#ae0626}
+@media(max-width:1100px){
+ .lp-engage .le-grid input{width:66px}
+ .lp-engage .le-tools button{padding-inline:8px;font-size:12px}
+ .lp-engage .le-main{padding:10px;gap:10px}
+ .lp-engage .le-dark a{font-size:13px;padding:4px 9px;gap:6px}
+}
+body:has(.lp-gallery-nav) .lp-engage{top:64px}
+.cp-browser:has(.lp-engage)>header{position:relative;top:0}
+@media(max-width:740px){body:has(.lp-gallery-nav) .lp-engage{top:56px}}
+@media(max-height:480px){body .lp-engage{position:relative}body:has(.lp-gallery-nav) .lp-engage{top:0}}
+.lp-engage .le-album-count{display:none}
+@media(min-width:941px){.lp-engage .le-buttons{display:contents}}
+@media(max-width:940px){
+ .lp-engage{width:calc(100% - 12px);margin:8px auto;border-radius:12px}
+ .lp-engage .le-main{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 5px;padding:5px 6px;border-radius:12px}
+ .lp-engage .le-main svg{width:13px;height:13px;stroke-width:2}
+ .lp-engage .le-tools{display:contents}
+ .lp-engage .le-albums{grid-area:1/1/2/2;container-type:inline-size}
+ .lp-engage .le-albums nav a,.lp-engage [data-le-panel=albums]{
+   display:inline-flex;align-items:center;justify-content:center;gap:4px;height:38px;flex:none;
+   border:0;border-bottom:2px solid transparent;padding:0 5px;font-size:12px;font-weight:600;
+ }
+ .lp-engage .le-albums nav a:not(:first-child){flex:0 1 auto;overflow:hidden}
+ .lp-engage .le-albums nav svg{color:#e73d69}
+ .lp-engage [data-le-panel=albums] svg{color:#dc920f}
+ .lp-engage [data-le-panel=albums][aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+ .lp-engage [data-le-panel=albums][aria-expanded=true],
+ .lp-engage:has(#le-album-list [aria-current]) [data-le-panel=albums]{color:var(--red);border-bottom-color:var(--red)}
+ .lp-engage .le-extra{grid-area:1/2/2/3;margin-left:7px}
+ .lp-engage .le-extra summary{padding:0;width:34px;min-height:34px;color:#147de4;border-radius:8px}
+ .lp-engage .le-grid{
+   grid-area:1/3/2/4;flex-direction:column;justify-content:center;gap:0;
+   margin:0 0 0 1px;padding-left:6px;font-size:10px;min-height:34px;
+ }
+ .lp-engage .le-grid input{width:52px;height:23px}
+ .lp-engage .le-buttons{display:flex;gap:5px;grid-column:1/-1;min-width:0}
+ .lp-engage [data-select-slot]:has(button:not([hidden])){display:flex;flex:1 1 0}
+ .lp-engage .le-tools .le-buttons button{
+   font-size:10px;flex-direction:column;gap:2px;padding:3px 0;flex:1 1 0;min-height:42px;border-radius:8px;box-shadow:none
+ }
+ .lp-engage .le-tools .lp-pick-start::before{width:13px;height:13px;line-height:11px;font-size:11px;border-radius:3px;color:#188ceb}
+ .lp-engage [data-le-panel=engagement] svg{color:#00a28e}
+ .lp-engage [data-le-panel=activities] svg{color:#9860dd}
+ .lp-engage .le-tools [data-le-panel]::after{display:none}
+ .lp-engage .le-dark{padding:22px 10px 10px;gap:8px;scrollbar-width:none}
+ .lp-engage .le-stat{font-size:12px;gap:6px;padding:2px 10px}
+ .lp-engage .le-stat b{font-size:15px}
+ .lp-engage .le-dark svg{width:18px;height:18px}
+ .lp-engage .le-dark a{min-height:44px}
+ .lp-engage:has(#le-album-list:not([hidden])){background:#202125}
+ .lp-engage:has(#le-album-list:not([hidden])) .le-main{border-bottom-left-radius:0;border-bottom-right-radius:0}
+ .lp-engage:has(#le-album-list:not([hidden])) .le-albums nav a[aria-current]{border-color:transparent}
+ .lp-engage #le-album-list{
+   margin:0;padding:1px 8px;gap:6px;z-index:auto;flex-wrap:nowrap;justify-content:flex-start;
+   overscroll-behavior-x:contain;scroll-padding-inline:16px;overflow-y:hidden;
+   mask-image:linear-gradient(to right,var(--edge-left,#000),#000 16px,#000 calc(100% - 16px),var(--edge-right,#000));
+ }
+ .lp-engage #le-album-list.has-left{--edge-left:transparent}
+ .lp-engage #le-album-list.has-right{--edge-right:transparent}
+ /* Keep the 44px tap area around each 30px pill. */
+ .lp-engage #le-album-list a{
+   position:relative;isolation:isolate;padding:0 9px 0 12px;gap:6px;
+   height:44px;font-size:11px;border:0;background:none;color:#fff;
+ }
+ .lp-engage #le-album-list a::before{
+   content:"";position:absolute;inset:7px 0;z-index:-1;
+   background:#34363d;border:1px solid #ffffff38;border-radius:15px;
+ }
+ .lp-engage #le-album-list a:hover::before{border-color:#ffffff80}
+ .lp-engage #le-album-list a[aria-current]{color:#202125}
+ .lp-engage #le-album-list a[aria-current]::before{background:white;border-color:white}
+ .lp-engage #le-album-list a span{
+   max-width:min(58vw,280px);overflow:hidden;text-overflow:ellipsis;text-transform:capitalize;
+ }
+ .lp-engage #le-album-list .le-album-count{
+   display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;
+   border-radius:10px;background:#626571;font-size:10px;line-height:1;font-variant-numeric:tabular-nums;
+ }
+ .lp-engage #le-album-list a[aria-current] .le-album-count{background:#e6e7ec}
+ @container (max-width:195px){
+   .lp-engage .le-albums nav a,.lp-engage [data-le-panel=albums]{font-size:11px;padding-inline:2px;gap:2px}
+ }
+ @container (max-width:170px){
+   .lp-engage .le-albums nav a,.lp-engage [data-le-panel=albums]{font-size:10px;padding-inline:1px}
+ }
+}

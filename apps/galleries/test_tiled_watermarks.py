@@ -28,6 +28,21 @@ def gallery_context(watermark='preview'):
 
 
 class TiledWatermarkTemplateTests(SimpleTestCase):
+    def test_preview_never_falls_back_to_favorites_toolbar(self):
+        from django.core.paginator import Paginator
+        context = gallery_context()
+        page = Paginator(context['photos'], 20).page(1)
+        context.update(is_photographer_preview=True, can_favorite=True,
+                       gallery_filters_enabled=True, photo_page=page)
+        for design in DESIGNS:
+            with self.subTest(design=design):
+                html = render_to_string(f'galleries/designs/{design}.html', context)
+                self.assertEqual(html.count('data-engagement-toolbar'), 1)
+                self.assertEqual(html.count('data-select-slot'), 1)
+                self.assertNotIn('data-show-favorites', html)
+                self.assertNotIn('data-browser-favorites', html)
+                self.assertNotIn('data-grid-density', html)
+
     def test_watermarks_prefer_business_name_across_client_surfaces(self):
         context = gallery_context()
         context['gallery'].photographer = SimpleNamespace(
@@ -180,6 +195,58 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     self.page.get_by_role('button', name='Close full view', exact=True).click()
                     expect(dialog).not_to_be_visible()
 
+    def test_workspace_preview_reactions_are_local(self):
+        requests = []
+
+        def track(request):
+            if request.method != 'GET' or request.resource_type in ('xhr', 'fetch'):
+                requests.append(request.url)
+
+        self.page.on('request', track)
+        for design in DESIGNS:
+            for width in (390, 1440):
+                with self.subTest(design=design, width=width):
+                    context = gallery_context()
+                    context.update(
+                        is_photographer_preview=True, gallery_filters_enabled=True,
+                        can_favorite=True, can_comment=True, can_download=True,
+                        preview_share=True, preview_batch=True,
+                        photo_page={'engagement': {
+                            'totals': [('views', 'Views', 17)],
+                            'activities': [('views', 'Viewed', 0), ('favorites', 'Favorites', 0)],
+                        }},
+                    )
+                    context['gallery'].visibility = 'public'
+                    context['photos'][0].thumbnail_url = '/photo.svg'
+                    self.html = render_to_string(f'galleries/designs/{design}.html', context)
+                    self.page.set_viewport_size({'width': width, 'height': 900})
+                    self.page.goto('https://gallery.example.test/')
+                    if design == 'cinematic':
+                        self.page.locator('[data-open-gallery][data-filter="all"]:not([data-favorites-only])').first.click()
+                    toolbar = self.page.locator('[data-engagement-toolbar]')
+                    expect(toolbar).to_have_count(1)
+                    expect(toolbar.locator('[data-select-slot] .lp-pick-start')).to_be_visible()
+                    expect(toolbar.locator('[data-le-panel=engagement]')).to_be_visible()
+                    expect(toolbar.locator('[data-le-panel=activities]')).to_be_visible()
+                    card = self.page.locator('[data-client-photo]').first
+                    expect(card.locator('.lp-photo-control')).to_have_count(5)
+                    expect(self.page.locator('[data-view-url],[data-photo-export],[data-photo-panel]')).to_have_count(0)
+                    card.locator('[data-preview-favorite] button').click()
+                    expect(card.locator('[data-favorite-count]')).to_have_text('1')
+                    card.locator('[data-photo-download]:visible').click()
+                    card.locator('[data-comment-toggle]').click()
+                    viewer = self.page.locator('[data-preview-viewer]')
+                    viewer.locator('textarea').fill('Local only')
+                    viewer.locator('[data-preview-comment] button').click()
+                    expect(viewer.locator('[data-comment-thread]')).to_contain_text('Local only')
+                    viewer.locator('[data-viewer-comments-close]').click()
+                    viewer.locator('[data-viewer-share]').click()
+                    self.page.locator('[data-preview-sheet] [value=share]').click()
+                    viewer.locator('[data-photo-lightbox-close]').click()
+                    expect(self.page.locator('[data-total=views]')).to_have_text('17')
+                    expect(self.page.locator('[data-mine=favorites]')).to_have_text('1')
+                    self.assertEqual(requests, [])
+
     def test_unified_reaction_dock_contrast_and_accessibility(self):
         for design in DESIGNS:
             for width in [1440, 390]:
@@ -205,76 +272,41 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         if dense.count() and dense.first.is_visible():
                             dense.first.click()
                     card.scroll_into_view_if_needed()
-                    if width == 1440:
-                        self.page.mouse.move(0, 0)
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
-                        expect(card.locator('.lp-photo-actions')).to_have_css('pointer-events', 'none')
-                        card.hover(position={'x': 5, 'y': 5})
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
-                        self.page.mouse.move(0, 0)
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '0')
-                        card.locator('[data-full-view]').focus()
-                        expect(card.locator('.lp-photo-actions')).to_have_css('opacity', '1')
-                        card.hover(position={'x': 5, 'y': 5})
-                    else:
-                        self.page.mouse.move(0, 0)
                     dock = card.locator('.lp-photo-actions')
+                    self.page.mouse.move(0, 0)
                     expect(dock).to_have_css('opacity', '1')
-                    expect(dock).to_have_css('background-color', 'rgba(0, 0, 0, 0)' if width == 390 else 'rgba(25, 25, 25, 0.9)')
-                    if width == 390:
-                        expect(dock).to_have_css('border-top-color', 'rgb(255, 255, 255)')
-                        expect(dock).to_have_css('width', '40px')
-                    expect(dock).to_have_css('flex-direction', 'column')
-                    controls = dock.locator('.lp-photo-control')
-                    expect(controls).to_have_count(4)
-                    expect(dock.locator('[data-favorite-count]')).to_have_text('12')
-                    expect(dock.locator('[data-download-count]')).to_have_text('8')
-                    expect(dock.locator('[data-comment-count]')).to_have_text('0')
-                    expect(dock.locator('[data-view-count]')).to_have_text('17')
-                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(255, 82, 122)' if width == 390 else 'rgb(251, 139, 156)')
+                    expect(dock).to_have_css('pointer-events', 'auto')
+                    expect(dock).to_have_css('flex-direction', 'row')
+                    background = 'rgb(232, 237, 243)'
+                    ink = 'rgb(72, 72, 79)' if width <= 768 else 'rgb(36, 36, 41)'
+                    for hovered in (False, True):
+                        if hovered:
+                            card.hover(position={'x': 5, 'y': 5})
+                        expect(dock).to_have_css('background-color', background)
+                        self.assertIn('rgb(213, 221, 231)', dock.evaluate('el => getComputedStyle(el).boxShadow'))
+                        image = card.locator('a > img').first.bounding_box()
+                        panel = dock.bounding_box()
+                        self.assertAlmostEqual(panel['height'], 34 if width <= 768 else 44, delta=1)
+                        self.assertAlmostEqual(panel['y'], image['y'] + image['height'], delta=1)
+                        self.assertAlmostEqual(panel['x'], image['x'], delta=1)
+                        self.assertAlmostEqual(panel['width'], image['width'], delta=1)
+                        self.assertTrue(dock.evaluate('el => el.scrollWidth <= el.clientWidth'))
                     expect(dock.locator('[data-photo-download][hidden]')).to_be_hidden()
-                    # Responsive sizing must track the actual tile, not just the viewport.
-                    geometry = dock.evaluate("""el => {
-                        const card = el.closest('[data-client-photo]');
-                        const style = getComputedStyle(card);
-                        const bounds = card.getBoundingClientRect();
-                        const panel = el.getBoundingClientRect();
-                        return {
-                            width: parseFloat(style.width) -
-                                (style.boxSizing === 'border-box' ?
-                                ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
-                                    .reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0),
-                            right: bounds.left + card.clientLeft + card.clientWidth - panel.right,
-                            bottom: bounds.top + card.clientTop + card.clientHeight - panel.bottom,
-                        };
-                    }""")
-                    compact = geometry['width'] <= 180
-                    inset = 5 if compact or width == 390 else 12
-                    expect(dock).to_have_css('right', f'{inset}px')
-                    expect(dock).to_have_css('bottom', f'{inset}px')
-                    expect(dock).to_have_css('border-radius', '10px' if width == 390 else ('12px' if compact else '18px'))
-                    for control in controls.all():
-                        expect(control).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
-                        expect(control.locator('.lp-photo-control__count')).to_have_css('color', 'rgb(255, 255, 255)')
-                        expect(control).to_have_css('height', '40px' if width == 390 else ('36px' if compact else '66px'))
-                        expect(control).to_have_css('row-gap', '1px' if width == 390 else ('3px' if compact else '6px'))
-                        expect(control.locator('svg')).to_have_css('width', '16px' if width == 390 else ('18px' if compact else '26px'))
-                        self.assertGreaterEqual(control.bounding_box()['height'], 36)
-                        if width == 390:
-                            expect(control.locator('.lp-photo-control__circle')).to_have_css('background-color', 'rgba(25, 25, 25, 0.8)')
-                            expect(control.locator('.lp-photo-control__count')).to_have_css('font-size', '12px')
-                        for part in (control.locator('svg'), control.locator('.lp-photo-control__count')):
-                            part_box = part.bounding_box()
-                            panel_box = dock.bounding_box()
-                            self.assertAlmostEqual(part_box['x'] + part_box['width'] / 2,
-                                                   panel_box['x'] + panel_box['width'] / 2,
-                                                   delta=1)
-                    card_box, dock_box = card.bounding_box(), dock.bounding_box()
-                    self.assertGreaterEqual(dock_box['x'], card_box['x'])
-                    self.assertGreaterEqual(dock_box['y'], card_box['y'])
-                    self.assertAlmostEqual(geometry['right'], inset, delta=1)
-                    self.assertAlmostEqual(geometry['bottom'], inset, delta=1)
-                    # All controls remain reachable even when the dock has to scroll.
+                    expect(dock.locator('[data-favorite-icon]')).to_have_css('fill', 'rgb(243, 63, 118)')
+                    counts = dict(favorite='12', download='8', share='0', comment='0', view='17')
+                    expect(dock.locator('.lp-photo-control')).to_have_count(len(counts))
+                    for key, value in counts.items():
+                        count = dock.locator(f'[data-{key}-count]')
+                        expect(count).to_have_text(value)
+                        expect(count).to_have_css('color', ink)
+                        control = count.locator('..')
+                        expect(control.locator('svg')).to_have_css('width', '13px' if width <= 768 else '18px')
+                        expect(count).to_have_css('font-size', '10px' if width <= 768 else '12px')
+                        self.assertGreaterEqual(control.bounding_box()['height'], 44)
+                        expect(control).to_have_css('row-gap', '2px' if width <= 768 else (
+                            '5px' if panel['width'] >= 260 else '3px'))
+                        direction = 'row' if width >= 769 and panel['width'] >= 260 else 'column'
+                        expect(control).to_have_css('flex-direction', direction)
                     view = dock.get_by_role('button', name='View photo full screen', exact=True)
                     view.focus()
                     self.page.keyboard.press('Shift+Tab')
@@ -323,8 +355,8 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         expect(toolbar).to_have_count(1)
                         self.assertLessEqual(toolbar.evaluate('el => el.scrollWidth'), width)
                     if width == 1440:
-                        self.assertLessEqual(dialog.locator('[data-viewer-comments]').bounding_box()['height'], 34)
-                        expect(dialog.locator('[data-viewer-comments] svg')).to_have_css('width', '14px')
+                        self.assertEqual(dialog.locator('[data-viewer-comments]').bounding_box()['height'], 44)
+                        expect(dialog.locator('[data-viewer-comments] svg')).to_have_css('width', '18px')
                     self.page.route('**/comment/', lambda route: route.fulfill(json={
                         'comment_count': 1, 'comment': {'id': 21, 'author': 'Test client', 'body': 'Beautiful moment'}}))
                     self.page.route('**/favorite/', lambda route: route.fulfill(json={'favorited': True, 'favorite_count': 13}))
@@ -382,7 +414,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             actions = card.locator('.sf-photo__actions')
             if width == 1440:
                 self.page.mouse.move(0, 0)
-                expect(actions).to_have_css('opacity', '0')
+                expect(actions).to_have_css('opacity', '1')
             card.hover()
             expect(actions).to_have_css('opacity', '1')
             expect(actions).to_be_visible()
@@ -393,7 +425,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.assertGreaterEqual(bounds['width'], 44)
                 self.assertGreaterEqual(bounds['height'], 44)
                 icon = button.locator('svg').first
-                expect(icon).to_have_css('width', '18px')
+                expect(icon).to_have_css('width', '13px' if width <= 768 else '18px')
                 expect(icon).to_have_css('padding-top', '0px')
             card.locator('[data-full-view]').focus()
             expect(actions).to_have_css('opacity', '1')
@@ -461,7 +493,7 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             {'form': GalleryForm(photographer=PhotographerProfile(pk=999))})
         display = render_to_string('photographer_workspace/galleries/components/cover_display.html',
             {'form': GalleryForm(photographer=PhotographerProfile(pk=999))})
-        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="red"/><rect y="200" width="800" height="200" fill="blue"/><rect y="400" width="800" height="200" fill="green"/><rect y="600" width="800" height="200" fill="yellow"/></svg>'
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="red"/><rect y="200" width="800" height="200" fill="blue"/><rect y="400" width="800" height="200" fill="green"/><rect y="600" width="800" height="200" fill="yellow"/><rect x="400" width="40" height="1000" fill="purple"/></svg>'
         source = 'data:image/svg+xml,' + quote(svg)
         preview_html = render_to_string('photographer_workspace/galleries/components/live_preview.html', {
             'preview_title_id': 'test-live-preview',
@@ -495,15 +527,21 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(thumbnail).to_have_css('position', 'absolute')
                 bounds = preview.bounding_box()
                 expect(preview).to_have_attribute('data-cover-height', 'immersive')
-                self.assertAlmostEqual(bounds['width'] / bounds['height'], 20 / 9, delta=.03)
+                immersive = .9 if width < 768 else .8
+                expected = width / (1100 * immersive) if mode else 20 / 9
+                self.assertAlmostEqual(bounds['width'] / bounds['height'], expected, delta=.03)
                 for preset, ratio in [('compact', 160 / 40.5), ('fullscreen', 16 / 9), ('immersive', 20 / 9)]:
                     self.page.locator(f'[name=cover_height][value={preset}]').check()
                     expect(preview).to_have_attribute('data-cover-height', preset)
                     bounds = preview.bounding_box()
+                    if mode:
+                        ratio = width / (1100 * dict(compact=.45, fullscreen=1, immersive=immersive)[preset])
                     self.assertAlmostEqual(bounds['width'] / bounds['height'], ratio, delta=.03)
+                portrait = mode and width < 768
+                position = '52% 50%' if portrait else '50% 52%'
                 initial = preview.screenshot()
-                self.page.get_by_role('button', name='Move image up', exact=True).click()
-                expect(thumbnail).to_have_css('object-position', '50% 52%')
+                self.page.get_by_role('button', name='Move image left' if portrait else 'Move image up', exact=True).click()
+                expect(thumbnail).to_have_css('object-position', position)
                 self.assertNotEqual(initial, preview.screenshot())
                 self.page.get_by_role('button', name='Zoom in', exact=True).click()
                 expect(thumbnail).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
@@ -519,14 +557,14 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 for container, image in [(preview, thumbnail), (crop, crop_image)]:
                     expect(container).to_have_attribute('data-cover-fit', 'cover')
                     expect(image).to_have_css('object-fit', 'cover')
-                    expect(image).to_have_css('object-position', '50% 52%')
+                    expect(image).to_have_css('object-position', position)
                     expect(image).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 expect(self.page.get_by_role('slider', name='Zoom', exact=True)).to_be_enabled()
                 self.page.evaluate("""source => {
                     document.querySelector('[data-gallery-preview-cover]').replaceChildren();
                     document.dispatchEvent(new CustomEvent('gallery:cover-preview', {detail:{url:source}}));
                 }""", source)
-                expect(preview.locator('img')).to_have_css('object-position', '50% 52%')
+                expect(preview.locator('img')).to_have_css('object-position', position)
                 expect(preview.locator('img')).to_have_css('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)')
                 self.page.get_by_role('button', name='Reset framing', exact=True).click()
                 expect(preview.locator('img')).to_have_css('object-position', '50% 50%')
@@ -546,6 +584,42 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 self.assertLessEqual(max(ImageStat.Stat(difference).mean), 1.0)
                 changed = sum(1 for pixel in difference.getdata() if max(pixel) > 8)
                 self.assertLessEqual(changed / (before.width * before.height), .01)
+
+    def test_edit_gallery_navigation_protects_drafts(self):
+        self.html = (
+            '<!doctype html><link rel="stylesheet" href="/static/css/gallery_save_bar.css">'
+            + render_to_string('photographer_workspace/galleries/leave_dialog.html')
+            + '<a href="/workspace">Workspace</a><form id="gallery-form" data-gallery-edit-form>'
+            '<input name="name" value="Saved"><a href="#details">Details</a><section id="details"></section>'
+            + render_to_string('photographer_workspace/galleries/save_bar.html', {'gallery': SimpleNamespace(pk=2)})
+            + '</form><script defer src="/static/js/gallery_save_bar.js"></script>'
+        )
+        page = self.page
+        native = []
+        page.on('dialog', lambda popup: (native.append(popup.type), popup.dismiss()))
+        for width in (320, 1440):
+            page.set_viewport_size({'width': width, 'height': 780})
+            page.goto('https://gallery.example.test/')
+            field = page.locator('input')
+            field.fill('Changed')
+            page.get_by_text('Details', exact=True).click()
+            self.assertTrue(page.url.endswith('#details'))
+            modal = page.locator('dialog')
+            expect(modal).to_be_hidden()
+            page.get_by_text('Workspace').click()
+            expect(modal.get_by_text('Keep editing')).to_be_focused()
+            modal.get_by_text('Keep editing').click()
+            expect(field).to_have_value('Changed')
+            self.assertTrue(page.evaluate("!dispatchEvent(new Event('beforeunload',{cancelable:true}))"))
+            page.get_by_text('Discard', exact=True).click()
+            expect(modal).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(field).to_have_value('Changed')
+            page.get_by_text('Workspace').click()
+            modal.get_by_text('Discard changes').click()
+            page.wait_for_url('https://gallery.example.test/workspace')
+            expect(field).to_have_value('Saved')
+        self.assertEqual(native, [])
 
     def test_permission_density_preview_reset_and_no_auto_save(self):
         from .models import GalleryPermission
@@ -619,7 +693,25 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
             expect(save).to_be_visible()
             expect(save).to_have_attribute('form', 'client-access-settings')
             expect(overlay).to_have_attribute('data-watermark-density', '3')
+            self.page.evaluate("""() => {
+                const link = document.createElement('a');
+                link.href = '/workspace';
+                link.textContent = 'Leave settings';
+                document.body.append(link);
+                link.click();
+            }""")
+            dialog = self.page.locator('dialog.lp-gallery-leave')
+            dialog.get_by_text('Keep editing').click()
+            expect(slider).to_have_value('3')
+            self.assertTrue(self.page.evaluate("!dispatchEvent(new Event('beforeunload',{cancelable:true}))"))
             save_bar.get_by_role('button', name='Discard').click()
+            dialog = self.page.locator('dialog.lp-gallery-leave')
+            expect(dialog.get_by_text('Keep editing')).to_be_focused()
+            self.page.keyboard.press('Escape')
+            expect(save_bar).to_be_visible()
+            expect(slider).to_have_value('3')
+            save_bar.get_by_role('button', name='Discard').click()
+            dialog.get_by_text('Discard changes').click()
             expect(slider).to_have_value('4')
             expect(overlay).to_have_attribute('data-watermark-density', '4')
             expect(save_bar).to_be_hidden()
@@ -680,12 +772,13 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                 expect(grid).to_have_css('column-count', '2')
                 expect(toolbar.get_by_role('link', name='Download', exact=False)).to_have_attribute(
                     'href', reverse('galleries:client_gallery_download_all', args=['toolbar-test-token']))
-                toolbar.get_by_role('button', name='Share', exact=True).click()
+                expect(toolbar.get_by_role('button', name='Share', exact=True)).to_have_count(0)
+                self.page.locator('[data-nav-share]').click()
                 dialog = self.page.locator('[data-gallery-panel]')
                 expect(dialog).to_be_visible()
                 dialog.get_by_role('button', name='QR code', exact=True).click()
                 expect(dialog.locator('#lp-share-qr img')).to_be_visible()
-                expect(dialog.get_by_role('link', name='Download QR')).to_have_attribute(
+                expect(dialog.get_by_role('link', name='Download PNG')).to_have_attribute(
                     'href', re.compile('^data:image/png;base64,'))
                 dialog.get_by_role('button', name='Close sharing', exact=True).click()
                 expect(dialog).not_to_be_visible()

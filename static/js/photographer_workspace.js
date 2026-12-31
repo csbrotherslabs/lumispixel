@@ -468,7 +468,7 @@
       else { const icon = document.createElement('i'); icon.className = 'bi bi-image'; icon.setAttribute('aria-hidden', 'true'); const text = document.createElement('span'); text.textContent = 'Your cover will appear here'; previewCover.append(icon, text); }
     });
     updateGalleryPreview();
-    galleryCreateForm.addEventListener('submit', function (event) {
+    if (!galleryCreateForm.querySelector('[data-gallery-save-bar]')) galleryCreateForm.addEventListener('submit', function (event) {
       if (galleryCreateForm.dataset.submitting === 'true') { event.preventDefault(); return; }
       galleryCreateForm.dataset.submitting = 'true'; galleryCreateForm.setAttribute('aria-busy', 'true');
       document.querySelectorAll('[data-gallery-submit]').forEach(function (button) {

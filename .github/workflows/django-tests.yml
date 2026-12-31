@@ -569,6 +569,8 @@ jobs:
           pip install -r requirements.txt
       - name: Install Chromium
         uses: ./.github/actions/ci1-chromium
+      - name: Verify gallery navigation and sharing in Chromium
+        run: python manage.py test apps.galleries.ss1_share_browser apps.galleries.ss1_ui_browser --verbosity 2
       - name: Verify PostgreSQL 18
         run: |
           python - <<'PY'

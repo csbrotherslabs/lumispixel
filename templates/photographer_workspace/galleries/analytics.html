@@ -31,6 +31,28 @@
       {% endfor %}
     </section>
   </div>
+  {% with stats=report.photo_sharing %}
+  <section class="gi-card" aria-label="Photo sharing">
+    <header><h3>Photo sharing</h3></header>
+    <div class="gi-strip">
+      <article><i class="bi bi-box-arrow-up" aria-hidden="true"></i><div>Photo shares<strong>{{ stats.total }}</strong></div></article>
+      <article><i class="bi bi-people" aria-hidden="true"></i><div>Unique signed-in sharers<strong>{{ stats.sharers }}</strong></div></article>
+      <article><i class="bi bi-eye" aria-hidden="true"></i><div>Photo views<strong>{{ stats.views }}</strong></div></article>
+      <article><i class="bi bi-percent" aria-hidden="true"></i><div>Shares per 100 views<strong>{% if stats.views %}{{ stats.ratio|floatformat:1 }}{% else %}—{% endif %}</strong></div></article>
+    </div>
+    <p class="gi-period">Each photo counts once per prepared export when the browser reports a share. Delivery is unconfirmed. Gallery links and studio exports are excluded.</p>
+    {% if stats.top %}
+      <h4>Most shared photos</h4>
+      <div class="gi-feed">
+        {% for photo in stats.top %}
+          <article><img loading="lazy" alt="" src="{% url 'photographer_workspace:gallery_photo_media' photo.related_photo_id %}">
+            <div><strong>{{ photo.related_photo__original_name }}</strong><span>{{ photo.shares }} share{{ photo.shares|pluralize }}</span></div>
+          </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+  {% endwith %}
   {% if not report.has_data %}
     <section class="gi-card"><header><h3>No activity for this selection</h3></header>
       <p>Try a wider date range or clear the filters. Activity will appear after clients interact with the gallery.</p>
@@ -39,12 +61,12 @@
   {% else %}
     <section class="gi-card">
       <header><h3>Engagement over time</h3>
-        <select data-gi-metric aria-label="Displayed metric" hidden><option value="views">Gallery views</option><option value="visitors">Unique visitors</option><option value="favorites">Favorites</option><option value="downloads">Downloads</option></select>
+        <select data-gi-metric aria-label="Displayed metric" hidden><option value="views">Gallery views</option><option value="visitors">Unique visitors</option><option value="favorites">Favorites</option><option value="downloads">Downloads</option><option value="photo_shares">Photo shares</option></select>
       </header>
       <div class="gi-plot" hidden><svg role="img"></svg><output aria-live="polite"></output></div>
       <details class="gi-days" open><summary>Daily figures</summary>
-        <div tabindex="0"><table><thead><tr><th>Date</th><th>Views</th><th>Visitors</th><th>Favorites</th><th>Downloads</th></tr></thead>
-        <tbody>{% for day in report.days %}<tr><th>{{ day.date }}</th><td>{{ day.views|unlocalize }}</td><td>{{ day.visitors|unlocalize }}</td><td>{{ day.favorites|unlocalize }}</td><td>{{ day.downloads|unlocalize }}</td></tr>{% endfor %}</tbody></table></div>
+        <div tabindex="0"><table><thead><tr><th>Date</th><th>Views</th><th>Visitors</th><th>Favorites</th><th>Downloads</th><th>Photo shares</th></tr></thead>
+        <tbody>{% for day in report.days %}<tr><th>{{ day.date }}</th><td>{{ day.views|unlocalize }}</td><td>{{ day.visitors|unlocalize }}</td><td>{{ day.favorites|unlocalize }}</td><td>{{ day.downloads|unlocalize }}</td><td>{{ day.photo_shares|unlocalize }}</td></tr>{% endfor %}</tbody></table></div>
       </details>
     </section>
     <div class="gi-columns">
@@ -66,7 +88,7 @@
             {% endif %}
             <div>
               <strong><i aria-hidden="true" class="bi {% if event.event_type == 'favorite' %}bi-heart{% elif event.event_type == 'download' %}bi-cloud-arrow-down{% elif event.event_type == 'purchase' %}bi-bag-check{% elif event.event_type == 'share' %}bi-share{% else %}bi-chat-left-text{% endif %}"></i>
-                {% if event.event_type == 'favorite' and event.related_photo_id %}Photo favorited{% else %}{{ event.get_event_type_display }}{% endif %}
+                {% if event.source == 'photo_handoff' %}Photo shared{% elif event.event_type == 'favorite' and event.related_photo_id %}Photo favorited{% else %}{{ event.get_event_type_display }}{% endif %}
               </strong>
               <span>{{ event.related_photo.original_name|default:'Gallery' }}</span>
               <time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|timesince }} ago</time>

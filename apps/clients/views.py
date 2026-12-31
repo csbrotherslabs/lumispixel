@@ -200,7 +200,8 @@ def _prepare_gallery_cards(queryset):
     from apps.photographers.publishing import THEME_DEFINITIONS, publication_account_allowed
 
     invitations = list(queryset.annotate(
-        published_theme=F("gallery__photographer__website_profile__theme_content___published_website__theme")
+        published_theme=F("gallery__photographer__website_profile__theme_content___published_website__theme"),
+        published_portrait=F("gallery__photographer__website_profile__theme_content___published_website__portrait"),
     ))
     for invitation in invitations:
         invitation.account_access_url = reverse("galleries:client_account_gallery_access", args=[invitation.pk])
@@ -209,7 +210,13 @@ def _prepare_gallery_cards(queryset):
         if (isinstance(invitation.published_theme, str) and invitation.published_theme in THEME_DEFINITIONS
                 and publication_account_allowed(photographer.user)):
             invitation.studio_url = reverse("public-photographer-website", kwargs={"slug": photographer.slug})
-        invitation.studio_name = photographer.business_name or photographer.display_name or photographer.user.display_name
+        invitation.studio_name = photographer.business_name or photographer.display_name or photographer.user.display_name or "Photographer"
+        invitation.studio_initials = "".join(part[0] for part in invitation.studio_name.split()[:2]).upper()
+        invitation.studio_portrait_url = ""
+        # Never display a newer draft portrait on a client card.
+        if (invitation.studio_url and photographer.profile_photo
+                and photographer.profile_photo.name == invitation.published_portrait):
+            invitation.studio_portrait_url = photographer.profile_photo.url
     return invitations
 
 

@@ -328,20 +328,10 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                     with page.expect_download() as download_info:
                         download_link.click()
                     self.assertTrue(download_info.value.suggested_filename)
-                    self.assertEqual(photo_card.locator("[data-download-count]").first.inner_text(), "1")
+                    expect(photo_card.locator("[data-download-count]").first).to_have_text("1")
 
-                    if design == Gallery.DesignTemplate.KIMONO_STANDARD_FILTERABLE:
-                        launcher = "[data-client-qr-open]"
-                    elif design in {
-                        Gallery.DesignTemplate.KIMONO_STORY,
-                        Gallery.DesignTemplate.KIMONO_MASONRY,
-                    }:
-                        launcher = "[data-qr-open]"
-                    else:
-                        # Cinematic hides the stage launcher while browsing photos.
-                        launcher = "[data-open-share]"
-
-                    share_button = page.locator(f"{launcher}:visible").first
+                    share_button = page.locator("[data-nav-share]")
+                    expect(share_button).to_have_count(1)
                     expect(share_button).to_be_visible()
                     share_button.click()
                     share_dialog = page.locator("dialog[data-gallery-panel]")
@@ -399,7 +389,7 @@ class ClientGalleryMobileBrowserTests(StaticLiveServerTestCase):
                 url = self.live_server_url + reverse("galleries:client_gallery_access", args=[token])
                 for viewport, ratios in (
                     ({"width": 1440, "height": 900}, (0.45, 0.80, 1.0)),
-                    ({"width": 390, "height": 844}, (0.45, 0.72, 1.0)),
+                    ({"width": 390, "height": 844}, (0.45, 0.90, 1.0)),
                 ):
                     page.set_viewport_size(viewport)
                     for preset, ratio in zip(("compact", "immersive", "fullscreen"), ratios):

@@ -48,15 +48,16 @@
     const send = gallery.querySelector('[data-send-gallery]');
     const toggle = gallery.querySelector('[data-toggle-qr]');
     const qr = gallery.querySelector('#lp-share-qr');
-    const card = gallery.querySelector('[data-link-card]');
     const cover = gallery.querySelector('[data-card-image]');
     const meta = key => document.querySelector('meta[property="og:' + key + '"]')?.content;
     gallery.querySelector('[data-card-title]').textContent = meta('title') || 'LumisPixel Gallery';
     cover.addEventListener('error', () => { cover.hidden = true; });
     function showQR(show) {
       toggle.setAttribute('aria-expanded', String(show));
+      const label = toggle.querySelector('[data-qr-label]');
+      if (label) label.textContent = show ? 'Hide QR code' : 'QR code';
       qr.hidden = !show;
-      card.hidden = show;
+      if (show) qr.scrollIntoView({block:'nearest'});
     }
     function record() {
       const form = gallery.querySelector('[data-share-event]');
@@ -77,21 +78,33 @@
         await navigator.share({url});
         record();
       } catch (error) {
-        if (error.name !== 'AbortError') gallery.querySelector('.lp-share-result').textContent =
+        if (error.name === 'AbortError') return;
+        if (!gallery.open) {
+          send.hidden = true;
+          gallery.showModal();
+          showQR(false);
+        }
+        gallery.querySelector('.lp-share-result').textContent =
           'Sharing unavailable. Copy the link instead.';
       }
     });
-    document.querySelectorAll('[data-client-qr-open],[data-qr-open],[data-open-share],[data-qr-toggle],[data-client-share-jump]')
+    document.querySelectorAll('[data-nav-share],[data-glass-share],[data-client-qr-open],[data-qr-open]')
       .forEach(button => {
         button.setAttribute('aria-haspopup','dialog');
         button.addEventListener('click', () => {
-          showQR(false);
+          if (button.hasAttribute('data-glass-share') && matchMedia('(max-width: 767px)').matches && !send.hidden) {
+            send.click();
+            return;
+          }
+          const openQR = button.matches('[data-client-qr-open],[data-qr-open]');
           gallery.classList.remove('lp-manual');
           if (!cover.hasAttribute('src') && meta('image')) {
             cover.hidden = false;
             cover.src = meta('image');
           }
           gallery.showModal();
+          gallery.scrollTop = 0;
+          showQR(openQR);
         });
       });
   }
@@ -121,8 +134,9 @@
     heading.textContent = fallback ? 'Save photo' : ready ? 'Photo ready' : 'Share photo';
     prepare.hidden = limited || !['idle','preparing'].includes(phase);
     prepare.disabled = phase === 'preparing';
-    prepare.textContent = prepare.disabled ? 'Preparing…' : 'Prepare photo';
-    info.hidden = fallback || limited || phase === 'blocked';
+    prepare.textContent = prepare.disabled ? 'Creating copy…' :
+      (navigator.share && navigator.canShare ? 'Share photo' : 'Save photo');
+    info.hidden = fallback || limited || ['blocked', 'unavailable'].includes(phase);
     send.hidden = !ready;
     send.disabled = phase === 'sharing';
     save.hidden = !ready && !fallback;
@@ -130,14 +144,15 @@
     save.classList.toggle('lp-primary', fallback);
     panel.querySelector('[data-save-close]').hidden = !fallback;
     if (left) {
-      quota.hidden = phase === 'blocked';
+      quota.hidden = ['blocked', 'unavailable'].includes(phase);
       const n = Number(panel.dataset.left);
       left.textContent = n + (n === 1 ? ' download left' : ' downloads left');
       panel.querySelector('[data-cost]').textContent = ready || fallback ? 'No extra download to share or save.' :
-        limited ? 'The download limit has been reached.' : 'Preparing this photo uses 1 download.';
+        limited ? 'The download limit has been reached.' : 'Sharing or saving uses 1 download.';
     }
     status.textContent = fallback ? 'File sharing is unavailable. Save the photo, then share it from your photos app.' :
-      phase === 'blocked' || notice === 'Sharing canceled.' ? notice : '';
+      phase === 'unavailable' ? (link ? 'Only photo links are available here.' : 'Photo unavailable.') :
+      phase === 'blocked' || phase === 'ready' ? notice : '';
     if (panel.open && (focused?.hidden || (focused === prepare && prepare.disabled))) {
       (fallback ? save : ready ? send : panel.querySelector('[data-dismiss]')).focus();
     }
@@ -150,7 +165,20 @@
     if (left) panel.dataset.left = event.detail;
     update();
   });
+  const thumbnail = panel.querySelector('[data-selected-thumbnail]');
+  panel.addEventListener('close', () => {
+    thumbnail?.removeAttribute('src');
+    panel.classList.remove('lp-manual');
+  });
   launch.addEventListener('click', () => {
+    if (thumbnail) {
+      const card = document.getElementById('photo-' + viewer.dataset.selectedPhoto);
+      const image = card?.querySelector('[data-gallery-thumbnail], a img');
+      const src = image?.currentSrc || image?.getAttribute('src');
+      thumbnail.hidden = !src;
+      thumbnail.onerror = () => { thumbnail.hidden = true; };
+      if (src) thumbnail.src = src;
+    }
     if (link) {
       panel.querySelector('input[readonly]').hidden = true;
       link.hidden = !/^\d+$/.test(viewer.dataset.selectedPhoto);

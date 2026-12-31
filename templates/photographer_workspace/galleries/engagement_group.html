@@ -1,0 +1,21 @@
+<section class="lp-permission-group">
+  <div class="ca-permission-title"><h4>{{ title }}</h4></div>
+  <div class="lp-toggle-grid">
+    {% for key,label,enabled in rows %}
+      <label>
+        <span>
+          <span class="lp-permission-icon">
+            {% if key == "personal" %}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            {% else %}
+              {% include "galleries/components/engagement_icon.html" %}
+            {% endif %}
+          </span>
+          <span>{{ label }}{% if key == "personal" %}<small>Signed-in clients can filter their own activity.</small>{% endif %}</span>
+        </span>
+        <input role="switch" type="checkbox" name="engagement_{{ key }}" {% if enabled %}checked{% endif %} {% if not editable %}disabled{% endif %}>
+        <i aria-hidden="true"></i>
+      </label>
+    {% endfor %}
+  </div>
+</section>

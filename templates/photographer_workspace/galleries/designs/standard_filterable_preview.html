@@ -7,8 +7,8 @@
   <title>Standard Filterable — Gallery Preview</title>
   <link rel="stylesheet" href="{% static 'css/standard_filterable_preview.css' %}">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
-<body>
+{% include "galleries/components/gallery_nav_assets.html" %}</head>
+<body>{% include "galleries/components/gallery_nav.html" %}
   <aside class="lp-template-preview-bar">
     <div><strong>Standard Filterable</strong><span>Template preview</span></div>
     <div class="lp-template-preview-bar__actions">

@@ -75,7 +75,7 @@ class SemanticJourneyTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["results"], [])
 
-    def test_create_page_has_two_submit_controls_and_opt_in_is_off(self):
+    def test_create_page_has_one_save_bar_submit_and_opt_in_is_off(self):
         from html.parser import HTMLParser
         class Controls(HTMLParser):
             def __init__(self):
@@ -92,7 +92,8 @@ class SemanticJourneyTests(TestCase):
         self.assertEqual(response.status_code, 200)
         controls = Controls()
         controls.feed(response.content.decode())
-        self.assertEqual(len(controls.submits), 2)
+        self.assertContains(response, "data-gallery-save-bar", count=1)
+        self.assertEqual(len(controls.submits), 1)
         self.assertTrue(all(button["type"] == "submit" for button in controls.submits))
         self.assertIsNotNone(controls.semantic)
         self.assertNotIn("checked", controls.semantic)
