@@ -210,13 +210,13 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     expect(dock).to_have_css('opacity', '1')
                     expect(dock).to_have_css('pointer-events', 'auto')
                     expect(dock).to_have_css('flex-direction', 'row')
-                    background = 'rgb(242, 245, 249)'
+                    background = 'rgb(232, 237, 243)'
                     ink = 'rgb(72, 72, 79)' if width <= 768 else 'rgb(36, 36, 41)'
                     for hovered in (False, True):
                         if hovered:
                             card.hover(position={'x': 5, 'y': 5})
                         expect(dock).to_have_css('background-color', background)
-                        self.assertIn('rgb(221, 228, 237)', dock.evaluate('el => getComputedStyle(el).boxShadow'))
+                        self.assertIn('rgb(213, 221, 231)', dock.evaluate('el => getComputedStyle(el).boxShadow'))
                         image = card.locator('a > img').first.bounding_box()
                         panel = dock.bounding_box()
                         self.assertAlmostEqual(panel['height'], 34 if width <= 768 else 44, delta=1)

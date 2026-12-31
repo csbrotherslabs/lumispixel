@@ -24,8 +24,8 @@
   padding: 0;
   border: none;
   border-radius: 0 0 var(--reaction-radius, 10px) var(--reaction-radius, 10px);
-  background: #f2f5f9;
-  box-shadow: inset 0 1px #dde4ed;
+  background: #e8edf3;
+  box-shadow: inset 0 1px #d5dde7;
   opacity: 1;
   transform: none;
   pointer-events: auto;
@@ -119,7 +119,7 @@
   /* Reserve the lower 10px of each 44px target in the gutter below
      the visible strip. No hit area extends over the photograph. */
   [data-client-photo] div.lp-photo-actions {
-    box-shadow: inset 0 1px #dde4ed, 0 1px 4px #241a100f;
+    box-shadow: inset 0 1px #d5dde7, 0 1px 4px #241a100f;
   }
   [data-client-photo] .lp-photo-actions > :is(form, .lp-photo-control) {
     margin-bottom: calc(-1 * var(--reaction-gutter));
