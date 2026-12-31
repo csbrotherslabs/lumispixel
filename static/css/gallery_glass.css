@@ -84,7 +84,7 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
   .lp-glass .glass-description button:is(:hover,:focus-visible){background:#ffffff38}
   .glass-description button::after{width:5px;height:5px}
   .glass-actions{margin-top:14px;padding-top:12px;border-top:1px solid #ffffff66;gap:12px}
-  .lp-glass .glass-actions button{padding:8px;flex:1;font-size:11px;min-height:44px}
+  .lp-glass .glass-actions button{padding:8px;flex:1;font-size:11px;min-height:36px}
   .lp-glass .glass-actions button+button{flex:0 0 38%;flex-direction:row;padding:0 0 0 10px;font-size:11px}
   .glass-actions img{display:none}
   .glass-actions img+svg{display:block}
