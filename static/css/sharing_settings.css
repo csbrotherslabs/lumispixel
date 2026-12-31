@@ -338,3 +338,24 @@
   #client-share .ss-layout:has(.ss-watermark[open]) :is(.ss-card strong,.ss-card small,aside p) { display: none; }
   #client-share .ss-watermark :is(select,input) { scroll-margin-top: calc(26dvh + 155px); }
 }
+
+@media (max-width: 800px) {
+  #gallery-access:has(#client-engagement)::after {
+    content: "";
+    display: block;
+    height: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+  #gallery-access #client-engagement {
+    scroll-margin-top: 112px;
+  }
+  #gallery-access #client-share .ss-tools .ss-actions > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 12px;
+    min-width: 0;
+  }
+  #client-share .ss-tools .ss-actions button i { margin-right: 0; }
+}

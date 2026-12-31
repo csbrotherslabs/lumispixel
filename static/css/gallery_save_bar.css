@@ -70,3 +70,9 @@ dialog.lp-gallery-leave {
   #gallery-form section[id^="edit-"] { scroll-margin-top:90px; }
 }
 @media (max-width:359px) { .gallery-mobile-sections span { display:none; } }
+
+#gallery-form .gallery-save-bar a[data-discard-gallery]:is(:hover, :focus-visible) {
+  background: #353238;
+  border-color: #353238;
+  color: #fff;
+}
