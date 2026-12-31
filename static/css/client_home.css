@@ -188,3 +188,40 @@
     padding-top: calc(var(--client-nav-height) + 16px);
   }
 }
+
+/* Dashboard footer: keep the shared layout and full-size touch targets. */
+.lumis-client-dashboard-page .client-footer {
+  --rule: 1px solid #ffffff30;
+  font-size: 13px;
+  font-weight: 400;
+}
+.lumis-client-dashboard-page .client-footer__brand a:first-child {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.4px;
+}
+.lumis-client-dashboard-page .client-footer__brand svg {
+  width: 24px;
+  height: 24px;
+}
+.lumis-client-dashboard-page .client-footer summary {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  gap: 10px;
+}
+.lumis-client-dashboard-page .client-footer summary svg {
+  width: 15px;
+  height: 15px;
+}
+.lumis-client-dashboard-page .client-footer summary::after {
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+}
+.lumis-client-dashboard-page .client-footer__links { font-size: 13px; }
+.lumis-client-dashboard-page .client-footer__links svg {
+  width: 16px;
+  height: 16px;
+}
+.lumis-client-dashboard-page .client-footer small { font-size: 12px; }

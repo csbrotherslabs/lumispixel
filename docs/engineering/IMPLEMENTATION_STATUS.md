@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.F · Client dashboard footer
+
+Dashboard-only styles in client_home.css refine typography, rules and icons. The shared client footer markup, desktop structure and accordion behavior remain intact. Keep the dashboard stylesheet version in sync when updating it.
+
+Isolated Chromium checks with the Django footer and local URL fixtures passed at ten widths from 280 to 1920 px. Verified computed sizes, 44 px minimum control heights, keyboard and pointer operation, no horizontal overflow and stable desktop section placement. The social links wrap at 280 px. Physical devices and consolidated CI remain unverified.
+
 ## UI1.D.1 · Expanded semantic search
 
 The shared gallery search field uses an inset submit arrow, a single clear control and a busy indicator. The floating sparkle remains unchanged. A 200 ms delay lets a direct click land before mouse hover opens an empty field. Reopen a retained query explicitly to prevent accidental resubmission.
