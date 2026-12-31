@@ -1,15 +1,21 @@
 from types import SimpleNamespace as Record
 
+from django.template import Context, Engine
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 
+from apps.accounts.models import PhotographerProfile
 from apps.photographers.publishing import PUBLISHED_KEY, THEME_DEFINITIONS
+
+
+class Studio(Record):
+    gallery_portrait_url = PhotographerProfile.gallery_portrait_url
 
 
 class PhotographerCreditTests(SimpleTestCase):
     def setUp(self):
         self.published = {"theme": next(iter(THEME_DEFINITIONS)), "portrait": "published.jpg"}
-        self.studio = Record(
+        self.studio = Studio(
             gallery_website_url="/studio/",
             user=Record(can_login=True, email_verified=True, required_password_reset=False),
             website_profile=Record(theme_content={PUBLISHED_KEY: self.published}),
@@ -47,3 +53,15 @@ class PhotographerCreditTests(SimpleTestCase):
         self.assertNotIn("<img", html)
         self.assertNotIn("<svg", html)
         self.assertEqual(self.render_credit("").strip(), "")
+
+    def test_credit_compiles_without_custom_tags_or_portrait_property(self):
+        source = "galleries/components/photographer_credit.html"
+        template = Engine.get_default().get_template(source)
+        standalone = Engine().from_string(template.source)
+        html = standalone.render(Context({
+            "gallery_brand": "Magdalene  Golomeke",
+            "gallery": Record(photographer=Record(gallery_website_url="/studio/")),
+        }))
+        self.assertIn("MG", html)
+        self.assertIn('href="/studio/"', html)
+        self.assertNotIn("<img", html)

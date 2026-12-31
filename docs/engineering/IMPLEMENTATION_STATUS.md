@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.K follow-up · Photographer credit template compatibility
+
+Reproduced the line 6 gallery_portrait TemplateSyntaxError with a stale gallery_qr library. scripts/start_dev.py runs Django with --noreload. The attribution now uses only built-in Django template syntax and reads an optional PhotographerProfile.gallery_portrait_url property. The publication eligibility and matching-photo checks remain in effect. With older Python code the credit renders initials. Restart the development stack after pulling Python changes. No schema change.
+
+Passed isolated Django 5.2 template compilation without custom tags, four credit tests with a fixture publication registry, glass controls rendering, Python compilation, and 384 Chromium layout cases. Full application CI and local Windows confirmation pending.
+
 ## UI1.L · Gallery information controls
 
 The shared glass_controls.html SVG view boxes scale the move dots and collapse/expand strokes to 6/7 of their previous size. Button dimensions and behavior are unchanged. Local Chromium verified icon scale and 44px targets across 54 expanded and collapsed layouts, plus touch, drag and position restoration. Verify the latest PR gates before merging.

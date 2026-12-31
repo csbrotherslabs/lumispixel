@@ -58,28 +58,3 @@ def gallery_layout_key(gallery, preview=False):
         return ""
     scope = "preview" if preview else "viewer"
     return sha256(f"lp-glass:{scope}:{identifier}".encode()).hexdigest()[:32]
-
-
-@register.filter
-def studio_initials(name):
-    return "".join(word[0] for word in str(name).split()[:2]).upper()
-
-
-@register.simple_tag
-def gallery_portrait(photographer):
-    """Only reuse an eligible published portrait, never a replacement draft."""
-    photo = getattr(photographer, "profile_photo", None)
-    if not photo:
-        return ""
-    from apps.photographers.publishing import PUBLISHED_KEY, THEME_DEFINITIONS, publication_account_allowed
-
-    website = getattr(photographer, "website_profile", None)
-    content = getattr(website, "theme_content", None)
-    published = content.get(PUBLISHED_KEY) if isinstance(content, dict) else None
-    if (isinstance(published, dict)
-            and isinstance(published.get("theme"), str)
-            and published["theme"] in THEME_DEFINITIONS
-            and published.get("portrait") == photo.name
-            and publication_account_allowed(photographer.user)):
-        return photo.url
-    return ""
