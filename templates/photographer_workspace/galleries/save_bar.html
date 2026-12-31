@@ -1,0 +1,13 @@
+<div class="gallery-save-space">
+  <div class="gallery-save-bar" data-gallery-save-bar role="group" aria-label="Gallery actions"{% if form.errors %} data-bound-errors{% endif %}>
+    <span role="status" data-save-status>{% if is_create_gallery %}New gallery{% else %}Unsaved changes{% endif %}</span>
+    {% if is_create_gallery %}
+      <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:all_galleries' %}">Cancel</a>
+    {% else %}
+      <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:edit_gallery' gallery.pk %}" data-discard-gallery>Discard</a>
+    {% endif %}
+    <button class="lp-button lp-button--primary lp-button--md" type="submit" data-gallery-submit>
+      <i class="bi bi-check2" aria-hidden="true"></i><span>{% if is_create_gallery %}Create gallery{% else %}Save changes{% endif %}</span>
+    </button>
+  </div>
+</div>

@@ -1,6 +1,6 @@
 {% extends "photographer_workspace/base.html" %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_live_preview.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_cover_position.css' %}"><script src="{% static 'js/gallery_cover_position.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create_refine.css' %}"><script>
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_save_bar.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_live_preview.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_cover_position.css' %}"><script src="{% static 'js/gallery_cover_position.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/photographer_ai_photo_discovery.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create.css' %}"><link rel="stylesheet" href="{% static 'css/photographer_gallery_create_refine.css' %}"><script>
 document.addEventListener("DOMContentLoaded", function () {
   const picker = document.querySelector("[data-gallery-design-picker]");
   const storyFields = document.querySelector("[data-story-fields]");
@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/gallery_design_picker.js' %}" defer></script><script src="{% static 'js/photographer_gallery_ai_discovery_create.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script defer src="{% static 'js/gallery_save_bar.js' %}"></script><script src="{% static 'js/gallery_design_picker.js' %}" defer></script><script src="{% static 'js/photographer_gallery_ai_discovery_create.js' %}" defer></script>{% endblock %}
 {% block workspace_content %}
 {% if is_create_gallery %}
 <form class="lp-workspace-page workspace-form-page lp-container lp-add-lead lp-add-gallery lp-gallery-create-modern lp-clients-main-width" method="post" enctype="multipart/form-data" id="gallery-form" data-gallery-create-form novalidate>{% csrf_token %}
@@ -24,11 +24,14 @@ document.addEventListener("DOMContentLoaded", function () {
       <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:dashboard' %}">Photographer Workspace</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{% url 'photographer_workspace:all_galleries' %}">Galleries</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Create Gallery</strong></nav>
       <div><span class="lp-gallery-create-heading__icon"><i class="bi bi-images" aria-hidden="true"></i></span><div class="lp-page-heading"><span class="lp-contract-eyebrow">Gallery builder</span><h1 class="lp-page-title" id="workspace-page-title">Create Gallery</h1><p class="lp-page-description">Build the client-facing foundation now, then add photos and delivery settings.</p></div></div>
     </div>
-    <div class="sticky-form-actions"><a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:all_galleries' %}">Cancel</a><button class="lp-button lp-button--primary lp-button--md" type="submit" data-gallery-submit><i class="bi bi-check2" aria-hidden="true"></i><span>Create Gallery</span></button></div>
+
   </header>
 
   <ol class="lp-gallery-create-progress" aria-label="Gallery setup steps"><li class="is-current"><span>1</span><div><strong>Gallery details</strong><small>Name and client</small></div></li><li><span>2</span><div><strong>Gallery design</strong><small>Client presentation</small></div></li><li><span>3</span><div><strong>Client experience</strong><small>Cover image</small></div></li><li><span>4</span><div><strong>Access</strong><small>Publishing defaults</small></div></li></ol>
 
+  {% if form.errors and request.FILES.cover_image %}
+    <p class="form-alert" role="alert">Please select your cover image again before saving.</p>
+  {% endif %}
   {% if form.non_field_errors %}<div class="form-alert" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><strong>Please review the form.</strong>{{ form.non_field_errors }}</div></div>{% endif %}
   <div class="workspace-form-layout">
     <div class="workspace-form-main">
@@ -129,22 +132,23 @@ document.addEventListener("DOMContentLoaded", function () {
       <section class="lp-gallery-create__guidance" aria-labelledby="gallery-next-title"><span class="lp-contract-eyebrow">After creation</span><h2 id="gallery-next-title">Your delivery workspace is next</h2><ul><li><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i><span><strong>Upload the finished images</strong><small>Add photos directly to this gallery.</small></span></li><li><i class="bi bi-collection" aria-hidden="true"></i><span><strong>Organize the collection</strong><small>Build albums and choose the final cover.</small></span></li><li><i class="bi bi-send-check" aria-hidden="true"></i><span><strong>Review and publish</strong><small>Confirm access before sharing with your client.</small></span></li></ul></section>
     </aside>
   </div>
-  <div class="sticky-form-actions" role="group" aria-label="Create gallery actions">
-    <button class="lp-button lp-button--primary lp-button--md" type="submit" data-gallery-submit><i class="bi bi-check2" aria-hidden="true"></i><span>Create Gallery</span></button>
-  </div>
+  {% include "photographer_workspace/galleries/save_bar.html" %}
 </form>
 {% else %}
 <form class="lp-workspace-page workspace-form-page lp-container lp-add-lead lp-add-gallery lp-gallery-create-modern lp-gallery-edit-modern lp-clients-main-width" method="post" enctype="multipart/form-data" id="gallery-form" data-gallery-create-form data-gallery-edit-form data-submit-pending-label="Saving…" novalidate>{% csrf_token %}
   <header class="lp-workspace-hero form-page-header lp-page-header lp-gallery-create-header">
     <div class="lp-gallery-create-heading">
       <nav class="lpw-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'photographer_workspace:dashboard' %}">Photographer Workspace</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{% url 'photographer_workspace:all_galleries' %}">Galleries</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}">{{ gallery.name }}</a><i class="bi bi-chevron-right" aria-hidden="true"></i><strong aria-current="page">Edit Gallery</strong></nav>
-      <div><span class="lp-gallery-create-heading__icon"><i class="bi bi-images" aria-hidden="true"></i></span><div class="lp-page-heading"><span class="lp-contract-eyebrow">Gallery builder</span><h1 class="lp-page-title" id="workspace-page-title">{{ form_title }}</h1><p class="lp-page-description">Update the client-facing foundation, presentation, and delivery access for this gallery.</p></div></div>
+      <div><span class="lp-gallery-create-heading__icon"><i class="bi bi-images" aria-hidden="true"></i></span><div class="lp-page-heading"><span class="lp-contract-eyebrow">Gallery builder</span><h1 class="lp-page-title" id="workspace-page-title">{{ form_title }}</h1><p class="lp-page-description">{{ gallery.get_status_display }} · Update presentation and delivery access.</p></div></div>
     </div>
-    <div class="sticky-form-actions"><a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}">Cancel</a><button class="lp-button lp-button--primary lp-button--md" type="submit" data-gallery-submit><i class="bi bi-check2" aria-hidden="true"></i><span>{{ submit_label }}</span></button></div>
+    <a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:gallery_preview' gallery.pk %}" target="_blank" rel="noopener">Preview gallery ↗</a>
   </header>
 
   <ol class="lp-gallery-create-progress" aria-label="Gallery settings sections"><li class="is-current"><span>1</span><div><strong>Gallery details</strong><small>Name and client</small></div></li><li><span>2</span><div><strong>Client experience</strong><small>Cover image</small></div></li><li><span>3</span><div><strong>Access</strong><small>Publishing defaults</small></div></li></ol>
 
+  {% if form.errors and request.FILES.cover_image %}
+    <p class="form-alert" role="alert">Please select your cover image again before saving.</p>
+  {% endif %}
   {% if form.non_field_errors %}<div class="form-alert" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><strong>Please review the form.</strong>{{ form.non_field_errors }}</div></div>{% endif %}
   <div class="workspace-form-layout">
     <div class="workspace-form-main">
@@ -224,40 +228,7 @@ document.addEventListener("DOMContentLoaded", function () {
       <section class="lp-gallery-create__guidance" aria-labelledby="gallery-edit-next-title"><span class="lp-contract-eyebrow">Existing gallery</span><h2 id="gallery-edit-next-title">Your delivery workspace stays connected</h2><ul><li><i class="bi bi-images" aria-hidden="true"></i><span><strong>{{ gallery.image_count }} photo{{ gallery.image_count|pluralize }} stay in place</strong><small>Editing gallery details does not remove uploaded images.</small></span></li><li><i class="bi bi-collection" aria-hidden="true"></i><span><strong>Albums and client access remain connected</strong><small>Your existing delivery setup stays with this gallery.</small></span></li><li><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span><strong>Return to the gallery workspace</strong><small>Continue uploading, organizing, or publishing after saving.</small></span></li></ul><a class="lp-button lp-button--secondary lp-button--md" href="{% url 'photographer_workspace:gallery_workspace' gallery.pk %}">Open Gallery Workspace</a></section>
     </aside>
   </div>
+  {% include "photographer_workspace/galleries/save_bar.html" %}
 </form>
-<script>
-(function () {
-  'use strict';
-  const form = document.querySelector('[data-gallery-edit-form]');
-  if (!form) return;
-
-  function focusFirstInvalidField() {
-    const invalid = form.querySelector('[aria-invalid="true"], .has-error input, .has-error select, .has-error textarea, .field-error');
-    if (!invalid) return;
-    const field = invalid.matches('input, select, textarea, button') ? invalid : invalid.closest('.form-field, .lp-story-fields, .form-section-card')?.querySelector('input, select, textarea, button');
-    const target = field || invalid;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (typeof target.focus === 'function') {
-      window.setTimeout(function () { target.focus({ preventScroll: true }); }, 350);
-    }
-  }
-
-  if (form.querySelector('[aria-invalid="true"], .field-error')) {
-    window.requestAnimationFrame(focusFirstInvalidField);
-  }
-
-  form.addEventListener('submit', function () {
-    window.setTimeout(function () {
-      if (!form.checkValidity()) {
-        const invalid = form.querySelector(':invalid');
-        if (invalid) {
-          invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          invalid.focus({ preventScroll: true });
-        }
-      }
-    }, 0);
-  });
-})();
-</script>
 {% endif %}
 {% endblock %}
