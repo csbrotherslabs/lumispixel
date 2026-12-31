@@ -1,7 +1,7 @@
 {% load static %}
 {% with bar=photo_page.engagement %}
-<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}">
-<script src="{% static 'js/gallery_engagement.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=albums1">
+<script src="{% static 'js/gallery_engagement.js' %}?v=albums1" defer></script>
 <div class="lp-engage" data-engagement-toolbar data-active="{{ bar.active }}" {% if story %}id="photographs"{% endif %}>
   <div class="le-main">
     <div class="le-albums">
@@ -12,6 +12,11 @@
           <a href="?album={{ album.pk }}{% if bar.active %}&amp;activity={{ bar.active }}{% endif %}#{{ anchor }}" title="{{ album.name }}" {% if album.pk|stringformat:"s" == bar.album %}aria-current="page"{% endif %}><span>{{ album.name }}</span></a>
         {% endfor %}
       </nav>
+      {% if albums|length > 1 %}
+      <button hidden type="button" data-le-panel="albums" aria-controls="le-album-list" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3z"/></svg>Albums ({{ albums|length }})
+      </button>
+      {% endif %}
       <details class="le-more" hidden><summary>More</summary><div class="le-menu"></div></details>
     </div>
     <div class="le-tools">
@@ -34,6 +39,9 @@
       <label class="le-grid">Grid<input type="range" min="2" max="6" value="4" aria-label="Grid columns"></label>
     </div>
   </div>
+  {% if albums|length > 1 %}
+  <nav id="le-album-list" class="le-dark" aria-label="Choose an album" hidden></nav>
+  {% endif %}
   {% if bar.totals %}
   <div id="le-engagement" class="le-dark" role="region" aria-label="Gallery totals" hidden>
     {% for key,label,total in bar.totals %}

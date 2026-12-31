@@ -96,3 +96,27 @@ body:has(.lp-gallery-nav) .lp-engage{top:64px}
 .cp-browser:has(.lp-engage)>header{position:relative;top:0}
 @media(max-width:740px){body:has(.lp-gallery-nav) .lp-engage{top:56px}}
 @media(max-height:480px){body .lp-engage{position:relative}body:has(.lp-gallery-nav) .lp-engage{top:0}}
+@media(max-width:940px){
+ .lp-engage .le-extra{margin-left:7px}
+ .lp-engage .le-extra::before{content:"";position:absolute;left:-7px;top:15%;height:70%;border-left:1px solid var(--line)}
+ .lp-engage .le-albums nav{mask-image:none}
+ .lp-engage .le-albums nav a{padding-inline:5px;gap:4px}
+ .lp-engage .le-albums nav a:not(:first-child){flex:0 1 auto;overflow:hidden}
+ .lp-engage [data-le-panel=albums]{
+   display:inline-flex;align-items:center;justify-content:center;gap:4px;height:44px;flex:none;
+   border:0;border-bottom:2px solid transparent;padding:0 4px;font-size:13px;font-weight:600;
+ }
+ .lp-engage [data-le-panel=albums][aria-expanded=true],
+ .lp-engage:has(#le-album-list [aria-current]) [data-le-panel=albums]{color:var(--red);border-bottom-color:var(--red)}
+ .lp-engage #le-album-list{--tint:#ffb6c3;flex-wrap:nowrap;justify-content:flex-start;overscroll-behavior-x:contain}
+ .lp-engage #le-album-list a{font-size:13px}
+ .lp-engage .le-albums{container-type:inline-size}
+ @container (max-width:215px){
+   .lp-engage .le-albums svg{display:none}
+   .lp-engage .le-albums nav a,.lp-engage [data-le-panel=albums]{font-size:12px;padding-inline:3px}
+ }
+}
+@media(max-width:365px){
+ .lp-engage .le-grid{flex-direction:column;justify-content:center;gap:0}
+ .lp-engage .le-grid input{height:28px}
+}

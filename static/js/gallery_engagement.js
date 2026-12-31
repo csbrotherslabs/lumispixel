@@ -6,6 +6,9 @@
   const albumRow = bar.querySelector('.le-albums');
   const nav = albumRow.querySelector('nav');
   const albums = [...nav.children];
+  const albumButton = albumRow.querySelector('[data-le-panel="albums"]');
+  const albumList = bar.querySelector('#le-album-list');
+  let mobileAlbums = false;
   const more = albumRow.querySelector('details');
   const menu = more.querySelector('.le-menu');
   const narrow = matchMedia('(max-width:940px)');
@@ -21,6 +24,24 @@
     if (!albumRow.clientWidth) return;
     more.hidden = true;
     more.open = false;
+    if (albumButton && narrow.matches) {
+      if (!mobileAlbums) {
+        mobileAlbums = true;
+        albumList.append(...albums.slice(1));
+        albumButton.hidden = false;
+        if (albumList.querySelector('[aria-current]')) {
+          showPanel(albumButton);
+        }
+      }
+      reveal(albumList.querySelector('[aria-current]'));
+      return;
+    }
+    if (mobileAlbums) {
+      mobileAlbums = false;
+      albumButton.hidden = true;
+      albumButton.setAttribute('aria-expanded', 'false');
+      albumList.hidden = true;
+    }
     nav.append(...albums);
     if (narrow.matches) {
       reveal(nav.querySelector('[aria-current]'));
@@ -40,6 +61,7 @@
     });
     more.hidden = !menu.children.length;
   }
+  narrow.addEventListener('change', layoutAlbums);
   new ResizeObserver(layoutAlbums).observe(albumRow);
   document.fonts?.ready.then(layoutAlbums);
   function columns() {
@@ -61,18 +83,19 @@
   slider.addEventListener('input', columns);
   narrow.addEventListener('change', sizeGrid);
   sizeGrid();
+  function showPanel(button) {
+    for (const other of panels) {
+      const active = other === button;
+      other.setAttribute('aria-expanded', String(active));
+      document.getElementById(other.getAttribute('aria-controls')).hidden = !active;
+    }
+    reveal(bar.querySelector('.le-dark:not([hidden]) [aria-current]'));
+  }
   for (const button of panels) {
     button.onclick = () => {
       const opening = button.getAttribute('aria-expanded') !== 'true';
-      for (const other of panels) {
-        const active = opening && other === button;
-        other.setAttribute('aria-expanded',String(active));
-        document.getElementById(other.getAttribute('aria-controls')).hidden = !active;
-      }
-      if (opening) {
-        reveal(bar.querySelector('.le-dark:not([hidden]) [aria-current]'));
-        refresh();
-      }
+      showPanel(opening ? button : null);
+      if (opening && button !== albumButton) refresh();
     };
   }
   reveal(bar.querySelector('.le-dark [aria-current]'));
@@ -91,7 +114,7 @@
   });
   let timer, version = 0;
   async function refresh() {
-    if (!bar.querySelector('.le-dark:not([hidden])')) return;
+    if (!bar.querySelector('.le-dark:not(#le-album-list):not([hidden])')) return;
     const id = ++version;
     const url = new URL(location.href);
     url.searchParams.set('engagement_counts','1');
