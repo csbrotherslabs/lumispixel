@@ -227,6 +227,21 @@
   display:flex; align-items:center; gap:8px; margin-top:0;
   color:var(--ch-muted); font-size:13px; line-height:1.45; overflow-wrap:anywhere;
 }
+/* Reserve the label and link arrow. Only the studio name may truncate. */
+.client-hub__galleries .gallery-byline__credit {
+  display:flex; align-items:baseline; gap:0.3em; min-width:0; white-space:nowrap;
+}
+.client-hub__galleries .gallery-byline__credit strong {min-width:0}
+.client-hub__galleries .gallery-byline__name,
+.client-hub__galleries .gallery-byline a.lp-studio-home {
+  display:block; overflow:hidden; text-overflow:ellipsis;
+}
+.client-hub__galleries .gallery-byline a.lp-studio-home {
+  position:relative; padding-inline-end:1.15em;
+}
+.client-hub__galleries .gallery-byline a.lp-studio-home > [aria-hidden] {
+  position:absolute; inset-inline-end:0; top:0;
+}
 .gallery-byline__avatar {
   position:relative; display:grid; place-items:center; flex:none; width:28px; height:28px;
   overflow:hidden; border-radius:50%; background:#fce2e2; color:#931919; font-size:12px; font-weight:700;

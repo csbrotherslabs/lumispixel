@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.E · Dashboard photographer credit
+
+Keep the dashboard card credit on one line. Truncate only the name at the available width, retaining the full text, title and external link arrow. The library layout is unchanged. Isolated Chromium checks passed for 66 linked and unlinked credit cases and 77 card action layouts across 11 widths from 280 to 1440px.
+
 ## UI1.E · Client gallery card actions
 
 Keep the dashboard and library action links on a single grid row with a 44px minimum height. Reserve more width for Ownership & access on narrow cards and omit its decorative icon at 245px of card body width or less. Both labels can wrap within their own columns. The original URLs and tab behavior are unchanged.
