@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.H · Dashboard welcome panel and photographer credit
+
+At the existing mobile breakpoint (up to 800px), the client name is 16px semibold, activity counts are 15px semibold and labels are 12px regular. Dashboard photographer credits have a transparent background at all widths. UI1.G spacing and cover sizes remain intact.
+
+Isolated Django and Chromium checks covered 15 welcome panel widths, 28 comparisons against 24063688, 77 card layouts, 66 credit checks, action links, carousel snapping, cover fit and keyboard menus. Check PR #1231 on the new head before merging.
+
 ## UI1.G · Client dashboard gallery cards
 
 Baseline a2753754. The phone carousel gains about 4.5% width per card with a 10px gap. Cover height increases by about 9% including the width change. Dashboard actions retain 44px minimum height and 14px separation from the metadata. The dashboard uses a blue-gray credit row and smaller View all galleries text. The gallery library and access logic are unchanged.

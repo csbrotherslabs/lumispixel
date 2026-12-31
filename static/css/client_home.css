@@ -69,7 +69,8 @@
     width:60px;height:60px;flex-basis:60px;border:2px solid white;border-radius:50%;
     box-shadow:0 0 0 1px #ebd8d2,0 3px 8px #53201a12;
   }
-  .client-home .client-hub__identity #client-dashboard-title {font-size:20px;line-height:1.15;letter-spacing:-.035em}
+  .client-home .client-hub__identity #client-dashboard-title {font-size:16px;line-height:1.15;letter-spacing:-.02em}
+  .client-home #client-dashboard-title > strong {font-weight:600}
   .client-home #client-dashboard-title > span {display:block;font-size:13px;font-weight:500;line-height:1.5;color:#655853;letter-spacing:0}
   .client-home .client-hub__identity p {display:none}
   .home-stats {
@@ -78,11 +79,11 @@
   }
   .client-home .home-stats a {
     min-width:0;gap:8px;padding:12px 9px;border:1px solid #e3dad6;border-radius:13px;
-    background:white;font-size:12px;line-height:1.35;color:#605854;
+    background:white;font-size:12px;font-weight:400;line-height:1.35;color:#605854;
   }
   .client-home .home-stats a:is(:hover,:focus-visible) {border-color:#bd7774;background:#fffbfa}
   .home-stats a>span {display:flex;flex-direction:column-reverse;gap:2px;overflow-wrap:anywhere}
-  .home-stats strong {font-size:18px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+  .home-stats strong {font-size:15px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
   .home-stats i {width:36px;height:36px;font-size:16px;border-radius:10px}
   /* Match the two activity columns. Expanded panels span the whole row. */
   .home-discovery {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;gap:9px}
@@ -138,7 +139,7 @@
 
 }
 @media(max-width:370px){
-  .client-home .home-stats a {padding:10px 6px;gap:5px;font-size:11px}
+  .client-home .home-stats a {padding:10px 6px;gap:5px}
   .home-stats i {width:30px;height:30px}
   .client-home .home-discovery [data-home-toggle] {padding:33px 6px 8px;font-size:12px}
   .home-discovery [data-home-toggle] small {left:29px;font-size:9px;padding-inline:4px}
@@ -153,8 +154,6 @@
 }
 .client-hub__galleries .gallery-byline {
   padding:3px 6px;
-  border-radius:999px;
-  background:#e9eff6;
   color:#526175;
 }
 .client-hub__galleries .client-hub__gallery-cover {aspect-ratio:25/17}
