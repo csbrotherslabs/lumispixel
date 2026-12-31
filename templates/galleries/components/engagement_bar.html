@@ -1,5 +1,5 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=albums1">
+<link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=mobile-icons1">
 <script src="{% static 'js/gallery_engagement.js' %}?v=preview1" defer></script>
 <div class="lp-engage" data-engagement-toolbar data-active="{{ bar.active }}" {% if story %}id="photographs"{% endif %}>
   {% if is_photographer_preview %}<div class="pv-note" data-preview-message role="status">{% if bar %}Preview mode · Actions are simulated and reset on navigation.{% else %}Preview mode · Engagement data unavailable for this preview.{% endif %}</div>{% endif %}
