@@ -261,7 +261,7 @@ class ClientDownloadPermissionTests(TestCase):
         self.assertEqual(self.client.post(view, refresh).json()["download_count"], 0)
         response = self.client.get(download, {"size": "large"})
         self.assertEqual(response.status_code, 200)
-        response.close()
+        self.assertTrue(b"".join(response.streaming_content))
         totals = {"view_count": 1, "download_count": 1}
         self.assertEqual(self.client.post(view, refresh).json(), totals)
         self.client.force_login(self.owner.user)
@@ -284,13 +284,15 @@ class ClientDownloadPermissionTests(TestCase):
     def test_download_permission_controls_client_ui_without_gallery_settings_duplicate(self):
         response = self.client.get(reverse("galleries:client_gallery_access", args=[self.raw_token]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Download Gallery")
+        self.assertContains(response, "Download gallery")
+        self.assertContains(response, reverse("galleries:client_gallery_download_all", args=[self.raw_token]))
         self.assertContains(response, reverse("galleries:client_gallery_download", args=[self.raw_token, self.photo.pk]))
 
         self.permissions.download_images = False
         self.permissions.save(update_fields=["download_images", "updated_at"])
         response = self.client.get(reverse("galleries:client_gallery_access", args=[self.raw_token]))
-        self.assertNotContains(response, "Download Gallery")
+        self.assertNotContains(response, "Download gallery")
+        self.assertNotContains(response, reverse("galleries:client_gallery_download_all", args=[self.raw_token]))
         self.assertNotContains(response, reverse("galleries:client_gallery_download", args=[self.raw_token, self.photo.pk]))
 
     def test_disabled_download_permission_blocks_direct_photo_and_gallery_endpoints(self):
@@ -305,7 +307,7 @@ class ClientDownloadPermissionTests(TestCase):
         self.permissions.download_expires_at = timezone.now() - timezone.timedelta(minutes=1)
         self.permissions.save(update_fields=["download_expires_at", "updated_at"])
         page = self.client.get(reverse("galleries:client_gallery_access", args=[self.raw_token]))
-        self.assertNotContains(page, "Download Gallery")
+        self.assertNotContains(page, "Download gallery")
         self.assertEqual(self.client.get(reverse("galleries:client_gallery_download", args=[self.raw_token, self.photo.pk])).status_code, 403)
         self.assertEqual(self.client.get(reverse("galleries:client_gallery_download_all", args=[self.raw_token])).status_code, 403)
 
@@ -704,7 +706,7 @@ class ClientPurchasePrintsPermissionTests(TestCase):
 
     def test_purchase_prints_on_exposes_active_store(self):
         page = self.client.get(self.gallery_url)
-        self.assertContains(page, "Shop Prints")
+        self.assertContains(page, "Shop prints")
         self.assertContains(page, self.store_url)
         store_page = self.client.get(self.store_url)
         self.assertEqual(store_page.status_code, 200)
@@ -713,25 +715,25 @@ class ClientPurchasePrintsPermissionTests(TestCase):
     def test_purchase_prints_off_hides_store_and_blocks_direct_access(self):
         self.permissions.purchase_prints = False
         self.permissions.save(update_fields=["purchase_prints", "updated_at"])
-        self.assertNotContains(self.client.get(self.gallery_url), "Shop Prints")
+        self.assertNotContains(self.client.get(self.gallery_url), "Shop prints")
         self.assertEqual(self.client.get(self.store_url).status_code, 403)
 
     def test_disabled_or_expired_store_is_not_exposed(self):
         self.store.enabled = False
         self.store.save(update_fields=["enabled", "updated_at"])
-        self.assertNotContains(self.client.get(self.gallery_url), "Shop Prints")
+        self.assertNotContains(self.client.get(self.gallery_url), "Shop prints")
         self.assertEqual(self.client.get(self.store_url).status_code, 404)
 
         self.store.enabled = True
         self.store.expires_at = timezone.now() - timezone.timedelta(minutes=1)
         self.store.save(update_fields=["enabled", "expires_at", "updated_at"])
-        self.assertNotContains(self.client.get(self.gallery_url), "Shop Prints")
+        self.assertNotContains(self.client.get(self.gallery_url), "Shop prints")
         self.assertEqual(self.client.get(self.store_url).status_code, 404)
 
     def test_non_print_products_do_not_enable_print_store(self):
         self.product.product_type = StoreProduct.ProductType.DIGITAL
         self.product.save(update_fields=["product_type", "updated_at"])
-        self.assertNotContains(self.client.get(self.gallery_url), "Shop Prints")
+        self.assertNotContains(self.client.get(self.gallery_url), "Shop prints")
         self.assertEqual(self.client.get(self.store_url).status_code, 404)
 
 
@@ -1001,7 +1003,7 @@ class ClientPermissionMatrixTests(TestCase):
 
     def test_all_permissions_on_exposes_expected_client_controls(self):
         page = self.client.get(self.gallery_url)
-        for expected in ("Download Gallery", "Download Original", "Favorite", "Comment", "Copy Link", "Shop Prints"):
+        for expected in ("Download gallery", "Download Original", "Favorite", "Comment", "Copy Link", "Shop prints"):
             self.assertContains(page, expected)
 
 

@@ -169,20 +169,29 @@ def _prepare_client_gallery_content(gallery, photos, albums):
     """Attach presentation-only metadata without changing persisted gallery data."""
     photo_ids = {photo.pk for photo in photos}
     categories = {photo_id: [] for photo_id in photo_ids}
-    memberships = (
-        AlbumPhoto.objects.filter(album__in=albums, photo_id__in=photo_ids)
-        .select_related("album")
-        .order_by("album__display_order", "position", "pk")
+    # One bounded result set: page memberships plus one count per album.
+    # Keep off-page photos out of the chapter lists and the response.
+    rows = AlbumPhoto.objects.filter(album__in=albums, photo_id__in=photo_ids).order_by().values_list(
+        "album_id", "photo_id", "album__display_order", "position", "pk", Value(0),
     )
-    for membership in memberships:
-        categories.setdefault(membership.photo_id, []).append(f"album-{membership.album_id}")
-    for photo in photos:
-        photo.client_filter_categories = " ".join(categories.get(photo.pk, []))
-    # Cinematic consumes the same prepared content, but needs lightweight
-    # chapter metadata so albums can become the horizontal film-strip rail.
+    counts = {}
+    if len(albums) > 1 and gallery.design_template != Gallery.DesignTemplate.CINEMATIC:
+        totals = AlbumPhoto.objects.filter(
+            album__in=albums, album__gallery=gallery,
+            photo_id__in=_client_ready_photos(gallery).order_by().values("pk"),
+        ).order_by().values("album_id").annotate(
+            total=Count("photo_id", distinct=True),
+        ).values_list("album_id", Value(0), Value(0), Value(0), Value(0), "total")
+        rows = rows.union(totals, all=True)
     album_photo_ids = {}
-    for membership in memberships:
-        album_photo_ids.setdefault(membership.album_id, []).append(membership.photo_id)
+    for album_id, photo_id, _, _, _, total in rows.order_by("album__display_order", "position", "pk"):
+        if total:
+            counts[album_id] = total
+            continue
+        categories[photo_id].append(f"album-{album_id}")
+        album_photo_ids.setdefault(album_id, []).append(photo_id)
+    for photo in photos:
+        photo.client_filter_categories = " ".join(categories[photo.pk])
     photos_by_id = {photo.pk: photo for photo in photos}
     for album in albums:
         chapter_photos = [photos_by_id[photo_id] for photo_id in album_photo_ids.get(album.pk, []) if photo_id in photos_by_id]
@@ -216,14 +225,6 @@ def _prepare_client_gallery_content(gallery, photos, albums):
                 gallery=gallery, photographer_id=gallery.photographer_id, file=cover,
             ).thumbnail_url if cover else ""
     elif len(albums) > 1:
-        # The mobile selector spans pages and filters. Count only scoped, ready
-        # photos, without fetching covers or issuing a query for each album.
-        counts = dict(AlbumPhoto.objects.filter(
-            album__in=albums, album__gallery=gallery,
-            photo_id__in=_client_ready_photos(gallery).order_by().values("pk"),
-        ).order_by().values("album_id").annotate(
-            total=Count("photo_id", distinct=True),
-        ).values_list("album_id", "total"))
         for album in albums:
             album.client_photo_count = counts.get(album.pk, 0)
     return photos, albums
