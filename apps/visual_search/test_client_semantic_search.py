@@ -59,7 +59,14 @@ class ClientSemanticSearchTests(TestCase):
             self.assertIn("%s::vector", sql)
             self.assertEqual(params[0], self.gallery.pk)
 
+    def add_visible_photo(self):
+        GalleryPhoto.objects.create(
+            gallery=self.gallery, photographer=self.profile, status=GalleryPhoto.Status.COMPLETED,
+            file=f"galleries/{self.profile.pk}/{self.gallery.pk}/originals/{uuid4()}.jpg",
+        )
+
     def test_search_shows_on_every_invited_design_and_uses_token_endpoint(self):
+        self.add_visible_photo()
         for design in [*Gallery.DesignTemplate.values, "legacy"]:
             with self.subTest(design=design):
                 Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
@@ -74,6 +81,9 @@ class ClientSemanticSearchTests(TestCase):
         self.assertNotContains(response, "data-semantic-client-form")
 
     def test_public_page_uses_public_endpoint(self):
+        empty = self.client.get(reverse("galleries:stable_gallery_access", args=[self.gallery.public_id]))
+        self.assertNotContains(empty, "data-semantic-client-form")
+        self.add_visible_photo()
         response = self.client.get(reverse("galleries:stable_gallery_access", args=[self.gallery.public_id]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.public_url)

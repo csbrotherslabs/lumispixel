@@ -140,3 +140,9 @@
 @media(max-width:767px){.lp-editorial-hero[data-cover-height]{padding-bottom:74px}.lp-gallery-cover-down{bottom:14px}}
 @media(max-height:500px) and (min-width:768px){.lp-editorial-hero[data-cover-height]{min-height:390px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+@media(max-width:767px){
+  .lp-gallery-cover-down{box-sizing:border-box;width:32px;height:32px;bottom:20px}
+  .lp-gallery-cover-down svg{width:17px;height:17px}
+  .lp-gallery-cover-down::before{content:"";position:absolute;inset:-7px}
+}

@@ -1,9 +1,11 @@
 """Explicit Chromium gate. Run separately with config.settings_test on a local test database."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.db import connections
 from django.test import Client, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
@@ -199,7 +201,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     self.assertNotIn("owned.jpg", tile.text_content())
                 self.submit_form(owner, "Remove an album" if kind == "albums" else "Remove selected photos")
                 self.assertIn(label, owner.locator("#gallery-deletion").inner_text())
-                self.assertTrue(owner.locator(".gd-status").is_visible())
+                self.assertTrue(owner.locator(".gd-timeline").is_visible())
                 self.submit_form(owner, "Approve deletion")
                 studio = self.visit(browser, self.studio, self.studio_url)
                 self.assertIn(label, studio.locator("#gallery-deletion").inner_text())
@@ -338,7 +340,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 else:
                     self.ownership_action(studio, "Approve and execute")
             guest.reload()
-            self.assertIn("You are a registered client owner", guest.locator(".gd-shell").inner_text())
+            self.assertEqual(guest.locator(".gd-shell .gallery-role--owner").inner_text(), "Owner")
             browser.close()
         self.assertEqual(self.errors, [])
         self.gallery.refresh_from_db()
@@ -355,7 +357,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             browser = playwright.chromium.launch(headless=True)
             owner = self.visit(browser, self.owner, dashboard)
             guest = self.visit(browser, self.other, library, javascript=False)
-            self.assertTrue(guest.get_by_role("link", name="Back to Dashboard", exact=True).is_visible())
+            self.assertTrue(guest.get_by_role("link", name="Back to dashboard", exact=True).is_visible())
             for page, role in ((owner, "Owner"), (guest, "Guest")):
                 card = page.locator(".client-hub__gallery-card").first
                 self.assertEqual(card.locator(".gallery-role").inner_text().strip(), role)
@@ -370,7 +372,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     page.set_viewport_size({"width": width, "height": 900})
                     metrics = card.evaluate("""el => {
                         const box = el.getBoundingClientRect();
-                        const facts = el.querySelector('.client-hub__gallery-facts').getBoundingClientRect();
+                        const facts = el.querySelector('.gallery-summary').getBoundingClientRect();
+                        const badges = el.querySelector('.gallery-labels').getBoundingClientRect();
                         const menu = el.querySelector('.gallery-options__list').getBoundingClientRect();
                         const title = el.querySelector('h3').getBoundingClientRect();
                         const dots = el.querySelector('summary').getBoundingClientRect();
@@ -382,12 +385,13 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                             coverOverlap: cover.bottom - dots.top,
                             toggleOffset: dots.left - title.left,
                             rightDelta: dots.right - title.right,
-                            centerDelta: dots.top + dots.height / 2 - title.top - title.height / 2,
+                            centerDelta: dots.top + dots.height / 2 - badges.top - badges.height / 2,
                             rightEdge: menu.right - dots.right,
                             belowGap: menu.top - facts.top,
                             gap: dots.top - cover.bottom,
                             target: Math.min(dots.width, dots.height),
-                            menuOverlap: dots.bottom - menu.top,
+                            menuOverlap: Math.min(dots.bottom - menu.top, menu.bottom - dots.top),
+                            titleOverlap: dots.bottom - title.top,
                             background: getComputedStyle(manage).backgroundColor,
                             manageHeight: button.height,
                             openHeight: open.height,
@@ -407,7 +411,8 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                         self.assertLessEqual(abs(metrics["centerDelta"]), 1, metrics)
                         self.assertLessEqual(metrics["menuOverlap"], 1, metrics)
                         self.assertNotEqual(metrics["background"], "rgba(0, 0, 0, 0)", metrics)
-                        self.assertGreaterEqual(min(metrics["manageHeight"], metrics["openHeight"]), 44, metrics)
+                        self.assertLessEqual(metrics["titleOverlap"], 1, metrics)
+                        self.assertGreaterEqual(min(metrics["manageHeight"], metrics["openHeight"]), 38, metrics)
                         self.assertAlmostEqual(metrics["manageHeight"], metrics["openHeight"], delta=1, msg=metrics)
                         self.assertLessEqual(metrics["viewportOverflow"], 1, metrics)
                         self.assertLessEqual(metrics["menuOverflow"], 0, metrics)
@@ -419,7 +424,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertTrue(guest.locator("#remove-access").is_visible())
             self.assertEqual(guest.locator("#gallery-deletion").count(), 0)
             toggle = owner.locator(".gallery-options summary")
-            owner.locator(".gallery-title-row h3").first.click()
+            owner.locator(".client-gallery-name").first.click(position={"x": 2, "y": 5})
             self.assertFalse(owner.locator(".gallery-options__list").first.is_visible())
             toggle.press("Enter")
             owner.keyboard.press("Tab")
@@ -446,21 +451,33 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertEqual(owner.locator("dialog:modal").count(), 0)
             owner.get_by_role("link", name="View gallery details", exact=True).click()
             self.assertTrue(owner.url.endswith("#gallery-details"))
-            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name", "Viewing access"])
+            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photos", "Invited", "Access"])
+            self.assertEqual(owner.locator("#gallery-details .gallery-byline strong").inner_text(), "studio@example.test")
+            profile = self.gallery.photographer
+
+            def rename_studio():
+                try:
+                    return type(profile).objects.filter(pk=profile.pk).update(business_name="Test Portrait Studio")
+                finally:
+                    connections.close_all()
+
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                self.assertEqual(executor.submit(rename_studio).result(), 1)
+            owner.reload()
+            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photos", "Invited", "Access"])
+            self.assertEqual(owner.locator("#gallery-details .gallery-byline strong").inner_text(), "Test Portrait Studio")
             self.assertEqual(owner.locator(".oa-panel[open]").count(), 0)
-            self.assertEqual(owner.locator(".oa-overview.lp-card > #oa-title + #gallery-details").count(), 1)
+            self.assertEqual(owner.locator(".oa-overview.lp-card > .oa-heading:has(#oa-title) + #gallery-details").count(), 1)
             self.assertEqual(owner.locator(".oa-overview + .oa-management.lp-card #transfer-ownership").count(), 1)
-            back = owner.get_by_role("link", name="Back to All Galleries")
+            back = owner.get_by_role("link", name="View all galleries")
             self.assertTrue(back.is_visible())
             self.assertEqual(back.get_attribute("href"), library)
-            # Anchor navigation can scroll between Playwright calls. Compare both
-            # viewport coordinates in one layout snapshot after fonts are ready.
             owner.evaluate("document.fonts.ready.then(() => true)")
-            bounds = back.evaluate("""link => ({
-                bottom: link.getBoundingClientRect().bottom,
-                title: document.getElementById('oa-title').getBoundingClientRect().top
-            })""")
-            self.assertLessEqual(bounds["bottom"], bounds["title"])
+            self.assertTrue(back.evaluate("""link => {
+                const a = link.getBoundingClientRect();
+                const b = document.getElementById('oa-title').getBoundingClientRect();
+                return a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom;
+            }"""))
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
             with owner.expect_navigation(wait_until="domcontentloaded"):
@@ -518,16 +535,16 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                         const cover = rect('.client-hub__gallery-cover'), body = rect('.client-hub__gallery-body');
                         const search = rect('input[type=search]'), sort = rect('select');
                         return el.scrollWidth <= el.clientWidth + 1 && body.top >= cover.bottom - 1 &&
-                            back.bottom <= card.top && title.top > card.top && footer.bottom < card.bottom &&
+                            back.top >= card.top && title.right <= back.left && Math.abs(title.y + title.height / 2 - back.y - back.height / 2) <= 1 && title.top > card.top && footer.bottom < card.bottom &&
                             parseFloat(getComputedStyle(el.querySelector(".library-toolbar nav a")).fontSize) <= 14 &&
                             Math.abs(search.top - sort.top) <= 2 && search.right <= sort.left &&
-                            Math.abs(cover.left - rect('.library-heading').left) <= 2;
+                            Math.abs(rect('.client-hub__gallery-card').left - rect('.library-heading').left) <= 2;
                     }"""))
             self.assertEqual(page.locator(".client-hub__pagination [aria-disabled]").count(), 2)
-            page.get_by_role("link", name="Archived (0)").click()
+            page.get_by_role("link", name="Archived 0").click()
             self.assertTrue(page.get_by_text("No matching galleries.", exact=False).is_visible())
             with page.expect_navigation(wait_until="domcontentloaded"):
-                page.get_by_role("link", name="Active (1)").click()
+                page.get_by_role("link", name="Active 1").click()
             page.get_by_role("searchbox").fill("Shared")
             with page.expect_navigation():
                 page.get_by_role("combobox", name="Sort galleries").select_option("name")

@@ -8,11 +8,14 @@
 <link rel="stylesheet" href="{% static 'css/client_gallery_watermark.css' %}">
 <script src="{% static 'js/client_gallery_watermark.js' %}" defer></script>
 <script src="{% static 'js/sharing_settings.js' %}?v=ssj3" defer></script>
-<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=ssj3" defer></script>
+{% include "photographer_workspace/galleries/leave_dialog.html" %}
+<link rel="stylesheet" href="{% static 'css/gallery_save_bar.css' %}?v=f71">
+<script src="{% static 'js/gallery_save_bar.js' %}?v=f71" defer></script>
+<script src="{% static 'js/photographer_gallery_permissions.js' %}?v=f71" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_workspace_review.css' %}">
 <link rel="stylesheet" href="{% static 'css/gallery_access.css' %}?v=6">
-<link rel="stylesheet" href="{% static 'css/gallery_access_sections.css' %}?v=7">
-<link rel="stylesheet" href="{% static 'css/sharing_settings.css' %}?v=ssj3">
+<link rel="stylesheet" href="{% static 'css/gallery_access_sections.css' %}?v=8">
+<link rel="stylesheet" href="{% static 'css/sharing_settings.css' %}?v=ssj4">
 <link rel="stylesheet" href="{% static 'css/social_cards.css' %}?v=ssj31">
 <script src="{% static 'js/social_cards.js' %}?v=ssj33" defer></script>
 <section class="lp-access lp-access-modern ca" id="gallery-access">
@@ -28,14 +31,15 @@
       <a href="#invite-client" data-review-requests>Review requests →</a>
     </div>
   {% endif %}
-  <details open class="ca-box">
+  <details open class="ca-box gp-access">
     <summary><i class="bi bi-lock" aria-hidden="true"></i><span id="ca-visibility">Gallery access<small>Choose how clients can access this gallery.</small></span></summary>
 
     <div class="lp-choice-grid" role="radiogroup" aria-labelledby="ca-visibility">
-          <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Only invited clients can access.</small></span></label>
-          <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with a password can access.</small></span></label>
-          <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link can view.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="private" {% if gallery.visibility == 'private' %}checked{% endif %}><span><i class="bi bi-lock"></i><b>Private</b><small>Invited clients only.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="password" {% if gallery.visibility == 'password' %}checked{% endif %}><span><i class="bi bi-key"></i><b>Password protected</b><small>Anyone with the password.</small></span></label>
+          <label><input type="radio" name="visibility" form="client-access-settings" value="public" {% if gallery.visibility == 'public' %}checked{% endif %}><span><i class="bi bi-link-45deg"></i><b>Public link</b><small>Anyone with the link.</small></span></label>
     </div>
+    {% include "photographer_workspace/galleries/gallery_password.html" %}
     <p class="ca-warning" role="status">Anyone with the link can view a public gallery. Check your selection before saving.</p>
   </details>
   {% if review_summary.has_removal %}

@@ -7,7 +7,7 @@ from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, TruncDate
 from django.utils import timezone
 
-from .models import GalleryAnalyticsEvent, GalleryOrder
+from .models import AlbumPhoto, GalleryAnalyticsEvent, GalleryOrder
 
 
 def track_gallery_event(*, gallery, event_type, visitor_identifier="", session_identifier="",
@@ -41,7 +41,12 @@ def gallery_analytics_report(*, gallery, compare=False, start=None, end=None, al
         gallery=gallery
     )
     if album_id:
-        events = events.filter(related_album_id=album_id)
+        album_photos = AlbumPhoto.objects.filter(album_id=album_id, album__gallery=gallery).values("photo_id")
+        events = events.filter(
+            Q(related_album_id=album_id) |
+            Q(related_album__isnull=True, related_photo_id__in=album_photos,
+              event_type__in=[GalleryAnalyticsEvent.EventType.PHOTO_VIEW, GalleryAnalyticsEvent.EventType.SHARE])
+        )
     if device in GalleryAnalyticsEvent.Device.values:
         events = events.filter(device_category=device)
     if visitor_type == "client":
@@ -52,6 +57,18 @@ def gallery_analytics_report(*, gallery, compare=False, start=None, end=None, al
     scoped_events = events
     events = scoped_events.filter(occurred_at__date__gte=start, occurred_at__date__lt=end_exclusive)
 
+    photo_share = Q(event_type=GalleryAnalyticsEvent.EventType.SHARE, source="photo_handoff")
+    sharing = events.aggregate(
+        total=Count("pk", filter=photo_share),
+        sharers=Count("authenticated_user_id", distinct=True, filter=photo_share),
+        views=Count("pk", filter=Q(event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW)),
+    )
+    sharing["ratio"] = 100 * sharing["total"] / sharing["views"] if sharing["views"] else None
+    sharing["top"] = list(events.filter(
+        photo_share, related_photo__gallery=gallery, related_photo__photographer=gallery.photographer,
+    ).values("related_photo_id", "related_photo__original_name").annotate(
+        shares=Count("pk")).order_by("-shares", "related_photo_id")[:5])
+
     event_counts = dict(events.values_list("event_type").annotate(total=Count("id")))
     unique_visitors = events.exclude(visitor_identifier="").values("visitor_identifier").distinct().count()
     sessions = events.exclude(session_identifier="").values("session_identifier").distinct().count()
@@ -61,6 +78,7 @@ def gallery_analytics_report(*, gallery, compare=False, start=None, end=None, al
     )
     revenue = events.filter(event_type=GalleryAnalyticsEvent.EventType.PURCHASE).aggregate(total=Sum(revenue_value))["total"] or Decimal("0")
     daily_rows = {row["day"]: row for row in events.annotate(day=TruncDate("occurred_at")).values("day").annotate(
+        photo_shares=Count("id", filter=photo_share),
         views=Count("id", filter=Q(event_type=GalleryAnalyticsEvent.EventType.VIEW)),
         visitors=Count("visitor_identifier", distinct=True, filter=~Q(visitor_identifier="")),
         downloads=Count("id", filter=Q(event_type__in=[GalleryAnalyticsEvent.EventType.DOWNLOAD, GalleryAnalyticsEvent.EventType.GALLERY_DOWNLOAD])),
@@ -69,7 +87,7 @@ def gallery_analytics_report(*, gallery, compare=False, start=None, end=None, al
     days, cursor = [], start
     while cursor <= end:
         row = daily_rows.get(cursor, {})
-        days.append({"date": cursor.isoformat(), "label": cursor.strftime("%b %d"), "views": row.get("views", 0), "visitors": row.get("visitors", 0), "downloads": row.get("downloads", 0), "favorites": row.get("favorites", 0)})
+        days.append({"photo_shares": row.get("photo_shares", 0), "date": cursor.isoformat(), "label": cursor.strftime("%b %d"), "views": row.get("views", 0), "visitors": row.get("visitors", 0), "downloads": row.get("downloads", 0), "favorites": row.get("favorites", 0)})
         cursor += timedelta(days=1)
 
     popular = list(events.filter(related_photo__isnull=False).values("related_photo_id", "related_photo__original_name", "related_album__name").annotate(
@@ -99,7 +117,7 @@ def gallery_analytics_report(*, gallery, compare=False, start=None, end=None, al
             favorites=Count("id", filter=Q(event_type=kind.FAVORITE)),
         )
         previous.update(start=first, end=start - timedelta(days=1))
-    return {"start": start, "end": end, "previous": previous, "events": events, "days": days, "popular": popular, "recent": recent,
+    return {"photo_sharing": sharing, "start": start, "end": end, "previous": previous, "events": events, "days": days, "popular": popular, "recent": recent,
             "counts": {"views": event_counts.get("view", 0), "visitors": unique_visitors, "downloads": total_downloads,
                        "favorites": event_counts.get("favorite", 0), "shares": event_counts.get("share", 0), "revenue": order_revenue},
             "visitor": {"new": max(unique_visitors-returning, 0), "returning": returning, "client": client_count,

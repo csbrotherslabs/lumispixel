@@ -81,9 +81,9 @@ def _client_ready_photos(gallery):
     ))
 
 
-def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
+def _gallery_collection(request, gallery, *, policy=None, owner=False, preview=False):
     from apps.dashboard.tenant_integrity import consistent
-    queryset = _client_ready_photos(gallery)
+    ready = queryset = _client_ready_photos(gallery)
     album = request.GET.get("album", "")
     if album:
         if not album.isascii() or not album.isdigit() or len(album) > 18 or int(album) <= 0:
@@ -93,9 +93,26 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
                 album_id=int(album), album__gallery=gallery,
             ).exclude(album__visibility=Album.Visibility.HIDDEN))
             queryset = queryset.filter(pk__in=memberships.order_by().values("photo_id"))
-    if request.GET.get("favorites") == "1":
+    toolbar = None
+    if policy is not None:
+        from .engagement import build_toolbar
+        queryset, toolbar = build_toolbar(request, gallery, ready, queryset, policy, owner=owner, preview=preview)
+    return queryset, toolbar
+
+
+def _engagement_counts(request, gallery, permissions):
+    _, toolbar = _gallery_collection(request, gallery, policy=permissions, owner=_is_gallery_owner(request, gallery))
+    return JsonResponse({"totals": toolbar["totals"], "activities": toolbar["activities"]})
+
+
+def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None, policy=None, owner=False, preview=False):
+    queryset, toolbar = _gallery_collection(request, gallery, policy=policy, owner=owner, preview=preview)
+    if policy is None and request.GET.get("favorites") == "1":
         queryset = queryset.none() if favorite_events is None else queryset.filter(
             pk__in=favorite_events.order_by().values("related_photo_id"))
+    recent = toolbar and toolbar["active"]
+    if not recent:
+        queryset = queryset.order_by("created_at", "pk")
     page_number = request.GET.get("page")
     linked = request.GET.get("photo", "")
     if linked:
@@ -104,10 +121,15 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
                 or len(linked) > 19 or not 0 < int(linked) < 2**63):
             raise Http404
         target = get_object_or_404(queryset.only("pk", "created_at"), pk=int(linked))
-        before = queryset.filter(Q(created_at__lt=target.created_at) |
-                                 Q(created_at=target.created_at, pk__lt=target.pk)).count()
+        if recent:
+            before = queryset.filter(Q(last_activity__gt=target.last_activity) |
+                                     Q(last_activity=target.last_activity, pk__lt=target.pk)).count()
+        else:
+            before = queryset.filter(Q(created_at__lt=target.created_at) |
+                                     Q(created_at=target.created_at, pk__lt=target.pk)).count()
         page_number = before // CLIENT_GALLERY_PAGE_SIZE + 1
-    page = Paginator(queryset.order_by("created_at", "pk"), CLIENT_GALLERY_PAGE_SIZE).get_page(page_number)
+    page = Paginator(queryset, CLIENT_GALLERY_PAGE_SIZE).get_page(page_number)
+    page.engagement = toolbar
     page.linked_photo = str(target.pk) if linked else ""
     photos = list(page.object_list)
     for photo in photos:
@@ -117,7 +139,7 @@ def _paginate_client_gallery_photos(request, gallery, *, favorite_events=None):
 
 def _client_page_query(request):
     # Only presentation filters survive pagination; never carry refresh IDs.
-    return urlencode({key: request.GET[key] for key in ("album", "favorites")
+    return urlencode({key: request.GET[key] for key in ("album", "favorites", "activity")
                       if key in request.GET})
 
 
@@ -147,20 +169,29 @@ def _prepare_client_gallery_content(gallery, photos, albums):
     """Attach presentation-only metadata without changing persisted gallery data."""
     photo_ids = {photo.pk for photo in photos}
     categories = {photo_id: [] for photo_id in photo_ids}
-    memberships = (
-        AlbumPhoto.objects.filter(album__in=albums, photo_id__in=photo_ids)
-        .select_related("album")
-        .order_by("album__display_order", "position", "pk")
+    # One bounded result set: page memberships plus one count per album.
+    # Keep off-page photos out of the chapter lists and the response.
+    rows = AlbumPhoto.objects.filter(album__in=albums, photo_id__in=photo_ids).order_by().values_list(
+        "album_id", "photo_id", "album__display_order", "position", "pk", Value(0),
     )
-    for membership in memberships:
-        categories.setdefault(membership.photo_id, []).append(f"album-{membership.album_id}")
-    for photo in photos:
-        photo.client_filter_categories = " ".join(categories.get(photo.pk, []))
-    # Cinematic consumes the same prepared content, but needs lightweight
-    # chapter metadata so albums can become the horizontal film-strip rail.
+    counts = {}
+    if len(albums) > 1 and gallery.design_template != Gallery.DesignTemplate.CINEMATIC:
+        totals = AlbumPhoto.objects.filter(
+            album__in=albums, album__gallery=gallery,
+            photo_id__in=_client_ready_photos(gallery).order_by().values("pk"),
+        ).order_by().values("album_id").annotate(
+            total=Count("photo_id", distinct=True),
+        ).values_list("album_id", Value(0), Value(0), Value(0), Value(0), "total")
+        rows = rows.union(totals, all=True)
     album_photo_ids = {}
-    for membership in memberships:
-        album_photo_ids.setdefault(membership.album_id, []).append(membership.photo_id)
+    for album_id, photo_id, _, _, _, total in rows.order_by("album__display_order", "position", "pk"):
+        if total:
+            counts[album_id] = total
+            continue
+        categories[photo_id].append(f"album-{album_id}")
+        album_photo_ids.setdefault(album_id, []).append(photo_id)
+    for photo in photos:
+        photo.client_filter_categories = " ".join(categories[photo.pk])
     photos_by_id = {photo.pk: photo for photo in photos}
     for album in albums:
         chapter_photos = [photos_by_id[photo_id] for photo_id in album_photo_ids.get(album.pk, []) if photo_id in photos_by_id]
@@ -193,6 +224,9 @@ def _prepare_client_gallery_content(gallery, photos, albums):
             album.client_cover_url = GalleryPhoto(
                 gallery=gallery, photographer_id=gallery.photographer_id, file=cover,
             ).thumbnail_url if cover else ""
+    elif len(albums) > 1:
+        for album in albums:
+            album.client_photo_count = counts.get(album.pk, 0)
     return photos, albums
 
 
@@ -238,6 +272,13 @@ def _delivery_configuration(gallery):
             getattr(gallery, "settings", None) or GallerySettings(gallery=gallery, gallery_url=gallery.slug))
 
 
+class GalleryPasswordRequired(Http404):
+    def __init__(self, gallery):
+        super().__init__()
+        self.gallery = gallery
+
+
+@never_cache
 def stable_gallery_access(request, public_id, search_results=False):
     from apps.dashboard.tenant_integrity import consistent
     gallery = get_object_or_404(consistent(Gallery.objects.all()).select_related("photographer", "permissions", "sharing_preferences", "settings"), public_id=public_id, archived_at__isnull=True, deleted_at__isnull=True, status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
@@ -250,6 +291,10 @@ def stable_gallery_access(request, public_id, search_results=False):
             raise Http404
     if not permissions.view_gallery:
         raise Http404
+    if gallery.visibility == Gallery.Visibility.PASSWORD and not _is_gallery_owner(request, gallery):
+        from apps.social_previews.gallery_passwords import challenge, unlocked
+        if not unlocked(request, gallery):
+            return challenge(request, gallery)
     if not _is_gallery_owner(request, gallery) and request.user.is_authenticated and getattr(request.user, "email_verified", False) and request.user.email:
         invitation = GalleryInvitation.objects.filter(gallery=gallery, email__iexact=request.user.email, status__in=[GalleryInvitation.Status.PENDING, GalleryInvitation.Status.ACTIVE]).first()
         if invitation:
@@ -257,27 +302,41 @@ def stable_gallery_access(request, public_id, search_results=False):
             if search_results:
                 return redirect(reverse("galleries:invited_semantic_results", args=[raw_token]) + "?" + urlencode({"q": request.GET.get("q", "")}))
             return redirect(reverse("galleries:client_gallery_access", args=[raw_token]) + ("?" + request.GET.urlencode() if request.GET else ""))
-    if gallery.visibility != Gallery.Visibility.PUBLIC and not _is_gallery_owner(request, gallery):
+    if gallery.visibility not in (Gallery.Visibility.PUBLIC, Gallery.Visibility.PASSWORD) and not _is_gallery_owner(request, gallery):
         if not request.user.is_authenticated:
             return _private_gallery_login(request, gallery)
         request._standalone_presentation = True
         return render(request, "galleries/stable_gallery_gate.html", {"gallery": gallery})
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
+    if not search_results and request.GET.get("engagement_counts") == "1":
+        return _engagement_counts(request, gallery, permissions)
     if search_results:
         photo_page, photos, error = _semantic_photo_page(request, gallery)
         if error is not None:
             return error
     else:
-        photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=_owner_favorites(gallery) if _is_gallery_owner(request, gallery) else None)
+        photo_page, photos = _paginate_client_gallery_photos(request, gallery, policy=permissions, owner=_is_gallery_owner(request, gallery))
     albums = list(Album.objects.filter(gallery=gallery).exclude(visibility=Album.Visibility.HIDDEN).select_related("cover_photo").order_by("display_order", "pk"))
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
     owner = _is_gallery_owner(request, gallery)
     if owner:
         _prepare_owner_interactions(request, gallery, photos)
-    view_counts = dict(GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo_id__in=[p.pk for p in photos], event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW).values("related_photo_id").annotate(total=Count("id")).values_list("related_photo_id", "total"))
+    types = GalleryAnalyticsEvent.EventType
+    events = GalleryAnalyticsEvent.objects.filter(
+        gallery=gallery, related_photo_id__in=[p.pk for p in photos],
+        event_type__in=[types.PHOTO_VIEW, types.DOWNLOAD, types.SHARE] if owner else [types.PHOTO_VIEW],
+    ).order_by().values("related_photo_id").annotate(
+        views=Count("pk", filter=Q(event_type=types.PHOTO_VIEW)),
+        downloads=Count("pk", filter=Q(event_type=types.DOWNLOAD)),
+        shares=Count("pk", filter=Q(event_type=types.SHARE, source="photo_handoff")),
+    )
+    totals = {row["related_photo_id"]: row for row in events}
     for photo in photos:
-        photo.client_view_count = view_counts.get(photo.pk, 0)
+        row = totals.get(photo.pk, {})
+        photo.client_view_count = row.get("views", 0)
+        photo.client_share_count = row.get("shares", 0)
+        photo.client_download_count = row.get("downloads", 0)
     gallery_photo_total = _client_ready_photos(gallery).count() if _client_page_query(request) else photo_page.paginator.count
     if not search_results:
         request._standalone_presentation = True
@@ -346,6 +405,10 @@ def _client_gallery_access(raw_token, request):
                 or user.email.strip().casefold() != invitation.email.strip().casefold()):
             observe("media_recipient")
             raise PermissionDenied
+        if gallery.visibility == Gallery.Visibility.PASSWORD:
+            from apps.social_previews.gallery_passwords import unlocked
+            if not unlocked(request, gallery):
+                raise GalleryPasswordRequired(gallery)
     return token, invitation, gallery, permissions, settings
 
 
@@ -383,31 +446,34 @@ def _record_client_access(request, token, invitation, gallery):
     )
 
 
+@never_cache
 @require_GET
 def client_gallery_access(request, token, search_results=False):
     from apps.core.public_performance import public_phase
     with public_phase(request, "gallery_access_policy"):
-        token_record, invitation, gallery, permissions, settings = _client_gallery_access(token, request)
+        try:
+            token_record, invitation, gallery, permissions, settings = _client_gallery_access(token, request)
+        except GalleryPasswordRequired as exc:
+            from apps.social_previews.gallery_passwords import challenge
+            return challenge(request, exc.gallery)
     if _is_gallery_owner(request, gallery):
         if search_results:
             return redirect(reverse("galleries:public_semantic_results", args=[gallery.public_id]) + "?" + urlencode({"q": request.GET.get("q", "")}))
         return redirect(reverse("galleries:stable_gallery_access", args=[gallery.public_id]) + ("?" + request.GET.urlencode() if request.GET else ""))
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
+    if not search_results and request.GET.get("engagement_counts") == "1":
+        return _engagement_counts(request, gallery, permissions)
     with public_phase(request, "gallery_access_tracking"):
         _record_client_access(request, token_record, invitation, gallery)
 
     with public_phase(request, "gallery_page_data"):
-        favorite_events = GalleryAnalyticsEvent.objects.filter(
-            gallery=gallery, visitor_identifier=token_record.token_hash,
-            event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
-        )
         if search_results:
             photo_page, photos, error = _semantic_photo_page(request, gallery)
             if error is not None:
                 return error
         else:
-            photo_page, photos = _paginate_client_gallery_photos(request, gallery, favorite_events=favorite_events if permissions.favorite_photos else None)
+            photo_page, photos = _paginate_client_gallery_photos(request, gallery, policy=permissions)
         albums = list(
             Album.objects.filter(gallery=gallery)
             .exclude(visibility=Album.Visibility.HIDDEN)
@@ -429,6 +495,7 @@ def client_gallery_access(request, token, search_results=False):
                 comment.can_delete_for_viewer = _owns_photo_comment(request, comment, invitation)
                 comments_by_photo.setdefault(comment.photo_id, []).append(comment)
 
+        viewer_favorites = _favorite_identity(request, token_record)
         interaction_counts = {}
         favorite_ids = set()
         for row in (
@@ -439,10 +506,12 @@ def client_gallery_access(request, token, search_results=False):
                     GalleryAnalyticsEvent.EventType.FAVORITE,
                     GalleryAnalyticsEvent.EventType.DOWNLOAD,
                     GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
+                    GalleryAnalyticsEvent.EventType.SHARE,
                 ],
             )
-            .values("related_photo_id", "event_type")
-            .annotate(total=Count("id"), visitor_total=Count("id", filter=Q(visitor_identifier=token_record.token_hash)))
+            .exclude(Q(event_type=GalleryAnalyticsEvent.EventType.SHARE) & ~Q(source="photo_handoff"))
+            .order_by().values("related_photo_id", "event_type")
+            .annotate(total=Count("id"), visitor_total=Count("id", filter=viewer_favorites))
         ):
             interaction_counts.setdefault(row["related_photo_id"], {})[row["event_type"]] = row["total"]
             if row["event_type"] == GalleryAnalyticsEvent.EventType.FAVORITE and row["visitor_total"]:
@@ -454,6 +523,7 @@ def client_gallery_access(request, token, search_results=False):
             counts = interaction_counts.get(photo.pk, {})
             photo.client_favorite_count = counts.get(GalleryAnalyticsEvent.EventType.FAVORITE, 0)
             photo.client_download_count = counts.get(GalleryAnalyticsEvent.EventType.DOWNLOAD, 0)
+            photo.client_share_count = counts.get(GalleryAnalyticsEvent.EventType.SHARE, 0)
             photo.client_view_count = counts.get(GalleryAnalyticsEvent.EventType.PHOTO_VIEW, 0)
 
     with public_phase(request, "gallery_store"):
@@ -521,30 +591,63 @@ def client_gallery_access(request, token, search_results=False):
 @require_POST
 def record_photo_view(request, photo_id, token=None, public_id=None):
     if token is not None:
-        token_record, _, gallery, _, _ = _client_gallery_access(token, request)
+        token_record, _, gallery, permissions, _ = _client_gallery_access(token, request)
         visitor = token_record.token_hash
     else:
-        gallery = get_object_or_404(Gallery, public_id=public_id, visibility=Gallery.Visibility.PUBLIC,
-                                    deleted_at__isnull=True, archived_at__isnull=True,
-                                    status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED])
-        permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
+        gallery = get_object_or_404(
+            consistent(Gallery.objects.all()), public_id=public_id,
+            deleted_at__isnull=True, archived_at__isnull=True,
+            status__in=[Gallery.Status.PUBLISHED, Gallery.Status.DELIVERED],
+        )
+        if not _is_gallery_owner(request, gallery) and gallery.visibility != Gallery.Visibility.PUBLIC:
+            from apps.social_previews.gallery_passwords import unlocked
+            if gallery.visibility != Gallery.Visibility.PASSWORD or not unlocked(request, gallery):
+                raise Http404
+        permissions, _ = _delivery_configuration(gallery)
         if not permissions.view_gallery or (gallery.expires_at and gallery.expires_at <= timezone.now() and permissions.automatic_gallery_lock):
             raise Http404
         visitor = ""
+    owner = _is_gallery_owner(request, gallery)
+    show_downloads = (owner or token is not None) and allow_download(gallery, permissions)
+    show_shares = (show_downloads and request.POST.get("include_shares") == "1"
+                   and django_settings.SOCIAL_PHOTO_EXPORTS_ENABLED
+                   and getattr(getattr(gallery, "sharing_preferences", None), "allow_photo_sharing", True))
+    if request.POST.get("counts_only") == "1":
+        if not show_downloads:
+            raise Http404
+        photo = get_object_or_404(consistent(GalleryPhoto.objects.all()), pk=photo_id, gallery=gallery,
+                                  is_visible=True, status=GalleryPhoto.Status.COMPLETED)
+        return _photo_counts(gallery, photo, True, show_shares)
     with transaction.atomic():
-        photo = get_object_or_404(GalleryPhoto.objects.select_for_update(), pk=photo_id, gallery=gallery,
+        photo = get_object_or_404(consistent(GalleryPhoto.objects.all()).select_for_update(), pk=photo_id, gallery=gallery,
                                   is_visible=True, status=GalleryPhoto.Status.COMPLETED)
         events = GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo=photo,
                                                        event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW)
-        if not _is_gallery_owner(request, gallery):
+        if not owner:
             session = _session_identifier(request)
             if not events.filter(session_identifier=session).exists():
+                device = request.POST.get("device")
+                if device not in GalleryAnalyticsEvent.Device.values:
+                    device = GalleryAnalyticsEvent.Device.UNKNOWN
                 track_gallery_event(gallery=gallery, event_type=GalleryAnalyticsEvent.EventType.PHOTO_VIEW,
+                                    device_category=device,
                                     visitor_identifier=visitor or session, session_identifier=session,
                                     user=request.user, photo=photo, source="photo_preview")
-        response = JsonResponse({"view_count": events.count()})
-        response["Cache-Control"] = "private, no-store"
-        return response
+        return _photo_counts(gallery, photo, show_downloads, show_shares)
+
+
+def _photo_counts(gallery, photo, show_downloads, show_shares):
+    types = GalleryAnalyticsEvent.EventType
+    fields = {"view_count": Count("pk", filter=Q(event_type=types.PHOTO_VIEW))}
+    if show_shares:
+        fields["share_count"] = Count("pk", filter=Q(event_type=types.SHARE, source="photo_handoff"))
+    if show_downloads:
+        fields["download_count"] = Count("pk", filter=Q(event_type=types.DOWNLOAD))
+    response = JsonResponse(GalleryAnalyticsEvent.objects.filter(
+        gallery=gallery, related_photo=photo,
+    ).aggregate(**fields))
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @never_cache
@@ -668,6 +771,12 @@ def client_gallery_comment_delete(request, token, photo_id, comment_id):
     return redirect(f"{reverse('galleries:client_gallery_access', args=[token])}#photo-{photo.pk}")
 
 
+def _favorite_identity(request, token_record):
+    if request.user.is_authenticated:
+        return Q(authenticated_user_id=request.user.pk)
+    return Q(authenticated_user__isnull=True, visitor_identifier=token_record.token_hash)
+
+
 @require_POST
 def client_gallery_favorite(request, token, photo_id):
     token_record, _, gallery, permissions, settings = _client_gallery_access(token, request)
@@ -683,16 +792,19 @@ def client_gallery_favorite(request, token, photo_id):
     with transaction.atomic():
         # Serialize toggles for one gallery so simultaneous requests from the
         # same client cannot both observe "not favorited" and create duplicates.
-        Gallery.objects.select_for_update().get(pk=gallery.pk)
-        favorite_event = GalleryAnalyticsEvent.objects.filter(
+        gallery = Gallery.objects.select_for_update().get(pk=gallery.pk)
+        favorite_events = GalleryAnalyticsEvent.objects.filter(
+            _favorite_identity(request, token_record),
             gallery=gallery,
-            visitor_identifier=token_record.token_hash,
             event_type=GalleryAnalyticsEvent.EventType.FAVORITE,
             related_photo=photo,
-        ).order_by("-occurred_at", "-pk").first()
-        if favorite_event:
-            favorite_event.delete()
-            Gallery.objects.filter(pk=gallery.pk, favorite_count__gt=0).update(favorite_count=F("favorite_count") - 1)
+        )
+        existing = favorite_events.count()
+        if existing and request.POST.get("favorite_action") == "add":
+            favorited = True
+        elif existing:
+            favorite_events.delete()
+            Gallery.objects.filter(pk=gallery.pk).update(favorite_count=max(0, gallery.favorite_count - existing))
             favorited = False
         else:
             track_gallery_event(
@@ -977,10 +1089,11 @@ def owner_gallery_favorite(request, public_id, photo_id):
     with transaction.atomic():
         Gallery.objects.select_for_update().get(pk=gallery.pk)
         events = _owner_favorites(gallery).filter(related_photo=photo)
-        favorited = not events.exists()
-        if favorited:
+        exists = events.exists()
+        favorited = not exists or request.POST.get("favorite_action") == "add"
+        if not exists:
             events.create(gallery=gallery, event_type="owner_favorite", photographer=gallery.photographer, authenticated_user=request.user, related_photo=photo, source="owner_gallery")
-        else:
+        elif not favorited:
             events.delete()
         count = GalleryAnalyticsEvent.objects.filter(gallery=gallery, related_photo=photo, event_type=GalleryAnalyticsEvent.EventType.FAVORITE).count() + int(favorited)
     return JsonResponse({"favorited": favorited, "favorite_count": count})

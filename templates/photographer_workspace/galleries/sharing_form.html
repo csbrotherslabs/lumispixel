@@ -72,5 +72,26 @@
     </dialog>
     {% include "photographer_workspace/galleries/sharing_settings.html" %}
   </details>
+  <link rel="stylesheet" href="{% static 'css/engagement_settings.css' %}?v=2">
+  <details open class="ca-box" id="client-engagement">
+    <summary><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Engagement visibility</span></summary>
+    <div class="lp-access-panel__section">
+      {% if engagement_options|length == 6 or engagement_groups|length == 2 and engagement_groups.0.1|length == 3 and engagement_groups.1.1|length == 3 %}
+        <input type="hidden" name="engagement_settings" value="1" {% if not editable %}disabled{% endif %}>
+        <div class="lp-permission-groups">
+          {% if engagement_options|length == 6 %}
+            {% include "photographer_workspace/galleries/engagement_group.html" with title="Gallery activity" rows=engagement_options|slice:":3" %}
+            {% include "photographer_workspace/galleries/engagement_group.html" with title="Client interactions" rows=engagement_options|slice:"3:" %}
+          {% else %}
+            {% for title,rows in engagement_groups %}
+              {% include "photographer_workspace/galleries/engagement_group.html" %}
+            {% endfor %}
+          {% endif %}
+        </div>
+      {% else %}
+        <p role="status">Engagement settings could not be loaded. Reload the page to try again.</p>
+      {% endif %}
+    </div>
+  </details>
   </form>
 {% include "photographer_workspace/galleries/social_cards.html" %}

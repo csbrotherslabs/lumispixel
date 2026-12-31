@@ -81,7 +81,11 @@
     c.imageSmoothingQuality = 'high';
     c.drawImage(data.cover, (1080-width)/2, H/2-height/2-31, width, height);
     label(data.title, bottom+861, story ? 104 : 91, theme === 'Classic' ? 'sans-serif' : serif, 0);
-    label('LUMISPIXEL', bottom+963, story ? 30 : 24, 'sans-serif', 4, dark ? accent : ink);
+    // Keep the clickable caption separate. Only print a public gallery short path,
+    // never a device session URL, invitation, fragment or tracking parameters.
+    const link = /^https?:\/\/[^/?#@]+\/g\/[a-zA-Z0-9_-]{22}\/?$/.test(url) ? url : '';
+    if (link) label(link, bottom+945, 34, 'sans-serif', 0);
+    label('LUMISPIXEL', bottom+(link ? 996 : 963), story ? 30 : 24, 'sans-serif', 4, dark ? accent : ink);
   }
 
   function select(key, value) {

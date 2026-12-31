@@ -42,3 +42,13 @@
 .lp-semantic-client__panel [data-semantic-view-all]:disabled {opacity:.5;cursor:default}
 .lp-semantic-client__panel [data-semantic-dismiss] {flex-shrink:0}
 @media(max-width:700px) {.lp-semantic-client__panel {right:0;width:100%;max-width:100%}.lp-semantic-client__panel header {gap:8px}.lp-semantic-client__panel {padding:14px}.lp-semantic-client__panel h2 {font-size:14px}}
+
+@media(max-width:767px){
+  .lp-semantic-client:not(.is-open){width:36px}
+  .lp-semantic-client:not(.is-open) .lp-semantic-client__dock{height:36px}
+  .lp-semantic-client:not(.is-open) .lp-semantic-client__toggle{
+    position:relative;flex-basis:36px;width:36px;height:36px;padding:0
+  }
+  .lp-semantic-client:not(.is-open) .lp-semantic-client__toggle svg{width:19px;height:19px}
+  .lp-semantic-client:not(.is-open) .lp-semantic-client__toggle::before{content:"";position:absolute;inset:-6px}
+}

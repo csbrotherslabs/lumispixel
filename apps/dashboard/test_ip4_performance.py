@@ -482,6 +482,26 @@ class GalleryPagingTests(TestCase):
         self.assertEqual(self.last_album.display_order, 4)
         self.assertEqual(self.last_album.photos.count(), 1)
 
+    def test_studio_scoped_preview_uses_delivery_toolbar_without_preview_tags(self):
+        from apps.dashboard.studio_urls import studio_url
+
+        self.client.force_login(self.owner)
+        url = studio_url(self.studio, "photographer_workspace:gallery_preview", args=[self.gallery.pk])
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                response = self.client.get(url, {"page": 2})
+                self.assertEqual(response.status_code, 200)
+                toolbar = response.context["photo_page"].engagement
+                self.assertTrue(toolbar["totals"])
+                self.assertTrue(toolbar["activities"])
+                self.assertTrue(all(count == 0 for _, _, count in toolbar["activities"]))
+                self.assertContains(response, 'data-le-panel="engagement"', count=1)
+                self.assertContains(response, 'data-le-panel="activities"', count=1)
+                self.assertNotContains(response, "Engagement data unavailable")
+                self.assertNotContains(response, "data-view-url=")
+                self.assertNotContains(response, "data-photo-export=")
+
     def test_all_four_delivered_designs_and_preview_have_real_page_links(self):
         for design in Gallery.DesignTemplate.values:
             with self.subTest(design=design):
@@ -500,6 +520,23 @@ class GalleryPagingTests(TestCase):
                 self.assertEqual(preview.status_code, 200)
                 self.assertEqual(len(preview.context["photos"]), 5)
 
+    def test_album_badges_count_ready_photos_across_pages_and_filters(self):
+        GalleryPhoto.objects.filter(pk=self.photos[0].pk).update(is_visible=False)
+        self.client.force_login(self.owner)
+        url = reverse("photographer_workspace:gallery_preview", args=[self.gallery.pk])
+        for design in Gallery.DesignTemplate.values:
+            with self.subTest(design=design):
+                Gallery.objects.filter(pk=self.gallery.pk).update(design_template=design)
+                for response in (self.client.get(self.stable, {"page": 2}),
+                                 self.client.get(url, {"album": self.last_album.pk})):
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(
+                        {album.pk: album.client_photo_count for album in response.context["albums"]},
+                        {self.album.pk: 64, self.last_album.pk: 1},
+                    )
+                    self.assertContains(response, 'aria-label="64 photos"')
+                    self.assertContains(response, 'aria-label="1 photo"')
+
     def test_album_filter_spans_all_photos_but_excludes_hidden_album_and_photo(self):
         response = self.client.get(self.stable, {"album": self.last_album.pk})
         self.assertEqual(response.status_code, 200)
@@ -515,12 +552,17 @@ class GalleryPagingTests(TestCase):
         GalleryPermission.objects.create(gallery=self.gallery, favorite_photos=True, download_images=True)
         invite = GalleryInvitation.objects.create(gallery=self.gallery, client_name="Guest", email="ip4-guest@example.com", status=GalleryInvitation.Status.ACTIVE)
         token, raw = AccessToken.issue(invite)
+        guest = make_user(invite.email)
         GalleryAnalyticsEvent.objects.create(gallery=self.gallery, photographer=self.studio,
-            visitor_identifier=token.token_hash, related_photo=self.photos[-1], event_type=GalleryAnalyticsEvent.EventType.FAVORITE)
+            authenticated_user=guest, visitor_identifier=token.token_hash, related_photo=self.photos[-1], event_type=GalleryAnalyticsEvent.EventType.FAVORITE)
         GalleryAnalyticsEvent.objects.create(gallery=self.gallery, photographer=self.studio,
-            visitor_identifier="another-recipient", related_photo=self.photos[0], event_type=GalleryAnalyticsEvent.EventType.FAVORITE)
+            authenticated_user=self.other_user, visitor_identifier="another-recipient", related_photo=self.photos[0], event_type=GalleryAnalyticsEvent.EventType.FAVORITE)
         GallerySettings.objects.create(gallery=self.gallery, gallery_url=self.gallery.slug, download_limit=1)
         url = reverse("galleries:client_gallery_access", args=[raw])
+        anonymous = self.client.get(url, {"favorites": "1"})
+        self.assertFalse(anonymous.context["photo_page"].engagement["activities"])
+        self.assertFalse(anonymous.context["photo_page"].engagement["active"])
+        self.client.force_login(guest)
         response = self.client.get(url, {"favorites": "1"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual([p.pk for p in response.context["photos"]], [self.photos[-1].pk])

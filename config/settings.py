@@ -1,5 +1,6 @@
 """Django settings for the LumisPixel project."""
 import os
+import sys
 from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
@@ -72,6 +73,13 @@ MIDDLEWARE = [
 ]
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [BASE_DIR / "templates"], "APP_DIRS": True, "OPTIONS": {"builtins": ["apps.dashboard.workspace_url_tags"], "context_processors": ["django.template.context_processors.request", "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages", "apps.core.context_processors.marketing_pricing", "apps.core.context_processors.studio_navigation", "apps.internal_ops.context_processors.internal_workspace"], "libraries": {"notification_tags": "apps.notifications.templatetags.notification_tags", "theme_preview_media": "apps.photographers.templatetags.theme_preview_media"}}}]
+# The supervised local server runs without Django's template change watcher.
+if DEBUG and "runserver" in sys.argv and "--noreload" in sys.argv:
+    TEMPLATES[0]["APP_DIRS"] = False
+    TEMPLATES[0]["OPTIONS"]["loaders"] = [
+        "django.template.loaders.filesystem.Loader",
+        "django.template.loaders.app_directories.Loader",
+    ]
 WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -261,6 +269,7 @@ CELERY_TASK_ROUTES = {
     "apps.automation.tasks.*": {"queue": "automation"},
     "apps.social_previews.tasks.*": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_photo_derivatives": {"queue": "media"},
+    "apps.galleries.tasks.reconcile_gallery_covers": {"queue": "media"},
     "apps.galleries.tasks.generate_gallery_cover_derivatives": {"queue": "media"},
     "apps.visual_search.tasks.process_face_index_job": {"queue": "visual_index"},
     "apps.visual_search.semantic_tasks.index_semantic_photo": {"queue": "visual_index"},
@@ -310,6 +319,13 @@ CELERY_BEAT_SCHEDULE = {
     "cleanup-stale-gallery-multipart-uploads": {"task": "apps.galleries.tasks.cleanup_stale_gallery_multipart_uploads", "schedule": 3600.0},
     "cleanup-gallery-storage-objects": {"task": "apps.galleries.tasks.cleanup_gallery_storage_objects", "schedule": 3600.0},
 }
+GALLERY_COVER_RECONCILIATION_ENABLED = env_bool("GALLERY_COVER_RECONCILIATION_ENABLED", False)
+if GALLERY_COVER_RECONCILIATION_ENABLED:
+    CELERY_BEAT_SCHEDULE["reconcile-gallery-covers"] = {
+        "task": "apps.galleries.tasks.reconcile_gallery_covers",
+        "schedule": 21600.0, "options": {"expires": 1800},
+    }
+
 if SOCIAL_PREVIEWS_ENABLED:
     CELERY_BEAT_SCHEDULE["reconcile-social-previews"] = {
         "task": "apps.social_previews.tasks.reconcile", "schedule": 21600.0, "options": {"expires": 1800},

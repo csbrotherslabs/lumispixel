@@ -29,5 +29,14 @@ class SharingPreference(models.Model):
     show_title = models.BooleanField(default=True)
     show_cover = models.BooleanField(default=True)
     allow_photo_sharing = models.BooleanField(default=True)
+    engagement_visibility = models.JSONField(default=dict, blank=True)
     social_watermark = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class GalleryPassword(models.Model):
+    gallery = models.OneToOneField("galleries.Gallery", primary_key=True,
+                                   related_name="password_lock", on_delete=models.CASCADE)
+    encoded = models.CharField(max_length=256, editable=False)
+    window = models.DateTimeField(null=True, editable=False)
+    failures = models.JSONField(default=dict, editable=False)

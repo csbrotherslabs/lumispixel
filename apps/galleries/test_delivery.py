@@ -75,6 +75,22 @@ class ClientGalleryDeliveryTests(TestCase):
     def access_url(self):
         return reverse("galleries:client_gallery_access", args=[self.raw_token])
 
+    def test_account_menu_tracks_session_without_sharing_gallery_credentials(self):
+        endpoint = reverse("galleries:gallery_account")
+        for user in (self.recipient, self.owner_user):
+            with self.subTest(user=user.pk):
+                self.client.force_login(user)
+                response = self.client.get(endpoint)
+                self.assertTemplateUsed(response, "partials/account_navigation/premium_panel.html")
+                self.assertContains(response, reverse("accounts:account-settings"))
+                self.assertContains(response, reverse("accounts:logout"))
+                self.assertContains(response, 'name="csrfmiddlewaretoken"')
+                self.assertNotContains(response, self.raw_token)
+                self.assertIn("no-store", response["Cache-Control"])
+                self.assertIn("Cookie", response["Vary"])
+        self.client.logout()
+        self.assertEqual(self.client.get(endpoint).status_code, 204)
+
     def test_invited_client_can_open_published_gallery(self):
         response = self.client.get(self.access_url())
 
@@ -106,7 +122,8 @@ class ClientGalleryDeliveryTests(TestCase):
         self.assertContains(response, "Moments That Matter")
         self.assertContains(response, "A wedding day told as a story.")
         self.assertContains(response, "We will cherish these forever.")
-        self.assertContains(response, "Download Gallery")
+        download = reverse("galleries:client_gallery_download_all", args=[self.raw_token])
+        self.assertContains(response, f'href="{download}">Download gallery</a>')
         self.assertContains(response, "Copy Link")
         self.assertContains(response, "Download QR")
 
@@ -118,11 +135,11 @@ class ClientGalleryDeliveryTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "galleries/designs/masonry.html")
-        self.assertContains(response, "Download Gallery")
+        download = reverse("galleries:client_gallery_download_all", args=[self.raw_token])
+        self.assertContains(response, f'href="{download}">Download gallery</a>')
         self.assertContains(response, "Copy Link")
         self.assertContains(response, "Download QR")
-        self.assertContains(response, 'data-density')
-        self.assertContains(response, 'value="4"')
+        self.assertContains(response, '<input type="range" min="2" max="6" value="4" aria-label="Grid columns">', html=True)
 
     def test_cinematic_design_uses_cinematic_production_template(self):
         self.gallery.design_template = Gallery.DesignTemplate.CINEMATIC

@@ -1,10 +1,19 @@
 name: P2 Operations Reliability Gate
+run-name: CI1 ${{ github.ref }} @ ${{ github.sha }}
 
 on:
   pull_request:
-    branches: [dev, feat/photographer-website-publishing, main]
+    branches: [dev, feat/photographer-website-publishing]
   push:
     branches: [dev]
+  workflow_call:
+    outputs:
+      operational-contracts:
+        description: Health, recovery and production contracts result
+        value: ${{ jobs.operational-contracts.result }}
+      postgres-operational-gate:
+        description: PostgreSQL migration and restore gate result
+        value: ${{ jobs.postgres-operational-gate.result }}
 
 permissions:
   contents: read

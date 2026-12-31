@@ -108,3 +108,19 @@ def generate_gallery_cover_derivatives(self, gallery_id):
         return {"generated": generate_card_derivative(photo)}
     finally:
         requeue_generated_variants_for_deleted_gallery(photo=photo)
+
+
+@shared_task
+def reconcile_gallery_covers(after_id=0, through_id=None):
+    """Bound each job and the scan horizon, even during concurrent uploads."""
+    from .cover_audit import audit_batch, uploaded_covers
+    if not getattr(settings, "GALLERY_COVER_RECONCILIATION_ENABLED", False):
+        return {"disabled": True}
+    covers = uploaded_covers()
+    if through_id is None:
+        through_id = covers.values_list("pk", flat=True).last() or 0
+    batch = covers.filter(pk__gt=after_id, pk__lte=through_id)[:50]
+    result = audit_batch(batch, enqueue=generate_gallery_cover_derivatives.delay)
+    if result["checked"] == 50 and result["last_id"] < through_id:
+        reconcile_gallery_covers.apply_async(args=(result["last_id"], through_id), expires=1800)
+    return result

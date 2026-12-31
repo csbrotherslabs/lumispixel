@@ -137,7 +137,8 @@ class GalleryAccessSectionTests(SimpleTestCase):
 
     def test_expanded_sections_and_external_settings_controls(self):
         markup = self.render_access()
-        self.assertEqual(markup.count("<details open "), 5)
+        self.assertEqual(markup.count("<details open "), 6)
+        self.assertIn('id="client-engagement"', markup)
         self.assertIn('id="ca-protection"', markup)
         self.assertIn('form="client-access-settings" value="private" checked', markup)
         self.assertIn('type="reset" form="client-access-settings"', markup)

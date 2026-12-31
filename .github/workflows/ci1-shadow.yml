@@ -1,0 +1,123 @@
+name: CI1 development feedback
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+concurrency:
+  group: ci1-shadow-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  report:
+    name: CI1 selection report
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      profile: ${{ steps.plan.outputs.profile }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      started: ${{ steps.plan.outputs.started }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify selection rules
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_ci1_select.py -v
+          python3 -m unittest discover -s scripts/tests -p test_ci1_fast.py -v
+      - name: Report candidate plan
+        id: plan
+        env:
+          TARGET: ${{ github.base_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+        run: python3 -m scripts.ci1_fast plan
+
+  feedback:
+    name: CI1 fast / ${{ matrix.lane }}
+    needs: report
+    if: github.base_ref == 'dev' && needs.report.outputs.profile == 'focused'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.report.outputs.matrix) }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: lumispixel_ci
+          POSTGRES_USER: lumispixel
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lumispixel -d lumispixel_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings_test
+      DJANGO_DEBUG: '1'
+      DJANGO_SECRET_KEY: ci-only-secret-key
+      DATABASE_URL: postgresql://lumispixel:ci-only@127.0.0.1:5432/lumispixel_ci
+      DB_SSL_REQUIRE: '0'
+      LUMISPIXEL_TEST_SQLITE: '0'
+      GALLERY_STORAGE_BACKEND: local
+      GALLERY_STORAGE_ENVIRONMENT: dev
+      CELERY_BROKER_URL: memory://
+      CELERY_RESULT_BACKEND: cache+memory://
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - uses: ./.github/actions/ci1-chromium
+        if: matrix.lane != 'core'
+      - name: Prepare browser assets
+        if: matrix.lane != 'core'
+        run: |
+          python manage.py build_public_responsive_assets --apply
+          python manage.py build_public_responsive_assets --check
+          python manage.py collectstatic --noinput --clear
+      - name: Run focused contracts
+        env:
+          LANE: ${{ matrix.lane }}
+        run: python -m scripts.ci1_fast "$LANE"
+      - name: Keep failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci1-fast-${{ matrix.lane }}-${{ github.run_attempt }}
+          path: ci1-*.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  summary:
+    name: CI1 early Django feedback
+    needs: [report, feedback]
+    if: always() && github.base_ref == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Summarize feedback without certifying a merge
+        env:
+          REPORT: ${{ needs.report.result }}
+          PROFILE: ${{ needs.report.outputs.profile }}
+          RESULT: ${{ needs.feedback.result }}
+          STARTED: ${{ needs.report.outputs.started }}
+        run: |
+          set -eu
+          test "$REPORT" = success
+          [[ "$STARTED" =~ ^[0-9]{1,12}$ ]]
+          elapsed=$(($(date +%s) - STARTED))
+          case "$PROFILE/$RESULT" in
+            full/skipped) echo "Full coverage required. Follow the existing checks." >> "$GITHUB_STEP_SUMMARY" ;;
+            focused/success)
+              echo "Focused Django checks passed in ${elapsed}s from selection. Independent integration and full checks still apply." >> "$GITHUB_STEP_SUMMARY"
+              if (( elapsed > 600 )); then echo "::warning::CI1 feedback exceeded 10 minutes"; fi ;;
+            *) echo "::error::Incomplete or failed CI1 feedback"; exit 1 ;;
+          esac

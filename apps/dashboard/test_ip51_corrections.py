@@ -66,7 +66,13 @@ class TargetedCorrectionTests(TestCase):
                 gallery=self.gallery, photographer=self.studio, related_photo=self.photo,
                 visitor_identifier=visitor, event_type=kind,
             )
+        # A signed-in viewer must not inherit another visitor's token-only favorite.
+        self.assertTrue(self.client.get(self.url).context["photos"][0].is_client_favorite)
         self.client.force_login(self.guest)
+        self.assertFalse(self.client.get(self.url).context["photos"][0].is_client_favorite)
+        GalleryAnalyticsEvent.objects.filter(
+            gallery=self.gallery, visitor_identifier=self.token.token_hash, event_type="favorite",
+        ).update(authenticated_user=self.guest)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         photo = response.context["photos"][0]

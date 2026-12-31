@@ -43,6 +43,7 @@
     event.preventDefault();
     event.returnValue = true;
   };
+  protectGalleryChanges(form, bar.querySelector('[type=reset]'), () => initial !== state(), guard);
   function update() {
     const ends = name => form.elements[name].valueAsDate?.toLocaleDateString(undefined, {
       dateStyle:'medium', timeZone:'UTC'
@@ -66,7 +67,11 @@
     update();
     form.querySelector('summary').focus({preventScroll:true});
   }));
-  form.addEventListener('submit', () => window.removeEventListener('beforeunload', guard));
+  form.addEventListener('submit', event => {
+    if (event.defaultPrevented) return;
+    window.removeEventListener('beforeunload', guard);
+    queueMicrotask(() => { if (event.defaultPrevented) update(); });
+  });
   window.addEventListener('pageshow', update);
   function revealSection(target) {
     const panel = target?.closest('details.ca-box');

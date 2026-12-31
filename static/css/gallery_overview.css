@@ -184,3 +184,21 @@
   outline:2px solid var(--lp-color-brand);
   outline-offset:1px;
 }
+
+@media (max-width: 800px) {
+  .lp-go-cover:has([data-gallery-cover]) > a {
+    bottom: 8px;
+    right: 8px;
+    gap: 5px;
+    padding: 6px 11px;
+    min-height: 34px;
+    box-sizing: border-box;
+    font-size: 13px;
+  }
+  /* Extend the touch area beyond the smaller visible pill. */
+  .lp-go-cover:has([data-gallery-cover]) > a::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+}

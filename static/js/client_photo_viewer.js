@@ -14,7 +14,30 @@
     if (panel && home) { panel.hidden = true; home.replaceWith(panel); }
     panel = home = null;
   }
+  const compact = new Intl.NumberFormat('en', {notation:'compact', maximumFractionDigits:1});
+  function displayShares(card, value) {
+    const badge = card?.querySelector('[data-share-count]');
+    if (!badge) return;
+    const total = Math.max(Number(badge.dataset.total || 0), Number(value));
+    badge.dataset.total = String(total);
+    badge.textContent = total >= 1000 ? compact.format(total) : String(total);
+    badge.closest('button').setAttribute('aria-label', 'Share photo, ' + total + (total === 1 ? ' share' : ' shares'));
+    if (card === current) counts();
+  }
+  document.querySelectorAll('[data-share-count]').forEach(badge =>
+    displayShares(badge.closest('[data-client-photo]'), badge.textContent));
+  viewer.addEventListener('lp:share-counts', event => {
+    for (const [id, value] of Object.entries(event.detail)) {
+      if (Number.isSafeInteger(value)) displayShares(document.getElementById('photo-' + id), value);
+    }
+  });
   function counts() {
+    const badge = viewer.querySelector('[data-viewer-share-count]');
+    const source = current?.querySelector('[data-share-count]');
+    if (badge) {
+      badge.hidden = !source;
+      badge.textContent = source?.textContent || '0';
+    }
     viewer.querySelector('[data-viewer-comment-count]').textContent = current?.querySelector('[data-comment-count]')?.textContent || '0';
     viewer.querySelector('[data-viewer-favorite-count]').textContent = current?.querySelector('[data-favorite-count]')?.textContent || '0';
     viewer.querySelector('[data-viewer-thread-count]').textContent = viewer.querySelector('[data-viewer-comment-count]').textContent;
@@ -65,7 +88,7 @@
             link.href = website;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
-            link.className = 'lp-photographer-link';
+            link.className = 'lp-comment-credit';
             link.setAttribute('aria-label', 'Visit ' + label + ' website (opens in new tab)');
             return link;
           }
@@ -95,12 +118,7 @@
           const deletion = row.querySelector('[data-client-comment-delete]');
           if(deletion) actions.append(deletion);
           content.append(meta, paragraph, actions);
-          if (website) {
-            const avatarLink = websiteLink(name);
-            avatarLink.classList.add('lp-comment-avatar-link');
-            avatarLink.append(avatar);
-            row.replaceChildren(avatarLink,content);
-          } else row.replaceChildren(avatar,content);
+          row.replaceChildren(avatar, content);
         }
       }
       const deleteControl = row.querySelector('[data-client-comment-delete]');
@@ -213,18 +231,64 @@
   scroll.addEventListener('touchend', () => {pinch=null;});
   scroll.addEventListener('touchcancel', () => {pinch=null;});
   const viewed = new Set();
-  function recordView(photo) {
+  async function loadCounts(photo, countsOnly) {
     const url = photo.querySelector('[data-view-url]')?.dataset.viewUrl;
-    if (!url || viewed.has(url)) return;
     const csrf = viewer.querySelector('[name=csrfmiddlewaretoken]')?.value ||
       document.querySelector('[name=csrfmiddlewaretoken]')?.value;
-    if (!csrf) return;
-    viewed.add(url);
-    fetch(url, {method:'POST', credentials:'same-origin', headers:{'X-CSRFToken':csrf}})
-      .then(response => { if (!response.ok) throw new Error('View tracking unavailable'); return response.json(); })
-      .then(data => { const count = photo.querySelector('[data-view-count]'); if (count) count.textContent = data.view_count; })
-      .catch(() => viewed.delete(url));
+    if (!url || !csrf || (!countsOnly && viewed.has(url))) return;
+    if (!countsOnly) viewed.add(url);
+    try {
+      const response = await fetch(url, {
+        method: 'POST', mode: 'same-origin', redirect: 'error', credentials: 'same-origin',
+        headers: {'X-CSRFToken': csrf},
+        body: new URLSearchParams({
+          counts_only:countsOnly ? '1' : '0', include_shares:photo.querySelector('[data-share-count]') ? '1' : '0',
+          device:innerWidth < 600 ? 'mobile' : innerWidth < 1024 ? 'tablet' : 'desktop'
+        })
+      });
+      if (!response.ok) throw new Error('Counts unavailable');
+      const data = await response.json();
+      if (Number.isSafeInteger(data.share_count)) displayShares(photo, data.share_count);
+      for (const kind of ['view', 'download']) {
+        const value = data[kind + '_count'];
+        if (!Number.isSafeInteger(value) || value < 0) continue;
+        photo.querySelectorAll('[data-' + kind + '-count]').forEach(badge => {
+          if (value >= Number(badge.textContent)) {
+            badge.textContent = String(value);
+            badge.classList.toggle('is-empty', !value);
+          }
+        });
+      }
+      return data.download_count;
+    } catch {
+      if (!countsOnly) viewed.delete(url);
+    }
   }
+  function recordView(photo) { loadCounts(photo, false); }
+  viewer.addEventListener('lp:batch-exported', async event => {
+    for (const card of event.detail) {
+      if (card.isConnected && card.querySelector('[data-download-count]')) await loadCounts(card, true);
+    }
+  });
+
+  // Keep native streaming, including originals. Only the server confirms downloads.
+  const refreshes = new WeakMap();
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-photo-download],a[data-viewer-download],a[data-viewer-original]');
+    if (!link || event.defaultPrevented) return;
+    const photo = viewer.contains(link) ? current : link.closest('[data-client-photo]');
+    const badge = photo?.querySelector('[data-download-count]');
+    if (!badge) return;
+    const before = Number(badge.textContent);
+    const pending = {};
+    refreshes.set(photo, pending);
+    async function refresh(attempt) {
+      if (!photo.isConnected || refreshes.get(photo) !== pending) return;
+      const total = await loadCounts(photo, true);
+      if (total <= before && attempt < 3) setTimeout(() => refresh(attempt + 1), 1000 * 2 ** attempt);
+    }
+    setTimeout(() => refresh(0), 650);
+  });
   function open(photo, showComments, trigger) {
     restore(); current = photo; opener = trigger || opener;
     setZoom(1);
@@ -264,11 +328,12 @@
   }
   // Capture before design-specific legacy lightbox/comment handlers.
   document.addEventListener('click', function (event) {
-    const trigger = event.target.closest('[data-full-view], [data-comment-toggle], [data-client-photo] > a');
+    const trigger = event.target.closest('[data-grid-share], [data-full-view], [data-comment-toggle], [data-client-photo] > a:not([data-photo-download])');
     const photo = trigger?.closest('[data-client-photo]');
     if (!photo) return;
     event.preventDefault(); event.stopImmediatePropagation();
     open(photo, trigger.hasAttribute('data-comment-toggle'), trigger);
+    if (trigger.hasAttribute('data-grid-share')) viewer.querySelector('[data-viewer-share]')?.click();
   }, true);
   commentButton.addEventListener('click', () => comments(aside.hidden));
   viewer.querySelector('[data-viewer-comments-close]').addEventListener('click', () => comments(false));
