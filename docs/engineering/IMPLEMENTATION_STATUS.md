@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.B · Movable gallery information
+
+2026-12-31 · Standard, Story, Masonry, Cinematic and fallback delivery share glass controls with live photographer previews. The four sample designs use the same controls with their original sample content. The panel opens expanded on first visit. Drag the grip, tap to cycle corners, use arrow keys (Shift for larger steps), or press Home to reset the position. Collapse and expand with the minus and plus buttons. Browser-local coordinates are fractions of available space, scoped by an opaque gallery key and preview mode. No configuration writes. Storage is optional.
+
+Local verification used isolated Django hero templates, sample pages and Chromium. All 14 variants passed at 320, 375, 390, 430, 768, 1024 and 1440px. Checked 20 sharing/QR render contexts, touch emulation, pointer and keyboard movement, reload, orientation, denied storage, long text and invalid preferences. The new SharingInterfaceTests.test_movable_glass_panel ran with an isolated display fixture. JavaScript syntax and Python compilation passed. Full Django integration, physical device review and consolidated CI remain pending.
+
 ## UI1.A · Client dashboard phone navbar
 
 2026-12-31 · At 700px and below the fixed dashboard header uses a 60px height, left-aligned branding and a 44px minimum menu target. Keep 16px above the welcome card. Chromium template fixture verified initial and sticky layouts at 320, 360, 390, 430 and 700px and unchanged header measurements at 768 and 1440px. Full application acceptance deferred.

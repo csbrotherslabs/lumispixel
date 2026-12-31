@@ -335,6 +335,47 @@ class SharingInterfaceTests(SimpleTestCase):
             self.assertEqual(svg.get_attribute("download"), "gallery-qr.svg")
             p.close()
 
+    def test_movable_glass_panel(self):
+        for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):
+            for preview in (False, True):
+                with self.subTest(design=name, preview=preview):
+                    p, _ = self.display(name, 1440, matrix=True, preview=preview)
+                    panel = p.locator(".lp-glass")
+                    grip = panel.locator(".glass-move")
+                    toggle = panel.locator(".glass-toggle")
+                    grip.wait_for()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "true")
+                    key = panel.locator(".glass-controls").get_attribute("data-glass-key")
+                    self.assertRegex(key, r"^[0-9a-f]{32}$")
+                    initial = panel.bounding_box()
+                    grip.press("ArrowRight")
+                    self.assertGreater(panel.bounding_box()["x"], initial["x"])
+                    grip.press("Home")
+                    toggle.click()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+                    self.assertFalse(panel.locator(".glass-meta").is_visible())
+                    self.assertTrue(panel.locator("h1").is_visible())
+                    box = grip.bounding_box()
+                    p.mouse.move(box["x"] + 22, box["y"] + 22)
+                    p.mouse.down()
+                    p.mouse.move(1500, -30, steps=5)
+                    p.mouse.up()
+                    self.assertGreater(panel.bounding_box()["x"], 700)
+                    p.reload()
+                    grip.wait_for()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+                    self.assertGreater(panel.bounding_box()["x"], 700)
+                    p.set_viewport_size({"width": 320, "height": 667})
+                    toggle.click()
+                    self.assertTrue(panel.locator(".glass-meta").is_visible())
+                    self.assertTrue(panel.evaluate("""el => {
+                        const r = el.getBoundingClientRect(), h = el.parentElement.getBoundingClientRect();
+                        return r.left >= h.left - 1 && r.right <= h.right + 1 &&
+                               r.top >= h.top - 1 && r.bottom <= h.bottom + 1;
+                    }"""))
+                    self.assertEqual(panel.locator("[data-glass-share]").count(), int(not preview))
+                    p.close()
+
     def test_responsive_hero_preview_and_album_matrix(self):
         for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):
             for preview in (False, True):

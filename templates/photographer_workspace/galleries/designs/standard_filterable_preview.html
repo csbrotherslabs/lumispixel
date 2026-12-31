@@ -7,7 +7,8 @@
   <title>Standard Filterable — Gallery Preview</title>
   <link rel="stylesheet" href="{% static 'css/standard_filterable_preview.css' %}">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-{% include "galleries/components/gallery_nav_assets.html" %}</head>
+{% include "galleries/components/gallery_nav_assets.html" %}<link rel="stylesheet" href="{% static 'css/gallery_glass.css' %}">
+<script defer src="{% static 'js/gallery_glass.js' %}"></script></head>
 <body>{% include "galleries/components/gallery_nav.html" %}
   <aside class="lp-template-preview-bar">
     <div><strong>Standard Filterable</strong><span>Template preview</span></div>
@@ -18,12 +19,14 @@
   </aside>
 
   <main class="sf-gallery">
-    <section class="sf-hero" style="background-image:url('{% static 'img/photographers/gallery/wedding-sunset-lake-overlook.webp' %}')">
+    <section class="sf-hero lp-sample-cover" style="background-image:url('{% static 'img/photographers/gallery/wedding-sunset-lake-overlook.webp' %}')">
       <div class="sf-hero__shade"></div>
       <div class="sf-hero__brand">YOUR BUSINESS NAME</div>
-      <div class="sf-hero__copy"><span>OUR WEDDING</span><h1>Sarah &amp; Michael</h1><p>June 14, 2025 &nbsp;|&nbsp; Lake Tahoe, CA</p><i></i><small>REAL MOMENTS. LASTING MEMORIES.</small></div>
-      <div class="sf-hero__qr"><div class="sf-qr-code" aria-hidden="true"><span></span><span></span><span></span></div><small>Scan to view<br>gallery</small></div>
-      <a href="#photographs" class="sf-hero__down" aria-label="View photographs"><i class="bi bi-chevron-down"></i></a>
+      <div class="lp-glass glass-sample">
+    {% include "galleries/components/glass_controls.html" with sample="standard" %}
+    <span>OUR WEDDING</span><h1>Sarah &amp; Michael</h1><p>June 14, 2025 &nbsp;|&nbsp; Lake Tahoe, CA</p><small>REAL MOMENTS. LASTING MEMORIES.</small><div class="sf-hero__qr"><div class="sf-qr-code" aria-hidden="true"><span></span><span></span><span></span></div><small>Scan to view<br>gallery</small></div>
+  </div>
+<a href="#photographs" class="sf-hero__down" aria-label="View photographs"><i class="bi bi-chevron-down"></i></a>
     </section>
 
     <section class="sf-content" id="photographs">
