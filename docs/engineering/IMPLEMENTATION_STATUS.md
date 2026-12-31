@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.B · Gallery title sizing
+
+Expanded titles use 26–32px on desktop and 20–22px on mobile. Collapsed titles use 14px and 13px respectively. Removed the compact cover override that also affected folded titles. Chromium fixtures passed 112 size and containment checks across 14 variants at 320, 390, 768 and 1440px plus six long-title dialog checks.
+
 ## UI1.B · Gallery access template fix
 
 The initial isolated harness explicitly registered gallery_layout and missed a template discovery failure. Load gallery_layout_key from the existing gallery_qr library instead. The key format is unchanged. Added a Django render regression using normal app discovery. Verified the controls, 14 gallery and preview fixture renders, and PNG generation without manual library registration. Restart the development process after pulling the Python changes.

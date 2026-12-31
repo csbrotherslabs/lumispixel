@@ -25,7 +25,7 @@ body .lp-glass{
 .glass-credit a:hover strong{text-decoration:underline}
 .glass-credit img{width:32px;height:32px;object-fit:contain}
 .glass-credit strong{min-width:0}
-body .lp-glass h1{font:700 clamp(34px,3.4vw,46px)/1.12 Arial,sans-serif;letter-spacing:-.025em;margin:10px 0 14px}
+body .lp-glass h1{font:700 clamp(26px,2.4vw,32px)/1.12 Arial,sans-serif;letter-spacing:-.025em;margin:10px 0 14px}
 .lp-glass h1 .glass-title{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
   font:inherit;letter-spacing:inherit;text-align:left;color:white;opacity:1;
@@ -70,7 +70,7 @@ body .lp-glass h1{font:700 clamp(34px,3.4vw,46px)/1.12 Arial,sans-serif;letter-s
   .glass-credit{white-space:nowrap;gap:4px}
   .glass-credit strong{overflow:hidden;text-overflow:ellipsis}
   .glass-credit img{width:22px;height:22px}
-  body .lp-glass h1{font-size:clamp(23px,7vw,26px);margin:8px 0 12px}
+  body .lp-glass h1{font-size:clamp(20px,5.5vw,22px);margin:8px 0 12px}
   .glass-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px;gap:8px}
   .lp-glass :is(.glass-meta,.glass-actions) svg{width:12px;height:12px}
   .lp-glass .glass-description{position:relative;margin-top:22px;font-size:12px;line-height:20px}
@@ -100,7 +100,6 @@ body .cp-stage .cp-shade{background:linear-gradient(0deg,#08080a99,transparent 5
 /* Leave room for the scroll affordance and let expanded descriptions grow. */
 @media (min-width: 769px) {
   body section.lp-editorial-hero[data-cover-height="compact"] { padding-block: 32px 56px; }
-  body .lp-editorial-hero[data-cover-height="compact"] .lp-glass h1 { font-size: clamp(34px, 4vw, 44px); }
 }
 
 /* Only the handle captures gestures. Links and the rest of the cover scroll normally. */
@@ -137,7 +136,7 @@ body .lp-glass.is-folded {
 .lp-glass.is-folded .glass-controls:not([hidden]) {display:contents}
 .lp-glass.is-folded .glass-toggle {order:2}
 body .lp-glass.is-folded h1 {
-  margin:0;min-width:0;max-width:clamp(100px,50vw,340px);font:600 16px/1.4 Arial,sans-serif;
+  margin:0;min-width:0;max-width:clamp(100px,50vw,340px);font:600 14px/1.4 Arial,sans-serif;
   letter-spacing:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
 }
 .lp-glass.is-folded h1 .glass-title {display:block;text-overflow:ellipsis;white-space:nowrap}
@@ -153,6 +152,7 @@ body .lp-sample-cover .glass-sample:not(.is-folded) :is(.sf-hero__qr,.ms-qr,.sto
 }
 .cp-preview .cp-stage .cp-nav {justify-content:space-between}
 @media(max-width:767px){
+  body .lp-glass.is-folded h1 {font-size:13px}
   body .lp-sample-cover {padding:78px 12px 64px}
   .lp-glass .glass-controls:not([hidden]) ~ .glass-credit {font-size:11px;white-space:normal;flex-wrap:wrap;gap:2px 4px}
   .lp-glass .glass-credit a,.lp-glass .glass-credit strong {max-width:100%}
