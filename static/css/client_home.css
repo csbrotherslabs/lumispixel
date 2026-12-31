@@ -153,12 +153,24 @@
   font-weight:600;
 }
 .client-hub__galleries .gallery-byline {
-  padding:3px 6px;
+  padding-block:3px;
   color:#526175;
 }
 .client-hub__galleries .client-hub__gallery-cover {aspect-ratio:25/17}
 .client-hub__galleries .client-hub__gallery-footer {
   padding-top:6px; /* 14px including the gallery body's 8px gap */
+}
+
+/* Keep at least 44px of tap height around the slimmer dashboard actions. */
+.client-hub .client-hub__galleries .client-hub__gallery-footer > a {
+  position:relative;
+  min-height:40px;
+  padding-block:3px;
+}
+.client-hub__galleries .client-hub__gallery-footer > a::before {
+  content:"";
+  position:absolute;
+  inset:-3px 0;
 }
 
 /* Only the dashboard preview scrolls. Keep the library's vertical grid. */

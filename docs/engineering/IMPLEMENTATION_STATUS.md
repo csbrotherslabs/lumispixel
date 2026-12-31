@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.I · Dashboard gallery credit alignment and actions
+
+Removed the horizontal inset from the photographer credit. Both dashboard actions now have a 40px visible minimum with an extended pointer target of at least 44px. The 14px gap above the actions, carousel spacing, cover dimensions and separate gallery library styling are unchanged.
+
+Isolated Chromium checks covered alignment, hit testing and dimensions in 28 layouts at 14 widths (280–1440px), 66 photographer credit cases, action destinations, keyboard menus, carousel snapping and cover fit. Check the latest PR head before merging.
+
 ## UI1.H · Dashboard welcome panel and photographer credit
 
 At the existing mobile breakpoint (up to 800px), the client name is 16px semibold, activity counts are 15px semibold and labels are 12px regular. Dashboard photographer credits have a transparent background at all widths. UI1.G spacing and cover sizes remain intact.
