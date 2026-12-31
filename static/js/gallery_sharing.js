@@ -78,7 +78,13 @@
         await navigator.share({url});
         record();
       } catch (error) {
-        if (error.name !== 'AbortError') gallery.querySelector('.lp-share-result').textContent =
+        if (error.name === 'AbortError') return;
+        if (!gallery.open) {
+          send.hidden = true;
+          gallery.showModal();
+          showQR(false);
+        }
+        gallery.querySelector('.lp-share-result').textContent =
           'Sharing unavailable. Copy the link instead.';
       }
     });
@@ -86,6 +92,10 @@
       .forEach(button => {
         button.setAttribute('aria-haspopup','dialog');
         button.addEventListener('click', () => {
+          if (button.hasAttribute('data-glass-share') && matchMedia('(max-width: 767px)').matches && !send.hidden) {
+            send.click();
+            return;
+          }
           const openQR = !button.hasAttribute("data-nav-share");
           gallery.classList.remove('lp-manual');
           if (!cover.hasAttribute('src') && meta('image')) {
