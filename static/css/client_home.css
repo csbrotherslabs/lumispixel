@@ -166,3 +166,25 @@
     top:auto;bottom:100%;max-height:min(60cqi,55dvh);margin:0 0 4px;
   }
 }
+
+/* Keep the welcome card below the fixed phone header. The logo artwork
+   already includes a transparent inset on the left. */
+@media (max-width: 700px) {
+  .lumis-client-dashboard-page { --client-nav-height: 60px; }
+  .lumis-client-dashboard-page .header {
+    height: var(--client-nav-height);
+    display: grid;
+    align-items: center;
+    padding: 0 14px 0 0;
+  }
+  .lumis-client-dashboard-page .header .header-inner {
+    border-bottom: 0;
+    background: transparent;
+  }
+  .lumis-client-dashboard-page .header .container-fluid { padding-left: 0; }
+  .lumis-client-dashboard-page .header .logo { width: 168px; }
+  .lumis-client-dashboard-page .header .mr_menu_toggle { min-height: 44px; }
+  .lumis-client-dashboard-page .client-hub {
+    padding-top: calc(var(--client-nav-height) + 16px);
+  }
+}

@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.A · Client dashboard phone navbar
+
+2026-12-31 · At 700px and below the fixed dashboard header uses a 60px height, left-aligned branding and a 44px minimum menu target. Keep 16px above the welcome card. Chromium template fixture verified initial and sticky layouts at 320, 360, 390, 430 and 700px and unchanged header measurements at 768 and 1440px. Full application acceptance deferred.
+
 ## UI1.A · Mobile header alignment
 
 2026-12-31 · Aligned the signed-in drawer wordmark and 44px rounded close button with the account card. Retained the existing close handler and keyboard focus target. Five isolated Django tests and Chromium fixture checks at 320, 375, 390, 430 and 768px passed, including both switcher states, alignment and close activation. Application acceptance and consolidated CI pending.
