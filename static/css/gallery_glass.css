@@ -62,15 +62,30 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
   body section.lp-editorial-hero[data-cover-height],body .glass-cover,body .cp-stage:not([hidden]){padding:100px 12px 64px}
   body .cp-stage:not([hidden]){padding-top:14px}
   body .lp-editorial-hero[data-cover-height=immersive]{--gallery-hero-height:90svh}
-  body .lp-glass{padding:clamp(12px,4vw,20px);border-radius:18px;font-size:clamp(12px,3.5vw,15px)}
+  body .lp-glass{
+    padding:clamp(12px,4vw,20px);border-radius:18px;font-size:12px;
+    background:#393435;backdrop-filter:none;-webkit-backdrop-filter:none
+  }
   .glass-credit{white-space:nowrap;gap:4px}
   .glass-credit strong{overflow:hidden;text-overflow:ellipsis}
   .glass-credit img{width:22px;height:22px}
-  body .lp-glass h1{font-size:clamp(24px,8vw,38px);margin:8px 0 12px}
-  .glass-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:clamp(12px,3.5vw,15px);gap:8px}
+  body .lp-glass h1{font-size:clamp(23px,7vw,26px);margin:8px 0 12px}
+  .glass-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px;gap:8px}
+  .lp-glass :is(.glass-meta,.glass-actions) svg{width:12px;height:12px}
+  .lp-glass .glass-description{position:relative;margin-top:22px;font-size:12px;line-height:20px}
+  /* Keep the divider outside the measured two-line text area. */
+  .lp-glass .glass-description::before{
+    content:"";position:absolute;inset:-11px 0 auto;height:1px;background:#ffffff66
+  }
+  .lp-glass .glass-description button{
+    font-size:11px;line-height:16px;padding:0 10px;border-radius:999px;
+    color:white;background:#ffffff24;border:1px solid #ffffff80;text-decoration:none
+  }
+  .lp-glass .glass-description button:is(:hover,:focus-visible){background:#ffffff38}
+  .glass-description button::after{width:5px;height:5px}
   .glass-actions{margin-top:14px;padding-top:12px;border-top:1px solid #ffffff66;gap:12px}
-  .lp-glass .glass-actions button{padding:8px;flex:1;font-size:14px}
-  .lp-glass .glass-actions button+button{flex:0 0 38%;flex-direction:row;padding:0 0 0 10px;font-size:13px}
+  .lp-glass .glass-actions button{padding:8px;flex:1;font-size:11px;min-height:44px}
+  .lp-glass .glass-actions button+button{flex:0 0 38%;flex-direction:row;padding:0 0 0 10px;font-size:11px}
   .glass-actions img{display:none}
   .glass-actions img+svg{display:block}
 }
