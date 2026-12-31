@@ -24,6 +24,7 @@
       <h1>Your moments, found.</h1>
       <p class="lp-search-hero__gallery">{{ gallery.name }}</p>
       <form method="get" role="search" aria-label="Search this gallery">
+        {% if is_photographer_preview %}<input type="hidden" name="preview_search" value="results">{% endif %}
         <label for="results-query">Refine your search</label>
         <div class="lp-search-hero__field"><span aria-hidden="true">✦</span><input id="results-query" type="search" name="q" value="{{ search_query }}" minlength="2" maxlength="200" required><button type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>Search photos</button></div>
       </form>

@@ -49,7 +49,7 @@ from apps.galleries.activity import log_gallery_activity
 from apps.galleries.deletion_guard import delete_studio_photos, require_legacy_selection
 from apps.galleries.storage_cleanup import require_pending_cleanup, dispatch_storage_cleanup_after_commit, enqueue_gallery_storage_cleanup, enqueue_storage_deletions
 from apps.galleries.analytics import gallery_analytics_report, gallery_metrics
-from apps.social_previews.links import gallery_url as canonical_gallery_url, share_url as gallery_share_url
+from apps.social_previews.links import share_url as gallery_share_url
 from apps.galleries.sharing_policy import INITIAL_ACCESS, initialize_access, pending_access
 from apps.galleries.models import AccessToken, Album, AlbumPhoto, DiscountCode, Gallery, GalleryActivity, GalleryAnalyticsEvent, GalleryArchivePolicy, GalleryInvitation, GalleryMultipartUpload, GalleryOrder, GalleryPermission, GalleryPhoto, GalleryPhotoComment, GalleryPhotoCommentReaction, GalleryStorageDeletion, GallerySettings, GalleryStore, ProductVariant, StoreProduct
 from apps.galleries.multipart_uploads import (ALLOWED_CONTENT_TYPES, abort as abort_multipart,
@@ -2512,13 +2512,29 @@ def gallery_preview(request, pk):
     from .tenant_integrity import consistent
     if request.GET.get("thumbnail_refresh") == "1":
         return _client_thumbnail_refresh(request, gallery)
-    photo_page, photos = _paginate_client_gallery_photos(request, gallery)
+    from apps.galleries.preview import preview_context
+    from apps.galleries.views import _semantic_photo_page, _semantic_search_available
+    from apps.galleries.sharing_policy import active
+
+    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
+    search = request.GET.get("preview_search")
+    searchable = active(gallery, permissions, timezone.now()) and _semantic_search_available(gallery)
+    if search:
+        if not searchable:
+            raise Http404
+        if search == "json":
+            from apps.visual_search.semantic_api import _client_semantic
+            return _client_semantic(request, gallery)
+        photo_page, photos, error = _semantic_photo_page(request, gallery)
+        if error is not None:
+            return error
+    else:
+        photo_page, photos = _paginate_client_gallery_photos(request, gallery)
     albums = list(
         consistent(gallery.albums.all()).exclude(visibility=Album.Visibility.HIDDEN)
         .order_by("display_order", "pk")
     )
     photos, albums = _prepare_client_gallery_content(gallery, photos, albums)
-    permissions = GalleryPermission.objects.filter(gallery=gallery).first() or pending_access(gallery)
     gallery_settings = GallerySettings.objects.filter(gallery=gallery).first() or GallerySettings(
         gallery=gallery, gallery_url=gallery.slug
     )
@@ -2535,19 +2551,15 @@ def gallery_preview(request, pk):
         "permissions": permissions,
         "gallery_settings": gallery_settings,
         "access_token": None,
-        "can_favorite": permissions.favorite_photos,
-        "can_download": permissions.download_images,
-        "can_download_gallery": False,
-        "can_download_originals": False,
-        "can_comment": permissions.comment,
-        "can_purchase_prints": bool(permissions.purchase_prints and store),
-        "canonical_gallery_url": canonical_gallery_url(request, gallery.public_id),
-        "stable_gallery_url": gallery_share_url(request, gallery.public_id),
-        "can_share_gallery": permissions.share_gallery,
+        "semantic_search_available": searchable,
+        "search_query": request.GET.get("q", "").strip()[:200],
+        "back_url": request.path,
+        **preview_context(request, gallery, permissions, gallery_settings, store, photo_page, photos),
         "gallery_brand": _client_gallery_brand(gallery),
         "is_photographer_preview": True,
     }
-    return render(request, _client_gallery_template(gallery), context)
+    template = "galleries/semantic_results.html" if search else _client_gallery_template(gallery)
+    return render(request, template, context)
 
 
 @photographer_workspace_required

@@ -2,10 +2,11 @@
 (() => {
   'use strict';
   const viewer = document.querySelector('.lp-viewer');
+  const preview = viewer?.hasAttribute('data-preview-viewer');
   const csrf = viewer?.querySelector('[name=csrfmiddlewaretoken]')?.value;
   const cards = [...document.querySelectorAll('[data-client-photo]')].filter(card =>
-    /^photo-\d+$/.test(card.id) && card.querySelector('[data-photo-export]'));
-  if (!csrf || !cards.length) return;
+    /^photo-\d+$/.test(card.id) && card.querySelector(preview ? '[data-preview-select]' : '[data-photo-export]'));
+  if ((!csrf && !preview) || !cards.length) return;
 
   const start = document.createElement('button');
   start.className = 'lp-pick-start';
@@ -36,7 +37,7 @@
   const pickers = new Map();
   let busy = false, prepared = null, blocked = false;
   const favoriteForm = card => card.querySelector('[data-favorite-form]');
-  const defaults = 'Up to 30 photos · Each prepared JPEG counts as one client download.';
+  const defaults = preview ? 'Preview only · No files or client activity will be saved.' : 'Up to 30 photos · Each prepared JPEG counts as one client download.';
   function update(message) {
     get('strong').textContent = chosen.size + ' of 30 selected';
     status.textContent = message;
@@ -104,6 +105,17 @@
   });
   document.querySelector('[data-close-gallery]')?.addEventListener('click', close);
   window.addEventListener('pageshow', e => { if (e.persisted && !bar.hidden) close(); });
+
+  if (preview) {
+    for (const [button, kind] of [[save, 'downloads'], [send, 'shares'], [star, 'favorites']]) {
+      button.onclick = () => {
+        if (!chosen.size || chosen.size > 30) return;
+        viewer.dispatchEvent(new CustomEvent('lp:preview-batch', {detail:{kind, cards:[...chosen]}}));
+        update('Preview only · ' + chosen.size + ' simulated ' + kind + '.');
+      };
+    }
+    return;
+  }
 
   function local(value) {
     const url = new URL(value, location.href);

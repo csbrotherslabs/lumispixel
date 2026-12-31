@@ -180,6 +180,53 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                     self.page.get_by_role('button', name='Close full view', exact=True).click()
                     expect(dialog).not_to_be_visible()
 
+    def test_workspace_preview_reactions_are_local(self):
+        requests = []
+
+        def track(request):
+            if request.method != 'GET' or request.resource_type in ('xhr', 'fetch'):
+                requests.append(request.url)
+
+        self.page.on('request', track)
+        for design in DESIGNS:
+            for width in (390, 1440):
+                with self.subTest(design=design, width=width):
+                    context = gallery_context()
+                    context.update(
+                        is_photographer_preview=True, gallery_filters_enabled=True,
+                        can_favorite=True, can_comment=True, can_download=True,
+                        preview_share=True, preview_batch=True,
+                        photo_page={'engagement': {
+                            'totals': [('views', 'Views', 17)],
+                            'activities': [('views', 'Viewed', 0), ('favorites', 'Favorites', 0)],
+                        }},
+                    )
+                    context['gallery'].visibility = 'public'
+                    context['photos'][0].thumbnail_url = '/photo.svg'
+                    self.html = render_to_string(f'galleries/designs/{design}.html', context)
+                    self.page.set_viewport_size({'width': width, 'height': 900})
+                    self.page.goto('https://gallery.example.test/')
+                    if design == 'cinematic':
+                        self.page.locator('[data-open-gallery][data-filter="all"]:not([data-favorites-only])').first.click()
+                    card = self.page.locator('[data-client-photo]').first
+                    expect(card.locator('.lp-photo-control')).to_have_count(5)
+                    expect(self.page.locator('[data-view-url],[data-photo-export],[data-photo-panel]')).to_have_count(0)
+                    card.locator('[data-preview-favorite] button').click()
+                    expect(card.locator('[data-favorite-count]')).to_have_text('1')
+                    card.locator('[data-photo-download]:visible').click()
+                    card.locator('[data-comment-toggle]').click()
+                    viewer = self.page.locator('[data-preview-viewer]')
+                    viewer.locator('textarea').fill('Local only')
+                    viewer.locator('[data-preview-comment] button').click()
+                    expect(viewer.locator('[data-comment-thread]')).to_contain_text('Local only')
+                    viewer.locator('[data-viewer-comments-close]').click()
+                    viewer.locator('[data-viewer-share]').click()
+                    self.page.locator('[data-preview-sheet] [value=share]').click()
+                    viewer.locator('[data-photo-lightbox-close]').click()
+                    expect(self.page.locator('[data-total=views]')).to_have_text('17')
+                    expect(self.page.locator('[data-mine=favorites]')).to_have_text('1')
+                    self.assertEqual(requests, [])
+
     def test_unified_reaction_dock_contrast_and_accessibility(self):
         for design in DESIGNS:
             for width in [1440, 390]:

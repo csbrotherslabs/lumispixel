@@ -5,3 +5,7 @@
 <script defer src="{% static 'js/gallery_nav.js' %}"></script>
 {% endif %}
 <link rel="stylesheet" href="{% static 'css/gallery_nav.css' %}">
+{% if is_photographer_preview %}
+<link rel="stylesheet" href="{% static 'css/gallery_preview.css' %}">
+<script src="{% static 'js/gallery_preview.js' %}" defer></script>
+{% endif %}

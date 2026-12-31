@@ -22,7 +22,7 @@ def visibility(prefs):
     return {key: values.get(key, True) is True for key in OPTIONS}
 
 
-def build_toolbar(request, gallery, ready, album_photos, permissions, *, owner=False):
+def build_toolbar(request, gallery, ready, album_photos, permissions, *, owner=False, preview=False):
     flags = visibility(getattr(gallery, "sharing_preferences", None))
     user = getattr(request, "user", None)
     personal = bool(flags["personal"] and getattr(user, "is_authenticated", False) and user.pk)
@@ -46,7 +46,21 @@ def build_toolbar(request, gallery, ready, album_photos, permissions, *, owner=F
     if not selected and request.GET.get("favorites") == "1":
         selected = "favorites"
     filtered = album_photos
-    if personal:
+    if preview:
+        # Preview never reads the photographer's personal activity.
+        selected = ""
+        if personal:
+            mine = dict.fromkeys(conditions, 0)
+            if permissions.comment:
+                mine["comments"] = 0
+            if not permissions.favorite_photos:
+                mine.pop("favorites")
+            if not permissions.download_images:
+                mine.pop("downloads")
+                mine.pop("shares")
+            elif not settings.SOCIAL_PHOTO_EXPORTS_ENABLED or not preference(gallery, "allow_photo_sharing"):
+                mine.pop("shares")
+    elif personal:
         # Never attribute anonymous browsing or a shared invitation's history to this account.
         my_events = events.filter(authenticated_user_id=user.pk)
         my_comments = comments.filter(author_id=user.pk)

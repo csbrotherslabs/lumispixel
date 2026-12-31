@@ -1,8 +1,9 @@
 {% load static %}
 {% with bar=photo_page.engagement %}
 <link rel="stylesheet" href="{% static 'css/gallery_engagement.css' %}?v=albums1">
-<script src="{% static 'js/gallery_engagement.js' %}?v=albums1" defer></script>
+<script src="{% static 'js/gallery_engagement.js' %}?v=preview1" defer></script>
 <div class="lp-engage" data-engagement-toolbar data-active="{{ bar.active }}" {% if story %}id="photographs"{% endif %}>
+  {% if is_photographer_preview %}<div class="pv-note" data-preview-message role="status">Preview mode · Actions are simulated and reset on navigation.</div>{% endif %}
   <div class="le-main">
     <div class="le-albums">
       <nav aria-label="Gallery albums">
@@ -28,9 +29,11 @@
       <button type="button" data-le-panel="activities" aria-controls="le-activities" aria-expanded="{{ bar.active|yesno:'true,false' }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>My activities</button>
       {% endif %}
       </div>
-      {% if can_download_gallery and access_token or can_purchase_prints and access_token %}
+      {% if can_download_gallery and access_token or can_purchase_prints and access_token or preview_batch or preview_store %}
       <details class="le-extra"><summary aria-label="More gallery actions">•••</summary>
         <div class="le-menu">
+          {% if preview_batch %}<a href="#preview" data-preview-action="Download gallery">Download gallery</a>{% endif %}
+          {% if preview_store %}<a href="#preview" data-preview-action="Shop prints">Shop prints</a>{% endif %}
           {% if can_download_gallery %}<a href="{% url 'galleries:client_gallery_download_all' access_token %}">Download gallery</a>{% endif %}
           {% if can_purchase_prints %}<a href="{% url 'galleries:client_gallery_print_store' access_token %}">Shop prints</a>{% endif %}
         </div>

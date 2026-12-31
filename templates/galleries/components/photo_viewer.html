@@ -1,4 +1,4 @@
-<dialog class="lp-photo-lightbox lp-viewer" data-photo-lightbox data-linked-photo="{{ photo_page.linked_photo|default:'' }}" data-share-url="{% firstof canonical_gallery_url stable_gallery_url %}" data-photographer-website="{{ gallery.photographer.gallery_website_url }}" {% if request.user.is_authenticated %}data-can-like-comments{% endif %} aria-label="Photo viewer">{% csrf_token %}
+<dialog class="lp-photo-lightbox lp-viewer" data-photo-lightbox {% if is_photographer_preview %}data-preview-viewer{% endif %} data-linked-photo="{{ photo_page.linked_photo|default:'' }}" data-share-url="{% firstof canonical_gallery_url stable_gallery_url %}" data-photographer-website="{{ gallery.photographer.gallery_website_url }}" {% if request.user.is_authenticated and not is_photographer_preview %}data-can-like-comments{% endif %} aria-label="Photo viewer">{% csrf_token %}
   <header class="lp-viewer__toolbar">
     <div class="lp-viewer__download-group" data-viewer-download-group hidden>
     <details class="lp-viewer-download-menu"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Download</span></summary><div class="lp-viewer-download-options">
@@ -23,12 +23,25 @@
     </section>
     <aside id="viewer-comments" class="lp-viewer__comments" hidden aria-label="Photo comments"><header><h2>Comments <span class="lp-comment-total" data-viewer-thread-count>0</span></h2><button type="button" data-viewer-comments-close aria-label="Close comments">×</button></header><div data-viewer-thread></div></aside>
   </div>
-  <footer class="lp-viewer__toolbar lp-viewer__footer">{% if can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<button type="button" data-viewer-share aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg><span>Share photo</span><span data-viewer-share-count hidden>0</span></button>{% endif %}    <button type="button" data-viewer-favorite hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Favorite</span> <span data-viewer-favorite-count>0</span></button>
+  <footer class="lp-viewer__toolbar lp-viewer__footer">{% if preview_share or can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<button type="button" data-viewer-share aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg><span>Share photo</span><span data-viewer-share-count hidden>0</span></button>{% endif %}    <button type="button" data-viewer-favorite hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Favorite</span> <span data-viewer-favorite-count>0</span></button>
     <button type="button" data-viewer-comments hidden aria-expanded="false" aria-controls="viewer-comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.4 9.4 0 0 1-4-.9L3 21l1.7-4.6A8.5 8.5 0 1 1 21 11.5Z"/></svg><span>Comments</span> <span data-viewer-comment-count>0</span></button>
 <span role="status" data-viewer-status></span></footer>
-  {% if can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}{% include "galleries/components/photo_share.html" %}{% endif %}
+  {% if is_photographer_preview %}<small class="pv-note" data-preview-message>Preview mode · Changes reset on navigation.</small>{% elif can_share_gallery or can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}{% include "galleries/components/photo_share.html" %}{% endif %}
 </dialog>
 {% load static %}
-{% if can_download and not is_photographer_preview and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>
+{% if is_photographer_preview %}
+<dialog class="lp-share lp-share-photo" data-preview-sheet aria-labelledby="pv-title">
+  <form method="dialog" class="lp-share-content">
+    <div class="lp-share-head">
+      <h2 id="pv-title">Share photo</h2>
+      <button class="lp-share-x" value="cancel" aria-label="Close preview">×</button>
+    </div>
+    <p>Preview mode · No files or links will be sent or copied.</p>
+    <button class="lp-share-btn lp-primary" value="share">Share photo</button>
+    {% if preview_share %}<button class="lp-share-btn lp-link" value="copy">Copy link</button>{% endif %}
+  </form>
+</dialog>
+{% endif %}
+{% if can_download and not photo_exports_disabled and gallery.sharing_preferences.allow_photo_sharing != False %}{% if not is_photographer_preview %}<script src="{% static 'js/client_photo_share.js' %}" defer></script>{% endif %}
 <link rel="stylesheet" href="{% static 'css/photo_selection.css' %}">
-<script src="{% static 'js/photo_selection.js' %}" defer></script>{% endif %}
+<script src="{% static 'js/photo_selection.js' %}?v=preview1" defer></script>{% endif %}

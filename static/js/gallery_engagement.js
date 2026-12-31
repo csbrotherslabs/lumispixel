@@ -114,6 +114,7 @@
   });
   let timer, version = 0;
   async function refresh() {
+    if (document.querySelector("[data-preview-viewer]")) return;
     if (!bar.querySelector('.le-dark:not(#le-album-list):not([hidden])')) return;
     const id = ++version;
     const url = new URL(location.href);

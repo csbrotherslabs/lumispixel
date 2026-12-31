@@ -1,0 +1,13 @@
+.pv-badge,.pv-note{font:600 12px/1.4 system-ui,sans-serif;background:#fff4db;color:#70490c;text-align:center}
+.pv-badge{padding:4px 8px;border-radius:20px;white-space:nowrap}
+.pv-note{display:block;padding:6px 10px;border-radius:12px}
+.lp-viewer .pv-note{flex:none;border-radius:0;background:#28292e;color:#f5deae}
+[data-preview-viewer] [data-comment-thread] p{padding:10px 12px;overflow-wrap:anywhere}
+[data-client-photo][hidden]{display:none!important}
+@media(max-width:450px){
+  .lp-gallery-nav:has(.pv-badge){padding-inline:8px;gap:4px}
+  .lp-gallery-nav .pv-badge{font-size:10px;padding:4px 6px}
+  .lp-gallery-nav:has(.pv-badge) .lp-gallery-brand{font-size:16px;gap:4px}
+  .lp-gallery-nav:has(.pv-badge) .lp-gallery-nav-share{margin:0;padding:0}
+  .lp-gallery-nav:has(.pv-badge) .lp-gallery-nav-share span{display:none}
+}

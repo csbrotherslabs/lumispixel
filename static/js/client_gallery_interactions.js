@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (document.querySelector("[data-preview-viewer]")) return;
 
   function updateCount(node, value) {
     if (!node) return;
