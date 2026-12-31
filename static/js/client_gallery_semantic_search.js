@@ -41,7 +41,11 @@
     section.addEventListener('pointerleave', () => {
       if (!section.contains(document.activeElement) && !input.value && !status.textContent) closeSearch();
     });
-    toggle.addEventListener('focus', () => { if (!returningFocus) openSearch(); });
+    // Keep the touch target stable until click. Expanding on pointer focus
+    // can move the icon between the emulated mouse down and up events.
+    toggle.addEventListener('focus', () => {
+      if (!returningFocus && toggle.matches(':focus-visible')) openSearch();
+    });
     toggle.addEventListener('click', () => openSearch(true));
     section.querySelector('[data-semantic-dismiss]').addEventListener('click', () => closeSearch(true));
     section.addEventListener('keydown', event => {
