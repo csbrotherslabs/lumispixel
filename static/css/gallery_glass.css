@@ -11,7 +11,8 @@ body .cp-stage .cp-albums{flex:none}
 body .lp-glass{
   align-self:flex-start;box-sizing:border-box;position:relative;z-index:2;width:min(100%,650px);min-width:0;
   background:linear-gradient(120deg,rgba(39,29,32,.30),rgba(50,39,38,.30));color:white;text-align:left;
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(18px) brightness(55%);
+  backdrop-filter:blur(18px) brightness(55%);
   border:1px solid rgba(255,255,255,.30);border-radius:24px;padding:24px 30px;
   box-shadow:0 6px 28px #170b101a;font:400 16px/1.35 Arial,sans-serif;
   letter-spacing:normal;text-transform:none;overflow-wrap:anywhere
@@ -34,7 +35,7 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
 .lp-glass dialog{margin:auto;width:min(78vw,460px);max-height:70svh;border:0;border-radius:16px;padding:20px;color:#251c20;font:22px/1.3 Georgia,serif}
 .lp-glass dialog::backdrop{background:#13101588}
 .lp-glass dialog button{float:right;color:inherit;background:none;border:0;font-size:26px;width:44px;height:44px;cursor:pointer}
-.glass-meta{font-size:14px;flex-wrap:wrap;gap:10px 20px}
+.glass-meta{font-size:14px;font-weight:500;flex-wrap:wrap;gap:10px 20px}
 .lp-glass svg{width:19px;height:19px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .lp-glass .glass-description{--description-lines:4;margin-top:10px;font:14px/1.55 Arial,sans-serif;overflow-wrap:anywhere}
 .glass-description #gallery-description{white-space:pre-line;font:inherit;letter-spacing:normal}
@@ -64,7 +65,7 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
   body .lp-editorial-hero[data-cover-height=immersive]{--gallery-hero-height:90svh}
   body .lp-glass{
     padding:clamp(12px,4vw,20px);border-radius:18px;font-size:12px;
-    background:rgba(57,52,53,.30);backdrop-filter:none;-webkit-backdrop-filter:none
+    background:rgba(57,52,53,.30)
   }
   .glass-credit{white-space:nowrap;gap:4px}
   .glass-credit strong{overflow:hidden;text-overflow:ellipsis}
