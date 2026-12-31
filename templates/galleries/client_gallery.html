@@ -15,10 +15,17 @@
 <link rel="stylesheet" href="{% static 'css/gallery_pagination.css' %}"><link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/client_photo_viewer.css' %}">
 <script src="{% static 'js/client_photo_viewer.js' %}" defer></script>
 <link rel="stylesheet" href="{% static 'css/gallery_sharing.css' %}">
-<script src="{% static 'js/gallery_sharing.js' %}?v=glass1" defer></script>{% load static %}<link rel="stylesheet" href="{% static 'css/gallery_glass.css' %}">
-<script defer src="{% static 'js/gallery_glass.js' %}"></script></head>
+<script src="{% static 'js/gallery_sharing.js' %}" defer></script></head>
 <body class="lp-client-gallery" style="--gallery-accent: {{ gallery_settings.accent_color }};">
-  <header class="glass-cover" data-cover-fit="{{ gallery.cover_fit|default:'cover' }}"{% if gallery.cover_image %} data-gallery-cover-zoom="{{ gallery.cover_zoom|default:100 }}" data-cover-source="{{ gallery.cover_desktop_url }}" data-cover-mobile="{{ gallery.cover_mobile_url }}" style="background-position:{{ gallery.cover_position_x|default_if_none:50 }}% {{ gallery.cover_position_y|default_if_none:50 }}%"{% elif photos %} style="background-image:url('{{ photos.0.delivery_url }}')"{% endif %}>{% include "galleries/components/glass_hero.html" with fallback=True %}</header><script defer src="{% static 'js/gallery_cover_zoom.js' %}"></script>
+  <header class="lp-client-gallery__hero">
+    <div>
+      <span class="lp-client-gallery__eyebrow">Private gallery</span>
+      <h1>{{ gallery.name }}</h1>
+      {% include "galleries/components/studio_home.html" with name=gallery_brand url=gallery.photographer.gallery_website_url only %}
+      {% if gallery.description %}<p>{{ gallery.description }}</p>{% endif %}
+      {% if invitation %}<small>Shared with {{ invitation.client_name }}</small>{% endif %}
+    </div>
+  </header>
 
   <main class="lp-client-gallery__main">
     {% include "galleries/components/semantic_search.html" %}
