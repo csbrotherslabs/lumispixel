@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1 · Consolidated acceptance (PR #1231)
+
+The 17 isolated local check groups passed on ce698b69, including 77 card layouts, 66 credit checks, 20 sharing and QR contexts, 15 semantic search cases and ten footer widths. The floating button matched its baseline at four widths. These checks use synthetic fixtures and Chromium.
+
+Initial semantic CI exposed two obsolete expectations. Check both edges of the expanded form against the dock and verify the floating toggle returns on dismissal. Clearing a pending request must abort it, reject stale results and disable empty submission until a valid query is entered. All seven client search browser cases passed in isolation after the test update. Application code is unchanged. Verify the latest PR checks before sign-off. No merge or deployment approved.
+
 ## UI1.F · Client dashboard footer
 
 Dashboard-only styles in client_home.css refine typography, rules and icons. The shared client footer markup, desktop structure and accordion behavior remain intact. Keep the dashboard stylesheet version in sync when updating it.
