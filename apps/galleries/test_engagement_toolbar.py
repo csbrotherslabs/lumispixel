@@ -66,3 +66,24 @@ class EngagementToolbarTests(TestCase):
         self.assertFalse(page.engagement["totals"])
         self.assertFalse(page.engagement["activities"])
         self.assertFalse(page.engagement["active"])
+
+    def test_large_gallery_paging_has_bounded_query_count(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .views import CLIENT_GALLERY_PAGE_SIZE
+
+        self.event(self.first, self.photos[0])
+        self.page(self.first)  # Resolve cached gallery preferences.
+        with CaptureQueriesContext(connection) as baseline:
+            self.page(self.first)
+        GalleryPhoto.objects.bulk_create([
+            GalleryPhoto(gallery=self.gallery, photographer=self.gallery.photographer,
+                         original_name=f"frame-{i}.jpg", status="completed", is_visible=True)
+            for i in range(2000)
+        ], batch_size=250)
+        with CaptureQueriesContext(connection) as large:
+            page, photos = self.page(self.first, page=2)
+        self.assertEqual(page.paginator.count, 2003)
+        self.assertEqual(len(photos), CLIENT_GALLERY_PAGE_SIZE)
+        self.assertLessEqual(len(large), len(baseline))
+        self.assertEqual(self.page(self.first, activity="views")[1], [self.photos[0]])

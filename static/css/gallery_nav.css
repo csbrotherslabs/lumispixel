@@ -95,10 +95,12 @@ html:has(.lp-gallery-nav) {scroll-padding-top:72px}
 .lp-gallery-empty svg {width:32px;height:32px;opacity:.65}
 .lp-gallery-empty strong {font-size:20px;font-weight:650}
 .lp-gallery-empty span {max-width:42ch}
-body:has(.lp-gallery-empty) .lp-editorial-hero:not([data-cover-source]):not([style*="background-image"]) {
+body:has(.lp-gallery-empty) :is(.lp-editorial-hero,.glass-cover):not([data-cover-source]):not([style*="background-image"]) {
   height:auto;min-height:clamp(280px,36svh,400px);
 }
 .ms-grid:has(.ms-empty) {column-count:1}
 body :is(.sf-empty,.story-empty,.ms-empty,.cp-empty,.lp-client-gallery__empty):has(.lp-gallery-empty) {
   grid-column:1/-1;padding:16px 0;min-width:0;
 }
+
+.lp-photographer-footer { overflow-wrap: anywhere; }

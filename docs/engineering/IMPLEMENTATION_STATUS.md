@@ -2,6 +2,10 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## SS1.F.1–F.6 · Gallery modernization and smart social sharing
+
+2026-12-30 · feature/ss1-b-gallery-photo-sharing. Stabilized distinct navigation, hero share and QR controls, compact desktop covers, long mobile credits and empty galleries. Updated regression coverage for delivery, gallery management, permissions, ownership and sharing. See [local checks and rollback](SS1-B-release.md). Physical-device handoff, final acceptance, hosted CI and merge remain pending. Prior SS1 authorizations below apply to earlier work only.
+
 ## SS1.K.1 · Pre-merge qualification
 
 The owner reported 148 SS1 checks and 22 existing gallery integration tests passing on the SS1 checkout. CI is authorized for the SS1 pull request against dev only. Verify the PostgreSQL suite, system checks, migration drift, browser regressions and all other applicable gates on the latest candidate. The local counts do not establish CI success. Merge, rollout and feature activation require separate approval. See [release checks and rollback](SS1-K-release.md).

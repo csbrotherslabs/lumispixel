@@ -1,9 +1,11 @@
 """Explicit Chromium gate. Run separately with config.settings_test on a local test database."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.db import connections
 from django.test import Client, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
@@ -199,7 +201,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                     self.assertNotIn("owned.jpg", tile.text_content())
                 self.submit_form(owner, "Remove an album" if kind == "albums" else "Remove selected photos")
                 self.assertIn(label, owner.locator("#gallery-deletion").inner_text())
-                self.assertTrue(owner.locator(".gd-status").is_visible())
+                self.assertTrue(owner.locator(".gd-timeline").is_visible())
                 self.submit_form(owner, "Approve deletion")
                 studio = self.visit(browser, self.studio, self.studio_url)
                 self.assertIn(label, studio.locator("#gallery-deletion").inner_text())
@@ -338,7 +340,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
                 else:
                     self.ownership_action(studio, "Approve and execute")
             guest.reload()
-            self.assertIn("You are a registered client owner", guest.locator(".gd-shell").inner_text())
+            self.assertEqual(guest.locator(".gd-shell .gallery-role--owner").inner_text(), "Owner")
             browser.close()
         self.assertEqual(self.errors, [])
         self.gallery.refresh_from_db()
@@ -422,7 +424,7 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertTrue(guest.locator("#remove-access").is_visible())
             self.assertEqual(guest.locator("#gallery-deletion").count(), 0)
             toggle = owner.locator(".gallery-options summary")
-            owner.locator(".client-gallery-name").first.click()
+            owner.locator(".client-gallery-name").first.click(position={"x": 2, "y": 5})
             self.assertFalse(owner.locator(".gallery-options__list").first.is_visible())
             toggle.press("Enter")
             owner.keyboard.press("Tab")
@@ -449,26 +451,33 @@ class DeletionBrowserTests(DeletionFixtures, StaticLiveServerTestCase):
             self.assertEqual(owner.locator("dialog:modal").count(), 0)
             owner.get_by_role("link", name="View gallery details", exact=True).click()
             self.assertTrue(owner.url.endswith("#gallery-details"))
-            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Viewing access"])
+            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photos", "Invited", "Access"])
+            self.assertEqual(owner.locator("#gallery-details .gallery-byline strong").inner_text(), "studio@example.test")
             profile = self.gallery.photographer
-            type(profile).objects.filter(pk=profile.pk).update(business_name="Test Portrait Studio")
+
+            def rename_studio():
+                try:
+                    return type(profile).objects.filter(pk=profile.pk).update(business_name="Test Portrait Studio")
+                finally:
+                    connections.close_all()
+
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                self.assertEqual(executor.submit(rename_studio).result(), 1)
             owner.reload()
-            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photographer", "Studio name", "Viewing access"])
-            self.assertEqual(owner.locator("#gallery-details dd").nth(1).inner_text(), "Test Portrait Studio")
+            self.assertEqual(owner.locator("#gallery-details dt").all_text_contents(), ["Photos", "Invited", "Access"])
+            self.assertEqual(owner.locator("#gallery-details .gallery-byline strong").inner_text(), "Test Portrait Studio")
             self.assertEqual(owner.locator(".oa-panel[open]").count(), 0)
-            self.assertEqual(owner.locator(".oa-overview.lp-card > #oa-title + #gallery-details").count(), 1)
+            self.assertEqual(owner.locator(".oa-overview.lp-card > .oa-heading:has(#oa-title) + #gallery-details").count(), 1)
             self.assertEqual(owner.locator(".oa-overview + .oa-management.lp-card #transfer-ownership").count(), 1)
-            back = owner.get_by_role("link", name="Back to All Galleries")
+            back = owner.get_by_role("link", name="View all galleries")
             self.assertTrue(back.is_visible())
             self.assertEqual(back.get_attribute("href"), library)
-            # Anchor navigation can scroll between Playwright calls. Compare both
-            # viewport coordinates in one layout snapshot after fonts are ready.
             owner.evaluate("document.fonts.ready.then(() => true)")
-            bounds = back.evaluate("""link => ({
-                bottom: link.getBoundingClientRect().bottom,
-                title: document.getElementById('oa-title').getBoundingClientRect().top
-            })""")
-            self.assertLessEqual(bounds["bottom"], bounds["title"])
+            self.assertTrue(back.evaluate("""link => {
+                const a = link.getBoundingClientRect();
+                const b = document.getElementById('oa-title').getBoundingClientRect();
+                return a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom;
+            }"""))
             owner.goto(self.live_server_url + library)
             owner.locator(".gallery-options summary").click()
             with owner.expect_navigation(wait_until="domcontentloaded"):

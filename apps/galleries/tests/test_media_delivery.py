@@ -29,7 +29,8 @@ class SignedMediaUrlTests(SimpleTestCase):
         )
         self.assertEqual(query["expires"], ["1700000900"])
 
-        payload = f"{parsed.path}\n1700000900".encode()
+        self.assertEqual(query["variant"], ["original"])
+        payload = f"{parsed.path}\n1700000900\noriginal".encode()
         digest = hmac.new(b"test-media-secret", payload, hashlib.sha256).digest()
         expected = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
         self.assertEqual(query["signature"], [expected])

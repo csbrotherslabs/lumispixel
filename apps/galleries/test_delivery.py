@@ -122,7 +122,8 @@ class ClientGalleryDeliveryTests(TestCase):
         self.assertContains(response, "Moments That Matter")
         self.assertContains(response, "A wedding day told as a story.")
         self.assertContains(response, "We will cherish these forever.")
-        self.assertContains(response, "Download Gallery")
+        download = reverse("galleries:client_gallery_download_all", args=[self.raw_token])
+        self.assertContains(response, f'href="{download}">Download gallery</a>')
         self.assertContains(response, "Copy Link")
         self.assertContains(response, "Download QR")
 
@@ -134,11 +135,11 @@ class ClientGalleryDeliveryTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "galleries/designs/masonry.html")
-        self.assertContains(response, "Download Gallery")
+        download = reverse("galleries:client_gallery_download_all", args=[self.raw_token])
+        self.assertContains(response, f'href="{download}">Download gallery</a>')
         self.assertContains(response, "Copy Link")
         self.assertContains(response, "Download QR")
-        self.assertContains(response, 'data-density')
-        self.assertContains(response, 'value="4"')
+        self.assertContains(response, '<input type="range" min="2" max="6" value="4" aria-label="Grid columns">', html=True)
 
     def test_cinematic_design_uses_cinematic_production_template(self):
         self.gallery.design_template = Gallery.DesignTemplate.CINEMATIC

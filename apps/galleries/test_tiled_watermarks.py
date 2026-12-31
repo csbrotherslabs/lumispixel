@@ -355,8 +355,8 @@ class TiledWatermarkBrowserTests(SimpleTestCase):
                         expect(toolbar).to_have_count(1)
                         self.assertLessEqual(toolbar.evaluate('el => el.scrollWidth'), width)
                     if width == 1440:
-                        self.assertLessEqual(dialog.locator('[data-viewer-comments]').bounding_box()['height'], 34)
-                        expect(dialog.locator('[data-viewer-comments] svg')).to_have_css('width', '14px')
+                        self.assertEqual(dialog.locator('[data-viewer-comments]').bounding_box()['height'], 44)
+                        expect(dialog.locator('[data-viewer-comments] svg')).to_have_css('width', '18px')
                     self.page.route('**/comment/', lambda route: route.fulfill(json={
                         'comment_count': 1, 'comment': {'id': 21, 'author': 'Test client', 'body': 'Beautiful moment'}}))
                     self.page.route('**/favorite/', lambda route: route.fulfill(json={'favorited': True, 'favorite_count': 13}))

@@ -96,3 +96,9 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
   .glass-credit strong{white-space:normal}
 }
 body .cp-stage .cp-shade{background:linear-gradient(0deg,#08080a99,transparent 54%,#08080a38)}
+
+/* Leave room for the scroll affordance and let expanded descriptions grow. */
+@media (min-width: 769px) {
+  body section.lp-editorial-hero[data-cover-height="compact"] { padding-block: 32px 56px; }
+  body .lp-editorial-hero[data-cover-height="compact"] .lp-glass h1 { font-size: clamp(34px, 4vw, 44px); }
+}

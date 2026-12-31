@@ -88,7 +88,7 @@
           'Sharing unavailable. Copy the link instead.';
       }
     });
-    document.querySelectorAll('[data-nav-share],[data-client-qr-open],[data-qr-open]')
+    document.querySelectorAll('[data-nav-share],[data-glass-share],[data-client-qr-open],[data-qr-open]')
       .forEach(button => {
         button.setAttribute('aria-haspopup','dialog');
         button.addEventListener('click', () => {
@@ -96,7 +96,7 @@
             send.click();
             return;
           }
-          const openQR = !button.hasAttribute("data-nav-share");
+          const openQR = button.matches('[data-client-qr-open],[data-qr-open]');
           gallery.classList.remove('lp-manual');
           if (!cover.hasAttribute('src') && meta('image')) {
             cover.hidden = false;

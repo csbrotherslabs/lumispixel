@@ -28,7 +28,8 @@ class SharingInterfaceTests(SimpleTestCase):
         cls.jpeg = buffer.getvalue()
 
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
-                download=True, file_sharing=True, target="", accent="#285B44", signed_in=False, empty=False, cover=True):
+                download=True, file_sharing=True, target="", accent="#285B44", signed_in=False, empty=False, cover=True,
+                matrix=False, preview=False):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
         request = RequestFactory().get("/")
         stable = share_url(request, key)
@@ -46,6 +47,14 @@ class SharingInterfaceTests(SimpleTestCase):
                    access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
                    csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
                    photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
+        if matrix:
+            gallery.name = "Portraits " * 18
+            gallery.description = "An extended celebration with family and friends. " * 24 + "Final line."
+            ctx.update(gallery_brand="Studio" * 24, is_photographer_preview=preview,
+                       preview_share=preview, can_share_gallery=not preview,
+                       albums=[Record(pk=i, name=f"Reception {i}", photo_count=i) for i in range(1, 9)])
+            ctx["photo_page"].engagement = dict(totals=[("views", "Views", 1000000)],
+                                                activities=[("views", "Viewed", 0)])
         if empty:
             ctx.update(photos=[], gallery_photo_total=0, albums=[])
         if signed_in:
@@ -111,7 +120,8 @@ class SharingInterfaceTests(SimpleTestCase):
                     trigger = p.locator("[data-nav-share]")
                     self.assertEqual(trigger.count(), 1)
                     self.assertEqual(p.locator("[data-client-qr-open]:visible,[data-qr-open]:visible").count(),
-                                     0 if name == "cinematic" else 1)
+                                     1)
+                    self.assertEqual(p.locator("[data-glass-share]").count(), 1)
                     trigger.click()
                     self.fits(p, "[data-gallery-panel]")
                     self.assertEqual(p.locator(".lp-share-gallery").evaluate(
@@ -178,7 +188,7 @@ class SharingInterfaceTests(SimpleTestCase):
         self.assertEqual(p.evaluate("copied"), [self.canonical + "?photo=4"])
         p.keyboard.press("Escape")
         p.keyboard.press("Escape")
-        p.locator("[data-qr-open]:visible").first.click()
+        p.locator("[data-client-qr-open]").click()
         self.assertEqual(p.locator("[data-copy-gallery]").evaluate("el=>getComputedStyle(el).color"), "rgb(0, 0, 0)")
 
     def test_photo_only_cancel_and_reopen(self):
@@ -324,6 +334,49 @@ class SharingInterfaceTests(SimpleTestCase):
             self.assertEqual(png.get_attribute("download"), "gallery-qr.png")
             self.assertEqual(svg.get_attribute("download"), "gallery-qr.svg")
             p.close()
+
+    def test_responsive_hero_preview_and_album_matrix(self):
+        for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):
+            for preview in (False, True):
+                p, _ = self.display(name, 390, matrix=True, preview=preview)
+                hero = p.locator(".lp-glass")
+                toggle = hero.locator(".glass-description button")
+                for width in (320, 375, 390, 430, 768, 1024, 1440):
+                    with self.subTest(design=name, preview=preview, width=width):
+                        p.set_viewport_size({"width": width, "height": 900})
+                        p.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                        self.assertTrue(hero.evaluate("""el => {
+                          const rect = el.getBoundingClientRect();
+                          return rect.left >= 0 && rect.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
+                        }"""))
+                        self.assertEqual(hero.evaluate("el => getComputedStyle(el).backdropFilter"),
+                                         "blur(18px) brightness(0.55)")
+                        self.assertTrue(hero.locator(".glass-title").is_enabled())
+                        self.assertTrue(toggle.is_visible())
+                        lines = hero.locator(".glass-description").evaluate(
+                            "el => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)")
+                        self.assertLessEqual(lines, (2 if width < 768 else 4) + .1)
+                        self.assertEqual(hero.locator("[data-glass-share]").count(), int(not preview))
+                p.set_viewport_size({"width": 375, "height": 844})
+                hero.locator(".glass-title").click()
+                self.assertEqual(hero.locator("dialog strong").text_content(), "Portraits " * 18)
+                p.keyboard.press("Escape")
+                toggle.click()
+                self.assertEqual(toggle.get_attribute("aria-expanded"), "true")
+                self.assertTrue(hero.locator("#gallery-description").text_content().endswith("Final line."))
+                toggle.press("Enter")
+                self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+                if name == "cinematic":
+                    p.locator('[data-open-gallery][data-filter="all"]').first.click()
+                albums = p.locator('[data-le-panel="albums"]')
+                albums.click()
+                self.assertEqual(p.locator("#le-album-list a").count(), 8)
+                self.assertTrue(p.locator("#le-album-list").evaluate("el => el.scrollWidth > el.clientWidth"))
+                p.locator('[data-le-panel="engagement"]').click()
+                self.assertFalse(p.locator("#le-album-list").is_visible())
+                self.assertTrue(p.locator("#le-engagement").is_visible())
+                self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 376)
+                p.close()
 
     def test_empty_gallery_without_cover(self):
         for design in ("standard_filterable", "story", "masonry", "client_gallery"):

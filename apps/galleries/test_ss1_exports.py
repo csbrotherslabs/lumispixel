@@ -115,6 +115,55 @@ class PhotoSharingTests(ExportFixture, TestCase):
         self.assertEqual(self.export().status_code, 403)
         self.assertCountEqual(self.events.values_list("related_photo_id", flat=True), ids)
 
+    def test_large_archive_spills_to_disk_and_releases_stream(self):
+        self.config.download_limit = 2
+        self.config.save(update_fields=["download_limit"])
+        ids = [self.photo.pk, self.second_photo().pk]
+        part = b"x" * (4 * 1024 * 1024 + 1)
+        from tempfile import SpooledTemporaryFile
+
+        streams = []
+
+        def capture_stream(**kwargs):
+            streams.append(SpooledTemporaryFile(**kwargs))
+            self.addCleanup(streams[-1].close)
+            return streams[-1]
+
+        with patch("apps.galleries.photo_sharing.SpooledTemporaryFile", side_effect=capture_stream), patch(
+            "apps.galleries.photo_sharing.sharing_copy", side_effect=lambda *a, **kw: BytesIO(part)
+        ):
+            response = self.batch(ids)
+        self.assertEqual(response.status_code, 200)
+        stream, = streams
+        self.assertTrue(stream._rolled)
+        self.assertGreater(sum(map(len, response.streaming_content)), len(part) * 2)
+        self.assertTrue(stream.closed)
+
+    def test_thirty_photo_export_and_idempotent_handoff(self):
+        from .analytics import gallery_analytics_report
+
+        self.config.download_limit = 30
+        self.config.save(update_fields=["download_limit"])
+        ids = [self.photo.pk] + [self.second_photo().pk for _ in range(29)]
+        operation = uuid4()
+        response = self.batch(ids, operation)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Downloads-Remaining"], "0")
+        with ZipFile(BytesIO(b"".join(response.streaming_content))) as archive:
+            self.assertEqual(len(archive.infolist()), 30)
+            self.assertIsNone(archive.testzip())
+        self.assertCountEqual(self.events.values_list("related_photo_id", flat=True), ids)
+        shares = GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share")
+        self.assertFalse(shares.exists())
+        for _ in range(2):
+            report = self.client.post(self.endpoint, {
+                "action": "report_share", "receipt": response["X-Photo-Receipt"], "photo_ids": ids,
+            }, HTTP_X_PHOTO_EXPORT=str(operation))
+            self.assertEqual(report.json()["counts"], {str(pk): 1 for pk in ids})
+        self.assertEqual(self.events.count(), 30)
+        self.assertEqual(shares.count(), 30)
+        self.assertEqual(gallery_analytics_report(gallery=self.gallery)["photo_sharing"]["total"], 30)
+
     def test_batch_limit_and_invalid_selection_before_render(self):
         pk = self.photo.pk
         with patch("apps.galleries.photo_sharing.sharing_copy", side_effect=AssertionError):
@@ -149,7 +198,7 @@ class PhotoSharingTests(ExportFixture, TestCase):
         operation = uuid4()
         response = self.batch(ids, operation)
         receipt = response["X-Photo-Receipt"]
-        response.close()
+        self.assertTrue(b"".join(response.streaming_content))
         shares = GalleryAnalyticsEvent.objects.filter(gallery=self.gallery, event_type="share")
         self.assertFalse(shares.exists())
 
@@ -174,7 +223,7 @@ class PhotoSharingTests(ExportFixture, TestCase):
         operation = uuid4()
         response = self.export(operation=operation)
         receipt = response["X-Photo-Receipt"]
-        response.close()
+        self.assertTrue(b"".join(response.streaming_content))
         body = {"action": "report_share", "receipt": receipt, "photo_ids": [self.photo.pk]}
         self.assertEqual(self.client.post(self.endpoint, body, HTTP_X_PHOTO_EXPORT=str(uuid4())).status_code, 403)
         self.policy.download_images = False

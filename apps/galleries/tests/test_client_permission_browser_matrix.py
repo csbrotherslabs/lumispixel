@@ -182,7 +182,10 @@ class ClientPermissionBrowserMatrixTests(StaticLiveServerTestCase):
         self.assertIsNone(download_info.value.failure())
         viewer.get_by_role("button", name="Close full view", exact=True).click()
         expect(viewer).not_to_be_visible()
-        self.assertTrue(self.page.get_by_text("Download Gallery", exact=False).first.is_visible())
+        self.page.get_by_label("More gallery actions").click()
+        bulk = self.page.get_by_role("link", name="Download gallery", exact=True)
+        expect(bulk).to_be_visible()
+        expect(bulk).to_have_attribute("href", self.zip_path)
         self.assertTrue(self.page.locator("[data-client-qr-open]").first.is_visible())
 
     def test_each_disabled_permission_hides_its_control_and_blocks_direct_endpoint(self):
