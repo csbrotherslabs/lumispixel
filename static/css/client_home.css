@@ -69,7 +69,8 @@
     width:60px;height:60px;flex-basis:60px;border:2px solid white;border-radius:50%;
     box-shadow:0 0 0 1px #ebd8d2,0 3px 8px #53201a12;
   }
-  .client-home .client-hub__identity #client-dashboard-title {font-size:20px;line-height:1.15;letter-spacing:-.035em}
+  .client-home .client-hub__identity #client-dashboard-title {font-size:16px;line-height:1.15;letter-spacing:-.02em}
+  .client-home #client-dashboard-title > strong {font-weight:600}
   .client-home #client-dashboard-title > span {display:block;font-size:13px;font-weight:500;line-height:1.5;color:#655853;letter-spacing:0}
   .client-home .client-hub__identity p {display:none}
   .home-stats {
@@ -78,11 +79,11 @@
   }
   .client-home .home-stats a {
     min-width:0;gap:8px;padding:12px 9px;border:1px solid #e3dad6;border-radius:13px;
-    background:white;font-size:12px;line-height:1.35;color:#605854;
+    background:white;font-size:12px;font-weight:400;line-height:1.35;color:#605854;
   }
   .client-home .home-stats a:is(:hover,:focus-visible) {border-color:#bd7774;background:#fffbfa}
   .home-stats a>span {display:flex;flex-direction:column-reverse;gap:2px;overflow-wrap:anywhere}
-  .home-stats strong {font-size:18px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+  .home-stats strong {font-size:15px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
   .home-stats i {width:36px;height:36px;font-size:16px;border-radius:10px}
   /* Match the two activity columns. Expanded panels span the whole row. */
   .home-discovery {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;gap:9px}
@@ -138,12 +139,34 @@
 
 }
 @media(max-width:370px){
-  .client-home .home-stats a {padding:10px 6px;gap:5px;font-size:11px}
+  .client-home .home-stats a {padding:10px 6px;gap:5px}
   .home-stats i {width:30px;height:30px}
   .client-home .home-discovery [data-home-toggle] {padding:33px 6px 8px;font-size:12px}
   .home-discovery [data-home-toggle] small {left:29px;font-size:9px;padding-inline:4px}
   .home-discovery [data-home-toggle]>i {left:5px}
   .home-discovery [data-home-toggle]::after {right:8px}
+}
+
+/* Dashboard cards only. The gallery library retains its existing layout. */
+.client-hub__galleries .gallery-byline {
+  padding-block:3px;
+  color:#526175;
+}
+.client-hub__galleries .client-hub__gallery-cover {aspect-ratio:25/17}
+.client-hub__galleries .client-hub__gallery-footer {
+  padding-top:6px; /* 14px including the gallery body's 8px gap */
+}
+
+/* Keep at least 44px of tap height around the slimmer dashboard actions. */
+.client-hub .client-hub__galleries .client-hub__gallery-footer > a {
+  position:relative;
+  min-height:40px;
+  padding-block:3px;
+}
+.client-hub__galleries .client-hub__gallery-footer > a::before {
+  content:"";
+  position:absolute;
+  inset:-3px 0;
 }
 
 /* Only the dashboard preview scrolls. Keep the library's vertical grid. */
@@ -153,16 +176,79 @@
   .client-hub__galleries .client-hub__gallery-grid[role="region"] {
     display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
     scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#c8bbb5 transparent;
-    padding-bottom:8px;margin-inline-end:-12px;padding-inline-end:12px;
+    padding:0 12px 8px;margin-inline:-12px;scroll-padding-inline:12px;
   }
   .client-hub__gallery-grid[role="region"]:focus-visible {
     outline:2px solid var(--ch-red);outline-offset:3px;
   }
   .client-hub__gallery-grid[role="region"] > .client-hub__gallery-card {
-    flex:0 0 min(360px,calc(100% - 20px));scroll-snap-align:start;
+    flex:0 0 min(376px,calc(104.5% - 21px));scroll-snap-align:start;
+  }
+  /* The wider carousel already contributes part of the cover height increase. */
+  .client-hub__gallery-grid[role="region"] .client-hub__gallery-cover {
+    aspect-ratio:20/13;
   }
   /* Open over the cover so the scroll container cannot clip the actions. */
   .client-hub__gallery-grid[role="region"] .gallery-options__list {
     top:auto;bottom:100%;max-height:min(60cqi,55dvh);margin:0 0 4px;
   }
 }
+
+/* Keep the welcome card below the fixed phone header. The logo artwork
+   already includes a transparent inset on the left. */
+@media (max-width: 700px) {
+  .lumis-client-dashboard-page { --client-nav-height: 60px; }
+  .lumis-client-dashboard-page .header {
+    height: var(--client-nav-height);
+    display: grid;
+    align-items: center;
+    padding: 0 14px 0 0;
+  }
+  .lumis-client-dashboard-page .header .header-inner {
+    border-bottom: 0;
+    background: transparent;
+  }
+  .lumis-client-dashboard-page .header .container-fluid { padding-left: 0; }
+  .lumis-client-dashboard-page .header .logo { width: 168px; }
+  .lumis-client-dashboard-page .header .mr_menu_toggle { min-height: 44px; }
+  .lumis-client-dashboard-page .client-hub {
+    padding-top: calc(var(--client-nav-height) + 16px);
+  }
+}
+
+/* Dashboard footer: keep the shared layout and full-size touch targets. */
+.lumis-client-dashboard-page .client-footer {
+  --rule: 1px solid #ffffff30;
+  font-size: 13px;
+  font-weight: 400;
+}
+.lumis-client-dashboard-page .client-footer__brand a:first-child {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.4px;
+}
+.lumis-client-dashboard-page .client-footer__brand svg {
+  width: 24px;
+  height: 24px;
+}
+.lumis-client-dashboard-page .client-footer summary {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  gap: 10px;
+}
+.lumis-client-dashboard-page .client-footer summary svg {
+  width: 15px;
+  height: 15px;
+}
+.lumis-client-dashboard-page .client-footer summary::after {
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+}
+.lumis-client-dashboard-page .client-footer__links { font-size: 13px; }
+.lumis-client-dashboard-page .client-footer__links svg {
+  width: 16px;
+  height: 16px;
+}
+.lumis-client-dashboard-page .client-footer small { font-size: 12px; }

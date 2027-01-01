@@ -40,7 +40,7 @@
       </div>
       {% include "galleries/components/photo_pagination.html" with page=photo_page query=photo_query page_anchor="#photographs" %}
     </section>
-  <footer class="lp-photographer-footer">Photography by {% if gallery.photographer.gallery_website_url %}<a class="lp-photographer-link" href="{{ gallery.photographer.gallery_website_url }}" target="_blank" rel="noopener noreferrer" aria-label="Visit {{ gallery_brand }} website (opens in new tab)">{% endif %}{{ gallery_brand }}{% if gallery.photographer.gallery_website_url %}</a>{% endif %}</footer></main>
+  {% include "galleries/components/photographer_credit.html" %}</main>
   {% include "galleries/components/gallery_share.html" %}
   {% include "galleries/components/photo_viewer.html" %}<script src="{% static 'js/client_gallery_interactions.js' %}" defer></script><script src="{% static 'js/standard_filterable_gallery.js' %}" defer></script>
 <script src="{% static 'js/gallery_cover_zoom.js' %}" defer></script></body></html>

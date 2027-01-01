@@ -2,6 +2,110 @@
 
 Last verified: 2026-12-20. Rolling snapshot; verify live refs and PRs before work.
 
+## UI1.K follow-up · Photographer credit template compatibility
+
+Reproduced the line 6 gallery_portrait TemplateSyntaxError with a stale gallery_qr library. scripts/start_dev.py runs Django with --noreload. The attribution now uses only built-in Django template syntax and reads an optional PhotographerProfile.gallery_portrait_url property. The publication eligibility and matching-photo checks remain in effect. With older Python code the credit renders initials. Restart the development stack after pulling Python changes. No schema change.
+
+Passed isolated Django 5.2 template compilation without custom tags, four credit tests with a fixture publication registry, glass controls rendering, Python compilation, and 384 Chromium layout cases. Full application CI and local Windows confirmation pending.
+
+## UI1.L · Gallery information controls
+
+The shared glass_controls.html SVG view boxes scale the move dots and collapse/expand strokes to 6/7 of their previous size. Button dimensions and behavior are unchanged. Local Chromium verified icon scale and 44px targets across 54 expanded and collapsed layouts, plus touch, drag and position restoration. Verify the latest PR gates before merging.
+
+## UI1.K · Gallery photographer attribution
+
+The shared photographer_credit.html component renders a two-line credit and a published portrait or initials. Only an eligible account with a matching published portrait can supply an image. Reuse the gallery website destination when present. Sample designs show unlinked example branding. Cinematic keeps its stage chapter strip and places the new credit after the browser grid. The fixed search control is unchanged.
+
+Local isolated checks included 384 Chromium combinations of widths, names and view contexts, 15 simulated search cases, 20 share/QR permission contexts, three credit render tests and the gallery controls test. The local publication fixture used the account predicate with a sample theme registry. Full integration and physical mobile testing remain outside these checks. Review current PR gates before merging.
+
+## UI1.J · Consistent dashboard and library navigation
+
+View all galleries and Back to dashboard share client-gallery-nav-link in client_dashboard.css. Keep the gallery grid and back arrow icons and their existing destinations. Verified the normal, hover and keyboard focus styles at twelve widths from 280 to 1440px in isolated Chromium. Both controls measured 36px tall. Checked 28 gallery layouts and action destinations. Verify current PR checks before merging.
+
+## UI1.I · Dashboard gallery credit alignment and actions
+
+Removed the horizontal inset from the photographer credit. Both dashboard actions now have a 40px visible minimum with an extended pointer target of at least 44px. The 14px gap above the actions, carousel spacing, cover dimensions and separate gallery library styling are unchanged.
+
+Isolated Chromium checks covered alignment, hit testing and dimensions in 28 layouts at 14 widths (280–1440px), 66 photographer credit cases, action destinations, keyboard menus, carousel snapping and cover fit. Check the latest PR head before merging.
+
+## UI1.H · Dashboard welcome panel and photographer credit
+
+At the existing mobile breakpoint (up to 800px), the client name is 16px semibold, activity counts are 15px semibold and labels are 12px regular. Dashboard photographer credits have a transparent background at all widths. UI1.G spacing and cover sizes remain intact.
+
+Isolated Django and Chromium checks covered 15 welcome panel widths, 28 comparisons against 24063688, 77 card layouts, 66 credit checks, action links, carousel snapping, cover fit and keyboard menus. Check PR #1231 on the new head before merging.
+
+## UI1.G · Client dashboard gallery cards
+
+Baseline a2753754. The phone carousel gains about 4.5% width per card with a 10px gap. Cover height increases by about 9% including the width change. Dashboard actions retain 44px minimum height and 14px separation from the metadata. The dashboard uses a blue-gray credit row and smaller View all galleries text. The gallery library and access logic are unchanged.
+
+Isolated Chromium checks passed for 28 before/after layouts at 14 widths (280–1440px), carousel snapping and cover fit, keyboard menus, 77 card layouts, 66 credit checks and action destinations. Prior consolidated CI applies to the baseline only. Check PR #1231 on the new head before merging.
+
+## UI1 · Consolidated acceptance (PR #1231)
+
+The 17 isolated local check groups passed on ce698b69, including 77 card layouts, 66 credit checks, 20 sharing and QR contexts, 15 semantic search cases and ten footer widths. The floating button matched its baseline at four widths. These checks use synthetic fixtures and Chromium.
+
+Initial semantic CI exposed two obsolete expectations. Check both edges of the expanded form against the dock and verify the floating toggle returns on dismissal. Clearing a pending request must abort it, reject stale results and disable empty submission until a valid query is entered. All seven client search browser cases passed in isolation after the test update. Application code is unchanged. Verify the latest PR checks before sign-off. No merge or deployment approved.
+
+## UI1.F · Client dashboard footer
+
+Dashboard-only styles in client_home.css refine typography, rules and icons. The shared client footer markup, desktop structure and accordion behavior remain intact. Keep the dashboard stylesheet version in sync when updating it.
+
+Isolated Chromium checks with the Django footer and local URL fixtures passed at ten widths from 280 to 1920 px. Verified computed sizes, 44 px minimum control heights, keyboard and pointer operation, no horizontal overflow and stable desktop section placement. The social links wrap at 280 px. Physical devices and consolidated CI remain unverified.
+
+## UI1.D.1 · Expanded semantic search
+
+The shared gallery search field uses an inset submit arrow, a single clear control and a busy indicator. The floating sparkle remains unchanged. A 200 ms delay lets a direct click land before mouse hover opens an empty field. Reopen a retained query explicitly to prevent accidental resubmission.
+
+Isolated Chromium checks with simulated search responses passed for public, invited and photographer preview galleries across five layout cases. Collapsed button screenshots matched the baseline at 320, 390, 768 and 1440 px. Checked busy states, dismissal, viewport changes, cancellation and stale responses. Physical devices and live AI remain outside these checks. Discretionary CI deferred until consolidated acceptance.
+
+## UI1.E · Dashboard photographer credit
+
+Keep the dashboard card credit on one line. Truncate only the name at the available width, retaining the full text, title and external link arrow. The library layout is unchanged. Isolated Chromium checks passed for 66 linked and unlinked credit cases and 77 card action layouts across 11 widths from 280 to 1440px.
+
+## UI1.E · Client gallery card actions
+
+Keep the dashboard and library action links on a single grid row with a 44px minimum height. Reserve more width for Ownership & access on narrow cards and omit its decorative icon at 245px of card body width or less. Both labels can wrap within their own columns. The original URLs and tab behavior are unchanged.
+
+Isolated Chromium checks passed for 77 rendered cards in single, carousel and library layouts at 11 widths from 280 to 1440px. Checked horizontal alignment, equal heights, gaps, overflow and link attributes. Verified same-tab ownership and separate-tab gallery navigation against fixture destinations at 320px. Consolidated acceptance and live review pending.
+
+## UI1.C and UI1.D · Mobile semantic search
+
+The shared search panel reserves space for pinned gallery controls and the visual viewport, updates on scroll and resize, and resets scrolling when a new query starts. A text field with searchbox semantics and search keyboard hints keeps one application clear button. Results dismissal remains separate. Existing request, preview and watermark paths remain in place.
+
+Isolated Django/Chromium fixtures with simulated search responses covered five gallery layouts and public, invitation and preview modes. Checked 320, 390, 430, 768, 844 landscape and 1440px widths, toolbar expansion, scroll, photo preview, watermark elements and dismissal. Simulated visual viewport changes, abort and stale response checks passed. The new browser regression ran with an isolated display fixture. Physical mobile browser, live AI backend and full application CI validation remain pending.
+
+## UI1.B · Gallery title sizing
+
+Expanded titles use 26–32px on desktop and 20–22px on mobile. Collapsed titles use 14px and 13px respectively. Removed the compact cover override that also affected folded titles. Chromium fixtures passed 112 size and containment checks across 14 variants at 320, 390, 768 and 1440px plus six long-title dialog checks.
+
+## UI1.B · Gallery access template fix
+
+The initial isolated harness explicitly registered gallery_layout and missed a template discovery failure. Load gallery_layout_key from the existing gallery_qr library instead. The key format is unchanged. Added a Django render regression using normal app discovery. Verified the controls, 14 gallery and preview fixture renders, and PNG generation without manual library registration. Restart the development process after pulling the Python changes.
+
+## UI1.B · Movable gallery information
+
+2026-12-31 · Standard, Story, Masonry, Cinematic and fallback delivery share glass controls with live photographer previews. The four sample designs use the same controls with their original sample content. The panel opens expanded on first visit. Drag the grip, tap to cycle corners, use arrow keys (Shift for larger steps), or press Home to reset the position. Collapse and expand with the minus and plus buttons. Browser-local coordinates are fractions of available space, scoped by an opaque gallery key and preview mode. No configuration writes. Storage is optional.
+
+Local verification used isolated Django hero templates, sample pages and Chromium. All 14 variants passed at 320, 375, 390, 430, 768, 1024 and 1440px. Checked 20 sharing/QR render contexts, touch emulation, pointer and keyboard movement, reload, orientation, denied storage, long text and invalid preferences. The new SharingInterfaceTests.test_movable_glass_panel ran with an isolated display fixture. JavaScript syntax and Python compilation passed. Full Django integration, physical device review and consolidated CI remain pending.
+
+## UI1.A · Client dashboard phone navbar
+
+2026-12-31 · At 700px and below the fixed dashboard header uses a 60px height, left-aligned branding and a 44px minimum menu target. Keep 16px above the welcome card. Chromium template fixture verified initial and sticky layouts at 320, 360, 390, 430 and 700px and unchanged header measurements at 768 and 1440px. Full application acceptance deferred.
+
+## UI1.A · Mobile header alignment
+
+2026-12-31 · Aligned the signed-in drawer wordmark and 44px rounded close button with the account card. Retained the existing close handler and keyboard focus target. Five isolated Django tests and Chromium fixture checks at 320, 375, 390, 430 and 768px passed, including both switcher states, alignment and close activation. Application acceptance and consolidated CI pending.
+
+## UI1.A · Mobile identity correction
+
+2026-12-31 · Use User.full_name in the signed-in drawer, falling back to My Account when blank. The previous get_full_name lookup was missing and exposed the login email. Limit this drawer's wordmark to 144px with its natural proportions. Five isolated Django tests passed using the actual unsaved User model and fixture notification and URL handling. Chromium fixture checks passed for five states at five widths. Explore unchanged. Live acceptance pending.
+
+## UI1.A · Mobile account drawer
+
+2026-12-31 · feature/ui1-mobile-gallery-refinements. The signed-in mobile drawer uses one charcoal account panel, full name, a single notification count and a native inline workspace disclosure. Render only authorized alternatives when a workspace is active. Keep inactive destinations selectable, preserve new-tab links and CSRF-protected POST forms, and omit the disclosure for a sole active workspace. Explore, guest markup and desktop switcher behavior are unchanged.
+
+Four isolated Django template tests passed with fixture URLs and unread counts. Chromium fixture checks covered 320, 375, 390, 430 and 768px, including keyboard navigation, long labels, single and absent workspaces, guest state and overflow. Full application integration, device review and consolidated CI remain pending. No merge or deployment.
+
 ## SS1.F.7 · Edit Gallery and Client Access review
 
 The two settings pages now confirm discarding changes and following ordinary same-tab links while dirty. Keep editing and Escape preserve input. Refresh, closing and browser history rely on browser-native beforeunload where supported. No draft or password is persisted in browser storage. Edit Gallery uses mobile section links and scales its cover framing to the viewport, preset, fit, zoom and position. See [device retest](SS1-B-release.md). Hosted checks and merge remain deferred.

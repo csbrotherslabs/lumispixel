@@ -3,7 +3,7 @@
 
 {% block title %}Client Dashboard | LumisPixel{% endblock %}
 {% block body_class %}page-inner lumis-client-dashboard-page{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=ss1-gallery-7"><link rel="stylesheet" href="{% static 'css/client_home.css' %}?v=mobile-home-7">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gallery_studio_home.css' %}"><link rel="stylesheet" href="{% static 'css/workspace_design_system.css' %}"><link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=ui1-j"><link rel="stylesheet" href="{% static 'css/client_home.css' %}?v=ui1-j">{% endblock %}
 
 {% block content %}
 <section class="client-hub" aria-labelledby="client-dashboard-title">
@@ -79,7 +79,7 @@
     <section class="client-hub__galleries" aria-labelledby="my-galleries-title">
       <div class="client-hub__section-heading">
         <div><h2 id="my-galleries-title">My galleries</h2></div>
-        <a href="{% url 'clients:gallery-library' %}"><i class="bi bi-grid" aria-hidden="true"></i> View all galleries</a>
+        <a class="client-gallery-nav-link" href="{% url 'clients:gallery-library' %}"><i class="bi bi-grid" aria-hidden="true"></i> View all galleries</a>
       </div>
       <div class="client-hub__gallery-grid"{% if invited_galleries|length > 1 %} role="region" aria-labelledby="my-galleries-title" tabindex="0"{% endif %}>
         {% for invitation in invited_galleries %}

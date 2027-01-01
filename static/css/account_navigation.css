@@ -233,3 +233,152 @@
         position:fixed; top:76px; right:12px; left:12px; width:auto;
     }
 }
+
+/* Signed-in mobile drawer. The adjacent Explore panel keeps its own styles. */
+.mr_menu .lp-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mr_menu .lp-mobile-brand {
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+}
+.lp-mobile-brand a, .lp-mobile-brand img { display: block; }
+.mr_menu .lp-mobile-header .mr_menu_close {
+  position: static;
+  order: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid #d7d4cf;
+  border-radius: 12px;
+  background: #f3f2ef;
+  color: #242426;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: none;
+}
+.mr_menu .lp-mobile-header .mr_menu_close:is(:hover, :active) {
+  background: #242426;
+  color: #fffaf3;
+}
+.mr_menu .lp-mobile-header .mr_menu_close:focus-visible {
+  outline: 2px solid #785720;
+  outline-offset: 3px;
+}
+.mr_menu .lp-mobile-brand .lumis-company-logo {
+  max-width: 144px;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.mr_menu .lp-mobile-account {
+  --mobile-gold: #efcb85;
+  --mobile-muted: #c9c3ba;
+  --mobile-rule: 1px solid #ffffff30;
+  padding: 16px 14px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: #1c1c1e;
+  color: #fffaf3;
+  box-shadow: 0 6px 18px #1613111c;
+  font: 500 14px/1.35 "DM Sans", system-ui, sans-serif;
+}
+.lp-mobile-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: var(--mobile-rule);
+}
+.lp-mobile-identity img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.lp-mobile-account :is(.lp-account-name, .lp-account-role, .lp-switcher__copy strong, .lp-switcher__copy small) {
+  color: inherit;
+  font: inherit;
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lp-mobile-account .lp-mobile-identity .lp-account-name,
+.lp-mobile-account .lp-mobile-current strong { font-size: 15px; font-weight: 700; }
+.lp-mobile-account .lp-mobile-identity .lp-account-role,
+.lp-mobile-account .lp-switcher__copy small { font-size: 12px; color: var(--mobile-muted); }
+.lp-mobile-account .lp-mobile-current small {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.lp-mobile-account :is(.lp-mobile-current, .lp-switcher__option, .mobile-account-links a, .mobile-account-links button) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.mr_menu .lp-mobile-account .lp-mobile-current { min-height: 64px; list-style: none; }
+.lp-mobile-current::-webkit-details-marker { display: none; }
+.lp-mobile-switch[open] .bi-chevron-down { transform: rotate(180deg); }
+.lp-mobile-switch:not([open]) .bi-check2 { display: none; }
+.lp-mobile-account .lp-switcher__options {
+  display: grid;
+  gap: 0;
+  padding: 0 0 8px;
+  max-height: none;
+  overflow: visible;
+}
+.lp-mobile-account form { margin: 0; }
+.lp-mobile-account :is(.lp-switcher__avatar, .mobile-account-links i) {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  background: transparent;
+  color: var(--mobile-gold);
+  border-radius: 5px;
+}
+.lp-mobile-account i.bi { color: var(--mobile-gold); font-size: 17px; }
+.lp-mobile-account i.lp-switcher__chevron { font-size: 14px; }
+.lp-mobile-account .mobile-account-links {
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: var(--mobile-rule);
+}
+.lp-mobile-identity + .mobile-account-links { border-top: 0; }
+.lp-mobile-account .mobile-account-links__count {
+  min-width: 21px;
+  height: 21px;
+  background: #94282c;
+  color: white;
+  font: 700 12px/1 system-ui, sans-serif;
+}
+@media (hover: hover) {
+  .mr_menu .lp-mobile-account :is(a, button, summary):hover { background: #ffffff0d; }
+}
+.lp-mobile-account :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--mobile-gold);
+  outline-offset: 2px;
+}

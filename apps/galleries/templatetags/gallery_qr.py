@@ -1,5 +1,6 @@
 import base64
 import io
+from hashlib import sha256
 
 import qrcode
 from django import template
@@ -47,3 +48,13 @@ def gallery_qr_png(value):
 @register.simple_tag
 def gallery_qr_svg(value):
     return mark_safe(qr_svg_data_uri(value))
+
+
+@register.simple_tag
+def gallery_layout_key(gallery, preview=False):
+    """Keep raw gallery identifiers and links out of the layout controls."""
+    identifier = getattr(gallery, "public_id", None)
+    if not identifier:
+        return ""
+    scope = "preview" if preview else "viewer"
+    return sha256(f"lp-glass:{scope}:{identifier}".encode()).hexdigest()[:32]
