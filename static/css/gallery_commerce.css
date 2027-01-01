@@ -73,7 +73,8 @@
 .gc-library form{display:grid;gap:10px}
 .lp-gallery-workspace-v2 .lp-gw-content:has(>#gallery-commerce){margin-inline:0}
 @media(max-width:700px){
-  #gc-preset,#gc-apply{display:none}
+  #gc-preset{display:none}
+  #gc-apply{display:flex;width:100%}
   #gc-choose{display:flex;width:100%}
   #gc-choose::after{content:"⌄";margin-left:auto}
 }
@@ -159,3 +160,5 @@
   #gc-photos .gc-pair input{flex:1 1 100px}
 }
 @media(max-height:540px){#gc-photos[open]{display:block}#gc-photo-results{overflow:visible}}
+
+#gc-sheet-preview,#gc-offer-preview{max-height:16rem;overflow:auto}

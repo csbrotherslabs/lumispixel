@@ -56,9 +56,20 @@ def library_forms(studio, post, files=None):
 
 @transaction.atomic
 def create_entry(form, studio):
+    from .studio_catalog import CommerceEvent, StudioProduct, StudioProductVariant
+    type(studio).objects.select_for_update().get(pk=studio.pk)
     entry = form.save(commit=False)
+    if isinstance(entry, StudioPrint):
+        product = StudioProduct.objects.create(
+            photographer=studio, name=entry.name, description=entry.description, state="active",
+            product_type=entry.product_type, personalized=False)
+        entry.variant = StudioProductVariant.objects.create(product=product)
     if isinstance(entry, (StudioPriceList, StudioPromotion)):
         entry.photographer = studio
     entry.full_clean()
     entry.save()
     form.save_m2m()
+    if isinstance(entry, StudioPrint):
+        StudioProduct.objects.filter(pk=product.pk).update(image=entry.image.name or "")
+    CommerceEvent.objects.create(photographer=studio, actor=str(studio.user_id),
+                                 action=f"legacy.{entry._meta.model_name}", targets=[entry.pk])

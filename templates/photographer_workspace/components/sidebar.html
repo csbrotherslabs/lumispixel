@@ -30,6 +30,11 @@
     {% endfor %}
     {% if studio_nav_owner %}<section class="lpw-nav-group lpw-nav-group--standalone{% if automation_active %} is-active{% endif %}" data-nav-group>
       <div class="lpw-nav-group__items">
+        {% if can_view_financials %}
+        <a href="{% url 'photographer_workspace:commerce' %}" data-tooltip="Commerce" {% if active_key == 'commerce' %}class="is-active" aria-current="page"{% endif %}>
+          <i class="bi bi-shop" aria-hidden="true"></i><span>Commerce</span>
+        </a>
+        {% endif %}
         <a href="{% url 'photographer_workspace:workflows' %}" class="{% if automation_active %}is-active{% endif %}" {% if automation_active %}aria-current="page"{% endif %} data-tooltip="Automation">
           <i class="bi bi-lightning-charge" aria-hidden="true"></i>
           <span>Automation</span>

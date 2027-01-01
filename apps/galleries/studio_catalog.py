@@ -13,11 +13,62 @@ class StudioPriceList(models.Model):
         return f"{self.name} · {self.currency}"
 
 
+PHYSICAL_TYPES = (("print", "Print"), ("canvas", "Canvas"), ("framed_print", "Framed print"), ("photo_album", "Album")) + (
+    ("fine_art", "Fine art print"), ("metal", "Metal print"), ("book", "Photo book"), ("package", "Physical package"),
+)
+PRODUCT_TYPES = PHYSICAL_TYPES + (
+    ("digital", "Digital download"), ("gallery", "Full gallery download"), ("high_res", "High resolution"),
+    ("web", "Web resolution"), ("collection", "Digital collection"), ("license", "License"),
+)
+
+
+class StudioProduct(models.Model):
+    STATES = (("draft", "Draft"), ("active", "Active"), ("archived", "Archived"))
+    photographer = models.ForeignKey("accounts.PhotographerProfile", on_delete=models.CASCADE)
+    state = models.CharField(max_length=10, choices=STATES, default="draft")
+    name = models.CharField(max_length=180)
+    description = models.CharField(max_length=400, blank=True)
+    image = models.ImageField(upload_to="galleries/products/%Y/%m/", blank=True)
+    personalized = models.BooleanField(default=True)
+    product_type = models.CharField(max_length=30, choices=PRODUCT_TYPES)
+
+    def __str__(self):
+        return self.name
+
+
+class StudioProductVariant(models.Model):
+    product = models.ForeignKey(StudioProduct, related_name="variants", on_delete=models.PROTECT)
+    label = models.CharField(max_length=80, default="Standard")
+    material = models.CharField(max_length=80, blank=True)
+    finish = models.CharField(max_length=80, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("product", "label"), name="cw_product_label")]
+
+    def __str__(self):
+        return f"{self.product.name} · {self.label}"
+
+
+class CommerceEvent(models.Model):
+    photographer = models.ForeignKey("accounts.PhotographerProfile", on_delete=models.CASCADE)
+    actor = models.CharField(max_length=64)
+    action = models.CharField(max_length=60)
+    targets = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class StudioPrint(models.Model):
-    KINDS = (("print", "Print"), ("canvas", "Canvas"), ("framed_print", "Framed print"), ("photo_album", "Album"))
+    variant = models.ForeignKey(StudioProductVariant, null=True, blank=True, on_delete=models.PROTECT, related_name="offers")
+    cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("price_list", "variant"), name="cw_list_variant")]
+
+    KINDS = PHYSICAL_TYPES
     price_list = models.ForeignKey(StudioPriceList, on_delete=models.CASCADE, related_name="prints")
     name = models.CharField(max_length=180)
-    product_type = models.CharField(max_length=30, choices=KINDS)
+    product_type = models.CharField(max_length=30, choices=PRODUCT_TYPES)
     price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     image = models.ImageField(upload_to="galleries/products/%Y/%m/", blank=True)
     description = models.CharField(max_length=400, blank=True)
@@ -37,6 +88,11 @@ class StudioPromotion(models.Model):
 
 
 class StudioStorePreset(models.Model):
+    archived = models.BooleanField(default=False)
+    is_default = models.BooleanField(default=False)
+    fulfillment = models.CharField(max_length=16, choices=(("studio", "Studio managed"), ("lab", "Lab preference only")), default="studio")
+    digital = models.BooleanField(default=False, verbose_name="Include digital offers in planning only")
+
     price_list = models.ForeignKey(StudioPriceList, on_delete=models.CASCADE)
     name = models.CharField(max_length=100)
     products = models.ManyToManyField(StudioPrint)

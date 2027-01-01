@@ -99,6 +99,7 @@
     };
     mode.onchange = () => {
       photoSummary();
+      render();
       if (mode.value === 'selected') get('photo-open').click();
     };
     get('photo-find').onclick = () => { query = get('photo-query').value; load(1); };
@@ -116,6 +117,7 @@
       mode.value = 'selected';
       changed();
       photoSummary();
+      render();
       photos.close();
     };
     form.addEventListener('submit', e => {
@@ -138,6 +140,28 @@
     icon.dataset.product = p.type;
     icon.setAttribute('aria-hidden', 'true');
     return icon;
+  }
+  function previewOffers(target, offers, title) {
+    if (!target) return;
+    target.replaceChildren();
+    if (!offers.length) return;
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = title + ' · ' + offers.length + ' prices';
+    details.append(summary);
+    for (const p of offers) {
+      const line = document.createElement('p');
+      line.textContent = p.name + ' · ' + p.currency + ' ' + p.price +
+        (p.previous && p.previous !== p.price ? ' (published ' + p.previous + ')' : '');
+      details.append(line);
+    }
+    details.open = title !== 'Current selection' || offers.some(p => p.previous && p.previous !== p.price);
+    target.append(details);
+  }
+  function previewPreset(id, target) {
+    const item = data.presets.find(p => p.id === id);
+    const keys = new Set(item?.products || []);
+    previewOffers(target, data.products.filter(p => keys.has(p.key)), 'Preset preview');
   }
   function render() {
     const items = group().filter(p => selected.has(p.key));
@@ -164,6 +188,8 @@
     summary.classList.toggle('gc-empty', !items.length);
     const ready = get('ready');
     const tasks = [];
+    if (items.some(p => p.personalized) && (mode.value === 'none' || (mode.value === 'selected' && !chosen.size))) tasks.push('choose eligible photos');
+    previewOffers(get('offer-preview'), items, 'Current selection');
     if (!items.length) tasks.push('select products');
     if (!fields.allow.checked) tasks.push('include print offers');
     if (ready.dataset.access !== 'yes') tasks.push('allow client print access');
@@ -187,6 +213,9 @@
     const radios = [...sheet.querySelectorAll('input')];
     for (const radio of radios) radio.checked = radio.value === preset.value;
     if (!radios.some(r => r.checked)) radios[0].checked = true;
+    const review = () => previewPreset(sheet.querySelector(':checked').value, get('sheet-preview'));
+    sheet.onchange = review;
+    review();
     sheet.showModal();
   };
   get('back').onclick = () => sheet.close();
@@ -199,6 +228,7 @@
     if (!item) return;
     if ((dirty || unconfirmed()) && !confirm('Replace your current selection with these settings?')) return;
     fields.preset.value = copy ? '' : item.id;
+    get('apply').disabled = copy;
     get('choose').textContent = copy ? 'Choose a preset' : item.name;
     fields.price_list.value = item.group;
     fields.promotion.value = item.promotion;
@@ -216,6 +246,7 @@
   }
   get('apply').onclick = () => apply(data.presets.find(p => p.id === preset.value), false);
   preset.onchange = () => {
+    previewPreset(preset.value, get('offer-preview'));
     get('apply').disabled = !preset.value;
     get('status').textContent = preset.value ? 'Choose Apply preset to load this selection.' : '';
   };
