@@ -324,6 +324,26 @@ class PhotographerProfile(models.Model):
         return reverse("public-photographer-website", kwargs={"slug": self.slug}) if published else ""
 
     @property
+    def gallery_portrait_url(self):
+        """Only expose the current portrait if it matches an eligible publication."""
+        if not self.profile_photo:
+            return ""
+        from apps.photographers.publishing import (
+            PUBLISHED_KEY, THEME_DEFINITIONS, publication_account_allowed,
+        )
+
+        website = getattr(self, "website_profile", None)
+        content = getattr(website, "theme_content", None)
+        published = content.get(PUBLISHED_KEY) if isinstance(content, dict) else None
+        if (isinstance(published, dict)
+                and isinstance(published.get("theme"), str)
+                and published["theme"] in THEME_DEFINITIONS
+                and published.get("portrait") == self.profile_photo.name
+                and publication_account_allowed(self.user)):
+            return self.profile_photo.url
+        return ""
+
+    @property
     def can_publish_marketplace_listing(self):
         return self.is_verified and self.public_profile_enabled and self.accepts_marketplace_requests
 

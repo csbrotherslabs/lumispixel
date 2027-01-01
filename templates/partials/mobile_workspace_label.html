@@ -1,0 +1,11 @@
+<span class="lp-switcher__avatar" aria-hidden="true">
+  {% if current.logo %}<img src="{{ current.logo }}" alt="">
+  {% elif current.kind == "client" %}<i class="bi bi-images"></i>
+  {% elif current.kind == "professional" %}<i class="bi bi-briefcase"></i>
+  {% else %}{{ current.initials|default:"LP" }}{% endif %}
+</span>
+<span class="lp-switcher__copy">
+  <small>{% if current %}Current workspace{% else %}Choose workspace{% endif %}</small>
+  <strong>{{ current.name|default:"Workspaces" }}</strong>
+</span>
+{% if current.active or professional_active %}<i class="bi bi-check2" aria-hidden="true"></i>{% endif %}

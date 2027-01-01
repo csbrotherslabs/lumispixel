@@ -1,6 +1,6 @@
 from apps.notifications.models import EmailDelivery
 from apps.notifications.email_delivery import deliver_email
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.models import PhotographerProfile, User
 from apps.clients.models import Client, ClientInvoice, InvoiceActivity, InvoicePayment
+from apps.dashboard.invoices import next_invoice_number
 
 
 class InvoiceWorkspaceTests(TestCase):
@@ -55,10 +56,12 @@ class InvoiceWorkspaceTests(TestCase):
         return data
 
     def test_server_calculates_decimal_totals_instead_of_accepting_client_total(self):
-        response = self.client.post(
-            reverse("photographer_workspace:invoice_create"),
-            self.payload(total="0.01"),
-        )
+        # Numbering uses the creation date, independently of the submitted issue date.
+        with patch("apps.dashboard.invoices.timezone.localdate", return_value=date(2026, 7, 31)):
+            response = self.client.post(
+                reverse("photographer_workspace:invoice_create"),
+                self.payload(total="0.01"),
+            )
         self.assertEqual(response.status_code, 302)
         invoice = ClientInvoice.objects.get()
         self.assertEqual(invoice.subtotal, Decimal("291.10"))
@@ -66,7 +69,17 @@ class InvoiceWorkspaceTests(TestCase):
         self.assertEqual(invoice.tax_total, Decimal("18.64"))
         self.assertEqual(invoice.total, Decimal("284.63"))
         self.assertEqual(invoice.line_items.count(), 2)
-        self.assertTrue(invoice.invoice_number.startswith("INV-2026-"))
+        self.assertEqual(invoice.invoice_number, "INV-2026-0001")
+
+    def test_invoice_number_sequence_restarts_at_year_boundary(self):
+        ClientInvoice.objects.create(
+            photographer=self.profile, client=self.client_record, invoice_number="INV-2026-0001",
+            total=Decimal("10.00"),
+        )
+        with patch("apps.dashboard.invoices.timezone.localdate", return_value=date(2026, 12, 31)):
+            self.assertEqual(next_invoice_number(self.profile), "INV-2026-0002")
+        with patch("apps.dashboard.invoices.timezone.localdate", return_value=date(2027, 1, 1)):
+            self.assertEqual(next_invoice_number(self.profile), "INV-2027-0001")
 
     def test_create_page_exposes_required_builder_hooks(self):
         response = self.client.get(reverse("photographer_workspace:invoice_create"))

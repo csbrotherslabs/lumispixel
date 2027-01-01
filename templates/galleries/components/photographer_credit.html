@@ -1,0 +1,27 @@
+{% if gallery_brand %}
+  {% with website=gallery.photographer.gallery_website_url %}
+    <div class="lp-photographer-footer">
+      {% if website %}
+        <a class="lp-studio-credit" href="{{ website }}" target="_blank" rel="noopener noreferrer" aria-label="Visit {{ gallery_brand }} website (opens in new tab)">
+      {% else %}
+        <div class="lp-studio-credit">
+      {% endif %}
+        <span class="lp-studio-credit__avatar" aria-hidden="true">
+          {% for word in gallery_brand.split|slice:":2" %}{{ word|first|upper }}{% endfor %}
+          {% if website %}
+            {% with portrait=gallery.photographer.gallery_portrait_url %}
+              {% if portrait %}<img src="{{ portrait }}" alt="" loading="lazy" decoding="async" width="36" height="36">{% endif %}
+            {% endwith %}
+          {% endif %}
+        </span>
+        <span class="lp-studio-credit__text">
+          <span>Photography by</span>
+          <span class="lp-studio-credit__line">
+            <strong title="{{ gallery_brand }}">{{ gallery_brand }}</strong>
+            {% if website %}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg>{% endif %}
+          </span>
+        </span>
+      {% if website %}</a>{% else %}</div>{% endif %}
+    </div>
+  {% endwith %}
+{% endif %}

@@ -1,0 +1,18 @@
+{# A single destination needs no disclosure. Keep the full set available outside an active workspace. #}
+{% if workspace_choices or professional_url or can_access_internal_workspace %}
+  {% with current=workspace_current %}
+    {% if current.active and workspace_choices|length == 1 and not professional_url and not can_access_internal_workspace or professional_active and not workspace_choices and not can_access_internal_workspace %}
+      <div class="lp-mobile-current">
+        {% include "partials/mobile_workspace_label.html" %}
+      </div>
+    {% else %}
+      <details class="lp-mobile-switch" data-workspace-switcher>
+        <summary class="lp-mobile-current" aria-label="Switch workspace" aria-description="Current workspace: {{ current.name|default:'Workspaces' }}">
+          {% include "partials/mobile_workspace_label.html" %}
+          <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </summary>
+        {% include "partials/workspace_switcher_options.html" with mobile_switch=True %}
+      </details>
+    {% endif %}
+  {% endwith %}
+{% endif %}

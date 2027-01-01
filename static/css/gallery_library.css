@@ -1,6 +1,6 @@
 .gallery-library { background:var(--lp-color-page); font-family:var(--lp-font-sans) }
 .gallery-library .client-hub__container { gap:20px; grid-template-columns:minmax(0,1fr) }
-.library-heading,.library-back,.library-toolbar,.library-toolbar nav,.library-search,.library-search div { display:flex; align-items:center }
+.library-heading,.library-toolbar,.library-toolbar nav,.library-search,.library-search div { display:flex; align-items:center }
 .gallery-library .library-card {
   display:grid; grid-template-columns:minmax(0,1fr); gap:18px; overflow:visible;
   padding:clamp(12px,2vw,28px); border-radius:var(--lp-radius-lg)
@@ -10,12 +10,6 @@
   margin:0; color:#920e1b; text-transform:uppercase; letter-spacing:.12em;
   font:800 13px/1.3 var(--lp-font-sans)
 }
-.library-heading .library-back {
-  min-height:36px; gap:6px; padding:5px 12px; border-radius:999px;
-  color:#880e1b; border:1px solid #efc4c7; background:linear-gradient(#fff8f7,#fce8e8);
-  box-shadow:0 2px 5px #62101a16; font:650 13px/1.3 var(--lp-font-sans); text-decoration:none
-}
-.library-heading .library-back:hover { background:#fce1e2; border-color:#dc999e }
 .library-toolbar { justify-content:space-between; gap:16px }
 .library-toolbar nav {
   flex:1; max-width:480px; flex-wrap:wrap; background:#f4efec; border-radius:14px; padding:5px; gap:3px
@@ -61,7 +55,6 @@
 @media(max-width:860px) {
   .gallery-library .library-card { padding:12px; gap:14px }
   .gallery-library .library-heading h1 { font-size:12px }
-  .library-heading .library-back { font-size:12px; padding-inline:10px }
   .library-toolbar { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
   .library-toolbar nav { max-width:none }
   .library-toolbar nav a { font-size:13px; padding:0 3px }
@@ -81,7 +74,6 @@
 }
 @media(max-width:390px) {
   .gallery-library .library-heading h1 { font-size:11px; letter-spacing:.09em }
-  .library-heading .library-back { font-size:11px; padding-inline:8px; gap:4px }
   .library-search div button { width:32px }
   .library-toolbar nav a { font-size:12px; gap:4px }
   .library-search { gap:6px }

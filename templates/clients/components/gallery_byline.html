@@ -6,5 +6,5 @@
       <img data-studio-portrait src="{{ invitation.studio_portrait_url }}" alt="" loading="lazy" decoding="async">
     {% endif %}
   </span>
-  <span>Photography by <strong>{% include "galleries/components/studio_home.html" with name=credit url=invitation.studio_url only %}</strong></span>
+  <span class="gallery-byline__credit">Photography by <strong title="{{ credit }}"{% if not invitation.studio_url %} class="gallery-byline__name"{% endif %}>{% include "galleries/components/studio_home.html" with name=credit url=invitation.studio_url only %}</strong></span>
 </div>

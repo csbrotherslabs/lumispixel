@@ -29,7 +29,7 @@ class SharingInterfaceTests(SimpleTestCase):
 
     def display(self, design, width, *, owner=False, remaining=3, native=True, share=True,
                 download=True, file_sharing=True, target="", accent="#285B44", signed_in=False, empty=False, cover=True,
-                matrix=False, preview=False):
+                matrix=False, preview=False, semantic=False):
         key = UUID("6132c83e-b708-45ca-9f04-327c49a1dd27")
         request = RequestFactory().get("/")
         stable = share_url(request, key)
@@ -47,6 +47,8 @@ class SharingInterfaceTests(SimpleTestCase):
                    access_token=None if owner else "private-token", stable_gallery_url=stable, canonical_gallery_url=self.canonical,
                    csrf_token="x"*32, photo_page=Record(linked_photo=target), gallery_photo_total=2,
                    photos=[Record(pk=i, delivery_url="/frame.jpg", thumbnail_url="/frame.jpg") for i in (4, 8)])
+        if semantic:
+            ctx["semantic_search_available"] = True
         if matrix:
             gallery.name = "Portraits " * 18
             gallery.description = "An extended celebration with family and friends. " * 24 + "Final line."
@@ -334,6 +336,103 @@ class SharingInterfaceTests(SimpleTestCase):
             self.assertEqual(png.get_attribute("download"), "gallery-qr.png")
             self.assertEqual(svg.get_attribute("download"), "gallery-qr.svg")
             p.close()
+
+    def test_mobile_search_stays_below_toolbar_with_one_clear_button(self):
+        p, _ = self.display("standard_filterable", 390, matrix=True, semantic=True)
+        query = p.get_by_role("searchbox", name="What would you like to find?")
+        form = p.locator("[data-semantic-client-form]")
+        panel = p.locator("[data-semantic-panel]")
+        clear = form.get_by_role("button", name="Clear search")
+        url = form.evaluate("el => new URL(el.dataset.searchUrl, location.href).href")
+        p.route(url + "*", lambda route: route.fulfill(json={
+            "results": [{"photo_id": n, "thumbnail_url": "/frame.jpg"} for n in range(12)]
+        }))
+        p.locator("[data-semantic-toggle]").click()
+        submit = form.locator("[data-semantic-submit]")
+        self.assertTrue(submit.is_disabled())
+        self.assertTrue(clear.is_hidden())
+        self.assertTrue(form.locator(".lp-semantic-client__input-icon").is_visible())
+        self.assertTrue(p.locator("[data-semantic-toggle]").is_hidden())
+        query.fill(" s ")
+        self.assertTrue(submit.is_disabled())
+        query.fill("sunset")
+        self.assertTrue(submit.is_enabled())
+        self.assertEqual(query.get_attribute("type"), "text")
+        self.assertEqual(query.get_attribute("enterkeyhint"), "search")
+        self.assertTrue(clear.is_visible())
+        query.press("Enter")
+        panel.locator("li").first.wait_for()
+        self.assertEqual(panel.locator("li:visible").count(), 10)
+        self.assertEqual(form.get_by_text("×", exact=True).count(), 1)
+        for width, height in ((320, 568), (430, 844), (844, 390)):
+            p.set_viewport_size({"width": width, "height": height})
+            p.evaluate("""() => {
+                const bar = document.querySelector('[data-engagement-toolbar]');
+                // The two-photo fixture needs enough content to reach the sticky state.
+                bar.parentElement.style.paddingBottom = '150vh';
+                document.querySelector('#le-engagement').hidden = false;
+                bar.scrollIntoView({behavior:'instant'});
+                window.scrollBy({top:120, behavior:'instant'});
+            }""")
+            p.wait_for_function("""() => {
+                const nav = document.querySelector('.lp-gallery-nav').getBoundingClientRect();
+                const bar = document.querySelector('[data-engagement-toolbar]');
+                const box = document.querySelector('[data-semantic-panel]').getBoundingClientRect();
+                const dock = document.querySelector('.lp-semantic-client__dock').getBoundingClientRect();
+                const edge = getComputedStyle(bar).position === 'sticky' ?
+                    Math.max(nav.bottom, bar.getBoundingClientRect().bottom) : nav.bottom;
+                return box.top >= edge && box.bottom < dock.top && dock.bottom <= innerHeight;
+            }""")
+            self.fits(p, "[data-semantic-panel]")
+        clear.click()
+        self.assertEqual(query.input_value(), "")
+        self.assertTrue(panel.is_hidden())
+        self.assertTrue(clear.is_hidden())
+        self.assertTrue(submit.is_disabled())
+        query.press("Escape")
+        self.assertTrue(form.is_hidden())
+        self.assertTrue(p.locator("[data-semantic-toggle]").is_visible())
+
+    def test_movable_glass_panel(self):
+        for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):
+            for preview in (False, True):
+                with self.subTest(design=name, preview=preview):
+                    p, _ = self.display(name, 1440, matrix=True, preview=preview)
+                    panel = p.locator(".lp-glass")
+                    grip = panel.locator(".glass-move")
+                    toggle = panel.locator(".glass-toggle")
+                    grip.wait_for()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "true")
+                    key = panel.locator(".glass-controls").get_attribute("data-glass-key")
+                    self.assertRegex(key, r"^[0-9a-f]{32}$")
+                    initial = panel.bounding_box()
+                    grip.press("ArrowRight")
+                    self.assertGreater(panel.bounding_box()["x"], initial["x"])
+                    grip.press("Home")
+                    toggle.click()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+                    self.assertFalse(panel.locator(".glass-meta").is_visible())
+                    self.assertTrue(panel.locator("h1").is_visible())
+                    box = grip.bounding_box()
+                    p.mouse.move(box["x"] + 22, box["y"] + 22)
+                    p.mouse.down()
+                    p.mouse.move(1500, -30, steps=5)
+                    p.mouse.up()
+                    self.assertGreater(panel.bounding_box()["x"], 700)
+                    p.reload()
+                    grip.wait_for()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+                    self.assertGreater(panel.bounding_box()["x"], 700)
+                    p.set_viewport_size({"width": 320, "height": 667})
+                    toggle.click()
+                    self.assertTrue(panel.locator(".glass-meta").is_visible())
+                    self.assertTrue(panel.evaluate("""el => {
+                        const r = el.getBoundingClientRect(), h = el.parentElement.getBoundingClientRect();
+                        return r.left >= h.left - 1 && r.right <= h.right + 1 &&
+                               r.top >= h.top - 1 && r.bottom <= h.bottom + 1;
+                    }"""))
+                    self.assertEqual(panel.locator("[data-glass-share]").count(), int(not preview))
+                    p.close()
 
     def test_responsive_hero_preview_and_album_matrix(self):
         for name in ("standard_filterable", "story", "masonry", "cinematic", "client_gallery"):

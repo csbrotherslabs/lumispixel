@@ -25,7 +25,7 @@ body .lp-glass{
 .glass-credit a:hover strong{text-decoration:underline}
 .glass-credit img{width:32px;height:32px;object-fit:contain}
 .glass-credit strong{min-width:0}
-body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacing:-.025em;margin:10px 0 14px}
+body .lp-glass h1{font:700 clamp(26px,2.4vw,32px)/1.12 Arial,sans-serif;letter-spacing:-.025em;margin:10px 0 14px}
 .lp-glass h1 .glass-title{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
   font:inherit;letter-spacing:inherit;text-align:left;color:white;opacity:1;
@@ -70,7 +70,7 @@ body .lp-glass h1{font:400 clamp(34px,4vw,56px)/1.08 Georgia,serif;letter-spacin
   .glass-credit{white-space:nowrap;gap:4px}
   .glass-credit strong{overflow:hidden;text-overflow:ellipsis}
   .glass-credit img{width:22px;height:22px}
-  body .lp-glass h1{font-size:clamp(23px,7vw,26px);margin:8px 0 12px}
+  body .lp-glass h1{font-size:clamp(20px,5.5vw,22px);margin:8px 0 12px}
   .glass-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:11px;gap:8px}
   .lp-glass :is(.glass-meta,.glass-actions) svg{width:12px;height:12px}
   .lp-glass .glass-description{position:relative;margin-top:22px;font-size:12px;line-height:20px}
@@ -100,5 +100,63 @@ body .cp-stage .cp-shade{background:linear-gradient(0deg,#08080a99,transparent 5
 /* Leave room for the scroll affordance and let expanded descriptions grow. */
 @media (min-width: 769px) {
   body section.lp-editorial-hero[data-cover-height="compact"] { padding-block: 32px 56px; }
-  body .lp-editorial-hero[data-cover-height="compact"] .lp-glass h1 { font-size: clamp(34px, 4vw, 44px); }
+}
+
+/* Only the handle captures gestures. Links and the rest of the cover scroll normally. */
+.lp-glass .glass-controls:not([hidden]) {
+  float:right; display:flex; margin:-6px -6px 0 6px;
+}
+.lp-glass .glass-controls button {
+  box-sizing:border-box; display:grid; place-items:center; flex:none;
+  width:44px; height:44px; border:0; border-radius:50%; padding:0;
+  color:#fff; background:none; cursor:pointer;touch-action:manipulation;
+}
+.lp-glass .glass-controls button:focus-visible {outline:2px solid white;outline-offset:-2px}
+.lp-glass .glass-controls button:hover {background:#fff2}
+.lp-glass .glass-controls .glass-move {
+  touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none;
+}
+.lp-glass .glass-controls .glass-move:active {cursor:grabbing}
+.lp-glass .glass-move svg {fill:currentColor;width:22px;height:24px;pointer-events:none}
+.lp-glass .glass-toggle svg {
+  width:30px;height:30px;box-sizing:border-box;padding:5px;stroke:currentColor;
+  background:#ffffff38;border-radius:50%;pointer-events:none
+}
+.glass-toggle[aria-expanded=true] .glass-plus {display:none}
+.lp-glass .glass-controls:not([hidden]) ~ .glass-credit {
+  min-height:34px;overflow:hidden;overflow-wrap:anywhere;letter-spacing:normal
+}
+.lp-glass .glass-controls:not([hidden]) ~ h1 {clear:both}
+.lp-glass .glass-controls:not([hidden]) + h1 {margin-top:0}
+body .lp-glass.is-folded {
+  display:flex;align-items:center;width:fit-content;max-width:100%;border-radius:40px;
+  padding:3px 5px;gap:4px
+}
+.lp-glass.is-folded > :not(h1,.glass-controls,dialog) {display:none}
+.lp-glass.is-folded .glass-controls:not([hidden]) {display:contents}
+.lp-glass.is-folded .glass-toggle {order:2}
+body .lp-glass.is-folded h1 {
+  margin:0;min-width:0;max-width:clamp(100px,50vw,340px);font:600 14px/1.4 Arial,sans-serif;
+  letter-spacing:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.lp-glass.is-folded h1 .glass-title {display:block;text-overflow:ellipsis;white-space:nowrap}
+
+/* Design samples keep their own copy, QR illustrations and builder actions. */
+body .lp-sample-cover {
+  position:relative;display:flex;align-items:flex-start;justify-content:flex-end;
+  flex-direction:column;height:auto;min-height:80svh;max-height:none;padding:88px 4% 72px
+}
+body .lp-sample-cover .glass-sample:not(.is-folded) :is(.sf-hero__qr,.ms-qr,.story-qr-card) {
+  position:static;transform:none;max-width:100%;width:fit-content;margin-top:12px;
+  background:#fff;color:#222;text-shadow:none;padding:8px;border-radius:8px
+}
+.cp-preview .cp-stage .cp-nav {justify-content:space-between}
+@media(max-width:767px){
+  body .lp-glass.is-folded h1 {font-size:13px}
+  body .lp-sample-cover {padding:78px 12px 64px}
+  .lp-glass .glass-controls:not([hidden]) ~ .glass-credit {font-size:11px;white-space:normal;flex-wrap:wrap;gap:2px 4px}
+  .lp-glass .glass-credit a,.lp-glass .glass-credit strong {max-width:100%}
+  .lp-glass .glass-credit a {flex:1 1 68px}
+  .lp-glass .glass-credit strong {white-space:nowrap}
+  .cp-preview .cp-stage .cp-nav {flex-wrap:wrap;gap:8px}
 }

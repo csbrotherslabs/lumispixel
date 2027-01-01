@@ -227,6 +227,21 @@
   display:flex; align-items:center; gap:8px; margin-top:0;
   color:var(--ch-muted); font-size:13px; line-height:1.45; overflow-wrap:anywhere;
 }
+/* Reserve the label and link arrow. Only the studio name may truncate. */
+.client-hub__galleries .gallery-byline__credit {
+  display:flex; align-items:baseline; gap:0.3em; min-width:0; white-space:nowrap;
+}
+.client-hub__galleries .gallery-byline__credit strong {min-width:0}
+.client-hub__galleries .gallery-byline__name,
+.client-hub__galleries .gallery-byline a.lp-studio-home {
+  display:block; overflow:hidden; text-overflow:ellipsis;
+}
+.client-hub__galleries .gallery-byline a.lp-studio-home {
+  position:relative; padding-inline-end:1.15em;
+}
+.client-hub__galleries .gallery-byline a.lp-studio-home > [aria-hidden] {
+  position:absolute; inset-inline-end:0; top:0;
+}
 .gallery-byline__avatar {
   position:relative; display:grid; place-items:center; flex:none; width:28px; height:28px;
   overflow:hidden; border-radius:50%; background:#fce2e2; color:#931919; font-size:12px; font-weight:700;
@@ -248,8 +263,8 @@
   border-top:0; padding-top:5px;
 }
 .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) {
-  width:100%; min-width:0; min-height:38px; align-items:center; justify-content:center; padding:4px 6px;
-  gap:6px; font-size:12px; line-height:1.35; text-align:center; white-space:normal;
+  width:100%; min-width:0; min-height:44px; align-items:center; justify-content:center; padding:4px 6px;
+  gap:6px; font-size:12px; line-height:1.35; text-align:center; white-space:normal; text-wrap:balance;
 }
 @container gallery-body (max-width:380px) {
   .gallery-summary dd { font-size:13px }
@@ -266,7 +281,7 @@
   .gallery-summary dt { display:flex; align-items:center; gap:6px; font-size:11px }
   .gallery-summary--dated i { flex:none; position:static; transform:none; font-size:12px }
   .gallery-summary dd { font-size:11.5px }
-  .client-hub .client-hub__gallery-footer { gap:6px; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr) }
+  .client-hub .client-hub__gallery-footer { gap:6px; grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) }
   .client-hub .client-hub__gallery-footer :is(.gallery-manage,.client-hub__gallery-open) {
     font-size:11px; padding-inline:3px; gap:3px;
   }
@@ -275,20 +290,29 @@
 }
 @container gallery-body (max-width:259px) {
   .gallery-summary--dated dt {gap:3px;font-size:10px}
-  .client-hub .client-hub__gallery-footer { grid-template-columns:1fr }
+}
+/* Keep both links on one row. Give the longer label room before wrapping. */
+@container gallery-body (max-width:245px) {
+  .client-hub .client-hub__gallery-footer { grid-template-columns:minmax(0,1.34fr) minmax(0,1fr) }
+  .client-hub__gallery-footer .gallery-manage > i { display:none }
 }
 
 .client-hub__galleries > .client-hub__section-heading {
   flex-flow:row nowrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;
 }
-.client-hub__galleries > .client-hub__section-heading > a {
-  display:inline-flex; align-items:center; justify-content:center; gap:6px;
-  min-height:36px; padding:6px 12px; line-height:1.25; border-radius:999px;
-  border:1px solid #f2c7c4; background:#fce4e2; color:#890f16; font-size:12px; font-weight:650;
+.client-hub .client-gallery-nav-link {
+  display:flex; align-items:center; white-space:nowrap; min-height:36px; gap:6px; padding:5px 12px; border-radius:999px;
+  color:#880e1b; border:1px solid #efc4c7; background:linear-gradient(#fff8f7,#fce8e8);
+  box-shadow:0 2px 5px #62101a16; font:650 13px/1.3 var(--lp-font-sans); text-decoration:none
 }
-.client-hub__galleries > .client-hub__section-heading > a:is(:hover,:focus-visible) {
-  color:white; background:var(--ch-red);
+.client-hub .client-gallery-nav-link:hover { background:#fce1e2; border-color:#dc999e }
+@media(max-width:860px) {
+  .client-hub .client-gallery-nav-link { font-size:12px; padding-inline:10px }
 }
+@media(max-width:390px) {
+  .client-hub .client-gallery-nav-link { font-size:11px; padding-inline:8px; gap:4px }
+}
+.client-hub .client-gallery-nav-link:focus-visible { outline:2px solid var(--ch-red); outline-offset:3px }
 .client-hub .client-hub__gallery-footer .client-hub__gallery-open > .bi-arrow-up-right {
   font-size:0.8em; line-height:1; flex:none;
 }
